@@ -455,6 +455,54 @@ describe('project fidelity at authoring boundaries', () => {
     );
     expect(prepareProject(asTable, {}).spec.data).toEqual(table.data);
   });
+  it('migrates v8 saved specs and studio projects to valid v9 documents', () => {
+    const mapSpec = referencePatterns.find((pattern) => pattern.id === 'map')!.spec as GeoMapSpec;
+    const legacyMap = {
+      ...mapSpec,
+      encoding: {
+        ...mapSpec.encoding,
+        color: { field: 'gdp', type: 'quantitative', title: 'GDP per capita · US$' },
+      },
+      valueFormat: '$,.0f',
+    };
+    const reopenedMap = parseProject(JSON.stringify(legacyMap)).spec as GeoMapSpec;
+    expect('valueFormat' in reopenedMap).toBe(false);
+    expect(reopenedMap.encoding.color?.format).toBe('$,.0f');
+    expect(validateSpec(reopenedMap).valid).toBe(true);
+
+    const legacyProject = {
+      format: 'openchart-studio',
+      version: 1,
+      spec: {
+        mark: 'line',
+        data: [
+          { year: '2023', company: 'A', value: 10 },
+          { year: '2024', company: 'A', value: 20 },
+          { year: '2023', company: 'B', value: 15 },
+          { year: '2024', company: 'B', value: 25 },
+        ],
+        encoding: {
+          x: { field: 'year', type: 'ordinal' },
+          y: { field: 'value', type: 'quantitative' },
+          color: { field: 'company', type: 'nominal' },
+        },
+        animation: 'legacy',
+        labels: { density: 'endpoints', offsets: { A: { dx: 4, dy: -2 } } },
+        annotations: [{ type: 'rule', y: 15, label: 'Baseline' }],
+      },
+      source: [
+        { year: '2023', company: 'A', value: 10 },
+        { year: '2024', company: 'A', value: 20 },
+        { year: '2023', company: 'B', value: 15 },
+        { year: '2024', company: 'B', value: 25 },
+      ],
+      preparation: {},
+    };
+    const reopenedChart = parseProject(JSON.stringify(legacyProject)).spec as ChartSpec;
+    expect(reopenedChart.animation).toBe(true);
+    expect(reopenedChart.annotations?.[0]?.type).toBe('refline');
+    expect(validateSpec(reopenedChart).valid).toBe(true);
+  });
   it('requires an explicit preparation choice before drawing overlapping category observations', () => {
     expect(() => compose(table, 'bar', { x: 'value', y: 'place', series: '', end: '' })).toThrow(
       'filter or summarize',

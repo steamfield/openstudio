@@ -63,15 +63,15 @@ describe('workbench document', () => {
       chrome: { title: { text: 'Original', style: { color: '#0f766e' } } },
     };
     const edited = applyElementEdit(source, {
-      type: 'text-edit',
-      element: { type: 'chrome', key: 'title' },
-      oldText: 'Original',
-      newText: 'Revised',
+      ops: [{ op: 'set', path: '/chrome/title/text', value: 'Revised' }],
     });
     expect(edited.chrome?.title).toEqual({ text: 'Revised', style: { color: '#0f766e' } });
     expect(source.chrome.title.text).toBe('Original');
     expect(
       undoDocument(editDocument({ past: [], present: source, future: [] }, edited)).present,
     ).toEqual(source);
+    expect(() =>
+      applyElementEdit(source, { ops: [{ op: 'remove', path: '/chrome/nonexistent' }] }),
+    ).toThrow();
   });
 });

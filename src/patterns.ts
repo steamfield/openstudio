@@ -51,7 +51,7 @@ export const revenueSpec: ChartSpec = {
     Apple: { lineStyle: 'dashed' },
     Alphabet: { lineStyle: 'dotted' },
   },
-  labels: { density: 'endpoints', format: '$,.0f' },
+  endpointLabels: { format: '$,.0f' },
   fields: {
     id: { type: 'text', role: 'identity' },
     revenue: {
@@ -199,13 +199,17 @@ export const referencePatterns: ReferencePattern[] = [
       data: [...worldGdp.data],
       encoding: {
         key: { field: 'id', type: 'nominal' },
-        color: { field: 'gdp', type: 'quantitative', title: 'GDP per capita · US$' },
+        color: {
+          field: 'gdp',
+          type: 'quantitative',
+          title: 'GDP per capita · US$',
+          format: '$,.0f',
+        },
       },
       fields: {
         gdp: { label: 'GDP per capita', unit: 'USD', measure: 'gdp-per-capita' },
         id: { label: 'Country code' },
       },
-      valueFormat: '$,.0f',
       chrome: {
         title: 'Economic output, per person',
         subtitle: 'GDP per capita · current US dollars · 2023',

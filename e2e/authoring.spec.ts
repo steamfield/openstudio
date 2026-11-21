@@ -291,3 +291,31 @@ test('removing a series grouping requires an explicit data decision', async ({ p
   const backup = await projectBackup(page);
   expect(backup.spec.encoding.color.field).toBe('company');
 });
+
+test('direct chart editing commits transactions, supports undo, and v9 controls validate cleanly', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Edit chart elements', exact: true }).click();
+  const title = page
+    .locator('.studio-chart svg [data-chrome-key="title"] tspan, .studio-chart svg [data-chrome-key="title"]')
+    .first();
+  await title.click();
+  await title.dblclick();
+  const editor = page.locator('.studio-chart textarea');
+  await expect(editor).toBeVisible();
+  await editor.fill('Edited headline');
+  await editor.press('Enter');
+  await expect(page.locator('.studio-paper')).toContainText('Edited headline');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.studio-paper')).toContainText('Amazon pulls away');
+  await page.getByRole('button', { name: 'Done editing chart', exact: true }).click();
+  const panel = await inspector(page);
+  await panel.getByLabel('Motion').selectOption('default');
+  await panel.getByText('Series, labels & small multiples', { exact: true }).click();
+  await panel.getByLabel('Endpoint labels').selectOption('off');
+  await closeSheet(page);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const backup = await projectBackup(page);
+  expect(backup.spec.animation).toBe(true);
+  expect(backup.spec.endpointLabels).toEqual({ format: '$,.0f', show: false });
+});

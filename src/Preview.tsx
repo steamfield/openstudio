@@ -2,7 +2,7 @@ import type {
   ChartSpec,
   DataRow,
   DesignDiagnostic,
-  ElementEdit,
+  EditTransaction,
   ReaderSelection,
   VizSpec,
 } from '@opendata-ai/openchart-core';
@@ -113,7 +113,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           ],
           announcement: 'Observation pinned.',
         });
-      const edit = (change: ElementEdit) => {
+      const edit = (change: EditTransaction) => {
         try {
           if (!('type' in latest.current.editSource))
             latest.current.onChange(applyElementEdit(latest.current.editSource, change));
@@ -138,7 +138,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         else {
           const chart = createChart(container.current, current as ChartSpec, {
             darkMode: 'off',
-            editable: editing,
+            interaction: editing ? 'edit' : 'read',
             ...(editing ? { onEdit: edit } : {}),
           });
           instance.current = chart;

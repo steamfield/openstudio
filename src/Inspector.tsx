@@ -167,9 +167,11 @@ export function DesignInspector({
               value={
                 typeof chart.animation === 'string'
                   ? chart.animation
-                  : chart.animation
-                    ? 'legacy'
-                    : 'off'
+                  : typeof chart.animation === 'object' && chart.animation.preset
+                    ? chart.animation.preset
+                    : chart.animation
+                      ? 'default'
+                      : 'off'
               }
               onChange={(event) =>
                 onChange({
@@ -177,13 +179,15 @@ export function DesignInspector({
                   animation:
                     event.target.value === 'off'
                       ? false
-                      : (event.target.value as 'fluid' | 'subtle' | 'legacy'),
+                      : event.target.value === 'default'
+                        ? true
+                        : (event.target.value as 'fluid' | 'subtle'),
                 })
               }
             >
               <option value="fluid">Fluid · continuous, bounded</option>
               <option value="subtle">Subtle · quick and quiet</option>
-              <option value="legacy">Legacy · v8 timing</option>
+              <option value="default">Standard · classic timing</option>
               <option value="off">Off</option>
             </select>
           </label>

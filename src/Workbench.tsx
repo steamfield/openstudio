@@ -41,6 +41,7 @@ import {
   type StudioProject,
   serializeProject,
   updateSpec,
+  validateProjectSpec,
 } from './project';
 import { ReaderPanel } from './ReaderPanel';
 import { Sheet } from './Sheet';
@@ -223,7 +224,8 @@ export function Workbench({ restoreDraft = true }: { restoreDraft?: boolean }) {
   const proposed = useMemo(() => {
     if (!patch) return null;
     try {
-      return applySpecPatch(spec, patch) as SupportedSpec;
+      const next = applySpecPatch(spec, patch).spec;
+      return isSupported(next) ? next : null;
     } catch {
       return null;
     }
@@ -848,7 +850,7 @@ export function Workbench({ restoreDraft = true }: { restoreDraft?: boolean }) {
                 onClick={() => {
                   try {
                     checkImportSize(json);
-                    const result = validateSpec(JSON.parse(json));
+                    const result = validateProjectSpec(JSON.parse(json));
                     if (!result.valid || !result.normalized)
                       throw new Error(result.errors.map((error) => error.message).join('\n'));
                     if (!isSupported(result.normalized))

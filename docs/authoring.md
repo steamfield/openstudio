@@ -28,7 +28,7 @@ Repeated category/series observations require an explicit filter or summary befo
 | Axes | Fields, titles, visibility, numeric formats, zero baselines and category order |
 | Series | Field mapping, individual colors, label density, facets and area stacking |
 | Annotations | Anchored text callouts and reference lines; direct text editing and label/annotation dragging |
-| Motion | Fluid, subtle, legacy and off |
+| Motion | Fluid, subtle, standard and off |
 | Tables | Column order, headings, formats, priorities, inline bars, heatmaps, change chips, search, pagination and phone layouts |
 | Maps | Data and feature join fields, color measure/format/palette, zoom, and duplicate/missing/unmatched key feedback |
 

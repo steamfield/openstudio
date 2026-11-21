@@ -353,35 +353,79 @@ export function ChartControls({
                 />
               </label>
             ))}
-        <label className="studio-field">
-          Data labels
-          <select
-            value={
-              chart.labels === false
-                ? 'none'
-                : typeof chart.labels === 'object'
-                  ? (chart.labels.density ?? 'auto')
-                  : 'auto'
-            }
-            onChange={(e) =>
-              onChange({
-                ...chart,
-                labels:
-                  e.target.value === 'none'
-                    ? false
-                    : ({
-                        ...(typeof chart.labels === 'object' ? chart.labels : {}),
-                        density: e.target.value as 'auto' | 'all' | 'endpoints',
-                      } as LabelSpec),
-              })
-            }
-          >
-            <option value="auto">Automatic</option>
-            <option value="none">Hidden</option>
-            <option value="all">All values</option>
-            <option value="endpoints">Endpoints</option>
-          </select>
-        </label>
+        {mark === 'line' || mark === 'area' ? (
+          <label className="studio-field">
+            Endpoint labels
+            <select
+              value={
+                chart.endpointLabels === false ||
+                (typeof chart.endpointLabels === 'object' && chart.endpointLabels.show === false)
+                  ? 'off'
+                  : chart.endpointLabels === true ||
+                      (typeof chart.endpointLabels === 'object' &&
+                        chart.endpointLabels.show === true)
+                    ? 'on'
+                    : 'auto'
+              }
+              onChange={(e) => {
+                const existing =
+                  typeof chart.endpointLabels === 'object' ? chart.endpointLabels : undefined;
+                if (e.target.value === 'off') {
+                  onChange({
+                    ...chart,
+                    endpointLabels: existing ? { ...existing, show: false } : false,
+                  });
+                } else if (e.target.value === 'on') {
+                  onChange({
+                    ...chart,
+                    endpointLabels: existing ? { ...existing, show: true } : true,
+                  });
+                } else {
+                  const rest = existing ? { ...existing } : undefined;
+                  if (rest) delete rest.show;
+                  onChange({
+                    ...chart,
+                    endpointLabels: rest && Object.keys(rest).length ? rest : undefined,
+                  });
+                }
+              }}
+            >
+              <option value="auto">Automatic</option>
+              <option value="on">Shown</option>
+              <option value="off">Hidden · use legend</option>
+            </select>
+          </label>
+        ) : (
+          <label className="studio-field">
+            Data labels
+            <select
+              value={
+                chart.labels === false
+                  ? 'none'
+                  : typeof chart.labels === 'object'
+                    ? (chart.labels.density ?? 'auto')
+                    : 'auto'
+              }
+              onChange={(e) =>
+                onChange({
+                  ...chart,
+                  labels:
+                    e.target.value === 'none'
+                      ? false
+                      : ({
+                          ...(typeof chart.labels === 'object' ? chart.labels : {}),
+                          density: e.target.value as 'auto' | 'all' | 'endpoints',
+                        } as LabelSpec),
+                })
+              }
+            >
+              <option value="auto">Automatic</option>
+              <option value="none">Hidden</option>
+              <option value="all">All values</option>
+              <option value="endpoints">Endpoints</option>
+            </select>
+          </label>
+        )}
         <label className="studio-field">
           Small multiples
           <select

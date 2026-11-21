@@ -6,7 +6,12 @@ import type {
   Transform,
   VizSpec,
 } from '@opendata-ai/openchart-core';
-import { runTransforms, validateSpec } from '@opendata-ai/openchart-engine';
+import {
+  migrateSpecV8,
+  runTransforms,
+  type ValidationResult,
+  validateSpec,
+} from '@opendata-ai/openchart-engine';
 import { assertCompositionObservations } from './composition';
 import { checkImportSize, fieldType, MAX_IMPORT_ROWS } from './document';
 import { isSupported, type SupportedSpec } from './Preview';
@@ -192,6 +197,17 @@ export function prepareProject(project: StudioProject, preparation: Preparation)
   }
   return { ...project, preparation, spec };
 }
+/** Validate a spec, migrating removed v8 fields when loading older documents. */
+export function validateProjectSpec(input: unknown): ValidationResult {
+  const result = validateSpec(input);
+  if (result.valid || !result.errors.some((error) => error.suggestion?.includes('migrateSpecV8')))
+    return result;
+  try {
+    return validateSpec(migrateSpecV8(input, { styling: 'v9' }).spec);
+  } catch {
+    return result;
+  }
+}
 /** Recover legacy plain specs as well as versioned projects; reject untrusted envelopes. */
 export function parseProject(text: string): StudioProject {
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
@@ -201,7 +217,7 @@ export function parseProject(text: string): StudioProject {
   if (!envelope) checkImportSize(text);
   if (envelope && value.version !== 1)
     throw new Error('This Studio project version is not supported.');
-  const result = validateSpec(envelope ? value.spec : value);
+  const result = validateProjectSpec(envelope ? value.spec : value);
   if (!result.valid || !result.normalized || !isSupported(result.normalized))
     throw new Error(
       result.errors.map((error) => error.message).join('\n') ||
