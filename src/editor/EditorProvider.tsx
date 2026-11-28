@@ -5,7 +5,6 @@ import {
   type ReactNode,
   type RefObject,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -15,8 +14,8 @@ import {
 import { AuthoringDrafts } from '../AuthoringDrafts';
 import { createDraftSession } from '../drafts';
 import type { PreviewHandle, SupportedSpec } from '../Preview';
-import type { StudioProject } from '../project';
 import { createCommands, type EditorCommands } from './commands';
+import { useAutosave, useDraftRestore, useRouteMemory, useUndoKeys } from './effects';
 import { type EditorRoute, formatRoute } from './routes';
 import {
   type SaveBadge,
@@ -91,11 +90,6 @@ export interface EditorApi extends EditorCommands {
   previewRef: RefObject<PreviewHandle | null>;
 }
 
-type DraftSession = ReturnType<typeof createDraftSession>;
-
-const AUTOSAVE_DELAY_MS = 350;
-const TEXT_ENTRY_SELECTOR = 'input, textarea, select, [contenteditable=true]';
-
 const EditorContext = createContext<EditorApi | null>(null);
 
 /** Sets the location hash to `route`, which pushes a history entry, unless it already names it. */
@@ -104,108 +98,41 @@ function navigate(route: EditorRoute): void {
   if (window.location.hash !== hash) window.location.hash = hash;
 }
 
-/** Whether a key event came from a place where Cmd/Ctrl+Z edits text instead of the document. */
-function isTextEntry(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(TEXT_ENTRY_SELECTOR) !== null;
-}
-
-/** Records each Visualize tab the route opens, so the step link can return to it. */
-function useRouteMemory(route: EditorRoute, dispatch: Dispatch<EditorAction>): void {
-  useEffect(() => dispatch({ type: 'routeChanged', route }), [route, dispatch]);
-}
-
-/** Opens the draft slot on mount and restores the draft it holds, unless `restoreDraft` is false. */
-function useDraftRestore(
-  drafts: DraftSession,
-  restoreDraft: boolean,
-  dispatch: Dispatch<EditorAction>,
-): void {
-  useEffect(() => {
-    try {
-      const { project, recoveries, autosaveBlocked, message } = drafts.open(restoreDraft);
-      dispatch({ type: 'draftOpened', recoveries, autosaveBlocked, message });
-      if (project) dispatch({ type: 'draftRestored', project });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      dispatch({ type: 'noticeShown', message });
-    }
-  }, [drafts, restoreDraft, dispatch]);
-}
-
-/**
- * Saves each new present once an edit has armed autosave: after a short delay,
- * or at once when the page is hidden or unloaded first.
- */
-function useAutosave(
-  present: StudioProject,
-  drafts: DraftSession,
-  latestState: RefObject<EditorState>,
-  dispatch: Dispatch<EditorAction>,
-): void {
-  useEffect(() => {
-    // Arming lives in the latest state, not in this effect's dependencies, so an
-    // arm without a new present never saves.
-    if (!latestState.current.autosaveArmed) return;
-    dispatch({ type: 'saveScheduled' });
-    const save = () => {
-      try {
-        drafts.save(present);
-        dispatch({ type: 'saveSucceeded' });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        dispatch({ type: 'saveFailed', message });
-      }
-    };
-    const saveWhenHidden = () => {
-      if (document.visibilityState === 'hidden') save();
-    };
-    const timer = setTimeout(save, AUTOSAVE_DELAY_MS);
-    window.addEventListener('pagehide', save);
-    document.addEventListener('visibilitychange', saveWhenHidden);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('pagehide', save);
-      document.removeEventListener('visibilitychange', saveWhenHidden);
-    };
-  }, [present, drafts, latestState, dispatch]);
-}
-
-/** Undoes on Cmd/Ctrl+Z and redoes with Shift, except while typing in a text field. */
-function useUndoKeys(dispatch: Dispatch<EditorAction>): void {
-  useEffect(() => {
-    const undoOnShortcut = (event: KeyboardEvent) => {
-      if (isTextEntry(event.target)) return;
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
-      event.preventDefault();
-      dispatch({ type: event.shiftKey ? 'redone' : 'undone' });
-    };
-    window.addEventListener('keydown', undoOnShortcut);
-    return () => window.removeEventListener('keydown', undoOnShortcut);
-  }, [dispatch]);
-}
+/** The values {@link useDerivedValues} computes from the state. */
+type DerivedValues = Pick<
+  EditorApi,
+  | 'spec'
+  | 'previewSpec'
+  | 'years'
+  | 'title'
+  | 'isTable'
+  | 'selectedYear'
+  | 'failedChecks'
+  | 'saveBadge'
+  | 'exportFormat'
+  | 'canUndo'
+  | 'canRedo'
+>;
 
 /** The derived values in {@link EditorApi}, with `previewSpec === spec` whenever nothing is filtered. */
-function useDerivedValues(state: EditorState) {
+function useDerivedValues(state: EditorState): DerivedValues {
   const spec = selectSpec(state);
   const { previewYear, diagnostics, history } = state;
   const years = useMemo(() => selectYears(spec), [spec]);
   const previewSpec = useMemo(() => selectPreviewSpec(spec, previewYear), [spec, previewYear]);
-  return useMemo(
-    () => ({
-      spec,
-      previewSpec,
-      years,
-      title: selectTitle(spec),
-      isTable: selectIsTable(spec),
-      selectedYear: selectSelectedYear(years, previewYear),
-      failedChecks: selectFailedChecks(diagnostics),
-      saveBadge: selectSaveBadge(state),
-      exportFormat: selectExportFormat(state),
-      canUndo: history.past.length > 0,
-      canRedo: history.future.length > 0,
-    }),
-    [state, spec, previewSpec, years, previewYear, diagnostics, history],
-  );
+  return {
+    spec,
+    previewSpec,
+    years,
+    title: selectTitle(spec),
+    isTable: selectIsTable(spec),
+    selectedYear: selectSelectedYear(years, previewYear),
+    failedChecks: selectFailedChecks(diagnostics),
+    saveBadge: selectSaveBadge(state),
+    exportFormat: selectExportFormat(state),
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+  };
 }
 
 /**

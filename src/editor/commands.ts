@@ -6,8 +6,10 @@ import { isSupported, type PreviewHandle } from '../Preview';
 import { referencePatterns } from '../patterns';
 import { newProject, prepareProject, type StudioProject, serializeProject } from '../project';
 import { exportAs, saveFile } from './downloads';
+import { messageOf } from './errors';
 import { applyJson, importDocument } from './importing';
 import type { EditorRoute } from './routes';
+import { selectTitle } from './selectors';
 import type { EditorAction, EditorState } from './state';
 
 /**
@@ -90,11 +92,6 @@ const UNSUPPORTED_TYPE_MESSAGE =
   'This reference workbench supports charts, maps, and tables. Use the library for other visualization types.';
 const NO_DRAFT_MESSAGE = 'No saved draft yet. Your first edit creates one.';
 
-/** The text a caught failure shows. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** Shows `message` in the notice row. */
 function showNotice(deps: CommandDeps, message: string): void {
   deps.dispatch({ type: 'noticeShown', message });
@@ -144,12 +141,14 @@ function chooseSample(deps: CommandDeps, id: string): void {
   deps.navigate({ name: 'visualize', tab: deps.getState().visualizeTab });
 }
 
-/** Sets the title text, in the object form when the title already uses it. */
+/**
+ * Sets the title text, in the object form when the title already uses it. The
+ * displayed title, which the Name field starts from, counts as unchanged.
+ */
 function rename(deps: CommandDeps, title: string): void {
   const spec = present(deps).spec;
+  if (title === selectTitle(spec)) return;
   const current = spec.chrome?.title;
-  const currentText = typeof current === 'string' ? current : (current?.text ?? '');
-  if (title === currentText) return;
   const next = typeof current === 'object' ? { ...current, text: title } : title;
   changeSpec(deps, { ...spec, chrome: { ...spec.chrome, title: next } });
 }
