@@ -1,26 +1,27 @@
 import type { VizSpec } from '@opendata-ai/openchart-core';
-import { type JSX, useState } from 'react';
-import { useAuthoringDraft } from '../../../AuthoringDrafts';
+import type { JSX } from 'react';
 import { type CompositionRoles, compose, encodingFields, encodingRows } from '../../../composition';
 import type { SupportedSpec } from '../../../Preview';
 import { Button, Field, Select } from '../../../ui';
 import { fieldOptions, fromOption, toOption, withNone } from '../../field-options';
-import { compositionOf, defaultRoles } from './gallery';
+import { compositionOf } from './gallery';
+import { useCommitFailure } from './useCommitFailure';
+import { useCompositionRoles } from './useCompositionRoles';
 
 /**
  * Lane b. The fields block at the top of Chart type. Ports the role selects of
  * ChartControls.tsx:59-105.
  *
  * Contract:
- * - The roles draft is `useAuthoringDraft<CompositionRoles>('composition.roles',
- *   defaultRoles(spec))`, shared with {@link Gallery}; the old
- *   'composition.kind' draft is gone.
+ * - The roles are {@link useCompositionRoles}, shared with {@link Gallery};
+ *   they follow the chart's own roles whenever those change.
  * - Always four Selects, "Horizontal field", "Vertical field", "Series field
  *   (optional)" and "Interval endpoint", over `withNone(fieldOptions(...), 'None')`.
  * - Button "Apply composition" (secondary) calls
  *   `compose(spec, compositionOf(spec), roles)` then `onChange`. A throw shows
- *   `role="alert"` and leaves the chart unchanged. With no current composition
- *   (a map) it is disabled, with the help "Choose a chart type below".
+ *   `role="alert"` until the chart changes and leaves the chart unchanged. With
+ *   no current composition (a map) it is disabled, with the help "Choose a
+ *   chart type below".
  */
 
 /** Props for {@link CompositionFields}. */
@@ -40,11 +41,8 @@ const ROLE_FIELDS: readonly (readonly [keyof CompositionRoles, string])[] = [
 
 /** The composition's field roles and "Apply composition". */
 export function CompositionFields({ spec, onChange }: CompositionFieldsProps): JSX.Element {
-  const [roles, setRoles] = useAuthoringDraft<CompositionRoles>(
-    'composition.roles',
-    defaultRoles(spec),
-  );
-  const [error, setError] = useState('');
+  const [roles, setRoles] = useCompositionRoles(spec);
+  const { failure, attempt } = useCommitFailure(spec);
   const kind = compositionOf(spec);
   const options = withNone(
     fieldOptions(encodingRows(spec), spec.fields, encodingFields(spec)),
@@ -52,13 +50,7 @@ export function CompositionFields({ spec, onChange }: CompositionFieldsProps): J
   );
 
   const apply = () => {
-    if (!kind) return;
-    try {
-      onChange(compose(spec, kind, roles));
-      setError('');
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    }
+    if (kind) attempt(() => onChange(compose(spec, kind, roles)));
   };
 
   return (
@@ -78,9 +70,9 @@ export function CompositionFields({ spec, onChange }: CompositionFieldsProps): J
           Apply composition
         </Button>
         {!kind && <p className="type-caption text-muted">Choose a chart type below</p>}
-        {error && (
-          <p role="alert" className="type-caption text-danger">
-            {error}
+        {failure && (
+          <p key={failure.attempt} role="alert" className="type-caption text-danger">
+            {failure.message}
           </p>
         )}
       </div>

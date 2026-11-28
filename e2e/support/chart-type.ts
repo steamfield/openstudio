@@ -10,21 +10,30 @@ import { goToTab } from './steps';
 
 const SUGGESTIONS = 'Suggested for your data';
 
-/** Every gallery group: the tab's `role="group"`s other than the suggestions row. */
+/**
+ * Every gallery group: the tab's `role="group"`s that hold toggle tiles, which
+ * leaves out the suggestions row and its one-shot tiles.
+ */
 function galleryGroupLocator(page: Page): Locator {
   return inspector(page)
     .getByRole('group')
-    .and(page.locator(`:not([aria-label="${SUGGESTIONS}"])`));
+    .filter({ has: page.locator('button[aria-pressed]') });
 }
 
-/** The gallery's group names, in order: each `role="group"`'s name. */
+/** The accessible name of `group`, read from the accessibility tree. */
+async function groupName(group: Locator): Promise<string> {
+  const [first = ''] = (await group.ariaSnapshot()).split('\n');
+  return /^- group "(.*)"/.exec(first)?.[1] ?? '';
+}
+
+/** The gallery's group names, in order: each `role="group"`'s accessible name. */
 export async function galleryGroups(page: Page): Promise<string[]> {
   await goToTab(page, 'Chart type');
   const groups = galleryGroupLocator(page);
   await expect(groups.first()).toBeVisible();
-  return groups.evaluateAll((elements) =>
-    elements.map((element) => element.getAttribute('aria-label') ?? ''),
-  );
+  const names: string[] = [];
+  for (const group of await groups.all()) names.push(await groupName(group));
+  return names;
 }
 
 /** The gallery tile named `name`, such as "Bars" or "Scatter": a toggle button. */

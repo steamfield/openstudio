@@ -7,9 +7,11 @@ import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import {
   type Composition,
   type CompositionRoles,
+  compose,
   compositionNames,
   encodingFields,
   encodingRows,
+  visibleFields,
 } from '../../../composition';
 import { fieldType } from '../../../document';
 import { isSupported, type SupportedSpec } from '../../../Preview';
@@ -86,6 +88,11 @@ export const ROLE_LABELS: Readonly<Record<keyof RecommendationRoles, string>> = 
 
 const POINT_MARKS: ReadonlySet<string> = new Set(['point', 'circle', 'beeswarm']);
 
+/** A chart's mark name, whether written as a string or as `{ type }`. */
+function markOf(chart: NonNullable<ReturnType<typeof chartOf>>): string {
+  return typeof chart.mark === 'string' ? chart.mark : chart.mark.type;
+}
+
 /**
  * The composition `spec` is drawn as: a chart's mark (string or `{ type }`) when
  * it is a composition, with beeswarm, circle and point all `point`; `table` for
@@ -95,31 +102,53 @@ export function compositionOf(spec: SupportedSpec): Composition | null {
   if (tableOf(spec)) return 'table';
   const chart = chartOf(spec);
   if (!chart) return null;
-  const mark = typeof chart.mark === 'string' ? chart.mark : chart.mark.type;
+  const mark = markOf(chart);
   if (POINT_MARKS.has(mark)) return 'point';
   return mark in compositionNames ? (mark as Composition) : null;
 }
 
-/** How many numeric, text and date fields `spec` plots. */
-function fieldCounts(spec: SupportedSpec): { numbers: number; texts: number; dates: number } {
+/** How many numeric, text and date columns a spec shows. */
+interface ColumnCounts {
+  numbers: number;
+  texts: number;
+  dates: number;
+}
+
+/** Counts `spec`'s visible columns by `fieldType`, running its transforms once. */
+function columnCounts(spec: SupportedSpec): ColumnCounts {
   const rows = encodingRows(spec);
-  const types = encodingFields(spec).map((field) => fieldType(rows, field, spec.fields));
+  const types = visibleFields({ ...spec, data: rows }).map((field) =>
+    fieldType(rows, field, spec.fields),
+  );
   const count = (type: string) => types.filter((item) => item === type).length;
   return { numbers: count('number'), texts: count('text'), dates: count('date') };
 }
 
 /**
- * Why `spec`'s plotted fields cannot make a `kind` chart, or undefined when they
- * can. Counts n numeric, t text and d date fields among `encodingFields(spec)`
- * by `fieldType` over `encodingRows(spec)`. Table always fits. Any other kind
- * with n = 0 gives "Needs one numeric column". Then: point needs n >= 2 ("Needs
+ * Why `spec`'s visible columns cannot make a `kind` chart, or undefined when they
+ * can. Counts n numeric, t text and d date visible columns by `fieldType` over
+ * `encodingRows(spec)`. Table always fits. Any other kind with n = 0 gives "Needs one numeric column". Then: point needs n >= 2 ("Needs
  * two numeric columns"); range needs n >= 2 and t >= 1 ("Needs two numeric
  * columns and a category column"); bar needs t + d >= 1 ("Needs a category or
  * date column") and lollipop t >= 1 ("Needs a category column").
  */
 export function compositionFit(kind: Composition, spec: SupportedSpec): string | undefined {
+  return fitOf(kind, columnCounts(spec));
+}
+
+/** {@link compositionFit} for every composition, counting the columns once. */
+export function compositionFits(spec: SupportedSpec): Record<Composition, string | undefined> {
+  const counts = columnCounts(spec);
+  const kinds = Object.keys(compositionNames) as Composition[];
+  return Object.fromEntries(kinds.map((kind) => [kind, fitOf(kind, counts)])) as Record<
+    Composition,
+    string | undefined
+  >;
+}
+
+/** The rule of {@link compositionFit} over counted columns. */
+function fitOf(kind: Composition, { numbers, texts, dates }: ColumnCounts): string | undefined {
   if (kind === 'table') return undefined;
-  const { numbers, texts, dates } = fieldCounts(spec);
   if (numbers === 0) return 'Needs one numeric column';
   if (kind === 'point' && numbers < 2) return 'Needs two numeric columns';
   if (kind === 'range' && (numbers < 2 || texts === 0))
@@ -149,12 +178,24 @@ export function defaultRoles(spec: SupportedSpec): CompositionRoles {
   };
 }
 
+/**
+ * The spec pressing the `kind` tile commits: null when `kind` is already in use,
+ * so the press keeps the chart's axes, labels and annotations; otherwise
+ * `compose(spec, kind, roles)`, which throws when the roles cannot make it.
+ */
+export function pickedSpec(
+  spec: SupportedSpec,
+  kind: Composition,
+  roles: CompositionRoles,
+): SupportedSpec | null {
+  return kind === compositionOf(spec) ? null : compose(spec, kind, roles);
+}
+
 /** The thumbnail for `spec`'s tile: `map` for a map, `arc` for an arc chart, else its composition, else bar. */
 export function thumbnailKind(spec: SupportedSpec): ThumbnailKind {
   if (mapOf(spec)) return 'map';
   const chart = chartOf(spec);
-  if (chart && (typeof chart.mark === 'string' ? chart.mark : chart.mark.type) === 'arc')
-    return 'arc';
+  if (chart && markOf(chart) === 'arc') return 'arc';
   return compositionOf(spec) ?? 'bar';
 }
 
