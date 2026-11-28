@@ -1,0 +1,31 @@
+# Writing tests in OpenStudio
+
+These rules apply to anyone adding or changing tests here, people and agents alike. `docs/testing.md` covers the harness (`renderStudio`, commands, the Playwright keep list). This file covers which test to write and what makes it count.
+
+## Pick the layer
+
+1. Browser integration test (`src/**/*.browser.test.tsx`) is the default for anything a user does or sees. Mount the real app with `renderStudio`, drive it with `studio.userEvent`, and assert with `await expect.element(...)`. Phone behavior goes here too, with `viewport: { width: 390, height: 844 }`.
+2. Node unit test (`src/**/*.test.ts`) is for pure logic in `src/core/` whose input combinations are too many to run through the UI: parsers, migrations, recipe and operation math, validators. Call the public function. Don't add one that repeats what a browser test already covers.
+3. Playwright (`e2e/*.spec.ts`) is only for what needs the built app across a boundary: a real reload or a second page load, two tabs, a real file download or upload, deployment wiring, layout measured at a specific viewport (overflow, fit, press-target size), or touch behavior in WebKit. Every new Playwright case names its boundary in the lane brief or the commit message. If the case would pass just as well in Vitest browser mode, it goes there.
+
+## Make it real
+
+- Use the real store, operations, recipe engine, OpenChart and React Aria. Never mock modules from `src/`. The only things to fake are ones the app doesn't own: time (`vi.useFakeTimers`), randomness, and network calls outside the app.
+- Reach the starting state the way a user would: click, type, import a file. Seed a `project` through `renderStudio` only when replaying the steps would be impractical, and make the seeded data look like what those steps would produce.
+- Query by role, accessible name, label and visible text. Never by CSS class, test id, component state or markup structure.
+- Wait on a condition (`expect.element`, `expect.poll`, Playwright auto-wait). Never sleep for a fixed time.
+- No test-only exports or branches in product code. Helpers go in `src/test/` or `e2e/support/`.
+
+## Make it able to fail
+
+- Assert the whole observable result: the full row list, the full CSV contents, every edited field together, the exact set of warnings. A count, a substring or the first row passes when the rest is wrong.
+- Check transitions, not only end states. When a behavior is "X updates after Y", do Y on a state where X was already correct before, so a stale X fails.
+- Negative checks must be able to catch the thing they rule out. `not.toHaveTextContent('foo')` on a container passes if `foo` sits somewhere you didn't mean. Scope the locator to where the text would appear, and assert it was there first when the test removes it.
+- Watch each new test fail once: break the behavior it covers (revert the fix, delete the rule, invert the condition), see the expected failure, then restore the code. Say in the commit or handback what you broke.
+- When moving or deleting a test, list what the old one asserted and make sure the new one still asserts all of it, including viewport, persistence and round-trip checks.
+
+## Keep it small and fast
+
+- One case per rule, branch or contract, plus one near miss per kind of false positive. Don't repeat a case across viewports or browsers unless the behavior differs there.
+- Name each test for the behavior ("Undo after a failed draw restores the title"), not the function.
+- No new `.skip`, `.only`, `test.fixme`, `biome-ignore` or `@ts-expect-error`. The exception is the existing per-project `test.skip(info.project.name ...)` filter in Playwright specs.
