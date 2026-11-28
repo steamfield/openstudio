@@ -14,7 +14,7 @@ import { SampleList } from './SampleList';
 
 /** The Data step's toolbar and grid beside its recipe, samples and step footer. */
 export function DataStep(): JSX.Element {
-  const { state, spec, prepare, editSource } = useEditor();
+  const { state, spec } = useEditor();
   const project = state.history.present;
   const managedInColumns = project.recipe.some((step) => step.owner === 'columns');
 
@@ -22,11 +22,7 @@ export function DataStep(): JSX.Element {
     <div className="grid min-w-0 grid-cols-1 lg:grid-cols-desk">
       <div className="min-w-0">
         <DataToolbar />
-        {state.dataView === 'source' ? (
-          <DataGrid data={project.source} fields={project.sourceFields} onChange={editSource} />
-        ) : (
-          <PreparedRows spec={spec} />
-        )}
+        {state.dataView === 'source' ? <DataGrid /> : <PreparedRows spec={spec} />}
       </div>
       <aside
         aria-label="Recipe and samples"
@@ -37,7 +33,7 @@ export function DataStep(): JSX.Element {
             title="Recipe"
             meta={recipeMeta(dataStepsView(project.recipe), managedInColumns)}
           >
-            <Recipe project={project} onApply={prepare} />
+            <Recipe />
           </Section>
           <Section title="Samples">
             <SampleList />
