@@ -126,7 +126,7 @@ test('editing chart elements clears the year filter', async () => {
   await expect.element(yearSelect(studio)).toHaveTextContent('2024');
 });
 
-test('a draw failure offers Undo last change, which restores the previous title', async () => {
+test('a draw failure offers Undo last change, which restores the previous title and clears the error', async () => {
   const studio = await renderStudio();
   await expect.element(preview(studio).getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
   await typeDocumentName(studio, 'Revenue leaders');
@@ -157,4 +157,7 @@ test('a draw failure offers Undo last change, which restores the previous title'
     .element(documentTrigger(studio))
     .toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
   await expect.element(preview(studio).getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
+  await expect
+    .element(preview(studio).getByText('The chart could not be drawn'))
+    .not.toBeInTheDocument();
 });

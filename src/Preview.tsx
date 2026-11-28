@@ -55,7 +55,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   const [error, setError] = useState('');
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
-  const mountedSpec = useRef(spec);
+  const mountedSpec = useRef<SupportedSpec | null>(spec);
   const retryMount = useRef<(() => void) | null>(null);
   const review = useCallback(() => {
     const current = latest.current.editSource;
@@ -205,6 +205,13 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       setError('');
       review();
     } catch (reason) {
+      // A failed update can leave the renderer half drawn. Drop it, so the next spec, even the
+      // one Undo returns, mounts a fresh renderer and clears this error.
+      reader.current?.destroy();
+      reader.current = null;
+      instance.current?.destroy();
+      instance.current = null;
+      mountedSpec.current = null;
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   }, [spec, review]);
