@@ -117,6 +117,11 @@ test('suggestions can use an authored transform output and keep the source on re
   expect(project.spec.transform).toEqual(TRANSFORM);
   expect(project.spec.encoding.x.field).toBe('average');
 
+  await goToStep(studio, 'Data');
+  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: /^Two countries,.* document menu$/ }))
+    .toBeVisible();
   await importData(studio, JSON.stringify(project));
   await goToStep(studio, 'Visualize');
   await expect.element(preview(studio).getByLabelText('North: 20', { exact: true })).toBeVisible();

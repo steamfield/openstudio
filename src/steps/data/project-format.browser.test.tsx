@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { version } from '../../../package.json';
 import change from '../../__tests__/fixtures/v1/change.studio.json?raw';
 import composition from '../../__tests__/fixtures/v1/composition.studio.json?raw';
@@ -55,13 +55,14 @@ const fixtures = [
 
 async function submitFile(studio: Studio, name: string, contents: string) {
   const dialog = await openImport(studio);
-  const file = new File([contents], name, { type: 'application/json' });
-  const dataTransfer = new DataTransfer();
-  dataTransfer.items.add(file);
-  const dropTarget = await dialog.getByText('Drop a file here', { exact: true }).findElement();
-  dropTarget.dispatchEvent(
-    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }),
-  );
+  const input = (await dialog.findElement()).querySelector('input[type=file]');
+  if (!input) throw new Error('The import dialog is missing its file input.');
+  // Verify that the button opens this input, then supply the file without the OS picker.
+  const activate = vi.fn((event: Event) => event.preventDefault());
+  input.addEventListener('click', activate, { once: true });
+  await dialog.getByRole('button', { name: 'Choose a local file', exact: true }).click();
+  expect(activate).toHaveBeenCalledOnce();
+  await studio.userEvent.upload(input, new File([contents], name, { type: 'application/json' }));
   await expect
     .element(dialog.getByRole('textbox', { name: 'Or paste data' }))
     .toHaveValue(contents);

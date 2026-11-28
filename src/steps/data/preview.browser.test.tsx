@@ -77,8 +77,15 @@ test.each([
   }
 });
 
-test('table search keeps keyboard focus through filtering and preview resize', async () => {
-  const studio = await renderStudio({ hash: '#/data' });
+test.each([
+  { name: 'desktop', width: 1280, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+])('table search keeps keyboard focus through filtering and preview resize on $name', async ({
+  name,
+  width,
+  height,
+}) => {
+  const studio = await renderStudio({ hash: '#/data', viewport: { width, height } });
   await studio.getByRole('button', { name: 'The details matter', exact: true }).click();
   const chart = preview(studio);
   const search = chart.getByRole('searchbox', { name: 'Search table' });
@@ -99,10 +106,21 @@ test('table search keeps keyboard focus through filtering and preview resize', a
     await vi.runOnlyPendingTimersAsync();
     await expect.element(result).toBeVisible();
     expect(grid.getByRole('row').elements()).toHaveLength(2);
+    if (name === 'phone') {
+      await expect
+        .element(result.getByLabelText('More details for MSFT', { exact: true }))
+        .toBeVisible();
+    }
+    const filteredSearch = await search.findElement();
 
     // Wait for the height change, then let the table finish its debounced resize.
     await expect.poll(() => currentHeight).toBeLessThan(initialHeight);
     await vi.runAllTimersAsync();
+    await expect
+      .poll(() => filteredSearch.isConnected, {
+        message: 'The resize should redraw the filtered table',
+      })
+      .toBe(false);
     await expect.element(search).toHaveFocus();
     await studio.userEvent.keyboard('{Backspace}');
     await expect.element(search).toHaveValue('MSF');

@@ -36,12 +36,13 @@ function preparedTable(studio: Studio) {
 }
 
 async function expectPrepared(studio: Studio, ...rows: string[]) {
-  const table = preparedTable(studio);
+  const renderedRows = preparedTable(studio).getByRole('row');
   await expect
     .element(studio.getByText(`${rows.length} prepared rows. Edit Source data to change values.`))
     .toBeVisible();
+  await expect.poll(() => renderedRows.elements().length).toBe(rows.length + 1);
   for (const [index, text] of rows.entries()) {
-    await expect.element(table.getByRole('row').nth(index + 1)).toHaveAccessibleName(text);
+    await expect.element(renderedRows.nth(index + 1)).toHaveAccessibleName(text);
   }
 }
 
@@ -89,6 +90,7 @@ test('the CSV buttons download all source rows and only the plotted rows, respec
   await importData(studio, REGIONS);
   await filterTo(studio, 'South');
   await showData(studio, 'Source data');
+  const [north2024, north2025, south2024] = (await downloadProject(studio)).source;
 
   const source = await downloadText(
     () => studio.getByRole('button', { name: 'Download source CSV' }).click(),
@@ -98,10 +100,15 @@ test('the CSV buttons download all source rows and only the plotted rows, respec
     () => studio.getByRole('button', { name: 'Download plotted CSV' }).click(),
     'plotted.csv',
   );
-  expect(source.trim().split(/\r?\n/)).toHaveLength(4);
-  const plottedLines = plotted.trim().split(/\r?\n/);
-  expect(plottedLines).toHaveLength(2);
-  expect(plottedLines[1]).toContain('South');
+  expect(source).toBe(
+    [
+      '_rowId,region,year,value',
+      `${north2024._rowId},North,2024,10`,
+      `${north2025._rowId},North,2025,30`,
+      `${south2024._rowId},South,2024,20`,
+    ].join('\n'),
+  );
+  expect(plotted).toBe(`_rowId,region,year,value\n${south2024._rowId},South,2024,20`);
 });
 
 async function openColumnsSummary(studio: Studio) {
@@ -156,13 +163,24 @@ test('JSON apply and project reopen preserve the recipe and source rows', async 
 
   await documentAction(studio, 'View JSON');
   const json = studio.getByRole('dialog', { name: 'Portable JSON document' });
+  const editor = json.getByRole('textbox', { name: 'JSON spec' });
+  const spec = JSON.parse(((await editor.findElement()) as HTMLTextAreaElement).value);
+  const title = 'Regional mean';
+  const renamed = studio.getByRole('button', { name: `${title}, document menu`, exact: true });
+  await editor.fill(JSON.stringify({ ...spec, chrome: { ...spec.chrome, title } }));
   await json.getByRole('button', { name: 'Apply document' }).click();
   await expect.element(json).not.toBeInTheDocument();
+  await expect.element(renamed).toBeVisible();
 
   const backup = await downloadProject(studio);
   expect(backup.source).toHaveLength(4);
   expect(backup.recipe).toEqual([expect.objectContaining({ kind: 'summarize', op: 'mean' })]);
+  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: /^Two countries,.* document menu$/ }))
+    .toBeVisible();
   await importData(studio, JSON.stringify(backup));
+  await expect.element(renamed).toBeVisible();
   await showData(studio, 'Prepared data');
   await expectPrepared(studio, 'North 10', 'South 30');
 });
