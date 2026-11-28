@@ -41,7 +41,6 @@ function StaticPreview({ heading, spec }: StaticPreviewProps): JSX.Element {
       <Preview
         spec={{ ...spec, animation: false }}
         replay={0}
-        onChange={ignoreChange}
         onInspect={ignoreChange}
       />
     </section>
