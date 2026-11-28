@@ -78,7 +78,6 @@ function ConflictNotice(): JSX.Element {
 }
 
 function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
-  const { state } = useEditor();
   if (!selectNoticeOffersDownload(notice)) {
     return (
       <Notice
@@ -89,9 +88,7 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
       />
     );
   }
-  const isFull = notice.kind === 'full';
-  const recovered = isFull && state.saveStatus === 'saved';
-  if (isFull && !recovered) return <StorageFullNotice />;
+  const recovered = notice.kind === 'full';
   return (
     <Notice
       tone={recovered ? 'info' : notice.tone}
@@ -125,15 +122,20 @@ export function EditorNotice(): JSX.Element {
   const { state } = useEditor();
   const { notice } = state;
   const serial = useNoticeSerial(notice);
+  const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
-  const otherNotice = notice?.source === 'conflict' ? null : notice;
+  const otherNotice =
+    notice?.source === 'conflict' || (showsStorageFull && notice?.source === 'save')
+      ? null
+      : notice;
   return (
     <>
       <output aria-label="Notifications" className="sr-only">
         <span key={serial}>{notice?.tone === 'info' ? notice.message : ''}</span>
       </output>
-      {(showsConflict || otherNotice) && (
+      {(showsStorageFull || showsConflict || otherNotice) && (
         <section aria-label="Notification" className="min-w-0 px-4 lg:col-span-2 lg:row-start-2">
+          {showsStorageFull && <StorageFullNotice />}
           {showsConflict && <ConflictNotice />}
           {otherNotice && <NoticeContent key={serial} notice={otherNotice} />}
         </section>

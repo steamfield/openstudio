@@ -2,12 +2,12 @@
 
 import { Component, type ReactNode } from 'react';
 import { useChartStore } from './app/StoreProvider';
-import { createChart } from './charts/library-actions';
 import { newProject } from './core/project';
 import { saveFile } from './editor/downloads';
 import { messageOf } from './editor/errors';
 import { RecoveryScreen } from './editor/RecoveryScreen';
-import { chartHash, parseAppRoute } from './editor/routes';
+import { DEFAULT_ROUTE, parseAppRoute } from './editor/routes';
+import { startDocument } from './editor/start-chart';
 import { revenueSpec } from './patterns';
 import type { ChartStore } from './store/types';
 
@@ -49,10 +49,18 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
     this.restarting = true;
     const from = location.hash;
     try {
-      const example = newProject(structuredClone(revenueSpec));
-      const chart = await createChart(this.props.store, example, Date.now());
-      if (location.hash === from)
-        location.hash = chartHash(chart.id, { name: 'visualize', tab: 'refine' });
+      await startDocument(
+        {
+          store: this.props.store,
+          now: Date.now,
+          showError: (message) => this.setState({ message }),
+          navigate(hash) {
+            if (location.hash === from) location.hash = hash;
+          },
+        },
+        newProject(structuredClone(revenueSpec)),
+        DEFAULT_ROUTE,
+      );
     } catch (error) {
       console.error('Could not start again with an example.', error);
       this.setState({ message: `The example could not be opened. ${messageOf(error)}` });

@@ -71,6 +71,9 @@ test('the full-storage notice opens the library in a separate tab', async () => 
 
 test('a refused edit leaves the full-storage recovery actions available', async () => {
   const studio = await renderStudio({ hash: '#/data' });
+  const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
+  await expect.element(proceed).toBeVisible();
+  const primaryFill = getComputedStyle(await proceed.findElement()).backgroundColor;
   failChartWrites();
   await renameDocument(studio, 'Unsaved title');
 
@@ -91,6 +94,12 @@ test('a refused edit leaves the full-storage recovery actions available', async 
   await expect.element(download).toBeVisible();
   await expect.element(retry).toBeVisible();
   await expect.element(library).toBeVisible();
+  await expect
+    .poll(async () => getComputedStyle(await download.findElement()).backgroundColor)
+    .toBe(primaryFill);
+  await expect
+    .poll(async () => getComputedStyle(await proceed.findElement()).backgroundColor)
+    .not.toBe(primaryFill);
 });
 
 async function saveNewerTitle(title: string) {
@@ -132,7 +141,8 @@ function CrashedChart(): never {
 
 test('crash recovery can return to the library when it cannot save an example', async () => {
   const studio = await renderStudio();
-  const route = parseAppRoute(location.hash);
+  const chartHash = location.hash;
+  const route = parseAppRoute(chartHash);
   if (route.name !== 'chart') throw new Error('Expected the seeded chart to be open.');
   const { store } = await openStore();
   const saved = await store.get(route.id);
@@ -154,7 +164,10 @@ test('crash recovery can return to the library when it cannot save an example', 
   await recovery.getByRole('button', { name: 'Restart with an example', exact: true }).click();
   await expect
     .element(recovery.getByRole('status'))
-    .toMatchTextContent(/^The example could not be opened\./);
-  await recovery.getByRole('link', { name: 'Open library', exact: true }).click({ timeout: 3000 });
+    .toMatchTextContent(/^This browser could not create the chart\. \S/);
+  expect(location.hash).toBe(chartHash);
+  const library = recovery.getByRole('link', { name: 'Open library', exact: true });
+  await expect.element(library).toBeVisible();
+  await library.click({ timeout: 3000 });
   await expect.poll(() => location.hash).toBe('#/');
 });
