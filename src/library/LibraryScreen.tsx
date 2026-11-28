@@ -10,7 +10,7 @@ import { LibraryTopBar } from './LibraryTopBar';
 import { countLine, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
-import { useLibraryListing } from './useLibraryCharts';
+import { useLibraryCharts } from './useLibraryCharts';
 
 function BackupNotice() {
   const backupDescription = useId();
@@ -35,7 +35,7 @@ function BackupNotice() {
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
   const { store, unavailableReason } = useChartStore();
-  const { charts, failure, refresh } = useLibraryListing(store);
+  const { charts, failure, refresh } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const loadError = failure?.cause;
   return (

@@ -1,24 +1,23 @@
 /** Runs library row actions and retains the latest deletion's Undo across reloads. */
 
 import { useEffect, useRef, useState } from 'react';
-import { deleteChart, duplicateChart, renameChart, restoreChart } from '../charts/library-actions';
+import { deleteChart, duplicateChart, restoreChart } from '../charts/library-actions';
 import { chartHash, DEFAULT_ROUTE } from '../editor/routes';
 import { ChartNotFoundError } from '../store/errors';
 import type { ChartMeta, ChartStore } from '../store/types';
 import { downloadChartFile } from './library-download';
 import { reportLibraryDeletion, useLibraryNotice } from './useLibraryNotice';
+import { useLibraryRename } from './useLibraryRename';
 
 /** Opens an existing chart at its default editor step. */
 export function openLibraryChart(id: string) {
   location.hash = chartHash(id, DEFAULT_ROUTE);
 }
 
-/** Runs row writes and downloads, and tracks their notices and rename state. */
+/** Runs row actions and keeps their notices available to the library screen. */
 export function useLibraryActions(store: ChartStore, refresh: () => void) {
   const [problem, setProblem] = useState('');
   const { notice, clearUndo } = useLibraryNotice(store, refresh, setProblem);
-  const [renaming, setRenaming] = useState<ChartMeta | null>(null);
-  const [renameStatus, setRenameStatus] = useState({ pending: false, error: '' });
   const [undoPending, setUndoPending] = useState(false);
   const active = useRef(true);
   useEffect(() => {
@@ -44,6 +43,8 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
       if (isCurrent()) showProblem(`${description} ${detail}`);
     }
   }
+
+  const renameDialog = useLibraryRename(store, refresh, runAction);
 
   function duplicate(id: string) {
     return runAction('Could not duplicate the chart.', async (isCurrent) => {
@@ -87,38 +88,14 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
     });
   }
 
-  function showRename(meta: ChartMeta) {
-    setRenameStatus({ pending: false, error: '' });
-    setRenaming(meta);
-  }
-
-  function rename(title: string) {
-    if (!renaming || renameStatus.pending) return;
-    return runAction(
-      'Could not rename the chart.',
-      async (isCurrent) => {
-        setRenameStatus({ pending: true, error: '' });
-        await renameChart(store, renaming.id, title, Date.now());
-        if (!isCurrent()) return;
-        setRenaming(null);
-        refresh();
-      },
-      (error) => setRenameStatus({ pending: false, error }),
-    );
-  }
-
   return {
     notice,
     problem,
-    renaming,
-    renameStatus,
     duplicate,
     remove,
     undo,
     undoPending,
     download,
-    showRename,
-    rename,
-    closeRename: () => setRenaming(null),
+    ...renameDialog,
   };
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChartMeta, ChartStore } from '../store/types';
 
 /** Reads the library list and exposes the load failure and a refresh action to the screen. */
-export function useLibraryListing(store: ChartStore) {
+export function useLibraryCharts(store: ChartStore) {
   const [charts, setCharts] = useState<ChartMeta[] | null>(null);
   const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -28,14 +28,4 @@ export function useLibraryListing(store: ChartStore) {
     return () => request.current?.abort();
   }, [refresh]);
   return { charts, failure, refresh };
-}
-
-/**
- * Reads the chart metadata available in the active library.
- * @throws StoreUnavailableError when the store cannot load the library.
- */
-export function useLibraryCharts(store: ChartStore): ChartMeta[] {
-  const { charts, failure } = useLibraryListing(store);
-  if (failure) throw failure.cause;
-  return charts ?? [];
 }
