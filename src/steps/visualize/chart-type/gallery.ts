@@ -4,6 +4,7 @@ import type {
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
+import { compositionOf, markOf } from '../../../core/chart-type';
 import {
   type Composition,
   type CompositionRoles,
@@ -12,10 +13,10 @@ import {
   encodingFields,
   encodingRows,
   visibleFields,
-} from '../../../composition';
-import { fieldType } from '../../../document';
+} from '../../../core/composition';
+import { fieldType } from '../../../core/document';
+import { chartOf, mapOf, tableOf } from '../../../core/spec-kind';
 import { isSupported, type SupportedSpec } from '../../../Preview';
-import { chartOf, mapOf, tableOf } from '../../../spec-kind';
 import type { SelectOption } from '../../../ui';
 import type { ThumbnailKind } from '../../ChartThumbnail';
 
@@ -86,26 +87,8 @@ export const ROLE_LABELS: Readonly<Record<keyof RecommendationRoles, string>> = 
   secondMeasure: 'Second measure',
 };
 
-const POINT_MARKS: ReadonlySet<string> = new Set(['point', 'circle', 'beeswarm']);
-
-/** A chart's mark name, whether written as a string or as `{ type }`. */
-function markOf(chart: NonNullable<ReturnType<typeof chartOf>>): string {
-  return typeof chart.mark === 'string' ? chart.mark : chart.mark.type;
-}
-
-/**
- * The composition `spec` is drawn as: a chart's mark (string or `{ type }`) when
- * it is a composition, with beeswarm, circle and point all `point`; `table` for
- * a table; null for a map or any other mark.
- */
-export function compositionOf(spec: SupportedSpec): Composition | null {
-  if (tableOf(spec)) return 'table';
-  const chart = chartOf(spec);
-  if (!chart) return null;
-  const mark = markOf(chart);
-  if (POINT_MARKS.has(mark)) return 'point';
-  return mark in compositionNames ? (mark as Composition) : null;
-}
+/** The composition a spec is drawn as; moved to the core, re-exported for the gallery's callers. */
+export { compositionOf };
 
 /** How many numeric, text and date columns a spec shows. */
 interface ColumnCounts {

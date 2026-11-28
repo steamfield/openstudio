@@ -95,6 +95,10 @@ export interface EditorApi extends EditorCommands {
   canUndo: boolean;
   /** Whether there is an edit to redo. */
   canRedo: boolean;
+  /** The label of the change Undo reverts, such as "Set motion to off"; null when there is none. */
+  undoLabel: string | null;
+  /** The label of the change Redo applies again; null when there is none. */
+  redoLabel: string | null;
   /** The canvas preview, for image exports and clearing a pinned observation. */
   previewRef: RefObject<PreviewHandle | null>;
 }
@@ -124,6 +128,8 @@ type DerivedValues = Pick<
   | 'exportFormat'
   | 'canUndo'
   | 'canRedo'
+  | 'undoLabel'
+  | 'redoLabel'
 >;
 
 /**
@@ -146,6 +152,9 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const exportFormat = selectExportFormat(state);
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
+  // History entries carry no labels until the named history replaces DocumentHistory.
+  const undoLabel = null;
+  const redoLabel = null;
   return useMemo(
     () => ({
       spec,
@@ -162,6 +171,8 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
       exportFormat,
       canUndo,
       canRedo,
+      undoLabel,
+      redoLabel,
     }),
     [
       spec,

@@ -1,5 +1,5 @@
 import { type JSX, useEffect, useState } from 'react';
-import { type Preparation, prepareRows, type StudioProject } from '../../project';
+import { type Preparation, prepareRows, type StudioProject } from '../../core/project';
 import { Button, Checkbox, Field, Select } from '../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../field-options';
 import { gridColumns } from './grid';

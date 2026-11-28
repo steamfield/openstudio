@@ -1,0 +1,9 @@
+import type { AnyOperationDef } from './types';
+
+/**
+ * Operations for the Layout tab: motion and the OpenChart attribution.
+ * The registry imports this list; add an operation here and nowhere else.
+ */
+
+/** Every operation in this area, in the order the registry lists them. */
+export const layoutOperations: readonly AnyOperationDef[] = [];

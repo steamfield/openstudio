@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useAuthoringDraft } from '../../../AuthoringDrafts';
-import type { CompositionRoles } from '../../../composition';
+import type { CompositionRoles } from '../../../core/composition';
 import type { SupportedSpec } from '../../../Preview';
 import { defaultRoles } from './gallery';
 import { currentRoles, sameRoles } from './roles';

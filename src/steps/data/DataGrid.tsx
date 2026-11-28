@@ -1,6 +1,6 @@
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
-import { coerceField, type FieldType, fieldType } from '../../document';
+import { coerceField, type FieldType, fieldType } from '../../core/document';
 import { messageOf } from '../../editor/errors';
 import { Button, Select } from '../../ui';
 import { DraftTextField } from '../DraftTextField';

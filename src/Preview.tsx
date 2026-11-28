@@ -19,12 +19,10 @@ import {
   type TableInstance,
 } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { applyElementEdit } from './edit';
+import { applyElementEdit } from './core/edit';
+import type { SupportedSpec } from './core/spec-kind';
 
-export type SupportedSpec = ChartSpec | Extract<VizSpec, { type: 'table' | 'map' }>;
-export function isSupported(spec: VizSpec): spec is SupportedSpec {
-  return !('type' in spec) ? 'mark' in spec : spec.type === 'table' || spec.type === 'map';
-}
+export { isSupported, type SupportedSpec } from './core/spec-kind';
 export interface PreviewHandle {
   export(format: 'svg' | 'png' | 'csv'): string | Promise<Blob> | Promise<string>;
   clearSelection(): void;

@@ -1,6 +1,11 @@
 import type { VizSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
-import { type CompositionRoles, compose, encodingFields, encodingRows } from '../../../composition';
+import {
+  type CompositionRoles,
+  compose,
+  encodingFields,
+  encodingRows,
+} from '../../../core/composition';
 import type { SupportedSpec } from '../../../Preview';
 import { Button, Field, Select } from '../../../ui';
 import { fieldOptions, fromOption, toOption, withNone } from '../../field-options';

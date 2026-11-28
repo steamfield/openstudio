@@ -1,0 +1,62 @@
+import type { StudioProject } from '../project';
+
+/**
+ * The one shape every change to a chart takes: a named, validated, undoable
+ * operation. Controls, the assistant and scripts all call operations through
+ * `applyOperation`; nothing else changes the open chart.
+ */
+
+/** `area.verb`, such as 'layout.setMotion'. */
+export type OperationName = `${string}.${string}`;
+
+/** What an operation may take from outside: ids and time, injected so runs are deterministic. */
+export interface OperationContext {
+  /** The current time in milliseconds since the epoch. */
+  now(): number;
+  /** A new id, unique within the project. */
+  newId(): string;
+}
+
+/** One kind of change. `run` is pure. */
+export interface OperationDef<I> {
+  name: OperationName;
+  /**
+   * Reads input from a control, the assistant or the API.
+   * @throws {OperationInputError} Naming the field that does not parse.
+   */
+  parse(input: unknown): I;
+  /** Sentence case, no final period, names what changed: "Change chart type to Lines", "Rename to “Jobs”". */
+  label(input: I, project: StudioProject): string;
+  /**
+   * The project after the change. Never mutates `project`.
+   * @throws {OperationRefusedError} With a sentence when the change cannot apply.
+   */
+  run(project: StudioProject, input: I, context: OperationContext): StudioProject;
+}
+
+/** An operation of any input type, as the registry holds it. */
+export type AnyOperationDef = OperationDef<unknown>;
+
+/** A request to run the operation `name` on `input`, as a control or the assistant sends it. */
+export interface OperationCall {
+  name: OperationName;
+  input: unknown;
+}
+
+/** Why an operation did not apply: no such operation, bad input, the operation's own rule, or a project that fails validation. */
+export type OperationFailureReason = 'unknown' | 'input' | 'refused' | 'invalid';
+
+/** The project an operation produced with its label, or why it did not apply. */
+export type OperationResult =
+  | { ok: true; project: StudioProject; label: string }
+  | { ok: false; reason: OperationFailureReason; message: string };
+
+/** An operation's input does not parse; the message names the field. */
+export class OperationInputError extends Error {
+  override name = 'OperationInputError';
+}
+
+/** An operation's own rule refuses the change; the message is a sentence for the notice row. */
+export class OperationRefusedError extends Error {
+  override name = 'OperationRefusedError';
+}

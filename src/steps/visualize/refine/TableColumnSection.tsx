@@ -1,6 +1,6 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
-import { fieldType } from '../../../document';
+import { fieldType } from '../../../core/document';
 import { Button, Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { NumberFormatSelect } from './NumberFormatSelect';

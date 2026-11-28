@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { visibleFields } from '../../composition';
+import { visibleFields } from '../../core/composition';
 import type { SupportedSpec } from '../../Preview';
 
 const PREVIEW_LIMIT = 50;

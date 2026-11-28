@@ -1,7 +1,14 @@
-import type { ChartSpec, GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
-import type { SupportedSpec } from './Preview';
+import type { ChartSpec, GeoMapSpec, TableSpec, VizSpec } from '@opendata-ai/openchart-core';
 
 /** Which kind of document a spec is: a chart, a table or a map. Pure. */
+
+/** A visualization the editor supports: a chart, a table or a map. */
+export type SupportedSpec = ChartSpec | Extract<VizSpec, { type: 'table' | 'map' }>;
+
+/** Whether `spec` is a chart, a table or a map, which the editor supports. */
+export function isSupported(spec: VizSpec): spec is SupportedSpec {
+  return !('type' in spec) ? 'mark' in spec : spec.type === 'table' || spec.type === 'map';
+}
 
 /** The chart behind `spec`, or null for a table or a map. */
 export function chartOf(spec: SupportedSpec): ChartSpec | null {

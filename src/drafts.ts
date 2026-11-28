@@ -1,4 +1,4 @@
-import { parseProject, type StudioProject, serializeProject } from './project';
+import { parseProject, type StudioProject, serializeProject } from './core/project';
 
 export const DRAFT_KEY = 'openchart.studio.draft.v1';
 const RECOVERY_PREFIX = `${DRAFT_KEY}.recovery.`;

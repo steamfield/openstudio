@@ -5,11 +5,11 @@ import type {
   SpecPatch,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
-import { type DocumentHistory, editDocument, redoDocument, undoDocument } from '../document';
+import { type DocumentHistory, editDocument, redoDocument, undoDocument } from '../core/document';
+import { newProject, type StudioProject, updateSpec } from '../core/project';
 import type { RecoveryDraft } from '../drafts';
 import type { SupportedSpec } from '../Preview';
 import { revenueSpec } from '../patterns';
-import { newProject, type StudioProject, updateSpec } from '../project';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import type { EditorRoute, VisualizeTab } from './routes';
@@ -141,6 +141,7 @@ export type EditorAction =
   | { type: 'draftOpened'; recoveries: RecoveryDraft[]; autosaveBlocked: boolean; message: string }
   | { type: 'draftRestored'; project: StudioProject }
   | { type: 'projectCommitted'; project: StudioProject }
+  | { type: 'operationApplied'; project: StudioProject; label: string }
   | { type: 'specChanged'; spec: SupportedSpec }
   | { type: 'undone' }
   | { type: 'redone' }
@@ -198,6 +199,9 @@ const documentReducers = {
     autosaveArmed: true,
     selection: EMPTY_SELECTION,
   }),
+  operationApplied: () => {
+    throw new Error('not implemented');
+  },
   specChanged: (state, { spec }) => ({
     ...state,
     history: editDocument(state.history, updateSpec(state.history.present, spec)),

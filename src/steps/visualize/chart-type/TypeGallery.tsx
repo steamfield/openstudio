@@ -1,5 +1,5 @@
 import { type JSX, useId, useMemo } from 'react';
-import type { Composition } from '../../../composition';
+import type { Composition } from '../../../core/composition';
 import type { SupportedSpec } from '../../../Preview';
 import { Tile } from '../../../ui';
 import { ChartThumbnail } from '../../ChartThumbnail';

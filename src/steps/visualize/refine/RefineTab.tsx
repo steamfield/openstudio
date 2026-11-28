@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
+import { chartOf, mapOf, tableOf } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
-import { chartOf, mapOf, tableOf } from '../../../spec-kind';
 import { ChartRefine } from './ChartRefine';
 import { MapRefine } from './MapRefine';
 import { TableRefine } from './TableRefine';

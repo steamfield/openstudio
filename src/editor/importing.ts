@@ -1,14 +1,20 @@
 import { clarity, type VizSpec } from '@opendata-ai/openchart-core';
-import { checkImportSize, type ImportedData, importDelimited, MAX_IMPORT_ROWS } from '../document';
-import { isSupported, type SupportedSpec } from '../Preview';
+import {
+  checkImportSize,
+  type ImportedData,
+  importDelimited,
+  MAX_IMPORT_ROWS,
+} from '../core/document';
 import {
   newProject,
   parseProject,
   replaceSource,
   type StudioProject,
   validateProjectSpec,
-} from '../project';
+} from '../core/project';
+import { isSupported, type SupportedSpec } from '../Preview';
 import type { CommandDeps, ImportOptions } from './commands';
+import { startDocument } from './start-chart';
 import type { ImportKind } from './state';
 
 /**
@@ -107,7 +113,23 @@ export function importDocument(
   options: ImportOptions,
 ): void {
   const kind: ImportKind = isJsonText(text) ? 'project' : options.mode;
-  edits.commit(importedProject(text, options, deps.getState().history.present));
+  const project = importedProject(text, options, deps.getState().history.present);
+  if (options.mode === 'new') {
+    startDocument(
+      {
+        commit(next) {
+          edits.commit(next);
+          return true;
+        },
+        resetDocumentState: () => deps.dispatch({ type: 'imported', kind }),
+        navigate: deps.navigate,
+      },
+      project,
+      { name: 'data' },
+    );
+    return;
+  }
+  edits.commit(project);
   deps.dispatch({ type: 'imported', kind });
   deps.navigate({ name: 'data' });
 }

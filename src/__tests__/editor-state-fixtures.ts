@@ -1,4 +1,5 @@
 import type { DesignDiagnostic, SpecPatch } from '@opendata-ai/openchart-core';
+import { newProject, type StudioProject } from '../core/project';
 import {
   type EditorAction,
   type EditorState,
@@ -7,7 +8,6 @@ import {
   initialEditorState,
 } from '../editor/state';
 import { revenueSpec } from '../patterns';
-import { newProject, type StudioProject } from '../project';
 
 /** Values and builders shared by the editor reducer's tests. */
 

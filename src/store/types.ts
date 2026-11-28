@@ -1,0 +1,73 @@
+/**
+ * The library's storage contract: chart metadata and serialized project
+ * bodies, behind one interface that IndexedDB, memory and (with RFC 12) a
+ * server implement. The store knows nothing about projects. Types only.
+ */
+
+/** What the library lists about a chart; never the project body. */
+export interface ChartMeta {
+  id: string;
+  title: string;
+  /** From CHART_TYPE_LABELS: "Line chart", "Table", "Map", "Custom chart". */
+  typeLabel: string;
+  createdAt: number;
+  updatedAt: number;
+  /** 1 on first put, +1 on every put. */
+  revision: number;
+  /** UTF-8 bytes of the body. */
+  bytes: number;
+  /** The envelope version in the body, or null when unreadable. */
+  formatVersion: number | null;
+  status: 'ok' | 'damaged' | 'newer';
+  /** Why a damaged or newer chart cannot open, in words. */
+  statusReason?: string;
+  /** SVG text, or absent for the type drawing. */
+  thumbnail?: string;
+  /** Set by delete; cleared by restore. */
+  deletedAt?: number;
+}
+
+/** A chart as stored: metadata and the serialized version 2 project text. */
+export interface ChartRecord {
+  meta: ChartMeta;
+  body: string;
+}
+
+/** Options for {@link ChartStore.list}. */
+export interface ListOptions {
+  /** Include soft-deleted charts too. */
+  includeDeleted?: boolean;
+}
+
+/** Options for {@link ChartStore.put}. */
+export interface PutOptions {
+  /** The revision last read; null means "must not exist yet"; omitted means unconditional. */
+  expectedRevision?: number | null;
+}
+
+/** The library's storage. The RFC 12 server implements the same interface. */
+export interface ChartStore {
+  readonly kind: 'indexeddb' | 'memory';
+  /** Metadata of every chart, newest `updatedAt` first; reads no bodies. */
+  list(options?: ListOptions): Promise<ChartMeta[]>;
+  /** The chart with its body, or null; deleted charts too. */
+  get(id: string): Promise<ChartRecord | null>;
+  /**
+   * Writes meta and body in one transaction; returns the stored meta with its new revision.
+   * @throws {StaleWriteError} When `expectedRevision` does not match.
+   * @throws {StoreFullError} When the browser refuses the write for space.
+   */
+  put(record: ChartRecord, options?: PutOptions): Promise<ChartMeta>;
+  /**
+   * Soft delete: sets `deletedAt` to `at`.
+   * @throws {ChartNotFoundError} When no chart has `id`.
+   */
+  delete(id: string, at: number): Promise<void>;
+  /**
+   * Clears `deletedAt`.
+   * @throws {ChartNotFoundError} When no chart has `id`.
+   */
+  restore(id: string): Promise<void>;
+  /** Removes charts deleted before `before`; returns how many. */
+  purge(before: number): Promise<number>;
+}

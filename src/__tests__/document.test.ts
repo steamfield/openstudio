@@ -1,5 +1,7 @@
-import { validateSpec } from '@opendata-ai/openchart-engine';
+import type { ChartSpec, TableSpec } from '@opendata-ai/openchart-core';
+import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
+import { compose } from '../core/composition';
 import {
   checkImportSize,
   coerceField,
@@ -8,8 +10,9 @@ import {
   importDelimited,
   redoDocument,
   undoDocument,
-} from '../document';
-import { applyElementEdit } from '../edit';
+} from '../core/document';
+import { applyElementEdit } from '../core/edit';
+import { newProject, parseProject, prepareProject, updateSpec } from '../core/project';
 import { referencePatterns, revenueSpec } from '../patterns';
 
 describe('workbench document', () => {
@@ -73,5 +76,59 @@ describe('workbench document', () => {
     expect(() =>
       applyElementEdit(source, { ops: [{ op: 'remove', path: '/chrome/nonexistent' }] }),
     ).toThrow();
+  });
+});
+
+// Moved unchanged from authoring.test.ts, which must not change while its history functions move.
+const rows = importDelimited(
+  'place,year,value,upper\nA,2024,10,15\nA,2025,,18\nB,2024,30,32\nB,2025,50,53',
+  (() => {
+    let id = 0;
+    return () => String(++id);
+  })(),
+);
+const table: TableSpec = {
+  type: 'table',
+  data: rows.rows,
+  fields: {
+    ...Object.fromEntries(Object.entries(rows.fields).map(([key, type]) => [key, { type }])),
+    [rows.key]: { type: 'text', role: 'identity' },
+  },
+  rowKey: rows.key,
+  columns: ['place', 'year', 'value', 'upper'].map((key) => ({ key })),
+  chrome: { title: 'Our evidence', source: 'Survey' },
+  watermark: false,
+};
+const viewport = { width: 640, height: 400, onWarn: () => {} };
+
+describe('authoring with public package artifacts', () => {
+  it('summarizes, changes composition, saves/reopens, undoes and restores the original source', () => {
+    const original = newProject(table);
+    const summarized = prepareProject(original, {
+      summary: { groupby: ['place'], field: 'value', op: 'mean' },
+    });
+    expect(summarized.source).toEqual(rows.rows);
+    expect(summarized.spec.data.map((row) => row.value)).toEqual([10, 40]);
+    const chart = compose(summarized.spec, 'bar', {
+      x: 'value',
+      y: 'place',
+      series: '',
+      end: '',
+    }) as ChartSpec;
+    const project = updateSpec(summarized, chart);
+    const layout = compileChart(project.spec, viewport);
+    expect(
+      layout.marks.filter((mark) => mark.type === 'rect').map((mark) => mark.data.value),
+    ).toEqual([10, 40]);
+    const reopened = parseProject(JSON.stringify(project));
+    expect(reopened).toEqual(project);
+    const restored = prepareProject(
+      updateSpec(reopened, compose(reopened.spec, 'table', { x: '', y: '', series: '', end: '' })),
+      {},
+    );
+    expect(restored.spec.data).toEqual(rows.rows);
+    const history = editDocument({ past: [], present: original, future: [] }, project);
+    expect(undoDocument(history).present).toEqual(original);
+    expect(redoDocument(undoDocument(history)).present).toEqual(project);
   });
 });

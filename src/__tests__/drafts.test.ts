@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { newProject } from '../core/project';
 import { createDraftSession, DRAFT_KEY } from '../drafts';
 import { revenueSpec } from '../patterns';
-import { newProject } from '../project';
 
 function storageWithDraft(raw: string) {
   const values = new Map([[DRAFT_KEY, raw]]);

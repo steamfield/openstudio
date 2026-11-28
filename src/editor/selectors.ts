@@ -1,6 +1,6 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { chartOf, tableOf } from '../core/spec-kind';
 import type { SupportedSpec } from '../Preview';
-import { chartOf, tableOf } from '../spec-kind';
 import type { BadgeTone, ButtonVariant } from '../ui';
 import type { EditorRoute } from './routes';
 import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';

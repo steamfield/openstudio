@@ -1,6 +1,6 @@
 import type { EncodingChannel, GeoMapSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useMemo } from 'react';
-import { fieldChannel, visibleFields } from '../../../composition';
+import { fieldChannel, visibleFields } from '../../../core/composition';
 import { Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { fieldOptions, fromOption, toOption } from '../../field-options';

@@ -1,6 +1,6 @@
 import type { ChartSpec, Encoding } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
-import { encodingFields, encodingRows } from '../../../composition';
+import { encodingFields, encodingRows } from '../../../core/composition';
 import { Field, Section, Select } from '../../../ui';
 import { fieldOptions, fromOption, toOption, withNone } from '../../field-options';
 import {

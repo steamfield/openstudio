@@ -1,15 +1,18 @@
 import type { DataRow, VizSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { Dispatch, RefObject } from 'react';
+import type { OperationCall } from '../core/operations/types';
+import { newProject, prepareProject, type StudioProject, serializeProject } from '../core/project';
 import type { createDraftSession } from '../drafts';
 import { isSupported, type PreviewHandle } from '../Preview';
 import { referencePatterns } from '../patterns';
-import { newProject, prepareProject, type StudioProject, serializeProject } from '../project';
 import { exportAs, saveFile } from './downloads';
 import { messageOf } from './errors';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
 import type { EditorRoute } from './routes';
+import { runOperation } from './run-operation';
 import { selectTitle } from './selectors';
+import { startDocument } from './start-chart';
 import type { EditorAction, EditorState } from './state';
 
 /**
@@ -41,6 +44,13 @@ export interface CommandDeps {
 
 /** The commands the steps, dialogs and top bar call. */
 export interface EditorCommands {
+  /** Applies the operation `call` to the document; false, with a notice saying why, when it is refused. */
+  apply(call: OperationCall): boolean;
+  /**
+   * Applies the operation `call` for a dialog.
+   * @throws When the operation is refused, with the message the dialog shows.
+   */
+  applyInDialog(call: OperationCall): void;
   /** Validates `next` and makes it the present; false, with a notice saying why, when it is refused. */
   commit(next: StudioProject): boolean;
   /** Validates `next` and keeps the source and preparation; false, with a notice saying why, when refused. */
@@ -156,9 +166,15 @@ function changeSpec(deps: CommandDeps, next: VizSpec, report: RefusalReport): bo
 function chooseSample(deps: CommandDeps, id: string): void {
   const sample = referencePatterns.find((pattern) => pattern.id === id);
   if (!sample) throw new Error(`There is no sample called "${id}".`);
-  if (!commitProject(deps, newProject(structuredClone(sample.spec)), showNotice)) return;
-  deps.dispatch({ type: 'sampleChosen', id });
-  deps.navigate({ name: 'visualize', tab: deps.getState().visualizeTab });
+  startDocument(
+    {
+      commit: (project) => commitProject(deps, project, showNotice),
+      resetDocumentState: () => deps.dispatch({ type: 'sampleChosen', id }),
+      navigate: deps.navigate,
+    },
+    newProject(structuredClone(sample.spec)),
+    { name: 'visualize', tab: deps.getState().visualizeTab },
+  );
 }
 
 /**
@@ -214,6 +230,10 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     },
   };
   return {
+    apply: (call) => runOperation(deps, call, (message) => showNotice(deps, message)),
+    applyInDialog(call) {
+      runOperation(deps, call, (message) => throwRefusal(deps, message));
+    },
     commit,
     change,
     undo: () => deps.dispatch({ type: 'undone' }),

@@ -1,5 +1,5 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
-import type { Preparation } from '../../project';
+import type { Preparation } from '../../core/project';
 import type { SelectOption } from '../../ui';
 import { NONE, withNone } from '../field-options';
 

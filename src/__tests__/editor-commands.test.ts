@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_PROJECT_BYTES, newProject } from '../core/project';
 import { createDraftSession } from '../drafts';
 import { createCommands } from '../editor/commands';
 import { applyJson, type DocumentEdits } from '../editor/importing';
 import type { EditorRoute } from '../editor/routes';
 import { type EditorAction, type EditorState, initialEditorState } from '../editor/state';
 import { revenueSpec } from '../patterns';
-import { MAX_PROJECT_BYTES, newProject } from '../project';
 import { titled } from './editor-state-fixtures';
 
 /** The editor's commands, run against a real state with the actions they send recorded. */

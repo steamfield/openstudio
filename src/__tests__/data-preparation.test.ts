@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Preparation } from '../project';
+import type { Preparation } from '../core/project';
 import {
   applyBlocker,
   filterValueOptions,

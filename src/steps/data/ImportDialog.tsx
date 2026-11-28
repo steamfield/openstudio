@@ -1,9 +1,9 @@
 import { type JSX, useMemo, useState } from 'react';
-import { type ImportedData, importDelimited } from '../../document';
+import { type ImportedData, importDelimited } from '../../core/document';
+import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
 import type { ImportOptions } from '../../editor/commands';
 import { useEditor } from '../../editor/EditorProvider';
 import { messageOf } from '../../editor/errors';
-import { MAX_PROJECT_BYTES, type StudioProject } from '../../project';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
 
 /**

@@ -7,7 +7,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { fieldType } from './document';
-import type { SupportedSpec } from './Preview';
+import type { SupportedSpec } from './spec-kind';
 
 export const compositionNames = {
   bar: 'Bars',

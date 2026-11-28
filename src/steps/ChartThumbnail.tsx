@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import type { Composition } from '../composition';
+import type { Composition } from '../core/composition';
 
 /**
  * Monochrome chart-type drawings for tiles, in an 88 by 56 box and drawn only in

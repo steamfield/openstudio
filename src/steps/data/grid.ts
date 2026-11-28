@@ -1,5 +1,5 @@
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import type { FieldType } from '../../document';
+import type { FieldType } from '../../core/document';
 import type { SelectOption } from '../../ui';
 
 const PAGE_SIZE = 20;

@@ -1,6 +1,6 @@
 import { type Dispatch, type RefObject, useEffect } from 'react';
+import type { StudioProject } from '../core/project';
 import type { createDraftSession } from '../drafts';
-import type { StudioProject } from '../project';
 import { messageOf } from './errors';
 import type { EditorRoute } from './routes';
 import type { EditorAction, EditorState } from './state';

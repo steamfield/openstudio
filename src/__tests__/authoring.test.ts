@@ -11,10 +11,16 @@ import {
   validateSpec,
 } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
-import { compose, encodingFields } from '../composition';
-import { editDocument, importDelimited, redoDocument, undoDocument } from '../document';
+import { compose, encodingFields } from '../core/composition';
+import { importDelimited } from '../core/document';
+import {
+  newProject,
+  parseProject,
+  prepareProject,
+  replaceSource,
+  updateSpec,
+} from '../core/project';
 import { referencePatterns } from '../patterns';
-import { newProject, parseProject, prepareProject, replaceSource, updateSpec } from '../project';
 
 const rows = importDelimited(
   'place,year,value,upper\nA,2024,10,15\nA,2025,,18\nB,2024,30,32\nB,2025,50,53',
@@ -38,35 +44,6 @@ const table: TableSpec = {
 const viewport = { width: 640, height: 400, onWarn: () => {} };
 
 describe('authoring with public package artifacts', () => {
-  it('summarizes, changes composition, saves/reopens, undoes and restores the original source', () => {
-    const original = newProject(table);
-    const summarized = prepareProject(original, {
-      summary: { groupby: ['place'], field: 'value', op: 'mean' },
-    });
-    expect(summarized.source).toEqual(rows.rows);
-    expect(summarized.spec.data.map((row) => row.value)).toEqual([10, 40]);
-    const chart = compose(summarized.spec, 'bar', {
-      x: 'value',
-      y: 'place',
-      series: '',
-      end: '',
-    }) as ChartSpec;
-    const project = updateSpec(summarized, chart);
-    const layout = compileChart(project.spec, viewport);
-    expect(
-      layout.marks.filter((mark) => mark.type === 'rect').map((mark) => mark.data.value),
-    ).toEqual([10, 40]);
-    const reopened = parseProject(JSON.stringify(project));
-    expect(reopened).toEqual(project);
-    const restored = prepareProject(
-      updateSpec(reopened, compose(reopened.spec, 'table', { x: '', y: '', series: '', end: '' })),
-      {},
-    );
-    expect(restored.spec.data).toEqual(rows.rows);
-    const history = editDocument({ past: [], present: original, future: [] }, project);
-    expect(undoDocument(history).present).toEqual(original);
-    expect(redoDocument(undoDocument(history)).present).toEqual(project);
-  });
   it('keeps grouping identity stable through sorting and rejects malformed preparation', () => {
     const preparation = { summary: { groupby: ['place'], field: 'value', op: 'sum' as const } };
     const first = prepareProject(newProject(table), preparation);

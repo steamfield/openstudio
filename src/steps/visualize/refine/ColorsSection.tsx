@@ -1,7 +1,7 @@
 import type { ChartSpec, Encoding } from '@opendata-ai/openchart-core';
 import { type JSX, useMemo } from 'react';
-import { encodingFields, encodingRows } from '../../../composition';
-import { changeSeriesColor, seriesColors } from '../../../series-style';
+import { encodingFields, encodingRows } from '../../../core/composition';
+import { changeSeriesColor, seriesColors } from '../../../core/series-style';
 import { ColorField, Field, Section, Select } from '../../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../../field-options';
 

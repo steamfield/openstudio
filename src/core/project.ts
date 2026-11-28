@@ -14,7 +14,7 @@ import {
 } from '@opendata-ai/openchart-engine';
 import { assertCompositionObservations } from './composition';
 import { checkImportSize, fieldType, MAX_IMPORT_ROWS } from './document';
-import { isSupported, type SupportedSpec } from './Preview';
+import { isSupported, type SupportedSpec } from './spec-kind';
 
 export interface Preparation {
   filter?: { field: string; value: string };

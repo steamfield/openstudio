@@ -5,7 +5,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { type RecommendationRoles, recommendCompositions } from '@opendata-ai/openchart-engine';
 import { type JSX, useId, useMemo } from 'react';
-import { encodingRows, visibleFields } from '../../../composition';
+import { encodingRows, visibleFields } from '../../../core/composition';
 import { isSupported, type SupportedSpec } from '../../../Preview';
 import { Field, Select, Tile } from '../../../ui';
 import { ChartThumbnail } from '../../ChartThumbnail';

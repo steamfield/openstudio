@@ -1,5 +1,5 @@
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import { type FieldType, fieldType } from '../document';
+import { type FieldType, fieldType } from '../core/document';
 import type { IconName, SelectOption } from '../ui';
 
 /**

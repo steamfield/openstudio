@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { newProject, updateSpec } from '../core/project';
 import { type EditorState, EMPTY_SELECTION, initialEditorState } from '../editor/state';
 import { referencePatterns, revenueSpec } from '../patterns';
-import { newProject, updateSpec } from '../project';
 import { pinned, run, titled, withHistory } from './editor-state-fixtures';
 
 describe('editor state: document, drafts and history', () => {

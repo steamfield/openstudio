@@ -1,5 +1,5 @@
 import type { ChartSpec, Encoding, EncodingChannel, LabelSpec } from '@opendata-ai/openchart-core';
-import { assertCompositionObservations, encodingRows } from '../../../composition';
+import { assertCompositionObservations, encodingRows } from '../../../core/composition';
 import type { SelectOption } from '../../../ui';
 
 /**
