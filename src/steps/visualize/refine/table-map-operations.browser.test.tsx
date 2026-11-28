@@ -1,8 +1,10 @@
+/** Named undo for table and map Refine controls in the rendered editor. */
+
 import { expect, test } from 'vitest';
 import { ratesTable } from '../../../__tests__/fixtures/phase-3-projects';
 import { newProject } from '../../../core/project';
 import { renderStudio } from '../../../test/studio';
-import { preview, sectionHead } from '../visualize.browser';
+import { chooseSample, preview, readDocument, sectionHead, select } from '../visualize.browser';
 
 test('moving Rate before Year leaves a named undo step', async () => {
   const studio = await renderStudio({ project: newProject(ratesTable) });
@@ -16,4 +18,44 @@ test('moving Rate before Year leaves a named undo step', async () => {
   await expect.element(undo).toHaveAccessibleDescription('Move the Rate column earlier');
   await undo.click();
   await expect.element(headings.nth(0)).toHaveAccessibleName(/^Year\b/);
+});
+
+test('renaming a second column for Rate leaves the first heading alone', async () => {
+  const studio = await renderStudio({
+    project: newProject({
+      ...ratesTable,
+      columns: [...ratesTable.columns, { key: 'Rate', label: 'Change rate' }],
+    }),
+  });
+  const headings = preview(studio).getByRole('columnheader');
+  await expect.element(headings.nth(1)).toHaveAccessibleName(/^Rate\b/);
+  await expect.element(headings.nth(2)).toHaveAccessibleName(/^Change rate\b/);
+
+  await sectionHead(studio, 'Change rate Column').click();
+  await studio.getByRole('textbox', { name: 'Column heading', exact: true }).fill('Rate change');
+  await studio.userEvent.tab();
+
+  await expect.element(headings.nth(1)).toHaveAccessibleName(/^Rate$/);
+  await expect.element(headings.nth(2)).toHaveAccessibleName(/^Rate change\b/);
+});
+
+test('restoring automatic map number format leaves a named undo step', async () => {
+  const studio = await renderStudio();
+  await chooseSample(studio, 'A geographic lens');
+  const before = await readDocument(studio);
+  if (!('type' in before) || before.type !== 'map' || !before.encoding.color)
+    throw new Error('Expected a map with a color encoding.');
+  const { format, ...color } = before.encoding.color;
+  expect(format).toBe('$,.0f');
+
+  await select(studio, /Number format$/, 'Automatic');
+  expect(await readDocument(studio)).toEqual({
+    ...before,
+    encoding: { ...before.encoding, color },
+  });
+
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Use the automatic map number format');
+  await undo.click();
+  expect(await readDocument(studio)).toEqual(before);
 });
