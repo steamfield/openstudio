@@ -18,7 +18,7 @@ export async function createLibraryChart(page: Page, title: string, text: string
   await page.getByRole('link', { name: 'New chart', exact: true }).click();
   await page.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(text);
   await page.getByRole('button', { name: 'Create chart', exact: true }).click();
-  const initialTitle = 'Untitled chart';
+  const initialTitle = 'What does your data show?';
   await expect(page.getByRole('button', { name: `${initialTitle}, document menu` })).toBeVisible();
   await openLibrary(page);
   await chooseLibraryAction(page, initialTitle, 'Rename');
