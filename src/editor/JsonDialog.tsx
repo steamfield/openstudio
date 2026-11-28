@@ -1,3 +1,5 @@
+/** Edits and downloads a chart's portable JSON spec. */
+
 import { type JSX, useState } from 'react';
 import { Button, Dialog, Notice, TextArea } from '../ui';
 import { useEditor } from './EditorProvider';
@@ -14,13 +16,18 @@ const JSON_ROWS = 20;
 
 /** The open dialog's body and actions. It mounts on open, so its text starts from the current spec. */
 function JsonEditor(): JSX.Element {
-  const { spec, dispatch, applyJson, saveFile } = useEditor();
+  const { spec, state, dispatch, applyJson, saveFile } = useEditor();
   const [json, setJson] = useState(() => JSON.stringify(spec, null, 2));
   const [error, setError] = useState('');
+  const [creationFailed, setCreationFailed] = useState(false);
+  const message =
+    error || (creationFailed && state.notice?.tone === 'danger' ? state.notice.message : '');
   const close = () => dispatch({ type: 'dialogClosed' });
-  const apply = () => {
+  const apply = async () => {
+    setError('');
+    setCreationFailed(false);
     try {
-      applyJson(json);
+      if ((await applyJson(json)) === false) setCreationFailed(true);
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -46,7 +53,7 @@ function JsonEditor(): JSX.Element {
     >
       <p>This is the same VizSpec used by the library. Editing JSON is optional.</p>
       <TextArea label="JSON spec" value={json} onChange={setJson} rows={JSON_ROWS} isMono />
-      {error && <Notice tone="danger" title={error} />}
+      {message && <Notice tone="danger" title={message} />}
     </Dialog>
   );
 }

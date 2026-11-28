@@ -1,3 +1,5 @@
+/** The editor state and its pure reducer. */
+
 import type {
   DesignDiagnostic,
   DesignQuestion,
@@ -15,11 +17,6 @@ import { overlayReducers } from './overlayReducers';
 import type { EditorRoute, VisualizeTab } from './routes';
 import { EMPTY_SELECTION } from './selection';
 
-/**
- * The editor's state and the reducer that changes it. Pure: no storage, timers
- * or DOM. Side effects live in the commands and the provider.
- */
-
 /** Where an import came from: a saved project, a new document, or new rows for this design. */
 export type ImportKind = 'project' | 'new' | 'replace';
 
@@ -31,6 +28,9 @@ export type DataView = 'source' | 'prepared';
 
 /** Where the latest edit is on its way to the chart store. */
 export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed' | 'conflict';
+
+/** The kind of failure reported by a chart write. */
+export type SaveFailureKind = 'full' | 'failed';
 
 /** The modal dialog that is open, if any. */
 export type EditorDialog = 'import' | 'json' | 'fix';
@@ -50,7 +50,7 @@ export interface EditorNotice {
   /** What raised it, which decides the actions the row offers. */
   source: NoticeSource;
   /** The reason a write failed, when the source is save. */
-  kind?: 'full' | 'failed';
+  kind?: SaveFailureKind;
 }
 
 /** The canvas selection when nothing is previewed or pinned. */
@@ -64,6 +64,10 @@ export interface EditorState {
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
+  /** The active save failure, retained while a retry is pending. */
+  saveFailureKind: SaveFailureKind | null;
+  /** Why this browser is keeping edits in memory only, when storage is unavailable. */
+  unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
   visualizeTab: VisualizeTab;
 
@@ -109,6 +113,8 @@ export function initialEditorState(): EditorState {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     autosaveArmed: false,
     saveStatus: 'idle',
+    saveFailureKind: null,
+    unavailableReason: null,
     visualizeTab: 'refine',
     question: 'comparison',
     roles: {},
@@ -130,7 +136,12 @@ export function initialEditorState(): EditorState {
 
 /** Something that happened, which the reducer turns into the next state. */
 export type EditorAction =
-  | { type: 'chartOpened'; project: StudioProject; revision: number }
+  | {
+      type: 'chartOpened';
+      project: StudioProject;
+      revision: number;
+      unavailableReason?: string | null;
+    }
   | { type: 'projectCommitted'; project: StudioProject }
   | { type: 'operationApplied'; project: StudioProject; label: string }
   | { type: 'specChanged'; spec: SupportedSpec }
@@ -159,7 +170,7 @@ export type EditorAction =
   | { type: 'noticeDismissed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
-  | { type: 'saveFailed'; kind: 'full' | 'failed'; message: string }
+  | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
   | { type: 'saveConflicted'; current: ChartMeta }
   | { type: 'routeChanged'; route: EditorRoute };
 
@@ -175,12 +186,21 @@ const LEGACY_EDIT_LABEL = 'Edit the chart';
 
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
-  chartOpened: (state, { project }) => ({
+  chartOpened: (state, { project, unavailableReason = null }) => ({
     ...state,
     history: { past: [], present: project, future: [] },
     autosaveArmed: false,
     saveStatus: 'saved',
-    notice: null,
+    saveFailureKind: null,
+    unavailableReason,
+    roles: {},
+    previewYear: null,
+    selection: EMPTY_SELECTION,
+    dialog: null,
+    patch: null,
+    notice: unavailableReason
+      ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
+      : null,
   }),
   projectCommitted: (state, { project }) => ({
     ...state,

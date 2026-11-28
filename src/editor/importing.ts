@@ -12,15 +12,14 @@ import type { OperationCall } from '../core/operations/types';
 import { newProject, parseProject, type StudioProject, validateProjectSpec } from '../core/project';
 import { isSupported, type SupportedSpec } from '../core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
-import { startDocument } from './start-chart';
 
 /** The validating edits an import ends in; each throws the reason when it refuses the edit. */
 export interface DocumentEdits {
   /**
-   * Makes `next` the present.
+   * Starts a separate chart with `next`.
    * @throws Error when `next` does not serialize or validate.
    */
-  commit(next: StudioProject): void;
+  commit(next: StudioProject): undefined | Promise<boolean>;
   /**
    * Puts `next` in the present project and derives its chart type, keeping the source and recipe.
    * @throws {Error} When `next` changes prepared rows, cannot serialize, or is invalid.
@@ -73,53 +72,24 @@ function parseJsonSpec(text: string): SupportedSpec {
 }
 
 /**
- * Commits the imported document, resets what belonged to the old one, and opens Data.
+ * Starts a chart for JSON and new data, or replaces the current chart's rows.
  * @throws {SyntaxError} When an imported document is malformed JSON.
  * @throws {Error} When the import is refused. The dialog stays open with its input.
  */
 export function importDocument(
   deps: CommandDeps,
-  edits: DocumentEdits,
   text: string,
   options: ImportOptions,
   applyInDialog: (call: OperationCall) => void,
-): void {
-  if (isJsonText(text)) {
-    startImportedDocument(deps, edits, parseProject(text), 'project');
-    return;
-  }
+  startNew: (project: StudioProject, delimited?: boolean) => Promise<boolean>,
+): boolean | Promise<boolean> {
+  if (isJsonText(text)) return startNew(parseProject(text));
   const imported = importDelimited(text);
-  if (options.mode === 'new') {
-    startImportedDocument(deps, edits, tableProject(imported), 'new');
-    return;
-  }
+  if (options.mode === 'new') return startNew(tableProject(imported), true);
   applyInDialog({ name: 'data.replaceData', input: { imported, mapping: options.mapping } });
   deps.dispatch({ type: 'imported', kind: 'replace' });
   deps.navigate({ name: 'data' });
-}
-
-/**
- * Starts a document from a parsed import and opens Data.
- * @throws {Error} When the project cannot serialize or validate.
- */
-function startImportedDocument(
-  deps: CommandDeps,
-  edits: DocumentEdits,
-  project: StudioProject,
-  kind: 'new' | 'project',
-): void {
-  startDocument(
-    {
-      commit(next) {
-        edits.commit(next);
-        return true;
-      },
-      resetDocumentState: () => deps.dispatch({ type: 'imported', kind }),
-      navigate: deps.navigate,
-    },
-    project,
-    { name: 'data' },
-  );
+  return true;
 }
 
 /**
@@ -128,7 +98,11 @@ function startImportedDocument(
  * @throws {Error} When the JSON is invalid, unsupported, too large, would change
  *   prepared rows, or `edits` refuses it; the dialog stays open.
  */
-export function applyJson(deps: CommandDeps, edits: DocumentEdits, text: string): void {
+export function applyJson(
+  deps: CommandDeps,
+  edits: DocumentEdits,
+  text: string,
+): undefined | Promise<boolean> {
   const spec = parseJsonSpec(text);
   const project = deps.getState().history.present;
   if (project.recipe.length || sameRows(spec.data, project.spec.data)) {
@@ -136,5 +110,5 @@ export function applyJson(deps: CommandDeps, edits: DocumentEdits, text: string)
     deps.dispatch({ type: 'dialogClosed' });
     return;
   }
-  startImportedDocument(deps, edits, newProject(spec), 'project');
+  return edits.commit(newProject(spec));
 }
