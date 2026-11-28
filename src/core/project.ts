@@ -1,9 +1,10 @@
+/** Manages the version 1 project envelope and its authored visualization. */
+
 import type {
   AggregateOp,
   DataRow,
   FieldMetadata,
   TableSpec,
-  Transform,
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import {
@@ -14,8 +15,12 @@ import {
 } from '@opendata-ai/openchart-engine';
 import { assertCompositionObservations } from './composition';
 import { checkImportSize, fieldType, MAX_IMPORT_ROWS } from './document';
+import { stepsFromPreparation } from './recipe/legacy';
+import { runRecipe } from './recipe/run';
+import { groupIdentityField, summaryField } from './recipe/summarize';
 import { isSupported, type SupportedSpec } from './spec-kind';
 
+/** The filter and summary saved in a version 1 project. */
 export interface Preparation {
   filter?: { field: string; value: string };
   summary?: {
@@ -35,6 +40,10 @@ export interface StudioProject {
   sourceFields?: Record<string, FieldMetadata>;
   preparation: Preparation;
 }
+/**
+ * Starts a project from an authored spec, using its data as the source.
+ * @throws Error when the spec is outside the supported chart, map, and table types.
+ */
 export function newProject(spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
   return {
@@ -49,47 +58,37 @@ export function newProject(spec: VizSpec): StudioProject {
     preparation: {},
   };
 }
-function groupIdentityField(source: DataRow[]): string {
-  const fields = new Set(source.flatMap(Object.keys));
-  let key = '_studioGroup';
-  while (fields.has(key)) key = `_${key}`;
-  return key;
-}
+
+/** The maximum serialized project size in bytes. */
 export const MAX_PROJECT_BYTES = 20_000_000;
+
+/**
+ * Serializes a Studio project as JSON.
+ * @throws Error when the serialized project exceeds the project size limit.
+ * @throws TypeError when a project value cannot be serialized as JSON.
+ */
 export function serializeProject(project: StudioProject): string {
   const text = JSON.stringify(project);
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
     throw new Error('This project exceeds 20 MB. Reduce the source data before saving.');
   return text;
 }
-function summaryField(source: DataRow[], summary: NonNullable<Preparation['summary']>): string {
-  if (summary.op !== 'count') return summary.field;
-  const names = new Set(source.flatMap(Object.keys));
-  let field = 'Row count';
-  while (names.has(field)) field = `_${field}`;
-  return field;
-}
+
+/**
+ * Runs version 1 preparation over source rows, including drafts used for previews.
+ * @throws TypeError when a cell cannot be converted to text or a grouping value cannot be
+ * serialized as JSON.
+ */
 export function prepareRows(source: DataRow[], preparation: Preparation): DataRow[] {
-  const filtered = preparation.filter
-    ? source.filter(
-        (row) => String(row[preparation.filter!.field] ?? '') === preparation.filter!.value,
-      )
-    : source;
-  if (!preparation.summary) return filtered;
-  const { groupby, field, op } = preparation.summary;
-  const transform: Transform = {
-    aggregate: [{ field, op, as: summaryField(source, preparation.summary) }],
-    groupby,
-  };
-  const identityField = groupIdentityField(source);
-  return runTransforms(filtered, [transform]).map((row) => ({
-    ...row,
-    [identityField]: JSON.stringify([
-      transform,
-      groupby.map((key) => [typeof row[key], row[key] ?? null]),
-    ]),
-  }));
+  return runRecipe(source, stepsFromPreparation(preparation));
 }
+
+/**
+ * Applies version 1 preparation and updates the visualization's rows and field metadata.
+ * @throws Error when the preparation uses unavailable or incompatible fields, changes an
+ * authored transform pipeline, or creates overlapping observations.
+ * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
+ */
 export function prepareProject(project: StudioProject, preparation: Preparation): StudioProject {
   const sourceNames = new Set(project.source.flatMap(Object.keys));
   if (preparation.filter && !sourceNames.has(preparation.filter.field))
@@ -208,7 +207,12 @@ export function validateProjectSpec(input: unknown): ValidationResult {
     return result;
   }
 }
-/** Recover legacy plain specs as well as versioned projects; reject untrusted envelopes. */
+/**
+ * Recovers a Studio project from its envelope or a legacy plain spec.
+ * @throws SyntaxError when the text contains invalid JSON.
+ * @throws Error when the project exceeds a limit, uses an unsupported version, or fails validation.
+ * @throws TypeError when preparation needs to convert a cell to text and cannot.
+ */
 export function parseProject(text: string): StudioProject {
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
     throw new Error('Choose a Studio project smaller than 20 MB.');
@@ -269,7 +273,10 @@ export function parseProject(text: string): StudioProject {
   if (!checked.valid) throw new Error(checked.errors.map((error) => error.message).join('\n'));
   return { ...prepared, spec };
 }
-/** Changing appearance never discards the source or preparation recipe. */
+/**
+ * Updates the visualization while retaining the source and preparation.
+ * @throws Error when the spec is outside the supported chart, map, and table types.
+ */
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
   const available = new Set(project.spec.data.flatMap(Object.keys));
@@ -294,7 +301,12 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
   return { ...project, spec, sourceColumns, sourceFields, sourceKey };
 }
 
-/** Replace source values while retaining the document and explicit preparation. */
+/**
+ * Replaces source values while retaining the document and explicit preparation.
+ * @throws Error when a mapping is incomplete or reuses a replacement column, an axis loses numeric
+ * data, or the preparation cannot be applied to the new source.
+ * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
+ */
 export function replaceSource(
   project: StudioProject,
   imported: import('./document').ImportedData,
