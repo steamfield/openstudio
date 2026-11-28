@@ -16,8 +16,6 @@ import {
 export interface TableRefineProps {
   /** The table being refined. */
   spec: TableSpec;
-  /** Legacy prop supplied by the Refine router. */
-  onChange(spec: TableSpec): void;
 }
 
 interface ColumnSectionKey {

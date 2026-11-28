@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newProject } from '../core/project';
 import {
   type EditorAction,
   type EditorState,
@@ -176,8 +177,12 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
   it('never mutates the state it is given', () => {
     const actions: EditorAction[] = [
       { type: 'chartOpened', project: titled('Opened'), revision: 1 },
-      { type: 'projectCommitted', project: titled('Committed') },
-      { type: 'specChanged', spec: { ...revenueSpec, watermark: true } },
+      { type: 'operationApplied', project: titled('Committed'), label: 'Rename to “Committed”' },
+      {
+        type: 'operationApplied',
+        project: newProject({ ...revenueSpec, watermark: true }),
+        label: 'Show the watermark',
+      },
       { type: 'undone' },
       { type: 'redone' },
       { type: 'imported', kind: 'new' },

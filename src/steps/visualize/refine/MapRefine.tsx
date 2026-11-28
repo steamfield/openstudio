@@ -14,8 +14,6 @@ import { joinReport, MAP_PALETTE_OPTIONS } from './table-map-options';
 export interface MapRefineProps {
   /** The map being refined. */
   spec: GeoMapSpec;
-  /** Legacy prop supplied by the Refine router. */
-  onChange(spec: GeoMapSpec): void;
 }
 
 /** Map field mappings, appearance and reader controls, followed by the geographic join report. */

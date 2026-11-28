@@ -1,6 +1,5 @@
 /** Parses import and JSON dialog inputs and applies their edits. */
 
-import type { VizSpec } from '@opendata-ai/openchart-core';
 import { checkImportSize, importDelimited, MAX_IMPORT_ROWS, sameRows } from '../core/document';
 import { isJsonDocument, newChartFromText } from '../core/new-chart';
 import type { OperationCall } from '../core/operations/types';
@@ -8,18 +7,18 @@ import { newProject, type StudioProject, validateProjectSpec } from '../core/pro
 import { isSupported, type SupportedSpec } from '../core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
 
-/** The validating edits an import ends in; each throws the reason when it refuses the edit. */
+/** The actions an import or JSON edit can take. */
 export interface DocumentEdits {
   /**
    * Starts a separate chart with `next`.
-   * @throws Error when `next` does not serialize or validate.
+   * @throws {Error} When `next` does not serialize or validate.
    */
-  commit(next: StudioProject): undefined | Promise<boolean>;
+  startNew(next: StudioProject, delimited?: boolean): Promise<boolean>;
   /**
-   * Puts `next` in the present project and derives its chart type, keeping the source and recipe.
-   * @throws {Error} When `next` changes prepared rows, cannot serialize, or is invalid.
+   * Applies a named operation to the open chart.
+   * @throws {Error} When the operation is refused, with the message the dialog shows.
    */
-  change(next: VizSpec): void;
+  applyInDialog(call: OperationCall): void;
 }
 
 /**
@@ -47,13 +46,12 @@ export function importDocument(
   deps: CommandDeps,
   text: string,
   options: ImportOptions,
-  applyInDialog: (call: OperationCall) => void,
-  startNew: (project: StudioProject, delimited?: boolean) => Promise<boolean>,
+  edits: DocumentEdits,
 ): boolean | Promise<boolean> {
-  if (isJsonDocument(text)) return startNew(newChartFromText(text));
-  if (options.mode === 'new') return startNew(newChartFromText(text), true);
+  if (isJsonDocument(text)) return edits.startNew(newChartFromText(text));
+  if (options.mode === 'new') return edits.startNew(newChartFromText(text), true);
   const imported = importDelimited(text);
-  applyInDialog({ name: 'data.replaceData', input: { imported, mapping: options.mapping } });
+  edits.applyInDialog({ name: 'data.replaceData', input: { imported, mapping: options.mapping } });
   deps.dispatch({ type: 'imported', kind: 'replace' });
   deps.navigate({ name: 'data' });
   return true;
@@ -73,9 +71,9 @@ export function applyJson(
   const spec = parseJsonSpec(text);
   const project = deps.getState().history.present;
   if (project.recipe.length || sameRows(spec.data, project.spec.data)) {
-    edits.change(spec);
+    edits.applyInDialog({ name: 'document.replaceSpec', input: { spec } });
     deps.dispatch({ type: 'dialogClosed' });
     return;
   }
-  return edits.commit(newProject(spec));
+  return edits.startNew(newProject(spec));
 }

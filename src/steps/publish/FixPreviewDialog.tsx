@@ -4,6 +4,7 @@ import type { SpecPatch } from '@opendata-ai/openchart-core';
 import { type JSX, useMemo, useState } from 'react';
 import { applyPublishFix } from '../../core/operations/publish';
 import { OperationRefusedError } from '../../core/operations/types';
+import { staticPreviewSpec } from '../../core/preview-spec';
 import { useEditor } from '../../editor/EditorProvider';
 import { messageOf } from '../../editor/errors';
 import { Preview, type SupportedSpec } from '../../Preview';
@@ -38,7 +39,7 @@ function StaticPreview({ heading, spec }: StaticPreviewProps): JSX.Element {
   return (
     <section className="grid gap-2">
       <h3 className="type-label-strong text-ink">{heading}</h3>
-      <Preview spec={{ ...spec, animation: false }} replay={0} onInspect={ignoreChange} />
+      <Preview spec={staticPreviewSpec(spec)} replay={0} onInspect={ignoreChange} />
     </section>
   );
 }

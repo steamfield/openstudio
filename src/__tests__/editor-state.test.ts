@@ -43,12 +43,12 @@ describe('editor state: document and history', () => {
     expect(state.autosaveArmed).toBe(false);
   });
 
-  it('commits a project as an undoable edit and clears the selection', () => {
+  it('applies a source edit as an undoable change and clears the selection', () => {
     const start = { ...initialEditorState(), selection: pinned };
-    const next = titled('Committed');
-    const state = run(start, { type: 'projectCommitted', project: next });
+    const next = newProject({ ...revenueSpec, data: revenueSpec.data.slice(1) });
+    const state = run(start, { type: 'operationApplied', project: next, label: 'Edit the data' });
     expect(state.history).toEqual({
-      past: [{ project: start.history.present, label: 'Edit the chart' }],
+      past: [{ project: start.history.present, label: 'Edit the data' }],
       present: next,
       future: [],
     });
@@ -56,34 +56,37 @@ describe('editor state: document and history', () => {
     expect(state.selection).toEqual(EMPTY_SELECTION);
   });
 
-  it('changes the spec within the present project and keeps the selection', () => {
+  it('applies a spec edit within the present project and keeps the selection', () => {
     const start = { ...initialEditorState(), selection: pinned };
     const spec = { ...revenueSpec, chrome: { ...revenueSpec.chrome, title: 'Changed' } };
-    const state = run(start, { type: 'specChanged', spec });
-    expect(state.history.present).toEqual(updateSpec(start.history.present, spec));
+    const project = updateSpec(start.history.present, spec);
+    const state = run(start, { type: 'operationApplied', project, label: 'Rename to “Changed”' });
+    expect(state.history.present).toEqual(project);
     expect(state.history.past).toEqual([
-      { project: start.history.present, label: 'Edit the chart' },
+      { project: start.history.present, label: 'Rename to “Changed”' },
     ]);
     expect(state.autosaveArmed).toBe(true);
     expect(state.selection).toBe(pinned);
   });
 
-  it('leaves history untouched by a commit equal to the present, and still arms', () => {
+  it('leaves history untouched by an applied project equal to the present, and still arms', () => {
     const start = initialEditorState();
     const state = run(start, {
-      type: 'projectCommitted',
+      type: 'operationApplied',
       project: structuredClone(start.history.present),
+      label: 'Edit the JSON',
     });
     expect(state.history).toBe(start.history);
     expect(state.autosaveArmed).toBe(true);
   });
 
   it('keeps at most 100 undo steps', () => {
-    const commits = Array.from({ length: 105 }, (_, index) => ({
-      type: 'projectCommitted' as const,
+    const edits = Array.from({ length: 105 }, (_, index) => ({
+      type: 'operationApplied' as const,
       project: titled(`Version ${index}`),
+      label: `Rename to “Version ${index}”`,
     }));
-    expect(run(initialEditorState(), ...commits).history.past).toHaveLength(100);
+    expect(run(initialEditorState(), ...edits).history.past).toHaveLength(100);
   });
 
   it('undoes and redoes, arming autosave, and stops at either end', () => {
