@@ -15,6 +15,22 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Primitives', level: 1 })).toBeVisible();
 });
 
+test('Select: a tap chooses an option on a touch device', async ({ page }, info) => {
+  test.skip(!['studio-phone', 'studio-webkit'].includes(info.project.name), 'Runs on phone and WebKit');
+
+  const block = region(page, 'Select');
+  const trigger = block.getByRole('button', { name: /Measure/ });
+  const listbox = page.getByRole('listbox');
+  await expect(trigger).toHaveText('Choose a field');
+  await trigger.tap();
+  await expect(listbox).toBeVisible();
+  await expect(listbox.getByRole('option', { name: /Custom order/ })).toBeDisabled();
+  await listbox.getByRole('option', { name: /^Rate/ }).tap();
+  await expect(listbox).toBeHidden();
+  await expect(trigger).toHaveText('Rate');
+  await expect(block.getByRole('status', { name: 'Measure value', exact: true })).toHaveText('rate');
+});
+
 test('Page: at 320px wide the specimen has no horizontal overflow', async ({ page }) => {
   desktopOnly();
   await page.setViewportSize({ width: 320, height: 740 });

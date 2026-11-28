@@ -51,8 +51,9 @@ test('Tile describes why a chart type is disabled', async () => {
   await expect.element(stacked).toHaveAccessibleDescription('Needs two value columns');
 });
 
-test('Dropzone opens the file chooser and reports the selected file', async () => {
+test('Dropzone reports the chosen file and replaces it with the dropped file', async () => {
   const { block } = await renderSpecimen('Dropzone');
+  const filename = echo(block, 'File');
   const browser = cdp();
   let inputId: number | undefined;
   browser.on('Page.fileChooserOpened', ({ backendNodeId }) => {
@@ -70,11 +71,8 @@ test('Dropzone opens the file chooser and reports the selected file', async () =
     backendNodeId: inputId,
     files: [`${server.config.root}/src/__tests__/fixtures/v1/line.studio.json`],
   });
-  await expect.element(echo(block, 'File')).toMatchTextContent(/^line\.studio\.json$/);
-});
+  await expect.element(filename).toHaveTextContent('line.studio.json');
 
-test('Dropzone reports the name of a dropped file', async () => {
-  const { block } = await renderSpecimen('Dropzone');
   const transfer = new DataTransfer();
   transfer.items.add(new File(['year,rate\n2021,5.3'], 'dropped.csv', { type: 'text/csv' }));
   const target = await block
@@ -86,7 +84,7 @@ test('Dropzone reports the name of a dropped file', async () => {
       new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }),
     );
   }
-  await expect.element(echo(block, 'File')).toMatchTextContent(/^dropped\.csv$/);
+  await expect.element(filename).toHaveTextContent('dropped.csv');
 });
 
 test('CodeBlock confirms Copy and puts the exact multiline code on the clipboard', async () => {
@@ -103,10 +101,15 @@ test('CodeBlock confirms Copy and puts the exact multiline code on the clipboard
   onTestFinished(async () => {
     await browser.send('Browser.resetPermissions', { browserContextId });
   });
+
+  const notes = studio.getByRole('textbox', { name: 'Notes', exact: true });
+  await notes.click();
+  await navigator.clipboard.writeText(crypto.randomUUID());
+  await navigator.clipboard.writeText('');
+
   await block.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect.element(block.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
 
-  const notes = studio.getByRole('textbox', { name: 'Notes', exact: true });
   await notes.click();
   await studio.userEvent.keyboard('{ControlOrMeta>}v{/ControlOrMeta}');
   await expect

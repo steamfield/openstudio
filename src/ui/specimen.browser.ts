@@ -3,8 +3,8 @@ import type { Locator } from 'vitest/browser';
 import { renderStudio } from '../test/studio';
 
 /** Opens the specimen route and returns a component's named region. */
-export async function renderSpecimen(name: string, viewport?: { width: number; height: number }) {
-  const studio = await renderStudio({ hash: '#/specimen', viewport });
+export async function renderSpecimen(name: string) {
+  const studio = await renderStudio({ hash: '#/specimen' });
   await expect.element(studio.getByRole('heading', { name: 'Primitives', level: 1 })).toBeVisible();
   return { studio, block: studio.getByRole('region', { name, exact: true }) };
 }

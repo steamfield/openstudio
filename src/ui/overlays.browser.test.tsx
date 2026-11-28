@@ -1,24 +1,12 @@
 import { expect, test } from 'vitest';
-import { cdp, type Locator } from 'vitest/browser';
 import { echo, renderSpecimen } from './specimen.browser';
-
-async function tap(control: Locator) {
-  const element = await control.findElement();
-  element.scrollIntoView({ block: 'center', inline: 'nearest' });
-  const rect = element.getBoundingClientRect();
-  const frame = window.frameElement?.getBoundingClientRect();
-  const x = (frame?.left ?? 0) + rect.left + rect.width / 2;
-  const y = (frame?.top ?? 0) + rect.top + rect.height / 2;
-  await cdp().send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-}
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');
   const trigger = block.getByRole('button', { name: /Measure/ });
   const listbox = studio.getByRole('listbox');
 
-  await expect.element(trigger).toMatchTextContent(/Choose a field/);
+  await expect.element(trigger).toHaveTextContent('Choose a field');
   (await trigger.findElement()).focus();
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(listbox).toBeVisible();
@@ -26,35 +14,9 @@ test('Select chooses by keyboard type-ahead and returns focus', async () => {
   await expect.element(listbox.getByRole('option', { name: /^Note/ })).toHaveFocus();
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(listbox).not.toBeInTheDocument();
-  await expect.element(trigger).toMatchTextContent(/Note/);
+  await expect.element(trigger).toHaveTextContent('Note');
   await expect.element(trigger).toHaveFocus();
   await expect.element(echo(block, 'Measure')).toMatchTextContent(/^note$/);
-});
-
-async function openSelectByTap() {
-  const { studio, block } = await renderSpecimen('Select', { width: 390, height: 844 });
-  const trigger = block.getByRole('button', { name: /Measure/ });
-  const listbox = studio.getByRole('listbox');
-
-  await expect.element(trigger).toMatchTextContent(/Choose a field/);
-  await tap(trigger);
-  await expect.element(listbox).toBeVisible();
-  return { block, listbox, trigger };
-}
-
-test('Select exposes the disabled option on a phone', async () => {
-  const { listbox } = await openSelectByTap();
-  await expect
-    .element(listbox.getByRole('option', { name: /Custom order/ }))
-    .toHaveAttribute('aria-disabled', 'true');
-});
-
-test('Select chooses an enabled option by tap on a phone', async () => {
-  const { block, listbox, trigger } = await openSelectByTap();
-  await tap(listbox.getByRole('option', { name: /^Rate/ }));
-  await expect.element(listbox).not.toBeInTheDocument();
-  await expect.element(trigger).toMatchTextContent(/Rate/);
-  await expect.element(echo(block, 'Measure')).toMatchTextContent(/^rate$/);
 });
 
 async function renderCombobox() {

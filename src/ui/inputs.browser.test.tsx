@@ -205,14 +205,20 @@ test('ColorField updates the swatch with normalized hex on blur', async () => {
     .toBeVisible();
 });
 
-test('ColorField restores the previous hex after invalid text', async () => {
+test('ColorField preserves the edited color after invalid text', async () => {
   const { studio, block } = await renderSpecimen('ColorField');
   const hex = block.getByRole('textbox', { name: 'Bar color', exact: true });
+  const readout = echo(block, 'Bar color');
+  const editedColor = hexColor('d9622b');
+
+  await hex.fill(editedColor.toUpperCase());
+  await studio.userEvent.tab();
+  await expect.element(readout).toHaveTextContent(editedColor);
 
   for (const invalid of ['not a color', hexColor('12')]) {
     await hex.fill(invalid);
     await studio.userEvent.tab();
-    await expect.element(hex).toHaveValue(initialColor);
-    await expect.element(echo(block, 'Bar color')).toHaveTextContent(initialColor);
+    await expect.element(hex).toHaveValue(editedColor);
+    await expect.element(readout).toHaveTextContent(editedColor);
   }
 });

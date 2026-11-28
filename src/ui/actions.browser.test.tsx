@@ -80,10 +80,16 @@ test('Tabs selects and shows the panel for the clicked tab', async () => {
   await expect.element(echo(block, 'Visualize tab')).toMatchTextContent(/^annotate$/);
 });
 
-test('Tabs selects the next tab and shows its panel on ArrowRight', async () => {
+test('Tabs shows the next panel and hides the previous one on ArrowRight', async () => {
   const { studio, block } = await renderSpecimen('Tabs');
   const tabs = block.getByRole('tablist', { name: 'Visualize', exact: true });
-  (await tabs.getByRole('tab', { name: 'Annotate', exact: true }).findElement()).focus();
+  const previous = block.getByRole('tabpanel', {
+    name: 'Annotate',
+    exact: true,
+    includeHidden: true,
+  });
+  await tabs.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  await expect.element(previous).toBeVisible();
 
   await studio.userEvent.keyboard('{ArrowRight}');
   await expect
@@ -91,6 +97,8 @@ test('Tabs selects the next tab and shows its panel on ArrowRight', async () => 
     .toHaveAttribute('aria-selected', 'true');
   await expect.element(block.getByRole('tabpanel', { name: 'Layout', exact: true })).toBeVisible();
   await expect.element(echo(block, 'Visualize tab')).toMatchTextContent(/^layout$/);
+  await expect.element(previous).toHaveLength(1);
+  await expect.element(previous).not.toBeVisible();
 });
 
 test('Tabs keeps each inactive panel mounted and hidden', async () => {
