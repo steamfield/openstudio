@@ -1,6 +1,101 @@
 import type { JSX } from 'react';
+import { Button, NumberField, Segmented, type SegmentedOption, Select, Switch } from '../ui';
+import { useEditor } from './EditorProvider';
+
+/**
+ * The canvas toolbar: the preview width as a preset or in pixels, undo and
+ * redo, replay, the switch for editing chart elements and, for a chart over
+ * several years, the year the preview runs through. It wraps at narrow widths.
+ */
+
+/** Presets are valued as strings of their width, so a custom width selects none. */
+const WIDTH_PRESETS: readonly SegmentedOption<string>[] = [
+  { value: '320', label: 'Phone' },
+  { value: '768', label: 'Tablet' },
+  { value: '1280', label: 'Desktop' },
+];
+const MIN_WIDTH = 280;
+const MAX_WIDTH = 1600;
+
+const YEAR_CAPTION =
+  'Preview and image exports follow this year. Your complete dataset stays in the document.';
+
+/** The preset segments and the pixel field, both setting the paper's maximum width. */
+function WidthControls(): JSX.Element {
+  const { state, dispatch } = useEditor();
+  const setWidth = (width: number) => dispatch({ type: 'widthChanged', width });
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Segmented
+        label="Preview width"
+        options={WIDTH_PRESETS}
+        value={String(state.width)}
+        onChange={(preset) => setWidth(Number(preset))}
+      />
+      <NumberField
+        label="Width in pixels"
+        value={state.width}
+        onChange={(width) => {
+          if (width !== null) setWidth(width);
+        }}
+        minValue={MIN_WIDTH}
+        maxValue={MAX_WIDTH}
+        unit="px"
+        isRequired
+      />
+    </div>
+  );
+}
+
+/** Undo, redo and replay. */
+function HistoryControls(): JSX.Element {
+  const { dispatch, canUndo, canRedo, undo, redo } = useEditor();
+  return (
+    <div className="flex items-center gap-1">
+      <Button variant="ghost" icon="undo" aria-label="Undo" isDisabled={!canUndo} onPress={undo} />
+      <Button variant="ghost" icon="redo" aria-label="Redo" isDisabled={!canRedo} onPress={redo} />
+      <Button variant="ghost" onPress={() => dispatch({ type: 'replayed' })}>
+        Replay
+      </Button>
+    </div>
+  );
+}
+
+/** "Preview through year" with its caption, offered only when the chart spans several years. */
+function YearControl(): JSX.Element {
+  const { dispatch, years, selectedYear } = useEditor();
+  const options = years.map((year) => ({ value: year, label: year }));
+  return (
+    <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="w-28">
+        <Select
+          label="Preview through year"
+          options={options}
+          value={selectedYear ?? null}
+          onChange={(year) => dispatch({ type: 'previewYearChanged', year })}
+        />
+      </div>
+      <p className="type-caption m-0 min-w-0 text-muted">{YEAR_CAPTION}</p>
+    </div>
+  );
+}
 
 /** Preview width, undo and redo, replay, chart editing and the preview year. */
 export function CanvasToolbar(): JSX.Element {
-  return <div data-stub="CanvasToolbar" />;
+  const { state, dispatch, spec, years } = useEditor();
+  const isChart = !('type' in spec);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-4 py-2">
+      <WidthControls />
+      <HistoryControls />
+      {isChart && (
+        <Switch
+          label="Edit chart elements"
+          value={state.editing}
+          onChange={(editing) => dispatch({ type: 'editingSet', editing })}
+        />
+      )}
+      {years.length > 1 && <YearControl />}
+    </div>
+  );
 }

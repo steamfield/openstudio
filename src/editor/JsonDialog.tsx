@@ -1,6 +1,57 @@
-import type { JSX } from 'react';
+import { type JSX, useState } from 'react';
+import { Button, Dialog, Notice, TextArea } from '../ui';
+import { useEditor } from './EditorProvider';
+
+/**
+ * The JSON dialog: the current spec as editable JSON, which can be downloaded
+ * or applied to the document. A failed apply shows its reason and keeps the
+ * dialog open with the text as typed.
+ */
+
+const JSON_ROWS = 20;
+
+/** The open dialog's body and actions. It mounts on open, so its text starts from the current spec. */
+function JsonEditor(): JSX.Element {
+  const { spec, dispatch, applyJson, saveFile } = useEditor();
+  const [json, setJson] = useState(() => JSON.stringify(spec, null, 2));
+  const [error, setError] = useState('');
+  const close = () => dispatch({ type: 'dialogClosed' });
+  const apply = () => {
+    try {
+      applyJson(json);
+      close();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  return (
+    <Dialog
+      title="Portable JSON document"
+      isOpen
+      onOpenChange={(isOpen) => {
+        if (!isOpen) close();
+      }}
+      actions={
+        <>
+          <Button onPress={() => saveFile(json, 'openchart.json', 'application/json')}>
+            Download JSON
+          </Button>
+          <Button variant="primary" onPress={apply}>
+            Apply document
+          </Button>
+        </>
+      }
+    >
+      <p className="m-0">This is the same VizSpec used by the library. Editing JSON is optional.</p>
+      <TextArea label="JSON spec" value={json} onChange={setJson} rows={JSON_ROWS} isMono />
+      {error && <Notice tone="danger" title={error} />}
+    </Dialog>
+  );
+}
 
 /** Dialog "Portable JSON document", open while the editor's dialog is `json`. */
 export function JsonDialog(): JSX.Element {
-  return <div data-stub="JsonDialog" />;
+  const { state } = useEditor();
+  return <>{state.dialog === 'json' && <JsonEditor />}</>;
 }
