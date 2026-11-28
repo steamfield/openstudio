@@ -1,13 +1,22 @@
+/** Table and map Refine options, selected values and the map join report. */
+
 import { type GeoMapSpec, SEQUENTIAL_PALETTES, type TableSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import {
+  type CellVisualization,
+  withRowsPerPage as paginate,
+  type TableColumn,
+} from '../../../core/operations/refine-table';
 import type { SelectOption } from '../../../ui';
 import { withNone } from '../../field-options';
 
-/** One column of a table spec. */
-export type TableColumn = TableSpec['columns'][number];
-
-/** How a numeric column's cells are drawn. */
-export type CellVisualization = 'plain' | 'bar' | 'heatmap' | 'delta';
+/** Table column types and spec edits used by the options. */
+export {
+  type CellVisualization,
+  moveColumnEarlier,
+  type TableColumn,
+  withCellVisualization,
+} from '../../../core/operations/refine-table';
 
 /** What the join report says: the counts and the key warnings, or why the map did not compile. */
 export type JoinReport =
@@ -61,8 +70,7 @@ export function rowsPerPage(spec: TableSpec): string {
 
 /** `spec` paginated by `value`: '0' writes `pagination: false`, else `{ pageSize }`. */
 export function withRowsPerPage(spec: TableSpec, value: string): TableSpec {
-  const pageSize = Number(value);
-  return { ...spec, pagination: pageSize ? { pageSize } : false };
+  return paginate(spec, Number(value));
 }
 
 /** The column's cell visualization: bar, then heatmap, then delta, else plain. */
@@ -73,35 +81,9 @@ export function cellVisualization(column: TableColumn): CellVisualization {
   return 'plain';
 }
 
-/**
- * `column` drawn as `value`, clearing bar, heatmap, delta, sparkline, image, flag
- * and categoryColors first.
- */
-export function withCellVisualization(column: TableColumn, value: CellVisualization): TableColumn {
-  return {
-    ...column,
-    bar: undefined,
-    heatmap: undefined,
-    delta: undefined,
-    sparkline: undefined,
-    image: undefined,
-    flag: undefined,
-    categoryColors: undefined,
-    ...(value === 'plain' ? {} : { [value]: {} }),
-  };
-}
-
 /** The column's "Mobile priority": its own, else 1 for the first column and 2 for the rest. */
 export function columnPriority(column: TableColumn, index: number): 1 | 2 | 3 {
   return column.priority ?? (index === 0 ? 1 : 2);
-}
-
-/** `spec` with the column at `index` swapped with the one before it; index 0 is unchanged. */
-export function moveColumnEarlier(spec: TableSpec, index: number): TableSpec {
-  if (!spec.columns[index] || !spec.columns[index - 1]) return spec;
-  const columns = [...spec.columns];
-  [columns[index - 1], columns[index]] = [columns[index], columns[index - 1]];
-  return { ...spec, columns };
 }
 
 /** The join report for `spec`, compiled at 640 by 360 with warnings collected, not logged. */
