@@ -48,10 +48,13 @@ test('Include zero sets a zero baseline for the vertical axis', async () => {
 test('Hidden removes data labels from the bars', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');
-  const india = preview(studio).getByText('1.46B', { exact: true });
-  await expect.element(india).toBeVisible();
+  const chart = preview(studio);
+  const values = ['1.46B', '1.41B', '347M', '285M', '255M', '240M', '217M', '175M', '144M', '135M'];
+  const labels = values.map((value) => chart.getByText(value, { exact: true }));
+  for (const label of labels) await expect.element(label).toBeVisible();
   await select(studio, /Data labels$/, 'Hidden');
-  await expect.element(india).not.toBeInTheDocument();
+  for (const label of labels) await expect.element(label).not.toBeInTheDocument();
+  expect(await readDocument(studio)).toMatchObject({ labels: false });
 });
 
 test('Small multiples splits the chart by company', async () => {

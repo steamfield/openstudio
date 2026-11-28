@@ -49,6 +49,10 @@ test('Whole numbers rounds the visible Price values', async () => {
   await select(studio, /Number format$/, 'Whole numbers');
   const apple = preview(studio).getByRole('row', { name: /AAPL/ });
   await expect.element(apple.getByRole('gridcell', { name: '190', exact: true })).toBeVisible();
+  expect(await readDocument(studio)).toMatchObject({
+    type: 'table',
+    columns: expect.arrayContaining([expect.objectContaining({ key: 'price', format: ',.0f' })]),
+  });
 });
 
 test('Move column earlier moves Price ahead of Company', async () => {
@@ -66,11 +70,12 @@ test('the map join report follows the feature identifier', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, mapSample);
   const report = studio.getByRole('region', { name: 'Join report', exact: true });
+  const warning = report.getByText(/matched no geo feature/);
   await expect.element(report.getByText(/^30 data rows · \d+ geographic shapes$/)).toBeVisible();
-  await expect.element(report).not.toHaveTextContent('matched no geo feature');
+  await expect.element(warning).not.toBeInTheDocument();
   await studio.getByRole('textbox', { name: 'Feature identifier', exact: true }).fill('name');
   await studio.userEvent.tab();
-  await expect.element(report.getByText(/matched no geo feature/)).toBeVisible();
+  await expect.element(warning).toBeVisible();
 });
 
 test('enabling reader zoom and pan adds map zoom controls', async () => {

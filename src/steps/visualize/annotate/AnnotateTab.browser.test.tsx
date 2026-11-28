@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import { preview, type Studio, select } from '../visualize.browser';
+import { preview, readDocument, type Studio, select } from '../visualize.browser';
 
 const annotate = '#/visualize/annotate';
 
@@ -22,23 +22,43 @@ async function addCallout(studio: Studio) {
   await studio.getByRole('button', { name: 'Add annotation', exact: true }).click();
 }
 
-test.each([
-  ['Title', 'A new title'],
-  ['Description', 'A new description'],
-  ['Notes', 'A new note'],
-  ['Source', 'A new source'],
-])('%s commits one undoable edit on blur', async (label, text) => {
+test('each text field commits one undoable edit on blur and preserves the other edits', async () => {
   const studio = await renderStudio({ hash: annotate });
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  const field = textField(studio, label);
-  const rendered = preview(studio).getByText(text, { exact: true });
-  await field.fill(text);
-  await expect.element(rendered).not.toBeInTheDocument();
+  const chart = preview(studio);
+  const chrome = {
+    title: 'A new title',
+    subtitle: 'A new description',
+    footer: 'A new note',
+    source: 'A new source',
+  };
+  const edits = [
+    ['Title', chrome.title],
+    ['Description', chrome.subtitle],
+    ['Notes', chrome.footer],
+    ['Source', chrome.source],
+  ] as const;
+
   await expect.element(undo).toBeDisabled();
-  await studio.userEvent.tab();
-  await expect.element(rendered).toBeVisible();
-  await undo.click();
-  await expect.element(rendered).not.toBeInTheDocument();
+  for (const [label, text] of edits) {
+    const rendered = chart.getByText(text, { exact: true });
+    await textField(studio, label).fill(text);
+    await expect.element(rendered).not.toBeInTheDocument();
+    await studio.userEvent.tab();
+    await expect.element(rendered).toBeVisible();
+  }
+  for (const [, text] of edits) {
+    await expect.element(chart.getByText(text, { exact: true })).toBeVisible();
+  }
+  expect(await readDocument(studio)).toMatchObject({ chrome });
+
+  for (const [index, [, text]] of [...edits.entries()].reverse()) {
+    await undo.click();
+    await expect.element(chart.getByText(text, { exact: true })).not.toBeInTheDocument();
+    for (const [, retained] of edits.slice(0, index)) {
+      await expect.element(chart.getByText(retained, { exact: true })).toBeVisible();
+    }
+  }
   await expect.element(undo).toBeDisabled();
 });
 

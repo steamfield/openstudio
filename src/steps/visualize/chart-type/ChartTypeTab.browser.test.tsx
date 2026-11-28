@@ -44,6 +44,7 @@ test('only the current composition tile is pressed', async () => {
   const pressed = studio.getByRole('tabpanel').getByRole('button', { pressed: true });
   await expect.element(pressed).toHaveLength(1);
   await expect.element(pressed).toHaveAccessibleName('Lines');
+  await expect.element(tile(studio, 'Area')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('Scatter is disabled with a reason when only one column is numeric', async () => {
