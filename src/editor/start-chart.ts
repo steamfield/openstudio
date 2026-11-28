@@ -38,18 +38,16 @@ export async function startDocument(
 
 function chartDestination(
   deps: CommandDeps,
-  store: ChartStore,
-  from: string,
+  chart: NonNullable<CommandDeps['chart']>,
   showChartType = false,
 ): StartDocumentDeps {
+  const from = chart.currentHash();
   return {
-    store,
+    store: chart.store,
     now: Date.now,
     showError: (message) => deps.dispatch({ type: 'noticeShown', message, tone: 'danger' }),
     navigate(hash) {
-      if (location.hash !== from) return;
-      location.hash = hash;
-      if (showChartType) history.replaceState({ visualizeTab: 'chart-type' }, '');
+      if (chart.currentHash() === from) chart.openHash(hash, showChartType);
     },
   };
 }
@@ -66,7 +64,7 @@ export async function startEditorChart(
 ): Promise<boolean> {
   const { chart } = deps;
   if (!chart) throw new Error('Starting a chart requires a library store.');
-  const destination = chartDestination(deps, chart.store, location.hash, showChartType);
+  const destination = chartDestination(deps, chart, showChartType);
   if (!(await chart.flush())) return false;
   return startDocument(destination, project, route);
 }
@@ -99,7 +97,7 @@ function nameCopy(project: StudioProject) {
 export async function duplicateOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
   if (!chart?.isOpen) return;
-  const destination = chartDestination(deps, chart.store, location.hash);
+  const destination = chartDestination(deps, chart);
   // The menu can commit a typed title just before calling Duplicate.
   await Promise.resolve();
   const copy = nameCopy(deps.getState().history.present);

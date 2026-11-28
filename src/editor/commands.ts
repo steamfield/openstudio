@@ -11,7 +11,6 @@ import type { RecipeStep } from '../core/recipe/types';
 import { isSupported, type PreviewHandle } from '../Preview';
 import type { ChartStore } from '../store/types';
 import { exportAs, saveFile } from './downloads';
-import { openLibrary } from './effects';
 import { messageOf } from './errors';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
 import type { EditorRoute } from './routes';
@@ -43,6 +42,9 @@ export interface CommandDeps {
     id: string;
     route: EditorRoute;
     isOpen: boolean;
+    currentHash(): string;
+    openHash(hash: string, showChartType: boolean): void;
+    openLibrary(notice: { message: string; undoChartId?: string }): void;
     reload(): Promise<void>;
     save(overwrite?: boolean): Promise<boolean>;
     flush(): Promise<boolean>;
@@ -169,8 +171,8 @@ function changeSpec(deps: CommandDeps, next: VizSpec): boolean {
 
 async function deleteOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
-  const from = location.hash;
   if (!chart?.isOpen) return;
+  const from = chart.currentHash();
   const saved = await chart.flush();
   const deleted = `Deleted ${chartTitle(present(deps).spec)}.`;
   try {
@@ -180,11 +182,11 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     showNotice(deps, `Could not delete this chart. ${messageOf(error)}`, 'danger');
     return;
   }
-  if (location.hash === from) {
+  if (chart.currentHash() === from) {
     const message = saved
       ? deleted
       : `${deleted} Your latest edits were not saved. Undo restores the last saved version.`;
-    openLibrary({ message, undoChartId: chart.id });
+    chart.openLibrary({ message, undoChartId: chart.id });
   }
 }
 

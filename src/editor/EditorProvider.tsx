@@ -18,7 +18,7 @@ import { useChartStore } from '../app/StoreProvider';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
 import type { PreviewHandle, SupportedSpec } from '../Preview';
 import { createCommands, type EditorCommands } from './commands';
-import { useAutosave, useOpenChart, useRouteMemory, useUndoKeys } from './effects';
+import { openLibrary, useAutosave, useOpenChart, useRouteMemory, useUndoKeys } from './effects';
 import { chartHash, type EditorRoute } from './routes';
 import {
   type PrimaryAction,
@@ -217,7 +217,21 @@ export function EditorProvider({
         dispatch,
         navigate,
         preview: previewRef,
-        chart: { store, id: chartId, route, isOpen: session !== null, reload, save, flush },
+        chart: {
+          store,
+          id: chartId,
+          route,
+          isOpen: session !== null,
+          currentHash: () => location.hash,
+          openHash(hash, showChartType) {
+            location.hash = hash;
+            if (showChartType) history.replaceState({ visualizeTab: 'chart-type' }, '');
+          },
+          openLibrary,
+          reload,
+          save,
+          flush,
+        },
       }),
     [navigate, store, chartId, route, session, reload, save, flush],
   );
