@@ -5,7 +5,7 @@
  */
 
 import { deriveChartType } from '../chart-type';
-import { parseProject } from '../project';
+import { parseV1Project } from '../project';
 import { stepsFromPreparation } from '../recipe/legacy';
 import { withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject } from './fields';
@@ -39,7 +39,7 @@ function upgradeError(cause: unknown): ProjectUpgradeError {
  */
 function upgradeSavedProject(value: Record<string, unknown>): StudioProjectV2 {
   try {
-    const { preparation, ...checked } = parseProject(JSON.stringify(value));
+    const { preparation, ...checked } = parseV1Project(value);
     const spec = withAnnotationIds(checked.spec);
     const saved: Record<string, unknown> = { ...value };
     delete saved.preparation;

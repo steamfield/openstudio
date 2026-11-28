@@ -1,7 +1,10 @@
-import type { DataRow } from '@opendata-ai/openchart-core';
+/** Choices and labels for the Data step's draft filter and summary. */
+
+import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import type { Preparation } from '../../core/project';
 import type { SelectOption } from '../../ui';
-import { NONE, withNone } from '../field-options';
+import { fieldOptions, NONE, withNone } from '../field-options';
+import { gridColumns } from './grid';
 
 /** A summary operation. */
 export type SummaryOp = NonNullable<Preparation['summary']>['op'];
@@ -16,9 +19,25 @@ export const SUMMARY_OPTIONS: readonly SelectOption<string>[] = [
   { value: 'count', label: 'Count of rows' },
 ];
 
+/** Field choices that include the active filter's field even when no rows reach it. */
+export function filterFieldOptions(
+  rows: DataRow[],
+  fields: Record<string, FieldMetadata> | undefined,
+  activeField?: string,
+): SelectOption<string>[] {
+  const columns = gridColumns(rows, fields);
+  if (activeField && !columns.includes(activeField)) columns.push(activeField);
+  return fieldOptions(rows, fields, columns);
+}
+
 /** Distinct filter values in first-seen order, with "(missing)" first. */
-export function filterValueOptions(source: DataRow[], field: string): SelectOption<string>[] {
+export function filterValueOptions(
+  source: DataRow[],
+  field: string,
+  activeValue?: string,
+): SelectOption<string>[] {
   const values = new Set(source.map((row) => String(row[field] ?? '')));
+  if (activeValue) values.add(activeValue);
   values.delete('');
   let missingLikeValue = NONE;
   while (values.has(missingLikeValue)) missingLikeValue = `_${missingLikeValue}`;
@@ -88,8 +107,15 @@ export function preparationLine(
     : `${rows}, ${summary.op} of ${summary.field}`;
 }
 
-/** The Recipe section's meta for its applied filter and summary. */
-export function recipeMeta(preparation: Preparation): string {
-  if (preparation.filter) return preparation.summary ? 'Filter, summary' : 'Filter';
-  return preparation.summary ? 'Summary' : 'No steps';
+/** The Recipe section's meta for its Data and Columns steps. */
+export function recipeMeta(preparation: Preparation, managedInColumns = false): string {
+  const data = preparation.filter
+    ? preparation.summary
+      ? 'Filter, summary'
+      : 'Filter'
+    : preparation.summary
+      ? 'Summary'
+      : undefined;
+  if (managedInColumns) return data ? `${data}, Columns` : 'Managed in Columns';
+  return data ?? 'No steps';
 }

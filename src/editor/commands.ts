@@ -1,8 +1,11 @@
+/** Editor commands for document edits, imports, drafts and downloads. */
+
 import type { DataRow, VizSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { Dispatch, RefObject } from 'react';
 import type { OperationCall } from '../core/operations/types';
 import { newProject, prepareProject, type StudioProject, serializeProject } from '../core/project';
+import type { RecipeStep } from '../core/recipe/types';
 import type { createDraftSession } from '../drafts';
 import { isSupported, type PreviewHandle } from '../Preview';
 import { referencePatterns } from '../patterns';
@@ -13,11 +16,6 @@ import type { EditorRoute } from './routes';
 import { runOperation } from './run-operation';
 import { startDocument } from './start-chart';
 import type { EditorAction, EditorState } from './state';
-
-/**
- * The editor's commands: every change to the document and every side effect
- * (storage, downloads, export, navigation) goes through one of these.
- */
 
 /** How an import of delimited text treats the current document. */
 export interface ImportOptions {
@@ -63,8 +61,8 @@ export interface EditorCommands {
    * @throws When the current preparation no longer fits the edited rows.
    */
   editSource(source: DataRow[], sourceFields: StudioProject['sourceFields']): void;
-  /** Applies a filter or summary to the source rows; a failure shows a notice instead. */
-  prepare(preparation: StudioProject['preparation']): void;
+  /** Applies the recipe to the source rows; a failure shows a notice instead. */
+  prepare(recipe: RecipeStep[]): void;
   /**
    * Starts a new document from the sample `id` and opens Visualize on its last
    * tab; a refused commit shows its notice and changes nothing else.
@@ -226,11 +224,11 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     redo: () => deps.dispatch({ type: 'redone' }),
     editSource(source, sourceFields) {
       const project = present(deps);
-      commit(prepareProject({ ...project, source, sourceFields }, project.preparation));
+      commit(prepareProject({ ...project, source, sourceFields }, project.recipe));
     },
-    prepare(preparation) {
+    prepare(recipe) {
       try {
-        commit(prepareProject(present(deps), preparation));
+        commit(prepareProject(present(deps), recipe));
       } catch (error) {
         showNotice(deps, messageOf(error));
       }

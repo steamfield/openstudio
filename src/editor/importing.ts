@@ -1,3 +1,5 @@
+/** Parses import and JSON dialog inputs and applies their edits. */
+
 import { clarity, type VizSpec } from '@opendata-ai/openchart-core';
 import {
   checkImportSize,
@@ -17,22 +19,16 @@ import type { CommandDeps, ImportOptions } from './commands';
 import { startDocument } from './start-chart';
 import type { ImportKind } from './state';
 
-/**
- * Turning imported text into a project: the import dialog's text and the JSON
- * dialog's edited spec. The parsers are pure; the two commands at the end
- * commit what they produce.
- */
-
 /** The validating edits an import ends in; each throws the reason when it refuses the edit. */
 export interface DocumentEdits {
   /**
    * Makes `next` the present.
-   * @throws When `next` does not serialize or validate.
+   * @throws Error when `next` does not serialize or validate.
    */
   commit(next: StudioProject): void;
   /**
-   * Puts `next` in the present project, keeping the source and preparation.
-   * @throws When `next` is unsupported or invalid.
+   * Puts `next` in the present project and derives its chart type, keeping the source and recipe.
+   * @throws Error when `next` is unsupported or invalid.
    */
   change(next: VizSpec): void;
 }
@@ -137,15 +133,14 @@ export function importDocument(
 /**
  * Applies an edited spec and closes the dialog: an appearance edit keeps the
  * source and preparation, new rows start a new document.
- * @throws When the JSON is invalid, unsupported, too large, would change
+ * @throws Error when the JSON is invalid, unsupported, too large, would change
  *   prepared rows, or `edits` refuses it; the dialog stays open.
  */
 export function applyJson(deps: CommandDeps, edits: DocumentEdits, text: string): void {
   const spec = parseJsonSpec(text);
   const project = deps.getState().history.present;
-  const { preparation } = project;
   if (JSON.stringify(spec.data) === JSON.stringify(project.spec.data)) edits.change(spec);
-  else if (preparation.summary || preparation.filter) throw new Error(PREPARED_ROWS_MESSAGE);
+  else if (project.recipe.length) throw new Error(PREPARED_ROWS_MESSAGE);
   else edits.commit(newProject(spec));
   deps.dispatch({ type: 'dialogClosed' });
 }

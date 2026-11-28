@@ -13,7 +13,7 @@ import {
   showPreparedData,
   showSourceData,
 } from './support/data';
-import { choose } from './support/fixtures';
+import { choose, chosen } from './support/fixtures';
 import { downloadProject } from './support/documentMenu';
 import { goToStep, openEditor, paper } from './support/shell';
 
@@ -72,7 +72,7 @@ test('data: the recipe filters and summarizes, and Restore brings back every sou
   await expect(preparedRows(page)).toHaveText(['North40']);
   await recipe(page).getByRole('button', { name: 'Restore all source rows', exact: true }).click();
   await expect(preparedRows(page)).toHaveCount(3);
-  expect((await downloadProject(page)).preparation).toEqual({});
+  expect((await downloadProject(page)).recipe).toEqual([]);
 });
 
 test('data: Apply preparation waits for a grouping field', async ({ page }) => {
@@ -108,4 +108,32 @@ test('data: source and plotted CSV downloads hold their rows', async ({ page }) 
   const plotted = (await downloadCsv(page, 'plotted')).trim().split('\n');
   expect(plotted).toHaveLength(2);
   expect(plotted[1]).toContain('South');
+});
+
+test('data: a filter can show a Columns summary value and restore keeps the managed summary', async ({
+  page,
+}) => {
+  await importData(page, REGIONS, { mode: 'new' });
+  await choose(recipe(page), 'Summary', 'Count of rows');
+  await groupBy(page, 'region').click();
+  await applyButton(page).click();
+  const project = await downloadProject(page);
+  project.recipe = [
+    { ...project.recipe[0], owner: 'columns' },
+    {
+      id: 'count-filter',
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'Row count', op: 'equals', value: '2' }],
+    },
+  ];
+  await importData(page, JSON.stringify(project), { mode: 'new' });
+  await showPreparedData(page);
+  await expect(preparedRows(page)).toHaveText(['North2']);
+  expect(await chosen(recipe(page), 'Filter field')).toBe('Row count');
+  expect(await chosen(recipe(page), 'Keep value')).toBe('2');
+  await recipe(page).getByRole('button', { name: 'Clear Data preparation', exact: true }).click();
+  await expect(preparedRows(page)).toHaveText(['North2', 'South1']);
+  await expect(page.getByRole('button', { name: 'Recipe Managed in Columns' })).toBeVisible();
 });

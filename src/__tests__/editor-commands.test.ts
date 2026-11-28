@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { compose } from '../core/composition';
 import { MAX_PROJECT_BYTES, newProject } from '../core/project';
 import { createDraftSession } from '../drafts';
 import { createCommands } from '../editor/commands';
 import { applyJson, type DocumentEdits } from '../editor/importing';
 import type { EditorRoute } from '../editor/routes';
-import { type EditorAction, type EditorState, initialEditorState } from '../editor/state';
+import {
+  type EditorAction,
+  type EditorState,
+  editorReducer,
+  initialEditorState,
+} from '../editor/state';
 import { revenueSpec } from '../patterns';
-import { titled } from './editor-state-fixtures';
+import { pinned, titled } from './editor-state-fixtures';
 
 /** The editor's commands, run against a real state with the actions they send recorded. */
 
@@ -156,5 +162,66 @@ describe('editor commands: refused commits', () => {
     const edited = { ...titled('Revenue').spec, chrome: { title: 'Revenue by year' } };
     expect(() => applyJson(deps, refusing, JSON.stringify(edited))).toThrow('Refused change.');
     expect(dispatched).toEqual([]);
+  });
+});
+
+describe('editor commands: JSON edits', () => {
+  it('keeps pinned evidence when applying unchanged JSON', () => {
+    const original = newProject(revenueSpec);
+    const selection: EditorState['selection'] = {
+      ...pinned,
+      pinned: [
+        {
+          observation: 'amazon_20190101',
+          datum: original.source[0],
+          persistent: true,
+          state: 'visible',
+        },
+      ],
+    };
+    const open: EditorState = { ...stateWith(original), dialog: 'json', selection };
+    const { commands, dispatched } = commandsOver(open);
+    commands.applyJson(JSON.stringify(original.spec));
+    const edited = dispatched.reduce(editorReducer, open);
+    expect(edited.history).toEqual(open.history);
+    expect(edited.selection).toEqual(selection);
+    expect(edited.dialog).toBeNull();
+  });
+
+  it('derives the chart type from the edited spec while keeping the source', () => {
+    const original = newProject(revenueSpec);
+    const open: EditorState = { ...stateWith(original), dialog: 'json' };
+    const { commands, dispatched } = commandsOver(open);
+    const spec = { type: 'table', data: revenueSpec.data, columns: [{ key: 'company' }] };
+    commands.applyJson(JSON.stringify(spec));
+    const edited = dispatched.reduce(editorReducer, open);
+    expect(edited.history.present).toMatchObject({
+      chartType: 'table',
+      spec,
+      source: original.source,
+    });
+    expect(edited.dialog).toBeNull();
+    expect(editorReducer(edited, { type: 'undone' }).history.present).toEqual(original);
+  });
+});
+
+describe('editor commands: chart type edits', () => {
+  it('records the new chart type when a composition changes', () => {
+    const original = newProject(revenueSpec);
+    const start = stateWith(original);
+    const { commands, dispatched } = commandsOver(start);
+    const spec = compose(original.spec, 'area', {
+      x: 'year',
+      y: 'revenue',
+      series: 'company',
+      end: '',
+    });
+    expect(commands.change(spec)).toBe(true);
+    const changed = dispatched.reduce(editorReducer, start);
+    expect(changed.history.present).toMatchObject({
+      spec,
+      chartType: 'area',
+      source: original.source,
+    });
   });
 });

@@ -5,16 +5,45 @@
  * managed in Columns.
  */
 
+import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Preparation } from '../project';
+import type { FilterRecipeStep } from './filter';
+import { runRecipe } from './run';
 import type { RecipeStep } from './types';
+
+function isDataFilter(step: RecipeStep): step is FilterRecipeStep {
+  return step.owner === 'data' && step.kind === 'filter' && step.conditions.length === 1;
+}
+
+/**
+ * Supplies choices for the Data filter from the source or from a summary before it.
+ * @throws Error when the preceding steps contain more than one summary.
+ * @throws TypeError when a cell cannot be converted to text or serialized.
+ */
+export function dataFilterRows(source: DataRow[], recipe: readonly RecipeStep[]): DataRow[] {
+  const filterIndex = recipe.findIndex(isDataFilter);
+  if (filterIndex < 0) return source;
+  const earlierSteps = recipe.slice(0, filterIndex);
+  return earlierSteps.some((step) => step.kind === 'summarize')
+    ? runRecipe(source, earlierSteps)
+    : source;
+}
 
 /**
  * The filter and summary the Data step manages in `recipe`: its first `data`
  * filter with one equality condition, and its `data` summarize step. Steps
  * managed in Columns are ignored.
  */
-export function dataStepsView(_recipe: readonly RecipeStep[]): Preparation {
-  throw new Error('not implemented');
+export function dataStepsView(recipe: readonly RecipeStep[]): Preparation {
+  const preparation: Preparation = {};
+  const filter = recipe.find(isDataFilter)?.conditions[0];
+  if (filter) preparation.filter = { field: filter.column, value: filter.value };
+  const summary = recipe.find((step) => step.kind === 'summarize' && step.owner === 'data');
+  if (summary?.kind === 'summarize') {
+    const { groupby, field, op } = summary;
+    preparation.summary = { groupby: [...groupby], field, op };
+  }
+  return preparation;
 }
 
 /**
@@ -25,11 +54,42 @@ export function dataStepsView(_recipe: readonly RecipeStep[]): Preparation {
  * managed in Columns keep their place.
  * @throws Error when `preparation` has a summary and a step managed in Columns
  *   already summarizes: "A recipe holds one summary step."
+ * @throws Error propagated from `newId` when it cannot allocate an id.
  */
 export function withDataSteps(
-  _recipe: readonly RecipeStep[],
-  _preparation: Preparation,
-  _newId: () => string,
+  recipe: readonly RecipeStep[],
+  { filter, summary }: Preparation,
+  newId: () => string,
 ): RecipeStep[] {
-  throw new Error('not implemented');
+  const summaryIndex = recipe.findIndex((step) => step.kind === 'summarize');
+  const existingSummary = recipe[summaryIndex];
+  if (summary && existingSummary?.owner === 'columns')
+    throw new Error('A recipe holds one summary step.');
+
+  const filterIndex = recipe.findIndex(isDataFilter);
+  const next = [...recipe];
+  if (filter) {
+    next.splice(Math.max(0, filterIndex), Number(filterIndex >= 0), {
+      id: recipe[filterIndex]?.id ?? newId(),
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: filter.field, op: 'equals', value: filter.value }],
+    });
+  } else if (filterIndex >= 0) next.splice(filterIndex, 1);
+
+  const dataSummaryIndex = next.findIndex(
+    (step) => step.kind === 'summarize' && step.owner === 'data',
+  );
+  if (summary) {
+    const insertAt = dataSummaryIndex >= 0 ? dataSummaryIndex : next.findIndex(isDataFilter) + 1;
+    next.splice(insertAt, Number(dataSummaryIndex >= 0), {
+      ...summary,
+      groupby: [...summary.groupby],
+      id: existingSummary?.id ?? newId(),
+      owner: 'data',
+      kind: 'summarize',
+    });
+  } else if (dataSummaryIndex >= 0) next.splice(dataSummaryIndex, 1);
+  return next;
 }

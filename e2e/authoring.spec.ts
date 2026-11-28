@@ -36,7 +36,7 @@ test('summaries retain source data, export/reopen, and compose into an annotated
   await applyJsonDocument(page);
   const backup = await downloadProject(page);
   expect(backup.source).toHaveLength(4);
-  expect(backup.preparation.summary.op).toBe('mean');
+  expect(backup.recipe.find((step: { kind: string }) => step.kind === 'summarize')?.op).toBe('mean');
   await importData(page, JSON.stringify(backup), { mode: 'new' });
   await showPreparedData(page);
   await expect(preparedRows(page)).toHaveText(['North10', 'South30']);

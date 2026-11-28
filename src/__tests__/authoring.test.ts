@@ -20,6 +20,7 @@ import {
   replaceSource,
   updateSpec,
 } from '../core/project';
+import { stepsFromPreparation } from '../core/recipe/legacy';
 import { referencePatterns } from '../patterns';
 
 const rows = importDelimited(
@@ -44,22 +45,25 @@ const table: TableSpec = {
 const viewport = { width: 640, height: 400, onWarn: () => {} };
 
 describe('authoring with public package artifacts', () => {
-  it('keeps grouping identity stable through sorting and rejects malformed preparation', () => {
+  it('keeps grouping identity stable through sorting and rejects a malformed recipe step', () => {
     const preparation = { summary: { groupby: ['place'], field: 'value', op: 'sum' as const } };
-    const first = prepareProject(newProject(table), preparation);
+    const first = prepareProject(newProject(table), stepsFromPreparation(preparation));
     const second = prepareProject(
       newProject({ ...table, data: [...table.data].reverse() }),
-      preparation,
+      stepsFromPreparation(preparation),
     );
     expect(first.spec.data.find((row) => row.place === 'A')?._studioGroup).toBe(
       second.spec.data.find((row) => row.place === 'A')?._studioGroup,
     );
     expect(() =>
-      parseProject(JSON.stringify({ ...first, preparation: { summary: { op: 'guess' } } })),
-    ).toThrow('summary');
+      parseProject(JSON.stringify({ ...first, recipe: [{ ...first.recipe[0], op: 'guess' }] })),
+    ).toThrow('recipe');
   });
   it('replaces renamed source columns without dropping design or preparation', () => {
-    const project = prepareProject(newProject(table), { filter: { field: 'year', value: '2024' } });
+    const project = prepareProject(
+      newProject(table),
+      stepsFromPreparation({ filter: { field: 'year', value: '2024' } }),
+    );
     const imported = importDelimited('region,date,amount,limit\nC,2024,70,75\nD,2025,90,95');
     expect(() => replaceSource(project, imported, {})).toThrow('Map the replacement fields');
     const replaced = replaceSource(project, imported, {
@@ -190,7 +194,7 @@ describe('project fidelity at authoring boundaries', () => {
           ...project,
           source: project.source.map((row) => ({ ...row, place: 'A' })),
         },
-        {},
+        stepsFromPreparation({}),
       ),
     ).toThrow('filter or summarize');
     // Recovering an explicitly authored aggregate chart must still preserve it.
@@ -199,7 +203,7 @@ describe('project fidelity at authoring boundaries', () => {
   });
   it('does not silently aggregate additional summary groups into an existing chart', () => {
     const preparation = { summary: { groupby: ['place'], field: 'value', op: 'mean' as const } };
-    const prepared = prepareProject(newProject(table), preparation);
+    const prepared = prepareProject(newProject(table), stepsFromPreparation(preparation));
     const project = updateSpec(
       prepared,
       compose(prepared.spec, 'bar', {
@@ -210,9 +214,10 @@ describe('project fidelity at authoring boundaries', () => {
       }),
     );
     expect(() =>
-      prepareProject(project, {
-        summary: { ...preparation.summary, groupby: ['place', 'year'] },
-      }),
+      prepareProject(
+        project,
+        stepsFromPreparation({ summary: { ...preparation.summary, groupby: ['place', 'year'] } }),
+      ),
     ).toThrow('filter or summarize');
   });
   it('rejects unsupported lollipop axes and keeps one observation per category and series', () => {
@@ -275,11 +280,16 @@ describe('project fidelity at authoring boundaries', () => {
     };
     const original = newProject(spec);
     expect(parseProject(JSON.stringify(original)).spec).toEqual(spec);
-    const prepared = prepareProject(original, {
-      summary: { groupby: ['name'], field: 'value', op: 'sum' },
-    });
+    const prepared = prepareProject(
+      original,
+      stepsFromPreparation({
+        summary: { groupby: ['name'], field: 'value', op: 'sum' },
+      }),
+    );
     const reopened = parseProject(JSON.stringify(prepared));
-    expect((prepareProject(reopened, {}).spec as TableSpec).columns).toEqual(spec.columns);
+    expect((prepareProject(reopened, stepsFromPreparation({})).spec as TableSpec).columns).toEqual(
+      spec.columns,
+    );
     const edited = updateSpec(original, { ...spec, columns: spec.columns.slice(0, 2) });
     expect((parseProject(JSON.stringify(edited)).spec as TableSpec).columns).toEqual(
       spec.columns.slice(0, 2),
@@ -304,14 +314,17 @@ describe('project fidelity at authoring boundaries', () => {
     const restored = parseProject(JSON.stringify(changed));
     expect(restored.spec.fields?.value.unit).toBe('EUR');
     expect((restored.spec as ChartSpec).encoding.key?.field).toBe('alt');
-    expect(prepareProject(newProject(spec), {}).spec).toMatchObject({
+    expect(prepareProject(newProject(spec), stepsFromPreparation({})).spec).toMatchObject({
       encoding: { key: { field: 'id' } },
     });
   });
   it('replaces a count chart source while retaining its derived numeric measure and design', () => {
-    const prepared = prepareProject(newProject(table), {
-      summary: { groupby: ['place'], field: '', op: 'count' },
-    });
+    const prepared = prepareProject(
+      newProject(table),
+      stepsFromPreparation({
+        summary: { groupby: ['place'], field: '', op: 'count' },
+      }),
+    );
     const chart = updateSpec(
       prepared,
       compose(prepared.spec, 'bar', { x: 'Row count', y: 'place', series: '', end: '' }),
@@ -327,7 +340,7 @@ describe('project fidelity at authoring boundaries', () => {
   });
   it('keeps prepared metadata and identity edits when values recompute', () => {
     const preparation = { summary: { groupby: ['place'], field: 'value', op: 'mean' as const } };
-    const prepared = prepareProject(newProject(table), preparation);
+    const prepared = prepareProject(newProject(table), stepsFromPreparation(preparation));
     const edited = updateSpec(prepared, {
       ...prepared.spec,
       fields: { value: { unit: 'EUR' } },
@@ -336,12 +349,12 @@ describe('project fidelity at authoring boundaries', () => {
     const reopened = parseProject(JSON.stringify(edited));
     const refreshed = prepareProject(
       { ...reopened, source: reopened.source.map((row) => ({ ...row, value: 20 })) },
-      preparation,
+      stepsFromPreparation(preparation),
     );
     expect(refreshed.spec.fields?.value.unit).toBe('EUR');
     expect((refreshed.spec as TableSpec).rowKey).toBe('place');
     expect(refreshed.spec.data.map((row) => row.value)).toEqual([20, 20]);
-    expect(prepareProject(refreshed, {}).spec.fields).toEqual(table.fields);
+    expect(prepareProject(refreshed, stepsFromPreparation({})).spec.fields).toEqual(table.fields);
   });
   it('keeps a grouping column named _studioGroup and gives counts clean measure semantics', () => {
     const spec: TableSpec = {
@@ -353,9 +366,10 @@ describe('project fidelity at authoring boundaries', () => {
       fields: { value: { type: 'number', unit: '%', representation: 'proportion' } },
       columns: [{ key: '_studioGroup' }, { key: 'value', format: '.1%' }],
     };
-    const prepared = prepareProject(newProject(spec), {
-      summary: { groupby: ['_studioGroup'], field: '', op: 'count' },
-    });
+    const prepared = prepareProject(
+      newProject(spec),
+      stepsFromPreparation({ summary: { groupby: ['_studioGroup'], field: '', op: 'count' } }),
+    );
     expect(prepared.spec.data[0]).toMatchObject({ _studioGroup: 'A', 'Row count': 2 });
     expect(prepared.spec.fields?.['Row count']).toEqual({
       type: 'number',
@@ -367,7 +381,10 @@ describe('project fidelity at authoring boundaries', () => {
       (prepared.spec as TableSpec).columns.find((column) => column.key === 'Row count')?.format,
     ).toBeUndefined();
     expect(
-      (prepareProject(parseProject(JSON.stringify(prepared)), {}).spec as TableSpec).columns,
+      (
+        prepareProject(parseProject(JSON.stringify(prepared)), stepsFromPreparation({}))
+          .spec as TableSpec
+      ).columns,
     ).toEqual(spec.columns);
   });
   it('round trips an accepted source whose envelope exceeds the plain-spec import limit', () => {
@@ -383,9 +400,12 @@ describe('project fidelity at authoring boundaries', () => {
       data: Array.from({ length: 20_000 }, (_, id) => ({ id, value: id })),
       columns: [{ key: 'id' }, { key: 'value' }],
     });
-    const prepared = prepareProject(project, {
-      summary: { groupby: ['id'], field: 'value', op: 'mean' },
-    });
+    const prepared = prepareProject(
+      project,
+      stepsFromPreparation({
+        summary: { groupby: ['id'], field: 'value', op: 'mean' },
+      }),
+    );
     expect(prepared.spec.data).toHaveLength(20_000);
     expect(prepared.spec.data.at(-1)?.value).toBe(19_999);
   });
@@ -394,9 +414,12 @@ describe('project fidelity at authoring boundaries', () => {
     'row',
     'column',
   ] as const)('restores separate %s small multiples without accepting within-facet duplicates', (facet) => {
-    const filtered = prepareProject(newProject(table), {
-      filter: { field: 'year', value: '2024' },
-    });
+    const filtered = prepareProject(
+      newProject(table),
+      stepsFromPreparation({
+        filter: { field: 'year', value: '2024' },
+      }),
+    );
     const chart = compose(filtered.spec, 'bar', {
       x: 'value',
       y: 'place',
@@ -407,30 +430,38 @@ describe('project fidelity at authoring boundaries', () => {
       ...chart,
       encoding: { ...chart.encoding, [facet]: { field: 'year', type: 'nominal' } },
     } as ChartSpec);
-    expect(prepareProject(faceted, {}).spec.data).toEqual(table.data);
+    expect(prepareProject(faceted, stepsFromPreparation({})).spec.data).toEqual(table.data);
     const quantitative = updateSpec(filtered, {
       ...chart,
       encoding: { ...chart.encoding, color: { field: 'value', type: 'quantitative' } },
     } as ChartSpec);
-    expect(() => prepareProject(quantitative, {})).toThrow('filter or summarize');
+    expect(() => prepareProject(quantitative, stepsFromPreparation({}))).toThrow(
+      'filter or summarize',
+    );
     expect(() =>
-      prepareProject({ ...faceted, source: [...faceted.source, faceted.source[0]] }, {}),
+      prepareProject(
+        { ...faceted, source: [...faceted.source, faceted.source[0]] },
+        stepsFromPreparation({}),
+      ),
     ).toThrow('filter or summarize');
   });
   it('does not turn a mean comparison into implicit sums when source rows are restored', () => {
-    const prepared = prepareProject(newProject(table), {
-      summary: { groupby: ['place'], field: 'value', op: 'mean' },
-    });
+    const prepared = prepareProject(
+      newProject(table),
+      stepsFromPreparation({
+        summary: { groupby: ['place'], field: 'value', op: 'mean' },
+      }),
+    );
     const chart = updateSpec(
       prepared,
       compose(prepared.spec, 'bar', { x: 'value', y: 'place', series: '', end: '' }),
     );
-    expect(() => prepareProject(chart, {})).toThrow('filter or summarize');
+    expect(() => prepareProject(chart, stepsFromPreparation({}))).toThrow('filter or summarize');
     const asTable = updateSpec(
       chart,
       compose(chart.spec, 'table', { x: '', y: '', series: '', end: '' }),
     );
-    expect(prepareProject(asTable, {}).spec.data).toEqual(table.data);
+    expect(prepareProject(asTable, stepsFromPreparation({})).spec.data).toEqual(table.data);
   });
   it('migrates v8 saved specs and studio projects to valid v9 documents', () => {
     const mapSpec = referencePatterns.find((pattern) => pattern.id === 'map')!.spec as GeoMapSpec;
@@ -494,7 +525,7 @@ describe('project fidelity at authoring boundaries', () => {
             end: '',
           }),
         ),
-        { summary: { groupby: ['year'], field: 'value', op: 'mean' } },
+        stepsFromPreparation({ summary: { groupby: ['year'], field: 'value', op: 'mean' } }),
       ),
     ).toThrow('removes fields');
   });
