@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="A column that mixes numbers and text: it is read as text, the odd cell is marked, and the author can fix the cell or force the type.">
+<title>Data, a column that mixes numbers and text</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 100vh; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--canvas); color: var(--ink); font: 400 13px/18px var(--font-sans)">
+
+  <div class="os-notice os-notice-warning" role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3)">
+    <div style="flex: 1 1 300px">
+      <p class="os-notice-title">Rate is read as text</p>
+      <p>9 of 10 values look like numbers. Row 6 holds “8.1*”. A chart cannot use this column for values until it is a number.</p>
+    </div>
+    <button class="os-btn" type="button" style="white-space: nowrap">Go to row 6</button>
+    <button class="os-btn" type="button" style="white-space: nowrap">Read as number, leave row 6 empty</button>
+  </div>
+
+  <div class="mk-scroll-x" style="overflow-x: auto">
+    <table class="os-grid">
+      <thead>
+        <tr>
+          <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+          <th scope="col" style="min-width: 150px; height: auto; padding: 5px 8px; vertical-align: top">
+            <span style="display: block; font-weight: 600">Year</span>
+            <span style="display: block; color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+          </th>
+          <th scope="col" style="min-width: 220px; height: auto; padding: 5px 8px; vertical-align: top">
+            <span style="display: block; font-weight: 600">Rate</span>
+            <span style="display: block; color: var(--warning); font: 500 11px/14px var(--font-sans)">Text, 9 of 10 look like numbers</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <sc-for list="{{ rows }}" as="row" hint-placeholder-count="5">
+          <tr>
+            <th class="os-grid-row" scope="row">{{ row.n }}</th>
+            <td class="is-number">{{ row.year }}</td>
+            <td style="{{ row.style }}">{{ row.rate }}</td>
+          </tr>
+        </sc-for>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var data = [[4, 2018, '3.9'], [5, 2019, '3.7'], [6, 2020, '8.1*'], [7, 2021, '5.4'], [8, 2022, '3.7']];
+    return {
+      rows: data.map(function (d) {
+        return { n: d[0], year: d[1], rate: d[2], style: d[0] === 6 ? 'outline: 2px solid var(--warning); outline-offset: -2px; color: var(--warning)' : '' };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

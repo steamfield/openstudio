@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step with a parsed table in the grid, detected column types, reshape actions and the recipe of changes.">
+<title>Data</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+  </header>
+
+  <main style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0">
+    <div class="os-deskbar">
+      <span class="os-field-label">Source</span>
+      <div class="os-segmented" role="group" aria-label="Source">
+        <button class="os-segment" type="button" aria-pressed="true">Paste</button>
+        <button class="os-segment" type="button" aria-pressed="false">Upload</button>
+        <button class="os-segment" type="button" aria-pressed="false">Link</button>
+        <button class="os-segment" type="button" aria-pressed="false">Sample</button>
+      </div>
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">Pasted table, 3 columns and 10 rows</span>
+      <div class="os-deskbar-end">
+        <button class="os-btn" type="button">Replace data</button>
+      </div>
+    </div>
+    <div class="os-deskbar" style="gap: var(--space-2)">
+      <label class="os-choice" style="margin-right: var(--space-2)"><input class="os-checkbox" type="checkbox" checked><span>First row is header</span></label>
+      <button class="os-btn os-btn-ghost" type="button">Swap rows and columns</button>
+      <button class="os-btn os-btn-ghost" type="button">Stack columns into series</button>
+      <button class="os-btn os-btn-ghost" type="button">Add column</button>
+      <button class="os-btn os-btn-ghost" type="button">Filter rows</button>
+    </div>
+    <div class="mk-scroll-x" style="overflow: auto; padding: var(--space-4) var(--space-4) 280px">
+      <table class="os-grid">
+        <thead>
+          <tr>
+            <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+            <th scope="col" style="position: relative; min-width: 150px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Year column, Date, as YYYY. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><span style="flex: 1 1 auto">Year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">2015, 2016, 2017</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 170px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="true" aria-label="Rate column, Number, as 0.0. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><span style="flex: 1 1 auto">Rate</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number, as 0.0</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">5.3, 4.9, 4.4</span>
+              </button>
+              <div class="os-popover" style="position: absolute; left: 0; top: 100%; z-index: 2; width: 232px; margin-top: 2px; white-space: normal">
+                <div class="os-menu" role="menu" aria-label="Rate column">
+                  <div class="os-menu-group">Read as</div>
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Number</span><svg class="os-icon os-check" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Text</span></button>
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Date</span></button>
+                  <hr class="os-menu-rule">
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Number format</span><span class="os-menu-meta">0.0</span></button>
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Rename</span></button>
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Sort smallest first</span></button>
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Sort largest first</span></button>
+                  <hr class="os-menu-rule">
+                  <button class="os-menu-item" type="button" role="menuitem"><span>Hide from the chart and from readers</span></button>
+                  <button class="os-menu-item os-menu-item-danger" type="button" role="menuitem"><span>Delete column</span></button>
+                </div>
+              </div>
+            </th>
+            <th scope="col" style="position: relative; min-width: 240px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Note column, Text. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><span style="flex: 1 1 auto">Note</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Text</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">empty, empty, empty</span>
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{ rows }}" as="row" hint-placeholder-count="10">
+            <tr>
+              <th class="os-grid-row" scope="row">{{ row.n }}</th>
+              <td class="is-number">{{ row.year }}</td>
+              <td class="{{ row.rateClass }}">{{ row.rate }}</td>
+              <td class="{{ row.noteClass }}">{{ row.note }}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Preview</span>
+            <span class="os-section-meta">Column chart</span>
+          </button>
+          <div class="os-section-body">
+            <svg viewBox="0 0 296 120" role="img" aria-label="Small preview of the column chart" style="width: 100%; height: auto; border: 1px solid var(--line); background: var(--canvas); color: var(--ink-2)">
+              <path d="M24 100V52h14v48z M50 100V56h14v44z M76 100V60h14v40z M102 100V64h14v36z M128 100V66h14v34z M154 100V20h14v80z M180 100V51h14v49z M206 100V66h14v34z M232 100V67h14v33z M258 100V63h14v37z" fill="currentColor"></path>
+              <path d="M16 100.5h264" stroke="currentColor" stroke-width="1" fill="none"></path>
+            </svg>
+            <a class="os-btn" href="Main.dc.html">Open in Visualize</a>
+          </div>
+        </section>
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Recipe</span>
+            <span class="os-section-meta">No steps</span>
+          </button>
+          <div class="os-section-body">
+            <p class="os-field-help">Nothing has been changed. Reshaping, filtering or retyping a column adds a step here that you can remove. The source rows are never changed.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn os-btn-primary" href="ChartType.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var data = [[2015, '5.3'], [2016, '4.9'], [2017, '4.4'], [2018, '3.9'], [2019, '3.7'], [2020, '8.1'], [2021, '5.4'], [2022, '3.7'], [2023, '3.6'], [2024, '4.0']];
+    return {
+      rows: data.map(function (d, i) {
+        var peak = d[0] === 2020;
+        return {
+          n: i + 1,
+          year: d[0],
+          rate: d[1],
+          rateClass: peak ? 'is-number is-selected' : 'is-number',
+          note: peak ? 'Monthly peak of 14.8% in April' : '',
+          noteClass: peak ? '' : 'is-empty'
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

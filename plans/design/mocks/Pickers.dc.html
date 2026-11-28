@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The inspector's field picker, palette picker and color picker shown open, with one input in its error state.">
+<title>Field and color pickers</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 713px; height: 620px; box-sizing: border-box; display: grid; grid-template-columns: 356px 1px 356px; background: var(--canvas)">
+
+  <div style="padding: var(--space-4) 18px">
+    <div class="os-inspector">
+      <section class="os-section">
+        <button class="os-section-head" type="button" aria-expanded="true">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+          <span>Axes</span>
+        </button>
+        <div class="os-section-body">
+          <div class="os-field">
+            <span class="os-field-label">Labels</span>
+            <button class="os-select is-focus" type="button" aria-haspopup="listbox" aria-expanded="true" aria-label="Labels column">
+              <span style="display: inline-flex; align-items: center; gap: 6px">
+                <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg>
+                Year
+              </span>
+              <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+            </button>
+          </div>
+          <div class="os-popover" style="margin-left: 104px">
+            <div style="padding: var(--space-2) var(--space-2) var(--space-1)">
+              <label class="os-input-wrap">
+                <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg>
+                <input class="os-input" type="text" placeholder="Column name" aria-label="Find a column">
+              </label>
+            </div>
+            <div class="os-menu" role="listbox" aria-label="Columns" style="min-width: 0">
+              <button class="os-menu-item" type="button" role="option" aria-selected="true">
+                <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg>
+                <span>Year</span>
+                <svg class="os-icon os-check" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>
+              </button>
+              <button class="os-menu-item" type="button" role="option" aria-selected="false">
+                <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg>
+                <span>Rate</span>
+                <span class="os-menu-meta">3.6 to 8.1</span>
+              </button>
+              <button class="os-menu-item" type="button" role="option" aria-selected="false">
+                <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"></path></svg>
+                <span>Note</span>
+              </button>
+            </div>
+          </div>
+          <div class="os-field">
+            <span class="os-field-label">Values</span>
+            <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Values column">
+              <span style="display: inline-flex; align-items: center; gap: 6px">
+                <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg>
+                Rate
+              </span>
+              <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+            </button>
+          </div>
+          <div class="os-field">
+            <label class="os-field-label" for="fmt-error">Number format</label>
+            <input class="os-input os-input-mono" id="fmt-error" type="text" value="0.0%%" aria-invalid="true" aria-describedby="fmt-error-msg">
+            <p class="os-field-help os-field-error" id="fmt-error-msg">This format has two percent signs. Use 0.0%.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div style="background: var(--line-strong)"></div>
+
+  <div style="padding: var(--space-4) 18px">
+    <div class="os-inspector">
+      <section class="os-section">
+        <button class="os-section-head" type="button" aria-expanded="true">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+          <span>Colors</span>
+        </button>
+        <div class="os-section-body">
+          <div class="os-popover os-palette-list" role="listbox" aria-label="Palette" style="width: 100%">
+            <sc-for list="{{ palettes }}" as="palette" hint-placeholder-count="3">
+              <button class="os-palette" type="button" role="option" aria-selected="{{ palette.selected }}" style="white-space: nowrap">
+                <span class="os-palette-strip">
+                  <sc-for list="{{ palette.colors }}" as="color" hint-placeholder-count="5"><i style="--os-color: {{ color }}"></i></sc-for>
+                </span>
+                <span>{{ palette.name }}</span>
+              </button>
+            </sc-for>
+          </div>
+          <div class="os-field">
+            <span class="os-field-label">Highlight</span>
+            <div class="os-swatch-field">
+              <button class="os-swatch" type="button" aria-pressed="true" aria-label="Highlight color, #d9622b" style="--os-color: var(--chart-highlight)"></button>
+              <input class="os-input os-input-mono" type="text" value="#d9622b" aria-label="Highlight color hex">
+            </div>
+          </div>
+          <div class="os-popover os-color-picker" style="margin-left: 56px">
+            <div class="os-color-area" style="--os-hue: var(--picker-hue)">
+              <span class="os-color-thumb" style="left: 80%; top: 15%"></span>
+            </div>
+            <div class="os-color-hue">
+              <span class="os-color-thumb" style="left: 5%"></span>
+            </div>
+            <div class="os-swatches" role="group" aria-label="Palette colors">
+              <sc-for list="{{ swatches }}" as="swatch" hint-placeholder-count="5">
+                <button class="os-swatch" type="button" aria-pressed="{{ swatch.pressed }}" aria-label="{{ swatch.label }}" style="--os-color: {{ swatch.color }}"></button>
+              </sc-for>
+              <button class="os-swatch os-swatch-none" type="button" aria-pressed="false" aria-label="No color"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":713,"height":620}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var v = function (name) { return 'var(--' + name + ')'; };
+    return {
+      palettes: [
+        { name: 'Categorical', selected: 'true', colors: [v('sample-1'), v('sample-2'), v('sample-3'), v('sample-4'), v('sample-5')] },
+        { name: 'Blues', selected: 'false', colors: [v('seq-1'), v('seq-2'), v('seq-3'), v('seq-4'), v('seq-5')] },
+        { name: 'Diverging', selected: 'false', colors: [v('sample-2'), v('div-2'), v('div-3'), v('div-4'), v('sample-1')] }
+      ],
+      swatches: [
+        { color: v('sample-1'), label: 'Blue', pressed: 'false' },
+        { color: v('sample-2'), label: 'Orange', pressed: 'true' },
+        { color: v('sample-3'), label: 'Teal', pressed: 'false' },
+        { color: v('sample-4'), label: 'Plum', pressed: 'false' },
+        { color: v('sample-5'), label: 'Gold', pressed: 'false' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

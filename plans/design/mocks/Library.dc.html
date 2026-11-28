@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The OpenStudio library: every chart stored in this browser, with search, a status filter and a backup action.">
+<title>Library</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="min-height: 100vh; height: auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <div class="os-topbar-actions" style="margin-left: auto">
+      <a class="os-btn os-btn-primary" href="NewChart.dc.html">New chart</a>
+    </div>
+  </header>
+
+  <main style="box-sizing: border-box; width: 100%; max-width: 1024px; margin: 0 auto; padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-4)">
+    <h1 style="margin: 0; font: 500 28px/34px var(--font-display); letter-spacing: -0.01em">Charts</h1>
+
+    <div class="os-notice" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <p style="flex: 1 1 280px">Stored in this browser. Back up to keep them safe.</p>
+      <button class="os-btn" type="button">Back up all</button>
+      <button class="os-btn os-btn-ghost" type="button">Import projects</button>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px">
+      <label class="os-input-wrap" style="flex: 1 1 240px; max-width: 320px">
+        <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg>
+        <input class="os-input" type="text" placeholder="Search by title" aria-label="Search by title">
+      </label>
+
+      <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">6 charts, 1 damaged</span>
+    </div>
+
+    <div>
+      <div class="os-rule-axis"></div>
+      <sc-for list="{{ charts }}" as="chart" hint-placeholder-count="6">
+        <div style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line)">
+          <svg viewBox="0 0 64 40" aria-hidden="true" style="width: 64px; height: 40px; flex: none; border: 1px solid var(--line); background: var(--canvas); color: var(--ink-2)"><path d="{{ chart.sketch }}" fill="{{ chart.fill }}" stroke="{{ chart.stroke }}" stroke-width="2"></path></svg>
+          <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <a class="os-link" href="Main.dc.html" style="font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ chart.title }}</a>
+            <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">{{ chart.type }}</span>
+          </div>
+          <span style="flex: none; width: 120px; color: var(--muted); font-size: 12px; line-height: 16px">{{ chart.edited }}</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-label="{{ chart.menuLabel }}" style="flex: none">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg>
+          </button>
+        </div>
+      </sc-for>
+        <div style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line)">
+          <span aria-hidden="true" style="width: 64px; height: 40px; flex: none; border: 1px dashed var(--line-strong)"></span>
+          <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 600">School enrollment</span>
+            <span style="color: var(--danger); font: 500 11px/14px var(--font-sans)">This chart’s file is damaged and cannot be opened here.</span>
+          </div>
+          <span style="flex: none; width: 120px; color: var(--muted); font-size: 12px; line-height: 16px">Edited 2 weeks ago</span>
+          <button class="os-btn" type="button" style="flex: none">Download raw file</button>
+        </div>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var bars = 'M8 34V18h8v16z M20 34V12h8v22z M32 34V22h8v12z M44 34V8h8v26z';
+    var line = 'M6 30 L18 22 L30 26 L42 12 L58 16';
+    var rows = 'M8 10h48 M8 18h48 M8 26h48 M8 34h30';
+    var ink = 'currentColor';
+    var charts = [
+      { title: 'Unemployment rate', type: 'Column chart', edited: 'Edited 2 hours ago', sketch: bars, fill: ink, stroke: 'none' },
+      { title: 'Copy of Unemployment rate', type: 'Column chart', edited: 'Edited yesterday', sketch: bars, fill: ink, stroke: 'none' },
+      { title: 'Home prices by metro area', type: 'Line chart', edited: 'Edited 3 days ago', sketch: line, fill: 'none', stroke: ink },
+      { title: 'Council votes by ward', type: 'Table', edited: 'Edited last week', sketch: rows, fill: 'none', stroke: ink },
+      { title: 'Monthly rainfall', type: 'Line chart', edited: 'Edited last week', sketch: line, fill: 'none', stroke: ink }
+    ];
+    return { charts: charts.map(function (c) { return Object.assign({}, c, { menuLabel: 'Actions for ' + c.title }); }) };
+  }
+}
+</script>
+</body>
+</html>

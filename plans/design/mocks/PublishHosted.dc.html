@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Publish step when OpenStudio runs on a newsroom server: a published chart with unpublished changes, its public link, embed code and versions.">
+<title>Publish, with a server</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <a class="os-badge os-badge-changes" href="PublishHosted.dc.html" style="text-decoration: none">Unpublished changes</a>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-current="step" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview at</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="true">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span style="color: var(--muted); font-size: 12px; line-height: 16px">Shown as readers will see it</span>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <dc-import name="Chart" hint-size="100%,440px"></dc-import>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Publish" style="grid-template-rows: minmax(0, 1fr) auto">
+
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Checks</span>
+            <span class="os-section-meta">2 open</span>
+          </button>
+          <div class="os-section-body">
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <p style="margin: 0; color: var(--ink)">Year labels overlap each other.</p>
+              <div style="display: flex; align-items: baseline; gap: var(--space-3)">
+                <span style="flex: 1 1 auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">At phone width, 320 px</span>
+                <button class="os-btn-text" type="button">Preview fix</button>
+                <button class="os-btn-text" type="button">Dismiss</button>
+              </div>
+            </div>
+            <hr class="os-rule">
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <p style="margin: 0; color: var(--ink)">Alt text is automatic.</p>
+              <div style="display: flex; align-items: baseline; gap: var(--space-3)">
+                <span style="flex: 1 1 auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Advice</span>
+                <a class="os-btn-text" href="Annotate.dc.html">Write one</a>
+                <button class="os-btn-text" type="button">Dismiss</button>
+              </div>
+            </div>
+            <p class="os-field-help">Checks never block publishing. A fix opens the setting, and Publish stays one click away in the top bar.</p>
+          </div>
+        </section>
+
+        <div style="padding: var(--space-3); border-bottom: 1px solid var(--line)">
+          <p style="margin: 0"><span style="color: var(--ink); font-weight: 600">What leaves with the chart:</span> the Year and Rate columns, 10 rows. The Note column stays in this project.</p>
+        </div>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Published</span>
+            <span class="os-section-meta">Version 3</span>
+          </button>
+          <div class="os-section-body">
+            <p style="margin: 0">Readers see version 3 until you publish again. The link and the embed code stay the same.</p>
+            <div style="display: flex; align-items: center; gap: var(--space-3)">
+              <button class="os-btn os-btn-primary" type="button">Republish</button>
+              <button class="os-btn-text" type="button">Unpublish</button>
+            </div>
+            <label class="os-field os-field-stack">
+              <span class="os-field-label">Public link</span>
+              <span style="display: flex; gap: var(--space-2)"><input class="os-input os-input-mono" type="text" readonly value="https://charts.example.org/unemployment-rate" style="flex: 1 1 auto; min-width: 0"><button class="os-btn" type="button">Copy</button></span>
+            </label>
+            <div class="os-field">
+              <span class="os-field-label">Code</span>
+              <div class="os-segmented" role="group" aria-label="Code"><button class="os-segment" type="button" aria-pressed="true">Responsive</button><button class="os-segment" type="button" aria-pressed="false">Iframe</button><button class="os-segment" type="button" aria-pressed="false">Image link</button></div>
+            </div>
+            <div class="os-code">
+              <div class="os-code-title">
+                <span>Embed code</span>
+                <button class="os-btn-text" type="button">Copy</button>
+              </div>
+              <pre aria-label="Embed code" style="white-space: pre-wrap; overflow-wrap: anywhere">&lt;div data-openstudio="https://charts.example.org/unemployment-rate/"&gt;&lt;/div&gt;
+&lt;script async src="https://charts.example.org/embed.js"&gt;&lt;/script&gt;</pre>
+            </div>
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Readers can download the data</span></label>
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Follow the reader’s dark mode</span></label>
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Hide from search engines</span></label>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Versions</span>
+            <span class="os-section-meta">3</span>
+          </button>
+          <div class="os-section-body">
+            <div style="display: flex; align-items: baseline; gap: var(--space-2); min-height: var(--control-h)">
+              <span style="color: var(--ink); font-weight: 600">Version 3</span>
+              <span style="flex: 1 1 auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Today 14:02, M. Okafor</span>
+              <button class="os-btn-text" type="button">View</button>
+              <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Live</span>
+            </div>
+            <hr class="os-rule">
+            <div style="display: flex; align-items: baseline; gap: var(--space-2); min-height: var(--control-h)">
+              <span style="color: var(--ink); font-weight: 400">Version 2</span>
+              <span style="flex: 1 1 auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Yesterday 17:40, M. Okafor</span>
+              <button class="os-btn-text" type="button">View</button>
+              <button class="os-btn-text" type="button">Restore</button>
+            </div>
+            <hr class="os-rule">
+            <div style="display: flex; align-items: baseline; gap: var(--space-2); min-height: var(--control-h)">
+              <span style="color: var(--ink); font-weight: 400">Version 1</span>
+              <span style="flex: 1 1 auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Nov 24, J. Lindqvist</span>
+              <button class="os-btn-text" type="button">View</button>
+              <button class="os-btn-text" type="button">Restore</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Image</span>
+            <span class="os-section-meta">PNG, 620 × 440</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Host it yourself</span>
+            <span class="os-section-meta">Download embed</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Layout.dc.html">Back</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The sample chart every editor mock shows on its sheet of paper: U.S. unemployment by year, 2015 to 2024.">
+<title>Sample chart</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+  <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em">Unemployment averaged 8.1% in 2020</h1>
+  <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">U.S. unemployment rate, average of monthly rates, 2015 to 2024</p>
+  <svg viewBox="0 0 572 268" role="img" aria-label="Column chart of the U.S. unemployment rate by year, 2015 to 2024. It averaged 8.1% in 2020 and between 3.6% and 5.4% in every other year. A note marks the monthly peak of 14.8% in April 2020." style="width: 100%; height: auto; display: block; font-family: var(--font-chart); font-variant-numeric: tabular-nums">
+    <g style="stroke: var(--chart-grid)" stroke-width="1">
+      <line x1="28" y1="20.5" x2="572" y2="20.5"></line>
+      <line x1="28" y1="93.5" x2="572" y2="93.5"></line>
+      <line x1="28" y1="166.5" x2="572" y2="166.5"></line>
+    </g>
+    <g font-size="11" style="fill: var(--chart-muted)">
+      <text x="0" y="24">9%</text>
+      <text x="0" y="97">6%</text>
+      <text x="0" y="170">3%</text>
+      <text x="0" y="244">0%</text>
+    </g>
+    <rect x="305.2" y="20" width="44" height="220" style="fill: var(--chart-grid)" opacity="0.6"></rect>
+    <g style="fill: var(--chart-series)">
+      <rect x="43.2" y="110.4" width="24" height="129.6"></rect>
+      <rect x="97.6" y="120.2" width="24" height="119.8"></rect>
+      <rect x="152" y="132.4" width="24" height="107.6"></rect>
+      <rect x="206.4" y="144.7" width="24" height="95.3"></rect>
+      <rect x="260.8" y="149.6" width="24" height="90.4"></rect>
+      <rect x="369.6" y="108" width="24" height="132"></rect>
+      <rect x="424" y="149.6" width="24" height="90.4"></rect>
+      <rect x="478.4" y="152" width="24" height="88"></rect>
+      <rect x="532.8" y="142.2" width="24" height="97.8"></rect>
+    </g>
+    <rect x="315.2" y="42" width="24" height="198" style="fill: var(--chart-highlight)"></rect>
+    <text x="327.2" y="35" font-size="12" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">8.1%</text>
+    <line x1="343" y1="58.5" x2="354" y2="58.5" stroke-width="1" style="stroke: var(--chart-ink-2)"></line>
+    <text x="358" y="56" font-size="11" style="fill: var(--chart-ink-2)"><tspan x="358">Monthly peak of 14.8%</tspan><tspan x="358" dy="14">in April</tspan></text>
+    <line x1="28" y1="240.5" x2="572" y2="240.5" stroke-width="1" style="stroke: var(--chart-ink)"></line>
+    <g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">
+      <text x="55.2" y="258">2015</text>
+      <text x="109.6" y="258">2016</text>
+      <text x="164" y="258">2017</text>
+      <text x="218.4" y="258">2018</text>
+      <text x="272.8" y="258">2019</text>
+      <text x="327.2" y="258" font-weight="600" style="fill: var(--chart-ink)">2020</text>
+      <text x="381.6" y="258">2021</text>
+      <text x="436" y="258">2022</text>
+      <text x="490.4" y="258">2023</text>
+      <text x="544.8" y="258">2024</text>
+    </g>
+  </svg>
+  <p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, via FRED</p>
+</article>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":620,"height":440}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-27T18:00:00Z"
+  },
+  "title": "OpenStudio editor shell",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Library.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Library",
+      "expand": "fill"
+    },
+    "NewChart.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "New chart, no data yet",
+      "expand": "fill"
+    },
+    "Data.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Data, column menu open",
+      "expand": "fill"
+    },
+    "DataError.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Data, paste not read",
+      "expand": "fill"
+    },
+    "NoData.dc.html": {
+      "x": 0,
+      "y": 1240,
+      "w": 1440,
+      "h": 900,
+      "title": "Visualize before any data",
+      "expand": "fill"
+    },
+    "ChartType.dc.html": {
+      "x": 1520,
+      "y": 1240,
+      "w": 1440,
+      "h": 900,
+      "title": "Chart type, suggestions in a row",
+      "expand": "fill"
+    },
+    "ChartTypeTags.dc.html": {
+      "x": 3040,
+      "y": 1240,
+      "w": 1440,
+      "h": 900,
+      "title": "Chart type, suggestions as tags",
+      "expand": "fill"
+    },
+    "Main.dc.html": {
+      "x": 4560,
+      "y": 1240,
+      "w": 1440,
+      "h": 900,
+      "title": "Refine",
+      "expand": "fill"
+    },
+    "Selected.dc.html": {
+      "x": 6080,
+      "y": 1240,
+      "w": 1440,
+      "h": 900,
+      "title": "Refine, axis selected on the chart",
+      "expand": "fill"
+    },
+    "Annotate.dc.html": {
+      "x": 7600,
+      "y": 1240,
+      "w": 1440,
+      "h": 900,
+      "title": "Annotate",
+      "expand": "fill"
+    },
+    "Layout.dc.html": {
+      "x": 9120,
+      "y": 1240,
+      "w": 1440,
+      "h": 900,
+      "title": "Layout",
+      "expand": "fill"
+    },
+    "Publish.dc.html": {
+      "x": 0,
+      "y": 2480,
+      "w": 1440,
+      "h": 900,
+      "title": "Publish, browser only",
+      "expand": "fill"
+    },
+    "PublishHosted.dc.html": {
+      "x": 1520,
+      "y": 2480,
+      "w": 1440,
+      "h": 900,
+      "title": "Publish, on a server",
+      "expand": "fill"
+    },
+    "RenderError.dc.html": {
+      "x": 0,
+      "y": 3720,
+      "w": 1440,
+      "h": 900,
+      "title": "Chart could not be drawn",
+      "expand": "fill"
+    },
+    "StorageFull.dc.html": {
+      "x": 1520,
+      "y": 3720,
+      "w": 1440,
+      "h": 900,
+      "title": "Browser storage full",
+      "expand": "fill"
+    },
+    "Phone.dc.html": {
+      "x": 0,
+      "y": 4960,
+      "w": 390,
+      "h": 844,
+      "title": "Visualize on a phone"
+    },
+    "Pickers.dc.html": {
+      "x": 470,
+      "y": 4960,
+      "w": 713,
+      "h": 620,
+      "title": "Field and color pickers"
+    },
+    "DataMixed.dc.html": {
+      "x": 1263,
+      "y": 4960,
+      "w": 760,
+      "h": 400,
+      "title": "Column mixing numbers and text"
+    },
+    "DocMenu.dc.html": {
+      "x": 2103,
+      "y": 4960,
+      "w": 760,
+      "h": 360,
+      "title": "Document menu"
+    },
+    "Chart.dc.html": {
+      "x": 2943,
+      "y": 4960,
+      "w": 620,
+      "h": 440,
+      "title": "Sample chart"
+    }
+  },
+  "order": [
+    "Library.dc.html",
+    "NewChart.dc.html",
+    "Data.dc.html",
+    "DataError.dc.html",
+    "NoData.dc.html",
+    "ChartType.dc.html",
+    "ChartTypeTags.dc.html",
+    "Main.dc.html",
+    "Selected.dc.html",
+    "Annotate.dc.html",
+    "Layout.dc.html",
+    "Publish.dc.html",
+    "PublishHosted.dc.html",
+    "RenderError.dc.html",
+    "StorageFull.dc.html",
+    "Phone.dc.html",
+    "Pickers.dc.html",
+    "DataMixed.dc.html",
+    "DocMenu.dc.html",
+    "Chart.dc.html"
+  ],
+  "notes": {
+    "row1": {
+      "x": 0,
+      "y": -300,
+      "text": "Library and data",
+      "kind": "title1",
+      "maxW": 5920
+    },
+    "row2": {
+      "x": 0,
+      "y": 940,
+      "text": "Visualize",
+      "kind": "title1",
+      "maxW": 5920
+    },
+    "row3": {
+      "x": 0,
+      "y": 2180,
+      "text": "Publish",
+      "kind": "title1",
+      "maxW": 5920
+    },
+    "row4": {
+      "x": 0,
+      "y": 3420,
+      "text": "Failure states",
+      "kind": "title1",
+      "maxW": 5920
+    },
+    "row5": {
+      "x": 0,
+      "y": 4660,
+      "text": "Phone and parts",
+      "kind": "title1",
+      "maxW": 5920
+    }
+  },
+  "designSystems": [
+    {
+      "title": "OpenStudio Design System",
+      "namespace": "openstudio",
+      "artifact": "https://claude.ai/code/artifact/8af8ed5a-6716-458d-908e-7121b94866c9",
+      "version": "1795844760-0477",
+      "copiedAt": "2026-11-27T18:00:00Z"
+    }
+  ]
+}

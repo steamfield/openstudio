@@ -1,0 +1,38 @@
+- Goal: replace the stubs in your owned files with working primitives that look like the design system and behave as the specimen tests check.
+- Interface: the prop types already exported from each stub file are the contract. Do not change them; if one cannot be implemented as typed, stop and report. Each component wraps the matching React Aria Component (`react-aria-components`), and the file exports nothing beyond what the stub exported.
+- Look: for each component, find its `os-` rule in `plans/design/os-bundle.css` (`.os-btn`, `.os-segmented`, `.os-tabs`, `.os-section`, `.os-field`, `.os-input`, `.os-number`, `.os-checkbox`, `.os-switch`, `.os-select`, `.os-menu`, `.os-popover`, `.os-notice`, `.os-badge`, `.os-code`, `.os-tooltip`) and express the same result with the Tailwind utilities that `src/styles/app.css` defines. Two differences from that stylesheet are deliberate: a Notice has a `line-strong` rule above and a `line` rule below with no left border, and warning or danger colors only its title and icon; a selected Menu or list option keeps the 2px accent leading rule.
+- Styling rules: Tailwind utilities first. Only token-backed utilities exist (colors `canvas`, `panel`, `ink`, `ink-2`, `muted`, `line`, `line-control`, `line-strong`, `accent`, `accent-ink`, `accent-wash`, `danger`, `warning`; type utilities `type-body` and the rest; spacing on the 4px scale; `rounded-xs`; `h-control`; `shadow-overlay`). No arbitrary color or font-size values, no hex, no `style` prop except a runtime-computed value (ColorField's swatch). If a rule cannot be written as utilities, say so in your report instead of adding CSS: `src/styles/app.css` is not yours.
+- States: default, hover (`panel` fill on buttons and options, `line-strong` edge on inputs), focus-visible (2px accent outline, 2px offset, no transition), disabled (`muted` on `panel` with a `line` edge), and for inputs invalid (`danger` edge, reason under the control). Selection is ink before accent: a checked Checkbox, an on Switch and the selected Segment are filled with `ink`; the current Tab has a 2px accent rule. Transitions are `duration-fast` ease-out on color and border only.
+- Behavior: every line of "Test cases" above that names one of your components. Keyboard and touch behavior comes from React Aria; do not hand-roll a listbox, a focus trap or a dismiss handler.
+- Decisions already made: icons are inline SVG in `src/ui/Icon.tsx` (lane a); other lanes use `Icon` by name through the stub's `IconName` type and do not add paths. Overlays (lane c) render `canvas` with a `line-strong` edge and `shadow-overlay`, radius `xs`, no backdrop blur and no entrance animation; a Dialog's backdrop is a flat translucent ink. Dropzone uses a hidden file input driven by a Button, which is the one allowed native file input and is on the design-rules allowlist.
+- Touch: a Section head is 32px with a pointer and `control` height on coarse pointers (`pointer-coarse:min-h-control`); Tabs, Segmented and Tile follow the same rule so the phone press-target test passes.
+- Utilities that exist (from `src/styles/app.css`; nothing else is generated): the thirteen token colors plus `transparent` and `current`; the eleven `type-*` utilities; `font-sans`, `font-display`, `font-mono`; spacing in 4px units (`p-3` is 12px) and the named sizes `control`, `icon`, `topbar`, `inspector` on any size utility (`h-control`, `size-icon`); `rounded-none`, `rounded-xs`; `shadow-overlay`; `duration-fast`, `duration-base`, `duration-slow`, `ease-out`; default breakpoints and font weights. Preflight is off, and a reset applies under `[data-ui]` and `[data-rac]`.
+- Field controls read `useFieldContext()` from `src/ui/Field.tsx` for their description and error ids.
+- Order: lanes a and b start from the scaffold. Lanes c and d start from the landing branch after a and b merge, because Menu, Popover, Dialog, Tooltip and Notice use Button. Lane a's Field test uses TextField from lane b, so it is checked when the phase lands, not by lane a.
+- Out of scope: new props, variants or components; dark-mode work; changing `Specimen.tsx`, the tests, `app.css`, `tokens.css` or `ui/index.ts`; refactoring other primitives; any change to the old editor.
+- Done when: `bun run test -- design-rules`, `bun run typecheck`, `bunx biome check <your files>` and your filtered specimen run all pass.
+
+Test cases from the plan (yours are the lines naming your components):
+Test cases (`e2e/specimen.spec.ts`, one test per line, `studio-desktop` unless noted):
+- Button: each variant is reachable by role and name; the primitive fires its press handler on click, Enter and Space; a disabled button does not fire; an icon button exposes its `aria-label`.
+- Segmented: arrow keys move the selection; exactly one segment is selected.
+- Tabs: clicking and arrow keys change the selected tab and the visible panel; the other panels stay mounted but hidden.
+- Section: the head toggles `aria-expanded`; the body is hidden when collapsed; Enter toggles it.
+- Field: the label is the control's accessible name; help text is its description; an error message is announced and the control is `aria-invalid`.
+- TextField, TextArea: typing updates the echoed value.
+- NumberField: typing a number and blurring commits it; a non-number reverts; the unit is not part of the value.
+- Checkbox, Switch, RadioGroup: Space toggles; the echoed state changes.
+- Slider: arrow keys change the value and the paired number follows; typing in the number moves the slider.
+- ColorField: opens a picker; typing a hex value commits it; Escape closes and returns focus.
+- Select: opens with Enter, type-ahead reaches an option, Enter chooses it, the trigger shows it, focus returns to the trigger. Also runs on `studio-phone` and `studio-webkit` by tap.
+- Combobox: typing filters; no match shows "No matches"; choosing sets the value.
+- Menu: opens, arrow keys move, Enter fires the item's action, Escape closes; a danger item is reachable.
+- Popover: opens from its trigger; Escape and an outside press close it.
+- Dialog: opens with focus inside, traps Tab, Escape closes and returns focus to the trigger; the title is its accessible name.
+- Tooltip: appears on keyboard focus of its trigger.
+- Notice: a warning notice has role status and its title; a danger notice has role alert.
+- Tile: selected is `aria-pressed`; a disabled tile exposes its reason as its description.
+- Dropzone: has a button that opens the file chooser; dropping a file reports its name.
+- CodeBlock: Copy writes the code to the clipboard and the button text confirms.
+- Page: at 320px wide the specimen has no horizontal overflow; on `studio-phone` every control's press target is at least 44px tall. The target is the element that takes the press: the button, input or trigger itself, and for Checkbox, Switch and Radio the label row that wraps the box, not the 16px box.
+- NumberField also: clearing the field and blurring reports an empty value when the field is optional and reverts when it is required. ColorField also: `#abc` and uppercase hex are accepted and normalized to six lowercase digits; an invalid value reverts. CodeBlock also: multi-line code is copied with its line breaks.

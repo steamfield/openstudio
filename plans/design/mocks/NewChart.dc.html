@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step for a new chart before any data is added: paste, drop a file, or open a sample.">
+<title>New chart</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="min-height: 100vh; height: auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <span class="os-topbar-title">Untitled chart</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="NewChart.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="ChartType.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" style="text-decoration: none">Publish</a>
+    </nav>
+  </header>
+
+  <main>
+    <div style="display: flex; align-items: center; gap: var(--space-3); height: 44px; padding: 0 var(--space-4); border-bottom: 1px solid var(--line)">
+      <span class="os-field-label">Source</span>
+      <div class="os-segmented" role="group" aria-label="Source">
+        <button class="os-segment" type="button" aria-pressed="true">Paste</button>
+        <button class="os-segment" type="button" aria-pressed="false">Upload</button>
+        <button class="os-segment" type="button" aria-pressed="false">Link</button>
+        <button class="os-segment" type="button" aria-pressed="false">Sample</button>
+      </div>
+    </div>
+
+    <div style="box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-8) var(--space-6); display: flex; flex-direction: column; gap: var(--space-8)">
+      <div class="os-dropzone" style="padding: 48px var(--space-4)">
+        <h1 class="os-dropzone-title">Paste a table or drop a file</h1>
+        <p>Copy cells from a spreadsheet and paste them anywhere on this page.</p>
+        <p style="color: var(--muted); font: 500 11px/14px var(--font-sans)">CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.</p>
+        <button class="os-btn" type="button" style="margin-top: var(--space-2)">Choose a file</button>
+      </div>
+
+      <section style="display: flex; flex-direction: column">
+        <h2 style="margin: 0; padding: 0 0 var(--space-2); border-bottom: 1px solid var(--line-strong); font: 600 13px/18px var(--font-sans)">Try a sample</h2>
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Unemployment rate</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">3 columns, 10 rows</span>
+        </a>
+        <hr class="os-rule">
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Home prices by metro area</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Line chart</span>
+        </a>
+        <hr class="os-rule">
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Council votes by ward</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Table</span>
+        </a>
+      </section>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

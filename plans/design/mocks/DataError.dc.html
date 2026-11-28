@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step after a paste that could not be parsed: the pasted text stays editable, the first bad row is laid out against the header, and the extra value can be kept.">
+<title>Data, paste not parsed</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-wide" style="min-height: 100vh; height: auto">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <span class="os-topbar-title">Untitled chart</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="DataError.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="ChartType.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" style="text-decoration: none">Publish</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="os-deskbar">
+      <span class="os-field-label">Source</span>
+      <div class="os-segmented" role="group" aria-label="Source">
+        <button class="os-segment" type="button" aria-pressed="true">Paste</button>
+        <button class="os-segment" type="button" aria-pressed="false">Upload</button>
+        <button class="os-segment" type="button" aria-pressed="false">Link</button>
+        <button class="os-segment" type="button" aria-pressed="false">Sample</button>
+      </div>
+    </div>
+
+    <div style="box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-8) var(--space-6); display: flex; flex-direction: column; gap: var(--space-4)">
+      <div class="os-notice os-notice-danger" role="alert">
+        <p class="os-notice-title">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>
+          The pasted table could not be read
+        </p>
+        <p>Row 7 has 4 values and the header has 3 columns. Nothing was lost: your text is below and can be edited.</p>
+      </div>
+
+      <div class="mk-scroll-x" style="overflow-x: auto">
+        <table class="os-grid" aria-label="Row 7 against the header">
+          <thead>
+            <tr><th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th><th scope="col">Year</th><th scope="col">Rate</th><th scope="col">Note</th><th scope="col" style="color: var(--danger)">No column</th></tr>
+          </thead>
+          <tbody>
+            <tr><th class="os-grid-row" scope="row">7</th><td class="is-number">2020</td><td class="is-number">8.1</td><td>Monthly peak</td><td style="outline: 2px solid var(--danger); outline-offset: -2px; color: var(--danger)">14.8</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <label class="os-field os-field-stack">
+        <span class="os-field-label">Your pasted text. Edit it here, or paste over it.</span>
+        <textarea class="os-input os-input-mono" rows="12" spellcheck="false" aria-describedby="paste-help" style="height: auto; padding: var(--space-2); resize: vertical; white-space: pre; tab-size: 12">{{ pasted }}</textarea>
+        <span class="os-field-help" id="paste-help">Columns are separated by tabs. Row 7 has one tab too many, before 14.8.</span>
+      </label>
+
+      <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
+        <button class="os-btn os-btn-primary" type="button" style="white-space: nowrap">Read the table again</button>
+        <button class="os-btn" type="button" style="white-space: nowrap">Keep 14.8 in a new column</button>
+        <button class="os-btn os-btn-ghost" type="button" style="white-space: nowrap">Start over</button>
+      </div>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var text = ['Year\tRate\tNote', '2015\t5.3\t', '2016\t4.9\t', '2017\t4.4\t', '2018\t3.9\t', '2019\t3.7\t', '2020\t8.1\tMonthly peak\t14.8', '2021\t5.4\t', '2022\t3.7\t', '2023\t3.6\t', '2024\t4.0\t'];
+    return { pasted: text.join('\n') };
+  }
+}
+</script>
+</body>
+</html>

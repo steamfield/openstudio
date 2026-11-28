@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Clicking a part of the chart selects it and opens its controls: here the vertical axis is selected and the inspector shows its section.">
+<title>Visualize, an axis selected on the chart</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="true">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper" style="position: relative">
+        <dc-import name="Chart" hint-size="100%,440px"></dc-import>
+        <div role="group" aria-label="Selected on the chart: vertical axis" style="position: absolute; left: 20px; top: 106px; width: 30px; height: 242px; outline: 1px solid var(--accent); outline-offset: 2px; cursor: pointer"></div>
+        <div class="os-tooltip" role="status" style="position: absolute; left: 60px; top: 108px">Vertical axis</div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true" style="background: var(--panel); box-shadow: inset 0 -1px 0 var(--accent)">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Range</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <span style="color: var(--muted); font-size: 12px">to</span>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Ticks</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="3" aria-label="Tick spacing"><span class="os-number-unit">%</span></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Decimals</span>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Before the number</span>
+              <input class="os-input" type="text" value="" aria-label="Text before the number" style="width: 72px">
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">After the number</span>
+              <input class="os-input" type="text" value="%" aria-label="Text after the number" style="width: 72px">
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Thousands separator</span></label>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Values are fractions: show 0.053 as 5.3%</span></label>
+            <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Bars</span>
+              <div class="os-swatch-field">
+                <button class="os-swatch" type="button" aria-label="Bar color, #8a8f98" style="--os-color: var(--chart-series)"></button>
+                <input class="os-input os-input-mono" type="text" value="#8a8f98" aria-label="Bar color hex">
+              </div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlight</span>
+              <div class="os-swatch-field">
+                <button class="os-swatch" type="button" aria-label="Highlight color, #d9622b" style="--os-color: var(--chart-highlight)"></button>
+                <input class="os-input os-input-mono" type="text" value="#d9622b" aria-label="Highlight color hex">
+              </div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlighted bar</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Highlighted bar"><span>2020</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show value labels</span></label>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Only on the highlighted bar</span></label>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Bars</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Spacing</span>
+              <div class="os-slider-row">
+                <input class="os-slider" type="range" min="0" max="80" value="56" aria-label="Bar spacing" style="--os-fill: 70%">
+                <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Sorting</span>
+            <span class="os-section-meta">Data order</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ChartType.dc.html">Back</a><a class="os-btn os-btn-primary" href="Annotate.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

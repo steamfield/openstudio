@@ -1,0 +1,230 @@
+# OpenStudio roadmap
+
+> **Status:** DRAFT, revised after a product review
+> **Author:** Riley Hilliard
+> **Date:** 2026-11-27
+
+Twenty-two product specs, one per gap. Each follows the same template: the problem and its evidence, the experience, competitive research, scope, success criteria, risks, and a handoff with a technical place to start.
+
+## Design assets
+
+Read these before any interface work. `DESIGN.md` at the repo root is the rulebook and the tiebreaker.
+
+| Asset | Location | Holds |
+| --- | --- | --- |
+| Design rules | `DESIGN.md` (repo root) | The six rules, token tables, per-component rules, copy rules, the "do not" list with its greps |
+| Design system artifact | https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr | Tokens (`project/tokens.json`), usage rules (`project/README.md`), the `os-` component stylesheet (`project/components/bundle.css`), fonts (`project/fonts/`) |
+| Editor shell mocks (Design canvas) | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z | Twenty boards in five rows. Library and data: `Library`, `NewChart`, `Data` (column menu open), `DataError`. Visualize: `NoData`, `ChartType` and `ChartTypeTags` (the two placements for suggestions), `Main` (Refine), `Selected` (an axis selected on the chart), `Annotate`, `Layout`. Publish: `Publish` (browser only, RFC 11) and `PublishHosted` (on a server, RFC 13). Failure states: `RenderError`, `StorageFull`. Phone and parts: `Phone` (bottom sheet), `Pickers`, `DataMixed`, `DocMenu`, `Chart`. Each is `project/<Name>.dc.html`; tokens and fonts are in `project/shell.css`. A product review of the mocks was applied on 2026-11-28; the boards link to each other as a prototype |
+| Tokens in the app | `src/styles/tokens.css` | The design system's tokens as CSS custom properties, light and dark |
+| Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
+
+The design system settled several values differently from RFC 01's proposed starting tokens: Schibsted Grotesk with Newsreader headlines in place of IBM Plex Sans, a teal accent in place of blue, an accent-filled primary button in place of ink, and a 2px maximum radius. Where RFC 01 and `DESIGN.md` disagree, `DESIGN.md` wins.
+
+## The bar
+
+OpenStudio should be the chart tool an organization can run itself in place of Datawrapper, and in place of most of what it uses Flourish for. That means four things:
+
+1. It supports the features of those products that people use most. Not every feature.
+2. Its editor is better to use than theirs.
+3. It is AI-first: an author can create and iterate on a chart by asking, inside the app with their own key, or from an outside agent over MCP.
+4. It stands up with Docker. A browser-only build with no backend remains supported.
+
+## Decisions already made
+
+| Decision | Answer | Effect on the plan |
+| --- | --- | --- |
+| Who is the first team to win | A newsroom graphics desk | Hosted publish and republish come as early as possible; maps, live data and Datawrapper import follow directly |
+| When AI arrives | After the chart catalog and refine controls | The operations layer is built in phase 0 so controls are AI-ready from the start; the assistant ships late in phase 1 |
+| Business model | Fully open, self-host only | No held-back features, no hosted service, no seats |
+| Engine gaps | They are landed in OpenChart. OpenStudio is a builder on top of it | RFC 21 lists the engine work and schedules it ahead of each consuming spec |
+| Treemap and hierarchy charts | In scope | Treemap joins RFC 18, with the layout built in OpenChart |
+| Where the assistant's key lives | On a server, never in the browser | The assistant needs local mode or a self-hosted install; the static build has no assistant |
+| The current app | A prototype. A rewrite is acceptable | The interface is rebuilt fresh; the domain logic and its tests carry over (see below) |
+
+## Where it stands
+
+The current product is about 3 out of 10 against the bar. The later numbers are judgment.
+
+| Area | Today | After phase 1 | After specs 12 and 13 | After phase 2 |
+| --- | --- | --- | --- | --- |
+| Editor design | Reads as generated UI | A design system, a guided workflow, click-to-select | Same | Same |
+| Chart types | 8 compositions, table, basic map | About 20 standard types, full tables | Same | Plus real maps |
+| Data | CSV, TSV, JSON; strict parsing | XLSX, paste, lenient parsing, a real grid | Same | Plus live data |
+| Branding | One hard-coded theme | Theme editor, logo, dark mode, locale | Same | Plus workspace defaults and bulk republish |
+| Getting onto a page | SVG or PNG download | Sized exports, a downloadable embed | One-click publish and republish on your own server | Same |
+| AI | Rule-based suggestions | In-app assistant; local MCP for agents | Same | Plus API, CLI and remote MCP |
+| Teams | None | None | One shared library with accounts | Folders, roles, locking, history |
+| Overall | 3 | 6 | 8 | 9 |
+
+A single author can make a publishable chart after phase 1. A desk can adopt the product after specs 12 and 13, when a reporter can press Publish, paste an embed code and correct the chart later. That is the milestone to aim design partners at.
+
+## The main finding
+
+Most of the gap is in the editor. OpenChart 9.2.2 already renders nearly everything the specs call for: stacked and grouped bars, dot and range plots, small multiples, choropleth and symbol maps, rich table columns, Sankey, bar chart races, tile maps, a story runtime, static SVG rendering, and spec validation and patching. The editor exposes a fraction of it through 34 native dropdowns.
+
+The engine does have gaps, and several were found only by checking the type definitions: no locale, no logo image, no separate title font, no source link, no static rendering for tables, no hierarchy layouts, and no way to select chart elements while values stay inspectable. They are listed with their consumers in [RFC 21](21-openchart-engine-work.md) and start in phase 0.
+
+## The current app is a prototype
+
+Rebuild the interface and keep the domain logic. Specs 01, 02, 04 and 20 between them replace every interface file: a new frame, new components in place of 34 native selects, a new grid, and every setter turned into an operation. Migrating the old interface piece by piece would mean touching each control twice.
+
+| Part | Files | Verdict | Why |
+| --- | --- | --- | --- |
+| Domain logic | `src/project.ts`, `src/document.ts`, `src/composition.ts`, `src/drafts.ts` (about 870 lines) and `src/__tests__/` (four files, about 750 lines) | Keep; move into the shared package from RFC 20 | Validation, replace-data-keep-design, import limits, undo history and draft recovery are careful and tested |
+| Chart mounting | `src/Preview.tsx` | Rewrite as the mount module shared with the embed (RFC 11) | It works, but it is tied to React and to an edit mode that selection replaces |
+| Interface | `src/Workbench.tsx` (934 lines, about 25 state hooks), `src/Inspector.tsx`, `src/ChartControls.tsx`, `src/TableMapControls.tsx`, `src/DataEditor.tsx`, `src/PreparationPanel.tsx`, `src/studio.css` (about 3,400 lines in all) | Rewrite | Nothing in these files survives specs 01, 02, 04 and 20 |
+| End-to-end tests | `e2e/` (three files, 20 tests) | Rewrite, keeping the scenarios | Their selectors depend on native selects and labels that go away |
+| Sample documents | `src/patterns.ts` | Keep | They become fixtures and the "Try a sample" list |
+
+Build the new app beside the old one in the workspace layout the server needs anyway, and keep the old one deployed until the new shell passes the reachability checklist in RFC 02. The stack stays: React, Vite, Bun and plain CSS did not cause any of the problems.
+
+## Who it is for
+
+| Person | Wants | Served by |
+| --- | --- | --- |
+| The author: a reporter or producer who makes a chart a few times a week | To get from data to a published chart without thinking about the tool | Phases 0 and 1, RFC 13 |
+| The style owner: a graphics editor or designer | Every chart on brand without policing | RFCs 10, 15 |
+| The self-hoster: a newsroom developer | Something that runs in a quarter of an hour and stays running | RFC 12 |
+| The automator: a data journalist with scripts, or anyone working through an AI agent | Charts made and updated without clicking | RFCs 16, 19 |
+
+## Why a desk would choose it
+
+| Incumbent position (research pass, 2026-11-27) | OpenStudio's answer |
+| --- | --- |
+| Datawrapper's editor cannot be self-hosted on any plan; Enterprise self-hosting covers published files only | The whole product runs in one container |
+| Datawrapper custom themes are built by its staff as a $499 per month add-on | A self-serve theme editor (RFC 10) |
+| Datawrapper's API has been metered since October 2026 | An unmetered API, CLI and MCP server (RFC 16) |
+| Datawrapper has no first-party AI; Flourish's Assistant and MCP connector are vendor-hosted | An assistant on the author's own key or the organization's own endpoint, which sends no rows by default (RFC 19) |
+| Flourish's free projects are public and can be duplicated with their data; scrollytelling, live data and HTML export are on quote-only plans | Private by default, with all of those in the open product (RFCs 11, 14, 17) |
+| Neither lets an author click an axis or a series to reach its settings | Click anything on the chart to select it and open its controls (RFC 02) |
+| Both price per seat | No seats |
+| Leaving Datawrapper means rebuilding every chart | An importer with an honest report (RFC 22) |
+
+## Parity at a glance
+
+| Capability | Datawrapper | Flourish | OpenStudio today | Spec |
+| --- | --- | --- | --- | --- |
+| Guided steps from data to publish | Yes | Partly | No | [02](02-editor-workflow.md) |
+| Chart library | Yes | Yes | One draft | [03](03-chart-library.md) |
+| XLSX, paste, Google Sheet link | Yes | Yes | CSV, TSV, JSON | [04](04-data-input-and-grid.md), [14](14-live-data.md) |
+| About 20 standard chart types | Yes | Yes | 8 | [05](05-chart-catalog.md) |
+| Axis, color, label and sort controls | Yes | Yes | Partial | [06](06-refine-controls.md) |
+| Annotations placed on the chart | Yes | Yes | Typed coordinates | [07](07-annotations-and-text.md) |
+| Choropleth and symbol maps | Yes | Yes | Basic | [08](08-maps.md) |
+| Locator maps | Yes | Yes | No | Not planned |
+| Rich tables | Yes | Yes | Partial | [09](09-tables.md) |
+| Custom themes | Paid add-on | Paid plans | No | [10](10-themes-and-branding.md) |
+| Dark mode, output locale | Yes | Partly | No | [10](10-themes-and-branding.md), [21](21-openchart-engine-work.md) |
+| Export with size options | PNG free, rest paid | Paid | Fixed-size PNG, SVG | [11](11-export-and-embed-bundle.md) |
+| Responsive embed | Yes | Yes | No | [11](11-export-and-embed-bundle.md), [13](13-publish-and-hosted-embeds.md) |
+| Publish, republish, versions | Yes | Yes | No | [13](13-publish-and-hosted-embeds.md) |
+| Live data | Yes | Paid plans | No | [14](14-live-data.md) |
+| Teams, roles, history | Yes | Paid plans | No | [15](15-teams-and-collaboration.md) |
+| Real-time co-editing | Yes (to confirm) | Not verified | No | Not planned |
+| API | Metered | Enterprise | No | [16](16-api-and-automation.md) |
+| Agent access (MCP) | Community only | Official | No | [16](16-api-and-automation.md) |
+| In-app AI assistant | No | Yes | No | [19](19-ai-assistant.md) |
+| Stories and scrollytelling | No | Yes, partly paid | No | [17](17-stories-and-scrollytelling.md) |
+| Sankey, race, treemap, parliament | No | Yes | No | [18](18-flow-network-and-animated-templates.md) |
+| Import from the other tool | No | No | No | [22](22-import-from-datawrapper.md) |
+| Self-hosted editor | No | No | Static files | [12](12-self-hosted-server.md) |
+
+## The specs, in order
+
+Sizes are relative: S is days, M about a week or two, L several weeks.
+
+### Phase 0: foundation
+
+Nothing else starts until 01, 02 and 20 land. Every later spec adds interface and changes charts, and doing that on the current frame and without a shared operation makes the rebuild larger.
+
+| Spec | What it delivers | Size | Depends on |
+| --- | --- | --- | --- |
+| [01 Design system and DESIGN.md](01-design-system.md) (done 2026-11-28 on `sprint/editor-shell`, not merged) | A design system artifact, `DESIGN.md`, tokens and primitives; mocks for the new editor | M | None |
+| [02 Editor workflow](02-editor-workflow.md) (done 2026-11-28 on `sprint/editor-shell`, not merged; click-to-select waits for 21) | Data, Visualize, Publish; click any chart element to select it | L | 01, 21 |
+| [20 Project format and operations](20-project-format-and-operations.md) | One file format and one kind of change under every control, the assistant and the API | M | None |
+| [21 OpenChart engine work](21-openchart-engine-work.md) | Selection, locale, logo, table rendering and the rest, landed in the engine | L, ongoing | None |
+
+Also in phase 0, and not a spec: recruit five to eight newsroom design partners. About twenty success criteria in these specs are moderated tests or pilot reviews, and several phase 2 decisions say "ask the first teams". No interviews were done for this plan.
+
+### Phase 1: the core editor
+
+| Spec | What it delivers | Size | Depends on |
+| --- | --- | --- | --- |
+| [04 Data input and grid](04-data-input-and-grid.md) | XLSX and paste, forgiving parsing, a real grid, reshaping | L | 02, 20 |
+| [05 Chart catalog](05-chart-catalog.md) | A gallery of about 20 types with suggestions | L | 02, 04, 20 |
+| [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
+| [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
+| [03 Local chart library](03-chart-library.md) | Many charts, thumbnails, search, backup | M | 02 |
+| [09 Tables](09-tables.md) | Column-first table editing | S | 01, 02, 21 |
+| [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 21 |
+| [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 10 |
+| [16 Local mode](16-api-and-automation.md) | One command that runs the editor on one machine, keeps charts as files, holds the assistant's key and serves an MCP endpoint | Part of 16 | 03, 20 |
+| [19 AI assistant](19-ai-assistant.md) | In-app assistant on the author's own key, through local mode or a server | L | 20, 05, 06, 07, 16 (local mode) |
+
+Order: 04, 05, 06, 07 in sequence. 03 and 09 fit alongside at any point. Then 10 and 11. Everything in this phase runs in the static build except the assistant, which needs local mode to hold its key. Local mode's shell therefore comes before the assistant, the assistant starts once 06 is in, and local mode gains its MCP endpoint after that. If time is short, the depth of the theme editor is what to trim: a desk needs its fonts, colors and logo before it can publish, and can live without the colorblind simulation and the four-chart preview.
+
+### Phase 2: a desk can run on it
+
+| Spec | What it delivers | Size | Depends on |
+| --- | --- | --- | --- |
+| [12 Self-hosted server](12-self-hosted-server.md) | One container, accounts, one shared library | L | 03, 20 |
+| [13 Publish and hosted embeds](13-publish-and-hosted-embeds.md) | One-click publish to stable URLs; republish to correct | L | 11, 12, 21 |
+| [08 Maps](08-maps.md) | Choropleth and symbol maps with a geography picker and matcher | L | 02, 04, 05 |
+| [14 Live data](14-live-data.md) | Charts that follow a sheet or CSV link | M | 04, 12, 13 |
+| [22 Import from Datawrapper](22-import-from-datawrapper.md) | A desk's existing charts come with it | M | 05, 06, 07, 10, 12 |
+| [15 Teams and collaboration](15-teams-and-collaboration.md) | Private and shared folders, roles, locking, history | L | 10, 12, 13 |
+| [16 API, CLI and MCP](16-api-and-automation.md) | Scripts and remote agents can make, change and publish charts | L | 12, 13, 19, 20 |
+
+12 then 13 are strictly ordered and come first. After them, the order above is the order a news desk will ask for things, and the five are independent of each other.
+
+### Phase 3: beyond Datawrapper
+
+| Spec | What it delivers | Size | Depends on |
+| --- | --- | --- | --- |
+| [17 Stories and scrollytelling](17-stories-and-scrollytelling.md) | Step-based stories from one chart | L | 07, 11, 13 |
+| [18 Flow, race and seat charts](18-flow-network-and-animated-templates.md) | Sankey, bar chart race, treemap, tile map, parliament | L | 04, 05, 11, 21 |
+
+## Rules that apply to every spec
+
+The engine draws the chart. The editor never renders or restyles any part of a published chart itself. If a chart needs something OpenChart cannot express, it is added to OpenChart first (RFC 21).
+
+No capability lives in only one surface. Every chart change is an operation (RFC 20) that the editor's controls, the assistant, the API and the MCP server all call. This keeps AI-made charts editable by hand and API-made charts openable in the editor.
+
+The project file changes once. Version 2 is designed in RFC 20 with room for everything later specs add, and no later spec bumps the version.
+
+Published data is minimal by default. A published chart or embed carries only the columns and rows the chart uses, and the Publish step says what ships.
+
+One writer wins, visibly. On the server every save names the version it started from, and a stale save is refused. Live data, locking and the API all build on that rule (RFC 12).
+
+Browser-only keeps working. Server features appear when a server is present. The assistant is one of them: a provider key does not belong in browser storage, so it needs local mode or a self-hosted install. The same e2e suite runs against both builds.
+
+Every spec ships with e2e coverage in the same change. The current suite has 20 tests that lean on native selects (33 `selectOption` calls), so RFC 01 will rewrite most of it. Budget for that in phase 0.
+
+Interface work follows `DESIGN.md` once RFC 01 produces it.
+
+## Decisions still open
+
+| Decision | Spec | Recommendation |
+| --- | --- | --- |
+| Accent color, and whether OpenStudio carries OpenData branding | 01 | One blue accent for selection and focus; settle branding before the mocks |
+| Headless component library | 01 | React Aria Components, with Radix as the fallback |
+| Inspector on the right or controls on the left | 02 | Right; mock both |
+| Assistant panel placement | 19 | Docked left of the canvas; mock it against an inspector tab |
+| Assistant changes apply at once with undo, or wait for approval | 19 | Apply at once; test with five authors |
+| Which locales ship first | 21 | Start from the list in RFC 21; let design partners correct it |
+| One hostname with sandboxed published pages, or two hostnames required | 12, 13 | One by default so install stays simple, two documented as hardening; get a security review |
+| Server framework and repo layout | 12 | Bun with workspaces; pick the router to match the rest of the OpenData stack |
+| Whether browser-free PNG lives in OpenChart or the server | 21 | OpenChart, so the CLI and other users get it |
+| Locking in place of real-time co-editing | 15 | Locking; ask the first three teams how often two people edit one chart |
+
+## Not planned
+
+Locator maps (street-level maps with markers) need a basemap. A single-file vector basemap served from the same container would avoid running a tile server, so this is the cut most worth revisiting once a desk asks. Real-time co-editing costs more than the rest of collaboration combined. Print output with CMYK is a niche Datawrapper feature. A custom template SDK is Flourish's model and conflicts with a curated catalog. A hosted service run by the project is out of scope. Sunburst, chord, radar and word cloud charts wait for evidence that teams want them.
+
+## How this plan was checked
+
+Competitor claims come from a research pass on 2026-11-27 over public documentation, pricing pages and changelogs. Flourish's help center blocked automated reading, so some Flourish details come from search snippets. Whether Datawrapper offers real-time co-editing should be confirmed before it is cited.
+
+A devil's-advocate review read all the specs against the code and the engine's type definitions. Its findings are folded in: the sequence was reordered to reach hosted publishing sooner, the operations layer and the engine work became their own specs, the server was cut down, canvas selection was added, and the defaults for published data and for what the assistant sends were tightened.
+
+Items marked as assumptions in a spec are things to check with real teams before building.
