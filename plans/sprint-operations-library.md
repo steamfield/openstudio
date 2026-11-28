@@ -446,8 +446,9 @@ Order: a, b and c start from the scaffold and run in parallel. The switch of the
 
 Demo: Download project shows `"version": 2`, `"chartType": "bar"`, `"recipe": []` and `"writtenBy": "0.1.0"`. Import a version 1 file saved by cd70c7e: it opens, upgraded, with no message, and the Data step's filter and summary read as before. Import one with `"version": 3`: "Saved by a newer OpenStudio. Update this install to open it." and nothing changes.
 Depends on: phase 1
+Scaffold: ee19b5c
 
-**Scaffold brief.** Merge `sprint/operations-library-p2-scaffold` (written by the phase 1 scaffold agent: `e2e/project-format.spec.ts` and `e2e/support/project-format.ts`, including a plain OpenChart spec import getting a derived `chartType` and annotation ids) onto the phase 1 tag, then add the stub `src/core/recipe/data-steps.ts` (`dataStepsView(recipe): Preparation` reading only `data`-owned steps, and `withDataSteps(recipe, preparation, newId): RecipeStep[]` replacing the data-owned filter and summary in place, keeping their ids, the step order and every `columns`-owned step, with new ids from `newId`) with its failing `src/__tests__/recipe-data-steps.test.ts`; that commit is the phase 2 scaffold.
+**Scaffold brief.** Merge `sprint/operations-library-p2-scaffold` (written by the phase 1 scaffold agent: `e2e/project-format.spec.ts` and `e2e/support/project-format.ts`, including a plain OpenChart spec import getting a derived `chartType` and annotation ids) onto the phase 1 tag, then add the stub `src/core/recipe/data-steps.ts` (`dataStepsView(recipe): Preparation` reading only `data`-owned steps, and `withDataSteps(recipe, preparation, newId): RecipeStep[]` replacing the data-owned filter and summary in place, keeping their ids, the step order and every `columns`-owned step, with new ids from `newId`; a Data summary when a `columns` step already summarizes throws "A recipe holds one summary step.") with its failing `src/__tests__/recipe-data-steps.test.ts`; that commit is the phase 2 scaffold.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
