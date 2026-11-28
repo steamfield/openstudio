@@ -1,19 +1,17 @@
 import type { ChartSpec, Encoding } from '@opendata-ai/openchart-core';
-import type { JSX } from 'react';
+import { type JSX, useMemo } from 'react';
+import { encodingFields, encodingRows } from '../../../composition';
+import { changeSeriesColor, seriesColors } from '../../../series-style';
+import { ColorField, Field, Section, Select } from '../../../ui';
+import { fieldOptions, fromOption, NONE, toOption, withNone } from '../../field-options';
 
 /**
- * Lane c. Section "Colors". Ports ChartControls.tsx:323-358.
- *
- * Contract:
- * - Select "Color by": `withNone(fieldOptions(...), 'One color')`; NONE removes
- *   `encoding.color`. Goes out through `onEncoding`.
- * - For a nominal color with at most 20 series, one Field row per series named by
- *   the series, holding ColorField "Color for <series>" (the hex textbox keeps
- *   that name; the swatch is "Color for <series>, #hex"). Values from
- *   `seriesColors`; a committed value is normalized to six lowercase hex digits
- *   and calls `onChange(changeSeriesColor(...))` only when it differs, so one
- *   commit is one undo step.
+ * Section "Colors": "Color by" and, for a nominal color of at most 20 series, one
+ * color per series.
  */
+
+/** The most series that get a color row each. */
+const MAX_SERIES = 20;
 
 /** Props for {@link ColorsSection}. */
 export interface ColorsSectionProps {
@@ -27,8 +25,51 @@ export interface ColorsSectionProps {
 
 /** The colors section. */
 export function ColorsSection({ chart, onChange, onEncoding }: ColorsSectionProps): JSX.Element {
-  void chart;
-  void onChange;
-  void onEncoding;
-  return <div data-stub="ColorsSection" />;
+  const rows = encodingRows(chart);
+  const color =
+    chart.encoding.color && 'field' in chart.encoding.color ? chart.encoding.color : null;
+  const colors = useMemo(() => seriesColors(chart), [chart]);
+  const series = color ? [...new Set(rows.map((row) => String(row[color.field] ?? '')))] : [];
+
+  const chooseField = (value: string) => {
+    const field = fromOption(value);
+    const encoding = { ...chart.encoding };
+    if (field) encoding.color = { field, type: 'nominal' };
+    else delete encoding.color;
+    onEncoding(encoding);
+  };
+  const commitColor = (name: string, hex: string) => {
+    const next = hex.toLowerCase();
+    if (next !== colors.get(name)?.toLowerCase())
+      onChange(changeSeriesColor(chart, colors, name, next));
+  };
+
+  return (
+    <Section title="Colors">
+      <Field label="Color by">
+        <Select
+          label="Color by"
+          options={withNone(fieldOptions(rows, chart.fields, encodingFields(chart)), 'One color')}
+          value={color ? toOption(color.field) : NONE}
+          onChange={chooseField}
+        />
+      </Field>
+      {color?.type === 'nominal' &&
+        series.length <= MAX_SERIES &&
+        series.flatMap((name) => {
+          const current = colors.get(name);
+          return current
+            ? [
+                <Field key={name} label={name}>
+                  <ColorField
+                    label={`Color for ${name}`}
+                    value={current.toLowerCase()}
+                    onChange={(hex) => commitColor(name, hex)}
+                  />
+                </Field>,
+              ]
+            : [];
+        })}
+    </Section>
+  );
 }
