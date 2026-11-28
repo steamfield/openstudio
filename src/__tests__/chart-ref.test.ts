@@ -21,6 +21,7 @@ it.each<[string, ChartRef]>([
   ['column:Rate', { kind: 'column', field: 'Rate' }],
   ['observation:row-1', { kind: 'observation', id: 'row-1' }],
   ['observation:row-1@Acme', { kind: 'observation', id: 'row-1', series: 'Acme' }],
+  ['observation:row-1@', { kind: 'observation', id: 'row-1', series: '' }],
   [
     'observation:string:a%40b%2540@R%40D',
     { kind: 'observation', id: 'string:a@b%40', series: 'R@D' },

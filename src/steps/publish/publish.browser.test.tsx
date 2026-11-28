@@ -9,7 +9,7 @@ const LAYOUTS = [
   { name: 'desktop', viewport: undefined },
   { name: 'phone', viewport: { width: 390, height: 844 } },
 ];
-const TABLE_COLUMNS = ['ticker', 'name', 'sector', 'price', 'ytdChange', 'trend', 'flows'] as const;
+const TABLE_COLUMNS = ['ticker', 'name', 'sector', 'price', 'ytdChange', 'trend'] as const;
 
 function step(studio: Studio, name: string | RegExp) {
   return studio.getByRole('navigation', { name: 'Steps' }).getByRole('link', { name, exact: true });

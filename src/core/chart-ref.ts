@@ -89,7 +89,8 @@ export function parseRef(text: string): ChartRef {
       break;
     case 'observation': {
       const [id, series, extra] = rest.split('@');
-      if (id === '' || series === '' || extra !== undefined) break;
+      // "row-1@" names the observation in the blank series.
+      if (id === '' || extra !== undefined) break;
       return series === undefined
         ? { kind, id: unescapePart(id) }
         : { kind, id: unescapePart(id), series: unescapePart(series) };

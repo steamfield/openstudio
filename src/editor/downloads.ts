@@ -1,12 +1,10 @@
+/** Writes the editor's exports to the browser and reports the outcome. */
+
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
+import { shippedData } from '../core/shipped-data';
 import type { CommandDeps } from './commands';
 import { messageOf } from './errors';
-import { selectExportFormat, selectSpec } from './selectors';
-
-/**
- * Writing files to the user: plain downloads and the Publish step's export,
- * which reports its outcome in the notice row.
- */
+import { selectExportFormat } from './selectors';
 
 /** How long a download's object URL lives before it is revoked. */
 const OBJECT_URL_LIFETIME_MS = 1000;
@@ -28,16 +26,15 @@ function downloadBlob(blob: Blob, name: string): void {
 }
 
 /**
- * The export as a file: CSV of the document's full rows, never the filtered
- * preview, or an image the preview renders.
- * @throws When the preview is not mounted, or when the preview's export fails.
+ * A CSV of the project's shipped rows or an image of the current preview.
+ * @throws {Error} When the preview is unavailable or its export fails.
  */
 async function exportedFile(deps: CommandDeps): Promise<ExportedFile> {
   const state = deps.getState();
   const format = selectExportFormat(state);
   const exported =
     format === 'csv'
-      ? exportCSV(selectSpec(state).data)
+      ? exportCSV(shippedData(state.history.present).rows)
       : await deps.preview.current?.export(format);
   if (exported === undefined) throw new Error('Switch to preview before exporting.');
   if (typeof exported !== 'string') return { blob: exported, format };

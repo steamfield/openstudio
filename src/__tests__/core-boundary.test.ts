@@ -19,7 +19,10 @@ const ALLOWED_OUTSIDE = new Set([path.join(REPO, 'package.json')]);
 
 /** Browser globals and React, as code rather than prose: `document.` must be followed by a property. */
 const FORBIDDEN: readonly [string, RegExp][] = [
-  ['window', /\bwindow\b/],
+  [
+    'window',
+    /(?<![.\w$])(?!(?<=[{,]\s*)window\s*:)window\b|\b(?:globalThis|self)\s*(?:\?\.|\.)\s*window\b/,
+  ],
   ['document.', /\bdocument\.[A-Za-z_$]/],
   ['localStorage', /\blocalStorage\b/],
   ['navigator', /\bnavigator\b/],
@@ -96,6 +99,17 @@ describe('core boundary', () => {
     ];
     for (const [index, sample] of samples.entries())
       expect(FORBIDDEN[index][1].test(sample), sample).toBe(true);
+    const windowPattern = FORBIDDEN[0][1];
+    const windowGlobals = [
+      'const w = window',
+      'flag ? window : null',
+      'globalThis.window',
+      'self.window',
+    ];
+    expect(windowGlobals.filter((sample) => !windowPattern.test(sample))).toEqual([]);
+    expect(
+      ['transform.window', '{ window: steps }'].filter((sample) => windowPattern.test(sample)),
+    ).toEqual([]);
     expect(FORBIDDEN[1][1].test('a valid table document.')).toBe(false);
   });
 });

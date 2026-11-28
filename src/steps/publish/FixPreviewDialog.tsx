@@ -1,31 +1,27 @@
+/** Previews a check's suggested improvement before applying it to the project. */
+
 import type { SpecPatch } from '@opendata-ai/openchart-core';
-import { applySpecPatch } from '@opendata-ai/openchart-engine';
-import { type JSX, useMemo } from 'react';
+import { type JSX, useMemo, useState } from 'react';
+import { applyPublishFix } from '../../core/operations/publish';
+import { OperationRefusedError } from '../../core/operations/types';
 import { useEditor } from '../../editor/EditorProvider';
-import { isSupported, Preview, type SupportedSpec } from '../../Preview';
+import { messageOf } from '../../editor/errors';
+import { Preview, type SupportedSpec } from '../../Preview';
 import { Button, Dialog, Notice } from '../../ui';
-
-/**
- * The fix dialog: shows the document before and after a check's suggested
- * improvement, and applies it only when the author confirms.
- */
-
-const STALE_FIX_MESSAGE = 'The document changed. Close this preview and run the review again.';
 
 function ignoreChange(): void {}
 
 /**
- * The spec with `patch` applied, or null when the patch no longer applies to
- * `spec` or yields a spec the editor cannot show.
+ * The proposed spec or the reason the checks preview cannot show it.
+ * @throws When patching fails with an unexpected error.
  */
-function proposeSpec(spec: SupportedSpec, patch: SpecPatch | null): SupportedSpec | null {
+function proposeSpec(spec: SupportedSpec, patch: SpecPatch | null) {
   if (!patch) return null;
   try {
-    const next = applySpecPatch(spec, patch).spec;
-    return isSupported(next) ? next : null;
-  } catch {
-    // A patch that no longer fits the document is shown as a stale fix, not an error.
-    return null;
+    return { spec: applyPublishFix(spec, patch) };
+  } catch (error) {
+    if (!(error instanceof OperationRefusedError)) throw error;
+    return { message: error.message };
   }
 }
 
@@ -54,13 +50,25 @@ function StaticPreview({ heading, spec }: StaticPreviewProps): JSX.Element {
 
 /** Dialog "Review the improvement", open while the editor's dialog is `fix`. */
 export function FixPreviewDialog(): JSX.Element {
-  const { state, dispatch, spec, change } = useEditor();
-  const proposed = useMemo(() => proposeSpec(spec, state.patch), [spec, state.patch]);
+  const { state, dispatch, spec, applyInDialog } = useEditor();
+  const { patch } = state;
+  const preview = useMemo(() => proposeSpec(spec, patch), [spec, patch]);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const error = applyError ?? preview?.message;
+
+  function closeDialog() {
+    setApplyError(null);
+    dispatch({ type: 'dialogClosed' });
+  }
 
   function applyImprovement() {
-    if (!proposed) return;
-    change(proposed);
-    dispatch({ type: 'dialogClosed' });
+    if (!patch) return;
+    try {
+      applyInDialog({ name: 'publish.applyFix', input: { patch } });
+      closeDialog();
+    } catch (error) {
+      setApplyError(messageOf(error));
+    }
   }
 
   return (
@@ -68,10 +76,10 @@ export function FixPreviewDialog(): JSX.Element {
       title="Review the improvement"
       isOpen={state.dialog === 'fix'}
       onOpenChange={(isOpen) => {
-        if (!isOpen) dispatch({ type: 'dialogClosed' });
+        if (!isOpen) closeDialog();
       }}
       actions={
-        proposed && (
+        preview?.spec && (
           <Button variant="primary" onPress={applyImprovement}>
             Apply improvement
           </Button>
@@ -79,17 +87,15 @@ export function FixPreviewDialog(): JSX.Element {
       }
     >
       <p>
-        {state.patch?.label}. Nothing changes until you apply it. Undo restores the previous
-        document.
+        {patch?.label}. Nothing changes until you apply it. Undo restores the previous document.
       </p>
-      {proposed ? (
+      {preview?.spec && (
         <>
           <StaticPreview heading="Before" spec={spec} />
-          <StaticPreview heading="After" spec={proposed} />
+          <StaticPreview heading="After" spec={preview.spec} />
         </>
-      ) : (
-        <Notice tone="danger" title={STALE_FIX_MESSAGE} />
       )}
+      {error && <Notice tone="danger" title={error} />}
     </Dialog>
   );
 }
