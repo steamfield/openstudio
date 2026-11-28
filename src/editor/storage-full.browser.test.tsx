@@ -15,7 +15,7 @@ import { parseAppRoute } from './routes';
 
 const FULL_TITLE = 'This browser is out of space';
 const FULL_BODY =
-  'Download this project to keep your work. Saving starts again when you choose Try saving again.';
+  'Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving starts again when you choose Try saving again.';
 const CONFLICT_TITLE = 'This chart was changed in another tab.';
 
 test('a full store offers Download project first and retries the same edit', async () => {
@@ -67,6 +67,30 @@ test('the full-storage notice opens the library in a separate tab', async () => 
   await expect
     .element(studio.getByRole('button', { name: 'Keep this edit in this tab, document menu' }))
     .toBeVisible();
+});
+
+test('a refused edit leaves the full-storage recovery actions available', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  failChartWrites();
+  await renameDocument(studio, 'Unsaved title');
+
+  const status = studio.getByRole('banner').getByRole('status');
+  const notice = studio.getByRole('region', { name: 'Notification' });
+  const download = notice.getByRole('button', { name: 'Download project', exact: true });
+  const retry = notice.getByRole('button', { name: 'Try saving again', exact: true });
+  const library = notice.getByRole('link', { name: 'Open library', exact: true });
+  await expect.element(notice.getByText(FULL_TITLE, { exact: true })).toBeVisible();
+  await expect.element(download).toBeVisible();
+  await expect.element(retry).toBeVisible();
+  await expect.element(library).toBeVisible();
+
+  await choose(studio, 'Type of company', 'Number');
+
+  await expect.element(notice.getByText(/is not a number/)).toBeVisible();
+  await expect.element(status).toHaveTextContent('Not saved');
+  await expect.element(download).toBeVisible();
+  await expect.element(retry).toBeVisible();
+  await expect.element(library).toBeVisible();
 });
 
 async function saveNewerTitle(title: string) {

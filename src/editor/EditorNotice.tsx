@@ -55,7 +55,8 @@ function StorageFullNotice(): JSX.Element {
         </>
       }
     >
-      Download this project to keep your work. Saving starts again when you choose Try saving again.
+      Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving
+      starts again when you choose Try saving again.
     </Notice>
   );
 }

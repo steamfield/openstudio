@@ -73,7 +73,10 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
   }
 }
 
-/** Gives the editor's recovery screen access to the current chart's saved body. */
+/**
+ * Gives the editor's recovery screen access to the current chart's saved body.
+ * @throws {Error} When mounted outside a StoreProvider.
+ */
 export function RecoveryBoundary({ children }: RecoveryProps) {
   const { store } = useChartStore();
   const route = parseAppRoute(location.hash);
