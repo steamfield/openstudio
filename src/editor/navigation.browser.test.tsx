@@ -1,7 +1,14 @@
 /** Browser navigation across the library and the editor steps. */
 
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { recordFor } from '../charts/chart-record';
+import { newProject, serializeProject } from '../core/project';
+import { revenueSpec } from '../patterns';
+import { openStore } from '../store/open-store';
+import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
+import { parseAppRoute } from './routes';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
@@ -52,6 +59,89 @@ test('an unknown chart opens the library with a notice on the history entry', as
   expect(location.hash).toBe('#/');
   expect(history.state).toEqual({ message: 'That chart is not in this browser.' });
   await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
+});
+
+test('Delete after a refused save lets Undo restore the last saved version', async () => {
+  const studio = await renderStudio();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  failChartWrites();
+  const unsavedTitle = 'Unsaved rename before Delete';
+  await renameDocument(studio, unsavedTitle);
+  await documentTrigger(studio).click();
+  await studio.getByRole('button', { name: 'Delete chart', exact: true }).click();
+
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(
+      studio.getByText(
+        `Deleted ${unsavedTitle}. Your latest edits were not saved. Undo restores the last saved version.`,
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  const savedChart = studio.getByRole('link', { name: SAMPLE_TITLE, exact: true });
+  await expect.element(savedChart).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(savedChart).toBeVisible();
+  await savedChart.click();
+  await expect
+    .element(
+      studio.getByRole('button', {
+        name: `${SAMPLE_TITLE}, document menu`,
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+});
+
+test('Duplicate copies the displayed chart after another tab saves a newer version', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected a chart route.');
+  const { store } = await openStore();
+  const displayed = await store.get(route.id);
+  if (!displayed) throw new Error('Expected the displayed chart in storage.');
+  const other = newProject({
+    ...revenueSpec,
+    chrome: { ...revenueSpec.chrome, title: 'Newer title from another tab' },
+    data: revenueSpec.data.map((row) => ({ ...row, revenue: 900 })),
+  });
+  const otherBody = serializeProject(other);
+  const otherMeta = await store.put(
+    {
+      meta: recordFor(other, displayed.meta, Date.now()),
+      body: otherBody,
+    },
+    { expectedRevision: displayed.meta.revision },
+  );
+
+  await expect
+    .element(
+      studio.getByRole('button', {
+        name: `${SAMPLE_TITLE}, document menu`,
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await documentTrigger(studio).click();
+  await studio.getByRole('button', { name: 'Duplicate', exact: true }).click();
+
+  await expect
+    .element(
+      studio.getByRole('button', {
+        name: `Copy of ${SAMPLE_TITLE}, document menu`,
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'revenue, row 1', exact: true }))
+    .toHaveValue('280');
+  expect(chartPrefix()).not.toBe(`#/chart/${route.id}`);
+  expect(await store.get(route.id)).toEqual({ meta: otherMeta, body: otherBody });
 });
 
 test.each(TABS)('the hash "%s" opens Visualize on %s', async (hash, name) => {

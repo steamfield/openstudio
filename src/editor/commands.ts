@@ -170,7 +170,9 @@ function changeSpec(deps: CommandDeps, next: VizSpec): boolean {
 async function deleteOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
   const from = location.hash;
-  if (!chart?.isOpen || !(await chart.flush())) return;
+  if (!chart?.isOpen) return;
+  const saved = await chart.flush();
+  const deleted = `Deleted ${chartTitle(present(deps).spec)}.`;
   try {
     await deleteChart(chart.store, chart.id, Date.now());
   } catch (error) {
@@ -178,8 +180,12 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     showNotice(deps, `Could not delete this chart. ${messageOf(error)}`, 'danger');
     return;
   }
-  if (location.hash === from)
-    openLibrary({ message: `Deleted ${chartTitle(present(deps).spec)}.`, undoChartId: chart.id });
+  if (location.hash === from) {
+    const message = saved
+      ? deleted
+      : `${deleted} Your latest edits were not saved. Undo restores the last saved version.`;
+    openLibrary({ message, undoChartId: chart.id });
+  }
 }
 
 /** Downloads the present project, or explains in a danger notice why it cannot. */

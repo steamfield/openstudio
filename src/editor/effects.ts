@@ -142,10 +142,12 @@ function useChartSave(
       if (currentSession.current === session) dispatch({ type: 'saveScheduled' });
       const completion = (overwrite ? session.overwrite(project) : session.save(project)).then(
         (saved) => {
-          if (writing.current?.completion === completion) {
-            writing.current = null;
-            if (currentSession.current === session) {
-              if (saved.status === 'saved') savedProject.current = project;
+          const latest = writing.current?.completion === completion;
+          if (latest) writing.current = null;
+          if (currentSession.current === session) {
+            if (saved.status !== 'saved') reportSave(dispatch, saved);
+            else if (latest) {
+              savedProject.current = project;
               if (latestState.current.history.present === project) reportSave(dispatch, saved);
             }
           }
@@ -191,22 +193,25 @@ export function useAutosave(
       if (timer.current === scheduled && latestState.current.history.present === present)
         void save();
     };
+    const saveUnsaved = () => {
+      if (hasUnsavedEdits()) void save();
+    };
     const whenHidden = () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') saveUnsaved();
     };
     const scheduled = setTimeout(flush, AUTOSAVE_DELAY_MS);
     timer.current = scheduled;
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', saveUnsaved);
     document.addEventListener('visibilitychange', whenHidden);
     return () => {
       const next = parseAppRoute(location.hash);
       if (next.name !== 'chart' || next.id !== session.id) flush();
       if (timer.current === scheduled) timer.current = null;
       clearTimeout(scheduled);
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', saveUnsaved);
       document.removeEventListener('visibilitychange', whenHidden);
     };
-  }, [present, session, latestState, dispatch, save]);
+  }, [present, session, latestState, dispatch, save, hasUnsavedEdits]);
 
   const flush = useCallback(async () => {
     // The document menu can commit a typed title just before invoking a chart action.

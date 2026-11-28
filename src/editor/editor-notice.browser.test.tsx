@@ -1,10 +1,12 @@
 /** Browser coverage for save state and its recovery notices. */
 
+import { openDB, unwrap } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../App';
 import { newProject } from '../core/project';
 import { revenueSpec } from '../patterns';
+import { LIBRARY_DB } from '../store/open-store';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { captureProjectDownload, renameDocument } from './document-menu.browser';
@@ -22,6 +24,16 @@ function notice(studio: Studio) {
 
 function notifications(studio: Studio) {
   return studio.getByRole('status', { name: 'Notifications', exact: true });
+}
+
+function freezeDebounce() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  onTestFinished(() => {
+    vi.useRealTimers();
+    visibility.mockRestore();
+  });
+  return visibility;
 }
 
 test('save status goes from Saved to Saving to Saved and stays Saved when reopened', async () => {
@@ -82,6 +94,78 @@ test('the failed-save notice still offers Download project after a later save su
   await expect
     .element(notice(studio).getByRole('button', { name: 'Download project' }))
     .toBeVisible();
+});
+
+test.each([
+  'visibilitychange',
+  'pagehide',
+] as const)('%s retries an unsaved edit after storage recovers', async (event) => {
+  const studio = await renderStudio();
+  const visibility = freezeDebounce();
+  failChartWrites();
+  await renameDocument(studio, 'Recovered while hidden');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
+  vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+
+  restoreChartWrites();
+  visibility.mockReturnValue('hidden');
+  if (event === 'visibilitychange') document.dispatchEvent(new Event(event));
+  else window.dispatchEvent(new PageTransitionEvent(event));
+
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  await studio.unmount();
+  const reopened = await render(<App />);
+  await expect
+    .element(
+      reopened.getByRole('button', {
+        name: 'Recovered while hidden, document menu',
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+});
+
+test('a failed write is reported while a newer edit waits for its debounce', async () => {
+  const studio = await renderStudio();
+  freezeDebounce();
+  failChartWrites();
+  await renameDocument(studio, 'First edit');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
+
+  const db = await openDB(LIBRARY_DB);
+  const transaction = db.transaction('bodies', 'readwrite');
+  const bodies = unwrap(transaction.store);
+  let held = true;
+  // Keep the readwrite transaction open so the editor's real read waits behind it.
+  function holdRead() {
+    if (held) bodies.count().onsuccess = holdRead;
+  }
+  holdRead();
+  try {
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    await renameDocument(studio, 'Newer edit');
+    await expect
+      .element(
+        studio.getByRole('button', {
+          name: 'Newer edit, document menu',
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    // Browser assertions can advance fake timers. Discard the newer timer before releasing the read.
+    vi.useRealTimers();
+  } finally {
+    held = false;
+    await transaction.done;
+    db.close();
+  }
+
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  const files = captureProjectDownload();
+  await notice(studio).getByRole('button', { name: 'Download project', exact: true }).click();
+  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Newer edit');
 });
 
 test('exporting a chart keeps the active failed-save notice', async () => {

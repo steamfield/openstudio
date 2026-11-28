@@ -1,7 +1,7 @@
 /** Opens separate charts from imported projects, samples and copies. */
 
 import { chartTitle } from '../charts/chart-record';
-import { createChart, duplicateChart } from '../charts/library-actions';
+import { createChart } from '../charts/library-actions';
 import { applyOperation } from '../core/operations/apply';
 import { newProject, type StudioProject } from '../core/project';
 import { referencePatterns } from '../patterns';
@@ -95,26 +95,19 @@ function nameCopy(project: StudioProject) {
   );
 }
 
-/** Opens a copy, including local edits when a save of the original is refused. */
+/** Opens a copy of the project the editor displays. */
 export async function duplicateOpenChart(deps: CommandDeps): Promise<void> {
   const { chart } = deps;
   if (!chart?.isOpen) return;
   const destination = chartDestination(deps, chart.store, location.hash);
-  if (!(await chart.flush())) {
-    const copy = nameCopy(deps.getState().history.present);
-    if (!copy.ok) {
-      if ('cause' in copy) console.error('Could not name the chart copy.', copy.cause);
-      destination.showError(copy.message);
-      return;
-    }
-    await startDocument(destination, copy.project, chart.route);
+  // The menu can commit a typed title just before calling Duplicate.
+  await Promise.resolve();
+  const copy = nameCopy(deps.getState().history.present);
+  if (!copy.ok) {
+    if ('cause' in copy) console.error('Could not name the chart copy.', copy.cause);
+    destination.showError(copy.message);
     return;
   }
-  try {
-    const copy = await duplicateChart(chart.store, chart.id, Date.now());
-    destination.navigate(chartHash(copy.id, chart.route));
-  } catch (error) {
-    console.error('Could not duplicate the chart.', error);
-    destination.showError(`Could not duplicate this chart. ${messageOf(error)}`);
-  }
+  await chart.flush();
+  await startDocument(destination, copy.project, chart.route);
 }
