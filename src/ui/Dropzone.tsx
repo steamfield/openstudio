@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react';
+import type { DragEvent, ReactNode } from 'react';
+import { DropZone, FileTrigger, Text } from 'react-aria-components';
+import { Button } from './Button';
+import { classes } from './classes';
 
 /**
  * Dropzone: React Aria's DropZone with a dashed `line-control` edge, a serif
@@ -23,7 +26,56 @@ export interface DropzoneProps {
   error?: string;
 }
 
+const DROPZONE_CLASSES =
+  'grid justify-items-center gap-2 border border-dashed bg-canvas px-4 py-6 text-center text-ink-2 ' +
+  'transition-colors duration-fast ease-out ' +
+  // An inset outline thickens the edge to 2px without moving the content.
+  'data-drop-target:border-accent data-drop-target:bg-accent-wash data-drop-target:text-ink ' +
+  'data-drop-target:outline-2 data-drop-target:-outline-offset-2 data-drop-target:outline-accent';
+
 /** A file drop target with a chooser button. */
-export function Dropzone(_props: DropzoneProps) {
-  return <span data-stub="Dropzone" />;
+export function Dropzone({
+  title,
+  children,
+  chooseLabel = 'Choose a file',
+  accept,
+  onFile,
+  error,
+}: DropzoneProps) {
+  // React Aria's onDrop reads dropped files through webkitGetAsEntry, which returns
+  // null for a script-built DataTransfer, so the drop is read from `dataTransfer.files`
+  // in the capture phase, before DropZone stops the event.
+  function acceptDropped(event: DragEvent) {
+    const file = event.dataTransfer.files.item(0);
+    if (file) onFile(file);
+  }
+
+  function acceptChosen(files: FileList | null) {
+    const file = files?.item(0);
+    if (file) onFile(file);
+  }
+
+  return (
+    <div onDropCapture={acceptDropped}>
+      <DropZone
+        className={classes(
+          DROPZONE_CLASSES,
+          error ? 'border-solid border-danger' : 'border-line-control',
+        )}
+      >
+        <Text slot="label" className="type-headline-small m-0 text-ink">
+          {title}
+        </Text>
+        {children && <div className="type-body">{children}</div>}
+        <FileTrigger acceptedFileTypes={[...accept]} onSelect={acceptChosen}>
+          <Button>{chooseLabel}</Button>
+        </FileTrigger>
+        {error && (
+          <p role="alert" className="type-body m-0 text-danger">
+            {error}
+          </p>
+        )}
+      </DropZone>
+    </div>
+  );
 }

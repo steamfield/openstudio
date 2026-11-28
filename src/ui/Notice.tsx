@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { classes } from './classes';
+import { Icon } from './Icon';
 
 /**
  * Notice: an inline note between two hairlines, `line-strong` above and `line`
@@ -21,7 +23,38 @@ export interface NoticeProps {
   actions?: ReactNode;
 }
 
+const ROLE_BY_TONE: Record<NoticeTone, 'status' | 'alert'> = {
+  info: 'status',
+  warning: 'status',
+  danger: 'alert',
+};
+
+const TITLE_COLOR_BY_TONE: Record<NoticeTone, string> = {
+  info: 'text-ink',
+  warning: 'text-warning',
+  danger: 'text-danger',
+};
+
 /** An inline notice. */
-export function Notice(_props: NoticeProps) {
-  return <span data-stub="Notice" />;
+export function Notice({ tone = 'info', title, children, actions }: NoticeProps) {
+  const showsWarningIcon = tone !== 'info';
+
+  return (
+    <div
+      role={ROLE_BY_TONE[tone]}
+      className="flex flex-col gap-2 border-t border-t-line-strong border-b border-b-line py-3 text-ink-2"
+    >
+      <p
+        className={classes(
+          'type-body-strong m-0 flex items-center gap-2',
+          TITLE_COLOR_BY_TONE[tone],
+        )}
+      >
+        {showsWarningIcon && <Icon name="warning" />}
+        {title}
+      </p>
+      {children && <div className="type-body">{children}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
 }
