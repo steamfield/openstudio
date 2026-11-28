@@ -38,6 +38,21 @@ describe('editor commands: rename', () => {
     expect(dispatched).toEqual([]);
   });
 
+  it('leaves an untitled document alone when the Name field is cleared', () => {
+    const { commands, dispatched } = commandsOver(stateWith(untitled));
+    commands.rename('');
+    expect(dispatched).toEqual([]);
+  });
+
+  it('writes an empty title over an existing one', () => {
+    const { commands, dispatched } = commandsOver(stateWith(titled('Revenue')));
+    commands.rename('');
+    expect(dispatched).toHaveLength(1);
+    const [action] = dispatched;
+    if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
+    expect(action.spec.chrome?.title).toBe('');
+  });
+
   it('leaves a titled document alone when the title is unchanged', () => {
     const { commands, dispatched } = commandsOver(stateWith(titled('Revenue')));
     commands.rename('Revenue');

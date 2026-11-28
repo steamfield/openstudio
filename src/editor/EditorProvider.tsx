@@ -114,25 +114,51 @@ type DerivedValues = Pick<
   | 'canRedo'
 >;
 
-/** The derived values in {@link EditorApi}, with `previewSpec === spec` whenever nothing is filtered. */
+/**
+ * The derived values in {@link EditorApi}, with `previewSpec === spec` whenever
+ * nothing is filtered. The object keeps its identity while every value does.
+ */
 function useDerivedValues(state: EditorState): DerivedValues {
   const spec = selectSpec(state);
   const { previewYear, diagnostics, history } = state;
   const years = useMemo(() => selectYears(spec), [spec]);
   const previewSpec = useMemo(() => selectPreviewSpec(spec, previewYear), [spec, previewYear]);
-  return {
-    spec,
-    previewSpec,
-    years,
-    title: selectTitle(spec),
-    isTable: selectIsTable(spec),
-    selectedYear: selectSelectedYear(years, previewYear),
-    failedChecks: selectFailedChecks(diagnostics),
-    saveBadge: selectSaveBadge(state),
-    exportFormat: selectExportFormat(state),
-    canUndo: history.past.length > 0,
-    canRedo: history.future.length > 0,
-  };
+  const title = selectTitle(spec);
+  const isTable = selectIsTable(spec);
+  const selectedYear = selectSelectedYear(years, previewYear);
+  const failedChecks = selectFailedChecks(diagnostics);
+  const saveBadge = selectSaveBadge(state);
+  const exportFormat = selectExportFormat(state);
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
+  return useMemo(
+    () => ({
+      spec,
+      previewSpec,
+      years,
+      title,
+      isTable,
+      selectedYear,
+      failedChecks,
+      saveBadge,
+      exportFormat,
+      canUndo,
+      canRedo,
+    }),
+    [
+      spec,
+      previewSpec,
+      years,
+      title,
+      isTable,
+      selectedYear,
+      failedChecks,
+      saveBadge,
+      exportFormat,
+      canUndo,
+      canRedo,
+    ],
+  );
 }
 
 /**

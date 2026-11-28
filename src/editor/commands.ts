@@ -143,12 +143,13 @@ function chooseSample(deps: CommandDeps, id: string): void {
 
 /**
  * Sets the title text, in the object form when the title already uses it. The
- * displayed title, which the Name field starts from, counts as unchanged.
+ * displayed title, which the Name field starts from, counts as unchanged, and
+ * so does an empty title on a spec that has none.
  */
 function rename(deps: CommandDeps, title: string): void {
   const spec = present(deps).spec;
-  if (title === selectTitle(spec)) return;
   const current = spec.chrome?.title;
+  if (title === selectTitle(spec) || (title === '' && current === undefined)) return;
   const next = typeof current === 'object' ? { ...current, text: title } : title;
   changeSpec(deps, { ...spec, chrome: { ...spec.chrome, title: next } });
 }
