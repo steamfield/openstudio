@@ -1,16 +1,21 @@
 import { defineConfig } from '@playwright/test';
 
+/** The QA server's port. Set STUDIO_TEST_PORT so parallel runs never share one. */
+const port = Number(process.env.STUDIO_TEST_PORT || 6008);
+const portDir = process.env.STUDIO_TEST_PORT ? `-${port}` : '';
+const origin = `http://127.0.0.1:${port}${process.env.STUDIO_TEST_BASE_PATH || '/'}`;
+
 /** Exercise the deployable artifact, including WebKit and a throttled phone. */
 export default defineConfig({
   testDir: './e2e',
-  outputDir: './test-results',
+  outputDir: `./test-results${portDir}`,
   fullyParallel: false,
   workers: 1,
   retries: 0,
   timeout: 45_000,
-  reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
+  reporter: [['list'], ['html', { outputFolder: `playwright-report${portDir}`, open: 'never' }]],
   use: {
-    baseURL: `http://127.0.0.1:6008${process.env.STUDIO_TEST_BASE_PATH || '/'}`,
+    baseURL: origin,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -37,7 +42,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'bun run build && node scripts/serve-dist.mjs',
-    url: `http://127.0.0.1:6008${process.env.STUDIO_TEST_BASE_PATH || '/'}`,
+    url: origin,
     reuseExistingServer: false,
     timeout: 120_000,
   },

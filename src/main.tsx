@@ -1,13 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import '@opendata-ai/openchart-core/styles.css';
-import './studio.css';
-import { RecoveryBoundary } from './RecoveryBoundary';
-import { Workbench } from './Workbench';
+import './styles/app.css';
+import { App } from './App';
 
 const root = document.getElementById('root');
-if (root)
-  createRoot(root).render(
-    <RecoveryBoundary>
-      {(restoreDraft) => <Workbench restoreDraft={restoreDraft} />}
-    </RecoveryBoundary>,
-  );
+if (root) createRoot(root).render(<App />);

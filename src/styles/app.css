@@ -1,0 +1,137 @@
+/*
+ * The theme entry. Tokens come from tokens.css; this file maps them into the
+ * Tailwind theme so only token-backed utilities exist. Preflight stays off while
+ * the prototype stylesheet (src/studio.css) is live.
+ */
+
+@layer legacy, theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+/* Unlayered on purpose: its :root values must win over the theme layer's copies. */
+@import "./tokens.css";
+
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --ease-*: initial;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-control: var(--line-control);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-transparent: transparent;
+  --color-current: currentcolor;
+
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+
+  --tracking-headline: var(--tracking-headline);
+  --tracking-brand: var(--tracking-brand);
+
+  --spacing: var(--space-1);
+  --spacing-control: var(--control-h);
+  --spacing-icon: var(--icon);
+  --spacing-topbar: var(--topbar-h);
+  --spacing-inspector: var(--inspector-w);
+
+  --radius-none: var(--radius-none);
+  --radius-xs: var(--radius-xs);
+
+  --shadow-overlay: var(--shadow-overlay);
+
+  --ease-out: var(--ease);
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-base: var(--duration);
+  --transition-duration-slow: var(--duration-slow);
+  --default-transition-duration: var(--duration);
+  --default-transition-timing-function: var(--ease);
+}
+
+@utility type-headline {
+  font: var(--type-headline);
+  letter-spacing: var(--tracking-headline);
+}
+
+@utility type-headline-small {
+  font: var(--type-headline-small);
+  letter-spacing: var(--tracking-headline);
+}
+
+@utility type-heading {
+  font: var(--type-heading);
+}
+
+@utility type-body-large {
+  font: var(--type-body-large);
+}
+
+@utility type-body {
+  font: var(--type-body);
+}
+
+@utility type-body-strong {
+  font: var(--type-body-strong);
+}
+
+@utility type-label {
+  font: var(--type-label);
+}
+
+@utility type-label-strong {
+  font: var(--type-label-strong);
+}
+
+@utility type-caption {
+  font: var(--type-caption);
+}
+
+@utility type-data {
+  font: var(--type-data);
+}
+
+@utility type-code {
+  font: var(--type-code);
+}
+
+@layer base {
+  body {
+    margin: 0;
+  }
+
+  :where([data-ui], [data-ui] *, [data-rac], [data-rac] *),
+  :where([data-ui], [data-ui] *, [data-rac], [data-rac] *)::before,
+  :where([data-ui], [data-ui] *, [data-rac], [data-rac] *)::after {
+    box-sizing: border-box;
+  }
+
+  :where([data-ui], [data-rac]) :where(button, input, textarea),
+  :where(button, input, textarea):where([data-rac]) {
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
+
+  :where([data-ui]) :where(h1, h2, h3, h4, p, pre, figure, ul, ol) {
+    margin: 0;
+  }
+}

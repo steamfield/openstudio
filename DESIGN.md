@@ -11,6 +11,7 @@ It covers the editor's chrome. It does not cover chart themes, which style the p
 | Design system | https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr | Tokens, type specimen, every component in its states, the `os-` component stylesheet (`components/bundle.css`), the fonts |
 | Editor shell mocks | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z | The Visualize step shell at 1440px, and the field, palette and color pickers open in the inspector |
 | Tokens in the app | `src/styles/tokens.css` | The same tokens as CSS custom properties, light and dark |
+| Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind theme, the type utilities and the layer order |
 | Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
 
 The design system artifact is the source. When a token changes there, `src/styles/tokens.css` changes in the same piece of work.
@@ -29,6 +30,10 @@ The chrome is set the way a newspaper's graphics desk sets a page: ink rules and
 ## Tokens
 
 All values live in `src/styles/tokens.css`. Component styles read tokens and never contain a hex value or a pixel font size. If a layout needs a value no token covers, use the nearest token, and add a token only when the need recurs.
+
+### Styling
+
+`src/styles/app.css` maps the tokens into the Tailwind theme, so the only utilities that exist are token-backed ones (`bg-canvas`, `text-ink`, `type-body`, `h-control`, `rounded-xs`). Style in this order of preference: Tailwind utilities in the component; a rule in `@layer components` in `src/styles/app.css` only where a utility cannot express it; a `style` prop only for a value computed at runtime, such as a swatch's color.
 
 ### Color
 
@@ -105,7 +110,7 @@ The section rule with ticks (`.os-rule-axis`) may open a page-level section such
 
 ## Components
 
-Components live in `src/ui/`, one per file with a CSS Module. They are built on one headless library so keyboard and touch behavior is never hand-rolled. A control that replaces a native one keeps the same accessible name.
+Components live in `src/ui/`, one per file, styled with Tailwind utilities backed by the tokens. They are built on one headless library so keyboard and touch behavior is never hand-rolled. A control that replaces a native one keeps the same accessible name.
 
 If a spec needs a component the system lacks, add it to the design system artifact and to this file first. Nothing ad hoc ships.
 
