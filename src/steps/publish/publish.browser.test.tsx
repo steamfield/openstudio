@@ -100,7 +100,9 @@ test.each(LAYOUTS)('on $name, charts offer SVG, PNG and CSV while tables only of
   for (const name of ['SVG', 'PNG', 'CSV'])
     await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeVisible();
 
+  // The sample opens as its own chart, so the phone sheet starts closed again.
   await publishTable(studio);
+  if (viewport) await openPublishSheet(studio);
   await expect.element(radios).toHaveLength(1);
   await expect
     .element(formats(studio).getByRole('radio', { name: 'CSV', exact: true }))
