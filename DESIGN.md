@@ -1,0 +1,210 @@
+# OpenStudio design rules
+
+This file is the tiebreaker for interface decisions. Every spec, review and coding agent checks interface work against it. Changing a rule means editing this file first.
+
+It covers the editor's chrome. It does not cover chart themes, which style the published chart and belong to the theme system.
+
+## Where the design lives
+
+| Asset | Location | Holds |
+| --- | --- | --- |
+| Design system | https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr | Tokens, type specimen, every component in its states, the `os-` component stylesheet (`components/bundle.css`), the fonts |
+| Editor shell mocks | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z | The Visualize step shell at 1440px, and the field, palette and color pickers open in the inspector |
+| Tokens in the app | `src/styles/tokens.css` | The same tokens as CSS custom properties, light and dark |
+| Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind v4 theme, the type utilities, the shared `@utility` recipes, the layer order and the chart boundary |
+| Components in the app | `src/ui/` | The primitives on React Aria Components, shown in every state at `#/specimen` |
+| Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
+
+The design system artifact is the source. When a token changes there, `src/styles/tokens.css` changes in the same piece of work.
+
+## The six rules
+
+The chrome is set the way a newspaper's graphics desk sets a page: ink rules and hairlines carry the structure, a serif sets the headlines, corners are square.
+
+1. The chart is the only colored object. Chrome is `canvas`, `panel`, `ink` and rules. `accent` is the single chrome color and marks four things: keyboard focus, the one primary button, the current tab or selected option, and selection handles drawn over the chart.
+2. Structure comes from rules, never from boxes. Panels dock to the window edge and meet at a 1px rule. Use `line-strong` where a region begins (under the top bar, under a tab row, under a table header, beside the inspector) and `line` between items inside a region. No cards, no panel shadows, no tinted section backgrounds.
+3. Headlines are serif and everything else is sans. Newsreader sets page titles, dialog titles and the dropzone heading. The inspector, menus and controls are Schibsted Grotesk. Numbers in the data grid, number inputs, format strings and code are IBM Plex Mono.
+4. The chrome font is never the chart font. Charts render in their theme's font (Inter in the default theme), so an author can tell tool text from chart text at a glance.
+5. Controls are dense and square. Every control is `control-h` (28px) tall with `body` text and `radius-xs` corners. On touch screens the same controls are `control-h-touch` (44px). The smallest text anywhere is `caption` (11px).
+6. Motion shows continuity only. 120 to 200ms ease-out on color, border and the section caret. No springs, no entrance animation, no blur. Chart animation belongs to the chart.
+
+## Tokens
+
+All values live in `src/styles/tokens.css`. Component styles read tokens and never contain a hex value or a pixel font size. If a layout needs a value no token covers, use the nearest token, and add a token only when the need recurs.
+
+### Styling
+
+`src/styles/app.css` maps the tokens into the Tailwind theme, so the only utilities that exist are token-backed ones (`bg-canvas`, `text-ink`, `type-body`, `h-control`, `rounded-xs`). Style in this order of preference: Tailwind utilities in the component; a rule in `@layer components` in `src/styles/app.css` only where a utility cannot express it; a `style` prop only for a value computed at runtime, such as a swatch's color.
+
+Tailwind's preflight is the reset, so do not repeat it: no `m-0` on headings and paragraphs, no `list-none p-0` on lists, no `border-0 p-0` on fieldsets. A value the theme lacks becomes a token in `tokens.css` mapped in `@theme inline`, not an arbitrary value such as `max-w-[44ch]`.
+
+A class string that three or more files need becomes a shared `@utility` in `src/styles/app.css`, built from tokens and usable with any variant (`data-focus-visible:focus-ring`). These are the only shared class recipes; `src/ui/classes.ts` only joins conditional class names. The recipes are:
+
+| Utility | Use |
+| --- | --- |
+| `focus-ring` | The 2px `accent` focus outline offset by 2px, as `data-focus-visible:focus-ring` or `focus-visible:focus-ring` |
+| `focus-ring-inset` | The same outline drawn 2px inside the edge, where a frame or region would clip it: segments, section heads, the phone sheet's handle |
+| `overlay-frame` | The edge, fill, corner and `shadow-overlay` of a menu, listbox, popover or dialog |
+| `option-row` | A menu or listbox row with its focused fill and accent leading rule |
+| `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
+| `grid-cols-desk` | The desk beside the docked inspector |
+
+### Color
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `canvas` | `#ffffff` | `#0e0f10` | Docked panels, the top bar, controls, menus, the chart's sheet of paper |
+| `panel` | `#f6f6f4` | `#17181a` | The desk behind the paper, hover fills, the selected option's fill, disabled inputs |
+| `ink` | `#101010` | `#f2f2ee` | Primary text; the fill of a checked checkbox, an on switch and the selected segment |
+| `ink-2` | `#3d3d3a` | `#cfcfc8` | Field labels, body copy in notices, unselected options |
+| `muted` | `#6b6b66` | `#a3a39c` | Help text, placeholders, units, unselected tabs. The faintest color text may take |
+| `line` | `#e3e3de` | `#2b2c2e` | Hairlines between items. Never the only edge of a control |
+| `line-control` | `#8c8c86` | `#73736d` | The 1px edge of inputs, selects, checkboxes, switches, slider tracks and dropzones |
+| `line-strong` | `#101010` | `#f2f2ee` | Ink rules where a region begins; the edge of buttons, popovers and dialogs |
+| `accent` | `#07798d` | `#22d3ee` | Focus, the primary button, the current tab, the selected option, on-canvas handles |
+| `accent-ink` | `#ffffff` | `#0e0f10` | Text and icons on an accent fill |
+| `accent-wash` | `#e1eff1` | `#112e34` | A selected range of grid cells; selected text |
+| `danger` | `#b42318` | `#ff9a8f` | Error text and the edge of an invalid input, always beside a word or icon |
+| `warning` | `#8a5a00` | `#f0bf5f` | Warning text and the unpublished-changes badge, always beside a word |
+
+Show selection in ink before accent. A checked checkbox, an on switch and the selected segment are filled with `ink`. A selected option in a list takes a `panel` fill and a 2px `accent` leading rule. The current tab takes a 2px `accent` rule over the ink rule it sits on. The active grid cell has a 2px `accent` edge.
+
+Two colors are derived from `ink` rather than set: `swatch-edge` (ink at 28%, the edge of a color swatch, so it shows on light and dark chart colors) and `scrim` (ink at 40%, laid over the page behind a modal dialog).
+
+There is no success color. "Published" and "Saved" are `ink` with a check or a filled marker.
+
+The four `brand-*` tokens belong to the OpenChart mark and appear nowhere else. Chart palettes appear only inside the color swatch, color picker and palette picker, and on the chart.
+
+Dark chrome is the same tokens with their dark values, switched by `data-theme="dark"` on the root element. It does not follow the system setting until dark chrome ships, so no author sees half-themed panels. Text on an accent fill is always `accent-ink`, never a literal white.
+
+### Type
+
+| Token | Style | Use |
+| --- | --- | --- |
+| `type-headline` | Newsreader 500, 28/34 | Page title, one per page. Never inside the inspector |
+| `type-headline-small` | Newsreader 500, 20/26 | Dialog title, dropzone heading, empty state |
+| `type-heading` | Sans 600, 16/22 | Panel title, step name |
+| `type-body-large` | Sans 400, 14/20 | Dialog and empty-state copy |
+| `type-body` | Sans 400, 13/18 | Controls, menu items, notices. The base size |
+| `type-body-strong` | Sans 600, 13/18 | Notice titles, table headers, the chart's name |
+| `type-label` | Sans 400, 12/16 | Field labels |
+| `type-label-strong` | Sans 600, 12/16 | Inspector section titles |
+| `type-caption` | Sans 500, 11/14 | Help text, badges, hints. The smallest text allowed |
+| `type-data` | Mono 400, 12/16 | Grid numbers, number inputs, format strings, shortcuts |
+| `type-code` | Mono 400, 12/18 | JSON and embed code |
+
+Use weights 400, 500 and 600 in the sans. 700 is only for the name "OpenStudio" beside the mark, with `tracking-brand`. Headlines take `tracking-headline`.
+
+Set numbers that line up in columns in `type-data`. Do not turn on tabular figures in Schibsted Grotesk: its tabular set gives commas and periods a full figure width.
+
+### Space, radius, shadow, size
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `space-1` | 4px | Between an icon and its label; between a field and its help text |
+| `space-2` | 8px | Between field rows; control padding |
+| `space-3` | 12px | Inspector section padding |
+| `space-4` | 16px | Panel, dialog and bar padding; between tabs |
+| `space-6` | 24px | Between groups in a dialog; the desk's margin around the paper |
+| `space-8` | 32px | Page margins on the library and the Publish step |
+| `radius-none` | 0 | Panels, the paper, code blocks, grid cells, tooltips |
+| `radius-xs` | 2px | Every control, menu, popover and dialog. Nothing is rounder except a radio button |
+| `shadow-overlay` | one value | Menus, popovers and dialogs only |
+| `control-h` | 28px | Every control with a pointer |
+| `control-h-touch` | 44px | The same controls on touch screens |
+| `icon` | 16px | Every icon |
+| `topbar-h` | 48px | The top bar |
+| `inspector-w` | 320px | The docked inspector |
+| `sheet-handle-h` | 48px | The phone sheet's handle row: the 44px touch target and its rule |
+| `map-h` | 500px | A map chart's height |
+| `measure` | 44ch | The line length of prose on the desk, such as the empty-state copy |
+| `focus-ring` | 2px | The focus outline's width and offset |
+
+## Layout
+
+The window is three docked regions: a top bar on a `line-strong` rule, the desk, and the inspector behind a `line-strong` rule. The desk is `panel`. The chart sits on it as a sheet of `canvas` with a `line` hairline, because that surface is a preview of a page.
+
+The top bar holds the mark and name, the chart's title as a document menu, the save state, and the three steps. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
+
+The section rule with ticks (`.os-rule-axis`) may open a page-level section such as the library's list. Use it at most once per page and never in the inspector.
+
+## Components
+
+Components live in `src/ui/`, one per file, styled with Tailwind utilities backed by the tokens. They are built on one headless library so keyboard and touch behavior is never hand-rolled. A control that replaces a native one keeps the same accessible name. The one exception to importing primitives from `src/ui` is the phone sheet's handle in `src/editor/PhoneSheet.tsx`, which uses React Aria's Button directly because it is a full-width, two-line disclosure row with `aria-expanded` and `aria-controls` that hides from `lg` up, and stretching the `ui` Button to that would break its control-height, no-`className` contract.
+
+If a spec needs a component the system lacks, add it to the design system artifact and to this file first. Nothing ad hoc ships.
+
+Every component shows default, hover, focus and disabled states, and inputs also show an error state.
+
+| State | Rule |
+| --- | --- |
+| Focus | A 2px `accent` outline offset by 2px, on every focusable element |
+| Hover | A `panel` fill on buttons, options and section heads; a `line-strong` edge on inputs |
+| Disabled | `muted` text on `panel` with a `line` edge |
+| Error | A `danger` edge and a reason in words under the control |
+
+| Component | Rule |
+| --- | --- |
+| Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. Ghost has no edge until hovered. Icon buttons are square and carry an `aria-label` |
+| Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
+| Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
+| Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
+| Text input, textarea | A `line-control` edge. Format strings use `type-data` |
+| Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
+| Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
+| Slider | A 2px rule with a square `ink` thumb, paired with a number input |
+| Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
+| Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates |
+| Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
+| Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill and an `accent` leading rule |
+| Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
+| Inline notice | A note set between two hairlines, `line-strong` above and `line` below, never a colored box and never a side stripe. Warning and danger color only the title and its icon |
+| Tooltip | `ink` fill, `canvas` text, square |
+| Dropzone | A dashed `line-control` edge with a serif heading; an `accent` edge and `accent-wash` fill while a file is over it |
+| Code block | A `line` frame with a `panel` title bar and a text "Copy" button |
+| Status badge | A 7px square marker and a word |
+| Chart-type tile | A `line` edge, a monochrome thumbnail and a name; the selected tile has an `accent` edge |
+| Data grid | Cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned |
+
+A label that does not fit a 28px control truncates with an ellipsis and shows the full text on hover. The fix is a shorter label.
+
+## Icons
+
+Icons are Phosphor, regular weight, at `icon` (16px), inlined as SVG so they take the text color. Use one only where it separates two things that would otherwise be confused: the column type in the field picker and grid header (`text-t`, `hash`, `calendar-blank`), undo and redo, close, the select caret, the overflow menu, and the warning mark on a notice. Everything else is a text label.
+
+## The mark
+
+OpenStudio has no mark of its own yet. The top bar shows the OpenChart small mark followed by "OpenStudio" in Schibsted Grotesk Bold. Use the small mark below 32px and the full mark at 32px and above, with the dark files on dark grounds. Do not recolor a shape, reorder the cells, rotate the mark or add effects.
+
+## Writing
+
+Labels name things: "Title", "Description", "Notes", "Source", "Byline", "Alt text". Where a concept overlaps with Datawrapper, use Datawrapper's word (Chart type, Refine, Annotate, Layout), because people switching already know it.
+
+Buttons are verbs that say what happens: "Publish", "Export", "Add column", "Delete chart". Never "OK", "Yes" or "Submit".
+
+Write in sentence case with no exclamation marks and no emoji. Messages say what happened and then what to do: "3 rows have no value. They are left out of the chart."
+
+A panel's heading is the name of what is in it. Set a chart's source the way a paper does, in `type-caption` and beginning "Source:".
+
+## Do not
+
+Reviewers check a diff against this list. Items marked `design-rules` are checked by `bun run test -- design-rules` (`src/__tests__/design-rules.test.ts`), which scans every `.ts`, `.tsx` and `.css` file in `src` outside `src/__tests__` and names each allowed exception with its reason. The rest are review items.
+
+| Do not | Check |
+| --- | --- |
+| Hard-code a hex value outside the tokens | `design-rules`. Chart colors in `patterns.ts`, the color field and its specimen are allowed |
+| Hard-code a pixel font size outside the tokens | `design-rules` |
+| Use a Tailwind arbitrary color or font size (`bg-[#…]`, `text-[13px]`), or an opacity modifier on a color (`bg-ink/40`) | `design-rules`. Add a token instead |
+| Read a token or `calc` in an arbitrary class value (`grid-cols-[…var(--…)]`) | `design-rules`. Use the theme's utility, `--spacing()` or a shared `@utility` |
+| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color and the paper's width |
+| Use a native `<select>`, `<details>`, color, range or file input | `design-rules`. Dropzone's hidden file input behind its button is allowed |
+| Use an arrow or other unicode character as an icon, or add an arrow to a label | `design-rules` |
+| Write an uppercase or letter-spaced label | `design-rules` for uppercase; review for letter spacing |
+| Animate with a spring, blur a backdrop or animate an entrance | `design-rules` for springs and backdrop blur; review for entrances |
+| Set chrome in the chart font | `design-rules`. `font-chart` appears only on the element OpenChart renders into |
+| Give a panel a shadow, a tint, a rounded corner or a floating card | Review. A shadow appears only as the `shadow-overlay` utility, through `overlay-frame` |
+| Use `accent` for decoration, for a second button on a screen, or for a status | Review |
+| Put a gradient anywhere except inside the color picker | Review |
+| Set text under 11px, or in a color fainter than `muted` | Review |
+| Write a kicker above a heading, a numbered label for something that is not a step, or a heading that coaches ("Make the message clear") | Review |
+| Add an onboarding tour, an illustration or empty-state artwork | Review |

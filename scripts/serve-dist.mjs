@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 const root = resolve('dist');
 const base = process.env.STUDIO_TEST_BASE_PATH || '/';
+const port = Number(process.env.STUDIO_TEST_PORT || 6008);
 const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -25,4 +26,4 @@ createServer(async (request, response) => {
     response.writeHead(404);
     response.end('Not found');
   }
-}).listen(6008, '127.0.0.1', () => console.log(`Studio QA: http://127.0.0.1:6008${base}`));
+}).listen(port, '127.0.0.1', () => console.log(`Studio QA: http://127.0.0.1:${port}${base}`));

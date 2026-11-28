@@ -11,4 +11,23 @@ The bundled src/assets/InterVariable.woff2 is distributed under the SIL Open
 Font License, Version 1.1. See public/Inter-LICENSE.txt. Vite copies that license
 to Inter-LICENSE.txt in the deployed static artifact.
 
+Schibsted Grotesk font
+Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
+The bundled src/assets/fonts/SchibstedGrotesk-Variable.woff2 is distributed under
+the SIL Open Font License, Version 1.1. See public/SchibstedGrotesk-LICENSE.txt.
+
+Newsreader font
+Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+The bundled src/assets/fonts/Newsreader-Variable.woff2 is distributed under the
+SIL Open Font License, Version 1.1. See public/Newsreader-LICENSE.txt.
+
+IBM Plex Mono font
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+The bundled src/assets/fonts/IBMPlexMono-Regular.woff2 and
+IBMPlexMono-Medium.woff2 are distributed under the SIL Open Font License,
+Version 1.1. See public/IBMPlexMono-LICENSE.txt.
+
+Vite copies each font license to the deployed static artifact under the same
+file name.
+
 Other third-party package licenses remain with their respective packages.

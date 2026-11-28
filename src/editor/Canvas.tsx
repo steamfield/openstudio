@@ -1,0 +1,127 @@
+import { type JSX, type RefObject, useRef } from 'react';
+import { Preview } from '../Preview';
+import { classes } from '../ui';
+import { CanvasToolbar } from './CanvasToolbar';
+import { NoDataScreen } from './canvas/NoDataScreen';
+import { ObservationDetails } from './canvas/ObservationDetails';
+import { RenderErrorNotice } from './canvas/RenderErrorNotice';
+import { useRevealInView } from './canvas/useRevealInView';
+import { useEditor } from './EditorProvider';
+
+/**
+ * The canvas: its toolbar over a `panel` desk that holds the paper with the
+ * chart, the editing hint and the observation details. Shown, it is the page's
+ * `main` landmark. It stays mounted in every step; hidden, it keeps its column
+ * width but takes no height, no pointer and no focus, and gives up the `main`
+ * role, so the chart keeps its element and geometry. Revealed by a step change,
+ * it scrolls back into view if the page was left scrolled past it.
+ * The Preview is never unmounted: with no data it is hidden under the no-data
+ * screen, and when it cannot draw, the render-error notice sits above it.
+ * Closing the observation details clears the pins and moves focus to the paper,
+ * since the Close button that held it unmounts.
+ */
+
+/** Props for {@link Canvas}. */
+export interface CanvasProps {
+  /** Hides the canvas without unmounting the chart, so its geometry and state survive. */
+  isHidden: boolean;
+}
+
+/** In the large grid the canvas fills the first column of row 3, scrolling its desk. */
+const CANVAS_CLASSES =
+  'min-w-0 lg:col-start-1 lg:row-start-3 lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]';
+const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
+/** Below `sm` the desk's side margin is 8px, so a phone gives the chart its width. */
+const DESK_CLASSES =
+  'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
+/** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
+const PAPER_CLASSES =
+  'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line focus-visible:focus-ring';
+/** Without data the chart keeps its element but takes no room, no pointer and no focus. */
+const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
+
+const EDITING_HINT =
+  'Double-click text to edit. Drag labels or annotations. Changes can be undone.';
+const READING_HINT = 'Inspect values below, or edit text and annotations directly on the chart.';
+
+/** What sits above the chart on the paper: the no-data screen or the render failure, if either. */
+function PaperState(): JSX.Element | null {
+  const { state, hasData } = useEditor();
+  if (!hasData) return <NoDataScreen />;
+  if (state.renderError !== null) return <RenderErrorNotice message={state.renderError} />;
+  return null;
+}
+
+/** The paper: the chart at the preview width, as the reader will see it. */
+function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.Element {
+  const { state, dispatch, spec, previewSpec, previewRef, change, hasData } = useEditor();
+  return (
+    <section
+      ref={paperRef}
+      aria-label="Chart preview"
+      tabIndex={-1}
+      className={PAPER_CLASSES}
+      style={{ maxWidth: state.width }}
+    >
+      <PaperState />
+      <div inert={!hasData} className={hasData ? undefined : NO_DATA_PREVIEW_CLASSES}>
+        <Preview
+          ref={previewRef}
+          editing={state.editing && previewSpec === spec}
+          onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
+          spec={previewSpec}
+          editSource={spec}
+          replay={state.replay}
+          onChange={change}
+          onInspect={(selection) => dispatch({ type: 'selectionChanged', selection })}
+          onError={(message) =>
+            dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
+          }
+        />
+      </div>
+    </section>
+  );
+}
+
+/** What the reader can do on the chart now: inspect values, or edit it directly. */
+function EditHint(): JSX.Element {
+  const { state } = useEditor();
+  return (
+    <p className="type-label mx-auto w-full max-w-192 text-ink-2">
+      {state.editing ? EDITING_HINT : READING_HINT}
+    </p>
+  );
+}
+
+/** The desk with its toolbar, the paper holding the chart, and the observation details. */
+export function Canvas({ isHidden }: CanvasProps): JSX.Element {
+  const { state, spec, isChart, hasData, previewRef } = useEditor();
+  const canvasRef = useRef<HTMLElement>(null);
+  const paperRef = useRef<HTMLElement>(null);
+  useRevealInView(canvasRef, isHidden);
+  const closeObservationDetails = (): void => {
+    previewRef.current?.clearSelection();
+    paperRef.current?.focus();
+  };
+  return (
+    // The role changes instead of the element, which would remount the chart.
+    <section
+      ref={canvasRef}
+      aria-label="Canvas"
+      role={isHidden ? undefined : 'main'}
+      inert={isHidden}
+      className={classes(CANVAS_CLASSES, isHidden && HIDDEN_CLASSES)}
+    >
+      <CanvasToolbar />
+      <div className={DESK_CLASSES}>
+        <Paper paperRef={paperRef} />
+        {isChart && hasData && <EditHint />}
+        <ObservationDetails
+          selection={state.selection}
+          spec={spec}
+          onClose={closeObservationDetails}
+        />
+      </div>
+    </section>
+  );
+}

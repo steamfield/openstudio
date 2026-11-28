@@ -1,0 +1,211 @@
+/*
+ * The theme entry. Tokens come from tokens.css; this file maps them into the
+ * Tailwind theme so only token-backed utilities exist.
+ */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+/* Unlayered on purpose: its :root values must win over the theme layer's copies. */
+@import "./tokens.css";
+/* Docs name classes they forbid; only source files may generate utilities. */
+@source not "../../*.md";
+
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --ease-*: initial;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-control: var(--line-control);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-swatch-edge: var(--swatch-edge);
+  --color-scrim: var(--scrim);
+  --color-transparent: transparent;
+  --color-current: currentcolor;
+
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+  --font-chart: var(--font-chart);
+
+  --tracking-headline: var(--tracking-headline);
+  --tracking-brand: var(--tracking-brand);
+
+  --spacing: var(--space-1);
+  --spacing-control: var(--control-h);
+  --spacing-icon: var(--icon);
+  --spacing-topbar: var(--topbar-h);
+  --spacing-inspector: var(--inspector-w);
+  --spacing-sheet-handle: var(--sheet-handle-h);
+  --spacing-map: var(--map-h);
+
+  --container-measure: var(--measure);
+
+  --radius-none: var(--radius-none);
+  --radius-xs: var(--radius-xs);
+
+  --shadow-overlay: var(--shadow-overlay);
+
+  --ease-out: var(--ease);
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-base: var(--duration);
+  --transition-duration-slow: var(--duration-slow);
+  --default-transition-duration: var(--duration);
+  --default-transition-timing-function: var(--ease);
+}
+
+@utility type-headline {
+  font: var(--type-headline);
+  letter-spacing: var(--tracking-headline);
+}
+
+@utility type-headline-small {
+  font: var(--type-headline-small);
+  letter-spacing: var(--tracking-headline);
+}
+
+@utility type-heading {
+  font: var(--type-heading);
+}
+
+@utility type-body-large {
+  font: var(--type-body-large);
+}
+
+@utility type-body {
+  font: var(--type-body);
+}
+
+@utility type-body-strong {
+  font: var(--type-body-strong);
+}
+
+@utility type-label {
+  font: var(--type-label);
+}
+
+@utility type-label-strong {
+  font: var(--type-label-strong);
+}
+
+@utility type-caption {
+  font: var(--type-caption);
+}
+
+@utility type-data {
+  font: var(--type-data);
+}
+
+@utility type-code {
+  font: var(--type-code);
+}
+
+/*
+ * Shared class recipes: one utility for a class string that three or more
+ * files would otherwise repeat. Each works with variants, such as
+ * `data-focus-visible:focus-ring`.
+ */
+
+/* Keyboard focus: a 2px accent outline, 2px outside the edge, never transitioned. */
+@utility focus-ring {
+  outline: var(--focus-ring) solid var(--color-accent);
+  outline-offset: var(--focus-ring);
+}
+
+/* The same outline drawn inside the edge, for a control whose frame or region would clip it. */
+@utility focus-ring-inset {
+  outline: var(--focus-ring) solid var(--color-accent);
+  outline-offset: calc(var(--focus-ring) * -1);
+}
+
+/* The frame of a menu, listbox, popover or dialog. */
+@utility overlay-frame {
+  @apply rounded-xs border border-line-strong bg-canvas shadow-overlay;
+}
+
+/* A row in a menu or listbox: `control` height, and the panel fill and accent leading rule while focused. */
+@utility option-row {
+  @apply type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent pr-3 pl-2.5 outline-none;
+  @apply data-focused:border-accent data-focused:bg-panel;
+}
+
+/* The chrome's only state transition: color, fill and edge, at `duration-fast`. */
+@utility transition-chrome {
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The desk beside the docked inspector. */
+@utility grid-cols-desk {
+  grid-template-columns: minmax(0, 1fr) var(--spacing-inspector);
+}
+
+@layer base {
+  /*
+   * Below lg the page scrolls under the sticky bottom sheet, so focus scrolling
+   * keeps a control clear of the collapsed sheet: its handle, plus one step for
+   * the sheet's top rule.
+   */
+  html {
+    @variant max-lg {
+      scroll-padding-bottom: calc(var(--spacing-sheet-handle) + var(--spacing));
+    }
+  }
+
+  /*
+   * Preflight stops at the element OpenChart renders into, which lays out its
+   * own DOM against browser defaults. The inherited values preflight sets on the
+   * root start over at the boundary. The element's box and font are utilities
+   * where Preview sets the class.
+   */
+  .studio-chart,
+  .studio-chart *,
+  .studio-chart ::before,
+  .studio-chart ::after,
+  .studio-chart ::placeholder {
+    all: revert-layer;
+  }
+
+  .studio-chart {
+    line-height: initial;
+    tab-size: initial;
+    font-feature-settings: initial;
+    font-variation-settings: initial;
+    -webkit-text-size-adjust: initial;
+    -webkit-tap-highlight-color: initial;
+  }
+}
+
+/* Inter, the default chart theme's font (`font-chart`). The chrome never uses it. */
+@font-face {
+  font-family: "Inter Variable";
+  src: url("../assets/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
