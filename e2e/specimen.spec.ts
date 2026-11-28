@@ -527,8 +527,17 @@ test('Page: on studio-phone every press target is at least 44px tall', async ({ 
   await expect(region(page, 'CodeBlock').getByRole('button', { name: 'Copy' })).toBeVisible();
   const targets: { name: string; target: Locator }[] = [];
   for (const role of ['button', 'link', 'textbox', 'combobox', 'tab'] as const)
-    for (const control of await page.getByRole(role).filter({ visible: true }).all())
+    for (const control of await page.getByRole(role).filter({ visible: true }).all()) {
+      // A control inside React Aria's VisuallyHidden (DropZone's keyboard button) is clipped
+      // to nothing, so no pointer can press it; the element around it takes the press.
+      const clipped = await control.evaluate((el) => {
+        for (let node: Element | null = el; node; node = node.parentElement)
+          if (getComputedStyle(node).clipPath === 'inset(50%)') return true;
+        return false;
+      });
+      if (clipped) continue;
       targets.push({ name: `${role} ${await control.getAttribute('aria-label')}`, target: control });
+    }
   // A checkbox, switch or radio is pressed through the label row that wraps its box.
   for (const role of ['checkbox', 'switch', 'radio'] as const)
     for (const control of await page.getByRole(role).all())

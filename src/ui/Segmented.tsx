@@ -32,10 +32,12 @@ export interface SegmentedProps<T extends string> {
 }
 
 const FRAME_CLASSES =
-  'inline-flex h-control overflow-hidden rounded-xs border border-line-strong bg-canvas';
+  'inline-flex min-h-control overflow-hidden rounded-xs border border-line-strong bg-canvas';
 
 const SEGMENT_CLASSES =
   'type-label inline-flex cursor-pointer items-center gap-2 border-l border-line-strong px-3 ' +
+  // The frame's border sits outside the segments, so on touch each segment is the full 44px.
+  'pointer-coarse:min-h-control ' +
   'text-ink-2 transition-colors duration-fast ease-out first:border-l-0 ' +
   'data-hovered:bg-panel data-hovered:text-ink ' +
   'data-selected:bg-ink data-selected:text-canvas ' +

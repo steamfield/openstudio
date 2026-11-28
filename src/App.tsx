@@ -1,8 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { parseRoute, type Route } from './editor/routes';
+import LegacyEditor from './LegacyEditor';
 import { Specimen } from './specimen/Specimen';
-
-const LegacyEditor = lazy(() => import('./LegacyEditor'));
 
 function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
@@ -18,9 +17,5 @@ function useRoute(): Route {
 export function App() {
   const route = useRoute();
   if (route.name === 'specimen') return <Specimen />;
-  return (
-    <Suspense fallback={null}>
-      <LegacyEditor />
-    </Suspense>
-  );
+  return <LegacyEditor />;
 }
