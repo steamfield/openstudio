@@ -1,11 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { choose } from './fixtures';
+import { choose, downloadOf, escapeRegExp, textOf } from './fixtures';
 import { goToStep } from './shell';
 
 /**
- * Lane a. The Data step: samples, the import dialog, the source grid, the recipe
- * and the data views. Specs reach these only through here. Each helper goes to
- * the Data step first. The helpers below the moved ones are stubs lane a writes.
+ * The Data step's samples, import dialog, source grid, recipe and data views.
+ * Actions go to Data first. Locators read the current Data view.
  */
 
 /** How an import treats the current document, and which new column replaces each old field. */
@@ -104,48 +103,57 @@ export function preparedRows(page: Page): Locator {
 
 /** The source grid's cell for `field` in row `row` (1-based within the page shown): its textbox. */
 export function cell(page: Page, field: string, row: number): Locator {
-  void page;
-  void field;
-  void row;
-  throw new Error('not implemented');
+  return sourceGrid(page)
+    .getByRole('row')
+    .nth(row)
+    .getByRole('textbox', { name: new RegExp(`^${escapeRegExp(field)}, row \\d+$`) });
 }
 
 /** Fills the grid cell for `field` in row `row` with `value` and commits it with Enter. */
 export async function editCell(page: Page, field: string, row: number, value: string): Promise<void> {
-  void page;
-  void field;
-  void row;
-  void value;
-  throw new Error('not implemented');
+  await goToStep(page, 'Data');
+  const input = cell(page, field, row);
+  await input.fill(value);
+  await input.press('Enter');
+}
+
+function sourceGrid(page: Page): Locator {
+  return page.getByRole('region', { name: 'Data editor', exact: true });
 }
 
 /** The grid's page range, such as "21–30 of 30". */
 export function gridRange(page: Page): Locator {
-  void page;
-  throw new Error('not implemented');
+  return sourceGrid(page).getByRole('status');
+}
+
+async function turnPage(page: Page, direction: 'Previous' | 'Next'): Promise<void> {
+  await goToStep(page, 'Data');
+  const range = gridRange(page);
+  const before = await range.innerText();
+  await sourceGrid(page).getByRole('button', { name: direction, exact: true }).click();
+  await expect(range).not.toHaveText(before);
 }
 
 /** Presses the grid's "Next" and waits for the range to change. */
 export async function nextRows(page: Page): Promise<void> {
-  void page;
-  throw new Error('not implemented');
+  await turnPage(page, 'Next');
 }
 
 /** Presses the grid's "Previous" and waits for the range to change. */
 export async function previousRows(page: Page): Promise<void> {
-  void page;
-  throw new Error('not implemented');
+  await turnPage(page, 'Previous');
 }
 
-/** The Data step's "Recipe" section, opened. */
+/** The Data step's "Recipe" panel, which starts open. */
 export function recipe(page: Page): Locator {
-  void page;
-  throw new Error('not implemented');
+  return page
+    .getByRole('complementary', { name: 'Recipe and samples', exact: true })
+    .getByRole('group', { name: /^Recipe/ });
 }
 
 /** Downloads the source rows or the plotted rows as CSV and returns the file's text. */
 export async function downloadCsv(page: Page, which: 'source' | 'plotted'): Promise<string> {
-  void page;
-  void which;
-  throw new Error('not implemented');
+  await goToStep(page, 'Data');
+  const button = page.getByRole('button', { name: `Download ${which} CSV`, exact: true });
+  return textOf(await downloadOf(page, () => button.click()));
 }
