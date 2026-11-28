@@ -48,16 +48,19 @@ function readPatch(input: unknown): SpecPatch {
 }
 
 /** Returns the candidate spec for both the fix preview and the confirmed operation.
- * @throws {OperationRefusedError} When the patch is stale, touches prepared rows, or yields an unsupported spec.
+ * @throws {OperationRefusedError} When the patch cannot be applied to the current supported spec.
  */
 export function applyPublishFix(spec: SupportedSpec, patch: SpecPatch): SupportedSpec {
+  if (JSON.stringify(spec) !== patch.precondition)
+    throw new OperationRefusedError(STALE_FIX_MESSAGE);
   let next: ReturnType<typeof applySpecPatch>['spec'];
   try {
     next = applySpecPatch(spec, patch).spec;
   } catch (cause) {
-    throw new OperationRefusedError(STALE_FIX_MESSAGE, { cause });
+    const message = cause instanceof Error ? cause.message : 'This check fix could not be applied.';
+    throw new OperationRefusedError(message, { cause });
   }
-  if (!isSupported(next)) throw new OperationRefusedError(STALE_FIX_MESSAGE);
+  if (!isSupported(next)) throw new OperationRefusedError('Choose a chart, map, or table.');
   if (patch.changes.some(({ path }) => path === '/data' || path.startsWith('/data/')))
     throw new OperationRefusedError(
       'A check fix cannot edit prepared rows. Edit the source in Data.',

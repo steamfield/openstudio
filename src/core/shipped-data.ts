@@ -4,13 +4,15 @@ import {
   type AggregateOp,
   type ChartSpec,
   type DataRow,
-  type Encoding,
-  type FilterPredicate,
+  inferFieldType,
+  isAxislessMark,
+  MARK_ENCODING_RULES,
   resolveMarkType,
   type TableSpec,
   type Transform,
 } from '@opendata-ai/openchart-core';
 import type { StudioProject } from './project';
+import { isPlainObject } from './project-format/fields';
 import type { SupportedSpec } from './spec-kind';
 
 /** What leaves with a published chart, and what stays in the project. */
@@ -25,32 +27,43 @@ export interface ShippedData {
   getTheData: { columns: string[]; rows: DataRow[] } | null;
 }
 
-type Channel = Encoding[keyof Encoding];
-
 const ANGULAR_MARKS = new Set(['arc', 'waffle', 'parliament']);
 const ENDPOINT_LABEL_MARKS = new Set(['line', 'area', 'bar']);
+const FACET_CHANNELS = new Set(['facet', 'row', 'column']);
 
-function predicateColumns(predicate: FilterPredicate): string[] {
-  if ('field' in predicate) return [predicate.field];
-  if ('not' in predicate) return predicateColumns(predicate.not);
-  return ('and' in predicate ? predicate.and : predicate.or).flatMap(predicateColumns);
+function predicateColumns(predicate: unknown): string[] {
+  if (!isPlainObject(predicate)) return [];
+  if (typeof predicate.field === 'string') return [predicate.field];
+  if (Array.isArray(predicate.and)) return predicate.and.flatMap(predicateColumns);
+  if (Array.isArray(predicate.or)) return predicate.or.flatMap(predicateColumns);
+  return predicateColumns(predicate.not);
 }
 
-function channelColumns(channel: Channel): string[] {
-  if (!channel) return [];
-  if (Array.isArray(channel)) return channel.flatMap(channelColumns);
-  if ('condition' in channel) {
-    const conditions = Array.isArray(channel.condition) ? channel.condition : [channel.condition];
-    return conditions.flatMap(({ field, test }) => [
-      ...(field === undefined ? [] : [field]),
-      ...predicateColumns(test),
-    ]);
-  }
-  if (!('field' in channel)) return [];
-  const sort = 'sort' in channel ? channel.sort : null;
-  return sort && typeof sort === 'object' && 'field' in sort
-    ? [channel.field, sort.field]
-    : [channel.field];
+function conditionColumns(condition: unknown, drawnOnly: boolean): string[] {
+  if (!isPlainObject(condition)) return [];
+  const inputs = predicateColumns(condition.test);
+  const fields = drawnOnly ? [] : inputs;
+  if (inputs.length && typeof condition.field === 'string') fields.push(condition.field);
+  return fields;
+}
+
+function channelColumns(channel: unknown, drawnOnly: boolean): string[] {
+  if (!isPlainObject(channel)) return [];
+  const { condition, field, sort } = channel;
+  if (condition !== undefined)
+    return (Array.isArray(condition) ? condition : [condition]).flatMap((entry) =>
+      conditionColumns(entry, drawnOnly),
+    );
+  if (typeof field !== 'string') return [];
+  return !drawnOnly && isPlainObject(sort) && typeof sort.field === 'string'
+    ? [field, sort.field]
+    : [field];
+}
+
+function tooltipColumns(tooltip: unknown, drawnOnly: boolean): string[] {
+  return (Array.isArray(tooltip) ? tooltip : [tooltip]).flatMap((channel) =>
+    channelColumns(channel, drawnOnly),
+  );
 }
 
 function summaryInputs(operations: { op: AggregateOp; field: string }[]): string[] {
@@ -90,13 +103,14 @@ function transformOutputs(transform: Transform): string[] {
   return transform.window?.map(({ as }) => as) ?? [];
 }
 
-function tableColumns(spec: TableSpec): string[] {
+function tableColumns(spec: TableSpec, drawnOnly: boolean): string[] {
   const fields = spec.columns.flatMap(({ key, heatmap, sparkline }) => [
     key,
     heatmap?.colorByField,
     sparkline?.valuesField,
   ]);
-  return [...fields, spec.sort?.column].filter((field) => field !== undefined);
+  if (!drawnOnly) fields.push(spec.sort?.column);
+  return fields.filter((field) => field !== undefined);
 }
 
 function labelColumns(spec: ChartSpec): string[] {
@@ -104,9 +118,15 @@ function labelColumns(spec: ChartSpec): string[] {
   const y = spec.encoding.y;
   const overrides = Object.values(spec.overrides ?? {});
   const fields: Array<string | undefined> = [];
-  if (y?.type === 'nominal' || y?.type === 'ordinal') {
+  if (!isAxislessMark(mark) && typeof y?.field === 'string') {
     const axes = [y.axis, ...overrides.map((override) => override?.encoding?.y?.axis)];
-    fields.push(...axes.map((axis) => (axis && !axis.values ? axis.labelField : undefined)));
+    const labels = axes.flatMap((axis) =>
+      axis && !axis.values && typeof axis.labelField === 'string' ? [axis.labelField] : [],
+    );
+    if (labels.length) {
+      const type = y.type || inferFieldType(spec.data, y.field);
+      if (type === 'nominal' || type === 'ordinal') fields.push(...labels);
+    }
   }
   if (ENDPOINT_LABEL_MARKS.has(mark)) {
     const labels = [spec.endpointLabels, ...overrides.map((override) => override?.endpointLabels)];
@@ -119,10 +139,26 @@ function labelColumns(spec: ChartSpec): string[] {
   return fields.filter((field) => field !== undefined);
 }
 
-function chartSourceColumns(spec: ChartSpec): string[] {
-  const { key: _key, theta, y, ...channels } = spec.encoding;
-  const vertical = ANGULAR_MARKS.has(resolveMarkType(spec.mark)) ? (theta ?? y) : y;
-  const encoded = [vertical, ...Object.values(channels)].flatMap(channelColumns);
+function chartEncodingColumns(spec: ChartSpec, drawnOnly: boolean): string[] {
+  const mark = resolveMarkType(spec.mark);
+  const rules = MARK_ENCODING_RULES[mark];
+  const angular = ANGULAR_MARKS.has(mark) && typeof spec.encoding.theta?.field === 'string';
+  return Object.entries(spec.encoding).flatMap(([name, channel]) => {
+    if (name === 'y' && angular) return [];
+    if (name === 'tooltip') return tooltipColumns(channel, drawnOnly);
+    // Facets and text rotation are read by the compiler outside the mark's encoding rules.
+    if (
+      Object.hasOwn(rules, name) ||
+      FACET_CHANNELS.has(name) ||
+      (name === 'angle' && mark === 'text')
+    )
+      return channelColumns(channel, drawnOnly);
+    return [];
+  });
+}
+
+function chartSourceColumns(spec: ChartSpec, drawnOnly: boolean): string[] {
+  const encoded = chartEncodingColumns(spec, drawnOnly);
   const derived = new Set<string>();
   const inputs = new Set<string>();
   for (const transform of spec.transform ?? []) {
@@ -132,26 +168,33 @@ function chartSourceColumns(spec: ChartSpec): string[] {
     for (const field of transformOutputs(transform)) derived.add(field);
   }
   // A transform can overwrite a same-named source column before encodings read it.
-  return [...[...encoded, ...labelColumns(spec)].filter((field) => !derived.has(field)), ...inputs];
+  const columns = [...encoded, ...labelColumns(spec)].filter((field) => !derived.has(field));
+  return drawnOnly ? columns : [...columns, ...inputs];
 }
 
-function specColumns(spec: SupportedSpec): string[] {
+function specColumns(spec: SupportedSpec, drawnOnly: boolean): string[] {
   if ('type' in spec) {
-    if (spec.type === 'table') return tableColumns(spec);
+    if (spec.type === 'table') return tableColumns(spec, drawnOnly);
     // Map joins use the chart's rows. Point layers have their own data.
-    return Object.values(spec.encoding).flatMap(channelColumns);
+    const { key, color, text, textPriority, time, tooltip } = spec.encoding;
+    return [
+      ...[drawnOnly ? undefined : key, color, text, textPriority, time].flatMap((channel) =>
+        channelColumns(channel, drawnOnly),
+      ),
+      ...tooltipColumns(tooltip, drawnOnly),
+    ];
   }
-  return chartSourceColumns(spec);
+  return chartSourceColumns(spec, drawnOnly);
 }
 
 /** The fields the spec reads through encodings, table columns, map joins, and transforms. */
 export function chartColumns(spec: SupportedSpec): string[] {
-  return [...new Set(specColumns(spec))].filter(
+  return [...new Set(specColumns(spec, false))].filter(
     (field) => spec.fields?.[field]?.role !== 'identity',
   );
 }
 
-function identityColumn(spec: SupportedSpec): string | undefined {
+function keyColumn(spec: SupportedSpec): string | undefined {
   if (!('type' in spec)) return spec.encoding.key?.field;
   return spec.type === 'table' ? spec.rowKey : undefined;
 }
@@ -169,12 +212,12 @@ function projectRows(rows: DataRow[], columns: string[]): DataRow[] {
 export function shippedData(project: StudioProject): ShippedData {
   const { spec, published, source, sourceFields, sourceKey } = project;
   const chart = new Set(chartColumns(spec));
-  const specKey = identityColumn(spec);
-  // A field can serve as both an authored label and a key, as in the country ranking sample.
+  const specKey = keyColumn(spec);
+  const drawn = specKey || sourceKey ? new Set(specColumns(spec, true)) : undefined;
   const visibleColumn = (field: string) =>
     spec.fields?.[field]?.role !== 'identity' &&
     sourceFields?.[field]?.role !== 'identity' &&
-    ((field !== specKey && field !== sourceKey) || chart.has(field));
+    ((field !== specKey && field !== sourceKey) || drawn?.has(field));
   const prepared = [...new Set(spec.data.flatMap(Object.keys))].filter(visibleColumn);
   const policy = published?.columns ?? 'chart';
   const selected = policy === 'chart' ? chart : new Set(policy);

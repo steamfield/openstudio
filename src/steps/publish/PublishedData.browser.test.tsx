@@ -1,10 +1,13 @@
 /** Verifies the published-data sentence and the files handed to the browser. */
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
+import { csvParseRows } from 'd3-dsv';
 import { expect, test } from 'vitest';
 import { filteredPublication } from '../../__tests__/fixtures/phase-3-projects';
+import { applyOperation } from '../../core/operations/apply';
 import { parseProject, prepareProject } from '../../core/project';
 import { shippedData } from '../../core/shipped-data';
+import { populationByCountry } from '../../data';
 import { captureProjectDownload } from '../../editor/document-menu.browser';
 import { renderStudio } from '../../test/studio';
 
@@ -106,6 +109,38 @@ const explicitPublication = prepareProject(
   chartPublication.recipe,
 );
 
+async function downloadCsv(studio: Awaited<ReturnType<typeof renderStudio>>): Promise<string> {
+  const csv = studio.getByRole('radio', { name: 'CSV', exact: true });
+  (await csv.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  await expect.element(csv).toBeChecked();
+
+  const files = captureProjectDownload();
+  await studio
+    .getByRole('group', { name: 'Export', exact: true })
+    .getByRole('button', { name: 'Export', exact: true })
+    .click();
+  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.csv']);
+  return files[0].text;
+}
+
+test('the ranking sample publishes its country labels with every population', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await studio.getByRole('link', { name: /^Publish(, \d+ checks?)?$/ }).click();
+
+  const sentence = studio
+    .getByRole('region', { name: 'Checks', exact: true })
+    .getByText('What leaves with the chart: the country and population columns, 10 rows.', {
+      exact: true,
+    });
+  await expect.element(sentence).toBeVisible();
+  expect(csvParseRows(await downloadCsv(studio))).toEqual([
+    ['country', 'population'],
+    ...populationByCountry.data.map(({ country, population }) => [country, String(population)]),
+  ]);
+});
+
 test.each([
   {
     policy: 'chart columns',
@@ -119,18 +154,90 @@ test.each([
   },
 ])('Export CSV downloads exactly what ships with $policy', async ({ project, expected }) => {
   const studio = await renderStudio({ hash: '#/publish', project });
-  const csv = studio.getByRole('radio', { name: 'CSV', exact: true });
-  (await csv.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  await expect.element(csv).toBeChecked();
-
-  const files = captureProjectDownload();
-  await studio
-    .getByRole('group', { name: 'Export', exact: true })
-    .getByRole('button', { name: 'Export', exact: true })
-    .click();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.csv']);
-  const contents = await files[0].text;
+  const contents = await downloadCsv(studio);
   expect(contents).toBe(expected);
   expect(contents).toBe(exportCSV(shippedData(project).rows));
+});
+
+const publicRows = [
+  { Year: '2023', Rate: 0.2 },
+  { Year: '2024', Rate: 0.3 },
+];
+const publicCsv = 'Year,Rate\n2023,0.2\n2024,0.3';
+
+test.each([
+  {
+    name: 'a filter reads the identity key',
+    spec: {
+      ...line,
+      data: publicRows.map((row, index) => ({ ...row, AccountId: `account-${index + 1}` })),
+      encoding: { ...line.encoding, key: { field: 'AccountId', type: 'nominal' } },
+      transform: [{ filter: { field: 'AccountId', valid: true } }],
+    },
+    sentence: 'the Year and Rate columns, 2 rows.',
+    csv: publicCsv,
+  },
+  {
+    name: 'a line chart has a text channel',
+    spec: {
+      ...line,
+      data: publicRows.map((row) => ({ ...row, InternalNote: 'draft' })),
+      encoding: { ...line.encoding, text: { field: 'InternalNote', type: 'nominal' } },
+    },
+    sentence: 'the Year and Rate columns, 2 rows. The InternalNote column stays in this project.',
+    csv: publicCsv,
+  },
+  {
+    name: 'an imported encoding contains a string in an unknown channel',
+    spec: { ...line, data: publicRows, encoding: { ...line.encoding, note: 'draft' } },
+    sentence: 'the Year and Rate columns, 2 rows.',
+    csv: publicCsv,
+  },
+  {
+    name: 'OpenChart infers a categorical axis with a secondary label',
+    spec: {
+      mark: 'bar',
+      data: [
+        { Category: 'Acme', Count: 20, Subtitle: 'North office' },
+        { Category: 'Beta', Count: 30, Subtitle: 'South office' },
+      ],
+      encoding: {
+        x: { field: 'Count', type: 'quantitative' },
+        y: { field: 'Category', axis: { labelField: 'Subtitle' } },
+      },
+    },
+    sentence: 'the Category, Count and Subtitle columns, 2 rows.',
+    csv: 'Category,Count,Subtitle\nAcme,20,North office\nBeta,30,South office',
+  },
+])('Publish and CSV agree when $name', async ({ spec, sentence, csv }) => {
+  const project = parseProject(JSON.stringify(spec));
+  const studio = await renderStudio({ hash: '#/publish', project });
+  const checks = studio.getByRole('region', { name: 'Checks', exact: true });
+  await expect
+    .element(checks.getByText(`What leaves with the chart: ${sentence}`, { exact: true }))
+    .toBeVisible();
+  expect(await downloadCsv(studio)).toBe(csv);
+});
+
+test('a current check fix reports the missing title it tried to remove', () => {
+  const project = parseProject(JSON.stringify({ ...line, chrome: { subtitle: 'Draft' } }));
+  const patch = {
+    label: 'Remove title',
+    precondition: JSON.stringify(project.spec),
+    changes: [{ op: 'remove', path: '/chrome/title' }],
+  };
+  expect(
+    applyOperation(
+      project,
+      { name: 'publish.applyFix', input: { patch } },
+      {
+        now: () => 0,
+        newId: () => 'unused',
+      },
+    ),
+  ).toEqual({
+    ok: false,
+    reason: 'refused',
+    message: 'Patch operation 0 at "/chrome/title" failed: Edit target no longer exists.',
+  });
 });
