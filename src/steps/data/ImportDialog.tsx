@@ -1,11 +1,3 @@
-import { type JSX, useMemo, useState } from 'react';
-import { type ImportedData, importDelimited } from '../../core/document';
-import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
-import type { ImportOptions } from '../../editor/commands';
-import { useEditor } from '../../editor/EditorProvider';
-import { messageOf } from '../../editor/errors';
-import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
-
 /**
  * The import dialog: collects pasted or chosen text, the import mode and, when
  * replacing rows, which new column feeds each existing field. The editor's
@@ -13,6 +5,14 @@ import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea }
  * A successful import clears what was gathered, so the next open starts empty;
  * a failed one keeps it beside the reason.
  */
+
+import { type JSX, useEffect, useMemo, useState } from 'react';
+import { type ImportedData, importDelimited } from '../../core/document';
+import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
+import type { ImportOptions } from '../../editor/commands';
+import { useEditor } from '../../editor/EditorProvider';
+import { messageOf } from '../../editor/errors';
+import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
 
 type ImportMode = ImportOptions['mode'];
 
@@ -30,7 +30,7 @@ const TOO_LARGE_MESSAGE =
 const UNREADABLE_MESSAGE = 'The file could not be read. Try choosing it again.';
 
 const MODE_OPTIONS: readonly SelectOption<ImportMode>[] = [
-  { value: 'new', label: 'Start a new document' },
+  { value: 'new', label: 'Start a new chart' },
   { value: 'replace', label: 'Replace data · keep this design' },
 ];
 
@@ -99,10 +99,19 @@ export function ImportDialog(): JSX.Element {
   const [mode, setMode] = useState<ImportMode>('new');
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [fileError, setFileError] = useState('');
-  const [importError, setImportError] = useState('');
+  const [importError, setImportError] = useState<string | true | null>(null);
+  const [isImporting, setImporting] = useState(false);
   const parsedPreview = useMemo(() => previewDelimited(text), [text]);
+  const dangerMessage = state.notice?.tone === 'danger' ? state.notice.message : null;
+  const failureMessage = importError === true ? dangerMessage : importError;
+
+  useEffect(() => {
+    // The command reports a refusal through the editor. Keep its message with the form.
+    if (importError === true && dangerMessage !== null) setImportError(dangerMessage);
+  }, [importError, dangerMessage]);
 
   async function readFile(file: File) {
+    if (isImporting) return;
     if (file.size > MAX_PROJECT_BYTES) {
       setFileError(TOO_LARGE_MESSAGE);
       return;
@@ -110,7 +119,8 @@ export function ImportDialog(): JSX.Element {
     try {
       setText(await file.text());
       setFileError('');
-    } catch {
+    } catch (error) {
+      console.error('Could not read the selected import file.', error);
       setFileError(UNREADABLE_MESSAGE);
     }
   }
@@ -120,17 +130,20 @@ export function ImportDialog(): JSX.Element {
     setMode('new');
     setMapping({});
     setFileError('');
-    setImportError('');
   }
 
-  function submit() {
+  async function submit() {
+    setImporting(true);
+    setImportError(null);
     try {
-      importDocument(text, { mode, mapping });
+      const imported = await importDocument(text, { mode, mapping });
+      if (imported === true) reset();
+      if (imported === false) setImportError(true);
     } catch (error) {
       setImportError(messageOf(error));
-      return;
+    } finally {
+      setImporting(false);
     }
-    reset();
   }
 
   return (
@@ -138,43 +151,45 @@ export function ImportDialog(): JSX.Element {
       title="Start with your data"
       isOpen={state.dialog === 'import'}
       onOpenChange={(isOpen) => {
-        if (!isOpen) dispatch({ type: 'dialogClosed' });
+        if (!isOpen && !isImporting) dispatch({ type: 'dialogClosed' });
       }}
       actions={
-        <Button variant="primary" isDisabled={!text.trim()} onPress={submit}>
+        <Button variant="primary" isDisabled={!text.trim() || isImporting} onPress={submit}>
           Preview your data
         </Button>
       }
     >
       <p>
-        Paste CSV, TSV, an OpenChart spec, or a saved Studio project. JSON opens a document; CSV/TSV
-        can replace data in the current design. Your data stays in this browser.
+        Paste CSV, TSV, an OpenChart spec, or a saved Studio project. JSON opens a new chart. CSV
+        and TSV can replace data in the current design. Your data stays in this browser.
       </p>
-      <Dropzone
-        title="Drop a file here"
-        chooseLabel="Choose a local file"
-        accept={ACCEPTED_FILE_TYPES}
-        onFile={readFile}
-        error={fileError || undefined}
-      />
-      <TextArea
-        label="Or paste data"
-        rows={12}
-        isMono
-        value={text}
-        onChange={setText}
-        placeholder={PASTE_PLACEHOLDER}
-      />
-      <Select label="Import action" options={MODE_OPTIONS} value={mode} onChange={setMode} />
-      {mode === 'replace' && parsedPreview && (
-        <ReplacementColumns
-          fields={replaceableFields(state.history.present)}
-          columns={Object.keys(parsedPreview.fields)}
-          mapping={mapping}
-          onMappingChange={setMapping}
+      <fieldset className="grid gap-3" disabled={isImporting}>
+        <Dropzone
+          title="Drop a file here"
+          chooseLabel="Choose a local file"
+          accept={ACCEPTED_FILE_TYPES}
+          onFile={readFile}
+          error={fileError || undefined}
         />
-      )}
-      {importError && <Notice tone="danger" title={importError} />}
+        <TextArea
+          label="Or paste data"
+          rows={12}
+          isMono
+          value={text}
+          onChange={setText}
+          placeholder={PASTE_PLACEHOLDER}
+        />
+        <Select label="Import action" options={MODE_OPTIONS} value={mode} onChange={setMode} />
+        {mode === 'replace' && parsedPreview && (
+          <ReplacementColumns
+            fields={replaceableFields(state.history.present)}
+            columns={Object.keys(parsedPreview.fields)}
+            mapping={mapping}
+            onMappingChange={setMapping}
+          />
+        )}
+      </fieldset>
+      {failureMessage && <Notice tone="danger" title={failureMessage} />}
     </Dialog>
   );
 }

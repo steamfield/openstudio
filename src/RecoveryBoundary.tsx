@@ -1,43 +1,85 @@
-import { Component, type ReactNode } from 'react';
-import { DRAFT_KEY } from './drafts';
-import { RecoveryScreen } from './editor/RecoveryScreen';
+/** Recovers a saved chart when an unexpected failure interrupts the editor. */
 
-/** Keep an unexpected rendering failure recoverable without erasing the local draft. */
-export class RecoveryBoundary extends Component<
-  { children: (restoreDraft: boolean) => ReactNode },
-  { failed: boolean; restoreDraft: boolean; message: string }
-> {
-  state = { failed: false, restoreDraft: true, message: '' };
+import { Component, type ReactNode } from 'react';
+import { useChartStore } from './app/StoreProvider';
+import { createChart } from './charts/library-actions';
+import { newProject } from './core/project';
+import { saveFile } from './editor/downloads';
+import { messageOf } from './editor/errors';
+import { RecoveryScreen } from './editor/RecoveryScreen';
+import { chartHash, parseAppRoute } from './editor/routes';
+import { revenueSpec } from './patterns';
+import type { ChartStore } from './store/types';
+
+interface RecoveryProps {
+  children: (restoreDraft: boolean) => ReactNode;
+}
+
+interface ChartRecoveryProps extends RecoveryProps {
+  store: ChartStore;
+  chartId: string | null;
+}
+
+class ChartRecovery extends Component<ChartRecoveryProps> {
+  state = { failed: false, message: '' };
+  private restarting = false;
+
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  private downloadDraft = () => {
+  private downloadSavedChart = async () => {
+    const { chartId, store } = this.props;
     try {
-      const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw === null) {
-        this.setState({ message: 'No saved draft is available in this browser.' });
+      const chart = chartId === null ? null : await store.get(chartId);
+      if (chart === null) {
+        this.setState({ message: 'No saved chart is available in this browser.' });
         return;
       }
-      const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'openchart-recovery.json';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      this.setState({ message: 'This browser could not read the saved draft.' });
+      saveFile(chart.body, 'openchart-recovery.studio.json');
+      this.setState({ message: '' });
+    } catch (error) {
+      console.error('Could not download the saved chart.', error);
+      this.setState({ message: `The saved chart could not be downloaded. ${messageOf(error)}` });
+    }
+  };
+
+  private restartWithExample = async () => {
+    if (this.restarting) return;
+    this.restarting = true;
+    const from = location.hash;
+    try {
+      const example = newProject(structuredClone(revenueSpec));
+      const chart = await createChart(this.props.store, example, Date.now());
+      if (location.hash === from)
+        location.hash = chartHash(chart.id, { name: 'visualize', tab: 'refine' });
+    } catch (error) {
+      console.error('Could not start again with an example.', error);
+      this.setState({ message: `The example could not be opened. ${messageOf(error)}` });
+    } finally {
+      this.restarting = false;
     }
   };
 
   render() {
-    if (!this.state.failed) return this.props.children(this.state.restoreDraft);
+    if (!this.state.failed) return this.props.children(true);
     return (
       <RecoveryScreen
         message={this.state.message}
-        onDownloadDraft={this.downloadDraft}
-        onRestart={() => this.setState({ failed: false, restoreDraft: false, message: '' })}
+        onDownloadDraft={this.downloadSavedChart}
+        onRestart={this.restartWithExample}
       />
     );
   }
+}
+
+/** Gives the editor's recovery screen access to the current chart's saved body. */
+export function RecoveryBoundary({ children }: RecoveryProps) {
+  const { store } = useChartStore();
+  const route = parseAppRoute(location.hash);
+  return (
+    <ChartRecovery store={store} chartId={route.name === 'chart' ? route.id : null}>
+      {children}
+    </ChartRecovery>
+  );
 }

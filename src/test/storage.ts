@@ -1,8 +1,9 @@
+import { openDB } from 'idb';
 import { onTestFinished } from 'vitest';
 import { recordFor } from '../charts/chart-record';
 import { newProject } from '../core/project';
 import { revenueSpec } from '../patterns';
-import { openStore } from '../store/open-store';
+import { LIBRARY_DB, openStore } from '../store/open-store';
 
 const originalPut = IDBObjectStore.prototype.put;
 
@@ -41,4 +42,29 @@ export async function seedDamagedChart(raw: string, id = 'damaged-chart'): Promi
     },
     body: raw,
   });
+}
+
+/**
+ * Holds chart writes until the returned release function is called.
+ * @throws {DOMException} If the library database cannot be opened.
+ */
+export async function holdChartWrites(): Promise<() => Promise<void>> {
+  const db = await openDB(LIBRARY_DB);
+  const transaction = db.transaction('bodies', 'readwrite');
+  const deadline = performance.now() + 10_000;
+  let released = false;
+  const held = (async () => {
+    try {
+      while (!released && performance.now() < deadline) await transaction.store.count();
+      await transaction.done;
+      return released;
+    } finally {
+      db.close();
+    }
+  })();
+  return async () => {
+    released = true;
+    if (!(await held))
+      throw new Error('The test did not release chart writes before the deadline.');
+  };
 }
