@@ -1,0 +1,9 @@
+{
+  "name": "Hide search after changing the revenue chart to a table",
+  "project": "revenue.studio.json",
+  "operations": [
+    { "name": "chartType.choose", "input": { "type": "table" } },
+    { "name": "table.setSearch", "input": { "search": false } }
+  ],
+  "expect": { "pointers": { "/chartType": "table", "/spec/type": "table", "/spec/search": false } }
+}

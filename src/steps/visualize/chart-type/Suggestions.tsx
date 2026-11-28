@@ -2,7 +2,8 @@
 import type { CompositionRecommendation } from '@opendata-ai/openchart-core';
 import { type RecommendationRoles, recommendCompositions } from '@opendata-ai/openchart-engine';
 import { type JSX, useId, useMemo } from 'react';
-import { encodingRows, visibleFields } from '../../../core/composition';
+import { encodingRows } from '../../../core/composition';
+import { suggestionFields } from '../../../core/preview-spec';
 import { isSupported } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Select, Tile } from '../../../ui';
@@ -31,10 +32,7 @@ export function Suggestions(): JSX.Element {
   const { failure, attempt } = useCommitFailure(spec);
   const headingId = useId();
   const rows = useMemo(() => encodingRows(spec), [spec]);
-  const options = withNone(
-    fieldOptions(rows, spec.fields, visibleFields({ ...spec, data: rows })),
-    'None',
-  );
+  const options = withNone(fieldOptions(rows, spec.fields, suggestionFields(spec, rows)), 'None');
   const result = useMemo(
     () => recommendCompositions(rows, question, roles),
     [rows, question, roles],

@@ -1,0 +1,35 @@
+{
+  "name": "Filter the revenue sample to Amazon and sum all six years",
+  "project": "revenue.studio.json",
+  "operations": [
+    { "name": "chartType.choose", "input": { "type": "table" } },
+    { "name": "data.setFilter", "input": { "column": "company", "value": "Amazon" } },
+    {
+      "name": "data.setSummary",
+      "input": { "groupby": ["company"], "field": "revenue", "op": "sum" }
+    }
+  ],
+  "expect": {
+    "pointers": {
+      "/recipe/1/kind": "summarize",
+      "/recipe": [
+        {
+          "id": "id-1",
+          "owner": "data",
+          "kind": "filter",
+          "match": "all",
+          "conditions": [{ "column": "company", "op": "equals", "value": "Amazon" }]
+        },
+        {
+          "id": "id-2",
+          "owner": "data",
+          "kind": "summarize",
+          "groupby": ["company"],
+          "field": "revenue",
+          "op": "sum"
+        }
+      ],
+      "/shippedData/rows": [{ "company": "Amazon", "revenue": 2862 }]
+    }
+  }
+}

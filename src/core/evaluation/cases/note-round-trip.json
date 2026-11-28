@@ -1,0 +1,14 @@
+{
+  "name": "Add and remove a note while keeping the original chart",
+  "project": "visits.studio.json",
+  "operations": [
+    {
+      "name": "annotation.add",
+      "input": {
+        "draft": { "kind": "text", "axis": "y", "x": "February", "y": "550", "text": "Peak" }
+      }
+    },
+    { "name": "annotation.remove", "input": { "ref": "annotation:id-1" } }
+  ],
+  "expect": { "project": "visits.studio.json" }
+}

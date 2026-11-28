@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { applyButton, choose, goToStep, recipe, showData } from '../steps/data/data.browser';
 import { renderStudio } from '../test/studio';
 import { documentTrigger, SAMPLE_TITLE, typeDocumentName } from './document-menu.browser';
 
@@ -66,6 +67,35 @@ test('Close observation details clears the pinned evidence', async () => {
   await expect
     .element(details(studio).getByRole('heading', { name: 'Inspect the evidence' }))
     .toBeVisible();
+});
+
+test('filtering out a pinned observation in Data removes its details', async () => {
+  const studio = await renderStudio();
+  await pinObservation(studio);
+  const observation = details(studio);
+  const company = observation.getByText('Amazon', { exact: true });
+  const revenue = observation.getByText('280', { exact: true });
+  await expect.element(company).toBeVisible();
+  await expect.element(revenue).toBeVisible();
+
+  await showData(studio, 'Prepared data');
+  const prepared = studio.getByRole('region', { name: 'Data', exact: true }).getByRole('table');
+  const pinnedRow = prepared.getByRole('row', { name: '2019-01-01 280 Amazon', exact: true });
+  await expect.element(pinnedRow).toBeVisible();
+  await choose(studio, 'Filter field', 'company', recipe(studio));
+  await choose(studio, 'Keep value', 'Apple', recipe(studio));
+  await applyButton(studio).click();
+  await expect
+    .element(studio.getByText('6 prepared rows. Edit Source data to change values.'))
+    .toBeVisible();
+  await expect.element(pinnedRow).not.toBeInTheDocument();
+  await goToStep(studio, 'Visualize');
+
+  await expect
+    .element(observation.getByRole('heading', { name: 'Inspect the evidence' }))
+    .toBeVisible();
+  await expect.element(company).not.toBeInTheDocument();
+  await expect.element(revenue).not.toBeInTheDocument();
 });
 
 test('a preview width preset updates the width field and the chart paper', async () => {

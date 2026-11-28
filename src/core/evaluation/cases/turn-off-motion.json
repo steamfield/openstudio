@@ -1,0 +1,6 @@
+{
+  "name": "Turn off motion on the revenue chart",
+  "project": "revenue.studio.json",
+  "operations": [{ "name": "layout.setMotion", "input": { "choice": "off" } }],
+  "expect": { "pointers": { "/spec/animation": false } }
+}

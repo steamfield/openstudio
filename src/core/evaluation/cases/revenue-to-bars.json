@@ -1,0 +1,6 @@
+{
+  "name": "Change the revenue sample from Lines to Bars",
+  "project": "revenue.studio.json",
+  "operations": [{ "name": "chartType.choose", "input": { "type": "bar" } }],
+  "expect": { "pointers": { "/chartType": "bar", "/spec/mark": "bar" } }
+}

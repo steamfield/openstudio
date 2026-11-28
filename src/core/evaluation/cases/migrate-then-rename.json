@@ -1,0 +1,21 @@
+{
+  "name": "Migrate a version 1 project and rename the chart",
+  "project": "v1/filtered.studio.json",
+  "operations": [{ "name": "document.rename", "input": { "title": "Amazon annual revenue" } }],
+  "expect": {
+    "pointers": {
+      "/version": 2,
+      "/chartType": "line",
+      "/spec/chrome/title": "Amazon annual revenue",
+      "/recipe": [
+        {
+          "id": "v1-filter",
+          "owner": "data",
+          "kind": "filter",
+          "match": "all",
+          "conditions": [{ "column": "company", "op": "equals", "value": "Amazon" }]
+        }
+      ]
+    }
+  }
+}

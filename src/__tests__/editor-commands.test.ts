@@ -3,9 +3,8 @@ import { recordFor } from '../charts/chart-record';
 import { createChartSession, openChart } from '../charts/chart-session';
 import { compose } from '../core/composition';
 import type { OperationCall } from '../core/operations/types';
-import { MAX_PROJECT_BYTES, newProject, serializeProject } from '../core/project';
+import { MAX_PROJECT_BYTES, newProject, prepareProject, serializeProject } from '../core/project';
 import { createCommands } from '../editor/commands';
-import { applyJson, type DocumentEdits } from '../editor/importing';
 import { chartHash, type EditorRoute, parseAppRoute } from '../editor/routes';
 import {
   type EditorAction,
@@ -291,7 +290,7 @@ const OVERSIZE_MESSAGE = 'This project exceeds 20 MB. Reduce the source data bef
 /**
  * A saved project under the 20 MB import limit whose source rows carry an 11 MB
  * note. Opening it prepares those rows into the chart as well, so the project
- * it opens as is over 20 MB and cannot be committed.
+ * it opens as is over 20 MB and cannot be saved.
  */
 function projectThatOpensOversize(): string {
   const source = revenueSpec.data.map((row, index) =>
@@ -300,14 +299,20 @@ function projectThatOpensOversize(): string {
   return JSON.stringify({ ...newProject(revenueSpec), source });
 }
 
-describe('editor commands: refused commits', () => {
-  it('reports a refused commit with false and a notice, and an accepted one with true', () => {
-    const huge = newProject({ ...revenueSpec, data: [{ note: 'x'.repeat(MAX_PROJECT_BYTES) }] });
+describe('editor commands: refused edits', () => {
+  it('refuses an operation that would make a valid project too large', () => {
     const { commands, dispatched } = commandsOver(stateWith(untitled));
-    expect(commands.commit(huge)).toBe(false);
+    expect(
+      commands.apply({
+        name: 'document.rename',
+        input: { title: 'x'.repeat(MAX_PROJECT_BYTES) },
+      }),
+    ).toBe(false);
     expect(dispatched).toEqual([{ type: 'noticeShown', message: OVERSIZE_MESSAGE }]);
-    expect(commands.commit(titled('Revenue'))).toBe(true);
-    expect(dispatched.at(-1)).toMatchObject({ type: 'projectCommitted' });
+    expect(commands.apply({ name: 'document.rename', input: { title: 'Revenue' } })).toBe(true);
+    expect(dispatched.slice(1)).toEqual([
+      { type: 'operationApplied', project: titled('Revenue'), label: 'Rename to “Revenue”' },
+    ]);
   });
 
   it('keeps the import open and changes nothing when the imported project is refused', () => {
@@ -320,17 +325,21 @@ describe('editor commands: refused commits', () => {
   });
 
   it('keeps the JSON dialog open when the edited spec is refused', () => {
-    const { deps, dispatched } = depsOver(stateWith(titled('Revenue')));
-    const refusing: DocumentEdits = {
-      commit() {
-        throw new Error('Refused commit.');
+    const original = prepareProject(titled('Revenue'), [
+      {
+        id: 'filter',
+        kind: 'filter',
+        owner: 'data',
+        match: 'all',
+        conditions: [{ column: 'year', op: 'equals', value: String(revenueSpec.data[0].year) }],
       },
-      change() {
-        throw new Error('Refused change.');
-      },
-    };
-    const edited = { ...titled('Revenue').spec, chrome: { title: 'Revenue by year' } };
-    expect(() => applyJson(deps, refusing, JSON.stringify(edited))).toThrow('Refused change.');
+    ]);
+    const open: EditorState = { ...stateWith(original), dialog: 'json' };
+    const { commands, dispatched } = commandsOver(open);
+    const edited = { ...original.spec, data: revenueSpec.data };
+    expect(() => commands.applyJson(JSON.stringify(edited))).toThrow(
+      'This JSON changes prepared rows. Choose Import data, then Start a new chart, to replace the source. Appearance-only edits preserve your source and preparation.',
+    );
     expect(dispatched).toEqual([]);
   });
 });
@@ -380,13 +389,18 @@ describe('editor commands: chart type edits', () => {
     const original = newProject(revenueSpec);
     const start = stateWith(original);
     const { commands, dispatched } = commandsOver(start);
-    const spec = compose(original.spec, 'area', {
+    const roles = {
       x: 'year',
       y: 'revenue',
       series: 'company',
       end: '',
-    });
-    expect(commands.change(spec)).toBe(true);
+    };
+    const spec = compose(original.spec, 'area', roles);
+    const composition: OperationCall = {
+      name: 'chartType.compose',
+      input: { type: 'area', roles },
+    };
+    expect(commands.apply(composition)).toBe(true);
     const changed = dispatched.reduce(editorReducer, start);
     expect(changed.history.present).toMatchObject({
       spec,

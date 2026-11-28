@@ -4,21 +4,21 @@ OpenStudio is a client-side editor built on the public [OpenChart](https://githu
 
 ## The editor
 
-The top bar holds the mark, the chart's title as the **document menu**, the save state, and three steps: **Data**, **Visualize** and **Publish**. Each step has a hash route, so a reload or a shared link opens the same place:
+Open a chart from the library at `#/`. The editor's top bar shows the chart title, which opens the **document menu**, and the save state. The three steps each have a route under `#/chart/<id>`, so reloading opens the same chart and step.
 
 | Step | Route | What it holds |
 | --- | --- | --- |
-| Data | `#/data` | The grid, the **Recipe** (filter and summarize) and **Samples**, with **Import data** in the toolbar |
-| Visualize | `#/visualize/chart-type`, `#/visualize/refine`, `#/visualize/annotate`, `#/visualize/layout` | The canvas, with an inspector of four tabs: **Chart type**, **Refine**, **Annotate** and **Layout** |
-| Publish | `#/publish` | **Checks** and **Export** |
+| Data | `#/chart/<id>/data` | The grid, the **Recipe** (filter and summarize) and **Samples**, with **Import data** in the toolbar |
+| Visualize | `#/chart/<id>/visualize/<tab>` | The canvas and inspector tabs **Chart type**, **Refine**, **Annotate** and **Layout** |
+| Publish | `#/chart/<id>/publish` | **Checks** and **Export** |
 
-A hash the editor does not recognize opens Visualize on Refine. `#/specimen` is not a step: it shows every interface component in its states, for checking the design system.
+Older step links such as `#/data` open the most recently edited readable chart. An unknown route opens the library. The `#/specimen` page shows interface components in their various states.
 
-The document menu, which opens from the chart's title, renames the chart and offers **Download project**, **View JSON**, **Import project**, **Reopen draft** and, after a failed recovery, a download for each recovery draft. The canvas toolbar has **Preview width** (Phone, Tablet, Desktop, or a width in pixels), **Undo** and **Redo**, **Preview through year** when the chart spans several years, and **Edit chart elements**. Below the `lg` breakpoint (1024px) the inspector becomes a bottom sheet: a handle row under the canvas shows the current tab, and pressing it opens the tab's controls. The sheet collapses on Escape and keeps unfinished choices while collapsed.
+Use the document menu to rename, duplicate, download or delete the chart, view its JSON, or go back to the library. The canvas toolbar has **Preview width** (Phone, Tablet, Desktop, or a width in pixels), **Undo** and **Redo**, **Preview through year** when the chart spans several years, and **Edit chart elements**. Below the `lg` breakpoint (1024px) the inspector becomes a bottom sheet: a handle row under the canvas shows the current tab, and pressing it opens the tab's controls. The sheet collapses on Escape and keeps unfinished choices while collapsed.
 
 ## Start with data
 
-Choose one of eight sample documents, paste CSV/TSV, open a local file, or import a supported chart, table or map JSON document. A sample replaces the current document and can be undone. Example datasets are not live data feeds; read each chart's source and methodology.
+Choose one of eight sample documents, paste CSV/TSV, open a local file, or import a supported chart, table or map JSON document. Opening a sample creates a chart in the library. Each example describes its source and methodology.
 
 Plain document and delimited imports accept at most 5 MB, including normalized row expansion, and 20,000 rows. Studio project backups accept 20 MB to accommodate the source plus prepared document. Headers must be unique and nonempty, and row lengths must match. Quoted delimiters, escaped quotes and newlines work; malformed quoting is rejected before parsing. Leading-zero identifiers remain text. Dates require valid ISO calendar dates or timezone-qualified timestamps.
 
@@ -48,6 +48,10 @@ Repeated category/series observations require an explicit filter or summary befo
 
 Choosing another type on the **Chart type** tab retains data, headline and source while resetting composition-specific axes, labels and annotations. Undo restores them. Lines use dates or ordered categories along X. Lollipops require a numeric X field and a category Y field. Interval authoring uses numeric X/start and endpoint fields with a category Y field; supplied bounds are used as supplied and are not calculated confidence intervals.
 
+When an imported spec falls outside the available chart types, Chart type and Refine show the **Custom chart** notice.
+
+> This chart was made outside the chart types here. It draws as it is, and the Annotate and Layout settings work. Choose a type to get its settings.
+
 Chart-to-chart composition and the suggestions under **What do you want to show?** retain authored transform pipelines. Field selectors use those pipelines' output fields, so a calculated or aggregated measure remains available. Summarizing an authored pipeline requires changing to its source table first. Converting to a table exposes source rows; it does not invent another aggregation. For a chart with authored transforms, the prepared-row preview and CSV reflect the rows supplied to the transform pipeline, not necessarily its final plotted marks.
 
 Map joins leave ambiguous observations uncolored and explain the join problem. A duplicate never silently wins. Missing observations remain distinct from measured zeroes. Maps start from a supplied geography or imported map document; the editor does not fetch or infer a new geography from place names.
@@ -60,7 +64,7 @@ Canvas width is a target capped by available space. The **Preview width** preset
 
 The chart supports hover previews, pinning up to two observations, arrow-key navigation, Enter to pin, and Escape to clear. Pinned observations are listed under **Observation details**. Map and table activation pins one observation, cleared when the document changes. Aggregate groups are identified explicitly. A selection without persistent identity does not silently survive a data revision.
 
-Direct chart editing and observation inspection are separate modes. Entering **Edit chart elements** returns a temporal chart to all years before an edit can be committed. **Preview through year** filters only the preview; complete data stays editable and saved. SVG/PNG follow the displayed time window; CSV and JSON retain the complete document data. Editing on the Data step retains the composition used for image export.
+Direct chart editing and observation inspection are separate modes. Entering **Edit chart elements** returns a temporal chart to all years before an edit can be committed. **Preview through year** filters only the preview; complete data stays editable and saved. SVG/PNG follow the displayed time window. The Publish CSV takes its rows from the full prepared dataset, and the JSON download retains the full spec. Editing on the Data step retains the composition used for image export.
 
 Suggestions on the Chart type tab use chosen field roles and deterministic rules. **Checks** on the Publish step offer measurable diagnostics and optional, undoable fixes, each shown in **Review the improvement** before it is applied. A patch is guarded against a later document edit. Geometry review covers Cartesian charts; map/table checks and a complete editorial or accessibility audit still require author judgment.
 
@@ -68,23 +72,29 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 
 | Output | Preserves |
 | --- | --- |
-| Document menu → **Download project** | Source rows, source metadata/identity, preparation recipe and ordinary OpenChart `VizSpec` |
-| Document menu → **View JSON** → **Download JSON** | The visualization specification and its data; not the separate Studio source/preparation recipe |
+| Document menu → **Download project** | A version 2 `.studio.json` with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
+| Document menu → **View JSON** → **Download JSON** | The OpenChart spec and the data it uses |
 | Data step → **Download source CSV** | Complete source rows |
-| Publish step → **Export** with **Export format** CSV | Complete data supplied to the visualization, including Studio preparation; independent of the year preview and table pagination |
+| Publish step → **Export** with **Export format** CSV | The published columns from all prepared rows, independent of the year preview and table pagination |
 | Publish step → **Export** with SVG or PNG | Displayed chart or map, using terminal geometry even during an update |
 
 Tables export CSV, not images. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
 
-History stores up to 100 complete project edits. Native text-field undo applies while typing; document undo applies outside text controls. Series colors commit when you leave the picker, so dragging produces one undoable edit. Undo history, temporary panel choices and transient inspection are not saved across reloads.
+By default, the CSV from Publish includes the columns the chart reads. Publish lists the columns and row count, along with any columns held back from the download.
 
-One working draft is saved after edits and flushed when the page is hidden. Drafts belong to the current browser profile and origin, not an account or repository path. Pages hosted beneath different paths on the same origin can share the same local draft. Storage restrictions, private browsing or clearing site data can prevent recovery. Moving to another browser, device or origin requires downloading and importing a Studio project.
+> What leaves with the chart: the Year and Rate columns, 10 rows. The Note column stays in this project.
 
-Storage failures are reported explicitly. A draft that cannot be reopened is preserved as a separate recovery copy before new edits can autosave. Restarting after an editor failure follows the same rule. Use **Download recovery draft** in the document menu, or **Download saved draft** on the recovery screen, to save the original text; distinct recovery copies do not replace each other. If browser storage cannot preserve an original, autosave stays disabled and the original remains available for download. You can continue editing and download the current Studio project; reopening the editor retries preservation. Use project downloads for durable backups, especially for larger datasets: browser local storage may not hold a project within the import limit. Files are parsed locally; OpenStudio does not upload imported datasets. Hosting serves the application assets, and author-supplied external resource URLs can still be requested by the browser.
+Every chart edit runs as a named, validated operation. The Undo and Redo controls describe the edit in their tooltip and accessible description, for example “Undo: change chart type to Lines.” History holds up to 100 edits in the current session. While you type, native text-field undo applies. Series colors commit when you leave the picker, so dragging produces one undoable edit.
+
+OpenStudio upgrades version 1 projects as it reads them and leaves the original files intact. Choose **New chart** in the library to open a downloaded project file. If a stored chart is damaged or uses a newer file format, its library row explains why it could not open and offers **Download raw file**.
+
+Charts autosave to the library in the current browser profile and origin. Hiding the page starts any pending save. Closing it during a save can lose the last edit. If saving fails, the editor reports the failure and offers **Download project**.
 
 ## Application boundary and limitations
 
-OpenStudio owns its React UI, data imports, projects, local drafts, examples, fonts and build tooling. OpenChart owns the public specification, compiler and renderer packages. The application imports only public package exports and does not require the OpenChart repository to build. `StudioProject` is an app-owned persistence envelope around a `VizSpec`, not another visualization grammar.
+OpenStudio owns its React UI, data imports, projects, chart library, examples, fonts and build tooling. OpenChart owns the public specification, compiler and renderer packages. The application imports only public package exports and does not require the OpenChart repository to build. `StudioProject` is the app's persistence envelope around an OpenChart `VizSpec`.
+
+OpenStudio parses imported datasets locally. The browser can still request external resource URLs in authored specs.
 
 The demo has no accounts, cloud persistence, collaborative editing, hosted share links, publish/revoke service or embed service. Hosting it on GitHub Pages enables the complete browser editor; those server-side workflows are outside its scope. Download artifacts for use in your own publishing workflow.
 
@@ -99,9 +109,27 @@ Controls expose a supported subset of OpenChart. Existing settings can be retain
 | `src/steps` | One folder per step: `data`, `visualize` (a folder per tab) and `publish` |
 | `src/specimen` | The `#/specimen` page |
 | `src/styles` | `tokens.css`, the single source of design values, and `app.css`, which maps them into the Tailwind v4 theme |
-| `src` (root) | Domain modules: `project.ts`, `document.ts`, `composition.ts`, `series-style.ts`, `patterns.ts`, `drafts.ts` and `edit.ts` |
+| `src/core` | Project files, recipes, chart composition, operations and evaluations |
+| `src/library`, `src/charts`, `src/store` | Library screens, chart sessions and browser persistence |
 
 Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, then a rule in `@layer components` in `src/styles/app.css` where a utility cannot express it, and a `style` prop only for a value computed at runtime. `src/__tests__/design-rules.test.ts` fails the unit tests when a file in `src` breaks one of DESIGN.md's checkable rules.
+
+## Add an operation
+
+1. Use `defineOperation` in the matching `src/core/operations/` area module. Give it an `area.verb` name and add it to the area's exported operation list, which feeds the registry. See `layout.setMotion` in `src/core/operations/layout.ts`.
+2. Parse the input, then write a label that names the edit in sentence case with no final period. In `run`, return the updated project without mutating the input. Use the supplied context for IDs and time. Throw `OperationInputError` for invalid input and `OperationRefusedError` for an edit the project cannot accept.
+3. From an editor control, call `apply({ name, input })` from `useEditor()`. Use `applyInDialog` for a dialog that displays its own error.
+4. Use `expectEdit`, `expectBadInput` and `run` from `src/__tests__/fixtures/operation-assertions.ts` in the area's `operations-*.test.ts` file. Assert the project change and the exact undo label with real input. `one-path.test.ts` fails when a registered operation's name appears in no `operations-*.test.ts` file.
+
+## Add an evaluation case
+
+Save a project under `src/core/evaluation/fixtures/`, or use a `v1/` path to an existing render fixture under `src/__tests__/fixtures/`. In `src/core/evaluation/cases/`, add a JSON file with a non-empty `name`, a `project` filename string and an `operations` array of `{ name, input }` calls. Use exactly one `expect` form.
+
+- `{ "pointers": { "/spec/mark": "bar" } }` checks one or more values by JSON pointer. Use `/shippedData/columns` or `/shippedData/rows` to check what Publish exports.
+- `{ "project": "expected.studio.json" }` compares the complete project with a second fixture. Both fixtures are read as version 2 projects, upgrading version 1 on load.
+- `{ "refused": "There is no Acme series in this chart." }` checks the exact refusal and verifies that the starting project stayed unchanged.
+
+The runner checks the case fields before loading any fixtures. It issues IDs starting at `id-1` and uses `0` for the clock. Run `bun run test -- evaluation` to see each case by name and the first differing pointer when values differ. [Example case](../src/core/evaluation/cases/revenue-to-bars.json)
 
 ## Build and verification
 
