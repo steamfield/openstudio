@@ -1,14 +1,12 @@
 /** Editor commands for chart changes, library actions and downloads. */
 
-import type { DataRow, VizSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { Dispatch, RefObject } from 'react';
 import { chartTitle } from '../charts/chart-record';
 import { deleteChart } from '../charts/library-actions';
 import type { OperationCall } from '../core/operations/types';
-import { prepareProject, type StudioProject, serializeProject } from '../core/project';
-import type { RecipeStep } from '../core/recipe/types';
-import { isSupported, type PreviewHandle } from '../Preview';
+import { type StudioProject, serializeProject } from '../core/project';
+import type { PreviewHandle } from '../Preview';
 import type { ChartStore } from '../store/types';
 import { exportAs, saveFile } from './downloads';
 import { messageOf } from './errors';
@@ -59,24 +57,13 @@ export interface EditorCommands {
   applyAll(calls: OperationCall[], label?: string): boolean;
   /**
    * Applies the operation `call` for a dialog.
-   * @throws When the operation is refused, with the message the dialog shows.
+   * @throws {Error} When the operation is refused, with the message the dialog shows.
    */
   applyInDialog(call: OperationCall): void;
-  /** Validates `next` and makes it the present; false, with a notice saying why, when it is refused. */
-  commit(next: StudioProject): boolean;
-  /** Validates `next` and keeps the source and preparation; false, with a notice saying why, when refused. */
-  change(next: VizSpec): boolean;
   /** Steps back one edit. */
   undo(): void;
   /** Steps forward one edit. */
   redo(): void;
-  /**
-   * Replaces the source rows and field metadata, and prepares them again.
-   * @throws When the current preparation no longer fits the edited rows.
-   */
-  editSource(source: DataRow[], sourceFields: StudioProject['sourceFields']): void;
-  /** Applies the recipe to the source rows; a failure shows a notice instead. */
-  prepare(recipe: RecipeStep[]): void;
   /**
    * Starts a new document from the sample `id` and opens Visualize on its last
    * tab. A failed creation shows its notice.
@@ -114,9 +101,6 @@ export interface EditorCommands {
   saveFile(contents: string, name: string, type?: string): void;
 }
 
-const UNSUPPORTED_TYPE_MESSAGE =
-  'Studio supports charts, maps, and tables. Use the library for other visualization types.';
-
 /** Shows `message` in the notice row. */
 function showNotice(deps: CommandDeps, message: string, tone?: 'danger'): void {
   deps.dispatch(tone ? { type: 'noticeShown', message, tone } : { type: 'noticeShown', message });
@@ -127,46 +111,15 @@ function present(deps: CommandDeps): StudioProject {
   return deps.getState().history.present;
 }
 
-/** The validation errors of `spec` as one message, or '' when it is valid. */
-function validationMessage(spec: VizSpec): string {
-  const validation = validateSpec(spec);
-  return validation.valid ? '' : validation.errors.map((error) => error.message).join('\n');
-}
-
-/** Why `next` cannot become the present, or '' when it serializes and validates. */
-function projectRefusal(next: StudioProject): string {
-  try {
-    serializeProject(next);
-  } catch (error) {
-    return messageOf(error);
-  }
-  return validationMessage(next.spec);
-}
-
-/** Makes `next` the present and returns true, or reports why not and returns false. */
-function commitProject(deps: CommandDeps, next: StudioProject): boolean {
-  const refusal = projectRefusal(next);
-  if (refusal) {
-    showNotice(deps, refusal);
-    return false;
-  }
-  deps.dispatch({ type: 'projectCommitted', project: next });
-  return true;
-}
-
-/** Puts `next` in the present project and returns true, or reports why not and returns false. */
-function changeSpec(deps: CommandDeps, next: VizSpec): boolean {
-  if (!isSupported(next)) {
-    showNotice(deps, UNSUPPORTED_TYPE_MESSAGE);
-    return false;
-  }
-  const invalid = validationMessage(next);
-  if (invalid) {
-    showNotice(deps, invalid);
-    return false;
-  }
-  deps.dispatch({ type: 'specChanged', spec: next });
-  return true;
+/** Validates a new project before creating it so the dialog can show a refusal.
+ * @throws {Error} When the project exceeds the size limit or its spec is invalid.
+ * @throws {TypeError} When the project cannot be serialized.
+ */
+function validateNewDocument(project: StudioProject): void {
+  serializeProject(project);
+  const validation = validateSpec(project.spec);
+  if (!validation.valid)
+    throw new Error(validation.errors.map((error) => error.message).join('\n'));
 }
 
 async function deleteOpenChart(deps: CommandDeps): Promise<void> {
@@ -205,48 +158,30 @@ function dialogCommands(deps: CommandDeps) {
       throw new Error(message);
     });
   };
-  const startImport = (project: StudioProject, delimited = false) => {
-    const refusal = projectRefusal(project);
-    if (refusal) throw new Error(refusal);
-    return startEditorChart(deps, project, { name: 'data' }, delimited);
-  };
   const dialogEdits: DocumentEdits = {
-    commit: startImport,
-    change(next) {
-      applyInDialog({ name: 'document.replaceSpec', input: { spec: next } });
+    applyInDialog,
+    startNew(project, delimited = false) {
+      validateNewDocument(project);
+      return startEditorChart(deps, project, { name: 'data' }, delimited);
     },
   };
   return {
     applyInDialog,
     importDocument: (text: string, options: ImportOptions) =>
-      importDocument(deps, text, options, applyInDialog, startImport),
+      importDocument(deps, text, options, dialogEdits),
     applyJson: (text: string) => applyJson(deps, dialogEdits, text),
   };
 }
 
 /** The command set over `deps`. */
 export function createCommands(deps: CommandDeps): EditorCommands {
-  const commit = (next: StudioProject) => commitProject(deps, next);
   return {
     ...dialogCommands(deps),
     apply: (call) => runOperation(deps, call, (message) => showNotice(deps, message)),
     applyAll: (calls, label) =>
       runOperations(deps, calls, (message) => showNotice(deps, message), label),
-    commit,
-    change: (next) => changeSpec(deps, next),
     undo: () => deps.dispatch({ type: 'undone' }),
     redo: () => deps.dispatch({ type: 'redone' }),
-    editSource(source, sourceFields) {
-      const project = present(deps);
-      commit(prepareProject({ ...project, source, sourceFields }, project.recipe));
-    },
-    prepare(recipe) {
-      try {
-        commit(prepareProject(present(deps), recipe));
-      } catch (error) {
-        showNotice(deps, messageOf(error));
-      }
-    },
     chooseSample: (id) => chooseSample(deps, id),
     rename(title) {
       runOperation(deps, { name: 'document.rename', input: { title } }, (message) =>

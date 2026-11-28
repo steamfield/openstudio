@@ -8,8 +8,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../core/history';
-import { newProject, type StudioProject, updateSpec } from '../core/project';
-import type { SupportedSpec } from '../Preview';
+import { newProject, type StudioProject } from '../core/project';
 import { revenueSpec } from '../patterns';
 import type { ChartMeta } from '../store/types';
 import { canvasReducers } from './canvasReducers';
@@ -142,9 +141,7 @@ export type EditorAction =
       revision: number;
       unavailableReason?: string | null;
     }
-  | { type: 'projectCommitted'; project: StudioProject }
   | { type: 'operationApplied'; project: StudioProject; label: string }
-  | { type: 'specChanged'; spec: SupportedSpec }
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported'; kind: ImportKind }
@@ -182,8 +179,6 @@ export type ActionReducers = {
   ) => EditorState;
 };
 
-const LEGACY_EDIT_LABEL = 'Edit the chart';
-
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
   chartOpened: (state, { project, unavailableReason = null }) => ({
@@ -202,25 +197,17 @@ const documentReducers = {
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
       : null,
   }),
-  projectCommitted: (state, { project }) => ({
-    ...state,
-    history: recordOperation(state.history, project, LEGACY_EDIT_LABEL),
-    autosaveArmed: true,
-    selection: EMPTY_SELECTION,
-  }),
   operationApplied: (state, { project, label }) => {
     const history = recordOperation(state.history, project, label);
-    return history === state.history ? state : { ...state, history, autosaveArmed: true };
+    if (history === state.history && state.autosaveArmed) return state;
+    const sourceChanged = history.present.source !== state.history.present.source;
+    return {
+      ...state,
+      history,
+      autosaveArmed: true,
+      selection: sourceChanged ? EMPTY_SELECTION : state.selection,
+    };
   },
-  specChanged: (state, { spec }) => ({
-    ...state,
-    history: recordOperation(
-      state.history,
-      updateSpec(state.history.present, spec),
-      LEGACY_EDIT_LABEL,
-    ),
-    autosaveArmed: true,
-  }),
   undone: (state) => ({ ...state, history: undoHistory(state.history), autosaveArmed: true }),
   redone: (state) => ({ ...state, history: redoHistory(state.history), autosaveArmed: true }),
   imported: (state, { kind }) => ({

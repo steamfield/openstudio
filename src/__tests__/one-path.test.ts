@@ -1,10 +1,10 @@
-// Lane a adds the EditorCommands expectTypeOf case after removing commit, change,
-// editSource and prepare. A failing type assertion would break the scaffold's typecheck.
+/** Guards the editor's operation-only write path and the shipped-data export path. */
 
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, expectTypeOf, it } from 'vitest';
 import { operations } from '../core/operations/registry';
+import type { EditorCommands } from '../editor/commands';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const RUN_OPERATION = 'src/editor/run-operation.ts';
@@ -53,44 +53,62 @@ function editorCommandCalls(source: Source): string[] {
       ([, name]) => name,
     ),
   );
-  const calls = [...source.text.matchAll(/(?<![\w$.])([\w$]+)\s*\(/g)].filter(([, name]) =>
-    bindings.has(name),
-  );
+  const calls = [
+    ...source.text.matchAll(/(?<![\w$.])([\w$]+)\s*\(/g),
+    ...source.text.matchAll(/=\s*\{\s*([\w$]+)\s*\}/g),
+  ].filter(([, name]) => bindings.has(name));
   const members = [
     ...source.text.matchAll(/\b(useEditor\s*\(\s*\)|[\w$]+)\s*(?:\?\.|\.)\s*(commit|change)\s*\(/g),
   ].filter(([, receiver]) => receiver.includes('(') || editorObjects.has(receiver));
   return [...calls, ...members].map((call) =>
-    finding(source, call.index, 'calls a legacy commit or change command from useEditor()'),
+    finding(
+      source,
+      call.index,
+      'calls or forwards a legacy commit or change command from useEditor()',
+    ),
+  );
+}
+
+function projectActionWrites(source: Source): string[] {
+  const action = /\btype\s*:\s*['"](operationApplied|projectCommitted|specChanged)['"](?!\s*;)/g;
+  return Array.from(source.text.matchAll(action), ({ 1: type, index }) =>
+    finding(source, index, `constructs ${type} outside run-operation`),
   );
 }
 
 it('dispatches project changes only in run-operation and uses operations from editor hooks', () => {
-  const action =
-    /\bdispatch\s*\(\s*\{[^{}]*?\btype\s*:\s*['"](operationApplied|projectCommitted|specChanged)['"]/g;
   const offenders = [...sourceFiles('src/steps'), ...sourceFiles('src/editor')]
     .sort()
     .filter((file) => file !== RUN_OPERATION)
     .map(readSource)
-    .flatMap((source) => [
-      ...Array.from(source.text.matchAll(action), ({ 1: type, index }) =>
-        finding(source, index, `dispatches ${type} outside run-operation`),
-      ),
-      ...editorCommandCalls(source),
-    ]);
+    .flatMap((source) => [...projectActionWrites(source), ...editorCommandCalls(source)]);
   expect(offenders).toEqual([]);
 });
 
+function specSpreads(source: Source): string[] {
+  const spread =
+    /(?<=[{,]\s*)\.\.\.\s*(?:(?:spec|chart|table|map|project)|\(\s*(?:spec|chart|table|map|project)\s*\))(?=\s*[,}])/g;
+  return matches(source, spread, 'builds a spec with an object spread');
+}
+
 it('builds specs outside the step components', () => {
-  const spread = /(?<=[{,]\s*)\.\.\.\s*(?:spec|chart|table|map|project)(?=\s*[,}])/g;
   const offenders = sourceFiles('src/steps')
     .filter((file) => file.endsWith('.tsx'))
     .map(readSource)
-    .flatMap((source) => matches(source, spread, 'builds a spec with an object spread'));
+    .flatMap(specSpreads);
   expect(offenders).toEqual([]);
+});
+
+it('exposes no legacy write commands', () => {
+  expectTypeOf<
+    Extract<'commit' | 'change' | 'editSource' | 'prepare', keyof EditorCommands>
+  >().toBeNever();
 });
 
 function publishedRowReads(source: Source): string[] {
   const rawRows = /\b\w+\s*(?:\?\.|\.)\s*data\b|\b(?:project|present)\s*(?:\?\.|\.)\s*source\b/g;
+  const bracketRows =
+    /\b\w+\s*(?:\?\.\s*)?\[\s*['"]data['"]\s*\]|\b(?:project|present)\s*(?:\?\.\s*)?\[\s*['"]source['"]\s*\]/g;
   const destructuredRows =
     /\b(?:const|let)\s*\{[^{}]*\b(?:data|source)\b[^{}]*\}\s*=\s*(?:spec|chart|table|map|project)\b/g;
   const shippedBindings = new Set(
@@ -111,6 +129,7 @@ function publishedRowReads(source: Source): string[] {
   );
   return [
     ...matches(source, rawRows, 'reads rows without shippedData'),
+    ...matches(source, bracketRows, 'reads rows without shippedData'),
     ...matches(source, destructuredRows, 'reads rows without shippedData'),
     ...exports,
   ];
@@ -121,6 +140,32 @@ it('reads published rows through shippedData', () => {
     .map(readSource)
     .flatMap(publishedRowReads);
   expect(offenders).toEqual([]);
+});
+
+it.each([
+  {
+    rule: 'an action assigned before dispatch',
+    scan: projectActionWrites,
+    invalid:
+      "const action = { type: 'operationApplied' as const, project, label }; dispatch(action);",
+    valid: "type Action = { type: 'operationApplied'; project: StudioProject; label: string };",
+  },
+  {
+    rule: 'a parenthesized spec spread',
+    scan: specSpreads,
+    invalid: 'const preview = { ...(spec), animation: false };',
+    valid: 'const preview = { ...spec.chrome, title };',
+  },
+  {
+    rule: 'a bracket access to raw rows',
+    scan: publishedRowReads,
+    invalid: "const rows = spec['data'];",
+    valid: 'const shipped = shippedData(project); exportCSV(shipped.rows);',
+  },
+])('flags $rule and permits the near miss', ({ scan, invalid, valid }) => {
+  const file = 'src/steps/example.tsx';
+  expect(scan({ file, text: invalid })).toEqual([expect.stringContaining(`${file}:1:`)]);
+  expect(scan({ file, text: valid })).toEqual([]);
 });
 
 it('names every registered operation in an operation test', () => {
