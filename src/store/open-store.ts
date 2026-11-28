@@ -1,3 +1,5 @@
+/** Opens the library database or supplies a page-local store with an explanation. */
+
 import { wrap } from 'idb';
 import { createIndexedDbStore } from './indexeddb-store';
 import { createMemoryStore } from './memory-store';
@@ -6,29 +8,57 @@ import type { ChartStore } from './types';
 /** Database shared by the library and browser harness. */
 export const LIBRARY_DB = 'openstudio';
 
+const UNAVAILABLE = 'This browser is not keeping charts. Download projects to save your work.';
+const NEWER_LIBRARY =
+  'This library was upgraded by a newer OpenStudio. Update this install to open it.';
+const OPEN_TIMEOUT_MS = 5_000;
+
+async function openDatabase(factory: IDBFactory) {
+  const request = factory.open(LIBRARY_DB, 1);
+  request.addEventListener('upgradeneeded', () => {
+    const db = request.result;
+    db.createObjectStore('meta', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt');
+    db.createObjectStore('bodies', { keyPath: 'id' });
+  });
+
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const opened = wrap(request).then((db) => {
+    if (timedOut) db?.close();
+    return db;
+  });
+  // A request queued behind a blocked upgrade or deletion gets no blocked event of its own.
+  const deadline = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      resolve(undefined);
+    }, OPEN_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([opened, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Opens the browser's chart store, falling back to memory if it cannot open. */
 export async function openStore(
-  factory: IDBFactory | undefined = globalThis.indexedDB,
+  factory?: IDBFactory,
 ): Promise<{ store: ChartStore; unavailableReason: string | null }> {
+  let unavailableReason = UNAVAILABLE;
   try {
+    factory ??= globalThis.indexedDB;
     if (factory) {
-      const request = factory.open(LIBRARY_DB, 1);
-      request.addEventListener('upgradeneeded', () => {
-        const db = request.result;
-        db.createObjectStore('meta', { keyPath: 'id' }).createIndex('updatedAt', 'updatedAt');
-        db.createObjectStore('bodies', { keyPath: 'id' });
-      });
-      const db = await wrap(request);
+      const db = await openDatabase(factory);
       if (db) {
         db.addEventListener('versionchange', () => db.close());
         return { store: createIndexedDbStore(db), unavailableReason: null };
       }
     }
-  } catch {
-    // The editor can still open charts in memory.
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'VersionError') {
+      unavailableReason = NEWER_LIBRARY;
+    }
   }
-  return {
-    store: createMemoryStore(),
-    unavailableReason: 'This browser is not keeping charts. Download projects to save your work.',
-  };
+  return { store: createMemoryStore(), unavailableReason };
 }
