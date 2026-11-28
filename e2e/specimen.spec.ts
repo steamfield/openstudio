@@ -396,6 +396,29 @@ test('Popover: opens from its trigger, Escape and an outside press close it', as
   await expect(panel).toBeHidden();
 });
 
+test('Popover: a controlled popover closes from inside and reports Escape to its owner', async ({
+  page,
+}) => {
+  desktopOnly();
+  const block = region(page, 'Popover');
+  const trigger = block.getByRole('button', { name: 'Chart actions', exact: true });
+  const panel = page.getByRole('dialog', { name: 'Chart actions', exact: true });
+
+  await trigger.click();
+  await expect(panel).toBeVisible();
+  await expect(echo(block, 'Chart actions')).toHaveText('open');
+  await panel.getByRole('button', { name: 'Download project', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(echo(block, 'Chart actions')).toHaveText('closed');
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await expect(echo(block, 'Chart actions')).toHaveText('open');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(echo(block, 'Chart actions')).toHaveText('closed');
+});
+
 test('Dialog: opens with focus inside, traps Tab, Escape closes and returns focus, the title names it', async ({
   page,
 }) => {

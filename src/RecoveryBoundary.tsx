@@ -32,24 +32,26 @@ export class RecoveryBoundary extends Component<
   render() {
     if (!this.state.failed) return this.props.children(this.state.restoreDraft);
     return (
-      <main className="studio-recovery">
-        <h1>The editor could not display this document</h1>
-        <p>
-          Download the saved draft for recovery, or restart with an example. Restarting preserves a
-          recovery copy before automatic saving resumes. If the browser cannot preserve it,
-          automatic saving stays disabled and you can download your new project.
-        </p>
-        <button type="button" onClick={this.downloadDraft}>
-          Download saved draft
-        </button>
-        <button
-          type="button"
-          onClick={() => this.setState({ failed: false, restoreDraft: false, message: '' })}
-        >
-          Restart with an example
-        </button>
-        <output>{this.state.message}</output>
-      </main>
+      <div data-legacy>
+        <main className="studio-recovery">
+          <h1>The editor could not display this document</h1>
+          <p>
+            Download the saved draft for recovery, or restart with an example. Restarting preserves
+            a recovery copy before automatic saving resumes. If the browser cannot preserve it,
+            automatic saving stays disabled and you can download your new project.
+          </p>
+          <button type="button" onClick={this.downloadDraft}>
+            Download saved draft
+          </button>
+          <button
+            type="button"
+            onClick={() => this.setState({ failed: false, restoreDraft: false, message: '' })}
+          >
+            Restart with an example
+          </button>
+          <output>{this.state.message}</output>
+        </main>
+      </div>
     );
   }
 }

@@ -52,3 +52,32 @@ export function parseRoute(hash: string): Route {
 export function formatRoute(route: Route): string {
   return route.name === 'visualize' ? `#/visualize/${route.tab}` : `#/${route.name}`;
 }
+
+/** A route the editor shows: every route except the specimen page. */
+export type EditorRoute = Exclude<Route, { name: 'specimen' }>;
+
+/** A step of the editor, named as its route is. */
+export type Step = EditorRoute['name'];
+
+/** The editor's steps, in the order the top bar shows them. */
+export const STEPS = ['data', 'visualize', 'publish'] as const satisfies readonly Step[];
+
+/** The name each step's link shows in the top bar. */
+export const STEP_LABELS = {
+  data: 'Data',
+  visualize: 'Visualize',
+  publish: 'Publish',
+} as const satisfies Record<Step, string>;
+
+/** The name each Visualize tab shows in the inspector. */
+export const TAB_LABELS = {
+  'chart-type': 'Chart type',
+  refine: 'Refine',
+  annotate: 'Annotate',
+  layout: 'Layout',
+} as const satisfies Record<VisualizeTab, string>;
+
+/** The route a step's link opens: Visualize reopens on `lastTab`, the other steps have no tab. */
+export function stepRoute(step: Step, lastTab: VisualizeTab): EditorRoute {
+  return step === 'visualize' ? { name: 'visualize', tab: lastTab } : { name: step };
+}

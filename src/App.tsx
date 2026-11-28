@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { EditorProvider } from './editor/EditorProvider';
 import { parseRoute, type Route } from './editor/routes';
-import LegacyEditor from './LegacyEditor';
+import { Shell } from './editor/Shell';
+import { RecoveryBoundary } from './RecoveryBoundary';
 import { Specimen } from './specimen/Specimen';
 
 function useRoute(): Route {
@@ -17,5 +19,13 @@ function useRoute(): Route {
 export function App() {
   const route = useRoute();
   if (route.name === 'specimen') return <Specimen />;
-  return <LegacyEditor />;
+  return (
+    <RecoveryBoundary>
+      {(restoreDraft) => (
+        <EditorProvider restoreDraft={restoreDraft} route={route}>
+          <Shell />
+        </EditorProvider>
+      )}
+    </RecoveryBoundary>
+  );
 }

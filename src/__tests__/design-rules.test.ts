@@ -58,8 +58,8 @@ const rules: Rule[] = [
   {
     name: 'a style prop',
     pattern: /\bstyle=/,
-    // Runtime values only: the swatch's color and the slider's filled length.
-    allow: ['src/ui/ColorField.tsx', 'src/ui/Slider.tsx'],
+    // Runtime values only: the swatch's color, the slider's filled length and the paper's width.
+    allow: ['src/ui/ColorField.tsx', 'src/ui/Slider.tsx', 'src/editor/Canvas.tsx'],
   },
 ];
 

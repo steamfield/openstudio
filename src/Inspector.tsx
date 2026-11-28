@@ -1,4 +1,5 @@
 import type {
+  ChartSpec,
   DesignDiagnostic,
   DesignQuestion,
   SpecPatch,
@@ -127,6 +128,39 @@ export function DesignInspector({
     <div className="studio-inspector-content">
       <h2>Make the message clear</h2>
       <p className="studio-muted">Start with what readers should understand.</p>
+      <ChromeFields spec={spec} onChange={onChange} />
+      {chart && (
+        <>
+          <div className="studio-divider" />
+          <ChartControls chart={chart} onChange={onChange} />
+          <MotionField chart={chart} onChange={onChange} />
+        </>
+      )}
+      <CompositionControl
+        key={JSON.stringify([
+          spec.data[0] && Object.keys(spec.data[0]),
+          'type' in spec ? spec.type : spec.mark,
+        ])}
+        spec={spec}
+        onChange={onChange}
+      />
+      {'type' in spec && spec.type === 'table' && <TableControls spec={spec} onChange={onChange} />}
+      {'type' in spec && spec.type === 'map' && <MapControls spec={spec} onChange={onChange} />}
+      <AttributionField spec={spec} onChange={onChange} />
+    </div>
+  );
+}
+
+/** The headline, context, source and methodology textareas, each committing on blur. */
+export function ChromeFields({
+  spec,
+  onChange,
+}: {
+  spec: SupportedSpec;
+  onChange: (next: VizSpec) => void;
+}) {
+  return (
+    <>
       {(['title', 'subtitle', 'source', 'footer'] as const).map((key) => (
         <label key={key} className="studio-field">
           {
@@ -157,61 +191,69 @@ export function DesignInspector({
           />
         </label>
       ))}
-      {chart && (
-        <>
-          <div className="studio-divider" />
-          <ChartControls chart={chart} onChange={onChange} />
-          <label className="studio-field">
-            Motion
-            <select
-              value={
-                typeof chart.animation === 'string'
-                  ? chart.animation
-                  : typeof chart.animation === 'object' && chart.animation.preset
-                    ? chart.animation.preset
-                    : chart.animation
-                      ? 'default'
-                      : 'off'
-              }
-              onChange={(event) =>
-                onChange({
-                  ...chart,
-                  animation:
-                    event.target.value === 'off'
-                      ? false
-                      : event.target.value === 'default'
-                        ? true
-                        : (event.target.value as 'fluid' | 'subtle'),
-                })
-              }
-            >
-              <option value="fluid">Fluid · continuous, bounded</option>
-              <option value="subtle">Subtle · quick and quiet</option>
-              <option value="default">Standard · classic timing</option>
-              <option value="off">Off</option>
-            </select>
-          </label>
-        </>
-      )}
-      <CompositionControl
-        key={JSON.stringify([
-          spec.data[0] && Object.keys(spec.data[0]),
-          'type' in spec ? spec.type : spec.mark,
-        ])}
-        spec={spec}
-        onChange={onChange}
-      />
-      {'type' in spec && spec.type === 'table' && <TableControls spec={spec} onChange={onChange} />}
-      {'type' in spec && spec.type === 'map' && <MapControls spec={spec} onChange={onChange} />}
-      <label className="studio-check">
-        <input
-          type="checkbox"
-          checked={spec.watermark === true}
-          onChange={(event) => onChange({ ...spec, watermark: event.target.checked })}
-        />{' '}
-        Include OpenChart attribution
-      </label>
-    </div>
+    </>
+  );
+}
+
+/** The chart's animation preset, or off. */
+export function MotionField({
+  chart,
+  onChange,
+}: {
+  chart: ChartSpec;
+  onChange: (next: VizSpec) => void;
+}) {
+  return (
+    <label className="studio-field">
+      Motion
+      <select
+        value={
+          typeof chart.animation === 'string'
+            ? chart.animation
+            : typeof chart.animation === 'object' && chart.animation.preset
+              ? chart.animation.preset
+              : chart.animation
+                ? 'default'
+                : 'off'
+        }
+        onChange={(event) =>
+          onChange({
+            ...chart,
+            animation:
+              event.target.value === 'off'
+                ? false
+                : event.target.value === 'default'
+                  ? true
+                  : (event.target.value as 'fluid' | 'subtle'),
+          })
+        }
+      >
+        <option value="fluid">Fluid · continuous, bounded</option>
+        <option value="subtle">Subtle · quick and quiet</option>
+        <option value="default">Standard · classic timing</option>
+        <option value="off">Off</option>
+      </select>
+    </label>
+  );
+}
+
+/** Whether the published visualization shows the OpenChart attribution. */
+export function AttributionField({
+  spec,
+  onChange,
+}: {
+  spec: SupportedSpec;
+  onChange: (next: VizSpec) => void;
+}) {
+  return (
+    <label className="studio-check">
+      <input
+        type="checkbox"
+        checked={spec.watermark === true}
+        onChange={(event) => onChange({ ...spec, watermark: event.target.checked })}
+      />{' '}
+      Include OpenChart attribution
+    </label>
   );
 }
 

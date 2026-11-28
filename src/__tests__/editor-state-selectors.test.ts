@@ -1,0 +1,133 @@
+import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import {
+  selectExportFormat,
+  selectFailedChecks,
+  selectIsTable,
+  selectPreviewSpec,
+  selectPublishLabel,
+  selectSaveBadge,
+  selectSelectedYear,
+  selectTitle,
+  selectYears,
+} from '../editor/selectors';
+import { type EditorState, initialEditorState, type SaveStatus } from '../editor/state';
+import type { SupportedSpec } from '../Preview';
+import { referencePatterns, revenueSpec } from '../patterns';
+import { newProject } from '../project';
+
+function pattern(id: string): SupportedSpec {
+  const found = referencePatterns.find((item) => item.id === id);
+  if (!found) throw new Error(`No sample ${id}`);
+  return newProject(found.spec).spec;
+}
+
+function stateOf(spec: SupportedSpec, overrides: Partial<EditorState> = {}): EditorState {
+  return {
+    ...initialEditorState(),
+    history: { past: [], present: newProject(spec), future: [] },
+    ...overrides,
+  };
+}
+
+function check(status: DesignDiagnostic['status']): DesignDiagnostic {
+  return {
+    code: 'contrast',
+    severity: 'warning',
+    status,
+    path: '/encoding/color',
+    viewport: { width: 768, height: 480 },
+    message: 'Two series are hard to tell apart.',
+    origin: 'author',
+  };
+}
+
+const years = ['2019', '2020', '2021', '2022', '2023', '2024'];
+
+describe('editor selectors', () => {
+  it('reads a string title, an object title, or names an untitled visualization', () => {
+    expect(selectTitle(revenueSpec)).toBe('Amazon pulls away from its peers');
+    expect(selectTitle({ ...revenueSpec, chrome: { title: { text: 'An object title' } } })).toBe(
+      'An object title',
+    );
+    expect(selectTitle({ ...revenueSpec, chrome: {} })).toBe('Untitled visualization');
+  });
+
+  it('tells a table from a chart', () => {
+    expect(selectIsTable(pattern('table'))).toBe(true);
+    expect(selectIsTable(revenueSpec)).toBe(false);
+  });
+
+  it('lists the sorted unique years of a temporal x field and none otherwise', () => {
+    expect(selectYears({ ...revenueSpec, data: [...revenueSpec.data].reverse() })).toEqual(years);
+    const ordinal = {
+      ...revenueSpec,
+      encoding: { ...revenueSpec.encoding, x: { field: 'year', type: 'ordinal' } },
+    } as ChartSpec;
+    expect(selectYears(ordinal)).toEqual([]);
+    expect(selectYears(pattern('table'))).toEqual([]);
+    expect(selectYears(pattern('map'))).toEqual([]);
+  });
+
+  it('falls back to the last year when the preview year is not one of the years', () => {
+    expect(selectSelectedYear(years, '1999')).toBe('2024');
+    expect(selectSelectedYear(years, null)).toBe('2024');
+    expect(selectSelectedYear(years, '2021')).toBe('2021');
+    expect(selectSelectedYear([], null)).toBeUndefined();
+  });
+
+  it('returns the same spec when nothing is filtered', () => {
+    expect(selectPreviewSpec(revenueSpec, null)).toBe(revenueSpec);
+    expect(selectPreviewSpec(revenueSpec, '2024')).toBe(revenueSpec);
+  });
+
+  it('filters rows through the preview year and notes it in the subtitle', () => {
+    const filtered = selectPreviewSpec(revenueSpec, '2021');
+    const kept = revenueSpec.data.filter((row) => String(row.year).slice(0, 4) <= '2021');
+    expect(filtered.data).toEqual(kept);
+    expect(filtered.chrome?.subtitle).toBe(
+      `${revenueSpec.chrome?.subtitle} · Preview through 2021`,
+    );
+    const styled = {
+      ...revenueSpec,
+      chrome: { ...revenueSpec.chrome, subtitle: { text: 'Annual revenue', offset: { dx: 4 } } },
+    };
+    expect(selectPreviewSpec(styled, '2021').chrome?.subtitle).toEqual({
+      text: 'Annual revenue · Preview through 2021',
+      offset: { dx: 4 },
+    });
+  });
+
+  it('counts failed checks but not uncheckable ones', () => {
+    expect(selectFailedChecks([check('failed'), check('uncheckable'), check('failed')])).toBe(2);
+    expect(selectFailedChecks([])).toBe(0);
+  });
+
+  it.each<[SaveStatus, string, string]>([
+    ['idle', 'Draft', 'neutral'],
+    ['pending', 'Saving', 'neutral'],
+    ['saved', 'Saved', 'done'],
+    ['failed', 'Not saved', 'danger'],
+  ])('shows a %s save as %s', (saveStatus, label, tone) => {
+    expect(selectSaveBadge(stateOf(revenueSpec, { saveStatus }))).toEqual({ label, tone });
+  });
+
+  it('shows Not saved whenever autosave is blocked', () => {
+    for (const saveStatus of ['idle', 'pending', 'saved', 'failed'] as const)
+      expect(selectSaveBadge(stateOf(revenueSpec, { saveStatus, autosaveBlocked: true }))).toEqual({
+        label: 'Not saved',
+        tone: 'danger',
+      });
+  });
+
+  it('exports a table as CSV whatever format is chosen', () => {
+    expect(selectExportFormat(stateOf(pattern('table'), { exportFormat: 'svg' }))).toBe('csv');
+    expect(selectExportFormat(stateOf(revenueSpec, { exportFormat: 'png' }))).toBe('png');
+  });
+
+  it('names the Publish link with its failed-check count', () => {
+    expect(selectPublishLabel(0)).toBe('Publish');
+    expect(selectPublishLabel(1)).toBe('Publish, 1 check');
+    expect(selectPublishLabel(2)).toBe('Publish, 2 checks');
+  });
+});

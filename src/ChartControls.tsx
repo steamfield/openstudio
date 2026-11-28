@@ -143,9 +143,12 @@ export function NumberFormat({
 export function ChartControls({
   chart,
   onChange,
+  annotations = true,
 }: {
   chart: ChartSpec;
   onChange: (spec: ChartSpec) => void;
+  /** Whether to include {@link AnnotationControls}; the Annotate tab hosts them on their own. */
+  annotations?: boolean;
 }) {
   const fields = encodingFields(chart);
   const mark = typeof chart.mark === 'string' ? chart.mark : chart.mark.type;
@@ -470,11 +473,12 @@ export function ChartControls({
           </label>
         )}
       </details>
-      <AnnotationControls chart={chart} onChange={onChange} />
+      {annotations && <AnnotationControls chart={chart} onChange={onChange} />}
     </>
   );
 }
-function AnnotationControls({
+/** Lists a chart's annotations and adds a reference line or text callout. */
+export function AnnotationControls({
   chart,
   onChange,
 }: {

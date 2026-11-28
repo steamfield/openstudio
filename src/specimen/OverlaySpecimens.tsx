@@ -18,6 +18,7 @@ export function OverlaySpecimens() {
   const [found, setFound] = useState<Column | null>(null);
   const [action, setAction] = useState('none');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const act = (name: string) => () => setAction(name);
 
   return (
@@ -88,6 +89,17 @@ export function OverlaySpecimens() {
         <Popover label="About this chart" trigger={<Button>About this chart</Button>}>
           <p className="text-ink-2">Data from the Bureau of Labor Statistics, monthly.</p>
         </Popover>
+        <Popover
+          label="Chart actions"
+          trigger={<Button>Chart actions</Button>}
+          isOpen={popoverOpen}
+          onOpenChange={setPopoverOpen}
+        >
+          <Button variant="ghost" onPress={() => setPopoverOpen(false)}>
+            Download project
+          </Button>
+        </Popover>
+        <Echo name="Chart actions" value={popoverOpen ? 'open' : 'closed'} />
       </SpecimenSection>
 
       <SpecimenSection title="Dialog">

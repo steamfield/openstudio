@@ -16,15 +16,19 @@ export interface PopoverProps {
   trigger: ReactElement;
   /** The panel's content. */
   children: ReactNode;
+  /** Whether the panel is open, for a caller that closes it itself; omit to let the trigger manage it. */
+  isOpen?: boolean;
+  /** Called when the trigger, Escape or a press outside opens or closes the panel. */
+  onOpenChange?: (isOpen: boolean) => void;
 }
 
 const PANEL_CLASSES = 'max-w-80 rounded-xs border border-line-strong bg-canvas shadow-overlay';
 const CONTENT_CLASSES = 'type-body p-3 text-ink outline-none';
 
 /** A panel that opens from a trigger. */
-export function Popover({ label, trigger, children }: PopoverProps) {
+export function Popover({ label, trigger, children, isOpen, onOpenChange }: PopoverProps) {
   return (
-    <DialogTrigger>
+    <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
       {trigger}
       <AriaPopover placement="bottom start" className={PANEL_CLASSES}>
         <Dialog aria-label={label} className={CONTENT_CLASSES}>
