@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
+import { newChartFromText } from '../core/new-chart';
 import { newProject, type StudioProject } from '../core/project';
 import { chartHash, STEP_LABELS } from '../editor/routes';
 import { referencePatterns } from '../patterns';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
-import { CHART_IMPORT_TYPES, parseNewChartImport, readChartImportFile } from './new-chart-import';
+import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';
 
 const INTAKE_TITLE = 'Paste a table or drop a file';
 
@@ -139,7 +140,7 @@ export function NewChartScreen() {
           <Button
             variant="primary"
             isDisabled={pending || !text.trim()}
-            onPress={() => void start(() => parseNewChartImport(text))}
+            onPress={() => void start(() => newChartFromText(text))}
           >
             {pending ? 'Creating chart' : 'Create chart'}
           </Button>

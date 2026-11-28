@@ -8,6 +8,7 @@
 
 import { type JSX, useEffect, useMemo, useState } from 'react';
 import { type ImportedData, importDelimited } from '../../core/document';
+import { isJsonDocument } from '../../core/new-chart';
 import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
 import type { ImportOptions } from '../../editor/commands';
 import { useEditor } from '../../editor/EditorProvider';
@@ -36,7 +37,7 @@ const MODE_OPTIONS: readonly SelectOption<ImportMode>[] = [
 
 /** Parses delimited text for the replacement preview; JSON and unparseable text have none. */
 function previewDelimited(text: string): ImportedData | null {
-  if (text.trimStart().startsWith('{')) return null;
+  if (isJsonDocument(text)) return null;
   try {
     return importDelimited(text);
   } catch {

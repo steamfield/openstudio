@@ -1,15 +1,10 @@
 /** Parses import and JSON dialog inputs and applies their edits. */
 
-import { clarity, type VizSpec } from '@opendata-ai/openchart-core';
-import {
-  checkImportSize,
-  type ImportedData,
-  importDelimited,
-  MAX_IMPORT_ROWS,
-  sameRows,
-} from '../core/document';
+import type { VizSpec } from '@opendata-ai/openchart-core';
+import { checkImportSize, importDelimited, MAX_IMPORT_ROWS, sameRows } from '../core/document';
+import { isJsonDocument, newChartFromText } from '../core/new-chart';
 import type { OperationCall } from '../core/operations/types';
-import { newProject, parseProject, type StudioProject, validateProjectSpec } from '../core/project';
+import { newProject, type StudioProject, validateProjectSpec } from '../core/project';
 import { isSupported, type SupportedSpec } from '../core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
 
@@ -25,34 +20,6 @@ export interface DocumentEdits {
    * @throws {Error} When `next` changes prepared rows, cannot serialize, or is invalid.
    */
   change(next: VizSpec): void;
-}
-
-/** Whether `text` is a JSON document rather than delimited rows. */
-function isJsonText(text: string): boolean {
-  return text.trimStart().startsWith('{');
-}
-
-/** A new table document that shows every imported column. */
-function tableProject(imported: ImportedData): StudioProject {
-  const fieldTypes = Object.entries(imported.fields).map(([key, type]) => [key, { type }]);
-  return newProject({
-    type: 'table',
-    theme: clarity,
-    watermark: false,
-    mobileLayout: 'priority',
-    rowKey: imported.key,
-    fields: {
-      ...Object.fromEntries(fieldTypes),
-      [imported.key]: { type: 'text', role: 'identity' },
-    },
-    data: imported.rows,
-    columns: Object.keys(imported.fields).map((key) => ({ key, label: key, sortable: true })),
-    pagination: { pageSize: 10 },
-    chrome: {
-      title: 'What does your data show?',
-      subtitle: 'Choose a question to explore a composition.',
-    },
-  });
 }
 
 /**
@@ -83,9 +50,9 @@ export function importDocument(
   applyInDialog: (call: OperationCall) => void,
   startNew: (project: StudioProject, delimited?: boolean) => Promise<boolean>,
 ): boolean | Promise<boolean> {
-  if (isJsonText(text)) return startNew(parseProject(text));
+  if (isJsonDocument(text)) return startNew(newChartFromText(text));
+  if (options.mode === 'new') return startNew(newChartFromText(text), true);
   const imported = importDelimited(text);
-  if (options.mode === 'new') return startNew(tableProject(imported), true);
   applyInDialog({ name: 'data.replaceData', input: { imported, mapping: options.mapping } });
   deps.dispatch({ type: 'imported', kind: 'replace' });
   deps.navigate({ name: 'data' });

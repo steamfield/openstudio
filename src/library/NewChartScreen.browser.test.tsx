@@ -76,9 +76,9 @@ test('a held file read cannot take over a new form after leaving and returning',
     .toHaveValue('Japan');
   location.hash = '#/';
   await expect.element(studio.getByText('2 charts', { exact: true })).toBeVisible();
-  expect(studio.getByRole('link', { name: 'Untitled chart', exact: true }).elements()).toHaveLength(
-    1,
-  );
+  expect(
+    studio.getByRole('link', { name: 'What does your data show?', exact: true }).elements(),
+  ).toHaveLength(1);
 });
 
 test('the file chooser is disabled while a file import is pending', async () => {
@@ -94,4 +94,35 @@ test('the file chooser is disabled while a file import is pending', async () => 
   await expect
     .element(studio.getByRole('button', { name: 'Choose a file', exact: true }))
     .toBeDisabled();
+});
+
+test('pasted CSV with a brace in its first heading opens as a table', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await studio
+    .getByRole('textbox', { name: 'Or paste data', exact: true })
+    .fill('{group},value\nJapan,84.7');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: '{group}, row 1', exact: true }))
+    .toHaveValue('Japan');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'value, row 1', exact: true }))
+    .toHaveValue('84.7');
+  await expect
+    .element(
+      studio.getByRole('button', { name: 'What does your data show?, document menu', exact: true }),
+    )
+    .toBeVisible();
+});
+
+test('pasted JSON with a syntax error is refused, not read as a table', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const paste = studio.getByRole('textbox', { name: 'Or paste data', exact: true });
+  await paste.fill('{\n  "mark": "bar",\n}');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('Could not create the chartThis is not valid JSON. Check it and try again.');
+  expect(location.hash).toBe('#/new');
+  await expect.element(paste).toHaveValue('{\n  "mark": "bar",\n}');
 });

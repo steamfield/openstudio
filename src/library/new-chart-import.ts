@@ -1,8 +1,8 @@
-/** Builds a new chart project from supported library import text. */
+/** Reads a file dropped or chosen on the new-chart screen into a chart project. */
 
-import { clarity } from '@opendata-ai/openchart-core';
-import { type ImportedData, importDelimited } from '../core/document';
-import { MAX_PROJECT_BYTES, newProject, parseProject, type StudioProject } from '../core/project';
+import { importDelimited } from '../core/document';
+import { tableProject } from '../core/new-chart';
+import { MAX_PROJECT_BYTES, parseProject, type StudioProject } from '../core/project';
 
 const JSON_MEDIA_TYPE = 'application/json';
 const DELIMITED_MEDIA_TYPES = ['text/csv', 'text/tab-separated-values'];
@@ -23,35 +23,6 @@ function importFormat(file: File): 'json' | 'delimited' {
   if (file.type === JSON_MEDIA_TYPE) return 'json';
   if (DELIMITED_MEDIA_TYPES.includes(file.type)) return 'delimited';
   throw new Error('Choose a CSV, TSV or JSON file.');
-}
-
-function asTable({ fields, key, rows }: ImportedData): StudioProject {
-  return newProject({
-    type: 'table',
-    theme: clarity,
-    watermark: false,
-    mobileLayout: 'priority',
-    rowKey: key,
-    fields: {
-      ...Object.fromEntries(Object.entries(fields).map(([field, type]) => [field, { type }])),
-      [key]: { type: 'text', role: 'identity' },
-    },
-    data: rows,
-    columns: Object.keys(fields).map((field) => ({ key: field, label: field, sortable: true })),
-    pagination: { pageSize: 10 },
-    chrome: { title: 'Untitled chart' },
-  });
-}
-
-/**
- * Starts a table from CSV or TSV, or opens a JSON spec or Studio project.
- * @throws Error, SyntaxError, NewerProjectError or ProjectUpgradeError when the import exceeds
- * its limits or cannot be read, validated or upgraded.
- */
-export function parseNewChartImport(text: string): StudioProject {
-  return text.trimStart().startsWith('{')
-    ? parseProject(text.replace(/^\uFEFF/, ''))
-    : asTable(importDelimited(text));
 }
 
 function parseJson(text: string): StudioProject {
@@ -83,5 +54,5 @@ export async function readChartImportFile(file: File): Promise<StudioProject> {
   } catch (cause) {
     throw new Error('The file could not be read. Try choosing it again.', { cause });
   }
-  return format === 'json' ? parseJson(text) : asTable(importDelimited(text));
+  return format === 'json' ? parseJson(text) : tableProject(importDelimited(text));
 }

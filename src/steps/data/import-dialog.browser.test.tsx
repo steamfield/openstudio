@@ -39,6 +39,23 @@ test('Start a new chart imports both rows into a new chart and keeps the origina
     .toHaveValue('280');
 });
 
+test('Start a new chart reads a pasted CSV whose first heading has a brace as a table', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const dialog = await openImport(studio);
+  await dialog
+    .getByRole('textbox', { name: 'Or paste data', exact: true })
+    .fill('{group},value\nJapan,84.7');
+  await choose(studio, 'Import action', 'Start a new chart', dialog);
+  await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('textbox', { name: '{group}, row 1', exact: true }))
+    .toHaveValue('Japan');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'value, row 1', exact: true }))
+    .toHaveValue('84.7');
+});
+
 test('an import keeps its dialog open and input locked until the write completes', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const dialog = await openImport(studio);
