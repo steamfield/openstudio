@@ -470,6 +470,7 @@ Tag: ops-phase-2
 Demo: `bun run test` runs the node core suite and a browser integration suite that renders the real app in Chromium; `bun run test:e2e` runs a short list of cross-app journeys and browser-only checks instead of 118 cases on four profiles, and the gate is faster. Every UI behavior that the removed e2e cases covered is still asserted, now through the rendered app.
 Depends on: phase 2
 Scaffold: 5d2c85a
+Tag: ops-phase-7
 
 Why: on 2026-11-28 the user asked for the suite to follow ce:writing-tests: integration tests by default, e2e only for journeys and boundaries only the full stack shows. Today there are no UI integration tests at all: every UI behavior is a Playwright case run on four browser profiles (about 470 runs, 7 minutes), and phases 3 to 6 would add five more e2e specs.
 
