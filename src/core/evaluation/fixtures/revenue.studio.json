@@ -1,0 +1,132 @@
+{
+  "format": "openchart-studio",
+  "version": 2,
+  "writtenBy": "0.1.0",
+  "chartType": "line",
+  "spec": {
+    "theme": {
+      "colors": {
+        "background": { "light": "#ffffff", "dark": "#09090b" },
+        "axis": { "light": "#52525b", "dark": "#a1a1aa" }
+      },
+      "chrome": { "eyebrow": { "color": { "light": "#0f766e", "dark": "#5eead4" } } }
+    },
+    "watermark": false,
+    "animation": "fluid",
+    "chromeLayout": "grow",
+    "responsive": { "preserveEnd": true, "labelSummary": true },
+    "mark": "line",
+    "data": [
+      { "year": "2019-01-01", "revenue": 280, "company": "Amazon", "id": "amazon_20190101" },
+      { "year": "2020-01-01", "revenue": 386, "company": "Amazon", "id": "amazon_20200101" },
+      { "year": "2021-01-01", "revenue": 470, "company": "Amazon", "id": "amazon_20210101" },
+      { "year": "2022-01-01", "revenue": 514, "company": "Amazon", "id": "amazon_20220101" },
+      { "year": "2023-01-01", "revenue": 574, "company": "Amazon", "id": "amazon_20230101" },
+      { "year": "2024-01-01", "revenue": 638, "company": "Amazon", "id": "amazon_20240101" },
+      { "year": "2019-01-01", "revenue": 268, "company": "Apple", "id": "apple_20190101" },
+      { "year": "2020-01-01", "revenue": 296, "company": "Apple", "id": "apple_20200101" },
+      { "year": "2021-01-01", "revenue": 378, "company": "Apple", "id": "apple_20210101" },
+      { "year": "2022-01-01", "revenue": 387, "company": "Apple", "id": "apple_20220101" },
+      { "year": "2023-01-01", "revenue": 387, "company": "Apple", "id": "apple_20230101" },
+      { "year": "2024-01-01", "revenue": 396, "company": "Apple", "id": "apple_20240101" },
+      { "year": "2019-01-01", "revenue": 161, "company": "Alphabet", "id": "alphabet_20190101" },
+      { "year": "2020-01-01", "revenue": 182, "company": "Alphabet", "id": "alphabet_20200101" },
+      { "year": "2021-01-01", "revenue": 257, "company": "Alphabet", "id": "alphabet_20210101" },
+      { "year": "2022-01-01", "revenue": 283, "company": "Alphabet", "id": "alphabet_20220101" },
+      { "year": "2023-01-01", "revenue": 307, "company": "Alphabet", "id": "alphabet_20230101" },
+      { "year": "2024-01-01", "revenue": 350, "company": "Alphabet", "id": "alphabet_20240101" },
+      { "year": "2019-01-01", "revenue": 135, "company": "Microsoft", "id": "microsoft_20190101" },
+      { "year": "2020-01-01", "revenue": 153, "company": "Microsoft", "id": "microsoft_20200101" },
+      { "year": "2021-01-01", "revenue": 185, "company": "Microsoft", "id": "microsoft_20210101" },
+      { "year": "2022-01-01", "revenue": 204, "company": "Microsoft", "id": "microsoft_20220101" },
+      { "year": "2023-01-01", "revenue": 228, "company": "Microsoft", "id": "microsoft_20230101" },
+      { "year": "2024-01-01", "revenue": 262, "company": "Microsoft", "id": "microsoft_20240101" },
+      { "year": "2019-01-01", "revenue": 71, "company": "Meta", "id": "meta_20190101" },
+      { "year": "2020-01-01", "revenue": 86, "company": "Meta", "id": "meta_20200101" },
+      { "year": "2021-01-01", "revenue": 118, "company": "Meta", "id": "meta_20210101" },
+      { "year": "2022-01-01", "revenue": 117, "company": "Meta", "id": "meta_20220101" },
+      { "year": "2023-01-01", "revenue": 135, "company": "Meta", "id": "meta_20230101" },
+      { "year": "2024-01-01", "revenue": 164, "company": "Meta", "id": "meta_20240101" }
+    ],
+    "encoding": {
+      "key": { "field": "id", "type": "nominal" },
+      "x": { "field": "year", "type": "temporal", "axis": { "format": "%Y" } },
+      "y": {
+        "field": "revenue",
+        "type": "quantitative",
+        "format": "$,.0f",
+        "axis": { "title": "Revenue · $ billions", "format": ",.0f" }
+      },
+      "color": {
+        "field": "company",
+        "type": "nominal",
+        "scale": {
+          "domain": ["Amazon", "Apple", "Alphabet", "Microsoft", "Meta"],
+          "range": ["#0f766e", "#52525b", "#78716c", "#64748b", "#71717a"]
+        }
+      }
+    },
+    "seriesStyles": {
+      "Amazon": { "strokeWidth": 3 },
+      "Apple": { "lineStyle": "dashed" },
+      "Alphabet": { "lineStyle": "dotted" }
+    },
+    "endpointLabels": { "format": "$,.0f" },
+    "fields": {
+      "id": { "type": "text", "role": "identity" },
+      "revenue": {
+        "measure": "annual-revenue",
+        "unit": "USD billions",
+        "provenance": "Rounded historical example; not a financial data feed."
+      }
+    },
+    "chrome": {
+      "title": "Amazon pulls away from its peers",
+      "subtitle": "Annual revenue, 2019–2024 · $ billions",
+      "source": "Source: Company annual reports (SEC 10-K filings)",
+      "footer": "Rounded example data; fiscal-year reporting periods differ."
+    }
+  },
+  "source": [
+    { "year": "2019-01-01", "revenue": 280, "company": "Amazon", "id": "amazon_20190101" },
+    { "year": "2020-01-01", "revenue": 386, "company": "Amazon", "id": "amazon_20200101" },
+    { "year": "2021-01-01", "revenue": 470, "company": "Amazon", "id": "amazon_20210101" },
+    { "year": "2022-01-01", "revenue": 514, "company": "Amazon", "id": "amazon_20220101" },
+    { "year": "2023-01-01", "revenue": 574, "company": "Amazon", "id": "amazon_20230101" },
+    { "year": "2024-01-01", "revenue": 638, "company": "Amazon", "id": "amazon_20240101" },
+    { "year": "2019-01-01", "revenue": 268, "company": "Apple", "id": "apple_20190101" },
+    { "year": "2020-01-01", "revenue": 296, "company": "Apple", "id": "apple_20200101" },
+    { "year": "2021-01-01", "revenue": 378, "company": "Apple", "id": "apple_20210101" },
+    { "year": "2022-01-01", "revenue": 387, "company": "Apple", "id": "apple_20220101" },
+    { "year": "2023-01-01", "revenue": 387, "company": "Apple", "id": "apple_20230101" },
+    { "year": "2024-01-01", "revenue": 396, "company": "Apple", "id": "apple_20240101" },
+    { "year": "2019-01-01", "revenue": 161, "company": "Alphabet", "id": "alphabet_20190101" },
+    { "year": "2020-01-01", "revenue": 182, "company": "Alphabet", "id": "alphabet_20200101" },
+    { "year": "2021-01-01", "revenue": 257, "company": "Alphabet", "id": "alphabet_20210101" },
+    { "year": "2022-01-01", "revenue": 283, "company": "Alphabet", "id": "alphabet_20220101" },
+    { "year": "2023-01-01", "revenue": 307, "company": "Alphabet", "id": "alphabet_20230101" },
+    { "year": "2024-01-01", "revenue": 350, "company": "Alphabet", "id": "alphabet_20240101" },
+    { "year": "2019-01-01", "revenue": 135, "company": "Microsoft", "id": "microsoft_20190101" },
+    { "year": "2020-01-01", "revenue": 153, "company": "Microsoft", "id": "microsoft_20200101" },
+    { "year": "2021-01-01", "revenue": 185, "company": "Microsoft", "id": "microsoft_20210101" },
+    { "year": "2022-01-01", "revenue": 204, "company": "Microsoft", "id": "microsoft_20220101" },
+    { "year": "2023-01-01", "revenue": 228, "company": "Microsoft", "id": "microsoft_20230101" },
+    { "year": "2024-01-01", "revenue": 262, "company": "Microsoft", "id": "microsoft_20240101" },
+    { "year": "2019-01-01", "revenue": 71, "company": "Meta", "id": "meta_20190101" },
+    { "year": "2020-01-01", "revenue": 86, "company": "Meta", "id": "meta_20200101" },
+    { "year": "2021-01-01", "revenue": 118, "company": "Meta", "id": "meta_20210101" },
+    { "year": "2022-01-01", "revenue": 117, "company": "Meta", "id": "meta_20220101" },
+    { "year": "2023-01-01", "revenue": 135, "company": "Meta", "id": "meta_20230101" },
+    { "year": "2024-01-01", "revenue": 164, "company": "Meta", "id": "meta_20240101" }
+  ],
+  "sourceKey": "id",
+  "sourceFields": {
+    "id": { "type": "text", "role": "identity" },
+    "revenue": {
+      "measure": "annual-revenue",
+      "unit": "USD billions",
+      "provenance": "Rounded historical example; not a financial data feed."
+    }
+  },
+  "recipe": []
+}
