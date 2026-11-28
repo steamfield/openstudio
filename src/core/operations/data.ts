@@ -1,7 +1,13 @@
 /** Operations that edit source rows, Data preparation, or the JSON design. */
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
-import { coerceField, type FieldType, type ImportedData, MAX_IMPORT_ROWS } from '../document';
+import {
+  coerceField,
+  type FieldType,
+  type ImportedData,
+  MAX_IMPORT_ROWS,
+  sameRows,
+} from '../document';
 import {
   type Preparation,
   prepareProject,
@@ -10,16 +16,19 @@ import {
   updateSpec,
 } from '../project';
 import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
-import { dataStepsView, withDataSteps } from '../recipe/data-steps';
-import type { RecipeStep } from '../recipe/types';
+import { checkSource } from '../project-format/parse';
 import { isSupported, type SupportedSpec } from '../spec-kind';
-import { defineOperation, readOneOf, readString } from './define';
 import {
-  type AnyOperationDef,
-  type OperationContext,
-  OperationInputError,
-  OperationRefusedError,
-} from './types';
+  type DataPreparation,
+  filterLabel,
+  preparationLabel,
+  prepareData,
+  setFilter,
+  setSummary,
+  summaryLabel,
+} from './data-recipe';
+import { defineOperation, readBoolean, readOneOf, readString } from './define';
+import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
 const SUMMARY_OPS = ['sum', 'mean', 'min', 'max', 'count'] as const;
@@ -92,8 +101,9 @@ function readFilter(input: unknown, columnField: 'column' | 'field') {
   return { field: readString(input, columnField), value: readString(input, 'value') };
 }
 
-function readPreparation(input: unknown): Preparation {
-  const { filter, summary } = readObject(input);
+function readPreparation(input: unknown): DataPreparation {
+  const { filter, summary, restore } = readObject(input);
+  if (restore !== undefined && readBoolean(input, 'restore')) return { restore: true };
   return {
     filter: filter === undefined ? undefined : readFilter(readObject(filter, 'filter'), 'field'),
     summary: summary === undefined ? undefined : readSummary(summary, 'summary'),
@@ -154,63 +164,6 @@ function setColumnType(
   });
 }
 
-/**
- * Updates Data's recipe steps in place and prepares the resulting rows.
- * @throws {Error} When the new recipe cannot be prepared, or id allocation fails.
- * @throws {TypeError} When values cannot be converted to text or serialized.
- */
-function prepareData(project: StudioProject, draft: Preparation, context: OperationContext) {
-  const recipe = withDataSteps(project.recipe, draft, () => context.newId());
-  if (
-    recipe.length === project.recipe.length &&
-    recipe.every((step, i) => step === project.recipe[i])
-  )
-    return project;
-  return prepareProject(project, recipe);
-}
-
-/**
- * Removes the editable Data step of the given kind, retaining the other steps.
- * @throws {Error} When the remaining recipe no longer fits the visualization.
- * @throws {TypeError} When values cannot be converted to text or serialized.
- */
-function clearDataStep(project: StudioProject, kind: RecipeStep['kind']): StudioProject {
-  const index = project.recipe.findIndex(
-    (step) =>
-      step.owner === 'data' &&
-      step.kind === kind &&
-      (step.kind !== 'filter' || step.conditions.length === 1),
-  );
-  if (index < 0) return project;
-  return prepareProject(
-    project,
-    project.recipe.filter((_, i) => i !== index),
-  );
-}
-
-function filterLabel(filter?: Preparation['filter']): string {
-  return filter ? `Filter to ${filter.field} ${filter.value || '(missing)'}` : 'Remove the filter';
-}
-
-function summaryLabel(summary?: Preparation['summary']): string {
-  if (!summary) return 'Remove the summary';
-  const { groupby, field, op } = summary;
-  const measure = op === 'count' ? 'count of rows' : `${op} of ${field}`;
-  return `Summarize: ${measure} by ${groupby.join(', ')}`;
-}
-
-function preparationLabel({ filter, summary }: Preparation, project: StudioProject): string {
-  const current = dataStepsView(project.recipe);
-  const filterChanged =
-    current.filter?.field !== filter?.field || current.filter?.value !== filter?.value;
-  const summaryChanged =
-    current.summary?.op !== summary?.op ||
-    current.summary?.field !== summary?.field ||
-    JSON.stringify(current.summary?.groupby) !== JSON.stringify(summary?.groupby);
-  if (filterChanged === summaryChanged) return 'Apply preparation';
-  return filterChanged ? filterLabel(filter) : summaryLabel(summary);
-}
-
 /** Every operation in this area, in the order the registry lists them. */
 export const dataOperations: readonly AnyOperationDef[] = [
   defineOperation({
@@ -232,27 +185,25 @@ export const dataOperations: readonly AnyOperationDef[] = [
     name: 'data.setFilter',
     parse: (input) => readFilter(input, 'column'),
     label: filterLabel,
-    run: (project, filter, context) =>
-      prepareData(project, { ...dataStepsView(project.recipe), filter }, context),
+    run: setFilter,
   }),
   defineOperation({
     name: 'data.clearFilter',
     parse: readObject,
     label: () => filterLabel(),
-    run: (project) => clearDataStep(project, 'filter'),
+    run: (project, _input, context) => setFilter(project, undefined, context),
   }),
   defineOperation({
     name: 'data.setSummary',
     parse: readSummary,
     label: summaryLabel,
-    run: (project, summary, context) =>
-      prepareData(project, { ...dataStepsView(project.recipe), summary }, context),
+    run: setSummary,
   }),
   defineOperation({
     name: 'data.clearSummary',
     parse: readObject,
     label: () => summaryLabel(),
-    run: (project) => clearDataStep(project, 'summarize'),
+    run: (project, _input, context) => setSummary(project, undefined, context),
   }),
   defineOperation({
     name: 'data.setPreparation',
@@ -271,9 +222,11 @@ export const dataOperations: readonly AnyOperationDef[] = [
     parse: readSpec,
     label: () => 'Edit the JSON',
     run(project, spec) {
-      if (JSON.stringify(spec.data) !== JSON.stringify(project.spec.data))
+      if (!sameRows(spec.data, project.spec.data))
         throw new OperationRefusedError(PREPARED_ROWS_MESSAGE);
-      return updateSpec(project, spec);
+      const next = updateSpec(project, { ...spec, data: project.spec.data });
+      checkSource(next);
+      return next;
     },
   }),
 ];

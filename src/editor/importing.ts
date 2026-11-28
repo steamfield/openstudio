@@ -6,6 +6,7 @@ import {
   type ImportedData,
   importDelimited,
   MAX_IMPORT_ROWS,
+  sameRows,
 } from '../core/document';
 import type { OperationCall } from '../core/operations/types';
 import { newProject, parseProject, type StudioProject, validateProjectSpec } from '../core/project';
@@ -130,7 +131,7 @@ function startImportedDocument(
 export function applyJson(deps: CommandDeps, edits: DocumentEdits, text: string): void {
   const spec = parseJsonSpec(text);
   const project = deps.getState().history.present;
-  if (project.recipe.length || JSON.stringify(spec.data) === JSON.stringify(project.spec.data)) {
+  if (project.recipe.length || sameRows(spec.data, project.spec.data)) {
     edits.change(spec);
     deps.dispatch({ type: 'dialogClosed' });
     return;

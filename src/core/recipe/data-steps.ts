@@ -59,9 +59,8 @@ export function dataStepsView(recipe: readonly RecipeStep[]): Preparation {
  * `recipe` with the Data step's filter and summary set to `preparation`:
  * an existing `data` step is replaced in place and keeps its id; a new filter
  * goes first and a new summary right after the Data filter (or first), each
- * with an id from `newId`. An empty preparation clears all Data-owned steps,
- * including extra filters. Other edits update only the displayed Data steps.
- * Unchanged steps are reused and Columns-owned steps retain their order.
+ * with an id from `newId`. Applying edits updates only the displayed steps.
+ * Restoring clears every Data-owned step. Other steps retain their order.
  * @throws Error when `preparation` has a summary and a step managed in Columns
  *   already summarizes: "A recipe holds one summary step."
  * @throws Error propagated from `newId` when it cannot allocate an id.
@@ -70,8 +69,9 @@ export function withDataSteps(
   recipe: readonly RecipeStep[],
   { filter, summary }: Preparation,
   newId: () => string,
+  mode: 'apply' | 'restore' = 'apply',
 ): RecipeStep[] {
-  if (!filter && !summary) return recipe.filter((step) => step.owner !== 'data');
+  if (mode === 'restore') return recipe.filter((step) => step.owner !== 'data');
 
   const existingSummary = recipe.find((step) => step.kind === 'summarize');
   if (summary && existingSummary?.owner === 'columns')

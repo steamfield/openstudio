@@ -151,6 +151,14 @@ describe('Data operations', () => {
     );
   });
 
+  it('agrees on a no-op when neither clearing nor applying has an editable filter to remove', () => {
+    const start = prepareProject(original, [multiFilter]);
+    const cleared = run(start, 'data.clearFilter', {});
+    const applied = run(start, 'data.setPreparation', {});
+    expect(cleared.ok && cleared.project).toBe(start);
+    expect(applied.ok && applied.project).toBe(start);
+  });
+
   it('keeps saved filters when clearing a summary with no editable filter', () => {
     const start = prepare(prepareProject(original, [multiFilter]), { summary });
     expectEdit(

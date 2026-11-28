@@ -1,7 +1,8 @@
-/** Delimited data imports, field types and import limits. */
+/** Delimited data imports, field types, import limits, and JSON row values. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { csvParseRows, tsvParseRows } from 'd3-dsv';
+import { isPlainObject } from './project-format/fields';
 
 /** The types a source field can use. */
 export type FieldType = 'text' | 'number' | 'date';
@@ -16,6 +17,26 @@ export interface ImportedData {
 export const MAX_IMPORT_BYTES = 5_000_000;
 /** The row limit on imported data. */
 export const MAX_IMPORT_ROWS = 20_000;
+
+function sortedObjectKeys(_key: string, value: unknown): unknown {
+  if (!isPlainObject(value)) return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, value[key]]),
+  );
+}
+
+/**
+ * Compares rows as JSON values, preserving array order and ignoring object key order.
+ * @throws {TypeError} When a row value cannot be serialized as JSON.
+ */
+export function sameRows(left: DataRow[], right: DataRow[]): boolean {
+  return (
+    left.length === right.length &&
+    JSON.stringify(left, sortedObjectKeys) === JSON.stringify(right, sortedObjectKeys)
+  );
+}
 
 /**
  * Applies the same limit to files, pasted text, JSON, and recovered drafts.

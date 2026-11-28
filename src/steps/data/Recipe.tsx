@@ -1,7 +1,7 @@
 /** The Data step's editable filter and summary and their row preview. */
 
 import { type JSX, useEffect, useState } from 'react';
-import type { Preparation } from '../../core/project';
+import type { DataPreparation } from '../../core/operations/data-recipe';
 import { dataFilterRows, dataStepsView, withDataSteps } from '../../core/recipe/data-steps';
 import { runRecipe } from '../../core/recipe/run';
 import { useEditor } from '../../editor/EditorProvider';
@@ -70,8 +70,9 @@ export function Recipe(): JSX.Element {
     withDataSteps(recipe, previewDraft, () => 'preview'),
   );
 
-  function applyPreparation(preparation: Preparation) {
-    if (apply({ name: 'data.setPreparation', input: preparation })) setDraft(preparation);
+  function applyPreparation(preparation: DataPreparation) {
+    if (apply({ name: 'data.setPreparation', input: preparation }) && preparation.restore)
+      setDraft({});
   }
 
   function changeSummary(value: string) {
@@ -178,7 +179,7 @@ export function Recipe(): JSX.Element {
       {blocker && <p className="type-caption text-muted">{blocker}</p>}
       {(hasDataSteps || !managedSteps.length) && (
         <div>
-          <Button variant="ghost" onPress={() => applyPreparation({})}>
+          <Button variant="ghost" onPress={() => applyPreparation({ restore: true })}>
             {managedSteps.length ? 'Clear Data preparation' : 'Restore all source rows'}
           </Button>
         </div>
