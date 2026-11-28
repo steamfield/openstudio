@@ -1,54 +1,20 @@
+/** The gallery tiles for switching compositions. */
 import { type JSX, useId, useMemo } from 'react';
-import type { Composition } from '../../../core/composition';
-import type { SupportedSpec } from '../../../Preview';
+import { useEditor } from '../../../editor/EditorProvider';
 import { Tile } from '../../../ui';
 import { ChartThumbnail } from '../../ChartThumbnail';
-import {
-  COMPOSITION_GROUPS,
-  compositionFits,
-  compositionOf,
-  pickedSpec,
-  TILE_NAMES,
-} from './gallery';
+import { COMPOSITION_GROUPS, compositionFits, TILE_NAMES } from './gallery';
 import { useCommitFailure } from './useCommitFailure';
 import { useCompositionRoles } from './useCompositionRoles';
 
-/**
- * The grouped chart-type tiles under the suggestions.
- *
- * - A caption first says that a new type resets axes, labels and annotations.
- * - One `role="group"` per `COMPOSITION_GROUPS` entry, named by its visible
- *   `type-label-strong` heading, over a `grid-cols-3 gap-2` of Tiles.
- * - A Tile per composition, named by `TILE_NAMES`, drawn with `ChartThumbnail`;
- *   selected when `compositionOf(spec) === kind`, with the hint "In use";
- *   disabled with the reason from `compositionFits(spec)`.
- * - Pressing a tile commits `pickedSpec(spec, kind, roles)` with the shared
- *   roles of {@link useCompositionRoles}; the tile in use does nothing. A throw
- *   leaves the chart unchanged and shows its message under the gallery as
- *   `role="alert"` until the chart changes.
- */
-
-/** Props for {@link Gallery}. */
-export interface GalleryProps {
-  /** The current document's visualization. */
-  spec: SupportedSpec;
-  /** Commits the re-composed visualization. */
-  onChange(spec: SupportedSpec): void;
-}
-
 /** The chart-type gallery. */
-export function Gallery({ spec, onChange }: GalleryProps): JSX.Element {
+export function Gallery(): JSX.Element {
+  const { spec, state, applyInDialog } = useEditor();
   const headingId = useId();
   const [roles] = useCompositionRoles(spec);
   const { failure, attempt } = useCommitFailure(spec);
   const fits = useMemo(() => compositionFits(spec), [spec]);
-  const current = compositionOf(spec);
-
-  const pick = (kind: Composition) =>
-    attempt(() => {
-      const next = pickedSpec(spec, kind, roles);
-      if (next) onChange(next);
-    });
+  const current = state.history.present.chartType;
 
   return (
     <div className="grid border-t border-line">
@@ -75,7 +41,11 @@ export function Gallery({ spec, onChange }: GalleryProps): JSX.Element {
                 thumbnail={<ChartThumbnail kind={kind} />}
                 isSelected={current === kind}
                 disabledReason={fits[kind]}
-                onPress={() => pick(kind)}
+                onPress={() =>
+                  attempt(() =>
+                    applyInDialog({ name: 'chartType.choose', input: { type: kind, roles } }),
+                  )
+                }
               />
             ))}
           </fieldset>

@@ -1,53 +1,15 @@
-import type {
-  CompositionRecommendation,
-  DesignQuestion,
-  VizSpec,
-} from '@opendata-ai/openchart-core';
+/** The author's design question, its field roles, and the suggestions they produce. */
+import type { CompositionRecommendation } from '@opendata-ai/openchart-core';
 import { type RecommendationRoles, recommendCompositions } from '@opendata-ai/openchart-engine';
 import { type JSX, useId, useMemo } from 'react';
 import { encodingRows, visibleFields } from '../../../core/composition';
-import { isSupported, type SupportedSpec } from '../../../Preview';
+import { isSupported } from '../../../core/spec-kind';
+import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Select, Tile } from '../../../ui';
 import { ChartThumbnail } from '../../ChartThumbnail';
 import { fieldOptions, fromOption, toOption, withNone } from '../../field-options';
-import {
-  QUESTION_OPTIONS,
-  REQUIRED_ROLES,
-  ROLE_LABELS,
-  suggestionSpec,
-  thumbnailKind,
-} from './gallery';
-
-/**
- * The question block and the suggestions row.
- *
- * - Select "What do you want to show?" (stacked) over `QUESTION_OPTIONS`.
- * - One Select per `REQUIRED_ROLES[question]`, named by `ROLE_LABELS`, over
- *   `withNone(fieldOptions(...), 'None')`.
- * - The engine's explanation, or "Choose <roles> to see suggestions.", as a caption.
- * - A `role="group"` named by its visible "Suggested for your data" heading,
- *   with one one-shot Tile per recommendation, named by its title, drawn with
- *   `ChartThumbnail`; under the row a caption list of each title's reason and
- *   tradeoff.
- * - Pressing a tile calls `onChange(suggestionSpec(spec, recommendation))`,
- *   ignoring null.
- */
-
-/** Props for {@link Suggestions}. */
-export interface SuggestionsProps {
-  /** The current document's visualization. */
-  spec: SupportedSpec;
-  /** The question the suggestions answer. */
-  question: DesignQuestion;
-  /** The fields chosen for the question's roles. */
-  roles: RecommendationRoles;
-  /** Records a new question. */
-  onQuestionChange(question: DesignQuestion): void;
-  /** Records new roles. */
-  onRolesChange(roles: RecommendationRoles): void;
-  /** Commits the chosen suggestion. */
-  onChange(spec: VizSpec): void;
-}
+import { QUESTION_OPTIONS, REQUIRED_ROLES, ROLE_LABELS, thumbnailKind } from './gallery';
+import { useCommitFailure } from './useCommitFailure';
 
 /** The engine names missing roles by key or in words; keys read as their lower-cased labels. */
 function roleWords(missing: readonly string[]): string {
@@ -63,14 +25,10 @@ function suggestionThumbnail(recommendation: CompositionRecommendation): JSX.Ele
 }
 
 /** The question, its roles, and the suggested tiles. */
-export function Suggestions({
-  spec,
-  question,
-  roles,
-  onQuestionChange,
-  onRolesChange,
-  onChange,
-}: SuggestionsProps): JSX.Element {
+export function Suggestions(): JSX.Element {
+  const { spec, state, dispatch, applyInDialog } = useEditor();
+  const { question, roles } = state;
+  const { failure, attempt } = useCommitFailure(spec);
   const headingId = useId();
   const rows = useMemo(() => encodingRows(spec), [spec]);
   const options = withNone(
@@ -87,10 +45,10 @@ export function Suggestions({
       ? `Choose ${roleWords(result.missingRoles)} to see suggestions.`
       : undefined);
 
-  const apply = (recommendation: CompositionRecommendation) => {
-    const next = suggestionSpec(spec, recommendation);
-    if (next) onChange(next);
-  };
+  const apply = (id: string) =>
+    attempt(() =>
+      applyInDialog({ name: 'chartType.applySuggestion', input: { id, question, roles } }),
+    );
 
   return (
     <div className="grid gap-2 p-3">
@@ -99,7 +57,7 @@ export function Suggestions({
           label="What do you want to show?"
           options={QUESTION_OPTIONS}
           value={question}
-          onChange={onQuestionChange}
+          onChange={(question) => dispatch({ type: 'questionChanged', question })}
         />
       </Field>
       {REQUIRED_ROLES[question].map((role) => (
@@ -108,7 +66,9 @@ export function Suggestions({
             label={ROLE_LABELS[role]}
             options={options}
             value={toOption(roles[role])}
-            onChange={(value) => onRolesChange({ ...roles, [role]: fromOption(value) })}
+            onChange={(value) =>
+              dispatch({ type: 'rolesChanged', roles: { ...roles, [role]: fromOption(value) } })
+            }
           />
         </Field>
       ))}
@@ -122,7 +82,7 @@ export function Suggestions({
             key={recommendation.id}
             name={recommendation.title}
             thumbnail={suggestionThumbnail(recommendation)}
-            onPress={() => apply(recommendation)}
+            onPress={() => apply(recommendation.id)}
           />
         ))}
       </fieldset>
@@ -135,6 +95,11 @@ export function Suggestions({
             </li>
           ))}
         </ul>
+      )}
+      {failure && (
+        <p key={failure.attempt} role="alert" className="type-caption text-danger">
+          {failure.message}
+        </p>
       )}
     </div>
   );
