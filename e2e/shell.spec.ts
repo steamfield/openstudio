@@ -10,20 +10,22 @@ import {
   throttle,
 } from './support/fixtures';
 import {
-  currentStep,
-  dismissNotice,
   documentMenuTrigger,
-  goToStep,
-  inspector,
-  notice,
   openDocumentMenu,
-  openEditor,
   openImportFromMenu,
   openJsonDocument,
+  renameDocument,
+} from './support/documentMenu';
+import { inspector } from './support/sheet';
+import {
+  currentStep,
+  dismissNotice,
+  goToStep,
+  notice,
+  openEditor,
   paper,
   previewThrough,
   recordSaveStates,
-  renameDocument,
   saveState,
   setChartEditing,
   setPreviewWidth,

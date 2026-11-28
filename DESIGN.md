@@ -111,7 +111,7 @@ The section rule with ticks (`.os-rule-axis`) may open a page-level section such
 
 ## Components
 
-Components live in `src/ui/`, one per file, styled with Tailwind utilities backed by the tokens. They are built on one headless library so keyboard and touch behavior is never hand-rolled. A control that replaces a native one keeps the same accessible name.
+Components live in `src/ui/`, one per file, styled with Tailwind utilities backed by the tokens. They are built on one headless library so keyboard and touch behavior is never hand-rolled. A control that replaces a native one keeps the same accessible name. The one exception to importing primitives from `src/ui` is the phone sheet's handle in `src/editor/PhoneSheet.tsx`, which uses React Aria's Button directly because it is a full-width, two-line disclosure row with `aria-expanded` and `aria-controls` that hides from `lg` up, and stretching the `ui` Button to that would break its control-height, no-`className` contract.
 
 If a spec needs a component the system lacks, add it to the design system artifact and to this file first. Nothing ad hoc ships.
 

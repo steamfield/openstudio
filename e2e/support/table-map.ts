@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { inspector } from './shell';
+import { inspector } from './sheet';
 import { goToTab } from './steps';
 
 /** Opens the table column section for `column` (its label) and returns the section. */

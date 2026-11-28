@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { annotations, removeAnnotation } from './support/annotate';
 import { choose, press } from './support/fixtures';
-import { downloadProject, inspector, openEditor, paper } from './support/shell';
+import { downloadProject } from './support/documentMenu';
+import { inspector } from './support/sheet';
+import { openEditor, paper } from './support/shell';
 import { goToTab, openSection } from './support/steps';
 
 test.beforeEach(async ({ page }) => {

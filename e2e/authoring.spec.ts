@@ -8,15 +8,9 @@ import {
   showPreparedData,
 } from './support/data';
 import { choose, chosen, press, textOf, throttle } from './support/fixtures';
-import {
-  applyJsonDocument,
-  downloadProject,
-  goToStep,
-  inspector,
-  openEditor,
-  paper,
-  setChartEditing,
-} from './support/shell';
+import { applyJsonDocument, downloadProject } from './support/documentMenu';
+import { inspector } from './support/sheet';
+import { goToStep, openEditor, paper, setChartEditing } from './support/shell';
 import { exportAs } from './support/publish';
 import { goToTab, openSection } from './support/steps';
 

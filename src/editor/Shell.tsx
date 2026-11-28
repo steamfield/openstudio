@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { type JSX, useState } from 'react';
 import { DataStep } from '../steps/data/DataStep';
 import { ImportDialog } from '../steps/data/ImportDialog';
 import { FixPreviewDialog } from '../steps/publish/FixPreviewDialog';
@@ -18,7 +18,8 @@ import { TopBar } from './TopBar';
  * notice row across, then the canvas beside a 320px aside. Below `lg` it is one
  * column that scrolls with the page: on Data a plain page, on Visualize and
  * Publish the canvas over the aside's bottom sheet ({@link PhoneSheet}), which
- * takes the rest of the window. The canvas stays mounted in every step, in the
+ * takes the rest of the window; the Shell holds whether that sheet is expanded,
+ * so the state carries across steps. The canvas stays mounted in every step, in the
  * same column, so the chart keeps its element and its geometry; the Data step
  * lays its body over the hidden canvas across both columns. Each step has one
  * `main`: the canvas on Visualize and Publish, the Data body on Data.
@@ -33,8 +34,14 @@ const DATA_FRAME_CLASSES = 'grid grid-cols-1 content-start';
 const DESK_FRAME_CLASSES = 'flex flex-col';
 const DATA_CLASSES = 'min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-3 lg:overflow-auto';
 
+/** The phone sheet's expanded state, owned above the steps so it outlives a trip through Data. */
+interface SheetState {
+  isExpanded: boolean;
+  onExpandedChange: (isExpanded: boolean) => void;
+}
+
 /** The current step's body: the Data section, or the Visualize or Publish aside. */
-function StepBody(): JSX.Element {
+function StepBody({ sheet }: { sheet: SheetState }): JSX.Element {
   const { route, navigate } = useEditor();
   if (route.name === 'data')
     return (
@@ -46,12 +53,12 @@ function StepBody(): JSX.Element {
     );
   if (route.name === 'publish')
     return (
-      <PhoneSheet label="Publish" place={STEP_LABELS.publish}>
+      <PhoneSheet label="Publish" place={STEP_LABELS.publish} {...sheet}>
         <PublishStep />
       </PhoneSheet>
     );
   return (
-    <PhoneSheet label="Inspector" place={TAB_LABELS[route.tab]}>
+    <PhoneSheet label="Inspector" place={TAB_LABELS[route.tab]} {...sheet}>
       <VisualizeStep tab={route.tab} onTabChange={(tab) => navigate({ name: 'visualize', tab })} />
     </PhoneSheet>
   );
@@ -61,6 +68,7 @@ function StepBody(): JSX.Element {
 export function Shell(): JSX.Element {
   const { route } = useEditor();
   const isData = route.name === 'data';
+  const [isSheetExpanded, setSheetExpanded] = useState(false);
   return (
     <div
       data-ui
@@ -69,7 +77,7 @@ export function Shell(): JSX.Element {
       <TopBar />
       <EditorNotice />
       <Canvas isHidden={isData} />
-      <StepBody />
+      <StepBody sheet={{ isExpanded: isSheetExpanded, onExpandedChange: setSheetExpanded }} />
       <JsonDialog />
       <ImportDialog />
       <FixPreviewDialog />

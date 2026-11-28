@@ -14,7 +14,8 @@ import {
   showSourceData,
 } from './support/data';
 import { choose } from './support/fixtures';
-import { downloadProject, goToStep, openEditor, paper } from './support/shell';
+import { downloadProject } from './support/documentMenu';
+import { goToStep, openEditor, paper } from './support/shell';
 
 const REGIONS = 'region,year,value\nNorth,2024,10\nNorth,2025,30\nSouth,2024,20';
 

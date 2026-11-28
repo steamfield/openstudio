@@ -6,14 +6,8 @@ import {
   restoreStorageWrites,
   seedDraft,
 } from './support/fixtures';
-import {
-  chartSurface,
-  dismissNotice,
-  notice,
-  openEditor,
-  renameDocument,
-  saveState,
-} from './support/shell';
+import { renameDocument } from './support/documentMenu';
+import { chartSurface, dismissNotice, notice, openEditor, saveState } from './support/shell';
 
 const DRAFT_KEY = 'openchart.studio.draft.v1';
 

@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { inspector } from './shell';
+import { inspector } from './sheet';
 import { goToTab } from './steps';
 
 /**

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { chooseSample } from './support/data';
 import { textOf } from './support/fixtures';
 import { checkItems, exportAs, failedCheckCount } from './support/publish';
+import { setSheet } from './support/sheet';
 import { goToStep, openEditor } from './support/shell';
 
 // No sample yields a check with a fix at any preview width, so "Preview fix" has no e2e test.
@@ -20,6 +21,7 @@ test("publish: a table's checks show the uncheckable notice and 0 open", async (
 
 test('publish: export formats follow the document type and CSV downloads', async ({ page }) => {
   await goToStep(page, 'Publish');
+  await setSheet(page, true);
   const formats = page
     .getByRole('radiogroup', { name: 'Export format', exact: true })
     .getByRole('radio');

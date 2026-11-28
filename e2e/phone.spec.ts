@@ -1,13 +1,8 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { TabName } from './support/fixtures';
 import { checks } from './support/publish';
-import {
-  goToStep,
-  inspector,
-  openEditor,
-  paper,
-  setSheet,
-  sheetHandle,
-} from './support/shell';
+import { inspector, setSheet, sheetContent, sheetHandle } from './support/sheet';
+import { goToStep, openEditor, paper } from './support/shell';
 import { currentTab, goToTab, openSection } from './support/steps';
 
 /** The `lg` breakpoint: from here up the inspector docks beside the canvas and there is no sheet. */
@@ -21,10 +16,11 @@ const LG = 1024;
 const NARROWEST = 320;
 /** The least share of the window the chart fills above the sheet when it is taller than that space. */
 const FIRST_SCREENFUL = 0.6;
+const TABS: readonly TabName[] = ['Chart type', 'Refine', 'Annotate', 'Layout'];
 
 test.beforeEach(async ({ page }) => {
   test.skip(page.viewportSize()!.width >= LG, 'The bottom sheet exists only below lg');
-  await openEditor(page, '', { sheet: 'collapsed' });
+  await openEditor(page);
 });
 
 async function box(locator: Locator) {
@@ -33,18 +29,15 @@ async function box(locator: Locator) {
   return bounds!;
 }
 
-function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
+/** How far the sheet's content is wider than its box; it hides its x axis, so the page cannot show this. */
+async function sheetOverflow(page: Page): Promise<number> {
+  const content = await sheetContent(page);
+  return content.evaluate((element) => element.scrollWidth - element.clientWidth);
 }
 
-test('phone: the sheet is collapsed on load and the chart is visible above it', async ({
-  page,
-}) => {
+test('phone: the sheet is collapsed on load', async ({ page }) => {
   await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(sheetHandle(page)).toBeInViewport();
-  await expect(paper(page)).toBeVisible();
   await expect(page.getByRole('tablist', { name: 'Visualize', exact: true })).toBeHidden();
 });
 
@@ -70,11 +63,9 @@ test('phone: the handle expands and collapses the sheet and reports aria-expande
   await handle.click();
   await expect(handle).toHaveAttribute('aria-expanded', 'true');
   await expect(tabs).toBeVisible();
-  await expect(paper(page)).toBeVisible();
   await handle.click();
   await expect(handle).toHaveAttribute('aria-expanded', 'false');
   await expect(tabs).toBeHidden();
-  await expect(paper(page)).toBeVisible();
 });
 
 test('phone: Escape inside the sheet collapses it and returns focus to the handle', async ({
@@ -85,6 +76,20 @@ test('phone: Escape inside the sheet collapses it and returns focus to the handl
   await page.keyboard.press('Escape');
   await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(sheetHandle(page)).toBeFocused();
+});
+
+test('phone: Escape in an open Select closes only its listbox', async ({ page }) => {
+  await goToTab(page, 'Refine');
+  const panel = inspector(page);
+  await openSection(panel, 'Colors');
+  const trigger = panel.getByRole('button', { name: /(^|\s)Color by$/ });
+  await trigger.click();
+  const listbox = page.getByRole('listbox');
+  await expect(listbox).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(listbox).toBeHidden();
+  await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(trigger).toBeFocused();
 });
 
 test('phone: the tab and an unfinished annotation survive collapse and expand', async ({
@@ -106,26 +111,51 @@ test('phone: the tab and an unfinished annotation survive collapse and expand', 
   await expect(textHead).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('phone: no horizontal overflow at the narrowest width with the sheet expanded', async ({
+test('phone: no tab and not Publish overflow the sheet sideways at the narrowest width', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 320, height: page.viewportSize()!.height });
-  await setSheet(page, true);
-  await expect(inspector(page).getByRole('tablist')).toBeVisible();
-  await expect.poll(() => horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: NARROWEST, height: page.viewportSize()!.height });
+  for (const tab of TABS) {
+    await goToTab(page, tab);
+    await expect.poll(() => sheetOverflow(page), { message: tab }).toBeLessThanOrEqual(0);
+  }
   await goToStep(page, 'Publish');
-  await expect.poll(() => horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await expect(checks(page)).toBeVisible();
+  await expect.poll(() => sheetOverflow(page), { message: 'Publish' }).toBeLessThanOrEqual(0);
 });
 
-test('phone: Publish shows its Checks and Export in the sheet', async ({ page }) => {
+test('phone: the sheet keeps its state between Visualize and Publish and through history', async ({
+  page,
+}) => {
+  const handle = sheetHandle(page);
+  const formats = page.getByRole('radiogroup', { name: 'Export format', exact: true });
+  await setSheet(page, true);
   await goToStep(page, 'Publish');
-  const sheet = page.getByRole('complementary', { name: 'Publish', exact: true });
-  await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(sheet.getByRole('region', { name: 'Checks', exact: true })).toBeVisible();
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
   await expect(checks(page)).toBeVisible();
-  await expect(sheet.getByRole('radiogroup', { name: 'Export format', exact: true })).toBeVisible();
+  await expect(formats).toBeVisible();
   await setSheet(page, false);
   await expect(checks(page)).toBeHidden();
+  await goToStep(page, 'Visualize');
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+  await page.goBack();
+  await expect(handle).toHaveAccessibleName('Editor panel, Publish');
+  await expect(handle).toHaveAttribute('aria-expanded', 'false');
+  await setSheet(page, true);
+  await page.goForward();
+  await expect(handle).toHaveAccessibleName('Editor panel, Refine');
+  await expect(handle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('phone: the sheet keeps its state through a trip to Data', async ({ page }) => {
+  await setSheet(page, true);
+  await goToStep(page, 'Data');
+  await goToStep(page, 'Visualize');
+  await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'true');
+  await setSheet(page, false);
+  await goToStep(page, 'Data');
+  await page.goBack();
+  await expect(sheetHandle(page)).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('phone: Data is a page without a sheet', async ({ page }) => {

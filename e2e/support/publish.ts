@@ -1,14 +1,21 @@
 import type { Download, Locator, Page } from '@playwright/test';
 import { choose, downloadOf } from './fixtures';
+import { setSheet } from './sheet';
 import { goToStep } from './shell';
 
 /**
- * The Publish step: its checks and its export. Specs reach these only through here.
+ * The Publish step: its checks and its export. Specs reach these only through
+ * here; the async helpers go to Publish and expand the sheet below `lg` first.
  */
+
+async function openPublish(page: Page): Promise<void> {
+  await goToStep(page, 'Publish');
+  await setSheet(page, true);
+}
 
 /** Goes to Publish, chooses `format` in "Export format", presses "Export" and returns the download. */
 export async function exportAs(page: Page, format: 'svg' | 'png' | 'csv'): Promise<Download> {
-  await goToStep(page, 'Publish');
+  await openPublish(page);
   await choose(page, 'Export format', format.toUpperCase());
   return downloadOf(page, () =>
     page
@@ -25,7 +32,7 @@ export function checks(page: Page): Locator {
 
 /** The "N open" count beside the Publish step's "Checks" heading, going to Publish first. */
 export async function failedCheckCount(page: Page): Promise<number> {
-  await goToStep(page, 'Publish');
+  await openPublish(page);
   const count = await checks(page).getByText(/^\d+ open$/).innerText();
   return Number.parseInt(count, 10);
 }
