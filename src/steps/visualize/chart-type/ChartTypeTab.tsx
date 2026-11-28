@@ -2,9 +2,8 @@ import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import type { SupportedSpec } from '../../../Preview';
 import { CompositionFields } from './CompositionFields';
-// On a case-insensitive disk './Gallery' resolves to gallery.ts first; the extension picks Gallery.tsx.
-import { Gallery } from './Gallery.jsx';
 import { Suggestions } from './Suggestions';
+import { Gallery } from './TypeGallery';
 
 /**
  * Lane b. The Chart type tab, as the ChartType mock: from the top, the fields
