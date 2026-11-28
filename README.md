@@ -66,4 +66,4 @@ Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs.
 
 ## License
 
-Application code is licensed under [Apache-2.0](LICENSE). The bundled Inter font is licensed under the [SIL Open Font License 1.1](public/Inter-LICENSE.txt); that license is also included in the deployed site. See [NOTICE](NOTICE) for attribution.
+Application code is licensed under [Apache-2.0](LICENSE). The bundled fonts are licensed under the SIL Open Font License 1.1: [Inter](public/Inter-LICENSE.txt), [Schibsted Grotesk](public/SchibstedGrotesk-LICENSE.txt), [Newsreader](public/Newsreader-LICENSE.txt) and [IBM Plex Mono](public/IBMPlexMono-LICENSE.txt); those licenses are also included in the deployed site. See [NOTICE](NOTICE) for attribution.

@@ -10,4 +10,19 @@ Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 The bundled Inter font is distributed under the SIL Open Font License,
 Version 1.1. See Inter-LICENSE.txt in this static artifact.
 
+Schibsted Grotesk font
+Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
+The bundled Schibsted Grotesk font is distributed under the SIL Open Font
+License, Version 1.1. See SchibstedGrotesk-LICENSE.txt in this static artifact.
+
+Newsreader font
+Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+The bundled Newsreader font is distributed under the SIL Open Font License,
+Version 1.1. See Newsreader-LICENSE.txt in this static artifact.
+
+IBM Plex Mono font
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+The bundled IBM Plex Mono font is distributed under the SIL Open Font License,
+Version 1.1. See IBMPlexMono-LICENSE.txt in this static artifact.
+
 Other third-party package licenses remain with their respective packages.
