@@ -13,7 +13,7 @@ import { exportAs, saveFile } from './downloads';
 import { messageOf } from './errors';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
 import type { EditorRoute } from './routes';
-import { runOperation } from './run-operation';
+import { runOperation, runOperations } from './run-operation';
 import { startDocument } from './start-chart';
 import type { EditorAction, EditorState } from './state';
 
@@ -43,6 +43,8 @@ export interface CommandDeps {
 export interface EditorCommands {
   /** Applies the operation `call` to the document; false, with a notice saying why, when it is refused. */
   apply(call: OperationCall): boolean;
+  /** Applies `calls` as one undo step, labeled `label` or the first call's label; false, with a notice saying why, when any call is refused. */
+  applyAll(calls: OperationCall[], label?: string): boolean;
   /**
    * Applies the operation `call` for a dialog.
    * @throws When the operation is refused, with the message the dialog shows.
@@ -215,6 +217,8 @@ export function createCommands(deps: CommandDeps): EditorCommands {
   };
   return {
     apply: (call) => runOperation(deps, call, (message) => showNotice(deps, message)),
+    applyAll: (calls, label) =>
+      runOperations(deps, calls, (message) => showNotice(deps, message), label),
     applyInDialog(call) {
       runOperation(deps, call, (message) => throwRefusal(deps, message));
     },

@@ -1,4 +1,4 @@
-import { applyOperation } from '../core/operations/apply';
+import { applyOperation, applyOperations } from '../core/operations/apply';
 import type { OperationCall } from '../core/operations/types';
 import type { CommandDeps } from './commands';
 
@@ -26,6 +26,39 @@ export function runOperation(
     now: Date.now,
     newId: () => crypto.randomUUID(),
   });
+  if (!applied.ok) {
+    if ('cause' in applied) console.error(applied.cause);
+    report(applied.message);
+    return false;
+  }
+  if (applied.project !== project) {
+    deps.dispatch({ type: 'operationApplied', project: applied.project, label: applied.label });
+  }
+  return true;
+}
+
+/**
+ * Applies `calls` in order and dispatches the final project as one undo step,
+ * labeled `label` or, by default, the first call's label. Returns true on
+ * success, or false after `report` receives the first refusal; a refused
+ * batch changes nothing.
+ */
+export function runOperations(
+  deps: CommandDeps,
+  calls: readonly OperationCall[],
+  report: OperationReport,
+  label?: string,
+): boolean {
+  const project = deps.getState().history.present;
+  const applied = applyOperations(
+    project,
+    calls,
+    {
+      now: Date.now,
+      newId: () => crypto.randomUUID(),
+    },
+    label,
+  );
   if (!applied.ok) {
     if ('cause' in applied) console.error(applied.cause);
     report(applied.message);
