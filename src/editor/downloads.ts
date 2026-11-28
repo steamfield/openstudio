@@ -1,5 +1,6 @@
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { CommandDeps } from './commands';
+import { messageOf } from './errors';
 import { selectExportFormat, selectSpec } from './selectors';
 
 /**
@@ -63,7 +64,7 @@ export async function exportAs(deps: CommandDeps): Promise<void> {
       message: `Your ${format.toUpperCase()} export is ready.`,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    deps.dispatch({ type: 'exportEnded', message });
+    console.error(error);
+    deps.dispatch({ type: 'exportEnded', message: messageOf(error) });
   }
 }
