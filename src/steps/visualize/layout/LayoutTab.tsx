@@ -1,18 +1,13 @@
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
-import { AttributionField, MotionField } from '../../../Inspector';
+import { Field, Section, Select, Switch } from '../../../ui';
 import { chartOf } from '../../spec';
+import { MOTION_OPTIONS, motionValue, withMotion } from './motion';
 
 /**
- * Lane e. The Layout tab, as the Layout mock limited to existing controls.
- *
- * Contract:
- * - Section "Appearance", for charts only: Select "Motion" over `MOTION_OPTIONS`
- *   (`motionValue` / `withMotion`).
- * - Section "Footer": Switch "Include OpenChart attribution" (`watermark`).
- * Edits go to `change`.
- *
- * Interim: the legacy MotionField and AttributionField inside `data-legacy`.
+ * The Layout tab, as the Layout mock limited to existing controls: Section
+ * "Appearance" (Motion, charts only) and Section "Footer" (the attribution
+ * Switch). Edits go to the editor's `change`.
  */
 
 /** The Layout tab. */
@@ -20,11 +15,26 @@ export function LayoutTab(): JSX.Element {
   const { spec, change } = useEditor();
   const chart = chartOf(spec);
   return (
-    <div data-legacy>
-      <div className="studio-inspector-content">
-        {chart && <MotionField chart={chart} onChange={change} />}
-        <AttributionField spec={spec} onChange={change} />
-      </div>
+    <div>
+      {chart && (
+        <Section title="Appearance">
+          <Field label="Motion">
+            <Select
+              label="Motion"
+              options={MOTION_OPTIONS}
+              value={motionValue(chart)}
+              onChange={(choice) => change(withMotion(chart, choice))}
+            />
+          </Field>
+        </Section>
+      )}
+      <Section title="Footer">
+        <Switch
+          label="Include OpenChart attribution"
+          value={spec.watermark === true}
+          onChange={(watermark) => change({ ...spec, watermark })}
+        />
+      </Section>
     </div>
   );
 }
