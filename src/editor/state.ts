@@ -199,14 +199,7 @@ const documentReducers = {
   }),
   operationApplied: (state, { project, label }) => {
     const history = recordOperation(state.history, project, label);
-    if (history === state.history && state.autosaveArmed) return state;
-    const sourceChanged = history.present.source !== state.history.present.source;
-    return {
-      ...state,
-      history,
-      autosaveArmed: true,
-      selection: sourceChanged ? EMPTY_SELECTION : state.selection,
-    };
+    return history === state.history ? state : { ...state, history, autosaveArmed: true };
   },
   undone: (state) => ({ ...state, history: undoHistory(state.history), autosaveArmed: true }),
   redone: (state) => ({ ...state, history: redoHistory(state.history), autosaveArmed: true }),

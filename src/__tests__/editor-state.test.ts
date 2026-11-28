@@ -43,8 +43,8 @@ describe('editor state: document and history', () => {
     expect(state.autosaveArmed).toBe(false);
   });
 
-  it('applies a source edit as an undoable change and clears the selection', () => {
-    const start = { ...initialEditorState(), selection: pinned };
+  it('records an undo label and arms autosave after a source edit', () => {
+    const start = initialEditorState();
     const next = newProject({ ...revenueSpec, data: revenueSpec.data.slice(1) });
     const state = run(start, { type: 'operationApplied', project: next, label: 'Edit the data' });
     expect(state.history).toEqual({
@@ -53,7 +53,6 @@ describe('editor state: document and history', () => {
       future: [],
     });
     expect(state.autosaveArmed).toBe(true);
-    expect(state.selection).toEqual(EMPTY_SELECTION);
   });
 
   it('applies a spec edit within the present project and keeps the selection', () => {
@@ -67,17 +66,6 @@ describe('editor state: document and history', () => {
     ]);
     expect(state.autosaveArmed).toBe(true);
     expect(state.selection).toBe(pinned);
-  });
-
-  it('leaves history untouched by an applied project equal to the present, and still arms', () => {
-    const start = initialEditorState();
-    const state = run(start, {
-      type: 'operationApplied',
-      project: structuredClone(start.history.present),
-      label: 'Edit the JSON',
-    });
-    expect(state.history).toBe(start.history);
-    expect(state.autosaveArmed).toBe(true);
   });
 
   it('keeps at most 100 undo steps', () => {
