@@ -62,11 +62,11 @@ export interface TabProps {
 
 const TAB_CLASSES =
   'type-label -mb-px cursor-pointer border-b-2 border-transparent pt-2 pb-2 text-muted ' +
-  'transition-colors duration-fast ease-out pointer-coarse:min-h-control ' +
+  'transition-chrome pointer-coarse:min-h-control ' +
   'data-hovered:text-ink ' +
   'data-selected:border-accent data-selected:text-ink ' +
   'data-disabled:cursor-not-allowed data-disabled:text-muted ' +
-  'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent';
+  'data-focus-visible:focus-ring';
 
 /** One tab; unselected tabs are `muted`. */
 export function Tab({ id, children, isDisabled }: TabProps) {
@@ -103,7 +103,7 @@ export function TabPanel({ id, children }: TabPanelProps) {
     <AriaTabPanel
       id={id}
       shouldForceMount
-      className="data-inert:hidden data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent"
+      className="data-inert:hidden data-focus-visible:focus-ring"
     >
       <div className="contents" {...unselectedNaming}>
         {children}

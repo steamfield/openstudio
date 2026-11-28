@@ -47,11 +47,11 @@ function ObservationValues({
   spec: SupportedSpec;
 }): JSX.Element {
   return (
-    <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
+    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
       {[...datumRows(item, spec).entries()].map(([position, row]) => (
         <div key={position} className="contents">
           <dt className="type-label text-ink-2">{row.term}</dt>
-          <dd className="type-body m-0 min-w-0 text-ink">{row.detail}</dd>
+          <dd className="type-body min-w-0 text-ink">{row.detail}</dd>
         </div>
       ))}
     </dl>
@@ -62,7 +62,7 @@ function ObservationValues({
 function ComparisonLine({ comparison }: { comparison: ObservationComparison }): JSX.Element {
   const absolute = comparison.absolute.toLocaleString(undefined, { maximumFractionDigits: 2 });
   return (
-    <p className="type-body m-0 text-ink">
+    <p className="type-body text-ink">
       Change:{' '}
       <strong className="type-body-strong">
         {absolute} {comparison.unit}
@@ -89,7 +89,7 @@ export function ObservationDetails({
       className="mx-auto grid w-full min-w-0 max-w-192 gap-3 border-t border-line pt-3"
     >
       <div className="flex min-h-control items-center justify-between gap-2">
-        <h2 className="type-heading m-0 text-ink">
+        <h2 className="type-heading text-ink">
           {selection.pinned.length > 0 ? 'Pinned evidence' : 'Inspect the evidence'}
         </h2>
         {observations.length > 0 && (
@@ -103,7 +103,7 @@ export function ObservationDetails({
       </div>
       <output className="sr-only">{selection.announcement}</output>
       {observations.length === 0 && (
-        <p className="type-caption m-0 text-muted">{isChart ? CHART_HINT : TABLE_HINT}</p>
+        <p className="type-caption text-muted">{isChart ? CHART_HINT : TABLE_HINT}</p>
       )}
       {observations.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -114,7 +114,7 @@ export function ObservationDetails({
       )}
       {comparison && <ComparisonLine comparison={comparison} />}
       {observations.length === 2 && !comparison && (
-        <p className="type-caption m-0 text-muted">{NO_COMPARISON}</p>
+        <p className="type-caption text-muted">{NO_COMPARISON}</p>
       )}
     </section>
   );

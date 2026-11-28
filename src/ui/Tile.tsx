@@ -32,10 +32,10 @@ export interface TileProps {
 
 const TILE_CLASSES =
   'type-caption grid min-w-0 cursor-pointer gap-2 rounded-xs border border-line ' +
-  'bg-canvas p-2 text-left text-ink-2 transition-colors duration-fast ease-out pointer-coarse:min-h-control ' +
+  'bg-canvas p-2 text-left text-ink-2 transition-chrome pointer-coarse:min-h-control ' +
   'data-hovered:border-line-strong data-hovered:text-ink ' +
   'data-selected:border-accent data-selected:text-ink ' +
-  'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent ' +
+  'data-focus-visible:focus-ring ' +
   'data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-panel data-disabled:text-muted';
 
 /** Sizes the thumbnail's SVG to the tile's width and a fixed 56px height. */

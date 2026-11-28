@@ -10,7 +10,7 @@ import { StatusSpecimens } from './StatusSpecimens';
  */
 export function Specimen() {
   return (
-    <div data-ui className="min-h-screen bg-canvas type-body text-ink">
+    <div className="min-h-screen bg-canvas type-body text-ink">
       <main className="mx-auto max-w-240 px-4 py-8 sm:px-8">
         <h1 className="type-headline pb-2 text-ink">Primitives</h1>
         <p className="pb-6 text-ink-2">

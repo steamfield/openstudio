@@ -10,6 +10,8 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 /* Unlayered on purpose: its :root values must win over the theme layer's copies. */
 @import "./tokens.css";
+/* Docs name classes they forbid; only source files may generate utilities. */
+@source not "../../*.md";
 
 @theme {
   --color-*: initial;
@@ -37,12 +39,15 @@
   --color-accent-wash: var(--accent-wash);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
+  --color-swatch-edge: var(--swatch-edge);
+  --color-scrim: var(--scrim);
   --color-transparent: transparent;
   --color-current: currentcolor;
 
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
   --font-mono: var(--font-mono);
+  --font-chart: var(--font-chart);
 
   --tracking-headline: var(--tracking-headline);
   --tracking-brand: var(--tracking-brand);
@@ -52,8 +57,10 @@
   --spacing-icon: var(--icon);
   --spacing-topbar: var(--topbar-h);
   --spacing-inspector: var(--inspector-w);
-  /* The phone sheet's handle row: the 44px touch target and its rule, on the 4px scale. */
-  --spacing-sheet-handle: calc(var(--space-1) * 12);
+  --spacing-sheet-handle: var(--sheet-handle-h);
+  --spacing-map: var(--map-h);
+
+  --container-measure: var(--measure);
 
   --radius-none: var(--radius-none);
   --radius-xs: var(--radius-xs);
@@ -114,33 +121,68 @@
   font: var(--type-code);
 }
 
+/*
+ * Shared class recipes: one utility for a class string that three or more
+ * files would otherwise repeat. Each works with variants, such as
+ * `data-focus-visible:focus-ring`.
+ */
+
+/* Keyboard focus: a 2px accent outline, 2px outside the edge, never transitioned. */
+@utility focus-ring {
+  outline: var(--focus-ring) solid var(--color-accent);
+  outline-offset: var(--focus-ring);
+}
+
+/* The same outline drawn inside the edge, for a control whose frame or region would clip it. */
+@utility focus-ring-inset {
+  outline: var(--focus-ring) solid var(--color-accent);
+  outline-offset: calc(var(--focus-ring) * -1);
+}
+
+/* The frame of a menu, listbox, popover or dialog. */
+@utility overlay-frame {
+  @apply rounded-xs border border-line-strong bg-canvas shadow-overlay;
+}
+
+/* A row in a menu or listbox: `control` height, and the panel fill and accent leading rule while focused. */
+@utility option-row {
+  @apply type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent pr-3 pl-2.5 outline-none;
+  @apply data-focused:border-accent data-focused:bg-panel;
+}
+
+/* The chrome's only state transition: color, fill and edge, at `duration-fast`. */
+@utility transition-chrome {
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The desk beside the docked inspector. */
+@utility grid-cols-desk {
+  grid-template-columns: minmax(0, 1fr) var(--spacing-inspector);
+}
+
 @layer base {
-  body {
-    margin: 0;
-  }
-
-  :where([data-ui], [data-ui] *, [data-rac], [data-rac] *),
-  :where([data-ui], [data-ui] *, [data-rac], [data-rac] *)::before,
-  :where([data-ui], [data-ui] *, [data-rac], [data-rac] *)::after {
-    box-sizing: border-box;
-  }
-
-  :where([data-ui], [data-rac]) :where(button, input, textarea),
-  :where(button, input, textarea):where([data-rac]) {
-    margin: 0;
-    font: inherit;
-    color: inherit;
-    letter-spacing: inherit;
-  }
-
-  :where([data-ui]) :where(h1, h2, h3, h4, p, pre, figure, ul, ol) {
-    margin: 0;
+  /*
+   * Below lg the page scrolls under the sticky bottom sheet, so focus scrolling
+   * keeps a control clear of the collapsed sheet: its handle, plus one step for
+   * the sheet's top rule.
+   */
+  html {
+    @variant max-lg {
+      scroll-padding-bottom: calc(var(--spacing-sheet-handle) + var(--spacing));
+    }
   }
 
   /*
    * Preflight stops at the element OpenChart renders into, which lays out its
    * own DOM against browser defaults. The inherited values preflight sets on the
-   * root start over at the boundary.
+   * root start over at the boundary. The element's box and font are utilities
+   * where Preview sets the class.
    */
   .studio-chart,
   .studio-chart *,
@@ -160,39 +202,10 @@
   }
 }
 
-/*
- * The element OpenChart renders into: the chart's box, and the font its HTML
- * inherits, since the chart font is never the chrome font.
- */
+/* Inter, the default chart theme's font (`font-chart`). The chrome never uses it. */
 @font-face {
   font-family: "Inter Variable";
   src: url("../assets/InterVariable.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
-}
-
-@layer components {
-  .studio-chart {
-    width: 100%;
-    min-width: 0;
-    min-height: 0;
-    font-family: "Inter Variable", Inter, system-ui, sans-serif;
-  }
-
-  .studio-chart[data-kind="map"] {
-    height: 500px;
-  }
-}
-
-/*
- * Below lg the page scrolls under the sticky bottom sheet, so focus scrolling
- * keeps a control clear of the collapsed sheet: its handle, plus one step for
- * the sheet's top rule.
- */
-@layer base {
-  html {
-    @variant max-lg {
-      scroll-padding-bottom: calc(var(--spacing-sheet-handle) + var(--spacing));
-    }
-  }
 }

@@ -26,12 +26,11 @@ export interface DialogProps {
 }
 
 /** A flat translucent ink over the page, with no blur. */
-const BACKDROP_CLASSES = 'fixed inset-0 flex items-center justify-center bg-ink/40 p-4';
-const FRAME_CLASSES =
-  'w-110 max-w-full rounded-xs border border-line-strong bg-canvas shadow-overlay';
+const BACKDROP_CLASSES = 'fixed inset-0 flex items-center justify-center bg-scrim p-4';
+const FRAME_CLASSES = 'w-110 max-w-full overlay-frame';
 const DIALOG_CLASSES = 'outline-none';
 const HEAD_CLASSES = 'flex items-start justify-between gap-2 px-4 pt-4 pb-2';
-const TITLE_CLASSES = 'type-headline-small m-0 text-ink';
+const TITLE_CLASSES = 'type-headline-small text-ink';
 const BODY_CLASSES = 'type-body-large grid gap-3 px-4 pb-4 text-ink-2';
 const FOOT_CLASSES = 'flex justify-end gap-2 border-t border-line px-4 py-3';
 

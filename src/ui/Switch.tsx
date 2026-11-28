@@ -32,14 +32,14 @@ export function Switch({ label, value, onChange, isDisabled }: SwitchProps) {
         aria-hidden="true"
         className={classes(
           'flex h-icon w-7 shrink-0 items-center rounded-xs border border-line-control bg-canvas px-1',
-          'transition-[background-color,border-color] duration-fast ease-out motion-reduce:transition-none',
+          'transition-chrome',
           'group-data-hovered:not-group-data-selected:border-line-strong group-data-selected:justify-end',
           'group-data-selected:not-group-data-disabled:border-ink group-data-selected:not-group-data-disabled:bg-ink',
-          'group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-accent',
+          'group-data-focus-visible:focus-ring',
           'group-data-disabled:border-line group-data-disabled:bg-panel',
         )}
       >
-        <span className="size-2 bg-muted transition-colors duration-fast ease-out group-data-selected:not-group-data-disabled:bg-canvas motion-reduce:transition-none" />
+        <span className="size-2 bg-muted transition-chrome group-data-selected:not-group-data-disabled:bg-canvas" />
       </span>
       <span className="truncate" title={label}>
         {label}

@@ -21,8 +21,6 @@ interface Rule {
   extensions?: string[];
   /** Files, relative to the repo root, where the pattern is allowed. */
   allow?: string[];
-  /** Limit the rule to these folders. */
-  folders?: string[];
 }
 
 const rules: Rule[] = [
@@ -68,10 +66,28 @@ const rules: Rule[] = [
   },
   { name: 'a Tailwind arbitrary font size', pattern: /\btext-\[\d/ },
   {
+    name: 'a Tailwind opacity modifier on a color',
+    pattern:
+      /\b(bg|text|border|outline|ring|fill|stroke|divide|decoration|shadow|caret|accent)-[a-z][\w-]*\/\d/,
+    extensions: ['.ts', '.tsx'],
+  },
+  {
+    name: 'a token or calc in an arbitrary class value',
+    // `--trigger-width` is React Aria's runtime width of an overlay's trigger, not a token.
+    pattern: /-\[[^\]\s'"]*(var\(--|calc\()|-\(--(?!trigger-width\))/,
+    extensions: ['.ts', '.tsx'],
+  },
+  {
+    name: 'the chart font outside the chart',
+    pattern: /\bfont-chart\b/,
+    // Defined in the tokens, mapped in the theme, and set only on the element OpenChart renders into.
+    allow: ['src/styles/tokens.css', 'src/styles/app.css', 'src/Preview.tsx'],
+  },
+  {
     name: 'a style prop',
     pattern: /\bstyle=/,
-    // Runtime values only: the swatch's color, the slider's filled length and the paper's width.
-    allow: ['src/ui/ColorField.tsx', 'src/ui/Slider.tsx', 'src/editor/Canvas.tsx'],
+    // Runtime values only: the swatch's color and the paper's width.
+    allow: ['src/ui/ColorField.tsx', 'src/editor/Canvas.tsx'],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },
   { name: 'a studio.css import', pattern: /studio\.css/ },
@@ -96,7 +112,6 @@ function violations(rule: Rule): string[] {
   return files
     .filter((file) => !rule.allow?.includes(file))
     .filter((file) => !rule.extensions || rule.extensions.some((ext) => file.endsWith(ext)))
-    .filter((file) => !rule.folders || rule.folders.some((folder) => file.startsWith(`${folder}/`)))
     .flatMap((file) =>
       readFileSync(join(root, file), 'utf8')
         .split('\n')

@@ -23,7 +23,7 @@ export interface SectionProps {
 const HEAD_CLASSES =
   'type-label-strong flex h-8 w-full cursor-pointer items-center gap-2 px-3 text-left text-ink ' +
   'pointer-coarse:h-control data-hovered:bg-panel ' +
-  'data-focus-visible:-outline-offset-2 data-focus-visible:outline-2 data-focus-visible:outline-accent';
+  'data-focus-visible:focus-ring-inset';
 
 /** A collapsible inspector section; its head is a button with `aria-expanded`. */
 export function Section({ title, meta, defaultExpanded = true, children }: SectionProps) {
@@ -32,7 +32,7 @@ export function Section({ title, meta, defaultExpanded = true, children }: Secti
       defaultExpanded={defaultExpanded}
       className="group border-t border-line first:border-t-0"
     >
-      <Heading className="m-0">
+      <Heading>
         <AriaButton slot="trigger" className={HEAD_CLASSES}>
           <span className="text-muted transition-transform duration-fast ease-out group-data-expanded:rotate-90">
             <Icon name="caret-right" />

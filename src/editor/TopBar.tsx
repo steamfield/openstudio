@@ -16,9 +16,9 @@ const BAR_CLASSES =
   'lg:col-span-2 lg:h-topbar lg:flex-nowrap';
 const STEP_LINK_CLASSES =
   'type-body-strong -mb-px inline-flex min-h-topbar items-center gap-2 border-b-2 border-transparent pt-0.5 ' +
-  'text-muted no-underline transition-colors duration-fast ease-out hover:text-ink ' +
+  'text-muted no-underline transition-chrome hover:text-ink ' +
   'aria-[current=step]:border-accent aria-[current=step]:text-ink ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+  'focus-visible:focus-ring';
 
 /** The placeholder for the OpenChart mark and the product name. */
 function Brand(): JSX.Element {

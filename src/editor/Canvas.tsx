@@ -36,8 +36,7 @@ const DESK_CLASSES =
   'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES =
-  'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+  'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line focus-visible:focus-ring';
 /** Without data the chart keeps its element but takes no room, no pointer and no focus. */
 const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
 
@@ -88,7 +87,7 @@ function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.E
 function EditHint(): JSX.Element {
   const { state } = useEditor();
   return (
-    <p className="type-label m-0 mx-auto w-full max-w-192 text-ink-2">
+    <p className="type-label mx-auto w-full max-w-192 text-ink-2">
       {state.editing ? EDITING_HINT : READING_HINT}
     </p>
   );

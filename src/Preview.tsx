@@ -213,7 +213,11 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           {error}
         </p>
       )}
-      <div className="studio-chart" data-kind={kind} ref={container} />
+      <div
+        className="studio-chart w-full min-w-0 min-h-0 font-chart data-[kind=map]:h-map"
+        data-kind={kind}
+        ref={container}
+      />
     </>
   );
 });

@@ -28,7 +28,7 @@ import { TopBar } from './TopBar';
 /** Row 3 of the large grid holds the canvas, the aside and the Data step. */
 const FRAME_CLASSES =
   'min-h-screen bg-canvas type-body text-ink ' +
-  'lg:grid lg:h-screen lg:grid-cols-[minmax(0,1fr)_var(--spacing-inspector)] lg:grid-rows-[auto_auto_minmax(0,1fr)]';
+  'lg:grid lg:h-screen lg:grid-cols-desk lg:grid-rows-[auto_auto_minmax(0,1fr)]';
 const DATA_FRAME_CLASSES = 'grid grid-cols-1 content-start';
 /** A column, so the aside can take the height the canvas leaves and pin its sheet to the bottom. */
 const DESK_FRAME_CLASSES = 'flex flex-col';
@@ -70,10 +70,7 @@ export function Shell(): JSX.Element {
   const isData = route.name === 'data';
   const [isSheetExpanded, setSheetExpanded] = useState(false);
   return (
-    <div
-      data-ui
-      className={classes(FRAME_CLASSES, isData ? DATA_FRAME_CLASSES : DESK_FRAME_CLASSES)}
-    >
+    <div className={classes(FRAME_CLASSES, isData ? DATA_FRAME_CLASSES : DESK_FRAME_CLASSES)}>
       <TopBar />
       <EditorNotice />
       <Canvas isHidden={isData} />

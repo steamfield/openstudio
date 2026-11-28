@@ -52,7 +52,7 @@ export interface FieldProps {
 }
 
 const ROW_CLASSES =
-  'grid min-h-control grid-cols-[calc(var(--spacing)*24)_minmax(0,1fr)] items-center gap-x-2 gap-y-1';
+  'grid min-h-control grid-cols-[--spacing(24)_minmax(0,1fr)] items-center gap-x-2 gap-y-1';
 const STACK_CLASSES = 'grid grid-cols-[minmax(0,1fr)] gap-y-1';
 /** In a row layout the help and error sit under the control, not under the label. */
 const ROW_NOTE_CLASSES = 'col-start-2';

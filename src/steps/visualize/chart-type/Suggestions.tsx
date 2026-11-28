@@ -114,13 +114,10 @@ export function Suggestions({
         </Field>
       ))}
       {caption && <p className="type-caption text-muted">{caption}</p>}
-      <h2 id={headingId} className="type-label-strong m-0 pt-2 text-ink">
+      <h2 id={headingId} className="type-label-strong pt-2 text-ink">
         Suggested for your data
       </h2>
-      <fieldset
-        aria-labelledby={headingId}
-        className="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0"
-      >
+      <fieldset aria-labelledby={headingId} className="grid min-w-0 grid-cols-3 gap-2">
         {result.recommendations.map((recommendation) => (
           <Tile
             key={recommendation.id}
@@ -131,7 +128,7 @@ export function Suggestions({
         ))}
       </fieldset>
       {result.recommendations.length > 0 && (
-        <ul className="m-0 grid list-none gap-1 p-0">
+        <ul className="grid gap-1">
           {result.recommendations.map((recommendation) => (
             <li key={recommendation.id} className="type-caption text-muted">
               <span className="text-ink-2">{recommendation.title}.</span> {recommendation.reason}{' '}

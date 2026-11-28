@@ -53,7 +53,7 @@ export function Gallery({ spec, onChange }: GalleryProps): JSX.Element {
 
   return (
     <div className="grid border-t border-line">
-      <p className="type-caption m-0 px-3 pt-3 text-muted">
+      <p className="type-caption px-3 pt-3 text-muted">
         Axes, labels and annotations are reset for the new composition; Undo restores them.
       </p>
       {COMPOSITION_GROUPS.map((group, index) => (
@@ -61,12 +61,12 @@ export function Gallery({ spec, onChange }: GalleryProps): JSX.Element {
           key={group.name}
           className="grid gap-2 border-t border-line p-3 first-of-type:border-t-0"
         >
-          <h2 id={`${headingId}-${index}`} className="type-label-strong m-0 text-ink">
+          <h2 id={`${headingId}-${index}`} className="type-label-strong text-ink">
             {group.name}
           </h2>
           <fieldset
             aria-labelledby={`${headingId}-${index}`}
-            className="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0"
+            className="grid min-w-0 grid-cols-3 gap-2"
           >
             {group.kinds.map((kind) => (
               <Tile

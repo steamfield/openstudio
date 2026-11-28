@@ -38,11 +38,11 @@ const SEGMENT_CLASSES =
   'type-label inline-flex cursor-pointer items-center gap-2 border-l border-line-strong px-3 ' +
   // The frame's border sits outside the segments, so on touch each segment is the full 44px.
   'pointer-coarse:min-h-control ' +
-  'text-ink-2 transition-colors duration-fast ease-out first:border-l-0 ' +
+  'text-ink-2 transition-chrome first:border-l-0 ' +
   'data-hovered:bg-panel data-hovered:text-ink ' +
   'data-selected:bg-ink data-selected:text-canvas ' +
   'data-disabled:cursor-not-allowed data-disabled:bg-panel data-disabled:text-muted ' +
-  'data-focus-visible:-outline-offset-4 data-focus-visible:outline-2 data-focus-visible:outline-accent';
+  'data-focus-visible:focus-ring-inset';
 
 /** A segmented control; the selected segment is filled with `ink`. */
 export function Segmented<T extends string>({

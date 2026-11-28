@@ -44,7 +44,7 @@ function JsonEditor(): JSX.Element {
         </>
       }
     >
-      <p className="m-0">This is the same VizSpec used by the library. Editing JSON is optional.</p>
+      <p>This is the same VizSpec used by the library. Editing JSON is optional.</p>
       <TextArea label="JSON spec" value={json} onChange={setJson} rows={JSON_ROWS} isMono />
       {error && <Notice tone="danger" title={error} />}
     </Dialog>

@@ -89,17 +89,17 @@ function RadioOptionRow({ label, value, isDisabled }: RadioOption<string>) {
       isDisabled={isDisabled}
       className={classes(
         'group type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-hovered:bg-panel data-disabled:cursor-not-allowed data-disabled:text-muted',
-        'transition-[background-color] duration-fast ease-out motion-reduce:transition-none',
+        'transition-chrome',
       )}
     >
       <span
         aria-hidden="true"
         className={classes(
           'grid size-icon shrink-0 place-content-center rounded-full border border-line-control bg-canvas',
-          'transition-[background-color,border-color] duration-fast ease-out motion-reduce:transition-none',
+          'transition-chrome',
           'group-data-hovered:not-group-data-selected:not-group-data-invalid:border-line-strong',
           'group-data-selected:not-group-data-disabled:not-group-data-invalid:border-ink group-data-selected:not-group-data-disabled:bg-ink',
-          'group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-accent',
+          'group-data-focus-visible:focus-ring',
           'group-data-invalid:not-group-data-disabled:border-danger group-data-disabled:border-line group-data-disabled:bg-panel',
         )}
       >

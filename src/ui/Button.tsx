@@ -62,8 +62,8 @@ export type ButtonProps = ButtonLook & (WordButton | IconOnlyButton) & (PressAct
 
 const BASE_CLASSES =
   'type-label inline-flex h-control items-center justify-center gap-2 whitespace-nowrap no-underline ' +
-  'cursor-pointer transition-colors duration-fast ease-out ' +
-  'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent ' +
+  'cursor-pointer transition-chrome ' +
+  'data-focus-visible:focus-ring ' +
   'data-disabled:cursor-not-allowed';
 
 /** Edge, fill and text color for each variant, including its hover and disabled states. */

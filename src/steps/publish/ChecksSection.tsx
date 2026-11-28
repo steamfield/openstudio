@@ -29,16 +29,16 @@ export function ChecksSection({
   return (
     <section aria-label="Checks">
       <Section title="Checks" meta={`${failedChecks} open`}>
-        <p className="type-caption m-0 text-muted">
+        <p className="type-caption text-muted">
           Checks explain measurable issues. They never rewrite your finding.
         </p>
         {diagnostics.length === 0 ? (
-          <p className="type-body m-0 text-ink-2">
+          <p className="type-body text-ink-2">
             No issues found by the available checks. Review the chart with your readers before
             publishing.
           </p>
         ) : (
-          <ul className="m-0 grid list-none gap-0 p-0">
+          <ul className="grid gap-0">
             {diagnostics.map((item, index) => {
               const { fix } = item;
               return (
@@ -46,7 +46,7 @@ export function ChecksSection({
                   key={`${item.code}:${index}`}
                   className="grid gap-0.5 border-t border-line py-2 first:border-t-0 first:pt-0"
                 >
-                  <p className="type-body m-0 text-ink">{item.message}</p>
+                  <p className="type-body text-ink">{item.message}</p>
                   {/* The line break keeps the message and context apart in the item's text content. */}
                   {'\n'}
                   <div className="flex items-baseline gap-3">

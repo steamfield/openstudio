@@ -24,7 +24,7 @@ export function NoDataScreen(): JSX.Element {
   return (
     <div className="flex min-h-75 flex-col items-start justify-center gap-3 p-8">
       <h2 className="type-headline-small text-ink">No data yet</h2>
-      <p className="type-body-large max-w-[44ch] text-ink-2">
+      <p className="type-body-large max-w-measure text-ink-2">
         A chart needs a table. Paste one, drop a file or open a sample in the Data step, and it is
         drawn here.
       </p>
