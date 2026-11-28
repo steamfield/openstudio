@@ -1,4 +1,9 @@
-import { type JSX, type RefObject, useRef } from 'react';
+/** The chart canvas, preview controls and observation details. */
+import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
+import { type JSX, type RefObject, useMemo, useRef } from 'react';
+import { type ChartRef, formatRef, refFromElement } from '../core/chart-ref';
+import { ANNOTATION_APPEND_PATH, withEditableAnnotationIds } from '../core/edit';
+import { chartOf, type SupportedSpec } from '../core/spec-kind';
 import { Preview } from '../Preview';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -52,9 +57,32 @@ function PaperState(): JSX.Element | null {
   return null;
 }
 
+function useCanvasEdit(
+  spec: SupportedSpec,
+): (element: ElementRef, transaction: EditTransaction) => void {
+  const { apply, dispatch } = useEditor();
+  return (element, transaction) => {
+    const target: ChartRef | null =
+      element.type === 'annotation' && element.path === ANNOTATION_APPEND_PATH
+        ? { kind: 'annotation', id: crypto.randomUUID() }
+        : refFromElement(element, spec);
+    if (!target) {
+      dispatch({ type: 'noticeShown', message: 'This note has no unique id. Edit another note.' });
+      return;
+    }
+    apply({ name: 'canvas.edit', input: { target: formatRef(target), transaction } });
+  };
+}
+
 /** The paper: the chart at the preview width, as the reader will see it. */
 function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.Element {
-  const { state, dispatch, spec, previewSpec, previewRef, change, hasData } = useEditor();
+  const { state, dispatch, spec, previewSpec, previewRef, hasData } = useEditor();
+  const editing = state.editing && previewSpec === spec;
+  const drawnSpec = useMemo(() => {
+    const chart = editing ? chartOf(previewSpec) : null;
+    return chart ? withEditableAnnotationIds(chart) : previewSpec;
+  }, [editing, previewSpec]);
+  const edit = useCanvasEdit(drawnSpec);
   return (
     <section
       ref={paperRef}
@@ -67,12 +95,12 @@ function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.E
       <div inert={!hasData} className={hasData ? undefined : NO_DATA_PREVIEW_CLASSES}>
         <Preview
           ref={previewRef}
-          editing={state.editing && previewSpec === spec}
+          editing={editing}
           onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
-          spec={previewSpec}
+          spec={drawnSpec}
           editSource={spec}
           replay={state.replay}
-          onChange={change}
+          onEdit={edit}
           onInspect={(selection) => dispatch({ type: 'selectionChanged', selection })}
           onError={(message) =>
             dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })

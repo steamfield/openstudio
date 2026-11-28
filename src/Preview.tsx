@@ -1,10 +1,11 @@
+/** Draws chart, map and table previews and forwards chart edits to the editor. */
 import type {
   ChartSpec,
   DataRow,
   DesignDiagnostic,
   EditTransaction,
+  ElementRef,
   ReaderSelection,
-  VizSpec,
 } from '@opendata-ai/openchart-core';
 import { diagnoseChart } from '@opendata-ai/openchart-engine';
 import {
@@ -19,22 +20,29 @@ import {
   type TableInstance,
 } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { applyElementEdit } from './core/edit';
+import { elementFromEdit } from './core/edit';
 import type { SupportedSpec } from './core/spec-kind';
 
+/** The supported spec guard and type used by preview callers. */
 export { isSupported, type SupportedSpec } from './core/spec-kind';
+/** Controls for the rendered preview. */
 export interface PreviewHandle {
+  /**
+   * Exports the current preview in the requested format.
+   * @throws {Error} When the preview cannot render or export the requested format.
+   */
   export(format: 'svg' | 'png' | 'csv'): string | Promise<Blob> | Promise<string>;
+  /** Clears the reader's pinned observations. */
   clearSelection(): void;
 }
 interface PreviewProps {
   spec: SupportedSpec;
-  /** Canonical document; a filtered preview must never replace authored rows. */
+  /** Canonical document for reviewing a filtered preview. */
   editSource?: SupportedSpec;
   replay: number;
   editing?: boolean;
   onReview?: (diagnostics: DesignDiagnostic[]) => void;
-  onChange: (spec: VizSpec) => void;
+  onEdit?: (target: ElementRef, transaction: EditTransaction) => void;
   onInspect: (state: ReaderSelection) => void;
   /**
    * Receives the engine's message whenever the chart cannot be drawn, and null
@@ -43,15 +51,16 @@ interface PreviewProps {
   onError?: (message: string | null) => void;
 }
 
+/** Renders the visualization and makes its export available through a ref. */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
-  { spec, editSource = spec, replay, editing = false, onReview, onChange, onInspect, onError },
+  { spec, editSource = spec, replay, editing = false, onReview, onEdit, onInspect, onError },
   ref,
 ) {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | TableInstance | GeoMapInstance | null>(null);
   const reader = useRef<ReaderController | null>(null);
-  const latest = useRef({ spec, editSource, onChange, onInspect, onReview, onError });
-  latest.current = { spec, editSource, onChange, onInspect, onReview, onError };
+  const latest = useRef({ spec, editSource, onEdit, onInspect, onReview, onError });
+  latest.current = { spec, editSource, onEdit, onInspect, onReview, onError };
   const [error, setError] = useState('');
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
@@ -117,13 +126,13 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           ],
           announcement: 'Observation pinned.',
         });
-      const edit = (change: EditTransaction) => {
-        try {
-          if (!('type' in latest.current.editSource))
-            latest.current.onChange(applyElementEdit(latest.current.editSource, change));
-        } catch (reason) {
-          setError(reason instanceof Error ? reason.message : String(reason));
-        }
+      const edit = (transaction: EditTransaction) => {
+        const drawn = mountedSpec.current;
+        const first = transaction.ops[0];
+        if (!drawn || 'type' in drawn || !first) return;
+        // The renderer's callback carries source paths and no element reference.
+        const target = elementFromEdit(drawn, first);
+        if (target) latest.current.onEdit?.(target, transaction);
       };
       try {
         // OpenChart can write scale defaults into the encoding it receives.
