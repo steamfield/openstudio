@@ -1,18 +1,30 @@
 /** Applies chart Refine settings and names each change for history. */
 
-import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
+import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { refLabel } from '../chart-ref';
 import { markOf } from '../chart-type';
-import { assertCompositionObservations, encodingRows, fieldChannel } from '../composition';
+import { fieldChannel } from '../composition';
 import { type StudioProject, updateSpec } from '../project';
 import { withSeriesColor } from '../series-style';
 import { chartOf } from '../spec-kind';
 import { defineOperation, readBoolean, readOneOf, readRef, readString } from './define';
+import {
+  checkedEncoding,
+  withAreaComparison,
+  withAxisFormat,
+  withAxisShown,
+  withAxisTitle,
+  withCategoryOrder,
+  withDataLabels,
+  withEndpointLabels,
+  withIntervalEndpoint,
+  withNominalField,
+  withZeroBaseline,
+} from './refine-chart-spec';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const AXES = ['x', 'y'] as const;
 const AXIS_NAMES = { x: 'horizontal axis', y: 'vertical axis' };
-const ROLE_KEYS = ['x', 'y', 'color', 'facet', 'row', 'column'] as const;
 const BASELINES = {
   auto: 'Set an automatic baseline',
   true: 'Include zero',
@@ -36,7 +48,6 @@ const AREA_COMPARISONS = {
 };
 
 type Axis = (typeof AXES)[number];
-type CategoryOrder = 'source' | 'ascending' | 'descending';
 
 function axisInput(input: unknown) {
   return readOneOf(input, 'axis', AXES);
@@ -60,92 +71,6 @@ function axisEdit(
     if (!channel) throw new OperationRefusedError(`This chart has no ${AXIS_NAMES[axis]}.`);
     return checkedEncoding(chart, { ...chart.encoding, [axis]: edit(channel, chart) });
   });
-}
-
-function axisConfig(channel: EncodingChannel) {
-  return typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
-}
-
-function roles(encoding: Encoding) {
-  return ROLE_KEYS.map((key) => {
-    const channel = encoding[key];
-    return channel && 'field' in channel ? [channel.field, channel.type] : null;
-  });
-}
-
-/**
- * Checks observation identities when a field role or type changes, then sets the encoding.
- * @throws {OperationRefusedError} When the new roles cannot draw the observations.
- * @throws {Error} When chart transforms fail to prepare the observations.
- */
-export function checkedEncoding(chart: ChartSpec, encoding: Encoding): ChartSpec {
-  if (JSON.stringify(roles(encoding)) !== JSON.stringify(roles(chart.encoding))) {
-    const rows = encodingRows(chart);
-    try {
-      assertCompositionObservations(markOf(chart), encoding, rows);
-    } catch (cause) {
-      if (!(cause instanceof Error)) throw cause;
-      throw new OperationRefusedError(cause.message, { cause });
-    }
-  }
-  return { ...chart, encoding } as ChartSpec;
-}
-
-/** Sets endpoint visibility while retaining the authored label options. */
-export function withEndpointLabels(
-  chart: ChartSpec,
-  choice: keyof typeof ENDPOINT_LABELS,
-): ChartSpec {
-  const { endpointLabels } = chart;
-  if (typeof endpointLabels !== 'object' || !endpointLabels)
-    return { ...chart, endpointLabels: choice === 'auto' ? undefined : choice === 'on' };
-  const existing = { ...endpointLabels };
-  if (choice === 'auto') delete existing.show;
-  else existing.show = choice === 'on';
-  return { ...chart, endpointLabels: Object.keys(existing).length ? existing : undefined };
-}
-
-/** Sets label density while retaining the authored options when labels are shown. */
-export function withDataLabels(chart: ChartSpec, choice: keyof typeof DATA_LABELS): ChartSpec {
-  const existing = typeof chart.labels === 'object' ? chart.labels : undefined;
-  return { ...chart, labels: choice === 'none' ? false : { ...existing, density: choice } };
-}
-
-/** Sets whether the axis includes zero, leaving it to the chart for automatic. */
-export function withZeroBaseline(
-  channel: EncodingChannel,
-  choice: keyof typeof BASELINES,
-): EncodingChannel {
-  return {
-    ...channel,
-    scale: { ...channel.scale, zero: choice === 'auto' ? undefined : choice === 'true' },
-  };
-}
-
-/** Sets category sorting, with null retaining source order. */
-export function withCategoryOrder(
-  channel: EncodingChannel,
-  choice: CategoryOrder,
-): EncodingChannel {
-  return { ...channel, sort: choice === 'source' ? null : choice };
-}
-
-/** Sets the area stack, with null drawing overlapping areas. */
-export function withAreaComparison(
-  chart: ChartSpec,
-  choice: keyof typeof AREA_COMPARISONS,
-): Encoding {
-  const { y } = chart.encoding;
-  return y
-    ? { ...chart.encoding, y: { ...y, stack: choice === 'overlap' ? null : choice } }
-    : chart.encoding;
-}
-
-function withNominalField(chart: ChartSpec, key: 'color' | 'facet', field: string) {
-  const encoding = { ...chart.encoding };
-  if (field) encoding[key] = { field, type: 'nominal' };
-  else delete encoding[key];
-  return checkedEncoding(chart, encoding);
 }
 
 function seriesColorInput(input: unknown) {
@@ -175,17 +100,14 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
         ? `Set the ${AXIS_NAMES[axis]} title to “${title}”`
         : `Clear the ${AXIS_NAMES[axis]} title`,
     run: (project, { axis, title }) =>
-      axisEdit(project, axis, (channel) => ({
-        ...channel,
-        axis: { ...axisConfig(channel), title },
-      })),
+      axisEdit(project, axis, (channel) => withAxisTitle(channel, title)),
   }),
   defineOperation({
     name: 'axis.setShown',
     parse: (input) => ({ axis: axisInput(input), shown: readBoolean(input, 'shown') }),
     label: ({ axis, shown }) => `${shown ? 'Show' : 'Hide'} the ${AXIS_NAMES[axis]}`,
     run: (project, { axis, shown }) =>
-      axisEdit(project, axis, (channel) => ({ ...channel, axis: shown ? {} : false })),
+      axisEdit(project, axis, (channel) => withAxisShown(channel, shown)),
   }),
   defineOperation({
     name: 'axis.setFormat',
@@ -198,11 +120,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
         ? `Set the ${AXIS_NAMES[axis]} format to “${format}”`
         : `Use automatic formatting on the ${AXIS_NAMES[axis]}`,
     run: (project, { axis, format }) =>
-      axisEdit(project, axis, (channel) => ({
-        ...channel,
-        format,
-        axis: { ...axisConfig(channel), format },
-      })),
+      axisEdit(project, axis, (channel) => withAxisFormat(channel, format)),
   }),
   defineOperation({
     name: 'axis.setZeroBaseline',
@@ -224,7 +142,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
           throw new OperationRefusedError(
             'Interval endpoints apply to the horizontal axis of an interval chart.',
           );
-        return checkedEncoding(chart, { ...chart.encoding, x2: { field, type: 'quantitative' } });
+        return checkedEncoding(chart, withIntervalEndpoint(chart, field));
       }),
   }),
   defineOperation({
@@ -243,13 +161,15 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
     name: 'colors.setField',
     parse: (input) => readString(input, 'field'),
     label: (field) => (field ? `Color by ${field}` : 'Use one color'),
-    run: (project, field) => chartEdit(project, (chart) => withNominalField(chart, 'color', field)),
+    run: (project, field) =>
+      chartEdit(project, (chart) =>
+        checkedEncoding(chart, withNominalField(chart, 'color', field)),
+      ),
   }),
   defineOperation({
     name: 'colors.setSeriesColor',
     parse: seriesColorInput,
-    label: ({ ref, color }, project) =>
-      `Set ${ref.name ? refLabel(ref, project) : 'the blank series'} color to ${color}`,
+    label: ({ ref, color }, project) => `Set ${refLabel(ref, project)} color to ${color}`,
     run: (project, { ref, color }) =>
       chartEdit(project, (chart) => withSeriesColor(chart, ref.name, color)),
   }),
@@ -257,7 +177,10 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
     name: 'mark.setSmallMultiples',
     parse: (input) => readString(input, 'field'),
     label: (field) => (field ? `Split into small multiples by ${field}` : 'Use a single panel'),
-    run: (project, field) => chartEdit(project, (chart) => withNominalField(chart, 'facet', field)),
+    run: (project, field) =>
+      chartEdit(project, (chart) =>
+        checkedEncoding(chart, withNominalField(chart, 'facet', field)),
+      ),
   }),
   defineOperation({
     name: 'mark.setAreaComparison',
@@ -283,6 +206,12 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
         ? `Use source order on the ${AXIS_NAMES[axis]}`
         : `Sort the ${AXIS_NAMES[axis]} in ${choice} order`,
     run: (project, { axis, choice }) =>
-      axisEdit(project, axis, (channel) => withCategoryOrder(channel, choice)),
+      axisEdit(project, axis, (channel) => {
+        if (channel.type !== 'nominal' && channel.type !== 'ordinal')
+          throw new OperationRefusedError(
+            `Category sorting requires a category field on the ${AXIS_NAMES[axis]}.`,
+          );
+        return withCategoryOrder(channel, choice);
+      }),
   }),
 ];

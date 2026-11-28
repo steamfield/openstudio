@@ -2,8 +2,9 @@
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useEffect, useMemo, useState } from 'react';
-import { type ChartRef, formatRef } from '../../../core/chart-ref';
+import { formatRef } from '../../../core/chart-ref';
 import { encodingFields, encodingRows } from '../../../core/composition';
+import type { StudioProject } from '../../../core/project';
 import { seriesColors, seriesNames } from '../../../core/series-style';
 import { useEditor } from '../../../editor/EditorProvider';
 import { messageOf } from '../../../editor/errors';
@@ -37,8 +38,12 @@ function useSeriesColors(chart: ChartSpec) {
 
 /** The colors section. */
 export function ColorsSection({ chart }: ColorsSectionProps): JSX.Element {
-  const { apply, applyInDialog } = useEditor();
-  const [fieldError, setFieldError] = useState('');
+  const { apply, applyInDialog, state } = useEditor();
+  const project = state.history.present;
+  const [fieldError, setFieldError] = useState<{ project: StudioProject; message: string } | null>(
+    null,
+  );
+  if (fieldError && fieldError.project !== project) setFieldError(null);
   const rows = encodingRows(chart);
   const color =
     chart.encoding.color && 'field' in chart.encoding.color ? chart.encoding.color : null;
@@ -48,24 +53,22 @@ export function ColorsSection({ chart }: ColorsSectionProps): JSX.Element {
   function setColorField(value: string) {
     try {
       applyInDialog({ name: 'colors.setField', input: { field: fromOption(value) ?? '' } });
-      setFieldError('');
+      setFieldError(null);
     } catch (cause) {
-      setFieldError(messageOf(cause));
+      setFieldError({ project, message: messageOf(cause) });
     }
   }
 
   function setColor(name: string, color: string) {
-    const ref: ChartRef = { kind: 'series', name };
     apply({
       name: 'colors.setSeriesColor',
-      // The shared string parser requires a nonempty name.
-      input: { ref: name ? formatRef(ref) : ref, color },
+      input: { ref: formatRef({ kind: 'series', name }), color },
     });
   }
 
   return (
     <Section title="Colors">
-      <Field label="Color by" error={fieldError}>
+      <Field label="Color by" error={fieldError?.message}>
         <Select
           label="Color by"
           options={withNone(fieldOptions(rows, chart.fields, encodingFields(chart)), 'One color')}

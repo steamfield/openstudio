@@ -8,7 +8,7 @@ import type {
   withDataLabels,
   withEndpointLabels,
   withZeroBaseline,
-} from '../../../core/operations/refine-chart';
+} from '../../../core/operations/refine-chart-spec';
 import type { SelectOption } from '../../../ui';
 
 /**
@@ -22,7 +22,7 @@ export {
   withDataLabels,
   withEndpointLabels,
   withZeroBaseline,
-} from '../../../core/operations/refine-chart';
+} from '../../../core/operations/refine-chart-spec';
 
 /** "Endpoint labels": automatic, shown, or hidden. */
 export type EndpointLabelsChoice = Parameters<typeof withEndpointLabels>[1];

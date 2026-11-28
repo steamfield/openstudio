@@ -38,6 +38,29 @@ test('refusing one color keeps the chart and leaves Undo disabled', async () => 
   expect(await readDocument(studio)).toEqual(before);
 });
 
+test('splitting by company clears the color field refusal', async () => {
+  const studio = await renderStudio();
+  const colors = studio.getByRole('group', { name: 'Colors', exact: true });
+  const alert = colors.getByRole('alert');
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+
+  await select(studio, /Color by$/, 'One color');
+  await expect.element(alert).toBeVisible();
+
+  await select(studio, /Small multiples$/, 'company');
+  await expect.element(undo).toHaveAccessibleDescription('Split into small multiples by company');
+  await expect.element(alert).not.toBeInTheDocument();
+
+  await undo.click();
+  await expect.element(undo).toBeDisabled();
+  await expect.element(alert).not.toBeInTheDocument();
+
+  await studio.getByRole('button', { name: 'Redo', exact: true }).click();
+  await select(studio, /Color by$/, 'One color');
+  await expect.element(undo).toHaveAccessibleDescription('Use one color');
+  await expect.element(alert).not.toBeInTheDocument();
+});
+
 test('a series with an empty name still has an undoable color', async () => {
   const project = newProject({
     ...rates,
