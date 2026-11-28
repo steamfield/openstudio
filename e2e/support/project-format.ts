@@ -45,7 +45,8 @@ export async function importRefusal(page: Page, fileName: string, text: string):
   await submitImport(page);
   const alert = dialog.getByRole('alert');
   await expect(alert).toBeVisible();
-  const message = await alert.innerText();
+  // WebKit ends a block's innerText with a newline; the message is the trimmed text.
+  const message = (await alert.innerText()).trim();
   await dialog.getByRole('button', { name: 'Close Start with your data', exact: true }).click();
   await expect(dialog).toBeHidden();
   return message;
