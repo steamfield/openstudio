@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { chooseSample } from './support/data';
-import { choose } from './support/fixtures';
+import { choose, press } from './support/fixtures';
 import { downloadProject, inspector, openEditor, paper } from './support/shell';
 import { goToTab, openSection } from './support/steps';
 import { columnSection, joinReport } from './support/table-map';
@@ -16,7 +16,7 @@ test('table: search, rows per page and phone layout change the table', async ({ 
   await openSection(panel, 'Table columns & reading');
   const search = paper(page).getByRole('searchbox', { name: 'Search table' });
   const searchable = (await search.count()) > 0;
-  await panel.getByRole('checkbox', { name: 'Let readers search', exact: true }).click();
+  await press(panel.getByRole('checkbox', { name: 'Let readers search', exact: true }));
   await expect(search).toHaveCount(searchable ? 0 : 1);
   await choose(panel, 'Rows per page', '5');
   await expect(paper(page).locator('tbody tr')).toHaveCount(5);
@@ -53,6 +53,6 @@ test('map: the join report follows the feature identifier and zoom toggles', asy
   await identifier.press('Tab');
   await expect(report).toContainText('matched no geo feature');
   const before = (await downloadProject(page)).spec.zoom;
-  await panel.getByRole('checkbox', { name: 'Allow reader zoom & pan', exact: true }).click();
+  await press(panel.getByRole('checkbox', { name: 'Allow reader zoom & pan', exact: true }));
   expect((await downloadProject(page)).spec.zoom).not.toEqual(before);
 });

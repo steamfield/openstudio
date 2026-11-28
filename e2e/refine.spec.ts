@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { chooseSample } from './support/data';
-import { choose } from './support/fixtures';
+import { choose, press } from './support/fixtures';
 import { seriesColor } from './support/refine';
 import { downloadProject, inspector, openEditor, paper } from './support/shell';
 import { goToTab, openSection, sectionTitles } from './support/steps';
@@ -41,7 +41,7 @@ test('refine: axis title, Show axis and Zero baseline change the chart', async (
   let spec = (await downloadProject(page)).spec;
   expect(spec.encoding.y.scale.zero).toBe(true);
   // Both axis sections have a "Show axis"; the vertical one is the second.
-  await panel.getByRole('checkbox', { name: 'Show axis', exact: true }).last().click();
+  await press(panel.getByRole('checkbox', { name: 'Show axis', exact: true }).last());
   spec = (await downloadProject(page)).spec;
   expect(spec.encoding.y.axis).toBe(false);
   await expect(paper(page)).not.toContainText('Revenue in billions');

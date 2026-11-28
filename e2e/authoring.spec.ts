@@ -7,7 +7,7 @@ import {
   preparedRows,
   showPreparedData,
 } from './support/data';
-import { choose, chosen, textOf, throttle } from './support/fixtures';
+import { choose, chosen, press, textOf, throttle } from './support/fixtures';
 import {
   applyJsonDocument,
   downloadProject,
@@ -35,7 +35,7 @@ test('summaries retain source data, export/reopen, and compose into an annotated
   );
   await choose(page, 'Summary', 'Mean');
   await choose(page, 'Summarize field', 'value');
-  await page.getByRole('group', { name: 'Group by' }).getByLabel('region', { exact: true }).check();
+  await press(page.getByRole('group', { name: 'Group by' }).getByLabel('region', { exact: true }));
   await page.getByRole('button', { name: 'Apply preparation' }).click();
   await showPreparedData(page);
   await expect(preparedRows(page)).toHaveText(['North10', 'South30']);
@@ -133,7 +133,7 @@ test('prepared tables align sparse JSON rows and counts discard percentage forma
   await expect(preparedHeader(page)).toHaveText('namevaluenote');
   await expect(preparedRows(page)).toHaveText(['A0.2—', 'A0.3estimate', 'B—missing']);
   await choose(page, 'Summary', 'Count of rows');
-  await page.getByRole('group', { name: 'Group by' }).getByLabel('name', { exact: true }).check();
+  await press(page.getByRole('group', { name: 'Group by' }).getByLabel('name', { exact: true }));
   await page.getByRole('button', { name: 'Apply preparation' }).click();
   await goToTab(page, 'Refine');
   const panel = inspector(page);
