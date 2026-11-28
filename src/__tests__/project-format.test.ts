@@ -101,7 +101,13 @@ describe('project format: version 1 files', () => {
         color: { field: 'kind', type: 'nominal' },
       },
     } as unknown as ChartSpec;
-    const project = parseEnvelope({ ...line, spec: donut, source: donut.data });
+    const {
+      sourceKey: _sourceKey,
+      sourceFields: _sourceFields,
+      sourceColumns: _sourceColumns,
+      ...envelope
+    } = line;
+    const project = parseEnvelope({ ...envelope, spec: donut, source: donut.data });
     expect(project.chartType).toBe('custom');
   });
 });

@@ -1,0 +1,52 @@
+/** Shape checks for project envelope fields: plain objects, lists, and the reserved and publishing fields. */
+
+const RESERVED_OBJECTS = ['columns', 'theme', 'geography', 'linkedSource', 'tables'];
+
+/** Whether a value is a plain object suitable for a project field. */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/** Whether every item in a list is a plain object. */
+export function isPlainObjectList(value: unknown): value is Record<string, unknown>[] {
+  if (!Array.isArray(value)) return false;
+  for (const item of value) {
+    if (!isPlainObject(item)) return false;
+  }
+  return true;
+}
+
+/** Whether every item in a list is text. */
+export function isStringList(value: unknown): value is string[] {
+  if (!Array.isArray(value)) return false;
+  for (const item of value) {
+    if (typeof item !== 'string') return false;
+  }
+  return true;
+}
+
+/**
+ * Check the publishing policy and reserved fields carried into version 2.
+ * @throws {Error} When an extension has the wrong shape, naming the field.
+ */
+export function checkProjectExtensions(project: Record<string, unknown>): void {
+  for (const key of RESERVED_OBJECTS) {
+    const field = project[key];
+    if (field === undefined) continue;
+    if (!isPlainObject(field) || (key === 'columns' && !Object.values(field).every(isPlainObject)))
+      throw new Error(`The project's "${key}" field must be an object.`);
+  }
+  if (project.story !== undefined && !isPlainObjectList(project.story))
+    throw new Error(`The project's "story" field must be a list of objects.`);
+
+  const { published } = project;
+  if (
+    published !== undefined &&
+    (!isPlainObject(published) ||
+      (published.columns !== 'chart' && !isStringList(published.columns)) ||
+      (published.getTheData !== undefined && !isStringList(published.getTheData)))
+  )
+    throw new Error(`The project's "published" field must name the columns to publish.`);
+}
