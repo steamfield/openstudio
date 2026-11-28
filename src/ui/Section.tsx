@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Button as AriaButton, Disclosure, DisclosurePanel, Heading } from 'react-aria-components';
+import { Icon } from './Icon';
 
 /**
  * Section: the inspector disclosure, React Aria's Disclosure on a `line`
@@ -18,7 +20,30 @@ export interface SectionProps {
   children: ReactNode;
 }
 
+const HEAD_CLASSES =
+  'type-label-strong flex h-8 w-full cursor-pointer items-center gap-2 px-3 text-left text-ink ' +
+  'pointer-coarse:h-control data-hovered:bg-panel ' +
+  'data-focus-visible:-outline-offset-2 data-focus-visible:outline-2 data-focus-visible:outline-accent';
+
 /** A collapsible inspector section; its head is a button with `aria-expanded`. */
-export function Section(_props: SectionProps) {
-  return <span data-stub="Section" />;
+export function Section({ title, meta, defaultExpanded = true, children }: SectionProps) {
+  return (
+    <Disclosure
+      defaultExpanded={defaultExpanded}
+      className="group border-t border-line first:border-t-0"
+    >
+      <Heading className="m-0">
+        <AriaButton slot="trigger" className={HEAD_CLASSES}>
+          <span className="text-muted transition-transform duration-fast ease-out group-data-expanded:rotate-90">
+            <Icon name="caret-right" />
+          </span>
+          {title}
+          {meta && <span className="type-caption ml-auto text-muted">{meta}</span>}
+        </AriaButton>
+      </Heading>
+      <DisclosurePanel>
+        <div className="grid gap-2 px-3 pt-1 pb-3">{children}</div>
+      </DisclosurePanel>
+    </Disclosure>
+  );
 }
