@@ -21,7 +21,12 @@ import {
   selectTitle,
   selectYears,
 } from '../editor/selectors';
-import { type EditorState, initialEditorState, type SaveStatus } from '../editor/state';
+import {
+  type EditorState,
+  editorReducer,
+  initialEditorState,
+  type SaveStatus,
+} from '../editor/state';
 import type { SupportedSpec } from '../Preview';
 import { referencePatterns, revenueSpec } from '../patterns';
 
@@ -151,10 +156,14 @@ describe('editor selectors', () => {
   });
 
   it.each<[string, Partial<EditorState>, boolean]>([
-    ['a failed save', { saveStatus: 'failed' }, true],
+    ['a failed save', { saveStatus: 'failed', saveFailureKind: 'failed' }, true],
     [
       'the next pending save while the failed-save notice shows',
-      { saveStatus: 'pending', notice: { tone: 'danger', message: 'Not saved.', source: 'save' } },
+      {
+        saveStatus: 'pending',
+        saveFailureKind: 'failed',
+        notice: { tone: 'danger', message: 'Not saved.', source: 'save' },
+      },
       true,
     ],
     ['a pending save with no notice', { saveStatus: 'pending' }, false],
@@ -197,6 +206,7 @@ const ROUTES: Record<Screen, EditorRoute> = {
 
 const FAILED_SAVE: Partial<EditorState> = {
   saveStatus: 'failed',
+  saveFailureKind: 'failed',
   notice: { tone: 'danger', message: 'Not saved.', source: 'save' },
 };
 
@@ -216,6 +226,33 @@ function visibleCandidates(state: EditorState, route: EditorRoute): PrimaryActio
 }
 
 describe('editor selectors: the one primary per screen', () => {
+  it('keeps Download project primary after storage fills until a save succeeds', () => {
+    const route = ROUTES.publish;
+    const failed = editorReducer(stateOf(revenueSpec), {
+      type: 'saveFailed',
+      kind: 'full',
+      message: 'This browser is out of space',
+    });
+    expect(selectPrimaryAction(failed, route)).toBe('downloadProject');
+
+    const interrupted = editorReducer(failed, { type: 'noticeShown', message: 'Chart exported.' });
+    expect(interrupted.notice).toEqual({
+      tone: 'info',
+      message: 'Chart exported.',
+      source: 'command',
+    });
+    expect(selectPrimaryAction(interrupted, route)).toBe('downloadProject');
+    expect(interrupted).toMatchObject({ saveStatus: 'failed', saveFailureKind: 'full' });
+
+    const pending = editorReducer(interrupted, { type: 'saveScheduled' });
+    expect(pending).toMatchObject({ saveStatus: 'pending', saveFailureKind: 'full' });
+    expect(selectPrimaryAction(pending, route)).toBe('downloadProject');
+
+    const saved = editorReducer(pending, { type: 'saveSucceeded' });
+    expect(saved).toMatchObject({ saveStatus: 'saved', saveFailureKind: null });
+    expect(selectPrimaryAction(saved, route)).toBe('export');
+  });
+
   it.each<[Screen, boolean, boolean, boolean, PrimaryAction]>([
     ['data', true, false, false, 'proceed'],
     ['data', true, true, false, 'proceed'],
@@ -262,11 +299,15 @@ describe('editor selectors: the one primary per screen', () => {
       { ...FAILED_SAVE, saveStatus: 'pending' },
       'downloadProject',
     ],
-    ['a save that worked after the failure', { ...FAILED_SAVE, saveStatus: 'saved' }, 'proceed'],
-    ['a failed save whose notice was dismissed', { saveStatus: 'failed', notice: null }, 'proceed'],
+    [
+      'a save that worked after the failure',
+      { ...FAILED_SAVE, saveStatus: 'saved', saveFailureKind: null },
+      'proceed',
+    ],
+    ['a failed save whose notice was dismissed', { ...FAILED_SAVE, notice: null }, 'proceed'],
     [
       'a failed save under an unrelated danger notice',
-      { saveStatus: 'failed', notice: { tone: 'danger', message: 'Failed.', source: 'command' } },
+      { ...FAILED_SAVE, notice: { tone: 'danger', message: 'Failed.', source: 'command' } },
       'proceed',
     ],
   ])('gives the primary to the right button after %s', (_case, overrides, expected) => {

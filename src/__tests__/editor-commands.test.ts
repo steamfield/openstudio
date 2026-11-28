@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { recordFor } from '../charts/chart-record';
+import { createChartSession, openChart } from '../charts/chart-session';
 import { compose } from '../core/composition';
 import type { OperationCall } from '../core/operations/types';
-import { MAX_PROJECT_BYTES, newProject } from '../core/project';
+import { MAX_PROJECT_BYTES, newProject, serializeProject } from '../core/project';
 import { createCommands } from '../editor/commands';
 import { applyJson, type DocumentEdits } from '../editor/importing';
-import type { EditorRoute } from '../editor/routes';
+import { chartHash, type EditorRoute, parseAppRoute } from '../editor/routes';
 import {
   type EditorAction,
   type EditorState,
@@ -12,6 +14,7 @@ import {
   initialEditorState,
 } from '../editor/state';
 import { revenueSpec } from '../patterns';
+import { createMemoryStore } from '../store/memory-store';
 import { pinned, titled } from './editor-state-fixtures';
 
 /** The editor's commands, run against a real state with the actions they send recorded. */
@@ -96,6 +99,120 @@ describe('editor commands: operation batches', () => {
     const { commands, dispatched } = commandsOver(stateWith(untitled));
     expect(commands.applyAll([])).toBe(true);
     expect(dispatched).toEqual([]);
+  });
+});
+
+describe('editor commands: library actions', () => {
+  const route: EditorRoute = { name: 'data' };
+
+  it('deletes after a refused save and lets Undo restore the last stored body', async () => {
+    const store = createMemoryStore();
+    const stored = titled('Stored title');
+    const body = serializeProject(stored);
+    const first = await store.put({ meta: recordFor(stored, null, 1), body });
+    const opened = await openChart(store, first.id);
+    if (opened.status !== 'ready') throw new Error('Expected to open the stored chart.');
+    const session = createChartSession(store, opened);
+    const last = await store.put({ meta: first, body }, { expectedRevision: first.revision });
+    const local = titled('Unsaved title');
+    const save = async () => (await session.save(local)).status === 'saved';
+    const { deps, dispatched } = depsOver(stateWith(local));
+    const notices: { message: string; undoChartId?: string }[] = [];
+    const commands = createCommands({
+      ...deps,
+      chart: {
+        store,
+        id: first.id,
+        route,
+        isOpen: true,
+        currentHash: () => chartHash(first.id, route),
+        openHash: () => {
+          throw new Error('Delete should return to the library.');
+        },
+        openLibrary: (notice) => {
+          notices.push(notice);
+        },
+        reload: async () => {
+          throw new Error('Delete should not reload the editor.');
+        },
+        save,
+        flush: save,
+      },
+    });
+
+    await commands.deleteChart();
+
+    expect(dispatched).toEqual([]);
+    expect(notices).toEqual([
+      {
+        message:
+          'Deleted Unsaved title. Your latest edits were not saved. Undo restores the last saved version.',
+        undoChartId: first.id,
+      },
+    ]);
+    expect(await store.list()).toEqual([]);
+    await store.restore(first.id);
+    const restored = { meta: { ...last, revision: last.revision + 2 }, body };
+    expect(await store.list()).toEqual([restored.meta]);
+    expect(await store.get(first.id)).toEqual(restored);
+  });
+
+  it('copies the displayed version even after another save changes the stored chart', async () => {
+    const store = createMemoryStore();
+    const displayed = titled('Displayed title');
+    const first = await store.put({
+      meta: recordFor(displayed, null, 1),
+      body: serializeProject(displayed),
+    });
+    const other = newProject({
+      ...revenueSpec,
+      chrome: { ...revenueSpec.chrome, title: 'Other tab title' },
+      data: revenueSpec.data.map((row) => ({ ...row, revenue: 900 })),
+    });
+    const otherBody = serializeProject(other);
+    const otherMeta = await store.put(
+      { meta: recordFor(other, first, 2), body: otherBody },
+      { expectedRevision: first.revision },
+    );
+    const { deps, dispatched } = depsOver(stateWith(displayed));
+    let hash = chartHash(first.id, route);
+    const commands = createCommands({
+      ...deps,
+      chart: {
+        store,
+        id: first.id,
+        route,
+        isOpen: true,
+        currentHash: () => hash,
+        openHash: (opened) => {
+          hash = opened;
+        },
+        openLibrary: () => {
+          throw new Error('Duplicate should open another chart.');
+        },
+        reload: async () => {
+          throw new Error('Duplicate should not reload the editor.');
+        },
+        save: async () => {
+          throw new Error('The editor has no pending edits.');
+        },
+        flush: async () => true,
+      },
+    });
+
+    await commands.duplicateChart();
+
+    expect(dispatched).toEqual([]);
+    const copy = parseAppRoute(hash);
+    if (copy.name !== 'chart') throw new Error('Expected to open the copy.');
+    expect(copy.route).toEqual(route);
+    expect(copy.id).not.toBe(first.id);
+    expect(await store.get(copy.id)).toMatchObject({
+      meta: { id: copy.id, title: 'Copy of Displayed title', revision: 1 },
+      body: serializeProject(titled('Copy of Displayed title')),
+    });
+    expect(await store.get(first.id)).toEqual({ meta: otherMeta, body: otherBody });
+    expect(await store.list()).toHaveLength(2);
   });
 });
 

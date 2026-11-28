@@ -1,3 +1,5 @@
+/** Provides the open chart, editor state and commands to the editor frame. */
+
 import {
   createContext,
   type Dispatch,
@@ -16,7 +18,7 @@ import { useChartStore } from '../app/StoreProvider';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
 import type { PreviewHandle, SupportedSpec } from '../Preview';
 import { createCommands, type EditorCommands } from './commands';
-import { useAutosave, useChartRestore, useRouteMemory, useUndoKeys } from './effects';
+import { openLibrary, useAutosave, useOpenChart, useRouteMemory, useUndoKeys } from './effects';
 import { chartHash, type EditorRoute } from './routes';
 import {
   type PrimaryAction,
@@ -42,18 +44,12 @@ import {
   initialEditorState,
 } from './state';
 
-/**
- * The editor's provider: it holds the reducer and runs the effects: chart restore on mount, autosave, the undo keys and route
- * memory. Components read state, derived values and commands through
- * {@link useEditor}.
- */
-
 /** Props for {@link EditorProvider}. */
 export interface EditorProviderProps {
   /** The chart this editor works on. */
   chartId: string;
   /** False after RecoveryBoundary's restart, so the provider starts from the sample. */
-  restoreDraft: boolean;
+  restoreDraft?: boolean;
   /** The route the location hash names. */
   route: EditorRoute;
   /** The editor's frame. */
@@ -133,7 +129,7 @@ type DerivedValues = Pick<
 
 /**
  * The derived values in {@link EditorApi} on `route`, with `previewSpec === spec`
- * whenever nothing is filtered. The object keeps its identity while every value does.
+ * whenever nothing is filtered.
  */
 function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues {
   const spec = selectSpec(state);
@@ -151,42 +147,31 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const exportFormat = selectExportFormat(state);
   const undoLabel = nextUndoLabel(history);
   const redoLabel = nextRedoLabel(history);
-  return useMemo(
-    () => ({
-      spec,
-      previewSpec,
-      years,
-      title,
-      isChart,
-      isTable,
-      hasData,
-      selectedYear,
-      failedChecks,
-      saveBadge,
-      primaryAction,
-      exportFormat,
-      canUndo: undoLabel !== null,
-      canRedo: redoLabel !== null,
-      undoLabel,
-      redoLabel,
-    }),
-    [
-      spec,
-      previewSpec,
-      years,
-      title,
-      isChart,
-      isTable,
-      hasData,
-      selectedYear,
-      failedChecks,
-      saveBadge,
-      primaryAction,
-      exportFormat,
-      undoLabel,
-      redoLabel,
-    ],
-  );
+  return {
+    spec,
+    previewSpec,
+    years,
+    title,
+    isChart,
+    isTable,
+    hasData,
+    selectedYear,
+    failedChecks,
+    saveBadge,
+    primaryAction,
+    exportFormat,
+    undoLabel,
+    redoLabel,
+    canUndo: undoLabel !== null,
+    canRedo: redoLabel !== null,
+  };
+}
+
+function editorStateForRoute(): EditorState {
+  const initial = initialEditorState();
+  return history.state?.visualizeTab === 'chart-type'
+    ? { ...initial, visualizeTab: 'chart-type' }
+    : initial;
 }
 
 /**
@@ -195,11 +180,11 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
  */
 export function EditorProvider({
   chartId,
-  restoreDraft,
+  restoreDraft = true,
   route,
   children,
 }: EditorProviderProps): JSX.Element {
-  const [state, dispatch] = useReducer(editorReducer, undefined, initialEditorState);
+  const [state, dispatch] = useReducer(editorReducer, undefined, editorStateForRoute);
   const latestState = useRef(state);
   // Layout effects run before every passive effect and event handler, so the
   // commands and autosave always read the committed state.
@@ -207,7 +192,7 @@ export function EditorProvider({
     latestState.current = state;
   }, [state]);
   const previewRef = useRef<PreviewHandle | null>(null);
-  const { store } = useChartStore();
+  const { store, unavailableReason } = useChartStore();
   const navigate = useCallback(
     (next: EditorRoute) => {
       const hash = chartHash(chartId, next);
@@ -215,6 +200,16 @@ export function EditorProvider({
     },
     [chartId],
   );
+  useRouteMemory(route, dispatch);
+  const { session, reload } = useOpenChart(
+    store,
+    chartId,
+    restoreDraft,
+    unavailableReason,
+    dispatch,
+  );
+  const { save, flush } = useAutosave(state.history.present, session, latestState, dispatch);
+  useUndoKeys(latestState, dispatch);
   const commands = useMemo(
     () =>
       createCommands({
@@ -222,19 +217,36 @@ export function EditorProvider({
         dispatch,
         navigate,
         preview: previewRef,
+        chart: {
+          store,
+          id: chartId,
+          route,
+          isOpen: session !== null,
+          currentHash: () => location.hash,
+          openHash(hash, showChartType) {
+            location.hash = hash;
+            if (showChartType) history.replaceState({ visualizeTab: 'chart-type' }, '');
+          },
+          openLibrary,
+          reload,
+          save,
+          flush,
+        },
       }),
-    [navigate],
+    [navigate, store, chartId, route, session, reload, save, flush],
   );
-  useRouteMemory(route, dispatch);
-  const ready = useChartRestore(store, chartId, restoreDraft, dispatch);
-  useAutosave(state.history.present, store, restoreDraft ? chartId : null, latestState, dispatch);
-  useUndoKeys(latestState, dispatch);
   const derived = useDerivedValues(state, route);
-  const api = useMemo<EditorApi>(
-    () => ({ ...commands, ...derived, state, dispatch, chartId, route, navigate, previewRef }),
-    [commands, derived, state, chartId, route, navigate],
-  );
-  if (!ready) return <p className="type-body">Opening your charts</p>;
+  const api: EditorApi = {
+    ...commands,
+    ...derived,
+    state,
+    dispatch,
+    chartId,
+    route,
+    navigate,
+    previewRef,
+  };
+  if (restoreDraft && !session) return <p className="type-body">Opening your charts</p>;
   return (
     <EditorContext.Provider value={api}>
       <AuthoringDrafts source={state.history.present.source}>{children}</AuthoringDrafts>
@@ -244,7 +256,7 @@ export function EditorProvider({
 
 /**
  * The editor's state, derived values and commands.
- * @throws Outside an {@link EditorProvider}.
+ * @throws {Error} Outside an {@link EditorProvider}.
  */
 export function useEditor(): EditorApi {
   const editor = useContext(EditorContext);

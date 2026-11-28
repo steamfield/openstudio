@@ -1,15 +1,25 @@
-import { type Dispatch, type RefObject, useEffect, useState } from 'react';
-import { recordFor } from '../charts/chart-record';
-import { parseProject, type StudioProject, serializeProject } from '../core/project';
+/** Opens charts, saves edits, and tracks editor navigation and keyboard shortcuts. */
+
+import {
+  type Dispatch,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import {
+  type ChartSession,
+  createChartSession,
+  openChart,
+  type SaveResult,
+} from '../charts/chart-session';
+import type { StudioProject } from '../core/project';
 import type { ChartStore } from '../store/types';
 import { messageOf } from './errors';
-import type { EditorRoute } from './routes';
+import { type EditorRoute, parseAppRoute } from './routes';
 import type { EditorAction, EditorState } from './state';
-
-/**
- * The editor's side effects on mount and on change: route memory, chart
- * restore, autosave and the undo keys. The provider runs them in that order.
- */
 
 /** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;
@@ -32,82 +42,183 @@ export function useRouteMemory(route: EditorRoute, dispatch: Dispatch<EditorActi
   useEffect(() => dispatch({ type: 'routeChanged', route }), [route, dispatch]);
 }
 
-/** Opens the chart for the scaffold until the editor owns a ChartSession. */
-export function useChartRestore(
+/** Opens the library with a notice saved on its history entry. */
+export function openLibrary(
+  notice: { message: string; undoChartId?: string },
+  replace = false,
+): void {
+  if (replace) location.replace('#/');
+  else location.hash = '#/';
+  history.replaceState(notice, '');
+}
+
+/** Opens the routed chart and provides a fresh session when the author reloads it. */
+export function useOpenChart(
   store: ChartStore,
   chartId: string,
   restoreDraft: boolean,
+  unavailableReason: string | null,
   dispatch: Dispatch<EditorAction>,
-): boolean {
-  const [ready, setReady] = useState(!restoreDraft);
-  useEffect(() => {
+) {
+  const [session, setSession] = useState<ChartSession | null>(null);
+  const opening = useRef<AbortController | null>(null);
+  const reload = useCallback(async () => {
     if (!restoreDraft) return;
-    let active = true;
-    void store
-      .get(chartId)
-      .then((record) => {
-        if (!active) return;
-        if (!record || record.meta.status !== 'ok' || record.meta.deletedAt !== undefined) {
-          location.replace('#/');
-          return;
-        }
-        const project = parseProject(record.body);
-        dispatch({ type: 'chartOpened', project, revision: record.meta.revision });
-        setReady(true);
-      })
-      .catch(() => {
-        if (active) location.replace('#/');
-      });
-    return () => {
-      active = false;
+    opening.current?.abort();
+    const controller = new AbortController();
+    opening.current = controller;
+    const isCurrent = () => {
+      const route = parseAppRoute(location.hash);
+      return !controller.signal.aborted && route.name === 'chart' && route.id === chartId;
     };
-  }, [store, chartId, restoreDraft, dispatch]);
-  return ready;
+    setSession(null);
+    try {
+      const opened = await openChart(store, chartId);
+      if (!isCurrent()) return;
+      if (opened.status !== 'ready') {
+        const message =
+          opened.status === 'missing' ? 'That chart is not in this browser.' : opened.reason;
+        openLibrary({ message }, true);
+        return;
+      }
+      dispatch({
+        type: 'chartOpened',
+        project: opened.project,
+        revision: opened.revision,
+        unavailableReason,
+      });
+      setSession(createChartSession(store, opened));
+    } catch (error) {
+      if (!isCurrent()) return;
+      console.error('Could not open the chart.', error);
+      openLibrary({ message: `This browser could not open the chart. ${messageOf(error)}` }, true);
+    }
+  }, [store, chartId, restoreDraft, unavailableReason, dispatch]);
+  useEffect(() => {
+    void reload();
+    return () => opening.current?.abort();
+  }, [reload]);
+  return { session, reload };
 }
 
-/**
- * Saves each new present once an edit has armed autosave: after a short delay,
- * or at once when the page is hidden or unloaded first.
- */
-export function useAutosave(
-  present: StudioProject,
-  store: ChartStore,
-  chartId: string | null,
+function reportSave(dispatch: Dispatch<EditorAction>, saved: SaveResult): void {
+  if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
+  else if (saved.status === 'conflict')
+    dispatch({ type: 'saveConflicted', current: saved.current });
+  else dispatch({ type: 'saveFailed', kind: saved.status, message: saved.message });
+}
+
+interface SaveAttempt {
+  session: ChartSession;
+  project: StudioProject;
+  completion: Promise<boolean>;
+}
+
+function useChartSave(
+  session: ChartSession | null,
   latestState: RefObject<EditorState>,
   dispatch: Dispatch<EditorAction>,
-): void {
-  useEffect(() => {
-    // Arming lives in the latest state, not in this effect's dependencies, so an
-    // arm without a new present never saves.
-    if (chartId === null || !latestState.current.autosaveArmed) return;
-    dispatch({ type: 'saveScheduled' });
-    const save = async () => {
-      try {
-        const previous = await store.get(chartId);
-        if (!previous || previous.meta.status !== 'ok' || previous.meta.deletedAt !== undefined)
-          return;
-        await store.put({
-          meta: recordFor(present, previous.meta, Date.now()),
-          body: serializeProject(present),
-        });
-        dispatch({ type: 'saveSucceeded' });
-      } catch (error) {
-        console.error(error);
-        dispatch({ type: 'saveFailed', kind: 'failed', message: messageOf(error) });
-      }
-    };
-    const saveWhenHidden = () => {
-      if (document.visibilityState === 'hidden') void save();
-    };
-    const timer = setTimeout(save, AUTOSAVE_DELAY_MS);
-    window.addEventListener('pagehide', save);
-    document.addEventListener('visibilitychange', saveWhenHidden);
+) {
+  const currentSession = useRef<ChartSession | null>(null);
+  const savedProject = useRef<StudioProject | null>(null);
+  const writing = useRef<SaveAttempt | null>(null);
+  useLayoutEffect(() => {
+    currentSession.current = session;
+    savedProject.current = latestState.current.history.present;
+    writing.current = null;
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener('pagehide', save);
-      document.removeEventListener('visibilitychange', saveWhenHidden);
+      currentSession.current = null;
     };
-  }, [present, store, chartId, latestState, dispatch]);
+  }, [session, latestState]);
+
+  const write = useCallback(
+    async (overwrite = false) => {
+      if (!session) return false;
+      const project = latestState.current.history.present;
+      const previous = writing.current;
+      if (!overwrite && previous?.session === session && previous.project === project)
+        return previous.completion;
+
+      if (currentSession.current === session) dispatch({ type: 'saveScheduled' });
+      const completion = (overwrite ? session.overwrite(project) : session.save(project)).then(
+        (saved) => {
+          const latest = writing.current?.completion === completion;
+          if (latest) writing.current = null;
+          if (currentSession.current === session) {
+            if (saved.status !== 'saved') reportSave(dispatch, saved);
+            else if (latest) {
+              savedProject.current = project;
+              if (latestState.current.history.present === project) reportSave(dispatch, saved);
+            }
+          }
+          return saved.status === 'saved';
+        },
+      );
+      writing.current = { session, project, completion };
+      return completion;
+    },
+    [session, latestState, dispatch],
+  );
+  const hasUnsavedEdits = useCallback(
+    () =>
+      currentSession.current !== null &&
+      (writing.current !== null || savedProject.current !== latestState.current.history.present),
+    [latestState],
+  );
+  return { write, hasUnsavedEdits };
+}
+
+/** Saves edits after a short delay or immediately when the editor needs to flush. */
+export function useAutosave(
+  present: StudioProject,
+  session: ChartSession | null,
+  latestState: RefObject<EditorState>,
+  dispatch: Dispatch<EditorAction>,
+) {
+  const { write, hasUnsavedEdits } = useChartSave(session, latestState, dispatch);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const save = useCallback(
+    (overwrite = false) => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+      return write(overwrite);
+    },
+    [write],
+  );
+
+  useEffect(() => {
+    if (!session || !latestState.current.autosaveArmed) return;
+    dispatch({ type: 'saveScheduled' });
+    const flush = () => {
+      if (timer.current === scheduled && latestState.current.history.present === present)
+        void save();
+    };
+    const saveUnsaved = () => {
+      if (hasUnsavedEdits()) void save();
+    };
+    const whenHidden = () => {
+      if (document.visibilityState === 'hidden') saveUnsaved();
+    };
+    const scheduled = setTimeout(flush, AUTOSAVE_DELAY_MS);
+    timer.current = scheduled;
+    window.addEventListener('pagehide', saveUnsaved);
+    document.addEventListener('visibilitychange', whenHidden);
+    return () => {
+      const next = parseAppRoute(location.hash);
+      if (next.name !== 'chart' || next.id !== session.id) flush();
+      if (timer.current === scheduled) timer.current = null;
+      clearTimeout(scheduled);
+      window.removeEventListener('pagehide', saveUnsaved);
+      document.removeEventListener('visibilitychange', whenHidden);
+    };
+  }, [present, session, latestState, dispatch, save, hasUnsavedEdits]);
+
+  const flush = useCallback(async () => {
+    // The document menu can commit a typed title just before invoking a chart action.
+    await Promise.resolve();
+    return !hasUnsavedEdits() || save();
+  }, [hasUnsavedEdits, save]);
+  return { save, flush };
 }
 
 /**
