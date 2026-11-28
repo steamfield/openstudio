@@ -6,10 +6,7 @@
   "spec": {
     "mark": "line",
     "chrome": { "title": "Library visits" },
-    "data": [
-      { "Month": "January", "Visits": 420, "Desk": "Main", "Change": -0 },
-      { "Month": "February", "Visits": 550, "Desk": "Main", "Change": 130 }
-    ],
+    "data": [{ "Month": "January", "Visits": 420 }, { "Month": "February", "Visits": 550 }],
     "encoding": {
       "x": { "field": "Month", "type": "ordinal" },
       "y": { "field": "Visits", "type": "quantitative" }
@@ -18,10 +15,6 @@
       { "id": "annotation-1", "type": "refline", "y": 500, "label": "Monthly target" }
     ]
   },
-  "source": [
-    { "Month": "January", "Visits": 420, "Desk": "Main", "Change": -0 },
-    { "Month": "February", "Visits": 550, "Desk": "Main", "Change": 130 }
-  ],
-  "recipe": [],
-  "shippedData": { "columns": ["Desk"] }
+  "source": [{ "Month": "January", "Visits": 420 }, { "Month": "February", "Visits": 550 }],
+  "recipe": []
 }

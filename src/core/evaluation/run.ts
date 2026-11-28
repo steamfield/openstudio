@@ -79,7 +79,7 @@ const ARRAY_INDEX = /^(?:0|[1-9][0-9]*)$/;
 function atPointer(project: StudioProject, pointer: string): unknown {
   if (pointer === '') return project;
   const segments = pointer.slice(1).split('/');
-  const usesProjection = segments[0] === SHIPPED_DATA && !Object.hasOwn(project, SHIPPED_DATA);
+  const usesProjection = segments[0] === SHIPPED_DATA;
   let value: unknown = usesProjection ? shippedData(project) : project;
   for (const segment of usesProjection ? segments.slice(1) : segments) {
     const key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
@@ -107,7 +107,10 @@ function checkPointers(
   return { pass: true };
 }
 
-/** Evaluates operations against a project, a set of JSON pointers, or an expected refusal. */
+/**
+ * Evaluates operations against a project, a set of JSON pointers, or an expected refusal.
+ * Pointer and expected-project values are compared as JSON.
+ */
 export function runEvaluationCase(
   testCase: EvaluationCase,
   load: (file: string) => string,

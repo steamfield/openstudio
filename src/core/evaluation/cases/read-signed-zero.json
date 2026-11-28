@@ -1,6 +1,0 @@
-{
-  "name": "Compare signed zero in a source row",
-  "project": "visits.studio.json",
-  "operations": [],
-  "expect": { "pointers": { "/source/0/Change": -0 } }
-}

@@ -11,7 +11,8 @@ function readCase(file: string): EvaluationCase {
 }
 
 function loadFixture(file: string): string {
-  return readFileSync(path.join(EVALUATION, 'fixtures', file), 'utf8');
+  const fixtureRoot = file.startsWith('v1/') ? import.meta.dirname : EVALUATION;
+  return readFileSync(path.join(fixtureRoot, 'fixtures', file), 'utf8');
 }
 
 for (const file of readdirSync(CASES).sort()) {

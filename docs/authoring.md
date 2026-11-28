@@ -122,9 +122,9 @@ Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, 
 
 ## Add an evaluation case
 
-Save a project under `src/core/evaluation/fixtures/`. In `src/core/evaluation/cases/`, add a JSON file with a descriptive `name`, the `project` filename and the ordered `operations` array of `{ name, input }` calls. Use one `expect` form.
+Save a project under `src/core/evaluation/fixtures/`, or use a `v1/` path to an existing render fixture under `src/__tests__/fixtures/`. In `src/core/evaluation/cases/`, add a JSON file with a descriptive `name`, the `project` filename and one or more `{ name, input }` calls in the `operations` array. Use one `expect` form.
 
-- `{ "pointers": { "/spec/mark": "bar" } }` checks specific values by JSON pointer. Use `/shippedData/columns` or `/shippedData/rows` to check what Publish exports. If the project has a top-level `shippedData` field, the pointers read that stored value.
+- `{ "pointers": { "/spec/mark": "bar" } }` checks specific values by JSON pointer. Use `/shippedData/columns` or `/shippedData/rows` to check what Publish exports.
 - `{ "project": "expected.studio.json" }` compares the complete project with a second fixture. Both fixtures are read as version 2 projects, upgrading version 1 on load.
 - `{ "refused": "There is no Acme series in this chart." }` checks the exact refusal and verifies that the starting project stayed unchanged.
 

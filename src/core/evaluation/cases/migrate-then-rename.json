@@ -1,6 +1,6 @@
 {
   "name": "Migrate a version 1 project and rename the chart",
-  "project": "revenue-filtered-v1.studio.json",
+  "project": "v1/filtered.studio.json",
   "operations": [{ "name": "document.rename", "input": { "title": "Amazon annual revenue" } }],
   "expect": {
     "pointers": {
