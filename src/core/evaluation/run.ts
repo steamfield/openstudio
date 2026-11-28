@@ -23,6 +23,30 @@ export type EvaluationResult =
 type Difference = Extract<EvaluationResult, { pointer: string }>;
 type EvaluationError = Extract<EvaluationResult, { message: string }>;
 
+const EXPECTATION_KEYS = ['refused', 'pointers', 'project'] as const;
+
+function caseShapeError(input: unknown): string | undefined {
+  if (!isPlainObject(input) || typeof input.name !== 'string' || !input.name.trim())
+    return 'Evaluation case: "name" must be a non-empty string.';
+  const { name, project, operations, expect: expectation } = input;
+  if (typeof project !== 'string') return `${name}: "project" must be a string.`;
+  if (!Array.isArray(operations)) return `${name}: "operations" must be an array.`;
+  if (!isPlainObject(expectation)) return `${name}: "expect" must be an object.`;
+
+  const keys = EXPECTATION_KEYS.filter((key) => Object.hasOwn(expectation, key));
+  if (keys.length !== 1)
+    return `${name}: "expect" must have exactly one of refused, pointers or project; found ${keys.join(', ') || 'none'}.`;
+
+  const [key] = keys;
+  const value = expectation[key];
+  if (key === 'pointers') {
+    if (!isPlainObject(value) || Object.keys(value).length === 0)
+      return `${name}: "expect.pointers" must be an object with at least one entry.`;
+  } else if (typeof value !== 'string') {
+    return `${name}: "expect.${key}" must be a string.`;
+  }
+}
+
 function evaluationFailure(message: string, cause?: unknown): EvaluationError {
   const failure: EvaluationError = { pass: false, message };
   return cause === undefined ? failure : Object.defineProperty(failure, 'cause', { value: cause });
@@ -112,24 +136,29 @@ function checkPointers(
  * Pointer and expected-project values are compared as JSON.
  */
 export function runEvaluationCase(
-  testCase: EvaluationCase,
+  input: unknown,
   load: (file: string) => string,
 ): EvaluationResult {
-  const { name, expect: expectation } = testCase;
-  const fixture = readFixture(testCase.project, load, name);
+  const shapeError = caseShapeError(input);
+  if (shapeError) return evaluationFailure(shapeError);
+
+  const { name, project: file, operations, expect: expectation } = input as EvaluationCase;
+  const fixture = readFixture(file, load, name);
   if ('failure' in fixture) return fixture.failure;
 
   const { project } = fixture;
   const original = 'refused' in expectation ? structuredClone(project) : project;
   let id = 0;
-  const applied = applyOperations(project, testCase.operations, {
+  const applied = applyOperations(project, operations, {
     newId: () => `id-${++id}`,
     now: () => 0,
   });
 
   if ('refused' in expectation) {
     if (applied.ok)
-      return { pass: false, message: `${name}: Expected refusal "${expectation.refused}".` };
+      return evaluationFailure(
+        `${name}: Expected refusal "${expectation.refused}", but the operations succeeded ("${applied.label}").`,
+      );
     if (applied.reason !== 'refused' || applied.message !== expectation.refused) {
       return evaluationFailure(
         `${name}: Expected refusal "${expectation.refused}", got ${applied.reason} "${applied.message}".`,
@@ -139,7 +168,11 @@ export function runEvaluationCase(
     return firstDifference(original, project, '') ?? { pass: true };
   }
 
-  if (!applied.ok) return evaluationFailure(`${name}: ${applied.message}`, applied.cause);
+  if (!applied.ok)
+    return evaluationFailure(
+      `${name}: Expected the operations to succeed, got ${applied.reason} "${applied.message}".`,
+      applied.cause,
+    );
   if ('pointers' in expectation) return checkPointers(applied.project, expectation.pointers, name);
 
   const expected = readFixture(expectation.project, load, name);

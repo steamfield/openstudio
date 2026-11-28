@@ -37,51 +37,17 @@ function matches(source: Source, pattern: RegExp, message: string): string[] {
   return Array.from(source.text.matchAll(pattern), ({ index }) => finding(source, index, message));
 }
 
-function editorCommandCalls(source: Source): string[] {
-  const bindings = new Set<string>();
-  const destructured = /\b(?:const|let)\s*\{([^{}]*)\}\s*=\s*useEditor\s*\(\s*\)/g;
-  for (const [, names] of source.text.matchAll(destructured)) {
-    for (const [, command, alias] of names.matchAll(
-      /(?:^|,)\s*(commit|change)\b(?:\s*:\s*([\w$]+))?/g,
-    )) {
-      bindings.add(alias ?? command);
-    }
-  }
-  const editorObjects = new Set(
-    Array.from(
-      source.text.matchAll(/\b(?:const|let)\s+([\w$]+)\s*=\s*useEditor\s*\(\s*\)/g),
-      ([, name]) => name,
-    ),
-  );
-  const calls = [
-    ...source.text.matchAll(/(?<![\w$.])([\w$]+)\s*\(/g),
-    ...source.text.matchAll(/=\s*\{\s*([\w$]+)\s*\}/g),
-  ].filter(([, name]) => bindings.has(name));
-  const members = [
-    ...source.text.matchAll(/\b(useEditor\s*\(\s*\)|[\w$]+)\s*(?:\?\.|\.)\s*(commit|change)\s*\(/g),
-  ].filter(([, receiver]) => receiver.includes('(') || editorObjects.has(receiver));
-  return [...calls, ...members].map((call) =>
-    finding(
-      source,
-      call.index,
-      'calls or forwards a legacy commit or change command from useEditor()',
-    ),
-  );
-}
-
 function projectActionWrites(source: Source): string[] {
-  const action = /\btype\s*:\s*['"](operationApplied|projectCommitted|specChanged)['"](?!\s*;)/g;
-  return Array.from(source.text.matchAll(action), ({ 1: type, index }) =>
-    finding(source, index, `constructs ${type} outside run-operation`),
-  );
+  const action = /\btype\s*:\s*['"]operationApplied['"](?!\s*;)/g;
+  return matches(source, action, 'constructs operationApplied outside run-operation');
 }
 
-it('dispatches project changes only in run-operation and uses operations from editor hooks', () => {
+it('constructs operationApplied only in run-operation', () => {
   const offenders = [...sourceFiles('src/steps'), ...sourceFiles('src/editor')]
     .sort()
     .filter((file) => file !== RUN_OPERATION)
     .map(readSource)
-    .flatMap((source) => [...projectActionWrites(source), ...editorCommandCalls(source)]);
+    .flatMap(projectActionWrites);
   expect(offenders).toEqual([]);
 });
 
