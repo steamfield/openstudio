@@ -300,15 +300,17 @@ function projectThatOpensOversize(): string {
 }
 
 describe('editor commands: refused edits', () => {
-  it('reports a refused operation with false and a notice, and an accepted one with true', () => {
-    const huge = newProject({ ...revenueSpec, data: [{ note: 'x'.repeat(MAX_PROJECT_BYTES) }] });
-    const refused = commandsOver(stateWith(huge));
-    const accepted = commandsOver(stateWith(untitled));
-    const rename: OperationCall = { name: 'document.rename', input: { title: 'Revenue' } };
-    expect(refused.commands.apply(rename)).toBe(false);
-    expect(refused.dispatched).toEqual([{ type: 'noticeShown', message: OVERSIZE_MESSAGE }]);
-    expect(accepted.commands.apply(rename)).toBe(true);
-    expect(accepted.dispatched).toEqual([
+  it('refuses an operation that would make a valid project too large', () => {
+    const { commands, dispatched } = commandsOver(stateWith(untitled));
+    expect(
+      commands.apply({
+        name: 'document.rename',
+        input: { title: 'x'.repeat(MAX_PROJECT_BYTES) },
+      }),
+    ).toBe(false);
+    expect(dispatched).toEqual([{ type: 'noticeShown', message: OVERSIZE_MESSAGE }]);
+    expect(commands.apply({ name: 'document.rename', input: { title: 'Revenue' } })).toBe(true);
+    expect(dispatched.slice(1)).toEqual([
       { type: 'operationApplied', project: titled('Revenue'), label: 'Rename to “Revenue”' },
     ]);
   });
