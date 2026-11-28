@@ -35,7 +35,7 @@ test('summaries retain source data, export/reopen, and compose into an annotated
   );
   await choose(page, 'Summary', 'Mean');
   await choose(page, 'Summarize field', 'value');
-  await page.getByRole('group', { name: 'Group by' }).getByLabel('region', { exact: true }).check();
+  await press(page.getByRole('group', { name: 'Group by' }).getByLabel('region', { exact: true }));
   await page.getByRole('button', { name: 'Apply preparation' }).click();
   await showPreparedData(page);
   await expect(preparedRows(page)).toHaveText(['North10', 'South30']);
