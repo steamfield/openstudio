@@ -51,9 +51,11 @@ test('chart type: suggestions are the first row and pressing one applies it', as
   const galleryTop = (await firstGallery.boundingBox())?.y ?? 0;
   expect(suggestionsTop).toBeLessThan(galleryTop);
   const before = (await downloadProject(page)).spec;
-  await choose(panel, 'Categories', 'company');
+  await choose(panel, 'What do you want to show?', 'Change over time');
+  await choose(panel, 'Date', 'year');
   await choose(panel, 'Measure', 'revenue');
-  await pickSuggestion(page);
+  await choose(panel, 'Series (optional)', 'company');
+  await pickSuggestion(page, 'Give every series its own space');
   const after = (await downloadProject(page)).spec;
   expect(after.encoding).not.toEqual(before.encoding);
   expect(after.chrome).toEqual(before.chrome);
