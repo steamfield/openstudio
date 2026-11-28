@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import { coerceField, importDelimited } from '../core/document';
+import type { OperationName } from '../core/operations/types';
+import {
+  newProject,
+  type Preparation,
+  prepareProject,
+  replaceSource,
+  updateSpec,
+} from '../core/project';
+import { withDataSteps } from '../core/recipe/data-steps';
+import type { RecipeStep } from '../core/recipe/types';
+import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
+
+const spec = {
+  type: 'table' as const,
+  data: [
+    { region: 'North', Year: '2024-01-01', value: 10 },
+    { region: 'North', Year: '2025-01-01', value: 30 },
+    { region: 'South', Year: '2024-01-01', value: 20 },
+  ],
+  columns: [{ key: 'region' }, { key: 'Year' }, { key: 'value', format: '.1f' }],
+  fields: { Year: { type: 'text' as const } },
+};
+const original = newProject(spec);
+const columnsFilter: RecipeStep = {
+  id: 'columns-filter',
+  owner: 'columns',
+  kind: 'filter',
+  match: 'all',
+  conditions: [{ column: 'region', op: 'equals', value: 'North' }],
+};
+const project = prepareProject(original, [columnsFilter]);
+const filter = { field: 'region', value: 'North' };
+const summary: NonNullable<Preparation['summary']> = {
+  groupby: ['region'],
+  field: 'value',
+  op: 'sum',
+};
+
+function prepare(start: typeof original, draft: Preparation, id = 'phase-3-id') {
+  return prepareProject(
+    start,
+    withDataSteps(start.recipe, draft, () => id),
+  );
+}
+
+const filtered = prepare(project, { filter }, 'data-filter');
+const summarized = prepare(filtered, { filter, summary });
+
+describe('Data operations', () => {
+  it('edits source cells and prepares them again', () => {
+    const source = project.source.map((row, i) =>
+      i === 0 ? { ...row, value: coerceField('15', 'number') } : row,
+    );
+    const { sourceFields } = project;
+    expectEdit(
+      project,
+      { name: 'data.editSource', input: { source, sourceFields } },
+      prepareProject({ ...project, source, sourceFields }, project.recipe),
+      'Edit the data',
+    );
+  });
+
+  it('reads the Year column as dates and preserves the recipe', () => {
+    const source = project.source.map((row) => ({
+      ...row,
+      Year: coerceField(row.Year, 'date'),
+    }));
+    const sourceFields = { ...project.sourceFields, Year: { type: 'date' as const } };
+    expectEdit(
+      project,
+      { name: 'data.setColumnType', input: { column: 'Year', type: 'date' } },
+      prepareProject({ ...project, source, sourceFields }, project.recipe),
+      'Read Year as date',
+    );
+  });
+
+  it('refuses a type change when a cell cannot be read as a date', () => {
+    const start = newProject({ ...spec, data: [{ ...spec.data[0], Year: '2024' }] });
+    expect(run(start, 'data.setColumnType', { column: 'Year', type: 'date' })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: '“2024” is not a valid ISO date. Use YYYY-MM-DD or a timestamp with a time zone.',
+    });
+  });
+
+  it('keeps only matching rows', () => {
+    expectEdit(
+      original,
+      { name: 'data.setFilter', input: { column: 'region', value: 'North' } },
+      prepare(original, { filter }),
+      'Filter to region North',
+    );
+  });
+
+  it('refuses a filter whose field has disappeared', () => {
+    expect(run(project, 'data.setFilter', { column: 'missing', value: 'North' })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'The filter field is missing from the source.',
+    });
+  });
+
+  it('clears only the Data filter and keeps the summary', () => {
+    expectEdit(
+      summarized,
+      { name: 'data.clearFilter', input: {} },
+      prepare(summarized, { summary }),
+      'Remove the filter',
+    );
+  });
+
+  it('summarizes the filtered rows and keeps the Data filter', () => {
+    expectEdit(
+      filtered,
+      { name: 'data.setSummary', input: summary },
+      summarized,
+      'Summarize: sum of value by region',
+    );
+  });
+
+  it('clears only the Data summary and keeps the filter', () => {
+    expectEdit(
+      summarized,
+      { name: 'data.clearSummary', input: {} },
+      prepare(summarized, { filter }),
+      'Remove the summary',
+    );
+  });
+
+  const imported = importDelimited('place,period,amount\nNorth,2026,9\nSouth,2026,7');
+  const mapping = { region: 'place', Year: 'period', value: 'amount' };
+
+  it('maps replacement rows into the existing design and replays the recipe', () => {
+    expectEdit(
+      project,
+      { name: 'data.replaceData', input: { imported, mapping } },
+      replaceSource(project, imported, mapping),
+      'Replace data',
+    );
+  });
+
+  it.each([
+    [{ region: 'place', Year: 'period' }, 'Map the replacement fields: value.'],
+    [
+      { region: 'place', Year: 'period', value: 'period' },
+      'Map each existing field to a different replacement column.',
+    ],
+  ])('refuses a replacement with mapping %j', (badMapping, message) => {
+    expect(run(project, 'data.replaceData', { imported, mapping: badMapping })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message,
+    });
+  });
+
+  it('refuses a replacement that removes numeric axis data', () => {
+    const line = newProject({
+      mark: 'line',
+      data: spec.data,
+      encoding: {
+        x: { field: 'Year', type: 'ordinal' },
+        y: { field: 'value', type: 'quantitative' },
+      },
+    });
+    const textValues = importDelimited('place,period,amount\nNorth,2026,unknown');
+    expect(run(line, 'data.replaceData', { imported: textValues, mapping })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message:
+        'The value axis needs numeric data. Correct the replacement column before importing.',
+    });
+  });
+
+  it('edits appearance through JSON while preserving source and preparation', () => {
+    const edited = { ...project.spec, chrome: { title: 'New design' } };
+    expectEdit(
+      project,
+      { name: 'document.replaceSpec', input: { spec: edited } },
+      updateSpec(project, edited),
+      'Edit the JSON',
+    );
+  });
+
+  it('refuses JSON that changes prepared rows', () => {
+    expect(run(project, 'document.replaceSpec', { spec })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message:
+        'This JSON changes prepared rows. Choose Import data, then Start a new document, to replace the source. Appearance-only edits preserve your source and preparation.',
+    });
+  });
+
+  it('refuses a second summary when Columns manages the existing one', () => {
+    const start = prepareProject(original, [
+      { ...summary, id: 'columns-summary', owner: 'columns', kind: 'summarize' },
+    ]);
+    expect(run(start, 'data.setSummary', summary)).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'A recipe holds one summary step.',
+    });
+  });
+
+  it.each<[OperationName, unknown, string?]>([
+    ['data.editSource', { source: 'bad' }, 'source'],
+    ['data.setColumnType', { column: 'Year', type: 'currency' }, 'type'],
+    ['data.setFilter', { column: 'region', value: 1 }, 'value'],
+    ['data.clearFilter', 'not an input object'],
+    ['data.setSummary', { groupby: ['region'], field: 'value', op: 'median' }, 'op'],
+    ['data.clearSummary', 'not an input object'],
+    ['data.replaceData', { imported, mapping: false }, 'mapping'],
+    ['document.replaceSpec', { spec: 12 }, 'spec'],
+  ])('%s rejects malformed input', (name, input, field) => {
+    expectBadInput(project, name, input, field);
+  });
+});

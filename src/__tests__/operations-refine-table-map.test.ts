@@ -1,0 +1,207 @@
+import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import { fieldChannel } from '../core/composition';
+import type { OperationName } from '../core/operations/types';
+import { newProject, updateSpec } from '../core/project';
+import type { SupportedSpec } from '../core/spec-kind';
+import { referencePatterns } from '../patterns';
+import {
+  moveColumnEarlier,
+  withCellVisualization,
+  withRowsPerPage,
+} from '../steps/visualize/refine/table-map-options';
+import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
+import { ratesTable } from './fixtures/phase-3-projects';
+
+const mapSample = referencePatterns.find(({ id }) => id === 'map')?.spec;
+if (!mapSample || !('type' in mapSample) || mapSample.type !== 'map')
+  throw new Error('Expected a map sample.');
+const map: GeoMapSpec = {
+  ...mapSample,
+  data: mapSample.data.map((row) => ({ ...row, Place: row.id, Rate: Number(row.gdp) / 1000 })),
+};
+const table = ratesTable;
+const rate = table.columns[1];
+const color = map.encoding.color!;
+const ref = 'column:Rate';
+
+function withRate(column: TableSpec['columns'][number]): TableSpec {
+  return { ...table, columns: [table.columns[0], column] };
+}
+
+function withColor(next: typeof color): GeoMapSpec {
+  return { ...map, encoding: { ...map.encoding, color: next } };
+}
+
+interface RefineCase {
+  name: OperationName;
+  label: string;
+  input: Record<string, unknown>;
+  invalid: [field: string, value: unknown];
+  start: SupportedSpec;
+  expected: () => SupportedSpec;
+}
+
+const cases: RefineCase[] = [
+  {
+    name: 'table.setSearch',
+    label: 'Show table search',
+    start: table,
+    input: { search: true },
+    invalid: ['search', 'yes'],
+    expected: () => ({ ...table, search: true }),
+  },
+  {
+    name: 'table.setRowsPerPage',
+    label: 'Show 5 rows per page',
+    start: table,
+    input: { rowsPerPage: 5 },
+    invalid: ['rowsPerPage', 'many'],
+    expected: () => withRowsPerPage(table, '5'),
+  },
+  {
+    name: 'table.setPhoneLayout',
+    label: 'Show table rows as cards on phones',
+    start: table,
+    input: { layout: 'cards' },
+    invalid: ['layout', 'grid'],
+    expected: () => ({ ...table, mobileLayout: 'cards' }),
+  },
+  {
+    name: 'tableColumn.setHeading',
+    label: 'Set the Rate column heading to “Change”',
+    start: table,
+    input: { ref, heading: 'Change' },
+    invalid: ['heading', 7],
+    expected: () => withRate({ ...rate, label: 'Change' }),
+  },
+  {
+    name: 'tableColumn.setPriority',
+    label: 'Set the Rate column priority to essential',
+    start: table,
+    input: { ref, priority: 1 },
+    invalid: ['priority', 4],
+    expected: () => withRate({ ...rate, priority: 1 }),
+  },
+  {
+    name: 'tableColumn.setSortable',
+    label: 'Allow sorting by Rate',
+    start: table,
+    input: { ref, sortable: true },
+    invalid: ['sortable', 'yes'],
+    expected: () => withRate({ ...rate, sortable: true }),
+  },
+  {
+    name: 'tableColumn.setFormat',
+    label: 'Set the Rate column format to “.1%”',
+    start: table,
+    input: { ref, format: '.1%' },
+    invalid: ['format', 7],
+    expected: () => withRate({ ...rate, format: '.1%' }),
+  },
+  {
+    name: 'tableColumn.setCellVisualization',
+    label: 'Show the Rate column as inline bars',
+    start: table,
+    input: { ref, visualization: 'bar' },
+    invalid: ['visualization', 'pie'],
+    expected: () => withRate(withCellVisualization(rate, 'bar')),
+  },
+  {
+    name: 'tableColumn.moveEarlier',
+    label: 'Move the Rate column earlier',
+    start: table,
+    input: { ref },
+    invalid: ['ref', 7],
+    expected: () => moveColumnEarlier(table, 1),
+  },
+  {
+    name: 'map.setPlaceIdentifier',
+    label: 'Match map places by Place',
+    start: map,
+    input: { field: 'Place' },
+    invalid: ['field', 7],
+    expected: () => ({
+      ...map,
+      encoding: { ...map.encoding, key: { field: 'Place', type: 'nominal' } },
+    }),
+  },
+  {
+    name: 'map.setFeatureIdentifier',
+    label: 'Match map features by name',
+    start: map,
+    input: { idField: '  name  ' },
+    invalid: ['idField', 7],
+    expected: () => ({ ...map, geo: { ...map.geo, idField: 'name' } }),
+  },
+  {
+    name: 'map.setMeasure',
+    label: 'Set the map measure to Rate',
+    start: map,
+    input: { field: 'Rate' },
+    invalid: ['field', 7],
+    expected: () => withColor(fieldChannel(map, 'Rate', color)),
+  },
+  {
+    name: 'map.setFormat',
+    label: 'Set the map number format to “.1f”',
+    start: map,
+    input: { format: '.1f' },
+    invalid: ['format', false],
+    expected: () => withColor({ ...color, format: '.1f' }),
+  },
+  {
+    name: 'map.setPalette',
+    label: 'Set the map palette to green',
+    start: map,
+    input: { scheme: 'green' },
+    invalid: ['scheme', 7],
+    expected: () =>
+      withColor({ ...color, scale: { ...color.scale, scheme: 'green', range: undefined } }),
+  },
+  {
+    name: 'map.setZoom',
+    label: 'Allow map readers to zoom and pan',
+    start: map,
+    input: { zoom: true },
+    invalid: ['zoom', 'yes'],
+    expected: () => ({ ...map, geo: { ...map.geo, zoom: true } }),
+  },
+];
+
+describe('table and map Refine operations', () => {
+  it.each(cases)('$label and preserves the rest of the design', ({
+    name,
+    input,
+    start,
+    expected,
+    label,
+  }) => {
+    const project = newProject(start);
+    expectEdit(project, { name, input }, updateSpec(project, expected()), label);
+  });
+
+  it.each(cases)('$name refuses malformed input', ({
+    name,
+    input,
+    start,
+    invalid: [field, value],
+  }) => {
+    expectBadInput(newProject(start), name, { ...input, [field]: value }, field);
+  });
+
+  it('leaves the first column in place when asked to move it earlier', () => {
+    const project = newProject(table);
+    expect(run(project, 'tableColumn.moveEarlier', { ref: 'column:Year' })).toMatchObject({
+      ok: true,
+      project,
+    });
+  });
+
+  it('leaves the feature identifier alone when the new one is blank', () => {
+    const project = newProject(map);
+    const result = run(project, 'map.setFeatureIdentifier', { idField: '  ' });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project).toEqual(project);
+  });
+});

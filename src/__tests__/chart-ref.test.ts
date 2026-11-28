@@ -1,0 +1,59 @@
+import { expect, it } from 'vitest';
+import {
+  type ChartRef,
+  formatRef,
+  parseRef,
+  refFromElement,
+  refFromObservation,
+  refLabel,
+} from '../core/chart-ref';
+import { newProject } from '../core/project';
+import { rates, ratesTable } from './fixtures/phase-3-projects';
+
+it.each<[string, ChartRef]>([
+  ['chrome:title', { kind: 'chrome', key: 'title' }],
+  ['axis:x', { kind: 'axis', axis: 'x' }],
+  ['axis:y', { kind: 'axis', axis: 'y' }],
+  ['series:A: B', { kind: 'series', name: 'A: B' }],
+  ['annotation:annotation-2', { kind: 'annotation', id: 'annotation-2' }],
+  ['legend', { kind: 'legend' }],
+  ['column:Rate', { kind: 'column', field: 'Rate' }],
+  ['observation:row-1', { kind: 'observation', id: 'row-1' }],
+  ['observation:row-1@Acme', { kind: 'observation', id: 'row-1', series: 'Acme' }],
+])('round-trips the stable reference %s', (text, ref) => {
+  expect(formatRef(ref)).toBe(text);
+  expect(parseRef(text)).toEqual(ref);
+});
+
+const withNotes = {
+  ...rates,
+  annotations: [
+    { type: 'text' as const, id: 'earlier', x: '2023-01-01', y: 0.2, text: 'Earlier' },
+    { type: 'text' as const, id: 'peak', x: '2024-01-01', y: 0.3, text: 'Peak' },
+  ],
+};
+
+it('resolves the index of a note to its authored id', () => {
+  expect(refFromElement({ type: 'annotation', index: 1 }, withNotes)).toEqual({
+    kind: 'annotation',
+    id: 'peak',
+  });
+  expect(refFromElement({ type: 'annotation', index: 2 }, withNotes)).toBeNull();
+});
+
+it('preserves the observation id and series from the reader', () => {
+  expect(refFromObservation({ observation: 'row-1', series: 'Acme', persistent: true })).toEqual({
+    kind: 'observation',
+    id: 'row-1',
+    series: 'Acme',
+  });
+});
+
+it.each<[ChartRef, ReturnType<typeof newProject>, string]>([
+  [{ kind: 'chrome', key: 'title' }, newProject(rates), 'the title'],
+  [{ kind: 'series', name: 'Acme' }, newProject(rates), 'the Acme series'],
+  [{ kind: 'annotation', id: 'peak' }, newProject(withNotes), 'the note “Peak”'],
+  [{ kind: 'column', field: 'Rate' }, newProject(ratesTable), 'the Rate column'],
+])('names an authored $kind for an undo label', (ref, project, label) => {
+  expect(refLabel(ref, project)).toBe(label);
+});

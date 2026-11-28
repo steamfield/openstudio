@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compose } from '../core/composition';
+import type { OperationCall } from '../core/operations/types';
 import { MAX_PROJECT_BYTES, newProject } from '../core/project';
 import { createDraftSession } from '../drafts';
 import { createCommands } from '../editor/commands';
@@ -44,6 +45,60 @@ function commandsOver(state: EditorState) {
 const untitled = newProject({
   ...revenueSpec,
   chrome: { ...revenueSpec.chrome, title: undefined },
+});
+
+describe('editor commands: operation batches', () => {
+  it.each([
+    ['Apply preparation', 'Apply preparation'],
+    [undefined, 'Rename to “Draft”'],
+  ])('applies ordered calls with one undo step (label override: %s)', (label, expected) => {
+    const original = titled('Original');
+    const start = stateWith(original);
+    const { commands, dispatched } = commandsOver(start);
+    const calls: OperationCall[] = [
+      { name: 'document.rename', input: { title: 'Draft' } },
+      { name: 'layout.setMotion', input: { choice: 'off' } },
+      { name: 'document.rename', input: { title: 'Final' } },
+    ];
+
+    expect(commands.applyAll(calls, label)).toBe(true);
+    expect(dispatched).toEqual([
+      {
+        type: 'operationApplied',
+        project: {
+          ...original,
+          spec: {
+            ...original.spec,
+            animation: false,
+            chrome: { ...original.spec.chrome, title: 'Final' },
+          },
+        },
+        label: expected,
+      },
+    ]);
+    const edited = dispatched.reduce(editorReducer, start);
+    expect(editorReducer(edited, { type: 'undone' }).history.present).toEqual(original);
+  });
+
+  it('discards earlier changes when a later call refuses', () => {
+    const original = newProject({ type: 'table', data: [{ Rate: 5 }], columns: [{ key: 'Rate' }] });
+    const { commands, dispatched } = commandsOver(stateWith(original));
+    expect(
+      commands.applyAll([
+        { name: 'document.rename', input: { title: 'Draft' } },
+        { name: 'layout.setMotion', input: { choice: 'off' } },
+      ]),
+    ).toBe(false);
+    expect(dispatched).toEqual([
+      { type: 'noticeShown', message: 'Motion applies to charts. Choose a chart type first.' },
+    ]);
+  });
+
+  it('accepts an empty batch without dispatching', () => {
+    const { commands, dispatched } = commandsOver(stateWith(untitled));
+    expect(commands.applyAll([])).toBe(true);
+    expect(dispatched).toEqual([]);
+  });
 });
 
 describe('editor commands: rename', () => {

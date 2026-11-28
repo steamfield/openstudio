@@ -1,0 +1,72 @@
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { applySpecPatch, compileChart, diagnoseChart } from '@opendata-ai/openchart-engine';
+import { describe, expect, it } from 'vitest';
+import type { OperationName } from '../core/operations/types';
+import { newProject, updateSpec } from '../core/project';
+import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
+import { rates } from './fixtures/phase-3-projects';
+
+const spec: ChartSpec = { ...rates, theme: { fonts: { sizes: { axisTick: 8 } } } };
+const project = newProject(spec);
+
+function axisFix() {
+  const layout = compileChart(spec, { width: 640, height: 480, onWarn: () => {} });
+  const patch = diagnoseChart(spec, layout).find(({ code }) => code === 'type.small-axis')?.fix;
+  if (!patch) throw new Error('The chart with small axis labels must offer an improvement.');
+  return patch;
+}
+
+describe('Publish operations', () => {
+  it('applies the engine improvement using the engine’s label', () => {
+    const patch = axisFix();
+    expectEdit(
+      project,
+      { name: 'publish.applyFix', input: { patch } },
+      updateSpec(project, applySpecPatch(spec, patch).spec),
+      patch.label,
+    );
+  });
+
+  it('refuses a fix whose precondition predates a document edit', () => {
+    const patch = axisFix();
+    const edited = updateSpec(project, { ...spec, chrome: { title: 'Changed after review' } });
+    expect(run(edited, 'publish.applyFix', { patch })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'The document changed. Close this preview and run the review again.',
+    });
+  });
+
+  it.each([
+    'chart',
+    ['Year', 'Rate'],
+  ] as const)('sets the publication columns to %j and keeps the separate download policy', (choice) => {
+    const columns = choice === 'chart' ? choice : [...choice];
+    const start = { ...project, published: { columns: ['Rate'], getTheData: ['Region'] } };
+    expectEdit(
+      start,
+      { name: 'published.setColumns', input: { columns } },
+      { ...start, published: { ...start.published, columns } },
+      'Set published columns',
+    );
+  });
+
+  it('sets the separate Get the data columns without editing the chart', () => {
+    const start = { ...project, published: { columns: ['Rate'] } };
+    const columns = ['Region', 'Company'];
+    expectEdit(
+      start,
+      { name: 'published.setGetTheData', input: { columns } },
+      { ...start, published: { ...start.published, getTheData: columns } },
+      'Set Get the data columns',
+    );
+  });
+
+  it.each<[OperationName, unknown, string]>([
+    ['publish.applyFix', { patch: 'latest' }, 'patch'],
+    ['published.setColumns', { columns: ['Year', 7] }, 'columns'],
+    ['published.setGetTheData', { columns: 'chart' }, 'columns'],
+  ])('%s rejects malformed input', (name, input, field) => {
+    expectBadInput(project, name, input, field);
+  });
+});
