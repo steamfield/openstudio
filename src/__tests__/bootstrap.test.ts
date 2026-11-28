@@ -55,8 +55,10 @@ it('does not reseed when the first-run sample was deleted', async () => {
 
 it('purges only charts deleted more than 30 days ago on boot', async () => {
   const { store, deps } = setup({ [LIBRARY_MARKER_KEY]: JSON.stringify({ seeded: true }) });
-  await store.put(chartFixture('old', { deletedAt: now - 30 * day - 1 }));
-  await store.put(chartFixture('cutoff', { deletedAt: now - 30 * day }));
+  const old = await store.put(chartFixture('old'));
+  await store.delete(old.id, now - 30 * day - 1);
+  const cutoff = await store.put(chartFixture('cutoff'));
+  await store.delete(cutoff.id, now - 30 * day);
   await store.put(chartFixture('live'));
   await bootstrapLibrary(deps);
   expect((await store.list({ includeDeleted: true })).map(({ id }) => id).sort()).toEqual([

@@ -1,54 +1,136 @@
-import type { IDBPDatabase } from 'idb';
+/** IndexedDB chart storage, with metadata and bodies in separate object stores. */
+
+import type { IDBPDatabase, IDBPTransaction } from 'idb';
+import {
+  ChartNotFoundError,
+  StaleWriteError,
+  StoreFullError,
+  StoreUnavailableError,
+} from './errors';
 import type { ChartMeta, ChartStore } from './types';
 
-/** IndexedDB storage for the scaffold's open, save and reload path. */
+type Mode = 'readonly' | 'readwrite';
+type StoreName = 'meta' | 'bodies';
+type ChartTransaction<M extends Mode> = IDBPTransaction<unknown, StoreName[], M>;
+
+function storeError(error: unknown, transactionError?: DOMException | null): Error {
+  if (error instanceof ChartNotFoundError || error instanceof StaleWriteError) return error;
+  const quota = [error, transactionError].find(
+    (cause) => cause instanceof DOMException && cause.name === 'QuotaExceededError',
+  );
+  if (quota) return new StoreFullError('This browser is out of space.', { cause: quota });
+  return new StoreUnavailableError('This browser could not access the chart library.', {
+    cause:
+      error instanceof DOMException && error.name === 'AbortError'
+        ? (transactionError ?? error)
+        : error,
+  });
+}
+
+async function runTransaction<M extends Mode, T>(
+  db: IDBPDatabase,
+  stores: StoreName[],
+  mode: M,
+  operation: (tx: ChartTransaction<M>) => Promise<T>,
+): Promise<T> {
+  let tx: ChartTransaction<M> | undefined;
+  try {
+    tx = db.transaction(stores, mode);
+    const [, value] = await Promise.all([tx.done, operation(tx)]);
+    return value;
+  } catch (error) {
+    if (tx) {
+      try {
+        tx.abort();
+      } catch (cause) {
+        if (!(cause instanceof DOMException && cause.name === 'InvalidStateError')) {
+          throw storeError(
+            new AggregateError([error, cause], 'The chart transaction could not abort.'),
+          );
+        }
+      }
+      // Wait for rollback and retain the original request or transaction failure.
+      await Promise.allSettled([tx.done]);
+    }
+    throw storeError(error, tx?.error);
+  }
+}
+
+function changeDeletion(db: IDBPDatabase, id: string, deletedAt?: number): Promise<void> {
+  return runTransaction(db, ['meta'], 'readwrite', async (tx) => {
+    const metas = tx.objectStore('meta');
+    const meta: ChartMeta | undefined = await metas.get(id);
+    if (!meta) throw new ChartNotFoundError(id);
+    if (deletedAt === undefined) delete meta.deletedAt;
+    else meta.deletedAt = deletedAt;
+    meta.revision++;
+    await metas.put(meta);
+  });
+}
+
+/** Creates a chart store using the open library database. */
 export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
   return {
     kind: 'indexeddb',
-    async list() {
-      const metas: ChartMeta[] = await db.getAll('meta');
-      return metas.sort((a, b) => b.updatedAt - a.updatedAt);
+    async list({ includeDeleted } = {}) {
+      return runTransaction(db, ['meta'], 'readonly', async (tx) => {
+        const metas: ChartMeta[] = await tx.objectStore('meta').getAll();
+        return metas
+          .filter((meta) => includeDeleted || meta.deletedAt === undefined)
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+      });
     },
     async get(id) {
-      const tx = db.transaction(['meta', 'bodies']);
-      const [meta, entry] = await Promise.all([
-        tx.objectStore('meta').get(id),
-        tx.objectStore('bodies').get(id),
-        tx.done,
-      ]);
-      return meta && entry ? { meta, body: entry.body } : null;
+      return runTransaction(db, ['meta', 'bodies'], 'readonly', async (tx) => {
+        const meta: ChartMeta | undefined = await tx.objectStore('meta').get(id);
+        if (!meta) return null;
+        const entry: { body: string } | undefined = await tx.objectStore('bodies').get(id);
+        return entry ? { meta, body: entry.body } : null;
+      });
     },
-    async put(record) {
-      const { id } = record.meta;
-      const tx = db.transaction(['meta', 'bodies'], 'readwrite');
-      try {
+    async put(record, { expectedRevision } = {}) {
+      const incoming = { ...record.meta };
+      const { id } = incoming;
+      const { body } = record;
+      return runTransaction(db, ['meta', 'bodies'], 'readwrite', async (tx) => {
         const metas = tx.objectStore('meta');
-        const current = await metas.get(id);
-        const meta = { ...record.meta, revision: (current?.revision ?? 0) + 1 };
-        await Promise.all([
-          tx.objectStore('bodies').put({ id, body: record.body }),
-          metas.put(meta),
-          tx.done,
-        ]);
-        return meta;
-      } catch (error) {
-        try {
-          tx.abort();
-        } catch {
-          // A failed request can already have aborted the transaction.
+        const current: ChartMeta | undefined = await metas.get(id);
+        if (
+          expectedRevision !== undefined &&
+          (expectedRevision !== (current?.revision ?? null) || current?.deletedAt !== undefined)
+        ) {
+          throw new StaleWriteError('This chart was changed in another tab.', current ?? null);
         }
-        await tx.done.catch(() => undefined);
-        throw error;
-      }
+        const meta = { ...incoming, revision: (current?.revision ?? 0) + 1 };
+        if (current?.deletedAt !== undefined) meta.deletedAt = current.deletedAt;
+        else delete meta.deletedAt;
+        await tx.objectStore('bodies').put({ id, body });
+        await metas.put(meta);
+        return meta;
+      });
     },
-    async delete() {
-      throw new Error('not implemented: IndexedDB store delete');
+    delete(id, at) {
+      return changeDeletion(db, id, at);
     },
-    async restore() {
-      throw new Error('not implemented: IndexedDB store restore');
+    restore(id) {
+      return changeDeletion(db, id);
     },
-    async purge() {
-      throw new Error('not implemented: IndexedDB store purge');
+    async purge(before, { keep } = {}) {
+      const retained = new Set(keep);
+      return runTransaction(db, ['meta', 'bodies'], 'readwrite', async (tx) => {
+        const metas = tx.objectStore('meta');
+        const bodies = tx.objectStore('bodies');
+        const charts: ChartMeta[] = await metas.getAll();
+        let purged = 0;
+        for (const { id, deletedAt } of charts) {
+          if (deletedAt !== undefined && deletedAt < before && !retained.has(id)) {
+            await metas.delete(id);
+            await bodies.delete(id);
+            purged++;
+          }
+        }
+        return purged;
+      });
     },
   };
 }
