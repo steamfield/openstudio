@@ -4,6 +4,10 @@
  * {@link Field} it takes the Field's help and error.
  */
 
+import { TextArea as AriaTextArea, TextField as AriaTextField } from 'react-aria-components';
+import { classes } from './classes';
+import { useFieldContext } from './Field';
+
 /** Props for {@link TextArea}. */
 export interface TextAreaProps {
   /** The accessible name, such as "Notes" or "Or paste data". */
@@ -25,6 +29,42 @@ export interface TextAreaProps {
 }
 
 /** A multi-line text input. */
-export function TextArea(_props: TextAreaProps) {
-  return <span data-stub="TextArea" />;
+export function TextArea({
+  label,
+  value,
+  onChange,
+  onBlur,
+  placeholder,
+  rows = 3,
+  isMono,
+  isDisabled,
+}: TextAreaProps) {
+  const field = useFieldContext();
+  const description = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
+
+  return (
+    <AriaTextField
+      aria-label={label}
+      aria-describedby={description || undefined}
+      value={value}
+      onChange={onChange}
+      onBlur={onBlur}
+      isDisabled={isDisabled}
+      isInvalid={field?.isInvalid}
+      className="w-full min-w-0"
+    >
+      <AriaTextArea
+        placeholder={placeholder}
+        rows={rows}
+        className={classes(
+          'block min-h-16 w-full resize-y rounded-xs border border-line-control bg-canvas px-2 py-1 text-ink placeholder:text-muted placeholder:opacity-100',
+          'transition-[border-color] duration-fast ease-out motion-reduce:transition-none',
+          'data-hovered:not-data-invalid:border-line-strong data-invalid:not-data-disabled:border-2 data-invalid:not-data-disabled:border-danger',
+          'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent',
+          'data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-panel data-disabled:text-muted',
+          isMono ? 'type-data' : 'type-body',
+        )}
+      />
+    </AriaTextField>
+  );
 }
