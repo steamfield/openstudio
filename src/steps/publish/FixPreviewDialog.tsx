@@ -38,11 +38,7 @@ function StaticPreview({ heading, spec }: StaticPreviewProps): JSX.Element {
   return (
     <section className="grid gap-2">
       <h3 className="type-label-strong text-ink">{heading}</h3>
-      <Preview
-        spec={{ ...spec, animation: false }}
-        replay={0}
-        onInspect={ignoreChange}
-      />
+      <Preview spec={{ ...spec, animation: false }} replay={0} onInspect={ignoreChange} />
     </section>
   );
 }
