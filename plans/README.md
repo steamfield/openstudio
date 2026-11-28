@@ -141,7 +141,7 @@ Nothing else starts until 01, 02 and 20 land. Every later spec adds interface an
 | --- | --- | --- | --- |
 | [01 Design system and DESIGN.md](01-design-system.md) (done 2026-11-28 on `sprint/editor-shell`, not merged) | A design system artifact, `DESIGN.md`, tokens and primitives; mocks for the new editor | M | None |
 | [02 Editor workflow](02-editor-workflow.md) (done 2026-11-28 on `sprint/editor-shell`, not merged; click-to-select waits for 21) | Data, Visualize, Publish; click any chart element to select it | L | 01, 21 |
-| [20 Project format and operations](20-project-format-and-operations.md) | One file format and one kind of change under every control, the assistant and the API | M | None |
+| [20 Project format and operations](20-project-format-and-operations.md) (in progress on `sprint/operations-library`: phases 1, 2 and 7 tagged; phase 3, controls as operations, landing; see [the sprint plan](sprint-operations-library.md)) | One file format and one kind of change under every control, the assistant and the API | M | None |
 | [21 OpenChart engine work](21-openchart-engine-work.md) | Selection, locale, logo, table rendering and the rest, landed in the engine | L, ongoing | None |
 
 Also in phase 0, and not a spec: recruit five to eight newsroom design partners. About twenty success criteria in these specs are moderated tests or pilot reviews, and several phase 2 decisions say "ask the first teams". No interviews were done for this plan.
@@ -154,7 +154,7 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 | [05 Chart catalog](05-chart-catalog.md) | A gallery of about 20 types with suggestions | L | 02, 04, 20 |
 | [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
-| [03 Local chart library](03-chart-library.md) | Many charts, thumbnails, search, backup | M | 02 |
+| [03 Local chart library](03-chart-library.md) (in progress on `sprint/operations-library`: phase 4 scaffold merged, lanes start after phase 3) | Many charts, thumbnails, search, backup | M | 02 |
 | [09 Tables](09-tables.md) | Column-first table editing | S | 01, 02, 21 |
 | [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 21 |
 | [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 10 |
