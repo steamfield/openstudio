@@ -3,8 +3,7 @@ import { choose, downloadOf, type StepName, textOf } from './fixtures';
 
 /**
  * The editor's frame: the top bar, its document menu and save state, the notice
- * row, and the canvas with its toolbar. Specs reach these only through here.
- */
+ * row, and the canvas with its toolbar. Specs reach these only through here. */
 
 const STEP_NAMES: readonly StepName[] = ['Data', 'Visualize', 'Publish'];
 const WIDTH_PRESETS: Record<number, string> = { 320: 'Phone', 768: 'Tablet', 1280: 'Desktop' };
@@ -99,29 +98,38 @@ export function paper(page: Page): Locator {
   return page.getByRole('region', { name: 'Chart preview', exact: true, includeHidden: true });
 }
 
-/** Scrolls the page until {@link paper}'s top edge meets the window's top edge, or as near as the page allows. */
-export async function scrollPaperToTop(page: Page): Promise<void> {
-  await paper(page).evaluate((element) => element.scrollIntoView({ block: 'start' }));
-}
-
 /** The focusable element OpenChart renders the chart into, inside {@link paper}. */
 export function chartSurface(page: Page): Locator {
   return paper(page).locator('.studio-chart');
 }
 
+/** Runs `act` with the preview controls reachable: below `lg` inside popover "Preview options", closed after. */
+async function inPreviewOptions(page: Page, act: () => Promise<void>): Promise<void> {
+  const trigger = page.getByRole('button', { name: 'Preview options', exact: true });
+  if (!(await trigger.isVisible())) return act();
+  await trigger.click();
+  const panel = page.getByRole('dialog', { name: 'Preview options', exact: true });
+  await expect(panel).toBeVisible();
+  await act();
+  await panel.press('Escape');
+  await expect(panel).toBeHidden();
+}
+
 /** Sets the paper width: the Phone, Tablet or Desktop preset for 320, 768 or 1280, else "Width in pixels". */
 export async function setPreviewWidth(page: Page, px: number): Promise<void> {
-  const presets = page.getByRole('radiogroup', { name: 'Preview width', exact: true });
-  const preset = WIDTH_PRESETS[px];
-  if (preset) {
-    await presets.getByText(preset, { exact: true }).click();
-    await expect(presets.getByRole('radio', { name: preset, exact: true })).toBeChecked();
-    return;
-  }
-  const field = page.getByRole('textbox', { name: 'Width in pixels', exact: true });
-  await field.fill(String(px));
-  await field.press('Enter');
-  await expect(field).toHaveValue(String(px));
+  await inPreviewOptions(page, async () => {
+    const presets = page.getByRole('radiogroup', { name: 'Preview width', exact: true });
+    const preset = WIDTH_PRESETS[px];
+    if (preset) {
+      await presets.getByText(preset, { exact: true }).click();
+      await expect(presets.getByRole('radio', { name: preset, exact: true })).toBeChecked();
+      return;
+    }
+    const field = page.getByRole('textbox', { name: 'Width in pixels', exact: true });
+    await field.fill(String(px));
+    await field.press('Enter');
+    await expect(field).toHaveValue(String(px));
+  });
 }
 
 /** Presses the canvas toolbar's "Replay". */
@@ -131,16 +139,18 @@ export async function replay(page: Page): Promise<void> {
 
 /** Turns the "Edit chart elements" switch on or off; does nothing when it is already there. */
 export async function setChartEditing(page: Page, on: boolean): Promise<void> {
-  const toggle = page.getByRole('switch', { name: 'Edit chart elements', exact: true });
-  if ((await toggle.isChecked()) === on) return;
-  await toggle.focus();
-  await page.keyboard.press('Space');
-  await expect(toggle).toBeChecked({ checked: on });
+  await inPreviewOptions(page, async () => {
+    const toggle = page.getByRole('switch', { name: 'Edit chart elements', exact: true });
+    if ((await toggle.isChecked()) === on) return;
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    await expect(toggle).toBeChecked({ checked: on });
+  });
 }
 
 /** Chooses `year` in "Preview through year". */
 export async function previewThrough(page: Page, year: string): Promise<void> {
-  await choose(page, 'Preview through year', year);
+  await inPreviewOptions(page, () => choose(page, 'Preview through year', year));
 }
 
 /** The save state beside the document menu: `role="status"`, or `role="alert"` when not saved. */

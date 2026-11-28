@@ -52,6 +52,8 @@
   --spacing-icon: var(--icon);
   --spacing-topbar: var(--topbar-h);
   --spacing-inspector: var(--inspector-w);
+  /* The phone sheet's handle row: the 44px touch target and its rule, on the 4px scale. */
+  --spacing-sheet-handle: calc(var(--space-1) * 12);
 
   --radius-none: var(--radius-none);
   --radius-xs: var(--radius-xs);
@@ -182,5 +184,18 @@
 
   .studio-chart[data-kind="map"] {
     height: 500px;
+  }
+}
+
+/*
+ * Below lg the page scrolls under the sticky bottom sheet, so focus scrolling
+ * keeps a control clear of the collapsed sheet: its handle, plus one step for
+ * the sheet's top rule.
+ */
+@layer base {
+  html {
+    @variant max-lg {
+      scroll-padding-bottom: calc(var(--spacing-sheet-handle) + var(--spacing));
+    }
   }
 }

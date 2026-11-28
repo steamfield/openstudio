@@ -40,7 +40,7 @@ const SHEET_CLASSES =
   'max-lg:flex max-lg:max-h-[45dvh] max-lg:min-h-0 max-lg:flex-col max-lg:border-t ' +
   'max-lg:border-line-strong max-lg:bg-canvas';
 const HANDLE_CLASSES =
-  'type-label-strong flex min-h-12 w-full shrink-0 cursor-pointer flex-col items-center justify-center ' +
+  'type-label-strong flex min-h-sheet-handle w-full shrink-0 cursor-pointer flex-col items-center justify-center ' +
   'gap-1.5 border-b border-line text-ink lg:hidden ' +
   'data-hovered:bg-panel data-focus-visible:-outline-offset-2 data-focus-visible:outline-2 ' +
   'data-focus-visible:outline-accent';
