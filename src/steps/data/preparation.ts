@@ -1,90 +1,95 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { Preparation } from '../../project';
 import type { SelectOption } from '../../ui';
-
-/**
- * Lane a. The recipe's draft logic: filter values, the summary choice, group-by
- * and the lines the recipe shows. Pure: ports PreparationPanel.tsx:17-175.
- * `SUMMARY_OPTIONS` is declared with its final type; lane a fills it.
- */
+import { NONE, withNone } from '../field-options';
 
 /** A summary operation. */
 export type SummaryOp = NonNullable<Preparation['summary']>['op'];
 
-/**
- * NONE "Keep individual observations", then sum "Sum", mean "Mean", min
- * "Minimum", max "Maximum", count "Count of rows".
- */
-export const SUMMARY_OPTIONS: readonly SelectOption<string>[] = [];
+/** The individual-observation option followed by the available summary operations. */
+export const SUMMARY_OPTIONS: readonly SelectOption<string>[] = [
+  { value: NONE, label: 'Keep individual observations' },
+  { value: 'sum', label: 'Sum' },
+  { value: 'mean', label: 'Mean' },
+  { value: 'min', label: 'Minimum' },
+  { value: 'max', label: 'Maximum' },
+  { value: 'count', label: 'Count of rows' },
+];
 
-/**
- * "Keep value" options for `field`: NONE labelled "(missing)" first for the empty
- * value, then each distinct value of the field as text, in first-seen order, once.
- */
+/** Distinct filter values in first-seen order, with "(missing)" first. */
 export function filterValueOptions(source: DataRow[], field: string): SelectOption<string>[] {
-  void source;
-  void field;
-  throw new Error('not implemented');
+  const values = new Set(source.map((row) => String(row[field] ?? '')));
+  values.delete('');
+  let missingLikeValue = NONE;
+  while (values.has(missingLikeValue)) missingLikeValue = `_${missingLikeValue}`;
+  return withNone(
+    Array.from(values, (label) => ({ label, value: label === NONE ? missingLikeValue : label })),
+    '(missing)',
+  );
 }
 
-/**
- * `draft` with its summary set to `op`, or without a summary for undefined. Count
- * clears the field; any other op keeps the draft's field or takes the first of
- * `numbers`. Group-by is kept.
- */
+/** Changes or removes the summary operation while retaining grouping fields. */
 export function withSummaryOp(
   draft: Preparation,
   op: SummaryOp | undefined,
   numbers: readonly string[],
 ): Preparation {
-  void draft;
-  void op;
-  void numbers;
-  throw new Error('not implemented');
+  if (!op) return draft.filter ? { filter: draft.filter } : {};
+  return {
+    ...draft,
+    summary: {
+      op,
+      groupby: draft.summary?.groupby ?? [],
+      field: op === 'count' ? '' : draft.summary?.field || numbers[0] || '',
+    },
+  };
 }
 
-/** `draft` summarizing `field`, which leaves group-by; unchanged without a summary. */
+/** Sets the summarized field and removes it from group-by. */
 export function withSummaryField(draft: Preparation, field: string): Preparation {
-  void draft;
-  void field;
-  throw new Error('not implemented');
+  const { summary } = draft;
+  if (!summary) return draft;
+  return {
+    ...draft,
+    summary: { ...summary, field, groupby: summary.groupby.filter((key) => key !== field) },
+  };
 }
 
-/** `draft` grouping by `field` when `on`, else not; unchanged without a summary. */
+/** Adds or removes a grouping field, leaving a draft without a summary alone. */
 export function withGroupBy(draft: Preparation, field: string, on: boolean): Preparation {
-  void draft;
-  void field;
-  void on;
-  throw new Error('not implemented');
+  const { summary } = draft;
+  if (!summary) return draft;
+  const groupby = on
+    ? [...new Set([...summary.groupby, field])]
+    : summary.groupby.filter((key) => key !== field);
+  return { ...draft, summary: { ...summary, groupby } };
 }
 
-/**
- * Why "Apply preparation" is disabled, or undefined when it can apply: "Choose
- * at least one grouping field." for a summary without group-by, and "Choose a
- * field to summarize." for a non-count summary without a field.
- */
+/** The reason a draft cannot be applied, if any. */
 export function applyBlocker(draft: Preparation): string | undefined {
-  void draft;
-  throw new Error('not implemented');
+  const { summary } = draft;
+  if (!summary) return undefined;
+  if (!summary.groupby.length) return 'Choose at least one grouping field.';
+  if (summary.op !== 'count' && !summary.field) return 'Choose a field to summarize.';
+  return undefined;
 }
 
-/**
- * The recipe's summary line, such as "4 source rows, 2 prepared rows, mean of
- * value", "…, count of rows", or "4 source rows, 4 prepared rows" with no summary.
- */
+/** The source and prepared row counts, followed by the summary operation if present. */
 export function preparationLine(
   sourceCount: number,
   preparedCount: number,
   draft: Preparation,
 ): string {
-  void sourceCount;
-  void preparedCount;
-  void draft;
-  throw new Error('not implemented');
+  const rows = `${sourceCount} source rows, ${preparedCount} prepared rows`;
+  const { summary } = draft;
+  if (!summary) return rows;
+  return summary.op === 'count'
+    ? `${rows}, count of rows`
+    : `${rows}, ${summary.op} of ${summary.field}`;
 }
 
-/** The Recipe section's meta: "No steps", "Filter", "Summary" or "Filter, summary". */
+/** The Recipe section's meta for its applied filter and summary. */
 export function recipeMeta(preparation: Preparation): string {
-  void preparation;
-  throw new Error('not implemented');
+  if (preparation.filter) return preparation.summary ? 'Filter, summary' : 'Filter';
+  return preparation.summary ? 'Summary' : 'No steps';
 }

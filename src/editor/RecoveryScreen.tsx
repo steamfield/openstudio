@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { Button } from '../ui';
 
 /**
  * Lane g. What RecoveryBoundary shows after an unexpected render failure, so the
@@ -13,8 +14,6 @@ import type { JSX } from 'react';
  * - It renders outside the editor's provider, so it reads nothing from `useEditor()`.
  *
  * No product path reaches this screen today; no test covers it.
- *
- * Interim: the old markup inside `data-legacy`.
  */
 
 /** Props for {@link RecoveryScreen}. */
@@ -34,22 +33,24 @@ export function RecoveryScreen({
   onRestart,
 }: RecoveryScreenProps): JSX.Element {
   return (
-    <div data-legacy>
-      <main className="studio-recovery">
-        <h1>The editor could not display this document</h1>
-        <p>
+    <main data-ui className="type-body min-h-screen bg-canvas px-4 py-8 text-ink sm:px-8">
+      <div className="mx-auto flex max-w-160 flex-col items-start gap-4">
+        <h1 className="type-headline m-0 tracking-headline">
+          The editor could not display this document
+        </h1>
+        <p className="type-body-large m-0 text-ink-2">
           Download the saved draft for recovery, or restart with an example. Restarting preserves a
           recovery copy before automatic saving resumes. If the browser cannot preserve it,
           automatic saving stays disabled and you can download your new project.
         </p>
-        <button type="button" onClick={onDownloadDraft}>
-          Download saved draft
-        </button>
-        <button type="button" onClick={onRestart}>
-          Restart with an example
-        </button>
-        <output>{message}</output>
-      </main>
-    </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" onPress={onDownloadDraft}>
+            Download saved draft
+          </Button>
+          <Button onPress={onRestart}>Restart with an example</Button>
+        </div>
+        <output className="type-body text-danger">{message}</output>
+      </div>
+    </main>
   );
 }
