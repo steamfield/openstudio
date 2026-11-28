@@ -1,4 +1,6 @@
 import type { JSX } from 'react';
+import { Button } from '../../ui';
+import { useEditor } from '../EditorProvider';
 
 /**
  * Lane g. The paper while the document has no rows, from the NoData mock.
@@ -17,5 +19,17 @@ import type { JSX } from 'react';
 
 /** The no-data paper. */
 export function NoDataScreen(): JSX.Element {
-  return <div data-stub="NoDataScreen" />;
+  const { navigate } = useEditor();
+  return (
+    <div className="flex min-h-75 flex-col items-start justify-center gap-3 p-8">
+      <h2 className="type-headline-small m-0 tracking-headline text-ink">No data yet</h2>
+      <p className="type-body-large m-0 max-w-[44ch] text-ink-2">
+        A chart needs a table. Paste one, drop a file or open a sample in the Data step, and it is
+        drawn here.
+      </p>
+      <Button variant="primary" onPress={() => navigate({ name: 'data' })}>
+        Go to Data
+      </Button>
+    </div>
+  );
 }

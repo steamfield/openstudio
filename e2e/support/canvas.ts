@@ -1,9 +1,8 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
  * Lane g. The canvas's states: observation details, the render error notice,
- * and the notice row's live region. `noticeLiveRegion` is real; the rest are
- * stubs lane g writes.
+ * and the notice row's live region.
  */
 
 /** The polite live region "Notifications", mounted whether or not a notice shows. */
@@ -13,24 +12,30 @@ export function noticeLiveRegion(page: Page): Locator {
 
 /** The region "Observation details" under the paper. */
 export function observationDetails(page: Page): Locator {
-  void page;
-  throw new Error('not implemented');
+  return page.getByRole('region', { name: 'Observation details', exact: true });
 }
 
 /** Presses the observation details' "Close" and waits for them to go. */
 export async function closeObservationDetails(page: Page): Promise<void> {
-  void page;
-  throw new Error('not implemented');
+  const close = observationDetails(page).getByRole('button', {
+    name: 'Close observation details',
+    exact: true,
+  });
+  await close.click();
+  await expect(close).toHaveCount(0);
 }
 
 /** The danger notice the paper shows when the chart cannot draw. */
 export function renderErrorNotice(page: Page): Locator {
-  void page;
-  throw new Error('not implemented');
+  return page
+    .getByRole('region', { name: 'Chart preview', exact: true })
+    .getByRole('alert')
+    .filter({ hasText: 'The chart could not be drawn' });
 }
 
 /** Presses the render error notice's "Undo last change". */
 export async function undoLastChange(page: Page): Promise<void> {
-  void page;
-  throw new Error('not implemented');
+  await renderErrorNotice(page)
+    .getByRole('button', { name: 'Undo last change', exact: true })
+    .click();
 }
