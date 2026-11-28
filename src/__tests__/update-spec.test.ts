@@ -9,13 +9,17 @@ import {
   serializeProject,
   updateSpec,
 } from '../core/project';
+import { stepsFromPreparation } from '../core/recipe/legacy';
 import { referencePatterns } from '../patterns';
 
 function summarizedTable(): StudioProject {
   const spec = referencePatterns.find((pattern) => pattern.id === 'table')!.spec;
   const project = newProject(structuredClone(spec));
   const [group, field] = Object.keys(project.source[0]);
-  return prepareProject(project, { summary: { groupby: [group], field, op: 'count' } });
+  return prepareProject(
+    project,
+    stepsFromPreparation({ summary: { groupby: [group], field, op: 'count' } }),
+  );
 }
 
 describe('updateSpec on a summarized table', () => {

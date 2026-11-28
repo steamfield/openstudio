@@ -107,7 +107,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     if (!container.current) return;
     const mount = () => {
       if (!container.current) return;
-      const current = latest.current.spec;
+      const authored = latest.current.spec;
       latest.current.onInspect({ preview: null, pinned: [], announcement: '' });
       const inspectRow = (datum: DataRow) =>
         latest.current.onInspect({
@@ -126,6 +126,8 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         }
       };
       try {
+        // OpenChart can write scale defaults into the encoding it receives.
+        const current = structuredClone(authored);
         if ('type' in current && current.type === 'table')
           instance.current = createTable(container.current, current, {
             onRowClick: inspectRow,
@@ -151,7 +153,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
               latest.current.onInspect(state),
             );
         }
-        mountedSpec.current = current;
+        mountedSpec.current = authored;
         setError('');
         review();
       } catch (reason) {
@@ -183,12 +185,14 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       return;
     }
     try {
-      if ('type' in spec && spec.type === 'table') (instance.current as TableInstance).update(spec);
-      else if ('type' in spec && spec.type === 'map')
-        (instance.current as GeoMapInstance).update(spec);
+      const current = structuredClone(spec);
+      if ('type' in current && current.type === 'table')
+        (instance.current as TableInstance).update(current);
+      else if ('type' in current && current.type === 'map')
+        (instance.current as GeoMapInstance).update(current);
       else {
-        (instance.current as ChartInstance).update(spec as ChartSpec);
-        reader.current?.update(spec as ChartSpec);
+        (instance.current as ChartInstance).update(current as ChartSpec);
+        reader.current?.update(current as ChartSpec);
       }
       if ('type' in spec)
         latest.current.onInspect({

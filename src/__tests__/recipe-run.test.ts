@@ -2,6 +2,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { newProject, prepareProject } from '../core/project';
 import { filterPredicate } from '../core/recipe/filter';
+import { stepsFromPreparation } from '../core/recipe/legacy';
 import { runRecipe } from '../core/recipe/run';
 import { summarizeTransform } from '../core/recipe/summarize';
 import type { RecipeStep, SummaryOp } from '../core/recipe/types';
@@ -120,7 +121,10 @@ describe('recipe: filter and summarize steps', () => {
 
   it('refuses a filter on a field the source does not have, with the version 1 message', () => {
     expect(() =>
-      prepareProject(newProject(revenueSpec), { filter: { field: 'missing', value: 'x' } }),
+      prepareProject(
+        newProject(revenueSpec),
+        stepsFromPreparation({ filter: { field: 'missing', value: 'x' } }),
+      ),
     ).toThrow('The filter field is missing from the source.');
   });
 });

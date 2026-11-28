@@ -1,4 +1,4 @@
-/** Manages the version 1 project envelope and its authored visualization. */
+/** Reads and writes Studio projects and applies their recipes to the authored visualization. */
 
 import type {
   AggregateOp,
@@ -13,14 +13,19 @@ import {
   type ValidationResult,
   validateSpec,
 } from '@opendata-ai/openchart-engine';
-import { assertCompositionObservations } from './composition';
+import { deriveChartType } from './chart-type';
 import { checkImportSize, fieldType, MAX_IMPORT_ROWS } from './document';
+import { prepareSpec } from './prepare-spec';
+import { isPlainObject, isPlainObjectList, isStringList } from './project-format/fields';
+import { parseEnvelope } from './project-format/parse';
+import type { StudioProjectV2 } from './project-format/types';
+import { APP_VERSION } from './project-format/version';
 import { stepsFromPreparation } from './recipe/legacy';
 import { runRecipe } from './recipe/run';
-import { groupIdentityField, summaryField } from './recipe/summarize';
+import type { RecipeStep, SummaryOp } from './recipe/types';
 import { isSupported, type SupportedSpec } from './spec-kind';
 
-/** The filter and summary saved in a version 1 project. */
+/** The filter and summary used by version 1 files and the Data step draft. */
 export interface Preparation {
   filter?: { field: string; value: string };
   summary?: {
@@ -29,8 +34,11 @@ export interface Preparation {
     op: Extract<AggregateOp, 'sum' | 'mean' | 'min' | 'max' | 'count'>;
   };
 }
-/** App-owned envelope. The visualization itself is always an ordinary VizSpec. */
-export interface StudioProject {
+/** The current Studio project envelope. */
+export type StudioProject = StudioProjectV2;
+
+/** The former envelope, read only to upgrade it to version 2. */
+interface StudioProjectV1 {
   format: 'openchart-studio';
   version: 1;
   spec: SupportedSpec;
@@ -48,14 +56,16 @@ export function newProject(spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
   return {
     format: 'openchart-studio',
-    version: 1,
+    version: 2,
+    writtenBy: APP_VERSION,
+    chartType: deriveChartType(spec),
     spec,
     source: spec.data,
     sourceKey:
       'type' in spec ? (spec.type === 'table' ? spec.rowKey : undefined) : spec.encoding.key?.field,
     sourceFields: spec.fields,
     sourceColumns: 'type' in spec && spec.type === 'table' ? spec.columns : undefined,
-    preparation: {},
+    recipe: [],
   };
 }
 
@@ -68,7 +78,7 @@ export const MAX_PROJECT_BYTES = 20_000_000;
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
 export function serializeProject(project: StudioProject): string {
-  const text = JSON.stringify(project);
+  const text = JSON.stringify({ ...project, writtenBy: APP_VERSION });
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
     throw new Error('This project exceeds 20 MB. Reduce the source data before saving.');
   return text;
@@ -84,117 +94,13 @@ export function prepareRows(source: DataRow[], preparation: Preparation): DataRo
 }
 
 /**
- * Applies version 1 preparation and updates the visualization's rows and field metadata.
- * @throws Error when the preparation uses unavailable or incompatible fields, changes an
+ * Applies a recipe and updates the visualization's rows and field metadata.
+ * @throws Error when the recipe uses unavailable or incompatible fields, changes an
  * authored transform pipeline, or creates overlapping observations.
  * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
  */
-export function prepareProject(project: StudioProject, preparation: Preparation): StudioProject {
-  const sourceNames = new Set(project.source.flatMap(Object.keys));
-  if (preparation.filter && !sourceNames.has(preparation.filter.field))
-    throw new Error('The filter field is missing from the source.');
-  if (preparation.summary) {
-    const { groupby, field, op } = preparation.summary;
-    if (
-      !groupby.length ||
-      new Set(groupby).size !== groupby.length ||
-      groupby.includes(field) ||
-      (op !== 'count' && !sourceNames.has(field)) ||
-      groupby.some((key) => !sourceNames.has(key))
-    )
-      throw new Error('Choose distinct, available grouping fields and a separate summary field.');
-  }
-  const groupKey = groupIdentityField(project.source);
-  const outputField = preparation.summary ? summaryField(project.source, preparation.summary) : '';
-  const data = prepareRows(project.source, preparation);
-  let fields = preparation.summary
-    ? (Object.fromEntries([
-        ...preparation.summary.groupby.map((key) => [key, project.sourceFields?.[key] ?? {}]),
-        [
-          outputField,
-          {
-            ...(preparation.summary.op === 'count'
-              ? {}
-              : project.sourceFields?.[preparation.summary.field]),
-            type: 'number',
-            ...(preparation.summary.op === 'count' ? { unit: 'rows', measure: 'row-count' } : {}),
-          },
-        ],
-        [groupKey, { type: 'text', role: 'identity' }],
-      ]) as Record<string, FieldMetadata>)
-    : project.sourceFields;
-  const sameSummary =
-    preparation.summary &&
-    JSON.stringify(preparation.summary) === JSON.stringify(project.preparation.summary);
-  // Values recompute, but deliberate metadata/identity edits keep their meaning
-  // until the author changes the aggregation itself.
-  if (sameSummary) fields = project.spec.fields;
-  let spec = { ...project.spec, data, fields } as SupportedSpec;
-  const identity = sameSummary
-    ? 'type' in project.spec
-      ? project.spec.type === 'table'
-        ? project.spec.rowKey
-        : undefined
-      : project.spec.encoding.key?.field
-    : preparation.summary
-      ? groupKey
-      : project.sourceKey;
-  if (!('type' in spec)) {
-    const encoding = { ...spec.encoding };
-    if (identity) encoding.key = { field: identity, type: 'nominal' };
-    else delete encoding.key;
-    spec = { ...spec, encoding } as SupportedSpec;
-  } else if (spec.type === 'table') {
-    const available = new Set(
-      preparation.summary
-        ? [...preparation.summary.groupby, outputField]
-        : project.source.flatMap(Object.keys),
-    );
-    spec = {
-      ...spec,
-      rowKey: identity,
-      columns: (project.sourceColumns ?? spec.columns).filter((col) => available.has(col.key)),
-    };
-    if (preparation.summary && !spec.columns.some((column) => column.key === outputField))
-      spec.columns.push({ key: outputField, label: outputField, sortable: true });
-  }
-  if (!('type' in spec) || spec.type === 'map') {
-    const available = new Set(
-      preparation.summary
-        ? [...preparation.summary.groupby, outputField, groupKey]
-        : project.source.flatMap(Object.keys),
-    );
-    const referenced: string[] = [];
-    const visit = (value: unknown) => {
-      if (!value || typeof value !== 'object') return;
-      if ('field' in value && typeof value.field === 'string') referenced.push(value.field);
-      for (const child of Object.values(value)) visit(child);
-    };
-    visit(spec.encoding);
-    const missing = [...new Set(referenced.filter((field) => !available.has(field)))];
-    // Authored transform outputs need not exist in source rows, but applying a
-    // second grouping operation ahead of that pipeline would change its meaning.
-    if (preparation.summary && !('type' in spec) && spec.transform?.length)
-      throw new Error(
-        'This chart already has an authored transform pipeline. Start from its source table to create a new summary.',
-      );
-    if (missing.length && (!('transform' in spec) || !spec.transform?.length))
-      throw new Error(
-        `Preparation removes fields used by this visualization: ${missing.join(', ')}. Include them in Group by, or change to a table first.`,
-      );
-  }
-  if (
-    !('type' in spec) &&
-    !spec.transform?.length &&
-    JSON.stringify(spec.data) !== JSON.stringify(project.spec.data)
-  ) {
-    assertCompositionObservations(
-      typeof spec.mark === 'string' ? spec.mark : spec.mark.type,
-      spec.encoding,
-      spec.data,
-    );
-  }
-  return { ...project, preparation, spec };
+export function prepareProject(project: StudioProject, recipe: RecipeStep[]): StudioProject {
+  return { ...project, recipe, spec: prepareSpec(project, recipe) };
 }
 /** Validate a spec, migrating removed v8 fields when loading older documents. */
 export function validateProjectSpec(input: unknown): ValidationResult {
@@ -210,18 +116,66 @@ export function validateProjectSpec(input: unknown): ValidationResult {
 /**
  * Recovers a Studio project from its envelope or a legacy plain spec.
  * @throws SyntaxError when the text contains invalid JSON.
- * @throws Error when the project exceeds a limit, uses an unsupported version, or fails validation.
- * @throws TypeError when preparation needs to convert a cell to text and cannot.
+ * @throws NewerProjectError when the envelope was saved in a newer format.
+ * @throws ProjectUpgradeError when version 1 cannot be upgraded.
+ * @throws Error when the project exceeds a limit or fails validation.
+ * @throws TypeError when recipe cells cannot be converted to text or serialized.
  */
 export function parseProject(text: string): StudioProject {
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
     throw new Error('Choose a Studio project smaller than 20 MB.');
-  const value = JSON.parse(text);
-  const envelope = value?.format === 'openchart-studio';
+  const value: unknown = JSON.parse(text);
+  const envelope = isPlainObject(value) && value.format === 'openchart-studio';
   if (!envelope) checkImportSize(text);
-  if (envelope && value.version !== 1)
+  const project = parseEnvelope(value);
+  if (envelope && value.version === 2)
+    return { ...project, spec: checkedPreparedSpec(project, project.recipe) };
+  return project;
+}
+
+const SUMMARY_OPS: readonly SummaryOp[] = ['sum', 'mean', 'min', 'max', 'count'];
+
+/**
+ * Reads the filter and summary fields of a version 1 envelope.
+ * @throws Error when the saved preparation, filter or summary has the wrong shape.
+ */
+function readPreparation(value: unknown): Preparation {
+  if (!isPlainObject(value)) throw new Error('The project preparation is invalid.');
+  const preparation: Preparation = {};
+  const { filter, summary } = value;
+  if (filter) {
+    if (
+      !isPlainObject(filter) ||
+      typeof filter.field !== 'string' ||
+      typeof filter.value !== 'string'
+    )
+      throw new Error('The saved filter is invalid.');
+    preparation.filter = { field: filter.field, value: filter.value };
+  }
+  if (summary) {
+    const op = isPlainObject(summary) && SUMMARY_OPS.find((op) => op === summary.op);
+    if (
+      !op ||
+      !isPlainObject(summary) ||
+      !isStringList(summary.groupby) ||
+      !summary.groupby.length ||
+      typeof summary.field !== 'string'
+    )
+      throw new Error('The saved summary is invalid.');
+    preparation.summary = { field: summary.field, groupby: summary.groupby, op };
+  }
+  return preparation;
+}
+
+/**
+ * Reads a version 1 envelope and reconstructs its prepared rows before migration.
+ * @throws Error when the envelope, spec, source, metadata or preparation is invalid.
+ * @throws TypeError when preparation needs to convert a cell to text and cannot.
+ */
+export function parseV1Project(value: unknown): StudioProjectV1 {
+  if (!isPlainObject(value) || value.format !== 'openchart-studio' || value.version !== 1)
     throw new Error('This Studio project version is not supported.');
-  const result = validateProjectSpec(envelope ? value.spec : value);
+  const result = validateProjectSpec(value.spec);
   if (!result.valid || !result.normalized || !isSupported(result.normalized))
     throw new Error(
       result.errors.map((error) => error.message).join('\n') ||
@@ -229,56 +183,59 @@ export function parseProject(text: string): StudioProject {
     );
   if (result.normalized.data.length > MAX_IMPORT_ROWS)
     throw new Error('Studio accepts up to 20,000 rows.');
-  if (!envelope) return newProject(result.normalized);
-  if (
-    !Array.isArray(value.source) ||
-    value.source.length > MAX_IMPORT_ROWS ||
-    value.source.some((row: unknown) => !row || typeof row !== 'object' || Array.isArray(row))
-  )
+  const { source, sourceKey, sourceColumns, sourceFields } = value;
+  if (!isPlainObjectList(source) || source.length > MAX_IMPORT_ROWS)
     throw new Error('The project source data is invalid.');
-  if (value.sourceKey !== undefined && typeof value.sourceKey !== 'string')
+  if (sourceKey !== undefined && typeof sourceKey !== 'string')
     throw new Error('The source identity field is invalid.');
-  const p = value.preparation;
-  if (!p || typeof p !== 'object' || Array.isArray(p))
-    throw new Error('The project preparation is invalid.');
-  if (p.filter && (typeof p.filter.field !== 'string' || typeof p.filter.value !== 'string'))
-    throw new Error('The saved filter is invalid.');
-  if (
-    p.summary &&
-    (!Array.isArray(p.summary.groupby) ||
-      !p.summary.groupby.length ||
-      p.summary.groupby.some((field: unknown) => typeof field !== 'string') ||
-      typeof p.summary.field !== 'string' ||
-      !['sum', 'mean', 'min', 'max', 'count'].includes(p.summary.op))
-  )
-    throw new Error('The saved summary is invalid.');
-  // Validate metadata through the library's public validator too.
+  const preparation = readPreparation(value.preparation);
   const sourceSpec = validateSpec({
     type: 'table',
-    data: value.source,
-    fields: value.sourceFields,
-    columns: value.sourceColumns ?? [],
+    data: source,
+    fields: sourceFields,
+    columns: sourceColumns ?? [],
   });
-  if (!sourceSpec.valid) throw new Error('The project field metadata is invalid.');
-  const project: StudioProject = {
-    ...newProject(result.normalized),
-    source: value.source,
-    sourceFields: value.sourceFields,
-    sourceKey: value.sourceKey,
-    sourceColumns: value.sourceColumns,
+  if (
+    !sourceSpec.valid ||
+    !sourceSpec.normalized ||
+    !('type' in sourceSpec.normalized) ||
+    sourceSpec.normalized.type !== 'table'
+  )
+    throw new Error('The project field metadata is invalid.');
+  const sourceMetadata = {
+    source,
+    sourceKey,
+    sourceFields: sourceSpec.normalized.fields,
+    sourceColumns: sourceColumns == null ? undefined : sourceSpec.normalized.columns,
   };
-  const prepared = prepareProject(project, p);
-  const spec = { ...result.normalized, data: prepared.spec.data } as SupportedSpec;
+  const project = { ...newProject(result.normalized), ...sourceMetadata };
+  return {
+    format: 'openchart-studio',
+    version: 1,
+    ...sourceMetadata,
+    preparation,
+    spec: checkedPreparedSpec(project, stepsFromPreparation(preparation)),
+  };
+}
+
+/**
+ * Rebuilds the saved rows and keeps the rest of the authored spec.
+ * @throws Error when the recipe cannot run or the resulting spec is invalid.
+ * @throws TypeError when recipe cells cannot be converted to text or serialized.
+ */
+function checkedPreparedSpec(project: StudioProject, recipe: RecipeStep[]): SupportedSpec {
+  const spec = { ...project.spec, data: prepareSpec(project, recipe).data };
   const checked = validateSpec(spec);
   if (!checked.valid) throw new Error(checked.errors.map((error) => error.message).join('\n'));
-  return { ...prepared, spec };
+  return spec;
 }
 /**
- * Updates the visualization while retaining the source and preparation.
+ * Updates the visualization and its chart type while retaining the source and recipe.
  * @throws Error when the spec is outside the supported chart, map, and table types.
  */
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
+  const hasSummary = project.recipe.some((step) => step.kind === 'summarize');
   const available = new Set(project.spec.data.flatMap(Object.keys));
   const sourceKeys = new Set(project.source.flatMap(Object.keys));
   const sourceColumns =
@@ -286,21 +243,28 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
       ? [
           // Summary-derived columns such as "Row count" exist only in the prepared rows.
           ...spec.columns.filter((column) => sourceKeys.has(column.key)),
-          ...(project.preparation.summary ? (project.sourceColumns ?? []) : []).filter(
+          ...(hasSummary ? (project.sourceColumns ?? []) : []).filter(
             (column) =>
               !available.has(column.key) && !spec.columns.some((next) => next.key === column.key),
           ),
         ]
       : project.sourceColumns;
-  const sourceFields = project.preparation.summary ? project.sourceFields : spec.fields;
-  const sourceKey = project.preparation.summary
+  const sourceFields = hasSummary ? project.sourceFields : spec.fields;
+  const sourceKey = hasSummary
     ? project.sourceKey
     : 'type' in spec
       ? spec.type === 'table'
         ? spec.rowKey
         : project.sourceKey
       : spec.encoding.key?.field;
-  return { ...project, spec, sourceColumns, sourceFields, sourceKey };
+  return {
+    ...project,
+    spec,
+    chartType: deriveChartType(spec),
+    sourceColumns,
+    sourceFields,
+    sourceKey,
+  };
 }
 
 /**
@@ -345,10 +309,7 @@ export function replaceSource(
       { ...project.sourceFields?.[to], type: imported.fields[from] },
     ]),
   ]);
-  const next = prepareProject(
-    { ...project, source, sourceFields, sourceKey: key },
-    project.preparation,
-  );
+  const next = prepareProject({ ...project, source, sourceFields, sourceKey: key }, project.recipe);
   if (!('type' in next.spec)) {
     const observations = next.spec.transform
       ? runTransforms(next.spec.data, next.spec.transform)

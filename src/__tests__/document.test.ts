@@ -5,7 +5,15 @@ import { compose } from '../core/composition';
 import { checkImportSize, coerceField, fieldType, importDelimited } from '../core/document';
 import { applyElementEdit } from '../core/edit';
 import { recordOperation, redoHistory, redoLabel, undoHistory, undoLabel } from '../core/history';
-import { newProject, parseProject, prepareProject, updateSpec } from '../core/project';
+import {
+  newProject,
+  parseProject,
+  prepareProject,
+  serializeProject,
+  updateSpec,
+} from '../core/project';
+import { stepsFromPreparation } from '../core/recipe/legacy';
+import type { RecipeStep } from '../core/recipe/types';
 import { referencePatterns, revenueSpec } from '../patterns';
 
 describe('workbench document', () => {
@@ -49,6 +57,41 @@ describe('workbench document', () => {
   it('keeps every reference pattern a valid portable spec', () => {
     for (const pattern of referencePatterns)
       expect(validateSpec(pattern.spec).errors, pattern.id).toEqual([]);
+  });
+  it('reopens a points-only map whose basemap still has a choropleth encoding', () => {
+    const sample = referencePatterns.find(({ id }) => id === 'map')?.spec;
+    if (!sample || !('type' in sample) || sample.type !== 'map') throw new Error('Missing map.');
+    const spec = {
+      ...sample,
+      data: [],
+      points: {
+        data: [{ longitude: 10, latitude: 20 }],
+        longitude: { field: 'longitude', type: 'quantitative' },
+        latitude: { field: 'latitude', type: 'quantitative' },
+      },
+    };
+    const imported = parseProject(JSON.stringify(spec));
+    expect(parseProject(serializeProject(imported))).toEqual(imported);
+  });
+  it('reopens a count recipe whose ignored field is also its grouping key', () => {
+    const source = [{ region: 'North' }, { region: 'North' }, { region: 'South' }];
+    const saved = newProject({ type: 'table', data: source, columns: [{ key: 'region' }] });
+    const recipe: RecipeStep[] = [
+      {
+        id: 'count',
+        owner: 'data',
+        kind: 'summarize',
+        op: 'count',
+        groupby: ['region'],
+        field: 'region',
+      },
+    ];
+    const reopened = parseProject(serializeProject({ ...saved, recipe }));
+    expect(reopened.recipe).toEqual(recipe);
+    expect(reopened.spec.data.map(({ _studioGroup, ...row }) => row)).toEqual([
+      { region: 'North', 'Row count': 2 },
+      { region: 'South', 'Row count': 1 },
+    ]);
   });
   it('preserves explicit field types through portable JSON and rejects ambiguous conversions', () => {
     const fields = JSON.parse(JSON.stringify({ value: { type: 'text' } }));
@@ -108,9 +151,12 @@ const viewport = { width: 640, height: 400, onWarn: () => {} };
 describe('authoring with public package artifacts', () => {
   it('summarizes, changes composition, saves/reopens, undoes and restores the original source', () => {
     const original = newProject(table);
-    const summarized = prepareProject(original, {
-      summary: { groupby: ['place'], field: 'value', op: 'mean' },
-    });
+    const summarized = prepareProject(
+      original,
+      stepsFromPreparation({
+        summary: { groupby: ['place'], field: 'value', op: 'mean' },
+      }),
+    );
     expect(summarized.source).toEqual(rows.rows);
     expect(summarized.spec.data.map((row) => row.value)).toEqual([10, 40]);
     const chart = compose(summarized.spec, 'bar', {
@@ -128,7 +174,7 @@ describe('authoring with public package artifacts', () => {
     expect(reopened).toEqual(project);
     const restored = prepareProject(
       updateSpec(reopened, compose(reopened.spec, 'table', { x: '', y: '', series: '', end: '' })),
-      {},
+      [],
     );
     expect(restored.spec.data).toEqual(rows.rows);
     const label = 'Change chart type to Bars';
