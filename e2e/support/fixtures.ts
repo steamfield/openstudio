@@ -15,13 +15,6 @@ export type StepName = 'Data' | 'Visualize' | 'Publish';
 /** A tab of the Visualize step, by the name it shows. */
 export type TabName = 'Chart type' | 'Refine' | 'Annotate' | 'Layout';
 
-/** The window property {@link restoreStorageWrites} sets to lift {@link failStorageWrites}. */
-declare global {
-  interface Window {
-    storageWritesRestored?: boolean;
-  }
-}
-
 /** Slows the CPU 4x on a profile whose metadata sets `cpuThrottle`, such as studio-phone. */
 export async function throttle(page: Page, info: TestInfo): Promise<void> {
   const rate = info.project.metadata.cpuThrottle;
@@ -56,7 +49,7 @@ export async function textOf(download: Download): Promise<string> {
 }
 
 /** `text` with every regular-expression metacharacter escaped, to match it literally. */
-export function escapeRegExp(text: string): string {
+function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
@@ -135,25 +128,17 @@ export async function storedDraft(page: Page): Promise<string | null> {
 
 /**
  * Makes every later page load throw QuotaExceededError on `localStorage` writes
- * to keys that start with `keyPrefix`, as a full browser store does, until
- * {@link restoreStorageWrites} frees space.
+ * to keys that start with `keyPrefix`, as a full browser store does.
  */
 export async function failStorageWrites(page: Page, keyPrefix: string): Promise<void> {
   await page.addInitScript((prefix) => {
     const setItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key.startsWith(prefix) && !window.storageWritesRestored)
+      if (key.startsWith(prefix))
         throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
       return setItem.call(this, key, value);
     };
   }, keyPrefix);
-}
-
-/** Lets the current page write to storage again, as if space were freed, until it reloads. */
-export async function restoreStorageWrites(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.storageWritesRestored = true;
-  });
 }
 
 /** Waits for `count` animation frames in the page. */
@@ -162,15 +147,4 @@ export async function frames(page: Page, count: number): Promise<void> {
     for (let i = 0; i < total; i++)
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   }, count);
-}
-
-/**
- * Presses a checkbox-like control the way a person does: by clicking the
- * `<label>` that holds it. React Aria hides the real input inside that label
- * under the visible box, so clicking the input itself fails Playwright's
- * pointer-events check.
- * @param input The role locator (checkbox, switch or radio) of one control.
- */
-export async function press(input: Locator): Promise<void> {
-  await input.locator('xpath=ancestor::label[1]').click();
 }
