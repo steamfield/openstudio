@@ -2,14 +2,14 @@
 
 Skill: sprint. Profile: sprint. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.6/shared/scripts/plan_graph.py
-Started: not started (planned 2026-11-28). Timebox: none. Landing branch: sprint/operations-library (cut from sprint/editor-shell at tag `final`, cd70c7e).
+Started: 2026-11-28 (epoch 1795874875). Timebox: none. Landing branch: sprint/operations-library (cut from main at fc6e634, which is cd70c7e merged plus the commit that tracks plans/).
 Gate: `bun run lint && bun run typecheck && bun run test && bun run test:e2e` (unit about 1s, typecheck under 1s; e2e builds dist and runs four browser profiles on one worker, several minutes, not re-timed for this plan). Filtered tests: `bun run test -- <file-substring>` and `STUDIO_TEST_PORT=<port> bunx playwright test <spec> --project=studio-desktop -g "<name>"`. Typecheck: `bun run typecheck`.
 Runner: plain commands. Each lane has its own `STUDIO_TEST_PORT` (column "Done when"), from 6321 up, so two e2e runs never share a port or a `test-results-<port>` folder.
 Worktree setup: `ln -s /Users/riley/Projects/openstudio/node_modules node_modules`.
 Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
 
-Lanes run as Codex agents through foreman, one git worktree each, on disjoint files. Every lane is `codex` in the Model column. Lanes that touch the document state, history, storage or two-tab locking get an opus lane review before they merge: 1/a, 1/b, 1/c, 2/a, 3/a, 4/a, 4/b, 5/a, 6/a, 6/c. At most four lanes are in flight at once across phases 3 and 4, which run side by side. This file is git-ignored with the rest of `plans/`; agents read it at its absolute path.
+Lanes run as Codex agents through foreman, one git worktree each, on disjoint files. Every lane is `codex` in the Model column. Lanes that touch the document state, history, storage or two-tab locking get an opus lane review before they merge: 1/a, 1/b, 1/c, 2/a, 3/a, 4/a, 4/b, 5/a, 6/a, 6/c. At most four lanes are in flight at once across phases 3 and 4, which run side by side. `plans/` is tracked since fc6e634; agents still read this file at its absolute path in the main checkout, `/Users/riley/Projects/openstudio/plans/sprint-operations-library.md`.
 
 Rules every lane brief carries (foreman pastes them with code-shape.md's Part 2 block):
 - Styling, in this order: Tailwind token utilities; then an `@utility` or `@layer components` recipe in `src/styles/app.css`; then `style` only for values known at run time. Every value lives in `src/styles/tokens.css`; `src/__tests__/design-rules.test.ts` enforces it and must stay green.
