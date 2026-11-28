@@ -154,7 +154,7 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 | [05 Chart catalog](05-chart-catalog.md) | A gallery of about 20 types with suggestions | L | 02, 04, 20 |
 | [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
-| [03 Local chart library](03-chart-library.md) (in progress: phases 3 and 4 of `sprint-operations-library.md` merged to main; phases 5 and 6 next) | Many charts, thumbnails, search, backup | M | 02 |
+| [03 Local chart library](03-chart-library.md) (in progress: phases 3 and 4 of `sprint-operations-library.md` merged to main; phase 5 tagged on `sprint/operations-library`; phase 6 next) | Many charts, thumbnails, search, backup | M | 02 |
 | [09 Tables](09-tables.md) | Column-first table editing | S | 01, 02, 21 |
 | [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 21 |
 | [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 10 |
