@@ -1,0 +1,97 @@
+/** Exercises the new-chart route and data intake against the real browser store. */
+
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { renderStudio } from '../test/studio';
+
+type Studio = Awaited<ReturnType<typeof renderStudio>>;
+
+async function dropImport(studio: Studio, file: File) {
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  const chooser = await studio
+    .getByRole('button', { name: 'Choose a file', exact: true })
+    .findElement();
+  chooser.dispatchEvent(
+    new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+  );
+}
+
+test('New chart opens the new-chart screen', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect.poll(() => location.hash).toBe('#/new');
+  await expect
+    .element(studio.getByRole('heading', { name: 'Paste a table or drop a file', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Or paste data', exact: true }))
+    .toBeVisible();
+});
+
+test('a dropped CSV with braces in its heading opens as a table', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await dropImport(
+    studio,
+    new File(['{group},value\nJapan,84.7'], 'data.csv', { type: 'text/csv' }),
+  );
+  await expect
+    .element(studio.getByRole('textbox', { name: '{group}, row 1', exact: true }))
+    .toHaveValue('Japan');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'value, row 1', exact: true }))
+    .toHaveValue('84.7');
+});
+
+test('a dropped JSON file containing CSV is refused as invalid JSON', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await dropImport(
+    studio,
+    new File(['place,value\nJapan,84.7'], 'data.json', { type: 'application/json' }),
+  );
+  await expect
+    .element(
+      studio
+        .getByRole('alert')
+        .getByText('This file is not valid JSON. Check the file and try again.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect.element(studio.getByRole('textbox', { name: 'Or paste data' })).toBeVisible();
+});
+
+test('a held file read cannot take over a new form after leaving and returning', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const read = Promise.withResolvers<string>();
+  const text = vi.spyOn(File.prototype, 'text').mockImplementationOnce(() => read.promise);
+  onTestFinished(() => text.mockRestore());
+  await dropImport(studio, new File([''], 'earlier.csv', { type: 'text/csv' }));
+  await expect.poll(() => text.mock.calls.length).toBe(1);
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  const fresh = studio.getByRole('textbox', { name: 'Or paste data', exact: true });
+  await fresh.fill('country,value\nJapan,84.7');
+  read.resolve('country,value\nDiscarded,12.5');
+  await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'country, row 1', exact: true }))
+    .toHaveValue('Japan');
+  location.hash = '#/';
+  await expect.element(studio.getByText('2 charts', { exact: true })).toBeVisible();
+  expect(studio.getByRole('link', { name: 'Untitled chart', exact: true }).elements()).toHaveLength(
+    1,
+  );
+});
+
+test('the file chooser is disabled while a file import is pending', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const read = Promise.withResolvers<string>();
+  const text = vi.spyOn(File.prototype, 'text').mockImplementationOnce(() => read.promise);
+  onTestFinished(() => {
+    text.mockRestore();
+    read.resolve('');
+  });
+  await dropImport(studio, new File([''], 'pending.csv', { type: 'text/csv' }));
+  await expect.poll(() => text.mock.calls.length).toBe(1);
+  await expect
+    .element(studio.getByRole('button', { name: 'Choose a file', exact: true }))
+    .toBeDisabled();
+});

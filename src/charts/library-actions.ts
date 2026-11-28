@@ -1,40 +1,109 @@
-import type { StudioProject } from '../core/project';
-import type { ChartMeta, ChartStore } from '../store/types';
+/** Persists new charts and applies library actions to stored records. */
 
-/** Creates a chart from a project. */
+import { applyOperation } from '../core/operations/apply';
+import { parseProject, type StudioProject, serializeProject } from '../core/project';
+import { ChartNotFoundError } from '../store/errors';
+import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
+import { recordFor } from './chart-record';
+
+async function readLiveChart(store: ChartStore, id: string): Promise<ChartRecord> {
+  const record = await store.get(id);
+  if (!record || record.meta.deletedAt !== undefined) throw new ChartNotFoundError(id);
+  return record;
+}
+
+function readProject({ meta, body }: ChartRecord): StudioProject {
+  if (meta.status === 'newer') {
+    throw new Error(
+      meta.statusReason ?? 'Saved by a newer OpenStudio. Update this install to open it.',
+    );
+  }
+  if (meta.status === 'damaged') {
+    throw new Error(meta.statusReason ?? "This chart's file is damaged and cannot be opened here.");
+  }
+  return parseProject(body);
+}
+
+function withTitle(project: StudioProject, title: string, now: number): StudioProject {
+  const renamed = applyOperation(
+    project,
+    { name: 'document.rename', input: { title } },
+    { now: () => now, newId: () => crypto.randomUUID() },
+  );
+  if (!renamed.ok) throw new Error(renamed.message, { cause: renamed.cause });
+  return renamed.project;
+}
+
+/**
+ * Creates a chart from a project.
+ * @throws Error or TypeError when the project cannot be serialized within the size limit.
+ * @throws StaleWriteError if the generated id already exists.
+ * @throws StoreFullError or StoreUnavailableError if the store cannot save the chart.
+ */
 export async function createChart(
-  _store: ChartStore,
-  _project: StudioProject,
-  _now: number,
+  store: ChartStore,
+  project: StudioProject,
+  now: number,
 ): Promise<ChartMeta> {
-  throw new Error('not implemented: createChart');
+  const meta = recordFor(project, null, now);
+  return store.put({ meta, body: serializeProject(project) }, { expectedRevision: null });
 }
 
-/** Copies a readable chart under a new id. */
+/**
+ * Copies a readable chart under a new id.
+ * @throws ChartNotFoundError when the original is gone or deleted.
+ * @throws NewerProjectError, ProjectUpgradeError, SyntaxError, TypeError or Error
+ * when the original cannot be read or the copy cannot be renamed or serialized.
+ * @throws StaleWriteError if the generated id already exists.
+ * @throws StoreFullError or StoreUnavailableError if the store cannot complete the copy.
+ */
 export async function duplicateChart(
-  _store: ChartStore,
-  _id: string,
-  _now: number,
+  store: ChartStore,
+  id: string,
+  now: number,
 ): Promise<ChartMeta> {
-  throw new Error('not implemented: duplicateChart');
+  const record = await readLiveChart(store, id);
+  const copy = withTitle(readProject(record), `Copy of ${record.meta.title}`, now);
+  return createChart(store, copy, now);
 }
 
-/** Changes a readable chart's title. */
+/**
+ * Changes a readable chart's title.
+ * @throws ChartNotFoundError when the chart is gone or deleted.
+ * @throws NewerProjectError, ProjectUpgradeError, SyntaxError, TypeError or Error
+ * when the project cannot be read, renamed or serialized.
+ * @throws StaleWriteError when the chart changes before the rename is saved.
+ * @throws StoreFullError or StoreUnavailableError if the store cannot complete the rename.
+ */
 export async function renameChart(
-  _store: ChartStore,
-  _id: string,
-  _title: string,
-  _now: number,
+  store: ChartStore,
+  id: string,
+  title: string,
+  now: number,
 ): Promise<ChartMeta> {
-  throw new Error('not implemented: renameChart');
+  const record = await readLiveChart(store, id);
+  const project = withTitle(readProject(record), title, now);
+  const meta = { ...record.meta, ...recordFor(project, record.meta, now) };
+  return store.put(
+    { meta, body: serializeProject(project) },
+    { expectedRevision: record.meta.revision },
+  );
 }
 
-/** Hides a chart from the library until it is restored or purged. */
-export async function deleteChart(_store: ChartStore, _id: string, _now: number): Promise<void> {
-  throw new Error('not implemented: deleteChart');
+/**
+ * Hides a chart from the library until it is restored or purged.
+ * @throws ChartNotFoundError when the chart is gone.
+ * @throws StoreUnavailableError or StoreFullError when the store cannot save the deletion.
+ */
+export async function deleteChart(store: ChartStore, id: string, now: number): Promise<void> {
+  await store.delete(id, now);
 }
 
-/** Returns a deleted chart to the library. */
-export async function restoreChart(_store: ChartStore, _id: string): Promise<void> {
-  throw new Error('not implemented: restoreChart');
+/**
+ * Returns a deleted chart to the library.
+ * @throws ChartNotFoundError when the chart is gone.
+ * @throws StoreUnavailableError or StoreFullError when the store cannot save the restoration.
+ */
+export async function restoreChart(store: ChartStore, id: string): Promise<void> {
+  await store.restore(id);
 }

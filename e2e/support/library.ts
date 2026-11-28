@@ -1,3 +1,5 @@
+/** Navigates the built app through the library and new-chart flows. */
+
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Opens the library through its canonical hash. */
@@ -12,11 +14,22 @@ export function libraryChart(page: Page, title: string): Locator {
 }
 
 /** Creates and names a chart through the library's new chart screen. */
-export async function createLibraryChart(_page: Page, _title: string, _data: string): Promise<void> {
-  throw new Error('not implemented: createLibraryChart');
+export async function createLibraryChart(page: Page, title: string, text: string): Promise<void> {
+  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Or paste data', exact: true }).fill(text);
+  await page.getByRole('button', { name: 'Create chart', exact: true }).click();
+  const initialTitle = 'Untitled chart';
+  await expect(page.getByRole('button', { name: `${initialTitle}, document menu` })).toBeVisible();
+  await openLibrary(page);
+  await chooseLibraryAction(page, initialTitle, 'Rename');
+  const dialog = page.getByRole('dialog', { name: 'Rename chart', exact: true });
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill(title);
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await libraryChart(page, title).click();
 }
 
 /** Presses a named action in the chart row's menu. */
-export async function chooseLibraryAction(_page: Page, _title: string, _action: string): Promise<void> {
-  throw new Error('not implemented: chooseLibraryAction');
+export async function chooseLibraryAction(page: Page, title: string, action: string): Promise<void> {
+  await page.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
 }

@@ -1,15 +1,51 @@
-import { expect, test } from 'vitest';
+/** Exercises the library against the real browser store. */
+
+import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   captureProjectDownload,
   renameDocument,
   SAMPLE_TITLE,
 } from '../editor/document-menu.browser';
+import { openStore } from '../store/open-store';
 import { titledChart } from '../test/chart-fixtures';
-import { seedDamagedChart } from '../test/storage';
+import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const heading = { name: 'Charts', exact: true };
+
+function pauseBrowserTransaction(mode: IDBTransactionMode, stores: string) {
+  const completed = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const original = IDBTransaction.prototype.addEventListener;
+  const listener = vi.spyOn(IDBTransaction.prototype, 'addEventListener');
+  listener.mockImplementation(function (this: IDBTransaction, type, callback, options) {
+    if (
+      type !== 'complete' ||
+      this.mode !== mode ||
+      [...this.objectStoreNames].join(',') !== stores ||
+      typeof callback !== 'function'
+    ) {
+      original.call(this, type, callback, options);
+      return;
+    }
+    listener.mockRestore();
+    original.call(
+      this,
+      type,
+      (event) => {
+        completed.resolve();
+        void release.promise.then(() => callback.call(this, event));
+      },
+      options,
+    );
+  });
+  onTestFinished(() => {
+    listener.mockRestore();
+    release.resolve();
+  });
+  return { completed: completed.promise, resume: release.resolve };
+}
 
 function chart(studio: Studio, title: string) {
   return studio.getByRole('link', { name: title, exact: true });
@@ -76,6 +112,27 @@ test('Rename updates the title in the chart row and in the editor', async () => 
     .toBeVisible();
 });
 
+test('a failed rename keeps the typed name so the author can retry', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const newTitle = 'Revenue by company';
+  await rowAction(studio, SAMPLE_TITLE, 'Rename');
+  const dialog = studio.getByRole('dialog', { name: 'Rename chart', exact: true });
+  const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
+  const rename = dialog.getByRole('button', { name: 'Rename', exact: true });
+  await name.fill(newTitle);
+  failChartWrites();
+  await rename.click();
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toMatchTextContent(/^Could not rename the chart\. This browser is out of space\.$/);
+  await expect.element(name).toHaveValue(newTitle);
+  restoreChartWrites();
+  await rename.click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(chart(studio, newTitle)).toBeVisible();
+  await expect.element(chart(studio, SAMPLE_TITLE)).not.toBeInTheDocument();
+});
+
 test('Delete hides a chart and Undo restores it', async () => {
   const studio = await renderStudio({ hash: '#/' });
   await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
@@ -117,14 +174,75 @@ test('an unknown chart id returns to the library with an explanation', async () 
   await expect.poll(() => location.hash).toBe('#/');
 });
 
-test('New chart opens the new-chart screen', async () => {
+test('a deletion finishing after navigation can still be undone', async () => {
   const studio = await renderStudio({ hash: '#/' });
+  await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
+  const deletion = pauseBrowserTransaction('readwrite', 'meta');
+  await rowAction(studio, SAMPLE_TITLE, 'Delete chart');
+  await deletion.completed;
   await studio.getByRole('link', { name: 'New chart', exact: true }).click();
-  await expect.poll(() => location.hash).toBe('#/new');
+  await expect.element(studio.getByRole('textbox', { name: 'Or paste data' })).toBeVisible();
+  deletion.resume();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect.element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
+});
+
+test('a download in progress does not swallow a rename', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const download = pauseBrowserTransaction('readonly', 'bodies,meta');
+  const files = captureProjectDownload();
+  await rowAction(studio, SAMPLE_TITLE, 'Download project');
+  await download.completed;
+  await rowAction(studio, SAMPLE_TITLE, 'Rename');
+  const dialog = studio.getByRole('dialog', { name: 'Rename chart', exact: true });
+  await dialog
+    .getByRole('textbox', { name: 'Name', exact: true })
+    .fill('Revenue renamed during a download');
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect.element(chart(studio, 'Revenue renamed during a download')).toBeVisible();
+  download.resume();
+  await expect.poll(() => files.length).toBe(1);
+});
+
+test('a purged deletion no longer offers Undo when revisiting its library entry', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await rowAction(studio, SAMPLE_TITLE, 'Delete chart');
+  await expect.element(undo).toBeVisible();
+  await studio.getByRole('link', { name: 'New chart', exact: true }).click();
+  await expect.element(studio.getByRole('textbox', { name: 'Or paste data' })).toBeVisible();
+  const { store } = await openStore();
+  await store.purge(Date.now() + 1);
+  history.back();
+  await expect.element(studio.getByText('No charts yet', { exact: true })).toBeVisible();
+  await expect.poll(() => history.state?.undoChartId).toBeUndefined();
+  await expect.element(undo).not.toBeInTheDocument();
   await expect
-    .element(studio.getByRole('heading', { name: 'Paste a table or drop a file', exact: true }))
-    .toBeVisible();
+    .element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true }))
+    .not.toBeInTheDocument();
+});
+
+test('a failed first library read does not report an empty library', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const read = vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementationOnce(() => {
+    throw new DOMException('Could not read the library', 'UnknownError');
+  });
+  onTestFinished(() => read.mockRestore());
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   await expect
-    .element(studio.getByRole('textbox', { name: 'Or paste data', exact: true }))
+    .element(
+      studio
+        .getByRole('alert')
+        .getByText(
+          'Could not load the chart library. This browser could not access the chart library.',
+          { exact: true },
+        ),
+    )
     .toBeVisible();
+  await expect.element(studio.getByText('No charts yet', { exact: true })).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
 });
