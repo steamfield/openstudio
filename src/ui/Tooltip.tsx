@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { Tooltip as AriaTooltip, TooltipTrigger } from 'react-aria-components';
 
 /**
  * Tooltip: React Aria's TooltipTrigger and Tooltip, an `ink` label with
@@ -14,7 +15,19 @@ export interface TooltipProps {
   children: ReactElement;
 }
 
+const TOOLTIP_OFFSET_PX = 4;
+
 /** Wraps a trigger with a tooltip. */
-export function Tooltip(_props: TooltipProps) {
-  return <span data-stub="Tooltip" />;
+export function Tooltip({ content, children }: TooltipProps) {
+  return (
+    <TooltipTrigger>
+      {children}
+      <AriaTooltip
+        offset={TOOLTIP_OFFSET_PX}
+        className="type-caption rounded-none bg-ink px-2 py-1 text-canvas"
+      >
+        {content}
+      </AriaTooltip>
+    </TooltipTrigger>
+  );
 }
