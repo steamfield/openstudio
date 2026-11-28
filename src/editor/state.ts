@@ -5,10 +5,11 @@ import type {
   SpecPatch,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
-import type { DocumentHistory } from '../document';
+import { type DocumentHistory, editDocument, redoDocument, undoDocument } from '../document';
 import type { RecoveryDraft } from '../drafts';
 import type { SupportedSpec } from '../Preview';
-import type { StudioProject } from '../project';
+import { revenueSpec } from '../patterns';
+import { newProject, type StudioProject, updateSpec } from '../project';
 import type { EditorRoute, VisualizeTab } from './routes';
 
 /**
@@ -97,7 +98,29 @@ export interface EditorState {
 
 /** The editor before a draft is read: the revenue sample on Visualize, Refine, at 768px. */
 export function initialEditorState(): EditorState {
-  throw new Error('not implemented');
+  return {
+    history: { past: [], present: newProject(revenueSpec), future: [] },
+    autosaveArmed: false,
+    sample: 'line',
+    saveStatus: 'idle',
+    autosaveBlocked: false,
+    recoveries: [],
+    visualizeTab: 'refine',
+    question: 'comparison',
+    roles: {},
+    width: 768,
+    replay: 0,
+    editing: false,
+    previewYear: null,
+    selection: EMPTY_SELECTION,
+    diagnostics: [],
+    dataView: 'source',
+    exportFormat: 'svg',
+    exporting: false,
+    dialog: null,
+    patch: null,
+    notice: null,
+  };
 }
 
 /** Something that happened, which the reducer turns into the next state. */
@@ -132,7 +155,106 @@ export type EditorAction =
   | { type: 'saveFailed'; message: string }
   | { type: 'routeChanged'; route: EditorRoute };
 
+/** One reducer per action type, each given the action already narrowed to its type. */
+type ActionReducers = {
+  [Type in EditorAction['type']]: (
+    state: EditorState,
+    action: Extract<EditorAction, { type: Type }>,
+  ) => EditorState;
+};
+
+/** Edits arm autosave so the provider saves the present they produce. */
+const documentReducers = {
+  draftOpened: (state, { recoveries, autosaveBlocked, message }) => ({
+    ...state,
+    recoveries,
+    autosaveBlocked,
+    notice: message ? { tone: 'info', message } : null,
+  }),
+  draftRestored: (state, { project }) => ({
+    ...state,
+    history: { past: [], present: project, future: [] },
+    saveStatus: 'saved',
+    sample: '',
+  }),
+  projectCommitted: (state, { project }) => ({
+    ...state,
+    history: editDocument(state.history, project),
+    autosaveArmed: true,
+    selection: EMPTY_SELECTION,
+  }),
+  specChanged: (state, { spec }) => ({
+    ...state,
+    history: editDocument(state.history, updateSpec(state.history.present, spec)),
+    autosaveArmed: true,
+  }),
+  undone: (state) => ({ ...state, history: undoDocument(state.history), autosaveArmed: true }),
+  redone: (state) => ({ ...state, history: redoDocument(state.history), autosaveArmed: true }),
+  imported: (state, { kind }) => ({
+    ...state,
+    sample: '',
+    roles: {},
+    previewYear: null,
+    selection: EMPTY_SELECTION,
+    dialog: null,
+    visualizeTab: kind === 'new' ? 'chart-type' : state.visualizeTab,
+  }),
+  sampleChosen: (state, { id }) => ({
+    ...state,
+    sample: id,
+    roles: {},
+    previewYear: null,
+    selection: EMPTY_SELECTION,
+  }),
+} satisfies Partial<ActionReducers>;
+
+/** Suggestions, the canvas, the data view and navigation memory. */
+const canvasReducers = {
+  questionChanged: (state, { question }) => ({ ...state, question }),
+  rolesChanged: (state, { roles }) => ({ ...state, roles }),
+  widthChanged: (state, { width }) => ({ ...state, width }),
+  replayed: (state) => ({ ...state, replay: state.replay + 1 }),
+  editingSet: (state, { editing }) => ({
+    ...state,
+    editing,
+    previewYear: null,
+    selection: EMPTY_SELECTION,
+  }),
+  previewYearChanged: (state, { year }) => ({ ...state, previewYear: year, editing: false }),
+  selectionChanged: (state, { selection }) => ({ ...state, selection }),
+  diagnosticsChanged: (state, { diagnostics }) => ({ ...state, diagnostics }),
+  dataViewChanged: (state, { view }) => ({ ...state, dataView: view }),
+  routeChanged: (state, { route }) =>
+    route.name === 'visualize' ? { ...state, visualizeTab: route.tab } : state,
+} satisfies Partial<ActionReducers>;
+
+/** Export progress, dialogs, notices and the save status. */
+const overlayReducers = {
+  exportFormatChanged: (state, { format }) => ({ ...state, exportFormat: format }),
+  exportStarted: (state) => ({ ...state, exporting: true }),
+  exportEnded: (state, { message }) => ({
+    ...state,
+    exporting: false,
+    notice: { tone: 'info', message },
+  }),
+  dialogOpened: (state, { dialog }) => ({ ...state, dialog }),
+  fixPreviewed: (state, { patch }) => ({ ...state, dialog: 'fix', patch }),
+  dialogClosed: (state) => ({ ...state, dialog: null, patch: null }),
+  noticeShown: (state, { message, tone = 'info' }) => ({ ...state, notice: { tone, message } }),
+  noticeDismissed: (state) => ({ ...state, notice: null }),
+  saveScheduled: (state) => ({ ...state, saveStatus: 'pending' }),
+  saveSucceeded: (state) => ({ ...state, saveStatus: 'saved' }),
+  saveFailed: (state, { message }) => ({
+    ...state,
+    saveStatus: 'failed',
+    notice: { tone: 'danger', message },
+  }),
+} satisfies Partial<ActionReducers>;
+
+const reducers: ActionReducers = { ...documentReducers, ...canvasReducers, ...overlayReducers };
+
 /** The next state after `action`. Never mutates `state`. */
-export function editorReducer(_state: EditorState, _action: EditorAction): EditorState {
-  throw new Error('not implemented');
+export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  const reduce = reducers[action.type] as (state: EditorState, action: EditorAction) => EditorState;
+  return reduce(state, action);
 }

@@ -1,8 +1,12 @@
 import type { DataRow, VizSpec } from '@opendata-ai/openchart-core';
+import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { Dispatch, RefObject } from 'react';
 import type { createDraftSession } from '../drafts';
-import type { PreviewHandle } from '../Preview';
-import type { StudioProject } from '../project';
+import { isSupported, type PreviewHandle } from '../Preview';
+import { referencePatterns } from '../patterns';
+import { newProject, prepareProject, type StudioProject, serializeProject } from '../project';
+import { exportAs, saveFile } from './downloads';
+import { applyJson, importDocument } from './importing';
 import type { EditorRoute } from './routes';
 import type { EditorAction, EditorState } from './state';
 
@@ -43,11 +47,17 @@ export interface EditorCommands {
   undo(): void;
   /** Steps forward one edit. */
   redo(): void;
-  /** Replaces the source rows and field metadata, and prepares them again. */
+  /**
+   * Replaces the source rows and field metadata, and prepares them again.
+   * @throws When the current preparation no longer fits the edited rows.
+   */
   editSource(source: DataRow[], sourceFields: StudioProject['sourceFields']): void;
-  /** Applies a filter or summary to the source rows. */
+  /** Applies a filter or summary to the source rows; a failure shows a notice instead. */
   prepare(preparation: StudioProject['preparation']): void;
-  /** Starts a new document from the sample `id` and opens Visualize on its last tab. */
+  /**
+   * Starts a new document from the sample `id` and opens Visualize on its last tab.
+   * @throws When no sample has that id.
+   */
   chooseSample(id: string): void;
   /**
    * Imports a project, a spec or delimited text, closes the dialog and opens Data.
@@ -55,7 +65,7 @@ export interface EditorCommands {
    */
   importDocument(text: string, options: ImportOptions): void;
   /**
-   * Applies an edited JSON spec to the document.
+   * Applies an edited JSON spec to the document and closes the dialog.
    * @throws When the JSON is invalid, unsupported, too large, or would change prepared rows.
    */
   applyJson(text: string): void;
@@ -65,15 +75,132 @@ export interface EditorCommands {
   reopenDraft(): void;
   /** Exports the chart in the current format and shows a notice when it is ready or fails. */
   exportAs(): Promise<void>;
-  /** Downloads the document as `openchart.studio.json`. */
+  /**
+   * Downloads the document as `openchart.studio.json`.
+   * @throws When the project exceeds 20 MB.
+   */
   downloadProject(): void;
-  /** Downloads the recovery draft stored under `key`. */
+  /** Downloads the recovery draft stored under `key`; an unknown key downloads nothing. */
   downloadRecovery(key: string): void;
   /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
   saveFile(contents: string, name: string, type?: string): void;
 }
 
+const UNSUPPORTED_TYPE_MESSAGE =
+  'This reference workbench supports charts, maps, and tables. Use the library for other visualization types.';
+const NO_DRAFT_MESSAGE = 'No saved draft yet. Your first edit creates one.';
+
+/** The text a caught failure shows. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Shows `message` in the notice row. */
+function showNotice(deps: CommandDeps, message: string): void {
+  deps.dispatch({ type: 'noticeShown', message });
+}
+
+/** The document as it is when the command runs. */
+function present(deps: CommandDeps): StudioProject {
+  return deps.getState().history.present;
+}
+
+/** The validation errors of `spec` as one message, or '' when it is valid. */
+function validationMessage(spec: VizSpec): string {
+  const validation = validateSpec(spec);
+  return validation.valid ? '' : validation.errors.map((error) => error.message).join('\n');
+}
+
+/** Makes `next` the present when it serializes and validates; otherwise shows why not. */
+function commitProject(deps: CommandDeps, next: StudioProject): void {
+  try {
+    serializeProject(next);
+  } catch (error) {
+    showNotice(deps, messageOf(error));
+    return;
+  }
+  const invalid = validationMessage(next.spec);
+  if (invalid) showNotice(deps, invalid);
+  else deps.dispatch({ type: 'projectCommitted', project: next });
+}
+
+/** Puts `next` in the present project when it is supported and valid; otherwise shows why not. */
+function changeSpec(deps: CommandDeps, next: VizSpec): void {
+  if (!isSupported(next)) {
+    showNotice(deps, UNSUPPORTED_TYPE_MESSAGE);
+    return;
+  }
+  const invalid = validationMessage(next);
+  if (invalid) showNotice(deps, invalid);
+  else deps.dispatch({ type: 'specChanged', spec: next });
+}
+
+/** Starts a new document from a sample and opens Visualize on the tab it was last on. */
+function chooseSample(deps: CommandDeps, id: string): void {
+  const sample = referencePatterns.find((pattern) => pattern.id === id);
+  if (!sample) throw new Error(`There is no sample called "${id}".`);
+  commitProject(deps, newProject(structuredClone(sample.spec)));
+  deps.dispatch({ type: 'sampleChosen', id });
+  deps.navigate({ name: 'visualize', tab: deps.getState().visualizeTab });
+}
+
+/** Sets the title text, in the object form when the title already uses it. */
+function rename(deps: CommandDeps, title: string): void {
+  const spec = present(deps).spec;
+  const current = spec.chrome?.title;
+  const currentText = typeof current === 'string' ? current : (current?.text ?? '');
+  if (title === currentText) return;
+  const next = typeof current === 'object' ? { ...current, text: title } : title;
+  changeSpec(deps, { ...spec, chrome: { ...spec.chrome, title: next } });
+}
+
+/** Reads the draft slot again and commits what it holds. */
+function reopenDraft(deps: CommandDeps): void {
+  try {
+    const { project, recoveries, autosaveBlocked, message } = deps.drafts.open();
+    deps.dispatch({ type: 'draftOpened', recoveries, autosaveBlocked, message });
+    if (project) commitProject(deps, project);
+    else if (!message) showNotice(deps, NO_DRAFT_MESSAGE);
+  } catch (error) {
+    showNotice(deps, messageOf(error));
+  }
+}
+
+/** Downloads the recovery draft under `key`, if the editor knows one. */
+function downloadRecovery(deps: CommandDeps, key: string): void {
+  const draft = deps.getState().recoveries.find((item) => item.key === key);
+  if (draft) saveFile(draft.raw, 'openchart-recovery.json');
+}
+
 /** The command set over `deps`. */
-export function createCommands(_deps: CommandDeps): EditorCommands {
-  throw new Error('not implemented');
+export function createCommands(deps: CommandDeps): EditorCommands {
+  const commit = (next: StudioProject) => commitProject(deps, next);
+  const change = (next: VizSpec) => changeSpec(deps, next);
+  const edits = { commit, change };
+  return {
+    commit,
+    change,
+    undo: () => deps.dispatch({ type: 'undone' }),
+    redo: () => deps.dispatch({ type: 'redone' }),
+    editSource(source, sourceFields) {
+      const project = present(deps);
+      commit(prepareProject({ ...project, source, sourceFields }, project.preparation));
+    },
+    prepare(preparation) {
+      try {
+        commit(prepareProject(present(deps), preparation));
+      } catch (error) {
+        showNotice(deps, messageOf(error));
+      }
+    },
+    chooseSample: (id) => chooseSample(deps, id),
+    importDocument: (text, options) => importDocument(deps, edits, text, options),
+    applyJson: (text) => applyJson(deps, edits, text),
+    rename: (title) => rename(deps, title),
+    reopenDraft: () => reopenDraft(deps),
+    exportAs: () => exportAs(deps),
+    downloadProject: () => saveFile(serializeProject(present(deps)), 'openchart.studio.json'),
+    downloadRecovery: (key) => downloadRecovery(deps, key),
+    saveFile,
+  };
 }
