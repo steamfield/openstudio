@@ -11,6 +11,10 @@ const TABS = [
 ] as const;
 
 const ORDER = ['#/data', ...TABS.map(([hash]) => hash), '#/publish'];
+const LAYOUTS = [
+  { name: 'desktop', viewport: undefined },
+  { name: 'phone', viewport: { width: 390, height: 844 } },
+];
 
 function step(studio: Studio, name: string | RegExp) {
   return studio.getByRole('navigation', { name: 'Steps' }).getByRole('link', { name, exact: true });
@@ -56,12 +60,21 @@ test('step links and Visualize tabs write the hash and Visualize remembers the l
   await expect.element(studio.getByRole('tab', { name: 'Annotate', selected: true })).toBeVisible();
 });
 
-test('Proceed walks Data, the four Visualize tabs and Publish in order', async () => {
-  const studio = await renderStudio({ hash: '#/data' });
+test.each(LAYOUTS)('Proceed walks Data, the four Visualize tabs and Publish on $name', async ({
+  viewport,
+}) => {
+  const studio = await renderStudio({ hash: '#/data', viewport });
   const back = studio.getByRole('button', { name: 'Back', exact: true });
   const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
   await expect.element(back).not.toBeInTheDocument();
-  for (const hash of ORDER.slice(1)) {
+  await proceed.click();
+  await expect.poll(() => location.hash).toBe('#/visualize/chart-type');
+  if (viewport) {
+    await expect.element(proceed).not.toBeInTheDocument();
+    await studio.getByRole('button', { name: 'Editor panel, Chart type', exact: true }).click();
+  }
+  for (const hash of ORDER.slice(2)) {
+    await expect.element(proceed).toBeVisible();
     await proceed.click();
     await expect.poll(() => location.hash).toBe(hash);
   }
@@ -69,10 +82,17 @@ test('Proceed walks Data, the four Visualize tabs and Publish in order', async (
   await expect.element(back).toBeVisible();
 });
 
-test('Back walks Publish, the four Visualize tabs and Data in order', async () => {
-  const studio = await renderStudio({ hash: '#/publish' });
+test.each(LAYOUTS)('Back walks Publish, the four Visualize tabs and Data on $name', async ({
+  viewport,
+}) => {
+  const studio = await renderStudio({ hash: '#/publish', viewport });
   const back = studio.getByRole('button', { name: 'Back', exact: true });
+  if (viewport) {
+    await expect.element(back).not.toBeInTheDocument();
+    await studio.getByRole('button', { name: 'Editor panel, Publish', exact: true }).click();
+  }
   for (const hash of ORDER.slice(0, -1).reverse()) {
+    await expect.element(back).toBeVisible();
     await back.click();
     await expect.poll(() => location.hash).toBe(hash);
   }

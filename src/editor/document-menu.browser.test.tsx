@@ -67,14 +67,11 @@ test.each([
 test('Download project hands the named project to the browser', async () => {
   const studio = await renderStudio();
   const files = captureProjectDownload();
+  const obsoleteDownload = { name: 'Download Studio project', exact: true };
+  await expect.element(studio.getByRole('button', obsoleteDownload)).not.toBeInTheDocument();
   await documentTrigger(studio).click();
   const menu = studio.getByRole('dialog');
-  await expect
-    .element(menu.getByRole('button', { name: 'Download Studio project' }))
-    .not.toBeInTheDocument();
-  await expect
-    .element(studio.getByRole('button', { name: 'Download Studio project' }))
-    .not.toBeInTheDocument();
+  await expect.element(menu.getByRole('button', obsoleteDownload)).not.toBeInTheDocument();
   await menu.getByRole('button', { name: 'Download project', exact: true }).click();
   expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
   expect(JSON.parse(await files[0].text).spec.chrome.title).toBe(SAMPLE_TITLE);

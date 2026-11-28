@@ -26,20 +26,30 @@ async function pinObservation(studio: Studio) {
     .toBeVisible();
 }
 
-test('the chart retains its pinned evidence across Data, Publish and Visualize', async () => {
+test('the chart SVG and pinned evidence survive a trip through Data, Publish and Visualize', async () => {
   const studio = await renderStudio();
   await pinObservation(studio);
+  const title = preview(studio).getByText(SAMPLE_TITLE, { exact: true });
+  const chart = (await title.findElement()).closest('svg');
+  expect(chart).toBeInstanceOf(SVGSVGElement);
+
   const steps = studio.getByRole('navigation', { name: 'Steps' });
   const data = steps.getByRole('link', { name: 'Data', exact: true });
   await data.click();
   await expect.element(data).toHaveAttribute('aria-current', 'step');
   await expect.element(preview(studio)).not.toBeInTheDocument();
+  expect(chart?.isConnected, 'The original chart SVG stays connected on Data').toBe(true);
 
   for (const name of [/^Publish(, \d+ checks?)?$/, /^Visualize$/]) {
     const link = steps.getByRole('link', { name });
     await link.click();
     await expect.element(link).toHaveAttribute('aria-current', 'step');
-    await expect.element(preview(studio).getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
+    await expect.element(title).toBeVisible();
+    expect(chart?.isConnected, 'The original chart SVG stays connected').toBe(true);
+    expect(
+      (await title.findElement()).closest('svg'),
+      'The visible chart uses the original SVG',
+    ).toBe(chart);
     await expect
       .element(details(studio).getByRole('heading', { name: 'Pinned evidence' }))
       .toBeVisible();

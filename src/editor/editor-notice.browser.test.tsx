@@ -1,4 +1,6 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { render } from 'vitest-browser-react/pure';
+import { App } from '../App';
 import { newProject } from '../core/project';
 import { DRAFT_KEY } from '../drafts';
 import { revenueSpec } from '../patterns';
@@ -7,7 +9,7 @@ import { captureProjectDownload, renameDocument } from './document-menu.browser'
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
-function saveStatus(studio: Studio) {
+function saveStatus(studio: Pick<Studio, 'getByRole'>) {
   return studio.getByRole('banner').getByRole('status');
 }
 
@@ -49,7 +51,7 @@ function failStorageWrites(prefix: string) {
   return storage;
 }
 
-test('save status goes from Draft to Saving to Saved after an edit', async () => {
+test('save status goes from Draft to Saving to Saved and stays Saved when reopened', async () => {
   const studio = await renderStudio();
   const status = saveStatus(studio);
   await expect.element(status).toMatchTextContent(/^Draft$/);
@@ -64,6 +66,14 @@ test('save status goes from Draft to Saving to Saved after an edit', async () =>
   await renameDocument(studio, 'Saved title');
   await expect.element(status).toMatchTextContent(/^Saved$/);
   expect(states).toEqual(['Draft', 'Saving', 'Saved']);
+
+  // Mount a fresh app with the draft the edit wrote still in browser storage.
+  await studio.unmount();
+  const reopened = await render(<App />);
+  await expect.element(saveStatus(reopened)).toMatchTextContent(/^Saved$/);
+  await expect
+    .element(reopened.getByRole('button', { name: 'Saved title, document menu', exact: true }))
+    .toBeVisible();
 });
 
 test('opening a saved draft immediately shows Saved', async () => {
