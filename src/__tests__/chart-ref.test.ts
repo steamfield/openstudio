@@ -20,6 +20,10 @@ it.each<[string, ChartRef]>([
   ['column:Rate', { kind: 'column', field: 'Rate' }],
   ['observation:row-1', { kind: 'observation', id: 'row-1' }],
   ['observation:row-1@Acme', { kind: 'observation', id: 'row-1', series: 'Acme' }],
+  [
+    'observation:string:a%40b%2540@R%40D',
+    { kind: 'observation', id: 'string:a@b%40', series: 'R@D' },
+  ],
 ])('round-trips the stable reference %s', (text, ref) => {
   expect(formatRef(ref)).toBe(text);
   expect(parseRef(text)).toEqual(ref);
@@ -41,6 +45,14 @@ it('resolves the index of a note to its authored id', () => {
   expect(refFromElement({ type: 'annotation', index: 2 }, withNotes)).toBeNull();
 });
 
+it('gives no reference to a note whose id another note repeats', () => {
+  const repeated = {
+    ...withNotes,
+    annotations: withNotes.annotations.map((note) => ({ ...note, id: 'note' })),
+  };
+  expect(refFromElement({ type: 'annotation', index: 1 }, repeated)).toBeNull();
+});
+
 it('preserves the observation id and series from the reader', () => {
   expect(refFromObservation({ observation: 'row-1', series: 'Acme', persistent: true })).toEqual({
     kind: 'observation',
@@ -54,6 +66,14 @@ it.each<[ChartRef, ReturnType<typeof newProject>, string]>([
   [{ kind: 'series', name: 'Acme' }, newProject(rates), 'the Acme series'],
   [{ kind: 'annotation', id: 'peak' }, newProject(withNotes), 'the note “Peak”'],
   [{ kind: 'column', field: 'Rate' }, newProject(ratesTable), 'the Rate column'],
+  [
+    { kind: 'annotation', id: 'target' },
+    newProject({
+      ...rates,
+      annotations: [{ type: 'refline' as const, id: 'target', y: 0.25, label: 'Target' }],
+    }),
+    'the note “Target”',
+  ],
 ])('names an authored $kind for an undo label', (ref, project, label) => {
   expect(refLabel(ref, project)).toBe(label);
 });
@@ -64,6 +84,7 @@ it.each([
   'axis:z',
   'series:',
   'observation:@Acme',
+  'observation:a@b@c',
   'chart',
 ])('refuses %j, which names no part of the chart', (text) => {
   expect(() => parseRef(text)).toThrow(`“${text}” is not a reference to a part of the chart.`);

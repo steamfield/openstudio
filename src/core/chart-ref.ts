@@ -28,6 +28,16 @@ const CHROME_NAMES: Record<ChromeKey, string> = {
   footer: 'the footer',
 };
 
+// OpenChart observation ids and series names may hold "@", the separator, so
+// observation parts escape "%" and "@".
+function escapePart(text: string): string {
+  return text.replaceAll('%', '%25').replaceAll('@', '%40');
+}
+
+function unescapePart(text: string): string {
+  return text.replaceAll('%40', '@').replaceAll('%25', '%');
+}
+
 /** "chrome:title", "axis:x", "series:Acme", "annotation:annotation-2", "legend", "column:Rate", "observation:<id>[@<series>]". */
 export function formatRef(ref: ChartRef): string {
   switch (ref.kind) {
@@ -45,8 +55,8 @@ export function formatRef(ref: ChartRef): string {
       return `column:${ref.field}`;
     case 'observation':
       return ref.series === undefined
-        ? `observation:${ref.id}`
-        : `observation:${ref.id}@${ref.series}`;
+        ? `observation:${escapePart(ref.id)}`
+        : `observation:${escapePart(ref.id)}@${escapePart(ref.series)}`;
   }
 }
 
@@ -75,17 +85,19 @@ export function parseRef(text: string): ChartRef {
     case 'column':
       return { kind, field: rest };
     case 'observation': {
-      // Observation ids come from OpenChart and hold no "@"; a series name may.
-      const at = rest.indexOf('@');
-      if (at < 0) return { kind, id: rest };
-      if (at > 0) return { kind, id: rest.slice(0, at), series: rest.slice(at + 1) };
-      break;
+      const [id, series, extra] = rest.split('@');
+      if (id === '' || series === '' || extra !== undefined) break;
+      return series === undefined
+        ? { kind, id: unescapePart(id) }
+        : { kind, id: unescapePart(id), series: unescapePart(series) };
     }
   }
   throw new Error(`“${text}” is not a reference to a part of the chart.`);
 }
 
-function annotationsOf(spec: SupportedSpec): readonly { id?: string; text?: unknown }[] {
+function annotationsOf(
+  spec: SupportedSpec,
+): readonly { id?: string; text?: unknown; label?: unknown }[] {
   const annotations = (spec as { annotations?: unknown }).annotations;
   return Array.isArray(annotations) ? annotations : [];
 }
@@ -94,8 +106,11 @@ function annotationsOf(spec: SupportedSpec): readonly { id?: string; text?: unkn
 export function refFromElement(element: ElementRef, spec: SupportedSpec): ChartRef | null {
   switch (element.type) {
     case 'annotation': {
-      const id = element.id ?? annotationsOf(spec)[element.index]?.id;
-      return id ? { kind: 'annotation', id } : null;
+      const annotations = annotationsOf(spec);
+      const id = element.id ?? annotations[element.index]?.id;
+      // OpenChart allows repeated ids; a repeated one names no single note.
+      const unique = annotations.filter((annotation) => annotation.id === id).length === 1;
+      return id && unique ? { kind: 'annotation', id } : null;
     }
     case 'chrome':
       return { kind: 'chrome', key: element.key };
@@ -126,7 +141,8 @@ export function refLabel(ref: ChartRef, project: StudioProject): string {
       return `the ${ref.name} series`;
     case 'annotation': {
       const note = annotationsOf(project.spec).find((annotation) => annotation.id === ref.id);
-      return typeof note?.text === 'string' ? `the note “${note.text}”` : 'the note';
+      const name = typeof note?.text === 'string' ? note.text : note?.label;
+      return typeof name === 'string' && name !== '' ? `the note “${name}”` : 'the note';
     }
     case 'legend':
       return 'the legend';
