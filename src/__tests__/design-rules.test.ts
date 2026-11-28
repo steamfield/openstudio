@@ -18,7 +18,27 @@ interface Rule {
   extensions?: string[];
   /** Files, relative to the repo root, where the pattern is allowed. */
   allow?: string[];
+  /** Limit the rule to these folders. */
+  folders?: string[];
 }
+
+/**
+ * Phase 3's interim step bodies, which still mount a prototype panel inside
+ * `data-legacy` until their lane replaces it. The phase landing empties this.
+ */
+const INTERIM_LEGACY = [
+  'src/editor/RecoveryScreen.tsx',
+  'src/editor/canvas/ObservationDetails.tsx',
+  'src/steps/data/DataStep.tsx',
+  'src/steps/data/SampleList.tsx',
+  'src/steps/publish/PublishStep.tsx',
+  'src/steps/visualize/annotate/AnnotateTab.tsx',
+  'src/steps/visualize/chart-type/ChartTypeTab.tsx',
+  'src/steps/visualize/layout/LayoutTab.tsx',
+  'src/steps/visualize/refine/ChartRefine.tsx',
+  'src/steps/visualize/refine/MapRefine.tsx',
+  'src/steps/visualize/refine/TableRefine.tsx',
+];
 
 const rules: Rule[] = [
   {
@@ -61,6 +81,20 @@ const rules: Rule[] = [
     // Runtime values only: the swatch's color, the slider's filled length and the paper's width.
     allow: ['src/ui/ColorField.tsx', 'src/ui/Slider.tsx', 'src/editor/Canvas.tsx'],
   },
+  {
+    name: 'a data-legacy wrapper',
+    pattern: /data-legacy/,
+    extensions: ['.tsx'],
+    folders: ['src/editor', 'src/steps'],
+    allow: INTERIM_LEGACY,
+  },
+  {
+    name: 'an import of a prototype module',
+    pattern:
+      /from '(\.\.\/)+(ChartControls|TableMapControls|Inspector|PreparationPanel|DataEditor|PreparedTable|ReaderPanel|PatternThumbnail|Workbench|Sheet)'/,
+    folders: ['src/editor', 'src/steps'],
+    allow: INTERIM_LEGACY,
+  },
 ];
 
 function filesUnder(folder: string): string[] {
@@ -81,6 +115,7 @@ function violations(rule: Rule): string[] {
   return files
     .filter((file) => !rule.allow?.includes(file))
     .filter((file) => !rule.extensions || rule.extensions.some((ext) => file.endsWith(ext)))
+    .filter((file) => !rule.folders || rule.folders.some((folder) => file.startsWith(`${folder}/`)))
     .flatMap((file) =>
       readFileSync(join(root, file), 'utf8')
         .split('\n')

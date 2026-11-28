@@ -166,3 +166,21 @@
     -webkit-tap-highlight-color: initial;
   }
 }
+
+/*
+ * The element OpenChart renders into: the chart's box, and the font its HTML
+ * inherits, since the chart font is never the chrome font. Inter's @font-face
+ * stays in studio.css until the prototype goes.
+ */
+@layer components {
+  .studio-chart {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  }
+
+  .studio-chart[data-kind="map"] {
+    height: 500px;
+  }
+}

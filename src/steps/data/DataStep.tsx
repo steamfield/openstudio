@@ -6,12 +6,20 @@ import type { DataView as DataViewName } from '../../editor/state';
 import { PreparationPanel } from '../../PreparationPanel';
 import { PreparedTable } from '../../PreparedTable';
 import { Button, Segmented, type SegmentedOption } from '../../ui';
+import { StepFooter } from '../StepFooter';
 import { SampleList } from './SampleList';
 
 /**
- * The Data step's body: where a document's rows come from (import, samples),
- * how they are prepared, and a view of the source or prepared rows. Every
- * change to the document goes through the editor's commands.
+ * Lane a. The Data step's body, as the Data mock: from `lg` up two columns, a
+ * main column with {@link DataToolbar} over {@link DataGrid} (source view) or
+ * {@link PreparedRows} (prepared view), and an aside "Recipe and samples" behind
+ * a `line-strong` left rule holding Section "Recipe" ({@link Recipe}, keyed by
+ * `JSON.stringify(project.preparation)`), Section "Samples" ({@link SampleList})
+ * and `<StepFooter/>` last. Below `lg` everything stacks. Every change to the
+ * document goes through the editor's commands.
+ *
+ * Interim: the phase 2 body with the legacy panels inside `data-legacy`, and the
+ * footer appended. Its Undo and Redo buttons stay until DataToolbar carries them.
  */
 
 const DATA_VIEW_OPTIONS: readonly SegmentedOption<DataViewName>[] = [
@@ -30,10 +38,7 @@ export function DataStep(): JSX.Element {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="primary"
-          onPress={() => dispatch({ type: 'dialogOpened', dialog: 'import' })}
-        >
+        <Button onPress={() => dispatch({ type: 'dialogOpened', dialog: 'import' })}>
           Import data
         </Button>
         <Button
@@ -80,6 +85,7 @@ export function DataStep(): JSX.Element {
           <PreparedTable spec={spec} />
         )}
       </div>
+      <StepFooter />
     </div>
   );
 }

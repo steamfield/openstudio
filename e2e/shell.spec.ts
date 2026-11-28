@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  chosen,
   downloadOf,
   failStorageWrites,
   seedDraft,
@@ -28,7 +29,8 @@ import {
   setPreviewWidth,
   stepLink,
 } from './support/shell';
-import { checks, currentTab, failedCheckCount, goToTab } from './support/steps';
+import { checks, failedCheckCount } from './support/publish';
+import { currentTab, goToTab } from './support/steps';
 
 const TITLE = 'Amazon pulls away from its peers';
 const TABS: [string, TabName][] = [
@@ -80,7 +82,7 @@ test('shell: each deep link opens its step and tab', async ({ page }) => {
   await openEditor(page, '#/publish');
   await expect(checks(page)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Checks' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Export format$/ })).toBeVisible();
+  expect(await chosen(page, 'Export format')).toBe('SVG');
 });
 
 test('shell: steps and tabs write the hash', async ({ page }) => {
@@ -269,7 +271,7 @@ test('shell: Cmd/Ctrl+Z undoes outside text fields only', async ({ page }) => {
   await page.keyboard.press('Shift+ControlOrMeta+z');
   await expect(documentMenuTrigger(page)).toHaveAccessibleName('Keyboard title, document menu');
   await goToTab(page, 'Annotate');
-  await inspector(page).getByRole('textbox', { name: 'Headline', exact: true }).focus();
+  await inspector(page).getByRole('textbox', { name: 'Title', exact: true }).focus();
   await page.keyboard.press('ControlOrMeta+z');
   await expect(documentMenuTrigger(page)).toHaveAccessibleName('Keyboard title, document menu');
 });

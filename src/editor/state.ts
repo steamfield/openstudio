@@ -32,12 +32,20 @@ export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed';
 /** The modal dialog that is open, if any. */
 export type EditorDialog = 'import' | 'json' | 'fix';
 
+/**
+ * What raised a notice: opening the draft slot, a failed save, an export, or
+ * any other command. The notice row offers "Download project" only for `save`.
+ */
+export type NoticeSource = 'draft' | 'save' | 'export' | 'command';
+
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
   /** `info` for progress and recoveries, `danger` for a failure that needs action. */
   tone: 'info' | 'danger';
   /** What happened, then what to do. */
   message: string;
+  /** What raised it, which decides the actions the row offers. */
+  source: NoticeSource;
 }
 
 /** No observation previewed or pinned. */
@@ -79,6 +87,8 @@ export interface EditorState {
   selection: ReaderSelection;
   /** The checks the preview reports for the current chart. */
   diagnostics: DesignDiagnostic[];
+  /** The chart engine's message when the preview could not draw the chart, else null. */
+  renderError: string | null;
 
   /** The rows the Data step shows. */
   dataView: DataView;
@@ -114,6 +124,7 @@ export function initialEditorState(): EditorState {
     previewYear: null,
     selection: EMPTY_SELECTION,
     diagnostics: [],
+    renderError: null,
     dataView: 'source',
     exportFormat: 'svg',
     exporting: false,
@@ -141,6 +152,8 @@ export type EditorAction =
   | { type: 'previewYearChanged'; year: string }
   | { type: 'selectionChanged'; selection: ReaderSelection }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
+  | { type: 'renderFailed'; message: string }
+  | { type: 'renderRecovered' }
   | { type: 'dataViewChanged'; view: DataView }
   | { type: 'exportFormatChanged'; format: ExportFormat }
   | { type: 'exportStarted' }
@@ -169,7 +182,7 @@ const documentReducers = {
     ...state,
     recoveries,
     autosaveBlocked,
-    notice: message ? { tone: 'info', message } : null,
+    notice: message ? { tone: 'info', message, source: 'draft' } : null,
   }),
   draftRestored: (state, { project }) => ({
     ...state,
@@ -223,6 +236,10 @@ const canvasReducers = {
   previewYearChanged: (state, { year }) => ({ ...state, previewYear: year, editing: false }),
   selectionChanged: (state, { selection }) => ({ ...state, selection }),
   diagnosticsChanged: (state, { diagnostics }) => ({ ...state, diagnostics }),
+  renderFailed: (state, { message }) => ({ ...state, renderError: message }),
+  // The preview reports every successful draw, so an unchanged state keeps its identity.
+  renderRecovered: (state) =>
+    state.renderError === null ? state : { ...state, renderError: null },
   dataViewChanged: (state, { view }) => ({ ...state, dataView: view }),
   routeChanged: (state, { route }) =>
     route.name === 'visualize' ? { ...state, visualizeTab: route.tab } : state,
@@ -235,19 +252,22 @@ const overlayReducers = {
   exportEnded: (state, { message }) => ({
     ...state,
     exporting: false,
-    notice: { tone: 'info', message },
+    notice: { tone: 'info', message, source: 'export' },
   }),
   dialogOpened: (state, { dialog }) => ({ ...state, dialog }),
   fixPreviewed: (state, { patch }) => ({ ...state, dialog: 'fix', patch }),
   dialogClosed: (state) => ({ ...state, dialog: null, patch: null }),
-  noticeShown: (state, { message, tone = 'info' }) => ({ ...state, notice: { tone, message } }),
+  noticeShown: (state, { message, tone = 'info' }) => ({
+    ...state,
+    notice: { tone, message, source: 'command' },
+  }),
   noticeDismissed: (state) => ({ ...state, notice: null }),
   saveScheduled: (state) => ({ ...state, saveStatus: 'pending' }),
   saveSucceeded: (state) => ({ ...state, saveStatus: 'saved' }),
   saveFailed: (state, { message }) => ({
     ...state,
     saveStatus: 'failed',
-    notice: { tone: 'danger', message },
+    notice: { tone: 'danger', message, source: 'save' },
   }),
 } satisfies Partial<ActionReducers>;
 

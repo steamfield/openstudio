@@ -21,6 +21,7 @@ import {
   type SaveBadge,
   selectExportFormat,
   selectFailedChecks,
+  selectHasData,
   selectIsChart,
   selectIsTable,
   selectPreviewSpec,
@@ -75,6 +76,8 @@ export interface EditorApi extends EditorCommands {
   isChart: boolean;
   /** Whether the visualization is a table. */
   isTable: boolean;
+  /** Whether the visualization has any rows to draw. */
+  hasData: boolean;
   /** The years "Preview through year" offers. */
   years: string[];
   /** The year the preview runs through, if the chart has years. */
@@ -110,6 +113,7 @@ type DerivedValues = Pick<
   | 'title'
   | 'isChart'
   | 'isTable'
+  | 'hasData'
   | 'selectedYear'
   | 'failedChecks'
   | 'saveBadge'
@@ -130,6 +134,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
   const title = selectTitle(spec);
   const isChart = selectIsChart(spec);
   const isTable = selectIsTable(spec);
+  const hasData = selectHasData(spec);
   const selectedYear = selectSelectedYear(years, previewYear);
   const failedChecks = selectFailedChecks(diagnostics);
   const saveBadge = selectSaveBadge(state);
@@ -144,6 +149,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       title,
       isChart,
       isTable,
+      hasData,
       selectedYear,
       failedChecks,
       saveBadge,
@@ -158,6 +164,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       title,
       isChart,
       isTable,
+      hasData,
       selectedYear,
       failedChecks,
       saveBadge,

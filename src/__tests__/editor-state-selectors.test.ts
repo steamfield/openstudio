@@ -4,9 +4,12 @@ import {
   selectCheckCount,
   selectExportFormat,
   selectFailedChecks,
+  selectHasData,
   selectIsChart,
   selectIsTable,
+  selectNoticeOffersDownload,
   selectPreviewSpec,
+  selectProceedVariant,
   selectPublishLabel,
   selectSaveBadge,
   selectSelectedYear,
@@ -142,5 +145,31 @@ describe('editor selectors', () => {
   it('counts failed checks in words', () => {
     expect(selectCheckCount(1)).toBe('1 check');
     expect(selectCheckCount(2)).toBe('2 checks');
+  });
+
+  it('has data unless the spec has no rows', () => {
+    expect(selectHasData(revenueSpec)).toBe(true);
+    expect(selectHasData(pattern('table'))).toBe(true);
+    expect(selectHasData({ ...revenueSpec, data: [] })).toBe(false);
+  });
+
+  it('demotes the proceed button while the chart cannot draw or the save failed', () => {
+    expect(selectProceedVariant(stateOf(revenueSpec))).toBe('primary');
+    expect(selectProceedVariant(stateOf(revenueSpec, { renderError: 'Cannot draw.' }))).toBe(
+      'secondary',
+    );
+    expect(selectProceedVariant(stateOf(revenueSpec, { saveStatus: 'failed' }))).toBe('secondary');
+  });
+
+  it('offers Download project only on a failed-save notice', () => {
+    expect(
+      selectNoticeOffersDownload({ tone: 'danger', message: 'Not saved.', source: 'save' }),
+    ).toBe(true);
+    expect(
+      selectNoticeOffersDownload({ tone: 'danger', message: 'Failed.', source: 'command' }),
+    ).toBe(false);
+    expect(selectNoticeOffersDownload({ tone: 'info', message: 'Opened.', source: 'draft' })).toBe(
+      false,
+    );
   });
 });

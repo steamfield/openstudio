@@ -23,6 +23,7 @@ describe('editor state: document, drafts and history', () => {
       previewYear: null,
       selection: EMPTY_SELECTION,
       diagnostics: [],
+      renderError: null,
       dataView: 'source',
       exportFormat: 'svg',
       exporting: false,
@@ -45,6 +46,7 @@ describe('editor state: document, drafts and history', () => {
     expect(opened.notice).toEqual({
       tone: 'info',
       message: 'The saved draft could not be opened.',
+      source: 'draft',
     });
     const quiet = run(opened, {
       type: 'draftOpened',

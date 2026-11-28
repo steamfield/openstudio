@@ -55,14 +55,18 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     expect(run(pending, { type: 'saveSucceeded' }).saveStatus).toBe('saved');
     const failed = run(pending, { type: 'saveFailed', message: 'This browser could not save.' });
     expect(failed.saveStatus).toBe('failed');
-    expect(failed.notice).toEqual({ tone: 'danger', message: 'This browser could not save.' });
+    expect(failed.notice).toEqual({
+      tone: 'danger',
+      message: 'This browser could not save.',
+      source: 'save',
+    });
   });
 
   it('shows notices as info by default and dismisses them', () => {
     const shown = run(initialEditorState(), { type: 'noticeShown', message: 'Ready.' });
-    expect(shown.notice).toEqual({ tone: 'info', message: 'Ready.' });
+    expect(shown.notice).toEqual({ tone: 'info', message: 'Ready.', source: 'command' });
     const danger = run(shown, { type: 'noticeShown', message: 'Failed.', tone: 'danger' });
-    expect(danger.notice).toEqual({ tone: 'danger', message: 'Failed.' });
+    expect(danger.notice).toEqual({ tone: 'danger', message: 'Failed.', source: 'command' });
     expect(run(danger, { type: 'noticeDismissed' }).notice).toBeNull();
   });
 
@@ -71,7 +75,34 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     expect(started.exporting).toBe(true);
     const ended = run(started, { type: 'exportEnded', message: 'Your SVG export is ready.' });
     expect(ended.exporting).toBe(false);
-    expect(ended.notice?.message).toBe('Your SVG export is ready.');
+    expect(ended.notice).toEqual({
+      tone: 'info',
+      message: 'Your SVG export is ready.',
+      source: 'export',
+    });
+  });
+
+  it('keeps a failed save as the notice source when the next save starts or succeeds', () => {
+    const failed = run(initialEditorState(), { type: 'saveFailed', message: 'Not saved.' });
+    const next = run(failed, { type: 'saveScheduled' }, { type: 'saveSucceeded' });
+    expect(next.saveStatus).toBe('saved');
+    expect(next.notice?.source).toBe('save');
+  });
+
+  it('records a render failure and clears it on recovery', () => {
+    const failed = run(initialEditorState(), {
+      type: 'renderFailed',
+      message: 'Scale domain is not finite.',
+    });
+    expect(failed.renderError).toBe('Scale domain is not finite.');
+    const recovered = run(failed, { type: 'renderRecovered' });
+    expect(recovered.renderError).toBeNull();
+    expect(recovered).toEqual({ ...failed, renderError: null });
+  });
+
+  it('returns the same state when the chart recovers without an error', () => {
+    const start = initialEditorState();
+    expect(run(start, { type: 'renderRecovered' })).toBe(start);
   });
 
   it.each<[keyof EditorState, EditorAction, unknown]>([
@@ -83,6 +114,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     ['roles', { type: 'rolesChanged', roles: { time: 'year' } }, { time: 'year' }],
     ['selection', { type: 'selectionChanged', selection: pinned }, pinned],
     ['diagnostics', { type: 'diagnosticsChanged', diagnostics: [diagnostic] }, [diagnostic]],
+    ['renderError', { type: 'renderFailed', message: 'Cannot draw.' }, 'Cannot draw.'],
   ])('%s changes alone', (field, action, value) => {
     const start = initialEditorState();
     expect(run(start, action)).toEqual({ ...start, [field]: value });
@@ -115,6 +147,8 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'previewYearChanged', year: '2021' },
       { type: 'selectionChanged', selection: pinned },
       { type: 'diagnosticsChanged', diagnostics: [diagnostic] },
+      { type: 'renderFailed', message: 'Cannot draw.' },
+      { type: 'renderRecovered' },
       { type: 'dataViewChanged', view: 'prepared' },
       { type: 'exportFormatChanged', format: 'csv' },
       { type: 'exportStarted' },
@@ -129,7 +163,11 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'saveFailed', message: 'Failed.' },
       { type: 'routeChanged', route: { name: 'visualize', tab: 'layout' } },
     ];
-    const start = { ...withHistory(titled('Before'), titled('After')), selection: pinned };
+    const start = {
+      ...withHistory(titled('Before'), titled('After')),
+      selection: pinned,
+      renderError: 'Cannot draw.',
+    };
     const snapshot = structuredClone(start);
     deepFreeze(start);
     for (const action of actions) expect(() => editorReducer(start, action)).not.toThrow();

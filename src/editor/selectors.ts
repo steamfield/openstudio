@@ -1,7 +1,7 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { SupportedSpec } from '../Preview';
-import type { BadgeTone } from '../ui';
-import type { EditorState, ExportFormat, SaveStatus } from './state';
+import type { BadgeTone, ButtonVariant } from '../ui';
+import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
 
 /** Values the editor derives from its state. Pure, and safe to memoize. */
 
@@ -109,6 +109,29 @@ export function selectSaveBadge(state: EditorState): SaveBadge {
 /** The format an export produces: always CSV for a table. */
 export function selectExportFormat(state: EditorState): ExportFormat {
   return selectIsTable(selectSpec(state)) ? 'csv' : state.exportFormat;
+}
+
+/** Whether the visualization has any rows to draw. */
+export function selectHasData(spec: SupportedSpec): boolean {
+  return spec.data.length > 0;
+}
+
+/**
+ * The look of the step footer's "Proceed": secondary while a render error or a
+ * failed save puts its own action first, as the RenderError and StorageFull
+ * mocks show, else the screen's one primary.
+ */
+export function selectProceedVariant(state: EditorState): ButtonVariant {
+  return state.renderError !== null || state.saveStatus === 'failed' ? 'secondary' : 'primary';
+}
+
+/**
+ * Whether the notice row offers "Download project": only for a notice a failed
+ * save raised, whatever the save status says now, so the button outlives the
+ * next edit's pending save and never joins an unrelated danger notice.
+ */
+export function selectNoticeOffersDownload(notice: EditorNotice): boolean {
+  return notice.source === 'save';
 }
 
 /** The failed-check count in words: "1 check" or "N checks". */

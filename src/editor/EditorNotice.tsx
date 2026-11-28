@@ -7,6 +7,22 @@ import type { EditorNotice as EditorNoticeState } from './state';
  * The notice row under the top bar. It shows the editor's one notice on every
  * step: info notices are a status, danger notices an alert. A failed save also
  * offers the project download, so the author can keep their work.
+ *
+ * Lane g contract (phase 3):
+ * - The row always renders a polite live region, `role="status"` named
+ *   "Notifications", mounted from the first render. It is empty without a
+ *   notice and holds the message of an info notice, so screen readers announce
+ *   notices that arrive later. A region that mounts already holding its text is
+ *   usually not read. Danger notices are alerts and announce themselves.
+ * - The visible `<section aria-label="Notification">` mounts only while there is
+ *   a notice, as today (`dismissNotice` waits for it to go).
+ * - "Download project" follows the notice's source, never `saveStatus`: offer it
+ *   when `selectNoticeOffersDownload(notice)` is true. It must stay through the
+ *   next edit's pending or successful save and never join another danger notice.
+ * - A notice from a failed save is titled "Your changes are not saved in this
+ *   browser", its body is the message (drafts.ts:101-104), and its actions are a
+ *   primary "Download project" and "Dismiss notification".
+ * - Other notices are unchanged.
  */
 
 /** The notice's buttons: the project download after a failed save, then dismiss. */

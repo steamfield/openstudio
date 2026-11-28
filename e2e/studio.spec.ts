@@ -1,6 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
+import { pickSuggestion } from './support/chart-type';
+import { chooseSample, importData, startImport, submitImport } from './support/data';
 import {
   bytesOf,
+  choose,
+  chosen,
   closeDialog,
   failStorageWrites,
   frames,
@@ -22,14 +26,8 @@ import {
   saveState,
   setPreviewWidth,
 } from './support/shell';
-import {
-  chooseSample,
-  exportAs,
-  goToTab,
-  importData,
-  startImport,
-  submitImport,
-} from './support/steps';
+import { exportAs } from './support/publish';
+import { goToTab } from './support/steps';
 
 async function expectNotice(page: Page, text: string) {
   await expect(notice(page)).toBeVisible();
@@ -98,28 +96,22 @@ test('imports, corrects data, recommends a chart, edits, undoes, reloads, and ex
 }) => {
   await importData(page, 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002');
   await expect(page.getByLabel('code, row 1')).toHaveValue('001');
-  await page.getByLabel('Type of value').selectOption('text');
-  await expect(page.getByLabel('Type of value')).toHaveValue('text');
-  await page.getByLabel('Type of value').selectOption('number');
+  await choose(page, 'Type of value', 'Text');
+  await expect.poll(() => chosen(page, 'Type of value')).toBe('Text');
+  await choose(page, 'Type of value', 'Number');
   await page.getByLabel('value, row 1').fill('85.1');
   await page.getByLabel('value, row 1').press('Tab');
   await expect(page.getByLabel('value, row 1')).toHaveValue('85.1');
   await goToTab(page, 'Chart type');
   const panel = inspector(page);
-  await panel
-    .getByRole('combobox', { name: 'Categories', exact: true })
-    .selectOption('country');
-  await panel.getByRole('combobox', { name: 'Measure', exact: true }).selectOption('value');
-  await panel
-    .getByRole('article')
-    .filter({ hasText: 'Compare on a shared baseline' })
-    .getByRole('button', { name: 'Use this composition' })
-    .click();
+  await choose(panel, 'Categories', 'country');
+  await choose(panel, 'Measure', 'value');
+  await pickSuggestion(page, 'Compare on a shared baseline');
   await goToTab(page, 'Annotate');
   await panel
-    .getByRole('textbox', { name: 'Headline', exact: true })
+    .getByRole('textbox', { name: 'Title', exact: true })
     .fill('A considered comparison');
-  await panel.getByRole('textbox', { name: 'Headline', exact: true }).press('Tab');
+  await panel.getByRole('textbox', { name: 'Title', exact: true }).press('Tab');
   await expect(paper(page)).toContainText('A considered comparison');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(paper(page)).toContainText('What does your data show?');
@@ -173,13 +165,11 @@ test('mobile inspector choices survive dismissal and data-view exports retain pr
 }) => {
   await goToTab(page, 'Chart type');
   const panel = inspector(page);
-  await panel
-    .getByRole('combobox', { name: 'What do you want to show?' })
-    .selectOption('change');
-  await panel.getByRole('combobox', { name: 'Date', exact: true }).selectOption('year');
+  await choose(panel, 'What do you want to show?', 'Change over time');
+  await choose(panel, 'Date', 'year');
   await goToStep(page, 'Data');
   await goToStep(page, 'Visualize');
-  await expect(panel.getByRole('combobox', { name: 'Date', exact: true })).toHaveValue('year');
+  expect(await chosen(panel, 'Date')).toBe('year');
   const svg = paper(page).locator('svg.oc-chart');
   const width = (await svg.getAttribute('viewBox'))!.split(' ')[2];
   await goToStep(page, 'Data');

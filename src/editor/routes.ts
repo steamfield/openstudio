@@ -81,3 +81,40 @@ export const TAB_LABELS = {
 export function stepRoute(step: Step, lastTab: VisualizeTab): EditorRoute {
   return step === 'visualize' ? { name: 'visualize', tab: lastTab } : { name: step };
 }
+
+/** The order "Proceed" walks: Data, the four Visualize tabs, then Publish. */
+export const ROUTE_ORDER: readonly EditorRoute[] = [
+  { name: 'data' },
+  ...VISUALIZE_TABS.map((tab) => ({ name: 'visualize' as const, tab })),
+  { name: 'publish' },
+];
+
+function routeIndex(route: EditorRoute): number {
+  const hash = formatRoute(route);
+  return ROUTE_ORDER.findIndex((candidate) => formatRoute(candidate) === hash);
+}
+
+/** The route after `route` in {@link ROUTE_ORDER}, or null on Publish. */
+export function nextRoute(route: EditorRoute): EditorRoute | null {
+  return ROUTE_ORDER[routeIndex(route) + 1] ?? null;
+}
+
+/** The route before `route` in {@link ROUTE_ORDER}, or null on Data. */
+export function previousRoute(route: EditorRoute): EditorRoute | null {
+  const index = routeIndex(route);
+  return index > 0 ? ROUTE_ORDER[index - 1] : null;
+}
+
+/** Where the step footer's "Back" and "Proceed" lead; null hides the button. */
+export interface StepFooterRoutes {
+  /** The previous route, or null on Data. */
+  back: EditorRoute | null;
+  /** The next route; null on Publish, and everywhere but Data while there is no data. */
+  proceed: EditorRoute | null;
+}
+
+/** The step footer's destinations from `route`: without data only Data can proceed. */
+export function stepFooter(route: EditorRoute, hasData: boolean): StepFooterRoutes {
+  const proceed = hasData || route.name === 'data' ? nextRoute(route) : null;
+  return { back: previousRoute(route), proceed };
+}

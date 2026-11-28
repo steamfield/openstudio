@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { textOf, throttle } from './support/fixtures';
+import { pickChartType, pickSuggestion } from './support/chart-type';
+import {
+  chooseSample,
+  importData,
+  preparedHeader,
+  preparedRows,
+  showPreparedData,
+} from './support/data';
+import { choose, chosen, textOf, throttle } from './support/fixtures';
 import {
   applyJsonDocument,
   downloadProject,
@@ -9,16 +17,8 @@ import {
   paper,
   setChartEditing,
 } from './support/shell';
-import {
-  chooseSample,
-  exportAs,
-  goToTab,
-  importData,
-  openSection,
-  preparedHeader,
-  preparedRows,
-  showPreparedData,
-} from './support/steps';
+import { exportAs } from './support/publish';
+import { goToTab, openSection } from './support/steps';
 
 test.beforeEach(async ({ page }, info) => {
   await throttle(page, info);
@@ -33,8 +33,8 @@ test('summaries retain source data, export/reopen, and compose into an annotated
     'region,year,value\nNorth,2024,10\nNorth,2025,\nSouth,2024,20\nSouth,2025,40',
     { mode: 'new' },
   );
-  await page.getByRole('combobox', { name: 'Summary', exact: true }).selectOption('mean');
-  await page.getByLabel('Summarize field').selectOption('value');
+  await choose(page, 'Summary', 'Mean');
+  await choose(page, 'Summarize field', 'value');
   await page.getByRole('group', { name: 'Group by' }).getByLabel('region', { exact: true }).check();
   await page.getByRole('button', { name: 'Apply preparation' }).click();
   await showPreparedData(page);
@@ -48,14 +48,12 @@ test('summaries retain source data, export/reopen, and compose into an annotated
   await expect(preparedRows(page)).toHaveText(['North10', 'South30']);
   await goToTab(page, 'Chart type');
   const panel = inspector(page);
-  await openSection(panel, 'Change composition');
-  await panel.getByRole('combobox', { name: 'Composition', exact: true }).selectOption('bar');
-  await panel.getByLabel('Horizontal field').selectOption('value');
-  await panel.getByLabel('Vertical field').selectOption('region');
-  await panel.getByRole('button', { name: 'Apply composition' }).click();
+  await choose(panel, 'Horizontal field', 'value');
+  await choose(panel, 'Vertical field', 'region');
+  await pickChartType(page, 'Bars');
   await goToTab(page, 'Annotate');
-  await openSection(panel, 'Annotations & reference lines');
-  await panel.getByLabel('Reference axis').selectOption('x');
+  await openSection(panel, 'Annotations');
+  await choose(panel, 'Reference axis', 'X · vertical line');
   await panel.getByLabel('X anchor').fill('20');
   await panel.getByLabel('Annotation text').fill('Target');
   await panel.getByRole('button', { name: 'Add annotation' }).click();
@@ -73,8 +71,8 @@ test('replacement data can remap columns while retaining design and undoing the 
   await importData(page, 'region,value\nA,10\nB,30', { mode: 'new' });
   await goToTab(page, 'Annotate');
   const panel = inspector(page);
-  await panel.getByRole('textbox', { name: 'Headline', exact: true }).fill('A reusable comparison');
-  await panel.getByRole('textbox', { name: 'Headline', exact: true }).press('Tab');
+  await panel.getByRole('textbox', { name: 'Title', exact: true }).fill('A reusable comparison');
+  await panel.getByRole('textbox', { name: 'Title', exact: true }).press('Tab');
   await importData(page, 'area,amount\nC,70\nD,90', {
     mode: 'replace',
     mapping: { region: 'area', value: 'amount' },
@@ -94,29 +92,23 @@ test('phone inspector preserves unfinished composition and annotation choices', 
 }) => {
   const panel = inspector(page);
   await goToTab(page, 'Chart type');
-  await openSection(panel, 'Change composition');
-  await panel.getByRole('combobox', { name: 'Composition', exact: true }).selectOption('point');
-  await panel.getByLabel('Horizontal field').selectOption('revenue');
+  await choose(panel, 'Horizontal field', 'revenue');
   await goToTab(page, 'Annotate');
-  await openSection(panel, 'Annotations & reference lines');
+  await openSection(panel, 'Annotations');
   await panel.getByLabel('Y anchor').fill('300');
   await panel.getByLabel('Annotation text').fill('Unfinished annotation');
   await goToStep(page, 'Data');
   await goToStep(page, 'Visualize');
   await goToTab(page, 'Chart type');
-  await openSection(panel, 'Change composition');
-  await expect(panel.getByRole('combobox', { name: 'Composition', exact: true })).toHaveValue(
-    'point',
-  );
-  await expect(panel.getByLabel('Horizontal field')).toHaveValue('revenue');
+  expect(await chosen(panel, 'Horizontal field')).toBe('revenue');
   await goToTab(page, 'Annotate');
-  await openSection(panel, 'Annotations & reference lines');
+  await openSection(panel, 'Annotations');
   await expect(panel.getByLabel('Y anchor')).toHaveValue('300');
   await expect(panel.getByLabel('Annotation text')).toHaveValue('Unfinished annotation');
   await goToStep(page, 'Data');
-  await page.getByLabel('Filter field').selectOption('company');
+  await choose(page, 'Filter field', 'company');
   await importData(page, 'region,value\nNew,10', { mode: 'new' });
-  await expect(page.getByLabel('Filter field')).toHaveValue('');
+  expect(await chosen(page, 'Filter field')).toBe('All rows');
 });
 
 test('prepared tables align sparse JSON rows and counts discard percentage formatting', async ({
@@ -140,13 +132,13 @@ test('prepared tables align sparse JSON rows and counts discard percentage forma
   await showPreparedData(page);
   await expect(preparedHeader(page)).toHaveText('namevaluenote');
   await expect(preparedRows(page)).toHaveText(['A0.2—', 'A0.3estimate', 'B—missing']);
-  await page.getByRole('combobox', { name: 'Summary', exact: true }).selectOption('count');
+  await choose(page, 'Summary', 'Count of rows');
   await page.getByRole('group', { name: 'Group by' }).getByLabel('name', { exact: true }).check();
   await page.getByRole('button', { name: 'Apply preparation' }).click();
   await goToTab(page, 'Refine');
   const panel = inspector(page);
-  await expect(panel.getByLabel('Rows per page')).toHaveValue('25');
-  await expect(panel.getByLabel('Phone layout')).toHaveValue('cards');
+  expect(await chosen(panel, 'Rows per page')).toBe('25');
+  expect(await chosen(panel, 'Phone layout')).toBe('Cards');
   await expect(paper(page)).toContainText('Row count');
   await expect(paper(page)).not.toContainText('%');
   await page.screenshot({ path: info.outputPath('count-table.png'), fullPage: true });
@@ -165,8 +157,8 @@ test('map palette controls change actual fills and keep missing-data hatches val
   const before = await country.getAttribute('fill');
   await goToTab(page, 'Refine');
   const panel = inspector(page);
-  await panel.getByRole('combobox', { name: 'Map palette', exact: true }).selectOption('teal');
-  await panel.getByRole('combobox', { name: 'Number format', exact: true }).selectOption('$,.0f');
+  await choose(panel, 'Map palette', 'teal');
+  await choose(panel, 'Number format', 'US dollars');
   const invalidPaint = await paper(page).evaluate(async (chart) => {
     const failures: string[] = [];
     for (let i = 0; i < 30; i++) {
@@ -240,11 +232,11 @@ test('suggestions use authored transform outputs and preserve the source on reco
   );
   await goToTab(page, 'Refine');
   const panel = inspector(page);
-  await expect(panel.getByRole('combobox', { name: 'Y axis', exact: true })).toHaveValue('average');
+  expect(await chosen(panel, 'Y axis')).toBe('average');
   await goToTab(page, 'Chart type');
-  await panel.getByRole('combobox', { name: 'Categories', exact: true }).selectOption('region');
-  await panel.getByRole('combobox', { name: 'Measure', exact: true }).selectOption('average');
-  await panel.getByRole('button', { name: 'Use this composition' }).first().click();
+  await choose(panel, 'Categories', 'region');
+  await choose(panel, 'Measure', 'average');
+  await pickSuggestion(page);
   let backup = await downloadProject(page);
   expect(backup.source).toEqual(source);
   expect(backup.spec.transform).toEqual(transform);
@@ -260,12 +252,10 @@ test('suggestions use authored transform outputs and preserve the source on reco
 test('removing a series grouping requires an explicit data decision', async ({ page }) => {
   await goToTab(page, 'Refine');
   const panel = inspector(page);
-  await openSection(panel, 'Series, labels & small multiples');
-  await panel.getByRole('combobox', { name: 'Color by', exact: true }).selectOption('');
+  await openSection(panel, 'Colors');
+  await choose(panel, 'Color by', 'One color');
   await expect(panel.getByRole('alert')).toContainText('filter or summarize');
-  await expect(panel.getByRole('combobox', { name: 'Color by', exact: true })).toHaveValue(
-    'company',
-  );
+  expect(await chosen(panel, 'Color by')).toBe('company');
   const backup = await downloadProject(page);
   expect(backup.spec.encoding.color.field).toBe('company');
 });
@@ -289,10 +279,10 @@ test('direct chart editing commits transactions, supports undo, and v9 controls 
   await setChartEditing(page, false);
   await goToTab(page, 'Layout');
   const panel = inspector(page);
-  await panel.getByLabel('Motion').selectOption('default');
+  await choose(panel, 'Motion', 'Standard · classic timing');
   await goToTab(page, 'Refine');
-  await openSection(panel, 'Series, labels & small multiples');
-  await panel.getByLabel('Endpoint labels').selectOption('off');
+  await openSection(panel, 'Labels');
+  await choose(panel, 'Endpoint labels', 'Hidden · use legend');
   await expect(page.getByRole('alert')).toHaveCount(0);
   const backup = await downloadProject(page);
   expect(backup.spec.animation).toBe(true);

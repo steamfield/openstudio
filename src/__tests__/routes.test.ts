@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ROUTE,
+  type EditorRoute,
   formatRoute,
+  nextRoute,
   parseRoute,
+  previousRoute,
+  ROUTE_ORDER,
   type Route,
   STEP_LABELS,
   STEPS,
+  stepFooter,
   stepRoute,
   TAB_LABELS,
   VISUALIZE_TABS,
@@ -75,5 +80,45 @@ describe('routes', () => {
       const route = stepRoute(step, 'annotate');
       expect(parseRoute(formatRoute(route))).toEqual(route);
     }
+  });
+
+  it('orders the routes Data, the four Visualize tabs, then Publish', () => {
+    expect(ROUTE_ORDER.map(formatRoute)).toEqual([
+      '#/data',
+      '#/visualize/chart-type',
+      '#/visualize/refine',
+      '#/visualize/annotate',
+      '#/visualize/layout',
+      '#/publish',
+    ]);
+  });
+
+  it('steps forward and back through the order, with nothing past either end', () => {
+    expect(nextRoute({ name: 'data' })).toEqual({ name: 'visualize', tab: 'chart-type' });
+    expect(nextRoute({ name: 'visualize', tab: 'layout' })).toEqual({ name: 'publish' });
+    expect(nextRoute({ name: 'publish' })).toBeNull();
+    expect(previousRoute({ name: 'visualize', tab: 'chart-type' })).toEqual({ name: 'data' });
+    expect(previousRoute({ name: 'publish' })).toEqual({ name: 'visualize', tab: 'layout' });
+    expect(previousRoute({ name: 'data' })).toBeNull();
+  });
+
+  it('offers Back and the next route in the step footer', () => {
+    const refine: EditorRoute = { name: 'visualize', tab: 'refine' };
+    expect(stepFooter(refine, true)).toEqual({
+      back: { name: 'visualize', tab: 'chart-type' },
+      proceed: { name: 'visualize', tab: 'annotate' },
+    });
+    expect(stepFooter({ name: 'publish' }, true)).toEqual({
+      back: { name: 'visualize', tab: 'layout' },
+      proceed: null,
+    });
+  });
+
+  it('only lets Data proceed while the document has no data', () => {
+    expect(stepFooter({ name: 'data' }, false)).toEqual({
+      back: null,
+      proceed: { name: 'visualize', tab: 'chart-type' },
+    });
+    expect(stepFooter({ name: 'visualize', tab: 'refine' }, false).proceed).toBeNull();
   });
 });

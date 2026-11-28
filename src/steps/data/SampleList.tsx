@@ -7,6 +7,11 @@ import { Tile } from '../../ui';
 /**
  * The sample documents the Data step offers. Choosing one starts a new document
  * from it; the command decides where the editor goes next.
+ *
+ * Lane a: the body of Section "Samples". Each tile's thumbnail becomes a
+ * `ChartThumbnail`: line to line, ranking to bar, composition to area,
+ * distribution to point, change to range, map to map, table to table, and
+ * narrative to line. Interim: the prototype's PatternThumbnail in `data-legacy`.
  */
 
 /** One tile per sample document; the current sample is pressed. */

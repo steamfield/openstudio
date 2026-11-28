@@ -38,18 +38,24 @@ interface PreviewProps {
   onReview?: (diagnostics: DesignDiagnostic[]) => void;
   onChange: (spec: VizSpec) => void;
   onInspect: (state: ReaderSelection) => void;
+  /**
+   * Receives the engine's message whenever the chart cannot be drawn, and null
+   * after each successful draw. When given, the preview shows no alert itself.
+   */
+  onError?: (message: string | null) => void;
 }
 
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
-  { spec, editSource = spec, replay, editing = false, onReview, onChange, onInspect },
+  { spec, editSource = spec, replay, editing = false, onReview, onChange, onInspect, onError },
   ref,
 ) {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | TableInstance | GeoMapInstance | null>(null);
   const reader = useRef<ReaderController | null>(null);
-  const latest = useRef({ spec, editSource, onChange, onInspect, onReview });
-  latest.current = { spec, editSource, onChange, onInspect, onReview };
+  const latest = useRef({ spec, editSource, onChange, onInspect, onReview, onError });
+  latest.current = { spec, editSource, onChange, onInspect, onReview, onError };
   const [error, setError] = useState('');
+  useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mountedSpec = useRef(spec);
   const retryMount = useRef<(() => void) | null>(null);
@@ -202,10 +208,10 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   }, [spec, review]);
   return (
     <>
-      {error && (
-        <div className="studio-error" role="alert">
+      {error && !onError && (
+        <p role="alert" className="type-body text-danger">
           {error}
-        </div>
+        </p>
       )}
       <div className="studio-chart" data-kind={kind} ref={container} />
     </>

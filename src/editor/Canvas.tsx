@@ -1,8 +1,10 @@
 import type { JSX } from 'react';
 import { Preview } from '../Preview';
-import { ReaderPanel } from '../ReaderPanel';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
+import { NoDataScreen } from './canvas/NoDataScreen';
+import { ObservationDetails } from './canvas/ObservationDetails';
+import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { useEditor } from './EditorProvider';
 
 /**
@@ -11,8 +13,8 @@ import { useEditor } from './EditorProvider';
  * `main` landmark. It stays mounted in every step; hidden, it keeps its column
  * width but takes no height, no pointer and no focus, and gives up the `main`
  * role, so the chart keeps its element and geometry.
- * Preview and ReaderPanel are the prototype's components, so each sits in a
- * `data-legacy` wrapper.
+ * The Preview is never unmounted: with no data it is hidden under the no-data
+ * screen, and when it cannot draw, the render-error notice sits above it.
  */
 
 /** Props for {@link Canvas}. */
@@ -30,17 +32,28 @@ const DESK_CLASSES =
   'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES = 'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line';
+/** Without data the chart keeps its element but takes no room, no pointer and no focus. */
+const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
 
 const EDITING_HINT =
   'Double-click text to edit. Drag labels or annotations. Changes can be undone.';
 const READING_HINT = 'Inspect values below, or edit text and annotations directly on the chart.';
 
+/** What sits above the chart on the paper: the no-data screen or the render failure, if either. */
+function PaperState(): JSX.Element | null {
+  const { state, hasData } = useEditor();
+  if (!hasData) return <NoDataScreen />;
+  if (state.renderError !== null) return <RenderErrorNotice message={state.renderError} />;
+  return null;
+}
+
 /** The paper: the chart at the preview width, as the reader will see it. */
 function Paper(): JSX.Element {
-  const { state, dispatch, spec, previewSpec, previewRef, change } = useEditor();
+  const { state, dispatch, spec, previewSpec, previewRef, change, hasData } = useEditor();
   return (
     <section aria-label="Chart preview" className={PAPER_CLASSES} style={{ maxWidth: state.width }}>
-      <div data-legacy>
+      <PaperState />
+      <div inert={!hasData} className={hasData ? undefined : NO_DATA_PREVIEW_CLASSES}>
         <Preview
           ref={previewRef}
           editing={state.editing && previewSpec === spec}
@@ -50,6 +63,9 @@ function Paper(): JSX.Element {
           replay={state.replay}
           onChange={change}
           onInspect={(selection) => dispatch({ type: 'selectionChanged', selection })}
+          onError={(message) =>
+            dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
+          }
         />
       </div>
     </section>
@@ -68,7 +84,7 @@ function EditHint(): JSX.Element {
 
 /** The desk with its toolbar, the paper holding the chart, and the observation details. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
-  const { state, spec, isChart, previewRef } = useEditor();
+  const { state, spec, isChart, hasData, previewRef } = useEditor();
   return (
     // The role changes instead of the element, which would remount the chart.
     <section
@@ -80,14 +96,12 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
       <CanvasToolbar />
       <div className={DESK_CLASSES}>
         <Paper />
-        {isChart && <EditHint />}
-        <div data-legacy>
-          <ReaderPanel
-            selection={state.selection}
-            spec={spec}
-            onClose={() => previewRef.current?.clearSelection()}
-          />
-        </div>
+        {isChart && hasData && <EditHint />}
+        <ObservationDetails
+          selection={state.selection}
+          spec={spec}
+          onClose={() => previewRef.current?.clearSelection()}
+        />
       </div>
     </section>
   );

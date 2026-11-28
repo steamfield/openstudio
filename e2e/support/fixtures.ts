@@ -15,6 +15,13 @@ export type StepName = 'Data' | 'Visualize' | 'Publish';
 /** A tab of the Visualize step, by the name it shows. */
 export type TabName = 'Chart type' | 'Refine' | 'Annotate' | 'Layout';
 
+/** The window property {@link restoreStorageWrites} sets to lift {@link failStorageWrites}. */
+declare global {
+  interface Window {
+    storageWritesRestored?: boolean;
+  }
+}
+
 /** Slows the CPU 4x on a profile whose metadata sets `cpuThrottle`, such as studio-phone. */
 export async function throttle(page: Page, info: TestInfo): Promise<void> {
   const rate = info.project.metadata.cpuThrottle;
@@ -48,27 +55,64 @@ export async function textOf(download: Download): Promise<string> {
   return (await bytesOf(download)).toString();
 }
 
-function escapeRegExp(text: string): string {
+/** `text` with every regular-expression metacharacter escaped, to match it literally. */
+export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function nativeSelect(scope: Page | Locator, label: string): Locator {
+  return scope.getByRole('combobox', { name: label, exact: true });
+}
+
+function radioGroup(scope: Page | Locator, label: string): Locator {
+  return scope.getByRole('radiogroup', { name: label, exact: true });
+}
+
+// A React Aria Select's trigger is named by its value, then its label.
+function selectTrigger(scope: Page | Locator, label: string): Locator {
+  return scope.getByRole('button', { name: new RegExp(`(^|\\s)${escapeRegExp(label)}$`) });
+}
+
 /**
- * Picks `option` in the select named `label` inside `scope`. A native select
- * takes `option` as its value or label; a React Aria Select opens from its
+ * Picks `option` in the select or radio group named `label` inside `scope`. A
+ * native select takes `option` as its value or label; a radio group, such as a
+ * Segmented, checks the radio named `option`; a React Aria Select opens from its
  * trigger and takes `option` as the option's exact name.
  * @throws When no select or no matching option exists.
  */
 export async function choose(scope: Page | Locator, label: string, option: string): Promise<void> {
-  const native = scope.getByRole('combobox', { name: label, exact: true });
+  const native = nativeSelect(scope, label);
   if ((await native.count()) > 0) {
     await native.selectOption(option);
     return;
   }
+  const group = radioGroup(scope, label);
+  if ((await group.count()) > 0) {
+    await group.getByText(option, { exact: true }).click();
+    await expect(group.getByRole('radio', { name: option, exact: true })).toBeChecked();
+    return;
+  }
   const page = 'page' in scope ? scope.page() : scope;
-  await scope.getByRole('button', { name: new RegExp(`(^|\\s)${escapeRegExp(label)}$`) }).click();
+  await selectTrigger(scope, label).click();
   const listbox = page.getByRole('listbox');
   await listbox.getByRole('option', { name: option, exact: true }).click();
   await expect(listbox).toBeHidden();
+}
+
+/**
+ * The label of the option chosen in the select or radio group named `label`:
+ * a native select's selected option text, the checked radio's text, or the
+ * text a React Aria Select's trigger shows.
+ * @throws When no select or radio group named `label` exists.
+ */
+export async function chosen(scope: Page | Locator, label: string): Promise<string> {
+  const native = nativeSelect(scope, label);
+  if ((await native.count()) > 0)
+    return native.evaluate((element) => (element as HTMLSelectElement).selectedOptions[0]?.text ?? '');
+  const group = radioGroup(scope, label);
+  if ((await group.count()) > 0)
+    return (await group.locator('label:has(input:checked)').innerText()).trim();
+  return (await selectTrigger(scope, label).innerText()).trim();
 }
 
 /** Presses "Close <title>" in the open dialog, if one is open, and waits for it to close. */
@@ -91,17 +135,25 @@ export async function storedDraft(page: Page): Promise<string | null> {
 
 /**
  * Makes every later page load throw QuotaExceededError on `localStorage` writes
- * to keys that start with `keyPrefix`, as a full browser store does.
+ * to keys that start with `keyPrefix`, as a full browser store does, until
+ * {@link restoreStorageWrites} frees space.
  */
 export async function failStorageWrites(page: Page, keyPrefix: string): Promise<void> {
   await page.addInitScript((prefix) => {
     const setItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key: string, value: string) {
-      if (key.startsWith(prefix))
+      if (key.startsWith(prefix) && !window.storageWritesRestored)
         throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
       return setItem.call(this, key, value);
     };
   }, keyPrefix);
+}
+
+/** Lets the current page write to storage again, as if space were freed, until it reloads. */
+export async function restoreStorageWrites(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.storageWritesRestored = true;
+  });
 }
 
 /** Waits for `count` animation frames in the page. */

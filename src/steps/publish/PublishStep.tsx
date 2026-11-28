@@ -3,10 +3,15 @@ import { useEditor } from '../../editor/EditorProvider';
 import type { ExportFormat } from '../../editor/state';
 import { ReviewInspector } from '../../Inspector';
 import { Button, Select, type SelectOption } from '../../ui';
+import { StepFooter } from '../StepFooter';
 
 /**
- * The Publish step's aside: the checks the preview reported, with a way to
- * preview each fix, and the export of the chart in its current format.
+ * Lane f. The Publish step's aside, as the Publish mock limited to Checks and
+ * Export: {@link ChecksSection}, then {@link ExportSection}, then
+ * `<StepFooter/>`, which shows Back only. Export is the screen's primary.
+ *
+ * Interim: the phase 2 aside with the legacy ReviewInspector inside
+ * `data-legacy`, and the footer appended.
  */
 
 const CHART_FORMAT_OPTIONS: readonly SelectOption<ExportFormat>[] = [
@@ -48,6 +53,7 @@ export function PublishStep(): JSX.Element {
           {state.exporting ? 'Exporting…' : 'Export'}
         </Button>
       </div>
+      <StepFooter />
     </div>
   );
 }
