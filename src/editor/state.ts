@@ -29,6 +29,9 @@ export type DataView = 'source' | 'prepared';
 /** Where the latest edit is on its way to the chart store. */
 export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed' | 'conflict';
 
+/** The kind of failure reported by a chart write. */
+export type SaveFailureKind = 'full' | 'failed';
+
 /** The modal dialog that is open, if any. */
 export type EditorDialog = 'import' | 'json' | 'fix';
 
@@ -47,7 +50,7 @@ export interface EditorNotice {
   /** What raised it, which decides the actions the row offers. */
   source: NoticeSource;
   /** The reason a write failed, when the source is save. */
-  kind?: 'full' | 'failed';
+  kind?: SaveFailureKind;
 }
 
 /** The canvas selection when nothing is previewed or pinned. */
@@ -61,6 +64,8 @@ export interface EditorState {
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
+  /** The active save failure, retained while a retry is pending. */
+  saveFailureKind: SaveFailureKind | null;
   /** Why this browser is keeping edits in memory only, when storage is unavailable. */
   unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
@@ -108,6 +113,7 @@ export function initialEditorState(): EditorState {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     autosaveArmed: false,
     saveStatus: 'idle',
+    saveFailureKind: null,
     unavailableReason: null,
     visualizeTab: 'refine',
     question: 'comparison',
@@ -164,7 +170,7 @@ export type EditorAction =
   | { type: 'noticeDismissed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
-  | { type: 'saveFailed'; kind: 'full' | 'failed'; message: string }
+  | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
   | { type: 'saveConflicted'; current: ChartMeta }
   | { type: 'routeChanged'; route: EditorRoute };
 
@@ -185,6 +191,7 @@ const documentReducers = {
     history: { past: [], present: project, future: [] },
     autosaveArmed: false,
     saveStatus: 'saved',
+    saveFailureKind: null,
     unavailableReason,
     roles: {},
     previewYear: null,

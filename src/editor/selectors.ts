@@ -121,23 +121,16 @@ export function selectHasData(spec: SupportedSpec): boolean {
   return spec.data.length > 0;
 }
 
-/**
- * Whether the save is failing: the last save failed, or a save is pending while
- * the failed-save notice still shows. Edits while storage stays full swing the
- * status between 'pending' and 'failed', so the pending half counts as failing
- * and the buttons that yield to "Download project" do not swap on each keystroke.
- */
+/** Whether the browser is saving to memory or the latest write failure is still active. */
 export function selectSaveIsFailing(state: EditorState): boolean {
-  if (state.unavailableReason || state.saveStatus === 'failed') return true;
-  return state.saveStatus === 'pending' && state.notice?.source === 'save';
+  return Boolean(state.unavailableReason) || state.saveFailureKind !== null;
 }
 
 /**
  * The screen's one primary button, which every candidate compares itself to:
  *
- * - `downloadProject`, the notice row's "Download project", on every step
- *   while the save is failing ({@link selectSaveIsFailing}) and the failed-save
- *   notice shows, as the StorageFull mock shows.
+ * - `downloadProject` when storage is full, or when another save failure is
+ *   showing its notice.
  * - `proceed` on Data, whose canvas (and any render error on it) is hidden.
  * - `goToData`, the no-data screen's button, on Visualize and Publish without rows.
  * - `none` while the paper shows a render error, whose own action leads, as the
@@ -145,7 +138,11 @@ export function selectSaveIsFailing(state: EditorState): boolean {
  * - `export` on Publish and `proceed` on Visualize otherwise.
  */
 export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
-  if (selectSaveIsFailing(state) && state.notice?.source === 'save') return 'downloadProject';
+  if (
+    state.saveFailureKind === 'full' ||
+    (selectSaveIsFailing(state) && state.notice?.source === 'save')
+  )
+    return 'downloadProject';
   if (route.name === 'data') return 'proceed';
   if (!selectHasData(selectSpec(state))) return 'goToData';
   if (state.renderError !== null) return 'none';

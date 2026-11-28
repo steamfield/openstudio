@@ -1,7 +1,7 @@
 /** Reducer cases for export progress, dialogs, notices and save status. */
 
 import { selectSaveIsFailing } from './selectors';
-import type { ActionReducers, EditorNotice } from './state';
+import type { ActionReducers, EditorNotice, SaveFailureKind } from './state';
 
 const CONFLICT_NOTICE: EditorNotice = {
   tone: 'danger',
@@ -17,7 +17,7 @@ const CONFLICT_NOTICE: EditorNotice = {
 function failedSaveNotice(
   showing: EditorNotice | null,
   message: string,
-  kind: 'full' | 'failed',
+  kind: SaveFailureKind,
 ): EditorNotice {
   if (showing?.source === 'save' && showing.message === message && showing.kind === kind)
     return showing;
@@ -50,16 +50,19 @@ export const overlayReducers = {
   saveSucceeded: (state) => ({
     ...state,
     saveStatus: 'saved',
+    saveFailureKind: null,
     notice: state.notice?.source === 'conflict' ? null : state.notice,
   }),
   saveConflicted: (state) => ({
     ...state,
     saveStatus: 'conflict',
+    saveFailureKind: null,
     notice: CONFLICT_NOTICE,
   }),
   saveFailed: (state, { message, kind }) => ({
     ...state,
     saveStatus: 'failed',
+    saveFailureKind: kind,
     notice: failedSaveNotice(state.notice, message, kind),
   }),
 } satisfies Partial<ActionReducers>;
