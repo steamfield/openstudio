@@ -129,6 +129,11 @@ function compositionLabel(type: Composition, { x, y }: CompositionRoles): string
 
 /** Every operation in this area, in the order the registry lists them. */
 export const chartTypeOperations: readonly AnyOperationDef[] = [
+  /**
+   * Chooses a chart `type` using optional draft `roles`.
+   * When `roles` is omitted, the operation uses the project's current encoding roles.
+   * For a map or table, it uses the first two available fields.
+   */
   defineOperation({
     name: 'chartType.choose',
     parse(input) {
@@ -155,6 +160,13 @@ export const chartTypeOperations: readonly AnyOperationDef[] = [
     run: (project, { type, roles }) =>
       applyComposition(project, type, () => compose(project.spec, type, roles)),
   }),
+  /**
+   * Applies a suggestion by `id`. Supply optional `question` and `roles` together.
+   * With both omitted, the project's encodings supply the roles. The question
+   * defaults to `change` for a temporal axis, `relationships` for two numeric axes,
+   * `comparison` for a category axis, or `distribution` otherwise.
+   * @throws {OperationRefusedError} When the computed suggestions omit `id` or the suggestion uses an unsupported chart type.
+   */
   defineOperation({
     name: 'chartType.applySuggestion',
     parse: readSuggestionInput,

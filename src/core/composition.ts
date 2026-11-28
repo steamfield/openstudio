@@ -8,7 +8,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { fieldType } from './document';
-import { chartOf, type SupportedSpec } from './spec-kind';
+import { chartOf, type SupportedSpec, tableOf } from './spec-kind';
 
 /** The display name for each supported composition. */
 export const compositionNames = {
@@ -100,7 +100,24 @@ export function compose(
   kind: Composition,
   roles: CompositionRoles,
 ): SupportedSpec {
-  const shared = {
+  const previous = chartOf(spec);
+  const key =
+    previous?.encoding.key?.field ??
+    tableOf(spec)?.rowKey ??
+    Object.keys(spec.fields ?? {}).find((field) => spec.fields?.[field]?.role === 'identity');
+  if (kind === 'table') return composeTable(spec, key);
+
+  return {
+    ...compositionSettings(spec),
+    mark: kind,
+    encoding: composeEncoding(spec, kind, roles, key),
+    ...(previous?.transform ? { transform: previous.transform } : {}),
+    responsive: { preserveEnd: true, labelSummary: true },
+  } as ChartSpec;
+}
+
+function compositionSettings(spec: SupportedSpec) {
+  return {
     data: spec.data,
     fields: spec.fields,
     chrome: spec.chrome,
@@ -108,32 +125,35 @@ export function compose(
     watermark: spec.watermark,
     animation: spec.animation,
   };
-  const key =
-    (!('type' in spec)
-      ? spec.encoding.key?.field
-      : spec.type === 'table'
-        ? spec.rowKey
-        : undefined) ??
-    Object.keys(spec.fields ?? {}).find((field) => spec.fields?.[field]?.role === 'identity');
-  if (kind === 'table')
-    return {
-      ...shared,
-      type: 'table',
-      rowKey: key,
-      mobileLayout: 'priority',
-      search: true,
-      pagination: { pageSize: 10 },
-      columns: visibleFields(spec).map((field, index) => ({
-        key: field,
-        label: field,
-        sortable: true,
-        priority: index < 2 ? 1 : 2,
-      })),
-    } as TableSpec;
+}
+
+function composeTable(spec: SupportedSpec, rowKey: string | undefined): TableSpec {
+  return {
+    ...compositionSettings(spec),
+    type: 'table',
+    rowKey,
+    mobileLayout: 'priority',
+    search: true,
+    pagination: { pageSize: 10 },
+    columns: visibleFields(spec).map((field, index) => ({
+      key: field,
+      label: field,
+      sortable: true,
+      priority: index < 2 ? 1 : 2,
+    })),
+  };
+}
+
+function composeEncoding(
+  spec: SupportedSpec,
+  kind: Exclude<Composition, 'table'>,
+  roles: CompositionRoles,
+  key: string | undefined,
+): Encoding {
   const fields = encodingFields(spec);
   if (!fields.includes(roles.x) || (kind !== 'histogram' && !fields.includes(roles.y)))
     throw new CompositionError('Choose fields for both axes before applying the composition.');
-  const previous = !('type' in spec) ? spec : null;
+  const previous = chartOf(spec);
   const encoding: Encoding = {
     x: fieldChannel(spec, roles.x, previous?.encoding.x),
     ...(kind === 'histogram' ? {} : { y: fieldChannel(spec, roles.y, previous?.encoding.y) }),
@@ -141,27 +161,7 @@ export function compose(
   };
   if ((kind === 'line' || kind === 'area') && encoding.x && encoding.x.type !== 'temporal')
     encoding.x = { ...encoding.x, type: 'ordinal' };
-  if (
-    (kind === 'bar' || kind === 'lollipop') &&
-    encoding.x?.type === 'quantitative' &&
-    encoding.y?.type === 'quantitative'
-  )
-    throw new CompositionError(
-      'Bars need a category axis. Choose a category field or use Scatter for two numeric measures.',
-    );
-  if (kind === 'histogram' && encoding.x?.type !== 'quantitative')
-    throw new CompositionError('Histograms require a numeric X field.');
-  if (
-    kind === 'point' &&
-    (encoding.x?.type !== 'quantitative' || encoding.y?.type !== 'quantitative')
-  )
-    throw new CompositionError('Scatter plots require two numeric fields.');
-  if (
-    ['bar', 'line', 'area', 'lollipop'].includes(kind) &&
-    encoding.x?.type !== 'quantitative' &&
-    encoding.y?.type !== 'quantitative'
-  )
-    throw new CompositionError('Choose at least one numeric measure.');
+  assertCompositionAxes(kind, encoding);
   if (roles.series) {
     if (!fields.includes(roles.series))
       throw new CompositionError('Choose an available series field.');
@@ -171,34 +171,44 @@ export function compose(
         ? existing
         : { field: roles.series, type: 'nominal' };
   }
-  if (kind === 'range') {
-    if (
-      !fields.includes(roles.end) ||
-      fieldType(encodingRows(spec), roles.end, spec.fields) !== 'number'
-    )
-      throw new CompositionError('Choose a numeric interval endpoint.');
-    if (
-      encoding.x?.type !== 'quantitative' ||
-      !['nominal', 'ordinal'].includes(encoding.y?.type ?? '')
-    )
-      throw new CompositionError(
-        'Intervals require a numeric X (start) field and a category Y field.',
-      );
-    encoding.x2 = { field: roles.end, type: 'quantitative' };
-  }
-  const observations = encodingRows(spec);
-  assertCompositionObservations(kind, encoding, observations);
+  if (kind === 'range') encoding.x2 = intervalEndpoint(spec, fields, roles.end, encoding);
+
+  assertCompositionObservations(kind, encoding, encodingRows(spec));
   if (kind === 'bar' && roles.series) {
     const measure = encoding.x?.type === 'quantitative' ? 'x' : 'y';
     encoding[measure] = { ...encoding[measure]!, stack: null };
   }
-  return {
-    ...shared,
-    mark: kind,
-    encoding,
-    ...(previous?.transform ? { transform: previous.transform } : {}),
-    responsive: { preserveEnd: true, labelSummary: true },
-  } as ChartSpec;
+  return encoding;
+}
+
+function assertCompositionAxes(kind: Composition, { x, y }: Encoding): void {
+  const numericX = x?.type === 'quantitative';
+  const numericY = y?.type === 'quantitative';
+  if ((kind === 'bar' || kind === 'lollipop') && numericX && numericY)
+    throw new CompositionError(
+      'Bars need a category axis. Choose a category field or use Scatter for two numeric measures.',
+    );
+  if (kind === 'histogram' && !numericX)
+    throw new CompositionError('Histograms require a numeric X field.');
+  if (kind === 'point' && (!numericX || !numericY))
+    throw new CompositionError('Scatter plots require two numeric fields.');
+  if (['bar', 'line', 'area', 'lollipop'].includes(kind) && !numericX && !numericY)
+    throw new CompositionError('Choose at least one numeric measure.');
+}
+
+function intervalEndpoint(
+  spec: SupportedSpec,
+  fields: string[],
+  field: string,
+  { x, y }: Encoding,
+): EncodingChannel {
+  if (!fields.includes(field) || fieldType(encodingRows(spec), field, spec.fields) !== 'number')
+    throw new CompositionError('Choose a numeric interval endpoint.');
+  if (x?.type !== 'quantitative' || !['nominal', 'ordinal'].includes(y?.type ?? ''))
+    throw new CompositionError(
+      'Intervals require a numeric X (start) field and a category Y field.',
+    );
+  return { field, type: 'quantitative' };
 }
 
 /**
