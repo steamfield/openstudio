@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type AppRoute,
+  chartHash,
   DEFAULT_ROUTE,
   type EditorRoute,
+  formatAppRoute,
   formatRoute,
   nextRoute,
-  parseRoute,
+  parseAppRoute,
   previousRoute,
   ROUTE_ORDER,
-  type Route,
   STEP_LABELS,
   STEPS,
   stepFooter,
@@ -16,46 +18,61 @@ import {
   VISUALIZE_TABS,
 } from '../editor/routes';
 
-const routes: Route[] = [
-  { name: 'specimen' },
-  { name: 'data' },
-  ...VISUALIZE_TABS.map((tab) => ({ name: 'visualize' as const, tab })),
-  { name: 'publish' },
+const routes: [string, AppRoute][] = [
+  ['#/', { name: 'library' }],
+  ['#/new', { name: 'new' }],
+  ['#/specimen', { name: 'specimen' }],
+  ['#/data', { name: 'legacy', route: { name: 'data' } }],
+  ['#/publish', { name: 'legacy', route: { name: 'publish' } }],
+  ['#/chart/annual-01/data', { name: 'chart', id: 'annual-01', route: { name: 'data' } }],
+  ['#/chart/A/publish', { name: 'chart', id: 'A', route: { name: 'publish' } }],
+  ...VISUALIZE_TABS.flatMap((tab): [string, AppRoute][] => [
+    [`#/visualize/${tab}`, { name: 'legacy', route: { name: 'visualize', tab } }],
+    [`#/chart/A/visualize/${tab}`, { name: 'chart', id: 'A', route: { name: 'visualize', tab } }],
+  ]),
 ];
 
 describe('routes', () => {
-  it.each(routes.map((route) => [formatRoute(route), route]))('%s round-trips', (hash, route) => {
-    expect(parseRoute(hash)).toEqual(route);
-    expect(formatRoute(parseRoute(hash))).toBe(hash);
+  it.each(routes)('%s round-trips', (hash, route) => {
+    expect(parseAppRoute(hash)).toEqual(route);
+    expect(formatAppRoute(route)).toBe(hash);
   });
 
-  it('writes the hashes the editor links to', () => {
-    expect(formatRoute({ name: 'visualize', tab: 'refine' })).toBe('#/visualize/refine');
-    expect(formatRoute({ name: 'data' })).toBe('#/data');
-    expect(parseRoute('#/specimen')).toEqual({ name: 'specimen' });
+  it('links to Visualize, Refine when first opening a chart', () => {
+    expect(chartHash('annual-01', DEFAULT_ROUTE)).toBe('#/chart/annual-01/visualize/refine');
   });
 
-  it('opens on Visualize, Refine by default', () => {
-    expect(DEFAULT_ROUTE).toEqual({ name: 'visualize', tab: 'refine' });
+  it('accepts chart ids up to 64 characters', () => {
+    const id = 'x'.repeat(64);
+    expect(parseAppRoute(`#/chart/${id}/data`)).toEqual({
+      name: 'chart',
+      id,
+      route: { name: 'data' },
+    });
   });
 
   it.each([
-    ['empty', ''],
-    ['a bare hash', '#'],
-    ['a bare slash', '#/'],
-    ['an unknown step', '#/library'],
-    ['specimen without a slash', '#specimen'],
-    ['a trailing slash', '#/data/'],
-    ['a trailing slash after a tab', '#/visualize/refine/'],
-    ['a query string', '#/data?step=1'],
-    ['an invalid percent sequence', '#/vis%E0%A4%A'],
-    ['an unknown tab under a valid step', '#/visualize/review'],
-    ['a tab under a step without tabs', '#/data/refine'],
-    ['Visualize without a tab', '#/visualize'],
-    ['a different case', '#/Data'],
-    ['no hash sign', '/data'],
-  ])('%s gives the default route', (_, hash) => {
-    expect(parseRoute(hash)).toEqual(DEFAULT_ROUTE);
+    '',
+    '#',
+    '#/library',
+    '#specimen',
+    '#/data/',
+    '#/visualize/refine/',
+    '#/data?step=1',
+    '#/vis%E0%A4%A',
+    '#/visualize/review',
+    '#/data/refine',
+    '#/visualize',
+    '#/Data',
+    '/data',
+    '#/chart//data',
+    '#/chart/bad_id/data',
+    '#/chart/bad%2Fid/data',
+    '#/chart/id/data/extra',
+    '#/chart/id/visualize',
+    `#/chart/${'x'.repeat(65)}/data`,
+  ])('opens the library for "%s"', (hash) => {
+    expect(parseAppRoute(hash)).toEqual({ name: 'library' });
   });
 
   it('opens Visualize on the last tab and the other steps without one', () => {
@@ -78,7 +95,11 @@ describe('routes', () => {
   it('links every step to a route that parses back to it', () => {
     for (const step of STEPS) {
       const route = stepRoute(step, 'annotate');
-      expect(parseRoute(formatRoute(route))).toEqual(route);
+      expect(parseAppRoute(chartHash('sample', route))).toEqual({
+        name: 'chart',
+        id: 'sample',
+        route,
+      });
     }
   });
 

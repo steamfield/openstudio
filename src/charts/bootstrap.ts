@@ -1,0 +1,107 @@
+/** Opens chart storage and runs the library's startup maintenance. */
+
+import { newProject, serializeProject } from '../core/project';
+import { revenueSpec } from '../patterns';
+import { StaleWriteError } from '../store/errors';
+import { openStore } from '../store/open-store';
+import type { ChartStore } from '../store/types';
+import { recordFor } from './chart-record';
+import {
+  LEGACY_DRAFT_ID,
+  type LegacyStorage,
+  LIBRARY_MARKER_KEY,
+  markLibrarySeeded,
+  migrateLegacyDraft,
+  readLibraryMarker,
+} from './legacy-migration';
+
+const DELETION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const SAMPLE_ID = 'revenue-sample';
+
+/** Indirection for the browser storage, clock and legacy keys used on startup. */
+export interface BootstrapDeps {
+  openStore?: typeof openStore;
+  storage?: LegacyStorage;
+  now?(): number;
+}
+
+function startupStorage(injected?: LegacyStorage): LegacyStorage | undefined {
+  try {
+    return injected ?? globalThis.localStorage;
+  } catch (cause) {
+    console.warn('This browser could not read local storage for chart startup.', cause);
+    return undefined;
+  }
+}
+
+function transientMarker(storage?: LegacyStorage): LegacyStorage {
+  let marker: string | null = null;
+  return {
+    get length() {
+      return storage?.length ?? 0;
+    },
+    key: (index) => storage?.key(index) ?? null,
+    getItem: (key) => (key === LIBRARY_MARKER_KEY ? marker : (storage?.getItem(key) ?? null)),
+    setItem: (_key, value) => {
+      marker = value;
+    },
+  };
+}
+
+async function seedSample(store: ChartStore, now: number): Promise<void> {
+  const project = newProject(structuredClone(revenueSpec));
+  const body = serializeProject(project);
+  const meta = { ...recordFor(project, null, now), id: SAMPLE_ID };
+  try {
+    await store.put({ meta, body }, { expectedRevision: null });
+  } catch (error) {
+    if (!(error instanceof StaleWriteError) || error.current === null) throw error;
+  }
+}
+
+async function prepareLibrary(
+  store: ChartStore,
+  storage: LegacyStorage,
+  now: number,
+  temporary: boolean,
+): Promise<boolean> {
+  const { problem } = await migrateLegacyDraft(store, storage, now);
+  if (problem) {
+    console.warn(problem);
+    if (temporary && (await store.list({ includeDeleted: true })).length === 0) {
+      await seedSample(store, now);
+    }
+    return false;
+  }
+  if (readLibraryMarker(storage).seeded) return true;
+  if ((await store.list({ includeDeleted: true })).length === 0) await seedSample(store, now);
+  markLibrarySeeded(storage);
+  return true;
+}
+
+/**
+ * Opens the library, migrates drafts, seeds the first-run sample and purges expired deletions.
+ * @throws Error when an injected opener or clock fails.
+ */
+export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
+  const opened = await (deps.openStore ?? openStore)();
+  const now = deps.now?.() ?? Date.now();
+  const storage = startupStorage(deps.storage);
+  const temporary = opened.unavailableReason !== null;
+  // An in-memory copy must leave migration pending for the persistent library.
+  const legacy = storage && !temporary ? storage : transientMarker(storage);
+  let prepared = false;
+  try {
+    prepared = await prepareLibrary(opened.store, legacy, now, temporary);
+  } catch (cause) {
+    console.warn('This browser could not finish preparing its chart library.', cause);
+  }
+  // Retain the draft tombstone until a durable marker prevents its legacy copy from returning.
+  const keep = !temporary && (!prepared || !storage) ? [LEGACY_DRAFT_ID] : undefined;
+  try {
+    await opened.store.purge(now - DELETION_RETENTION_MS, { keep });
+  } catch (cause) {
+    console.warn('This browser could not clear expired charts.', cause);
+  }
+  return opened;
+}

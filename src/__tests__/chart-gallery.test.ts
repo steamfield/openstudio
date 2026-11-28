@@ -5,10 +5,10 @@ import type {
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { type Composition, compositionNames, encodingFields } from '../composition';
+import { type Composition, compositionNames, encodingFields } from '../core/composition';
+import { newProject } from '../core/project';
 import type { SupportedSpec } from '../Preview';
 import { referencePatterns, revenueSpec } from '../patterns';
-import { newProject } from '../project';
 import {
   COMPOSITION_GROUPS,
   compositionFit,

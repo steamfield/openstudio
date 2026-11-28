@@ -22,7 +22,7 @@ describe('recovery screen', () => {
     const markup = render('The saved draft could not be downloaded.');
     expect(textsOf(markup, 'main')).toHaveLength(1);
     expect(textsOf(markup, 'h1')).toEqual(['The editor could not display this document']);
-    expect(textsOf(markup, 'button')).toEqual(['Download saved draft', 'Restart with an example']);
+    expect(textsOf(markup, 'button')).toEqual(['Download saved chart', 'Restart with an example']);
     expect(textsOf(markup, 'output')).toEqual(['The saved draft could not be downloaded.']);
   });
 

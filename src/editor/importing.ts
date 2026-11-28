@@ -1,88 +1,31 @@
-import { clarity, type VizSpec } from '@opendata-ai/openchart-core';
-import { checkImportSize, type ImportedData, importDelimited, MAX_IMPORT_ROWS } from '../document';
-import { isSupported, type SupportedSpec } from '../Preview';
-import {
-  newProject,
-  parseProject,
-  replaceSource,
-  type StudioProject,
-  validateProjectSpec,
-} from '../project';
-import type { CommandDeps, ImportOptions } from './commands';
-import type { ImportKind } from './state';
+/** Parses import and JSON dialog inputs and applies their edits. */
 
-/**
- * Turning imported text into a project: the import dialog's text and the JSON
- * dialog's edited spec. The parsers are pure; the two commands at the end
- * commit what they produce.
- */
+import type { VizSpec } from '@opendata-ai/openchart-core';
+import { checkImportSize, importDelimited, MAX_IMPORT_ROWS, sameRows } from '../core/document';
+import { isJsonDocument, newChartFromText } from '../core/new-chart';
+import type { OperationCall } from '../core/operations/types';
+import { newProject, type StudioProject, validateProjectSpec } from '../core/project';
+import { isSupported, type SupportedSpec } from '../core/spec-kind';
+import type { CommandDeps, ImportOptions } from './commands';
 
 /** The validating edits an import ends in; each throws the reason when it refuses the edit. */
 export interface DocumentEdits {
   /**
-   * Makes `next` the present.
-   * @throws When `next` does not serialize or validate.
+   * Starts a separate chart with `next`.
+   * @throws Error when `next` does not serialize or validate.
    */
-  commit(next: StudioProject): void;
+  commit(next: StudioProject): undefined | Promise<boolean>;
   /**
-   * Puts `next` in the present project, keeping the source and preparation.
-   * @throws When `next` is unsupported or invalid.
+   * Puts `next` in the present project and derives its chart type, keeping the source and recipe.
+   * @throws {Error} When `next` changes prepared rows, cannot serialize, or is invalid.
    */
   change(next: VizSpec): void;
 }
 
-// The arrow is escaped because the design rules reserve literal arrows for icons;
-// the message text is the old editor's, unchanged.
-const PREPARED_ROWS_MESSAGE =
-  'This JSON changes prepared rows. Choose Import data, then Start a new document, to replace the source. Appearance-only edits preserve your source and preparation.';
-
-/** Whether `text` is a JSON document rather than delimited rows. */
-function isJsonText(text: string): boolean {
-  return text.trimStart().startsWith('{');
-}
-
-/** A new table document that shows every imported column. */
-function tableProject(imported: ImportedData): StudioProject {
-  const fieldTypes = Object.entries(imported.fields).map(([key, type]) => [key, { type }]);
-  return newProject({
-    type: 'table',
-    theme: clarity,
-    watermark: false,
-    mobileLayout: 'priority',
-    rowKey: imported.key,
-    fields: {
-      ...Object.fromEntries(fieldTypes),
-      [imported.key]: { type: 'text', role: 'identity' },
-    },
-    data: imported.rows,
-    columns: Object.keys(imported.fields).map((key) => ({ key, label: key, sortable: true })),
-    pagination: { pageSize: 10 },
-    chrome: {
-      title: 'What does your data show?',
-      subtitle: 'Choose a question to explore a composition.',
-    },
-  });
-}
-
-/**
- * The document `text` produces: a parsed project or spec, a new table, or the
- * current design with its rows replaced.
- * @throws When the text cannot be parsed or a replaced field has no matching column.
- */
-function importedProject(
-  text: string,
-  options: ImportOptions,
-  current: StudioProject,
-): StudioProject {
-  if (isJsonText(text)) return parseProject(text);
-  const imported = importDelimited(text);
-  if (options.mode === 'replace') return replaceSource(current, imported, options.mapping);
-  return tableProject(imported);
-}
-
 /**
  * The spec an edited JSON document holds, checked against Studio's limits.
- * @throws When the JSON is too large, invalid, unsupported, or has too many rows.
+ * @throws {SyntaxError} When the text is malformed JSON.
+ * @throws {Error} When the JSON is too large, invalid, unsupported, or has too many rows.
  */
 function parseJsonSpec(text: string): SupportedSpec {
   checkImportSize(text);
@@ -96,34 +39,43 @@ function parseJsonSpec(text: string): SupportedSpec {
 }
 
 /**
- * Commits the imported document, resets what belonged to the old one, and opens Data.
- * @throws When `text` cannot be parsed or `edits` refuses its document; nothing
- *   is committed or reset, and the dialog stays open.
+ * Starts a chart for JSON and new data, or replaces the current chart's rows.
+ * @throws {SyntaxError} When an imported document is malformed JSON.
+ * @throws {Error} When the import is refused. The dialog stays open with its input.
  */
 export function importDocument(
   deps: CommandDeps,
-  edits: DocumentEdits,
   text: string,
   options: ImportOptions,
-): void {
-  const kind: ImportKind = isJsonText(text) ? 'project' : options.mode;
-  edits.commit(importedProject(text, options, deps.getState().history.present));
-  deps.dispatch({ type: 'imported', kind });
+  applyInDialog: (call: OperationCall) => void,
+  startNew: (project: StudioProject, delimited?: boolean) => Promise<boolean>,
+): boolean | Promise<boolean> {
+  if (isJsonDocument(text)) return startNew(newChartFromText(text));
+  if (options.mode === 'new') return startNew(newChartFromText(text), true);
+  const imported = importDelimited(text);
+  applyInDialog({ name: 'data.replaceData', input: { imported, mapping: options.mapping } });
+  deps.dispatch({ type: 'imported', kind: 'replace' });
   deps.navigate({ name: 'data' });
+  return true;
 }
 
 /**
- * Applies an edited spec and closes the dialog: an appearance edit keeps the
- * source and preparation, new rows start a new document.
- * @throws When the JSON is invalid, unsupported, too large, would change
+ * Applies an edited design or starts a new document on Data when there are new rows.
+ * @throws {SyntaxError} When the text is malformed JSON.
+ * @throws {Error} When the JSON is invalid, unsupported, too large, would change
  *   prepared rows, or `edits` refuses it; the dialog stays open.
  */
-export function applyJson(deps: CommandDeps, edits: DocumentEdits, text: string): void {
+export function applyJson(
+  deps: CommandDeps,
+  edits: DocumentEdits,
+  text: string,
+): undefined | Promise<boolean> {
   const spec = parseJsonSpec(text);
   const project = deps.getState().history.present;
-  const { preparation } = project;
-  if (JSON.stringify(spec.data) === JSON.stringify(project.spec.data)) edits.change(spec);
-  else if (preparation.summary || preparation.filter) throw new Error(PREPARED_ROWS_MESSAGE);
-  else edits.commit(newProject(spec));
-  deps.dispatch({ type: 'dialogClosed' });
+  if (project.recipe.length || sameRows(spec.data, project.spec.data)) {
+    edits.change(spec);
+    deps.dispatch({ type: 'dialogClosed' });
+    return;
+  }
+  return edits.commit(newProject(spec));
 }

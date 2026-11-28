@@ -1,0 +1,47 @@
+import { annotateOperations } from './annotate';
+import { chartTypeOperations } from './chart-type';
+import { dataOperations } from './data';
+import { documentOperations } from './document';
+import { layoutOperations } from './layout';
+import { publishOperations } from './publish';
+import { refineChartOperations } from './refine-chart';
+import { refineTableMapOperations } from './refine-table-map';
+import type { AnyOperationDef, OperationName } from './types';
+
+/**
+ * The one registry of operations, keyed by name and built from every area
+ * module's list. Areas add operations only through their own module, so this
+ * file does not change when an operation is added.
+ */
+
+const AREA_OPERATIONS: readonly (readonly AnyOperationDef[])[] = [
+  documentOperations,
+  dataOperations,
+  chartTypeOperations,
+  refineChartOperations,
+  refineTableMapOperations,
+  annotateOperations,
+  layoutOperations,
+  publishOperations,
+];
+
+/**
+ * The record of `definitions` keyed by name.
+ * @throws When two definitions share a name, which would make one unreachable.
+ */
+export function registryOf(
+  definitions: readonly AnyOperationDef[],
+): Readonly<Record<OperationName, AnyOperationDef>> {
+  const byName: Record<OperationName, AnyOperationDef> = {};
+  for (const definition of definitions) {
+    if (Object.hasOwn(byName, definition.name))
+      throw new Error(`Two operations are named "${definition.name}". Rename one of them.`);
+    byName[definition.name] = definition;
+  }
+  return byName;
+}
+
+/** Every operation the app knows, by name. Look names up with `Object.hasOwn` first. */
+export const operations: Readonly<Record<OperationName, AnyOperationDef>> = registryOf(
+  AREA_OPERATIONS.flat(),
+);

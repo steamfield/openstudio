@@ -2,7 +2,8 @@
   "$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
   "files": {
     "includes": [
-      "src/**"
+      "src/**",
+      "!src/__tests__/fixtures"
     ]
   },
   "formatter": {

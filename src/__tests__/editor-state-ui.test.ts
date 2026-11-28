@@ -53,12 +53,17 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     const pending = run(initialEditorState(), { type: 'saveScheduled' });
     expect(pending.saveStatus).toBe('pending');
     expect(run(pending, { type: 'saveSucceeded' }).saveStatus).toBe('saved');
-    const failed = run(pending, { type: 'saveFailed', message: 'This browser could not save.' });
+    const failed = run(pending, {
+      type: 'saveFailed',
+      kind: 'failed',
+      message: 'This browser could not save.',
+    });
     expect(failed.saveStatus).toBe('failed');
     expect(failed.notice).toEqual({
       tone: 'danger',
       message: 'This browser could not save.',
       source: 'save',
+      kind: 'failed',
     });
   });
 
@@ -83,42 +88,54 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
   });
 
   it('keeps a failed save as the notice source when the next save starts or succeeds', () => {
-    const failed = run(initialEditorState(), { type: 'saveFailed', message: 'Not saved.' });
+    const failed = run(initialEditorState(), {
+      type: 'saveFailed',
+      kind: 'failed',
+      message: 'Not saved.',
+    });
     const next = run(failed, { type: 'saveScheduled' }, { type: 'saveSucceeded' });
     expect(next.saveStatus).toBe('saved');
     expect(next.notice?.source).toBe('save');
   });
 
   it('keeps the showing notice when the save fails again the same way, so it is not announced again', () => {
-    const failed = run(initialEditorState(), { type: 'saveFailed', message: 'Not saved.' });
+    const failed = run(initialEditorState(), {
+      type: 'saveFailed',
+      kind: 'failed',
+      message: 'Not saved.',
+    });
     const again = run(
       failed,
       { type: 'saveScheduled' },
-      { type: 'saveFailed', message: 'Not saved.' },
+      { type: 'saveFailed', kind: 'failed', message: 'Not saved.' },
     );
     expect(again.saveStatus).toBe('failed');
     expect(again.notice).toBe(failed.notice);
   });
 
   it.each<[string, EditorAction[]]>([
-    ['with a new message', [{ type: 'saveFailed', message: 'Storage is full.' }]],
+    ['with a new message', [{ type: 'saveFailed', kind: 'failed', message: 'Storage is full.' }]],
     [
       'after the notice was dismissed',
-      [{ type: 'noticeDismissed' }, { type: 'saveFailed', message: 'Not saved.' }],
+      [{ type: 'noticeDismissed' }, { type: 'saveFailed', kind: 'failed', message: 'Not saved.' }],
     ],
     [
       'after another notice replaced it',
       [
         { type: 'noticeShown', message: 'Not saved.' },
-        { type: 'saveFailed', message: 'Not saved.' },
+        { type: 'saveFailed', kind: 'failed', message: 'Not saved.' },
       ],
     ],
   ])('shows a new failed-save notice %s', (_case, actions) => {
-    const failed = run(initialEditorState(), { type: 'saveFailed', message: 'Not saved.' });
+    const failed = run(initialEditorState(), {
+      type: 'saveFailed',
+      kind: 'failed',
+      message: 'Not saved.',
+    });
     const next = run(failed, ...actions);
     expect(next.notice).not.toBe(failed.notice);
     const { message } = actions.at(-1) as { message: string };
-    expect(next.notice).toEqual({ tone: 'danger', message, source: 'save' });
+    expect(next.notice).toEqual({ tone: 'danger', message, source: 'save', kind: 'failed' });
   });
 
   it('records a render failure and clears it on recovery', () => {
@@ -158,13 +175,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
 
   it('never mutates the state it is given', () => {
     const actions: EditorAction[] = [
-      {
-        type: 'draftOpened',
-        recoveries: [{ key: 'k', raw: '{' }],
-        autosaveBlocked: true,
-        message: 'm',
-      },
-      { type: 'draftRestored', project: titled('Restored') },
+      { type: 'chartOpened', project: titled('Opened'), revision: 1 },
       { type: 'projectCommitted', project: titled('Committed') },
       { type: 'specChanged', spec: { ...revenueSpec, watermark: true } },
       { type: 'undone' },
@@ -192,7 +203,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'noticeDismissed' },
       { type: 'saveScheduled' },
       { type: 'saveSucceeded' },
-      { type: 'saveFailed', message: 'Failed.' },
+      { type: 'saveFailed', kind: 'failed', message: 'Failed.' },
       { type: 'routeChanged', route: { name: 'visualize', tab: 'layout' } },
     ];
     const start = {

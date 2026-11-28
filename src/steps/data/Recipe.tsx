@@ -1,10 +1,16 @@
+/** The Data step's editable filter and summary and their row preview. */
+
 import { type JSX, useEffect, useState } from 'react';
-import { type Preparation, prepareRows, type StudioProject } from '../../project';
+import type { DataPreparation } from '../../core/operations/data-recipe';
+import { dataFilterRows, dataStepsView, withDataSteps } from '../../core/recipe/data-steps';
+import { runRecipe } from '../../core/recipe/run';
+import { useEditor } from '../../editor/EditorProvider';
 import { Button, Checkbox, Field, Select } from '../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../field-options';
 import { gridColumns } from './grid';
 import {
   applyBlocker,
+  filterFieldOptions,
   filterValueOptions,
   preparationLine,
   SUMMARY_OPTIONS,
@@ -14,39 +20,60 @@ import {
   withSummaryOp,
 } from './preparation';
 
-/** Props for {@link Recipe}. */
-export interface RecipeProps {
-  /** The document whose source rows and preparation the recipe starts from. */
-  project: StudioProject;
-  /** Applies a preparation as one undoable edit. */
-  onApply(preparation: Preparation): void;
-}
-
 /** Draft a filter and summary, preview the row counts, and apply or restore. */
-export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
-  const { source, sourceFields, preparation } = project;
-  const [draft, setDraft] = useState(preparation);
+export function Recipe(): JSX.Element {
+  const { state, apply } = useEditor();
+  const project = state.history.present;
+  const { source, sourceFields, recipe } = project;
+  const [draft, setDraft] = useState(() => dataStepsView(recipe));
   useEffect(() => {
     void source;
-    setDraft(preparation);
-  }, [source, preparation]);
+    setDraft(dataStepsView(recipe));
+  }, [source, recipe]);
 
   const { filter, summary } = draft;
+  const managedSteps = recipe.filter((step) => step.owner === 'columns');
+  const hasDataSteps = recipe.some((step) => step.owner === 'data');
+  const summaryConflict = summary && managedSteps.some((step) => step.kind === 'summarize');
+  const previewDraft = summaryConflict ? { filter } : draft;
   const options = fieldOptions(source, sourceFields, gridColumns(source, sourceFields));
+  const filterRows = dataFilterRows(source, recipe, previewDraft);
+  const filterOptions =
+    filterRows === source
+      ? options
+      : filterFieldOptions(filterRows, project.spec.fields, filter?.field);
   const filterFields = withNone(
-    options.map((option, index) => ({ ...option, value: String(index) })),
+    filterOptions.map((option, index) => ({ ...option, value: String(index) })),
     'All rows',
   );
   const filterField = filterFields.find(
     (option) => option.value !== NONE && option.label === filter?.field,
   );
-  const keepValues = filter ? filterValueOptions(source, filter.field) : [];
+  const filterFieldUnavailable = filter && filterRows !== source && !filterField;
+  const blocker = summaryConflict
+    ? 'A recipe holds one summary step.'
+    : (applyBlocker(draft) ?? (filterFieldUnavailable ? 'Choose a filter field.' : undefined));
+  const keepValues =
+    filter && !filterFieldUnavailable
+      ? filterValueOptions(
+          filterRows,
+          filter.field,
+          filterRows === source ? undefined : filter.value,
+        )
+      : [];
   const keepValue = keepValues.find(
     (option) => option.value !== NONE && option.label === filter?.value,
   );
   const numericOptions = options.filter((option) => option.icon === 'hash');
-  const blocker = applyBlocker(draft);
-  const preview = prepareRows(source, draft);
+  const preview = runRecipe(
+    source,
+    withDataSteps(recipe, previewDraft, () => 'preview'),
+  );
+
+  function applyPreparation(preparation: DataPreparation) {
+    if (apply({ name: 'data.setPreparation', input: preparation }) && preparation.restore)
+      setDraft({});
+  }
 
   function changeSummary(value: string) {
     const next = withSummaryOp(
@@ -66,11 +93,17 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
         Filter first, then summarize. Missing measurements are excluded from statistics. Count
         includes every row. Apply is one undoable edit.
       </p>
+      {managedSteps.map((step) => (
+        <p key={step.id} className="type-caption text-muted">
+          {step.kind === 'filter' ? 'Filter' : 'Summary'} · Managed in Columns
+        </p>
+      ))}
       <Field label="Filter field">
         <Select
           label="Filter field"
           options={filterFields}
-          value={filterField?.value ?? NONE}
+          value={filterField?.value ?? (filterFieldUnavailable ? null : NONE)}
+          placeholder="Choose a field"
           onChange={(value) => {
             const field = filterFields.find(
               (option) => option.value === value && value !== NONE,
@@ -79,7 +112,7 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
           }}
         />
       </Field>
-      {filter && (
+      {filter && !filterFieldUnavailable && (
         <Field label="Keep value">
           <Select
             label="Keep value"
@@ -118,7 +151,7 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
           <Field label="Group by">
             <fieldset aria-label="Group by" className="grid min-w-0">
               {options
-                .filter((option) => option.value !== summary.field)
+                .filter((option) => summary.op === 'count' || option.value !== summary.field)
                 .map(({ value, label }) => (
                   <Checkbox
                     key={value}
@@ -132,25 +165,25 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
         </>
       )}
       <output className="type-caption wrap-anywhere text-muted">
-        {preparationLine(source.length, preview.length, draft)}
+        {preparationLine(source.length, preview.length, previewDraft)}
       </output>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" isDisabled={Boolean(blocker)} onPress={() => onApply(draft)}>
+        <Button
+          variant="secondary"
+          isDisabled={Boolean(blocker)}
+          onPress={() => applyPreparation(draft)}
+        >
           Apply preparation
         </Button>
       </div>
       {blocker && <p className="type-caption text-muted">{blocker}</p>}
-      <div>
-        <Button
-          variant="ghost"
-          onPress={() => {
-            setDraft({});
-            onApply({});
-          }}
-        >
-          Restore all source rows
-        </Button>
-      </div>
+      {(hasDataSteps || !managedSteps.length) && (
+        <div>
+          <Button variant="ghost" onPress={() => applyPreparation({ restore: true })}>
+            {managedSteps.length ? 'Clear Data preparation' : 'Restore all source rows'}
+          </Button>
+        </div>
+      )}
     </>
   );
 }

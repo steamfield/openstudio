@@ -1,4 +1,4 @@
-import type { CompositionRoles } from '../../../composition';
+import type { CompositionRoles } from '../../../core/composition';
 
 /**
  * Whether the unfinished roles in the fields block still belong to the

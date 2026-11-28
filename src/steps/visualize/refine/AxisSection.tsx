@@ -1,16 +1,15 @@
-import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
+/** Renders the controls for one chart axis. */
+
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
-import { encodingFields, encodingRows, fieldChannel } from '../../../composition';
+import { markOf } from '../../../core/chart-type';
+import { encodingFields, encodingRows } from '../../../core/composition';
+import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { fieldOptions } from '../../field-options';
-import { withZeroBaseline, ZERO_BASELINE_OPTIONS, zeroBaselineValue } from './chart-options';
+import { ZERO_BASELINE_OPTIONS, zeroBaselineValue } from './chart-options';
 import { NumberFormatSelect } from './NumberFormatSelect';
-
-/**
- * One axis of a chart: Section "Horizontal axis" for x or "Vertical axis" for y.
- * Every change goes out as a whole encoding through `onEncoding`.
- */
 
 /** Props for {@link AxisSection}. */
 export interface AxisSectionProps {
@@ -18,21 +17,18 @@ export interface AxisSectionProps {
   chart: ChartSpec;
   /** Which channel: x is "Horizontal axis", y is "Vertical axis". */
   axis: 'x' | 'y';
-  /** Proposes the edited encoding; ChartRefine guards and commits it. */
-  onEncoding(encoding: Encoding): void;
 }
 
 /** The section for one axis. */
-export function AxisSection({ chart, axis, onEncoding }: AxisSectionProps): JSX.Element | null {
+export function AxisSection({ chart, axis }: AxisSectionProps): JSX.Element | null {
+  const { apply } = useEditor();
   const channel = chart.encoding[axis];
   if (!channel) return null;
   const name = axis.toUpperCase();
   const config = typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
   const fields = encodingFields(chart);
   const options = fieldOptions(encodingRows(chart), chart.fields, fields);
-  const setChannel = (next: EncodingChannel) => onEncoding({ ...chart.encoding, [axis]: next });
-  const isRange =
-    axis === 'x' && (typeof chart.mark === 'string' ? chart.mark : chart.mark.type) === 'range';
+  const isRange = axis === 'x' && markOf(chart) === 'range';
 
   return (
     <Section title={axis === 'x' ? 'Horizontal axis' : 'Vertical axis'}>
@@ -41,20 +37,20 @@ export function AxisSection({ chart, axis, onEncoding }: AxisSectionProps): JSX.
           label={`${name} axis`}
           options={options}
           value={channel.field}
-          onChange={(field) => setChannel(fieldChannel(chart, field, channel))}
+          onChange={(field) => apply({ name: 'axis.setField', input: { axis, field } })}
         />
       </Field>
       <Field label="Title">
         <DraftTextField
           label={`${name} axis title`}
           value={config.title ?? ''}
-          onCommit={(title) => setChannel({ ...channel, axis: { ...config, title } })}
+          onCommit={(title) => apply({ name: 'axis.setTitle', input: { axis, title } })}
         />
       </Field>
       <Checkbox
         label="Show axis"
         value={channel.axis !== false && channel.axis !== null}
-        onChange={(shown) => setChannel({ ...channel, axis: shown ? {} : false })}
+        onChange={(shown) => apply({ name: 'axis.setShown', input: { axis, shown } })}
       />
       {channel.type === 'quantitative' && (
         <>
@@ -62,7 +58,9 @@ export function AxisSection({ chart, axis, onEncoding }: AxisSectionProps): JSX.
             <NumberFormatSelect
               label={`${name} value format`}
               value={channel.format}
-              onChange={(format) => setChannel({ ...channel, format, axis: { ...config, format } })}
+              onChange={(format) =>
+                apply({ name: 'axis.setFormat', input: { axis, format: format ?? '' } })
+              }
             />
           </Field>
           <Field label="Baseline">
@@ -70,7 +68,9 @@ export function AxisSection({ chart, axis, onEncoding }: AxisSectionProps): JSX.
               label="Zero baseline"
               options={ZERO_BASELINE_OPTIONS}
               value={zeroBaselineValue(channel)}
-              onChange={(choice) => setChannel(withZeroBaseline(channel, choice))}
+              onChange={(choice) =>
+                apply({ name: 'axis.setZeroBaseline', input: { axis, choice } })
+              }
             />
           </Field>
         </>
@@ -82,7 +82,7 @@ export function AxisSection({ chart, axis, onEncoding }: AxisSectionProps): JSX.
             options={options}
             value={chart.encoding.x2?.field ?? null}
             onChange={(field) =>
-              onEncoding({ ...chart.encoding, x2: { field, type: 'quantitative' } })
+              apply({ name: 'axis.setIntervalEndpoint', input: { axis, field } })
             }
           />
         </Field>

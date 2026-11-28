@@ -1,4 +1,6 @@
-import type { JSX } from 'react';
+/** The available sample charts in the Data step. */
+
+import { type JSX, useRef } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { referencePatterns } from '../../patterns';
 import { Tile } from '../../ui';
@@ -15,9 +17,20 @@ const SAMPLE_THUMBNAILS: Record<string, ThumbnailKind> = {
   narrative: 'line',
 };
 
-/** One tile per sample document, with the current sample pressed. */
+/** A tile for opening each sample as a new chart. */
 export function SampleList(): JSX.Element {
-  const { state, chooseSample } = useEditor();
+  const { chooseSample } = useEditor();
+  const choosingSample = useRef(false);
+
+  async function openSample(id: string) {
+    if (choosingSample.current) return;
+    choosingSample.current = true;
+    try {
+      await chooseSample(id);
+    } finally {
+      choosingSample.current = false;
+    }
+  }
 
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -27,8 +40,7 @@ export function SampleList(): JSX.Element {
           name={title}
           hint={description}
           thumbnail={<ChartThumbnail kind={SAMPLE_THUMBNAILS[id]} />}
-          isSelected={state.sample === id}
-          onPress={() => chooseSample(id)}
+          onPress={() => openSample(id)}
         />
       ))}
     </div>

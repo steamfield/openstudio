@@ -1,0 +1,173 @@
+/** The editor's storage failure messages and recovery actions. */
+
+import { expect, test } from 'vitest';
+import { render } from 'vitest-browser-react/pure';
+import { StoreProvider } from '../app/StoreProvider';
+import { serializeProject } from '../core/project';
+import { RecoveryBoundary } from '../RecoveryBoundary';
+import { choose } from '../steps/data/data.browser';
+import { openStore } from '../store/open-store';
+import { titledChart } from '../test/chart-fixtures';
+import { failChartWrites, restoreChartWrites } from '../test/storage';
+import { renderStudio } from '../test/studio';
+import { captureProjectDownload, renameDocument } from './document-menu.browser';
+import { parseAppRoute } from './routes';
+
+const FULL_TITLE = 'This browser is out of space';
+const FULL_BODY =
+  'Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving starts again when you choose Try saving again.';
+const CONFLICT_TITLE = 'This chart was changed in another tab.';
+
+test('a full store offers Download project first and retries the same edit', async () => {
+  const studio = await renderStudio();
+  const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
+  await expect.element(proceed).toBeVisible();
+  const primaryFill = getComputedStyle(await proceed.findElement()).backgroundColor;
+  const status = studio.getByRole('banner').getByRole('status');
+  await expect.element(status).toMatchTextContent(/^Saved$/);
+  failChartWrites();
+  await renameDocument(studio, 'Retry this chart');
+
+  await expect.element(status).toMatchTextContent(/^Not saved$/);
+  const alert = studio.getByRole('region', { name: 'Notification' });
+  await expect.element(alert.getByText(FULL_TITLE, { exact: true })).toBeVisible();
+  await expect.element(alert.getByText(FULL_BODY, { exact: true })).toBeVisible();
+  const download = alert.getByRole('button', { name: 'Download project', exact: true });
+  await expect.element(download).toBeVisible();
+  await expect
+    .poll(async () => getComputedStyle(await download.findElement()).backgroundColor)
+    .toBe(primaryFill);
+  await expect
+    .poll(async () => getComputedStyle(await proceed.findElement()).backgroundColor)
+    .not.toBe(primaryFill);
+
+  restoreChartWrites();
+  await alert.getByRole('button', { name: 'Try saving again', exact: true }).click();
+  await expect.element(status).toMatchTextContent(/^Saved$/);
+  await expect.element(alert.getByText(FULL_TITLE, { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(alert.getByRole('button', { name: 'Try saving again', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(alert.getByRole('button', { name: 'Dismiss notification', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Retry this chart, document menu' }))
+    .toBeVisible();
+});
+
+test('the full-storage notice opens the library in a separate tab', async () => {
+  const studio = await renderStudio();
+  failChartWrites();
+  await renameDocument(studio, 'Keep this edit in this tab');
+  const notice = studio.getByRole('region', { name: 'Notification' });
+  const library = notice.getByRole('link', { name: 'Open library', exact: true });
+  await expect.element(library).toHaveAttribute('href', '#/');
+  await expect.element(library).toHaveAttribute('target', '_blank');
+  await expect
+    .element(studio.getByRole('button', { name: 'Keep this edit in this tab, document menu' }))
+    .toBeVisible();
+});
+
+test('a refused edit leaves the full-storage recovery actions available', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
+  await expect.element(proceed).toBeVisible();
+  const primaryFill = getComputedStyle(await proceed.findElement()).backgroundColor;
+  failChartWrites();
+  await renameDocument(studio, 'Unsaved title');
+
+  const status = studio.getByRole('banner').getByRole('status');
+  const notice = studio.getByRole('region', { name: 'Notification' });
+  const download = notice.getByRole('button', { name: 'Download project', exact: true });
+  const retry = notice.getByRole('button', { name: 'Try saving again', exact: true });
+  const library = notice.getByRole('link', { name: 'Open library', exact: true });
+  await expect.element(notice.getByText(FULL_TITLE, { exact: true })).toBeVisible();
+  await expect.element(download).toBeVisible();
+  await expect.element(retry).toBeVisible();
+  await expect.element(library).toBeVisible();
+
+  await choose(studio, 'Type of company', 'Number');
+
+  await expect.element(notice.getByText(/is not a number/)).toBeVisible();
+  await expect.element(status).toHaveTextContent('Not saved');
+  await expect.element(download).toBeVisible();
+  await expect.element(retry).toBeVisible();
+  await expect.element(library).toBeVisible();
+  await expect
+    .poll(async () => getComputedStyle(await download.findElement()).backgroundColor)
+    .toBe(primaryFill);
+  await expect
+    .poll(async () => getComputedStyle(await proceed.findElement()).backgroundColor)
+    .not.toBe(primaryFill);
+});
+
+async function saveNewerTitle(title: string) {
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected the seeded chart to be open.');
+  const { store } = await openStore();
+  const record = await store.get(route.id);
+  if (!record) throw new Error('Expected the open chart to have a saved record.');
+  await store.put(
+    { meta: { ...record.meta, title }, body: serializeProject(titledChart(title)) },
+    { expectedRevision: record.meta.revision },
+  );
+}
+
+test('another editor message leaves both save conflict actions available', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const savedTitle = 'Newer saved chart';
+  await saveNewerTitle(savedTitle);
+  await renameDocument(studio, 'An edit in this tab');
+  const notice = studio.getByRole('region', { name: 'Notification' });
+  await expect.element(notice.getByText(CONFLICT_TITLE, { exact: true })).toBeVisible();
+
+  await choose(studio, 'Type of company', 'Number');
+  await expect.element(notice.getByText(/is not a number/)).toBeVisible();
+  await expect.element(notice.getByText(CONFLICT_TITLE, { exact: true })).toBeVisible();
+  await expect
+    .element(notice.getByRole('button', { name: "Keep this tab's version", exact: true }))
+    .toBeVisible();
+  await notice.getByRole('button', { name: 'Load the newer version', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: `${savedTitle}, document menu`, exact: true }))
+    .toBeVisible();
+  await expect.element(notice.getByText(CONFLICT_TITLE, { exact: true })).not.toBeInTheDocument();
+});
+
+function CrashedChart(): never {
+  throw new Error('The test chart could not render.');
+}
+
+test('crash recovery can return to the library when it cannot save an example', async () => {
+  const studio = await renderStudio();
+  const chartHash = location.hash;
+  const route = parseAppRoute(chartHash);
+  if (route.name !== 'chart') throw new Error('Expected the seeded chart to be open.');
+  const { store } = await openStore();
+  const saved = await store.get(route.id);
+  if (!saved) throw new Error('Expected a saved chart for recovery.');
+  await studio.unmount();
+  failChartWrites();
+  const files = captureProjectDownload();
+  const recovery = await render(
+    <StoreProvider>
+      <RecoveryBoundary>{() => <CrashedChart />}</RecoveryBoundary>
+    </StoreProvider>,
+  );
+  await recovery.getByRole('button', { name: 'Download saved chart', exact: true }).click();
+  await expect
+    .poll(() => files.map(({ name }) => name))
+    .toEqual(['openchart-recovery.studio.json']);
+  expect(await files[0].text).toBe(saved.body);
+
+  await recovery.getByRole('button', { name: 'Restart with an example', exact: true }).click();
+  await expect
+    .element(recovery.getByRole('status'))
+    .toMatchTextContent(/^This browser could not create the chart\. \S/);
+  expect(location.hash).toBe(chartHash);
+  const library = recovery.getByRole('link', { name: 'Open library', exact: true });
+  await expect.element(library).toBeVisible();
+  await library.click({ timeout: 3000 });
+  await expect.poll(() => location.hash).toBe('#/');
+});

@@ -1,15 +1,13 @@
+/**
+ * The editor's top bar, with links between steps and back to the chart library.
+ */
+
 import type { JSX } from 'react';
 import { Badge } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
-import { formatRoute, STEP_LABELS, STEPS, type Step, stepRoute } from './routes';
+import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from './routes';
 import { selectCheckCount, selectPublishLabel } from './selectors';
-
-/**
- * The top bar: the placeholder mark and product name, the document menu, the
- * save state and the step links. It wraps onto more lines below `lg`. Steps are
- * plain anchors so the browser pushes each one onto its history.
- */
 
 const BAR_CLASSES =
   'flex min-h-topbar min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-strong px-4 ' +
@@ -20,10 +18,13 @@ const STEP_LINK_CLASSES =
   'aria-[current=step]:border-accent aria-[current=step]:text-ink ' +
   'focus-visible:focus-ring';
 
-/** The placeholder for the OpenChart mark and the product name. */
+/** The mark links back to the library, with room for the name on wider screens. */
 function Brand(): JSX.Element {
   return (
-    <span className="type-body-large inline-flex items-center gap-2 tracking-brand text-ink">
+    <a
+      href="#/"
+      className="type-body-large inline-flex min-h-11 min-w-11 items-center justify-center gap-2 tracking-brand text-ink no-underline hover:text-ink-2 focus-visible:focus-ring sm:min-h-control sm:min-w-0"
+    >
       <svg viewBox="0 0 18 18" aria-hidden="true" className="size-icon">
         <rect
           x="0.5"
@@ -36,8 +37,9 @@ function Brand(): JSX.Element {
         />
       </svg>
       {/* The type utility sets the whole font, so the weight goes on an inner span to win. */}
-      <span className="font-bold">OpenStudio</span>
-    </span>
+      <span className="sr-only sm:hidden">All charts</span>
+      <span className="hidden font-bold sm:inline">OpenStudio</span>
+    </a>
   );
 }
 
@@ -56,11 +58,11 @@ function SaveState(): JSX.Element {
 
 /** One step's anchor; Publish carries the failed-check count in its text and name. */
 function StepLink({ step }: { step: Step }): JSX.Element {
-  const { route, state, failedChecks } = useEditor();
+  const { chartId, route, state, failedChecks } = useEditor();
   const showsChecks = step === 'publish' && failedChecks > 0;
   return (
     <a
-      href={formatRoute(stepRoute(step, state.visualizeTab))}
+      href={chartHash(chartId, stepRoute(step, state.visualizeTab))}
       aria-current={route.name === step ? 'step' : undefined}
       aria-label={showsChecks ? selectPublishLabel(failedChecks) : undefined}
       className={STEP_LINK_CLASSES}

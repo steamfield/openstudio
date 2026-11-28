@@ -1,10 +1,11 @@
+/** Draws chart, map and table previews and forwards chart edits to the editor. */
 import type {
   ChartSpec,
   DataRow,
   DesignDiagnostic,
   EditTransaction,
+  ElementRef,
   ReaderSelection,
-  VizSpec,
 } from '@opendata-ai/openchart-core';
 import { diagnoseChart } from '@opendata-ai/openchart-engine';
 import {
@@ -19,24 +20,29 @@ import {
   type TableInstance,
 } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { applyElementEdit } from './edit';
+import { elementFromEdit } from './core/edit';
+import type { SupportedSpec } from './core/spec-kind';
 
-export type SupportedSpec = ChartSpec | Extract<VizSpec, { type: 'table' | 'map' }>;
-export function isSupported(spec: VizSpec): spec is SupportedSpec {
-  return !('type' in spec) ? 'mark' in spec : spec.type === 'table' || spec.type === 'map';
-}
+/** The supported spec guard and type used by preview callers. */
+export { isSupported, type SupportedSpec } from './core/spec-kind';
+/** Controls for the rendered preview. */
 export interface PreviewHandle {
+  /**
+   * Exports the current preview in the requested format.
+   * @throws {Error} When the preview cannot render or export the requested format.
+   */
   export(format: 'svg' | 'png' | 'csv'): string | Promise<Blob> | Promise<string>;
+  /** Clears the reader's pinned observations. */
   clearSelection(): void;
 }
 interface PreviewProps {
   spec: SupportedSpec;
-  /** Canonical document; a filtered preview must never replace authored rows. */
+  /** Canonical document for reviewing a filtered preview. */
   editSource?: SupportedSpec;
   replay: number;
   editing?: boolean;
   onReview?: (diagnostics: DesignDiagnostic[]) => void;
-  onChange: (spec: VizSpec) => void;
+  onEdit?: (target: ElementRef, transaction: EditTransaction) => void;
   onInspect: (state: ReaderSelection) => void;
   /**
    * Receives the engine's message whenever the chart cannot be drawn, and null
@@ -45,19 +51,20 @@ interface PreviewProps {
   onError?: (message: string | null) => void;
 }
 
+/** Renders the visualization and makes its export available through a ref. */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
-  { spec, editSource = spec, replay, editing = false, onReview, onChange, onInspect, onError },
+  { spec, editSource = spec, replay, editing = false, onReview, onEdit, onInspect, onError },
   ref,
 ) {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | TableInstance | GeoMapInstance | null>(null);
   const reader = useRef<ReaderController | null>(null);
-  const latest = useRef({ spec, editSource, onChange, onInspect, onReview, onError });
-  latest.current = { spec, editSource, onChange, onInspect, onReview, onError };
+  const latest = useRef({ spec, editSource, onEdit, onInspect, onReview, onError });
+  latest.current = { spec, editSource, onEdit, onInspect, onReview, onError };
   const [error, setError] = useState('');
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
-  const mountedSpec = useRef(spec);
+  const mountedSpec = useRef<SupportedSpec | null>(spec);
   const retryMount = useRef<(() => void) | null>(null);
   const review = useCallback(() => {
     const current = latest.current.editSource;
@@ -109,7 +116,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     if (!container.current) return;
     const mount = () => {
       if (!container.current) return;
-      const current = latest.current.spec;
+      const authored = latest.current.spec;
       latest.current.onInspect({ preview: null, pinned: [], announcement: '' });
       const inspectRow = (datum: DataRow) =>
         latest.current.onInspect({
@@ -119,15 +126,17 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           ],
           announcement: 'Observation pinned.',
         });
-      const edit = (change: EditTransaction) => {
-        try {
-          if (!('type' in latest.current.editSource))
-            latest.current.onChange(applyElementEdit(latest.current.editSource, change));
-        } catch (reason) {
-          setError(reason instanceof Error ? reason.message : String(reason));
-        }
+      const edit = (transaction: EditTransaction) => {
+        const drawn = mountedSpec.current;
+        const first = transaction.ops[0];
+        if (!drawn || 'type' in drawn || !first) return;
+        // The renderer's callback carries source paths and no element reference.
+        const target = elementFromEdit(drawn, first);
+        if (target) latest.current.onEdit?.(target, transaction);
       };
       try {
+        // OpenChart can write scale defaults into the encoding it receives.
+        const current = structuredClone(authored);
         if ('type' in current && current.type === 'table')
           instance.current = createTable(container.current, current, {
             onRowClick: inspectRow,
@@ -153,7 +162,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
               latest.current.onInspect(state),
             );
         }
-        mountedSpec.current = current;
+        mountedSpec.current = authored;
         setError('');
         review();
       } catch (reason) {
@@ -185,12 +194,14 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       return;
     }
     try {
-      if ('type' in spec && spec.type === 'table') (instance.current as TableInstance).update(spec);
-      else if ('type' in spec && spec.type === 'map')
-        (instance.current as GeoMapInstance).update(spec);
+      const current = structuredClone(spec);
+      if ('type' in current && current.type === 'table')
+        (instance.current as TableInstance).update(current);
+      else if ('type' in current && current.type === 'map')
+        (instance.current as GeoMapInstance).update(current);
       else {
-        (instance.current as ChartInstance).update(spec as ChartSpec);
-        reader.current?.update(spec as ChartSpec);
+        (instance.current as ChartInstance).update(current as ChartSpec);
+        reader.current?.update(current as ChartSpec);
       }
       if ('type' in spec)
         latest.current.onInspect({
@@ -203,6 +214,13 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       setError('');
       review();
     } catch (reason) {
+      // A failed update can leave the renderer half drawn. Drop it, so the next spec, even the
+      // one Undo returns, mounts a fresh renderer and clears this error.
+      reader.current?.destroy();
+      reader.current = null;
+      instance.current?.destroy();
+      instance.current = null;
+      mountedSpec.current = null;
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   }, [spec, review]);

@@ -1,0 +1,157 @@
+/** Intake for a new chart from pasted data, a file or a sample. */
+
+import { useEffect, useRef, useState } from 'react';
+import { useChartStore } from '../app/StoreProvider';
+import { createChart } from '../charts/library-actions';
+import { newChartFromText } from '../core/new-chart';
+import { newProject, type StudioProject } from '../core/project';
+import { chartHash, STEP_LABELS } from '../editor/routes';
+import { referencePatterns } from '../patterns';
+import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
+import { LibraryTopBar } from './LibraryTopBar';
+import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';
+
+const INTAKE_TITLE = 'Paste a table or drop a file';
+
+function NewChartTopBar() {
+  const step = 'type-body-strong inline-flex min-h-topbar items-center border-b-2';
+  return (
+    <LibraryTopBar>
+      <span className="type-body-strong text-ink">Untitled chart</span>
+      <nav aria-label="Steps" className="-my-1 flex gap-6 self-stretch sm:mx-auto">
+        <a
+          href="#/new"
+          aria-current="step"
+          className={`${step} border-accent text-ink no-underline focus-visible:focus-ring`}
+        >
+          {STEP_LABELS.data}
+        </a>
+        <span className={`${step} border-transparent text-muted`}>{STEP_LABELS.visualize}</span>
+        <span className={`${step} border-transparent text-muted`}>{STEP_LABELS.publish}</span>
+      </nav>
+    </LibraryTopBar>
+  );
+}
+
+function SampleChoices({
+  pending,
+  onChoose,
+}: {
+  pending: boolean;
+  onChoose(project: () => StudioProject): void;
+}) {
+  return (
+    <section aria-labelledby="new-chart-samples">
+      <h2 id="new-chart-samples" className="type-body-strong border-b border-line-strong pb-2">
+        Try a sample
+      </h2>
+      <ul>
+        {referencePatterns.map(({ id, title, description, spec }) => (
+          <li
+            key={id}
+            className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 border-b border-line py-1"
+          >
+            <Button
+              variant="ghost"
+              isDisabled={pending}
+              onPress={() => onChoose(() => newProject(spec))}
+            >
+              {title}
+            </Button>
+            <span className="type-caption text-muted">{description}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function useStartChart() {
+  const { store, unavailableReason } = useChartStore();
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState('');
+  const saving = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
+  async function start(buildProject: () => StudioProject | Promise<StudioProject>) {
+    if (saving.current) return;
+    saving.current = true;
+    setPending(true);
+    setFailure('');
+    const startingHash = location.hash;
+    const isCurrent = () => active.current && location.hash === startingHash;
+    try {
+      const project = await buildProject();
+      if (!isCurrent()) return;
+      const chart = await createChart(store, project, Date.now());
+      if (isCurrent()) location.hash = chartHash(chart.id, { name: 'data' });
+    } catch (cause) {
+      console.error('Could not create the chart.', cause);
+      if (isCurrent()) setFailure(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      saving.current = false;
+      if (isCurrent()) setPending(false);
+    }
+  }
+
+  return { unavailableReason, start, pending, failure };
+}
+
+/** Starts a new chart from the library and opens it on Data after it is saved. */
+export function NewChartScreen() {
+  const [text, setText] = useState('');
+  const { unavailableReason, start, pending, failure } = useStartChart();
+  return (
+    <>
+      <NewChartTopBar />
+      <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-8 sm:px-6">
+        <h1 className="sr-only">{INTAKE_TITLE}</h1>
+        {unavailableReason && <Notice tone="danger" title={unavailableReason} />}
+        <fieldset disabled={pending} aria-busy={pending}>
+          <Dropzone
+            title={INTAKE_TITLE}
+            accept={CHART_IMPORT_TYPES}
+            onFile={(file) => void start(() => readChartImportFile(file))}
+          >
+            <p className="type-caption text-muted">
+              CSV, TSV or JSON data, up to 5 MB and 20,000 rows.
+            </p>
+          </Dropzone>
+        </fieldset>
+        <div className="grid justify-items-start gap-3">
+          <div className="w-full">
+            <Field label="Or paste data" layout="stack">
+              <TextArea
+                label="Or paste data"
+                rows={6}
+                isMono
+                value={text}
+                onChange={setText}
+                isDisabled={pending}
+              />
+            </Field>
+          </div>
+          <Button
+            variant="primary"
+            isDisabled={pending || !text.trim()}
+            onPress={() => void start(() => newChartFromText(text))}
+          >
+            {pending ? 'Creating chart' : 'Create chart'}
+          </Button>
+        </div>
+        {failure && (
+          <Notice tone="danger" title="Could not create the chart">
+            {failure}
+          </Notice>
+        )}
+        <SampleChoices pending={pending} onChoose={(project) => void start(project)} />
+      </main>
+    </>
+  );
+}

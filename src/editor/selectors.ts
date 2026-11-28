@@ -1,11 +1,12 @@
+/** Values derived from editor state for the canvas and controls. */
+
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { chartTitle } from '../charts/chart-record';
+import { chartOf, tableOf } from '../core/spec-kind';
 import type { SupportedSpec } from '../Preview';
-import { chartOf, tableOf } from '../spec-kind';
 import type { BadgeTone, ButtonVariant } from '../ui';
 import type { EditorRoute } from './routes';
 import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
-
-/** Values the editor derives from its state. Pure, and safe to memoize. */
 
 /** The button that is the screen's one primary, or `none` when no button leads. */
 export type PrimaryAction = 'proceed' | 'export' | 'goToData' | 'downloadProject' | 'none';
@@ -18,7 +19,6 @@ export interface SaveBadge {
   tone: BadgeTone;
 }
 
-const UNTITLED = 'Untitled visualization';
 const FOUR_DIGIT_YEAR = /^\d{4}$/;
 
 const SAVE_BADGES: Record<SaveStatus, SaveBadge> = {
@@ -26,6 +26,7 @@ const SAVE_BADGES: Record<SaveStatus, SaveBadge> = {
   pending: { label: 'Saving', tone: 'neutral' },
   saved: { label: 'Saved', tone: 'done' },
   failed: { label: 'Not saved', tone: 'danger' },
+  conflict: { label: 'Not saved', tone: 'danger' },
 };
 
 /** The first four characters of a row's time value, which are its year when it has one. */
@@ -44,10 +45,9 @@ export function selectSpec(state: EditorState): SupportedSpec {
   return state.history.present.spec;
 }
 
-/** The visualization's title text, or "Untitled visualization" when it has none. */
+/** The chart title as it appears in the library. */
 export function selectTitle(spec: SupportedSpec): string {
-  const title = spec.chrome?.title;
-  return typeof title === 'string' ? title : (title?.text ?? UNTITLED);
+  return chartTitle(spec);
 }
 
 /** Whether the visualization is a chart, not a map or a table. */
@@ -106,9 +106,9 @@ export function selectFailedChecks(diagnostics: DesignDiagnostic[]): number {
   return diagnostics.filter((diagnostic) => diagnostic.status === 'failed').length;
 }
 
-/** The save badge: "Not saved" whenever autosave is blocked or the last save failed. */
+/** The save badge, which shows "Not saved" while writes are only kept in memory. */
 export function selectSaveBadge(state: EditorState): SaveBadge {
-  return state.autosaveBlocked ? SAVE_BADGES.failed : SAVE_BADGES[state.saveStatus];
+  return SAVE_BADGES[state.unavailableReason ? 'failed' : state.saveStatus];
 }
 
 /** The format an export produces: always CSV for a table. */
@@ -121,23 +121,16 @@ export function selectHasData(spec: SupportedSpec): boolean {
   return spec.data.length > 0;
 }
 
-/**
- * Whether the save is failing: the last save failed, or a save is pending while
- * the failed-save notice still shows. Edits while storage stays full swing the
- * status between 'pending' and 'failed', so the pending half counts as failing
- * and the buttons that yield to "Download project" do not swap on each keystroke.
- */
+/** Whether the browser is saving to memory or the latest write failure is still active. */
 export function selectSaveIsFailing(state: EditorState): boolean {
-  if (state.saveStatus === 'failed') return true;
-  return state.saveStatus === 'pending' && state.notice?.source === 'save';
+  return Boolean(state.unavailableReason) || state.saveFailureKind !== null;
 }
 
 /**
  * The screen's one primary button, which every candidate compares itself to:
  *
- * - `downloadProject`, the notice row's "Download project", on every step
- *   while the save is failing ({@link selectSaveIsFailing}) and the failed-save
- *   notice shows, as the StorageFull mock shows.
+ * - `downloadProject` when storage is full, or when another save failure is
+ *   showing its notice.
  * - `proceed` on Data, whose canvas (and any render error on it) is hidden.
  * - `goToData`, the no-data screen's button, on Visualize and Publish without rows.
  * - `none` while the paper shows a render error, whose own action leads, as the
@@ -145,7 +138,11 @@ export function selectSaveIsFailing(state: EditorState): boolean {
  * - `export` on Publish and `proceed` on Visualize otherwise.
  */
 export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
-  if (selectSaveIsFailing(state) && state.notice?.source === 'save') return 'downloadProject';
+  if (
+    state.saveFailureKind === 'full' ||
+    (selectSaveIsFailing(state) && state.notice?.source === 'save')
+  )
+    return 'downloadProject';
   if (route.name === 'data') return 'proceed';
   if (!selectHasData(selectSpec(state))) return 'goToData';
   if (state.renderError !== null) return 'none';

@@ -1,0 +1,102 @@
+import { expect, test } from 'vitest';
+import { SAMPLE_TITLE } from '../../editor/document-menu.browser';
+import { openStore } from '../../store/open-store';
+import { holdChartWrites } from '../../test/storage';
+import { renderStudio } from '../../test/studio';
+import { choose, goToStep, importData, preview, type Studio } from './data.browser';
+
+const OBSERVATIONS = 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002';
+
+function grid(studio: Studio) {
+  return studio.getByRole('region', { name: 'Data editor' });
+}
+
+function cell(studio: Studio, label: string) {
+  return grid(studio).getByRole('textbox', { name: label, exact: true });
+}
+
+async function editCell(studio: Studio, label: string, value: string) {
+  await cell(studio, label).fill(value);
+  await studio.userEvent.keyboard('{Enter}');
+}
+
+test('editing a source cell updates the chart preview', async () => {
+  const studio = await renderStudio();
+  await importData(studio, OBSERVATIONS);
+  await editCell(studio, 'value, row 1', '90.5');
+  await goToStep(studio, 'Visualize');
+  await expect
+    .element(preview(studio).getByRole('gridcell', { name: '90.50', exact: true }))
+    .toBeVisible();
+});
+
+test('changing a source field to Number coerces its cells', async () => {
+  const studio = await renderStudio();
+  await importData(studio, OBSERVATIONS);
+  await choose(studio, 'Type of code', 'Number', grid(studio));
+  await expect.element(cell(studio, 'code, row 1')).toHaveValue('1');
+});
+
+test('an invalid number is announced and keeps both committed values', async () => {
+  const studio = await renderStudio();
+  await importData(studio, OBSERVATIONS);
+  await editCell(studio, 'value, row 1', '90.5');
+  await editCell(studio, 'value, row 2', 'not a number');
+  await expect
+    .element(grid(studio).getByRole('alert'))
+    .toHaveTextContent('“not a number” is not a number. Correct the value or choose Text.');
+  await goToStep(studio, 'Visualize');
+  await goToStep(studio, 'Data');
+  await expect.element(cell(studio, 'value, row 1')).toHaveValue('90.5');
+  await expect.element(cell(studio, 'value, row 2')).toHaveValue('75.8');
+});
+
+test('the grid pages through rows with Next and Previous', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const editor = grid(studio);
+  const range = editor.getByRole('status');
+  await expect.element(range).toMatchTextContent(/^1–20 of 30$/);
+  await editor.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect.element(range).toMatchTextContent(/^21–30 of 30$/);
+  await editor.getByRole('button', { name: 'Previous', exact: true }).click();
+  await expect.element(range).toMatchTextContent(/^1–20 of 30$/);
+});
+
+test('choosing a sample starts a new chart and keeps the original', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const original = location.hash;
+  const sample = 'Two countries, more than a billion people each';
+  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+  await expect.element(studio.getByRole('tablist', { name: 'Visualize' })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: `${sample}, document menu` }))
+    .toBeVisible();
+  expect(location.hash.split('/')[2]).not.toBe(original.split('/')[2]);
+  location.hash = original;
+  await expect
+    .element(studio.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` }))
+    .toBeVisible();
+  await expect.element(cell(studio, 'revenue, row 1')).toHaveValue('280');
+});
+
+test('choosing two samples before the first saves creates only the first sample', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const release = await holdChartWrites();
+  try {
+    await studio
+      .getByRole('button', { name: 'A clear comparison', exact: true })
+      .click({ timeout: 3000 });
+    await studio
+      .getByRole('button', { name: 'A geographic lens', exact: true })
+      .click({ timeout: 3000 });
+  } finally {
+    await release();
+  }
+
+  const title = 'Two countries, more than a billion people each';
+  await expect
+    .element(studio.getByRole('button', { name: `${title}, document menu`, exact: true }))
+    .toBeVisible();
+  const { store } = await openStore();
+  expect((await store.list()).map((chart) => chart.title).sort()).toEqual([SAMPLE_TITLE, title]);
+});

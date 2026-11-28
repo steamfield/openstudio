@@ -10,13 +10,6 @@ import { choose, type StepName } from './fixtures';
 const STEP_NAMES: readonly StepName[] = ['Data', 'Visualize', 'Publish'];
 const WIDTH_PRESETS: Record<number, string> = { 320: 'Phone', 768: 'Tablet', 1280: 'Desktop' };
 
-/** The window property {@link recordSaveStates} logs into. */
-declare global {
-  interface Window {
-    savedStateLog?: string[];
-  }
-}
-
 function topBar(page: Page): Locator {
   return page.getByRole('banner');
 }
@@ -26,11 +19,11 @@ function stepsNav(page: Page): Locator {
 }
 
 /**
- * Opens the editor at `hash` (none by default), then waits for nav "Steps" and
+ * Opens the editor at `hash` (Visualize, Refine by default), then waits for nav "Steps" and
  * the fonts. The bottom sheet is left as the page loads it.
  */
 export async function openEditor(page: Page, hash = ''): Promise<void> {
-  await page.goto(`./${hash}`);
+  await page.goto(`./${hash || '#/visualize/refine'}`);
   await expect(stepsNav(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
@@ -50,7 +43,7 @@ export async function currentStep(page: Page): Promise<StepName> {
 }
 
 /** The top bar's link to `step`; Publish's name may carry its failed-check count. */
-export function stepLink(page: Page, step: StepName): Locator {
+function stepLink(page: Page, step: StepName): Locator {
   const name = step === 'Publish' ? /^Publish(, \d+ checks?)?$/ : step;
   return stepsNav(page).getByRole('link', { name, exact: true });
 }
@@ -100,17 +93,6 @@ export async function replay(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Replay', exact: true }).click();
 }
 
-/** Turns the "Edit chart elements" switch on or off; does nothing when it is already there. */
-export async function setChartEditing(page: Page, on: boolean): Promise<void> {
-  await inPreviewOptions(page, async () => {
-    const toggle = page.getByRole('switch', { name: 'Edit chart elements', exact: true });
-    if ((await toggle.isChecked()) === on) return;
-    await toggle.focus();
-    await page.keyboard.press('Space');
-    await expect(toggle).toBeChecked({ checked: on });
-  });
-}
-
 /** Chooses `year` in "Preview through year". */
 export async function previewThrough(page: Page, year: string): Promise<void> {
   await inPreviewOptions(page, () => choose(page, 'Preview through year', year));
@@ -121,29 +103,7 @@ export function saveState(page: Page): Locator {
   return topBar(page).getByRole('status');
 }
 
-/**
- * Starts logging every text the save state shows, through a MutationObserver in
- * the page. The returned function reads the log so far, oldest first.
- */
-export async function recordSaveStates(page: Page): Promise<() => Promise<string[]>> {
-  await saveState(page).evaluate((element) => {
-    const log = [element.textContent ?? ''];
-    window.savedStateLog = log;
-    new MutationObserver(() => {
-      const text = element.textContent ?? '';
-      if (text !== log[log.length - 1]) log.push(text);
-    }).observe(element, { subtree: true, childList: true, characterData: true });
-  });
-  return () => page.evaluate(() => window.savedStateLog ?? []);
-}
-
 /** The notice in the row under the top bar. */
 export function notice(page: Page): Locator {
   return page.getByRole('region', { name: 'Notification', exact: true });
-}
-
-/** Presses the notice's "Dismiss notification" and waits for it to go. */
-export async function dismissNotice(page: Page): Promise<void> {
-  await notice(page).getByRole('button', { name: 'Dismiss notification', exact: true }).click();
-  await expect(notice(page)).toHaveCount(0);
 }

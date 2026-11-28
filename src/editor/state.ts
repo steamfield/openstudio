@@ -1,3 +1,5 @@
+/** The editor state and its pure reducer. */
+
 import type {
   DesignDiagnostic,
   DesignQuestion,
@@ -5,20 +7,15 @@ import type {
   SpecPatch,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
-import { type DocumentHistory, editDocument, redoDocument, undoDocument } from '../document';
-import type { RecoveryDraft } from '../drafts';
+import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../core/history';
+import { newProject, type StudioProject, updateSpec } from '../core/project';
 import type { SupportedSpec } from '../Preview';
 import { revenueSpec } from '../patterns';
-import { newProject, type StudioProject, updateSpec } from '../project';
+import type { ChartMeta } from '../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import type { EditorRoute, VisualizeTab } from './routes';
 import { EMPTY_SELECTION } from './selection';
-
-/**
- * The editor's state and the reducer that changes it. Pure: no storage, timers
- * or DOM. Side effects live in the commands and the provider.
- */
 
 /** Where an import came from: a saved project, a new document, or new rows for this design. */
 export type ImportKind = 'project' | 'new' | 'replace';
@@ -29,8 +26,11 @@ export type ExportFormat = 'svg' | 'png' | 'csv';
 /** Which rows the Data step shows: the source as imported, or the prepared rows the chart plots. */
 export type DataView = 'source' | 'prepared';
 
-/** Where the latest edit is on its way to the browser's draft slot. */
-export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed';
+/** Where the latest edit is on its way to the chart store. */
+export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed' | 'conflict';
+
+/** The kind of failure reported by a chart write. */
+export type SaveFailureKind = 'full' | 'failed';
 
 /** The modal dialog that is open, if any. */
 export type EditorDialog = 'import' | 'json' | 'fix';
@@ -39,7 +39,7 @@ export type EditorDialog = 'import' | 'json' | 'fix';
  * What raised a notice: opening the draft slot, a failed save, an export, or
  * any other command. The notice row offers "Download project" only for `save`.
  */
-export type NoticeSource = 'draft' | 'save' | 'export' | 'command';
+export type NoticeSource = 'draft' | 'save' | 'export' | 'command' | 'conflict';
 
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
@@ -49,26 +49,25 @@ export interface EditorNotice {
   message: string;
   /** What raised it, which decides the actions the row offers. */
   source: NoticeSource;
+  /** The reason a write failed, when the source is save. */
+  kind?: SaveFailureKind;
 }
 
+/** The canvas selection when nothing is previewed or pinned. */
 export { EMPTY_SELECTION } from './selection';
 
 /** Everything the editor remembers between renders, grouped by the part of the screen that uses it. */
 export interface EditorState {
   /** The document and its undo history. */
-  history: DocumentHistory<StudioProject>;
+  history: NamedHistory;
   /** Set by an edit, so the next new present is saved. */
   autosaveArmed: boolean;
-  /** The sample the document started from: 'line', '' after an import or restore, or a pattern id. */
-  sample: string;
-
-  /** The draft slot's state as the top bar shows it. */
+  /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
-  /** True when saving could overwrite an original draft the browser could not preserve. */
-  autosaveBlocked: boolean;
-  /** Unreadable or replaced drafts kept in this browser, oldest first. */
-  recoveries: RecoveryDraft[];
-
+  /** The active save failure, retained while a retry is pending. */
+  saveFailureKind: SaveFailureKind | null;
+  /** Why this browser is keeping edits in memory only, when storage is unavailable. */
+  unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
   visualizeTab: VisualizeTab;
 
@@ -108,15 +107,14 @@ export interface EditorState {
   notice: EditorNotice | null;
 }
 
-/** The editor before a draft is read: the revenue sample on Visualize, Refine, at 768px. */
+/** The editor before a chart is read: the revenue sample on Visualize, Refine, at 768px. */
 export function initialEditorState(): EditorState {
   return {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     autosaveArmed: false,
-    sample: 'line',
     saveStatus: 'idle',
-    autosaveBlocked: false,
-    recoveries: [],
+    saveFailureKind: null,
+    unavailableReason: null,
     visualizeTab: 'refine',
     question: 'comparison',
     roles: {},
@@ -138,9 +136,14 @@ export function initialEditorState(): EditorState {
 
 /** Something that happened, which the reducer turns into the next state. */
 export type EditorAction =
-  | { type: 'draftOpened'; recoveries: RecoveryDraft[]; autosaveBlocked: boolean; message: string }
-  | { type: 'draftRestored'; project: StudioProject }
+  | {
+      type: 'chartOpened';
+      project: StudioProject;
+      revision: number;
+      unavailableReason?: string | null;
+    }
   | { type: 'projectCommitted'; project: StudioProject }
+  | { type: 'operationApplied'; project: StudioProject; label: string }
   | { type: 'specChanged'; spec: SupportedSpec }
   | { type: 'undone' }
   | { type: 'redone' }
@@ -167,7 +170,8 @@ export type EditorAction =
   | { type: 'noticeDismissed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
-  | { type: 'saveFailed'; message: string }
+  | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
+  | { type: 'saveConflicted'; current: ChartMeta }
   | { type: 'routeChanged'; route: EditorRoute };
 
 /** One reducer per action type, each given the action already narrowed to its type. */
@@ -178,45 +182,57 @@ export type ActionReducers = {
   ) => EditorState;
 };
 
+const LEGACY_EDIT_LABEL = 'Edit the chart';
+
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
-  draftOpened: (state, { recoveries, autosaveBlocked, message }) => ({
-    ...state,
-    recoveries,
-    autosaveBlocked,
-    notice: message ? { tone: 'info', message, source: 'draft' } : null,
-  }),
-  draftRestored: (state, { project }) => ({
+  chartOpened: (state, { project, unavailableReason = null }) => ({
     ...state,
     history: { past: [], present: project, future: [] },
+    autosaveArmed: false,
     saveStatus: 'saved',
-    sample: '',
+    saveFailureKind: null,
+    unavailableReason,
+    roles: {},
+    previewYear: null,
+    selection: EMPTY_SELECTION,
+    dialog: null,
+    patch: null,
+    notice: unavailableReason
+      ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
+      : null,
   }),
   projectCommitted: (state, { project }) => ({
     ...state,
-    history: editDocument(state.history, project),
+    history: recordOperation(state.history, project, LEGACY_EDIT_LABEL),
     autosaveArmed: true,
     selection: EMPTY_SELECTION,
   }),
+  operationApplied: (state, { project, label }) => {
+    const history = recordOperation(state.history, project, label);
+    return history === state.history ? state : { ...state, history, autosaveArmed: true };
+  },
   specChanged: (state, { spec }) => ({
     ...state,
-    history: editDocument(state.history, updateSpec(state.history.present, spec)),
+    history: recordOperation(
+      state.history,
+      updateSpec(state.history.present, spec),
+      LEGACY_EDIT_LABEL,
+    ),
     autosaveArmed: true,
   }),
-  undone: (state) => ({ ...state, history: undoDocument(state.history), autosaveArmed: true }),
-  redone: (state) => ({ ...state, history: redoDocument(state.history), autosaveArmed: true }),
+  undone: (state) => ({ ...state, history: undoHistory(state.history), autosaveArmed: true }),
+  redone: (state) => ({ ...state, history: redoHistory(state.history), autosaveArmed: true }),
   imported: (state, { kind }) => ({
     ...state,
-    sample: '',
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,
     dialog: null,
     visualizeTab: kind === 'new' ? 'chart-type' : state.visualizeTab,
   }),
-  sampleChosen: (state, { id }) => ({
+  sampleChosen: (state) => ({
     ...state,
-    sample: id,
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,

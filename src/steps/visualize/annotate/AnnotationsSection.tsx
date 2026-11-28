@@ -1,31 +1,27 @@
+/** Lists chart annotations and holds the draft for a new annotation. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
 import { useAuthoringDraft } from '../../../AuthoringDrafts';
+import { formatRef } from '../../../core/chart-ref';
+import { useEditor } from '../../../editor/EditorProvider';
+import { messageOf } from '../../../editor/errors';
 import { Button, Field, Section, Segmented, Select, TextField } from '../../../ui';
 import {
   ANNOTATION_KIND_OPTIONS,
   type AnnotationDraft,
-  annotationFrom,
   annotationLabel,
   REFERENCE_AXIS_OPTIONS,
 } from './annotations';
-
-/**
- * Section "Annotations", with the annotation count as its meta: the list with a
- * Remove button per item, then the draft form that adds a reference line or text
- * callout. The draft lives in `useAuthoringDraft` so it survives the phone sheet.
- */
 
 /** Props for {@link AnnotationsSection}. */
 export interface AnnotationsSectionProps {
   /** The chart whose annotations these are. */
   chart: ChartSpec;
-  /** Commits the edited annotations. */
-  onChange(spec: ChartSpec): void;
 }
 
 /** The annotations section. */
-export function AnnotationsSection({ chart, onChange }: AnnotationsSectionProps): JSX.Element {
+export function AnnotationsSection({ chart }: AnnotationsSectionProps): JSX.Element {
+  const { apply, applyInDialog, dispatch } = useEditor();
   const [kind, setKind] = useAuthoringDraft<AnnotationDraft['kind']>('annotation.kind', 'refline');
   const [axis, setAxis] = useAuthoringDraft<AnnotationDraft['axis']>('annotation.axis', 'y');
   const [x, setX] = useAuthoringDraft('annotation.x', '');
@@ -36,13 +32,23 @@ export function AnnotationsSection({ chart, onChange }: AnnotationsSectionProps)
 
   const add = () => {
     try {
-      const annotation = annotationFrom(chart, { kind, axis, x, y, text }, crypto.randomUUID());
-      onChange({ ...chart, annotations: [...annotations, annotation] });
+      applyInDialog({ name: 'annotation.add', input: { draft: { kind, axis, x, y, text } } });
       setError('');
       setText('');
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+    } catch (cause) {
+      setError(messageOf(cause));
     }
+  };
+
+  const remove = (id: string | undefined) => {
+    if (!id) {
+      dispatch({
+        type: 'noticeShown',
+        message: 'This note needs an id. Give it one in View JSON.',
+      });
+      return;
+    }
+    apply({ name: 'annotation.remove', input: { ref: formatRef({ kind: 'annotation', id }) } });
   };
 
   return (
@@ -58,9 +64,7 @@ export function AnnotationsSection({ chart, onChange }: AnnotationsSectionProps)
               <Button
                 variant="text"
                 aria-label={`Remove annotation ${index + 1}`}
-                onPress={() =>
-                  onChange({ ...chart, annotations: annotations.filter((_, i) => i !== index) })
-                }
+                onPress={() => remove(annotation.id)}
               >
                 Remove
               </Button>

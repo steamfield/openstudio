@@ -1,4 +1,5 @@
 import type { DesignDiagnostic, SpecPatch } from '@opendata-ai/openchart-core';
+import { newProject, type StudioProject } from '../core/project';
 import {
   type EditorAction,
   type EditorState,
@@ -7,7 +8,6 @@ import {
   initialEditorState,
 } from '../editor/state';
 import { revenueSpec } from '../patterns';
-import { newProject, type StudioProject } from '../project';
 
 /** Values and builders shared by the editor reducer's tests. */
 
@@ -40,5 +40,8 @@ export function run(state: EditorState, ...actions: EditorAction[]): EditorState
 
 /** The initial state with `before` as its only undo step and the present `after`. */
 export function withHistory(before: StudioProject, after: StudioProject): EditorState {
-  return { ...initialEditorState(), history: { past: [before], present: after, future: [] } };
+  return {
+    ...initialEditorState(),
+    history: { past: [{ project: before, label: 'Edit the chart' }], present: after, future: [] },
+  };
 }

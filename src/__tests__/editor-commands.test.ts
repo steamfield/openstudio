@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { createDraftSession } from '../drafts';
+import { recordFor } from '../charts/chart-record';
+import { createChartSession, openChart } from '../charts/chart-session';
+import { compose } from '../core/composition';
+import type { OperationCall } from '../core/operations/types';
+import { MAX_PROJECT_BYTES, newProject, serializeProject } from '../core/project';
 import { createCommands } from '../editor/commands';
 import { applyJson, type DocumentEdits } from '../editor/importing';
-import type { EditorRoute } from '../editor/routes';
-import { type EditorAction, type EditorState, initialEditorState } from '../editor/state';
+import { chartHash, type EditorRoute, parseAppRoute } from '../editor/routes';
+import {
+  type EditorAction,
+  type EditorState,
+  editorReducer,
+  initialEditorState,
+} from '../editor/state';
 import { revenueSpec } from '../patterns';
-import { MAX_PROJECT_BYTES, newProject } from '../project';
-import { titled } from './editor-state-fixtures';
+import { createMemoryStore } from '../store/memory-store';
+import { pinned, titled } from './editor-state-fixtures';
 
 /** The editor's commands, run against a real state with the actions they send recorded. */
 
@@ -24,7 +33,6 @@ function depsOver(state: EditorState) {
     dispatch: (action: EditorAction) => dispatched.push(action),
     navigate: (route: EditorRoute) => navigated.push(route),
     preview: { current: null },
-    drafts: createDraftSession(),
   };
   return { deps, dispatched, navigated };
 }
@@ -38,6 +46,174 @@ function commandsOver(state: EditorState) {
 const untitled = newProject({
   ...revenueSpec,
   chrome: { ...revenueSpec.chrome, title: undefined },
+});
+
+describe('editor commands: operation batches', () => {
+  it.each([
+    ['Apply preparation', 'Apply preparation'],
+    [undefined, 'Rename to “Draft”'],
+  ])('applies ordered calls with one undo step (label override: %s)', (label, expected) => {
+    const original = titled('Original');
+    const start = stateWith(original);
+    const { commands, dispatched } = commandsOver(start);
+    const calls: OperationCall[] = [
+      { name: 'document.rename', input: { title: 'Draft' } },
+      { name: 'layout.setMotion', input: { choice: 'off' } },
+      { name: 'document.rename', input: { title: 'Final' } },
+    ];
+
+    expect(commands.applyAll(calls, label)).toBe(true);
+    expect(dispatched).toEqual([
+      {
+        type: 'operationApplied',
+        project: {
+          ...original,
+          spec: {
+            ...original.spec,
+            animation: false,
+            chrome: { ...original.spec.chrome, title: 'Final' },
+          },
+        },
+        label: expected,
+      },
+    ]);
+    const edited = dispatched.reduce(editorReducer, start);
+    expect(editorReducer(edited, { type: 'undone' }).history.present).toEqual(original);
+  });
+
+  it('discards earlier changes when a later call refuses', () => {
+    const original = newProject({ type: 'table', data: [{ Rate: 5 }], columns: [{ key: 'Rate' }] });
+    const { commands, dispatched } = commandsOver(stateWith(original));
+    expect(
+      commands.applyAll([
+        { name: 'document.rename', input: { title: 'Draft' } },
+        { name: 'layout.setMotion', input: { choice: 'off' } },
+      ]),
+    ).toBe(false);
+    expect(dispatched).toEqual([
+      { type: 'noticeShown', message: 'Motion applies to charts. Choose a chart type first.' },
+    ]);
+  });
+
+  it('accepts an empty batch without dispatching', () => {
+    const { commands, dispatched } = commandsOver(stateWith(untitled));
+    expect(commands.applyAll([])).toBe(true);
+    expect(dispatched).toEqual([]);
+  });
+});
+
+describe('editor commands: library actions', () => {
+  const route: EditorRoute = { name: 'data' };
+
+  it('deletes after a refused save and lets Undo restore the last stored body', async () => {
+    const store = createMemoryStore();
+    const stored = titled('Stored title');
+    const body = serializeProject(stored);
+    const first = await store.put({ meta: recordFor(stored, null, 1), body });
+    const opened = await openChart(store, first.id);
+    if (opened.status !== 'ready') throw new Error('Expected to open the stored chart.');
+    const session = createChartSession(store, opened);
+    const last = await store.put({ meta: first, body }, { expectedRevision: first.revision });
+    const local = titled('Unsaved title');
+    const save = async () => (await session.save(local)).status === 'saved';
+    const { deps, dispatched } = depsOver(stateWith(local));
+    const notices: { message: string; undoChartId?: string }[] = [];
+    const commands = createCommands({
+      ...deps,
+      chart: {
+        store,
+        id: first.id,
+        route,
+        isOpen: true,
+        currentHash: () => chartHash(first.id, route),
+        openHash: () => {
+          throw new Error('Delete should return to the library.');
+        },
+        openLibrary: (notice) => {
+          notices.push(notice);
+        },
+        reload: async () => {
+          throw new Error('Delete should not reload the editor.');
+        },
+        save,
+        flush: save,
+      },
+    });
+
+    await commands.deleteChart();
+
+    expect(dispatched).toEqual([]);
+    expect(notices).toEqual([
+      {
+        message:
+          'Deleted Unsaved title. Your latest edits were not saved. Undo restores the last saved version.',
+        undoChartId: first.id,
+      },
+    ]);
+    expect(await store.list()).toEqual([]);
+    await store.restore(first.id);
+    const restored = { meta: { ...last, revision: last.revision + 2 }, body };
+    expect(await store.list()).toEqual([restored.meta]);
+    expect(await store.get(first.id)).toEqual(restored);
+  });
+
+  it('copies the displayed version even after another save changes the stored chart', async () => {
+    const store = createMemoryStore();
+    const displayed = titled('Displayed title');
+    const first = await store.put({
+      meta: recordFor(displayed, null, 1),
+      body: serializeProject(displayed),
+    });
+    const other = newProject({
+      ...revenueSpec,
+      chrome: { ...revenueSpec.chrome, title: 'Other tab title' },
+      data: revenueSpec.data.map((row) => ({ ...row, revenue: 900 })),
+    });
+    const otherBody = serializeProject(other);
+    const otherMeta = await store.put(
+      { meta: recordFor(other, first, 2), body: otherBody },
+      { expectedRevision: first.revision },
+    );
+    const { deps, dispatched } = depsOver(stateWith(displayed));
+    let hash = chartHash(first.id, route);
+    const commands = createCommands({
+      ...deps,
+      chart: {
+        store,
+        id: first.id,
+        route,
+        isOpen: true,
+        currentHash: () => hash,
+        openHash: (opened) => {
+          hash = opened;
+        },
+        openLibrary: () => {
+          throw new Error('Duplicate should open another chart.');
+        },
+        reload: async () => {
+          throw new Error('Duplicate should not reload the editor.');
+        },
+        save: async () => {
+          throw new Error('The editor has no pending edits.');
+        },
+        flush: async () => true,
+      },
+    });
+
+    await commands.duplicateChart();
+
+    expect(dispatched).toEqual([]);
+    const copy = parseAppRoute(hash);
+    if (copy.name !== 'chart') throw new Error('Expected to open the copy.');
+    expect(copy.route).toEqual(route);
+    expect(copy.id).not.toBe(first.id);
+    expect(await store.get(copy.id)).toMatchObject({
+      meta: { id: copy.id, title: 'Copy of Displayed title', revision: 1 },
+      body: serializeProject(titled('Copy of Displayed title')),
+    });
+    expect(await store.get(first.id)).toEqual({ meta: otherMeta, body: otherBody });
+    expect(await store.list()).toHaveLength(2);
+  });
 });
 
 describe('editor commands: rename', () => {
@@ -58,8 +234,9 @@ describe('editor commands: rename', () => {
     commands.rename('');
     expect(dispatched).toHaveLength(1);
     const [action] = dispatched;
-    if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
-    expect(action.spec.chrome?.title).toBe('');
+    if (action.type !== 'operationApplied') throw new Error('Expected an operationApplied action.');
+    expect(action.project.spec.chrome?.title).toBe('');
+    expect(action.label).toBe('Rename to “”');
   });
 
   it('leaves a titled document alone when the title is unchanged', () => {
@@ -72,10 +249,10 @@ describe('editor commands: rename', () => {
     const { commands, dispatched } = commandsOver(stateWith(titled('Revenue')));
     commands.rename('Revenue by year');
     expect(dispatched).toHaveLength(1);
-    expect(dispatched[0]).toMatchObject({ type: 'specChanged' });
     const [action] = dispatched;
-    if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
-    expect(action.spec.chrome?.title).toBe('Revenue by year');
+    if (action.type !== 'operationApplied') throw new Error('Expected an operationApplied action.');
+    expect(action.project.spec.chrome?.title).toBe('Revenue by year');
+    expect(action.label).toBe('Rename to “Revenue by year”');
   });
 
   it('keeps the object form and its other fields when the title is an object', () => {
@@ -88,8 +265,9 @@ describe('editor commands: rename', () => {
     commands.rename('Revenue by year');
     expect(dispatched).toHaveLength(1);
     const [action] = dispatched;
-    if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
-    expect(action.spec.chrome?.title).toEqual({ text: 'Revenue by year', offset });
+    if (action.type !== 'operationApplied') throw new Error('Expected an operationApplied action.');
+    expect(action.project.spec.chrome?.title).toEqual({ text: 'Revenue by year', offset });
+    expect(action.label).toBe('Rename to “Revenue by year”');
   });
 });
 
@@ -154,5 +332,66 @@ describe('editor commands: refused commits', () => {
     const edited = { ...titled('Revenue').spec, chrome: { title: 'Revenue by year' } };
     expect(() => applyJson(deps, refusing, JSON.stringify(edited))).toThrow('Refused change.');
     expect(dispatched).toEqual([]);
+  });
+});
+
+describe('editor commands: JSON edits', () => {
+  it('keeps pinned evidence when applying unchanged JSON', () => {
+    const original = newProject(revenueSpec);
+    const selection: EditorState['selection'] = {
+      ...pinned,
+      pinned: [
+        {
+          observation: 'amazon_20190101',
+          datum: original.source[0],
+          persistent: true,
+          state: 'visible',
+        },
+      ],
+    };
+    const open: EditorState = { ...stateWith(original), dialog: 'json', selection };
+    const { commands, dispatched } = commandsOver(open);
+    commands.applyJson(JSON.stringify(original.spec));
+    const edited = dispatched.reduce(editorReducer, open);
+    expect(edited.history).toEqual(open.history);
+    expect(edited.selection).toEqual(selection);
+    expect(edited.dialog).toBeNull();
+  });
+
+  it('derives the chart type from the edited spec while keeping the source', () => {
+    const original = newProject(revenueSpec);
+    const open: EditorState = { ...stateWith(original), dialog: 'json' };
+    const { commands, dispatched } = commandsOver(open);
+    const spec = { type: 'table', data: revenueSpec.data, columns: [{ key: 'company' }] };
+    commands.applyJson(JSON.stringify(spec));
+    const edited = dispatched.reduce(editorReducer, open);
+    expect(edited.history.present).toMatchObject({
+      chartType: 'table',
+      spec,
+      source: original.source,
+    });
+    expect(edited.dialog).toBeNull();
+    expect(editorReducer(edited, { type: 'undone' }).history.present).toEqual(original);
+  });
+});
+
+describe('editor commands: chart type edits', () => {
+  it('records the new chart type when a composition changes', () => {
+    const original = newProject(revenueSpec);
+    const start = stateWith(original);
+    const { commands, dispatched } = commandsOver(start);
+    const spec = compose(original.spec, 'area', {
+      x: 'year',
+      y: 'revenue',
+      series: 'company',
+      end: '',
+    });
+    expect(commands.change(spec)).toBe(true);
+    const changed = dispatched.reduce(editorReducer, start);
+    expect(changed.history.present).toMatchObject({
+      spec,
+      chartType: 'area',
+      source: original.source,
+    });
   });
 });

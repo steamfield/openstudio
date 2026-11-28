@@ -1,6 +1,9 @@
-import type { EncodingChannel, GeoMapSpec } from '@opendata-ai/openchart-core';
+/** Map Refine controls and the live geographic join report. */
+
+import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useMemo } from 'react';
-import { fieldChannel, visibleFields } from '../../../composition';
+import { visibleFields } from '../../../core/composition';
+import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { fieldOptions, fromOption, toOption } from '../../field-options';
@@ -11,12 +14,13 @@ import { joinReport, MAP_PALETTE_OPTIONS } from './table-map-options';
 export interface MapRefineProps {
   /** The map being refined. */
   spec: GeoMapSpec;
-  /** Commits the edited map as one undoable change. */
+  /** Legacy prop supplied by the Refine router. */
   onChange(spec: GeoMapSpec): void;
 }
 
 /** Map field mappings, appearance and reader controls, followed by the geographic join report. */
-export function MapRefine({ spec, onChange }: MapRefineProps): JSX.Element {
+export function MapRefine({ spec }: MapRefineProps): JSX.Element {
+  const { apply } = useEditor();
   const fields = fieldOptions(spec.data, spec.fields, visibleFields(spec));
   const featureIdentifier = spec.geo.idField ?? 'id';
   const { color, key } = spec.encoding;
@@ -24,8 +28,6 @@ export function MapRefine({ spec, onChange }: MapRefineProps): JSX.Element {
   const palettes = MAP_PALETTE_OPTIONS.some((option) => option.value === scheme)
     ? MAP_PALETTE_OPTIONS
     : [...MAP_PALETTE_OPTIONS, { value: scheme, label: scheme }];
-  const setColor = (next: EncodingChannel) =>
-    onChange({ ...spec, encoding: { ...spec.encoding, color: next } });
   const report = useMemo(() => joinReport(spec), [spec]);
 
   return (
@@ -40,20 +42,14 @@ export function MapRefine({ spec, onChange }: MapRefineProps): JSX.Element {
           value={key?.field || null}
           options={fields}
           placeholder="Choose a field"
-          onChange={(field) =>
-            onChange({ ...spec, encoding: { ...spec.encoding, key: { field, type: 'nominal' } } })
-          }
+          onChange={(field) => apply({ name: 'map.setPlaceIdentifier', input: { field } })}
         />
       </Field>
       <Field label="Feature identifier">
         <DraftTextField
           label="Feature identifier"
           value={featureIdentifier}
-          onCommit={(value) => {
-            const idField = value.trim();
-            if (idField && idField !== featureIdentifier)
-              onChange({ ...spec, geo: { ...spec.geo, idField } });
-          }}
+          onCommit={(idField) => apply({ name: 'map.setFeatureIdentifier', input: { idField } })}
         />
       </Field>
       <Field label="Map measure">
@@ -62,7 +58,7 @@ export function MapRefine({ spec, onChange }: MapRefineProps): JSX.Element {
           value={color?.field || null}
           options={fields}
           placeholder="Choose a field"
-          onChange={(field) => setColor(fieldChannel(spec, field, color))}
+          onChange={(field) => apply({ name: 'map.setMeasure', input: { field } })}
         />
       </Field>
       {color?.type === 'quantitative' && (
@@ -70,7 +66,7 @@ export function MapRefine({ spec, onChange }: MapRefineProps): JSX.Element {
           <Field label="Number format">
             <NumberFormatSelect
               value={color.format}
-              onChange={(format) => setColor({ ...color, format })}
+              onChange={(format) => apply({ name: 'map.setFormat', input: { format } })}
             />
           </Field>
           <Field label="Map palette">
@@ -79,10 +75,7 @@ export function MapRefine({ spec, onChange }: MapRefineProps): JSX.Element {
               value={scheme}
               options={palettes}
               onChange={(value) =>
-                setColor({
-                  ...color,
-                  scale: { ...color.scale, scheme: fromOption(value), range: undefined },
-                })
+                apply({ name: 'map.setPalette', input: { scheme: fromOption(value) } })
               }
             />
           </Field>
@@ -91,7 +84,7 @@ export function MapRefine({ spec, onChange }: MapRefineProps): JSX.Element {
       <Checkbox
         label="Allow reader zoom & pan"
         value={!!spec.geo.zoom}
-        onChange={(zoom) => onChange({ ...spec, geo: { ...spec.geo, zoom } })}
+        onChange={(zoom) => apply({ name: 'map.setZoom', input: { zoom } })}
       />
       <section
         aria-label="Join report"

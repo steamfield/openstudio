@@ -1,50 +1,16 @@
-import { type JSX, type KeyboardEvent, useRef, useState } from 'react';
-import { DRAFT_KEY, type RecoveryDraft } from '../drafts';
+/**
+ * The chart's name and actions in the top bar. A popover lets the author move
+ * focus between the Name field and the buttons. Escape discards the typed name.
+ */
+
+import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { Button, Field, Icon, Popover, TextField } from '../ui';
 import { useEditor } from './EditorProvider';
 
-/**
- * The document menu: the title in the top bar opens a popover with the Name
- * field, then the project, JSON, import and draft actions. It is a Popover, not
- * a Menu, because a text field inside a menu fights the menu's focus handling.
- * Every action closes the popover before it runs. The typed name commits when
- * the popover closes, by any path but Escape, never when focus moves inside it,
- * so Escape discards it from any focus position.
- */
+const ACTION_ROWS =
+  'grid [&>button]:justify-start [&>button]:border-l-2 [&>button]:data-focused:border-l-accent [&>button]:data-focused:bg-panel';
 
-/** One action in the menu's column of buttons. */
-interface MenuAction {
-  label: string;
-  run: () => void;
-}
-
-/** The download button's name for each recovery draft, naming which draft it is. */
-function recoveryLabel(draft: RecoveryDraft, index: number, count: number): string {
-  if (count === 1) return 'Download recovery draft';
-  if (draft.key === DRAFT_KEY) return 'Download original draft (unsaved recovery)';
-  return `Download recovered draft ${index + 1}`;
-}
-
-/** The menu's actions in the order the control table gives them. */
-function useMenuActions(): MenuAction[] {
-  const { state, dispatch, downloadProject, reopenDraft, downloadRecovery } = useEditor();
-  const { recoveries } = state;
-  return [
-    { label: 'Download project', run: downloadProject },
-    { label: 'View JSON', run: () => dispatch({ type: 'dialogOpened', dialog: 'json' }) },
-    { label: 'Import project', run: () => dispatch({ type: 'dialogOpened', dialog: 'import' }) },
-    { label: 'Reopen draft', run: reopenDraft },
-    ...recoveries.map((draft, index) => ({
-      label: recoveryLabel(draft, index, recoveries.length),
-      run: () => downloadRecovery(draft.key),
-    })),
-  ];
-}
-
-/** The title's menu: rename, download, JSON, import and the draft actions. */
-export function DocumentMenu(): JSX.Element {
-  const { title, rename } = useEditor();
-  const actions = useMenuActions();
+function useDocumentName(title: string, rename: (name: string) => void) {
   const [isOpen, setOpen] = useState(false);
   const [name, setName] = useState(title);
   // Escape's keydown sets its flag and the close it causes reads it in the same
@@ -52,12 +18,20 @@ export function DocumentMenu(): JSX.Element {
   // in refs rather than render state.
   const isDiscarding = useRef(false);
   const isClosed = useRef(true);
+  const actionOnClose = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (isOpen || actionOnClose.current === null) return;
+    const run = actionOnClose.current;
+    actionOnClose.current = null;
+    run();
+  }, [isOpen]);
 
   const changeOpen = (next: boolean) => {
     if (next) {
       isDiscarding.current = false;
       setName(title);
-    } else if (!isClosed.current && !isDiscarding.current) {
+    } else if (!isClosed.current && !isDiscarding.current && name !== title) {
       rename(name);
     }
     isClosed.current = !next;
@@ -66,12 +40,16 @@ export function DocumentMenu(): JSX.Element {
   const markEscape = (event: KeyboardEvent) => {
     if (event.key === 'Escape') isDiscarding.current = true;
   };
-  const closeThenRun = (action: MenuAction) => {
+  const closeThenRun = (run: () => void) => {
+    // Actions read the document after the editor commits the typed name.
+    actionOnClose.current = run;
     changeOpen(false);
-    action.run();
   };
+  return { isOpen, name, setName, changeOpen, markEscape, closeThenRun };
+}
 
-  const trigger = (
+function DocumentMenuTrigger({ title }: { title: string }): JSX.Element {
+  return (
     <Button variant="ghost" aria-label={`${title}, document menu`}>
       <span className="type-body-strong min-w-0 max-w-56 truncate text-ink sm:max-w-80">
         {title}
@@ -81,19 +59,74 @@ export function DocumentMenu(): JSX.Element {
       </span>
     </Button>
   );
+}
+
+function ChartActions({ closeThenRun }: { closeThenRun(run: () => void): void }): JSX.Element {
+  const { dispatch, duplicateChart, downloadProject, deleteChart } = useEditor();
+  const projectFormatId = useId();
   return (
-    <Popover label={title} trigger={trigger} isOpen={isOpen} onOpenChange={changeOpen}>
+    <div className="grid">
+      <div className={ACTION_ROWS}>
+        <Button variant="ghost" onPress={() => closeThenRun(duplicateChart)}>
+          Duplicate
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label="Download project"
+          aria-describedby={projectFormatId}
+          onPress={() => closeThenRun(downloadProject)}
+        >
+          Download project
+          <span id={projectFormatId} className="type-data ml-auto pl-4 text-muted">
+            .studio.json
+          </span>
+        </Button>
+        <Button
+          variant="ghost"
+          onPress={() => closeThenRun(() => dispatch({ type: 'dialogOpened', dialog: 'json' }))}
+        >
+          View JSON
+        </Button>
+      </div>
+      <hr className="my-1 border-line" />
+      <div className={ACTION_ROWS}>
+        <Button
+          variant="ghost"
+          onPress={() =>
+            closeThenRun(() => {
+              location.hash = '#/';
+            })
+          }
+        >
+          Back to all charts
+        </Button>
+        <Button variant="ghost" onPress={() => closeThenRun(deleteChart)}>
+          <span className="text-danger">Delete chart</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The title's menu for renaming, copying, downloading and deleting a chart. */
+export function DocumentMenu(): JSX.Element {
+  const { title, rename } = useEditor();
+  const { isOpen, name, setName, changeOpen, markEscape, closeThenRun } = useDocumentName(
+    title,
+    rename,
+  );
+  return (
+    <Popover
+      label={title}
+      trigger={<DocumentMenuTrigger title={title} />}
+      isOpen={isOpen}
+      onOpenChange={changeOpen}
+    >
       <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={markEscape}>
         <Field label="Name" layout="stack">
           <TextField label="Name" value={name} onChange={setName} />
         </Field>
-        <div className="flex flex-col items-start border-t border-line pt-2">
-          {actions.map((action) => (
-            <Button key={action.label} variant="ghost" onPress={() => closeThenRun(action)}>
-              {action.label}
-            </Button>
-          ))}
-        </div>
+        <ChartActions closeThenRun={closeThenRun} />
       </div>
     </Popover>
   );
