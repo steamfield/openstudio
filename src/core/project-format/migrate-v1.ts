@@ -1,10 +1,16 @@
-import type { StudioProjectV2 } from './types';
-
 /**
  * Version 1 to version 2: today's version 1 checks, the preparation as recipe
  * steps, a derived chart type, and an id for every annotation. The input is
  * never changed, so an original file stays as it was.
  */
+
+import { deriveChartType } from '../chart-type';
+import { parseProject } from '../project';
+import { stepsFromPreparation } from '../recipe/legacy';
+import { withAnnotationIds } from './annotation-ids';
+import { checkProjectExtensions, isPlainObject } from './fields';
+import type { StudioProjectV2 } from './types';
+import { APP_VERSION } from './version';
 
 /** A version 1 project that fails a check on the way to version 2; `part` says which. */
 export class ProjectUpgradeError extends Error {
@@ -19,6 +25,40 @@ export class ProjectUpgradeError extends Error {
   }
 }
 
+function upgradeError(cause: unknown): ProjectUpgradeError {
+  const message = cause instanceof Error ? cause.message.trim().replace(/\.$/, '') : '';
+  const part = message
+    ? message.charAt(0).toLowerCase() + message.slice(1)
+    : 'the saved project is invalid';
+  return new ProjectUpgradeError(part, { cause });
+}
+
+/**
+ * Apply the v1 reader's checks before changing the envelope format.
+ * @throws {ProjectUpgradeError} When the v1 reader or annotation upgrade refuses the project.
+ */
+function upgradeSavedProject(value: Record<string, unknown>): StudioProjectV2 {
+  try {
+    const { preparation, ...checked } = parseProject(JSON.stringify(value));
+    const spec = withAnnotationIds(checked.spec);
+    const saved: Record<string, unknown> = { ...value };
+    delete saved.preparation;
+    checkProjectExtensions(saved);
+    return {
+      ...saved,
+      ...checked,
+      version: 2,
+      writtenBy: APP_VERSION,
+      chartType: deriveChartType(spec),
+      spec,
+      sourceColumns: checked.sourceColumns ?? undefined,
+      recipe: stepsFromPreparation(preparation),
+    };
+  } catch (cause) {
+    throw upgradeError(cause);
+  }
+}
+
 /**
  * The version 2 project a version 1 envelope holds: `recipe` from its
  * preparation, `chartType` derived from its spec, `writtenBy` this build, and
@@ -26,6 +66,9 @@ export class ProjectUpgradeError extends Error {
  * position, or the next unused number above it when that id is taken).
  * @throws {ProjectUpgradeError} When a version 1 check fails, naming the part.
  */
-export function migrateV1(_value: unknown): StudioProjectV2 {
-  throw new Error('not implemented');
+export function migrateV1(value: unknown): StudioProjectV2 {
+  if (!isPlainObject(value) || value.format !== 'openchart-studio' || value.version !== 1)
+    throw new ProjectUpgradeError('a version 1 Studio project is required');
+
+  return upgradeSavedProject(value);
 }

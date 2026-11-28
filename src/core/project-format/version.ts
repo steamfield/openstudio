@@ -1,10 +1,9 @@
-/**
- * Which build wrote a project, and the refusal for a project written by a
- * newer one.
- */
+/** Which build wrote a project, and the refusal for a project written by a newer one. */
+
+import { version } from '../../../package.json';
 
 /** The version of this build, as `package.json` gives it; written into every saved project. */
-export const APP_VERSION: string = 'not implemented';
+export const APP_VERSION: string = version;
 
 /** A project whose format version is newer than this build reads. */
 export class NewerProjectError extends Error {
