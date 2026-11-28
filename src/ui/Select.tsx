@@ -72,14 +72,18 @@ const LIST_CLASSES = 'grid py-1 outline-none';
 
 /**
  * Options are `control` height, so 44px on coarse pointers. The focused and the
- * chosen option take the `panel` fill and the accent leading rule.
+ * chosen option take the `panel` fill and the accent leading rule. A disabled
+ * option never looks chosen, even when it is the current value, so the chosen
+ * text color applies only while the option is enabled.
  */
 const OPTION_CLASSES =
   'type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent ' +
   'pr-3 pl-2.5 text-ink-2 outline-none ' +
   'data-focused:border-accent data-focused:bg-panel data-focused:text-ink ' +
-  'data-selected:border-accent data-selected:bg-panel data-selected:text-ink ' +
-  'data-disabled:cursor-not-allowed data-disabled:text-muted';
+  'not-data-disabled:data-selected:border-accent not-data-disabled:data-selected:bg-panel ' +
+  'not-data-disabled:data-selected:text-ink ' +
+  'data-disabled:cursor-not-allowed data-disabled:border-transparent data-disabled:bg-transparent ' +
+  'data-disabled:text-muted';
 
 const OPTION_ICON_CLASSES = 'flex text-muted';
 const OPTION_META_CLASSES = 'type-data ml-auto pl-4 text-muted';

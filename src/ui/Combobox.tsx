@@ -1,8 +1,6 @@
-import { type ReactNode, useContext } from 'react';
 import {
   Button as AriaButton,
   ComboBox as AriaComboBox,
-  ComboBoxStateContext,
   Group,
   Input,
   type Key,
@@ -69,14 +67,18 @@ const EMPTY_CLASSES = 'type-body px-3 py-2 text-muted';
 
 /**
  * Options are `control` height, so 44px on coarse pointers. The focused and the
- * chosen option take the `panel` fill and the accent leading rule.
+ * chosen option take the `panel` fill and the accent leading rule. A disabled
+ * option never looks chosen, even when it is the current value, so the chosen
+ * text color applies only while the option is enabled.
  */
 const OPTION_CLASSES =
   'type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent ' +
   'pr-3 pl-2.5 text-ink-2 outline-none ' +
   'data-focused:border-accent data-focused:bg-panel data-focused:text-ink ' +
-  'data-selected:border-accent data-selected:bg-panel data-selected:text-ink ' +
-  'data-disabled:cursor-not-allowed data-disabled:text-muted';
+  'not-data-disabled:data-selected:border-accent not-data-disabled:data-selected:bg-panel ' +
+  'not-data-disabled:data-selected:text-ink ' +
+  'data-disabled:cursor-not-allowed data-disabled:border-transparent data-disabled:bg-transparent ' +
+  'data-disabled:text-muted';
 
 const OPTION_ICON_CLASSES = 'flex text-muted';
 const OPTION_META_CLASSES = 'type-data ml-auto pl-4 text-muted';
@@ -109,23 +111,6 @@ function ComboboxOptionRow<T extends string>({ option }: { option: ComboboxOptio
 function describedBy(ids: (string | undefined)[]): string | undefined {
   const present = ids.filter(Boolean);
   return present.length > 0 ? present.join(' ') : undefined;
-}
-
-/**
- * The list's popover, opened and closed only by the combobox. React Aria closes
- * a non-modal popover when the page scrolls, and the combobox then reverts the
- * typed text, so a field scrolled into view as the author starts typing would
- * lose it. Escape, a blur and a choice still close the list through the combobox.
- */
-function ComboboxPopover({ children }: { children: ReactNode }) {
-  // The state is null while React Aria renders the children once to collect the
-  // options; the popover then falls back to its default open state.
-  const state = useContext(ComboBoxStateContext);
-  return (
-    <Popover isOpen={state?.isOpen} className={POPOVER_CLASSES}>
-      {children}
-    </Popover>
-  );
 }
 
 /** A filterable single-choice list. */
@@ -161,7 +146,7 @@ export function Combobox<T extends string>({
           <Icon name="caret-down" />
         </AriaButton>
       </Group>
-      <ComboboxPopover>
+      <Popover className={POPOVER_CLASSES}>
         <ListBox
           className={LIST_CLASSES}
           renderEmptyState={() => <p className={EMPTY_CLASSES}>{EMPTY_TEXT}</p>}
@@ -170,7 +155,7 @@ export function Combobox<T extends string>({
             <ComboboxOptionRow key={option.value} option={option} />
           ))}
         </ListBox>
-      </ComboboxPopover>
+      </Popover>
     </AriaComboBox>
   );
 }
