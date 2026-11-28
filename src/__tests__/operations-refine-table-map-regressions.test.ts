@@ -1,16 +1,18 @@
-/** Refusals for ambiguous column targets and inputs the renderer cannot use. */
+/** Column targeting and labels, plus refusals for inputs the renderer cannot use. */
 
 import { expect, it } from 'vitest';
-import { newProject } from '../core/project';
+import { newProject, updateSpec } from '../core/project';
 import { referencePatterns } from '../patterns';
-import { expectBadInput, run } from './fixtures/operation-assertions';
+import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
 import { ratesTable } from './fixtures/phase-3-projects';
 
 const table = newProject(ratesTable);
-const repeatedRate = newProject({
+const changeRate = { key: 'Rate', label: 'Change rate', sortable: false };
+const repeatedRateTable = {
   ...ratesTable,
-  columns: [...ratesTable.columns, { key: 'Rate', label: 'Change rate' }],
-});
+  columns: [...ratesTable.columns, changeRate],
+};
+const repeatedRate = newProject(repeatedRateTable);
 const mapSample = referencePatterns.find(({ id }) => id === 'map')?.spec;
 if (!mapSample || !('type' in mapSample) || mapSample.type !== 'map')
   throw new Error('Expected a map sample.');
@@ -31,6 +33,45 @@ it('refuses to move a column when the supplied index points to a different field
     reason: 'refused',
     message: 'Column 1 does not show Rate. Choose a column for Rate.',
   });
+});
+
+it('names the displayed column in the sorting undo label', () => {
+  expectEdit(
+    repeatedRate,
+    { name: 'tableColumn.setSortable', input: { ref: rate, columnIndex: 2, sortable: true } },
+    updateSpec(repeatedRate, {
+      ...repeatedRateTable,
+      columns: [...ratesTable.columns, { ...changeRate, sortable: true }],
+    }),
+    'Allow sorting by Change rate',
+  );
+});
+
+it('uses the previous heading in the heading undo label', () => {
+  expectEdit(
+    repeatedRate,
+    {
+      name: 'tableColumn.setHeading',
+      input: { ref: rate, columnIndex: 2, heading: 'Rate change' },
+    },
+    updateSpec(repeatedRate, {
+      ...repeatedRateTable,
+      columns: [...ratesTable.columns, { ...changeRate, label: 'Rate change' }],
+    }),
+    'Set the Change rate column heading to “Rate change”',
+  );
+});
+
+it('uses the moved column heading in the move undo label', () => {
+  expectEdit(
+    repeatedRate,
+    { name: 'tableColumn.moveEarlier', input: { ref: rate, columnIndex: 2 } },
+    updateSpec(repeatedRate, {
+      ...repeatedRateTable,
+      columns: [ratesTable.columns[0], changeRate, ratesTable.columns[1]],
+    }),
+    'Move the Change rate column earlier',
+  );
 });
 
 it('refuses an inherited property as a map palette', () => {

@@ -1,7 +1,7 @@
 /** Refine operations for table reading settings and individual columns. */
 
 import { resolveNumberFormatter, type TableSpec } from '@opendata-ai/openchart-core';
-import { type ChartRef, refLabel } from '../chart-ref';
+import type { ChartRef } from '../chart-ref';
 import { fieldType } from '../document';
 import { type StudioProject, updateSpec } from '../project';
 import { tableOf } from '../spec-kind';
@@ -64,18 +64,25 @@ export function moveColumnEarlier(spec: TableSpec, index: number): TableSpec {
   return { ...spec, columns };
 }
 
-function tableOperation<Input>({
-  edit,
-  ...definition
-}: Pick<OperationDef<Input>, 'name' | 'parse' | 'label'> & {
-  edit(spec: TableSpec, input: Input): TableSpec;
-}): OperationDef<Input> {
+function requireTable(project: StudioProject): TableSpec {
+  const spec = tableOf(project.spec);
+  if (spec) return spec;
+  throw new OperationRefusedError('This setting applies to tables.');
+}
+
+function tableOperation<Input>(
+  definition: Pick<OperationDef<Input>, 'name' | 'parse'> & {
+    label(input: Input, spec: TableSpec): string;
+    edit(spec: TableSpec, input: Input): TableSpec;
+  },
+): OperationDef<Input> {
   return defineOperation({
-    ...definition,
+    name: definition.name,
+    parse: definition.parse,
+    label: (input, project) => definition.label(input, requireTable(project)),
     run(project, input) {
-      const spec = tableOf(project.spec);
-      if (!spec) throw new OperationRefusedError('This setting applies to tables.');
-      const next = edit(spec, input);
+      const spec = requireTable(project);
+      const next = definition.edit(spec, input);
       return next === spec ? project : updateSpec(project, next);
     },
   });
@@ -124,16 +131,21 @@ function findColumnIndex(spec: TableSpec, { ref: { field }, columnIndex }: Colum
   );
 }
 
+function columnHeading(spec: TableSpec, target: ColumnTarget): string {
+  const column = spec.columns[findColumnIndex(spec, target)];
+  return column.label || column.key;
+}
+
 function columnOperation<Input>(definition: {
   name: OperationName;
   parse(input: unknown): Input;
-  label(ref: ColumnRef, input: Input, project: StudioProject): string;
+  label(heading: string, input: Input): string;
   edit(column: TableColumn, input: Input, spec: TableSpec): TableColumn;
 }) {
   return tableOperation({
     name: definition.name,
     parse: (input) => ({ target: readColumnTarget(input), value: definition.parse(input) }),
-    label: ({ target, value }, project) => definition.label(target.ref, value, project),
+    label: ({ target, value }, spec) => definition.label(columnHeading(spec, target), value),
     edit(spec, { target, value }) {
       const index = findColumnIndex(spec, target);
       const columns = [...spec.columns];
@@ -197,29 +209,29 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
   columnOperation({
     name: 'tableColumn.setHeading',
     parse: (input) => readString(input, 'heading'),
-    label: (ref, heading, project) => `Set ${refLabel(ref, project)} heading to “${heading}”`,
+    label: (previous, heading) => `Set the ${previous} column heading to “${heading}”`,
     edit: (column, label) => ({ ...column, label }),
   }),
   columnOperation({
     name: 'tableColumn.setPriority',
     parse: readPriority,
-    label: (ref, priority, project) =>
-      `Set ${refLabel(ref, project)} priority to ${PRIORITY_LABELS[priority]}`,
+    label: (heading, priority) =>
+      `Set the ${heading} column priority to ${PRIORITY_LABELS[priority]}`,
     edit: (column, priority) => ({ ...column, priority }),
   }),
   columnOperation({
     name: 'tableColumn.setSortable',
     parse: (input) => readBoolean(input, 'sortable'),
-    label: ({ field }, sortable) => `${sortable ? 'Allow' : 'Disable'} sorting by ${field}`,
+    label: (heading, sortable) => `${sortable ? 'Allow' : 'Disable'} sorting by ${heading}`,
     edit: (column, sortable) => ({ ...column, sortable }),
   }),
   columnOperation({
     name: 'tableColumn.setFormat',
     parse: readColumnFormat,
-    label: (ref, format, project) =>
+    label: (heading, format) =>
       format === undefined
-        ? `Use the automatic format for ${refLabel(ref, project)}`
-        : `Set ${refLabel(ref, project)} format to “${format}”`,
+        ? `Use the automatic format for the ${heading} column`
+        : `Set the ${heading} column format to “${format}”`,
     edit(column, format, spec) {
       requireNumericColumn(spec, column);
       return { ...column, format };
@@ -228,7 +240,7 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
   columnOperation({
     name: 'tableColumn.setCellVisualization',
     parse: (input) => readOneOf(input, 'visualization', CELL_VISUALIZATIONS),
-    label: (ref, value, project) => `Show ${refLabel(ref, project)} as ${CELL_LABELS[value]}`,
+    label: (heading, value) => `Show the ${heading} column as ${CELL_LABELS[value]}`,
     edit(column, value, spec) {
       requireNumericColumn(spec, column);
       return withCellVisualization(column, value);
@@ -237,7 +249,7 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
   tableOperation({
     name: 'tableColumn.moveEarlier',
     parse: readColumnTarget,
-    label: ({ ref }, project) => `Move ${refLabel(ref, project)} earlier`,
+    label: (target, spec) => `Move the ${columnHeading(spec, target)} column earlier`,
     edit: (spec, target) => moveColumnEarlier(spec, findColumnIndex(spec, target)),
   }),
 ];
