@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { annotations, removeAnnotation } from './support/annotate';
-import { choose } from './support/fixtures';
+import { choose, press } from './support/fixtures';
 import { downloadProject, inspector, openEditor, paper } from './support/shell';
 import { goToTab, openSection } from './support/steps';
 
@@ -69,6 +69,6 @@ test('layout: motion and attribution change the document', async ({ page }) => {
   expect((await downloadProject(page)).spec.animation).toBe(false);
   const attribution = panel.getByRole('switch', { name: 'Include OpenChart attribution' });
   const before = (await downloadProject(page)).spec.watermark === true;
-  await attribution.click();
+  await press(attribution);
   expect((await downloadProject(page)).spec.watermark).toBe(!before);
 });

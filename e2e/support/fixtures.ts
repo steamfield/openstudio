@@ -163,3 +163,14 @@ export async function frames(page: Page, count: number): Promise<void> {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   }, count);
 }
+
+/**
+ * Presses a checkbox-like control the way a person does: by clicking the
+ * `<label>` that holds it. React Aria hides the real input inside that label
+ * under the visible box, so clicking the input itself fails Playwright's
+ * pointer-events check.
+ * @param input The role locator (checkbox, switch or radio) of one control.
+ */
+export async function press(input: Locator): Promise<void> {
+  await input.locator('xpath=ancestor::label[1]').click();
+}
