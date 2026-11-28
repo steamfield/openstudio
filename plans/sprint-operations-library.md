@@ -652,14 +652,14 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | src/editor/commands.ts, src/editor/importing.ts, src/editor/state.ts | contracts, src/steps/, src/editor/ | src/__tests__/one-path.test.ts, src/__tests__/editor-commands.test.ts, src/__tests__/editor-state.test.ts | codex | pending | | one-path test and full unit suite pass; the full gate on port 6335; opus review |
+| a | M | src/editor/commands.ts, src/editor/importing.ts, src/editor/state.ts, src/__tests__/one-path.test.ts | contracts, src/steps/, src/editor/ | src/__tests__/one-path.test.ts, src/__tests__/editor-commands.test.ts, src/__tests__/editor-state.test.ts | codex | pending | | one-path test and full unit suite pass; the full gate on port 6335; opus review |
 | b | M | src/core/evaluation/run.ts, src/core/evaluation/cases/, src/core/evaluation/fixtures/, README.md, docs/authoring.md | contracts, src/core/operations/ | src/__tests__/evaluation.test.ts, src/__tests__/migrate-render.test.ts | codex | pending | | evaluation and render tests pass; port 6336 unused |
 
 #### Lane a brief
 
 - Goal: the operation is the only way to change a chart, proven by a test.
 - Interface: `EditorCommands` loses `commit`, `change`, `editSource`, `prepare`; `projectCommitted` and `specChanged` leave `EditorAction`; `startDocument` keeps its own action for a new document.
-- Behavior: every "One path" case. Any write the test finds that phase 3 missed moves into an operation in the matching area module (list each in your choices).
+- Behavior: every "One path" case. Any write the test finds that phase 3 missed moves into an operation in the matching area module (list each in your choices). Add the type-level `expectTypeOf` case on `EditorCommands` to `one-path.test.ts` once the four commands are gone (the scaffold leaves it out, since it cannot fail there without breaking typecheck).
 - Rewritten tests, named: `editor-commands.test.ts` and `editor-state.test.ts` cases for `commit`, `change`, `editSource` and `prepare` become `apply` cases with the same expectations.
 - Done when: `bun run test`, `bun run typecheck`, and the full gate with `STUDIO_TEST_PORT=6335` pass.
 
