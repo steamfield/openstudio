@@ -1,7 +1,7 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { SupportedSpec } from '../Preview';
 import type { BadgeTone } from '../ui';
-import type { EditorState, ExportFormat } from './state';
+import type { EditorState, ExportFormat, SaveStatus } from './state';
 
 /** Values the editor derives from its state. Pure, and safe to memoize. */
 
@@ -13,61 +13,101 @@ export interface SaveBadge {
   tone: BadgeTone;
 }
 
+const UNTITLED = 'Untitled visualization';
+const FOUR_DIGIT_YEAR = /^\d{4}$/;
+
+const SAVE_BADGES: Record<SaveStatus, SaveBadge> = {
+  idle: { label: 'Draft', tone: 'neutral' },
+  pending: { label: 'Saving', tone: 'neutral' },
+  saved: { label: 'Saved', tone: 'done' },
+  failed: { label: 'Not saved', tone: 'danger' },
+};
+
+/** The first four characters of a row's time value, which are its year when it has one. */
+function yearOf(value: unknown): string {
+  return String(value).slice(0, 4);
+}
+
+/** The field a chart plots on a temporal x axis, or null for anything else. */
+function temporalField(spec: SupportedSpec): string | null {
+  if ('type' in spec) return null;
+  return spec.encoding.x?.type === 'temporal' ? spec.encoding.x.field : null;
+}
+
 /** The current document's visualization. */
-export function selectSpec(_state: EditorState): SupportedSpec {
-  throw new Error('not implemented');
+export function selectSpec(state: EditorState): SupportedSpec {
+  return state.history.present.spec;
 }
 
 /** The visualization's title text, or "Untitled visualization" when it has none. */
-export function selectTitle(_spec: SupportedSpec): string {
-  throw new Error('not implemented');
+export function selectTitle(spec: SupportedSpec): string {
+  const title = spec.chrome?.title;
+  return typeof title === 'string' ? title : (title?.text ?? UNTITLED);
 }
 
 /** Whether the visualization is a table. */
-export function selectIsTable(_spec: SupportedSpec): boolean {
-  throw new Error('not implemented');
+export function selectIsTable(spec: SupportedSpec): boolean {
+  return 'type' in spec && spec.type === 'table';
 }
 
 /** The sorted, unique four-digit years on a chart's temporal x field; empty for anything else. */
-export function selectYears(_spec: SupportedSpec): string[] {
-  throw new Error('not implemented');
+export function selectYears(spec: SupportedSpec): string[] {
+  const field = temporalField(spec);
+  if (!field) return [];
+  const years = spec.data
+    .map((row) => yearOf(row[field]))
+    .filter((year) => FOUR_DIGIT_YEAR.test(year));
+  return [...new Set(years)].sort();
 }
 
 /** The year the preview runs through: `previewYear` when it is one of `years`, else the last year. */
 export function selectSelectedYear(
-  _years: string[],
-  _previewYear: string | null,
+  years: string[],
+  previewYear: string | null,
 ): string | undefined {
-  throw new Error('not implemented');
+  return previewYear && years.includes(previewYear) ? previewYear : years.at(-1);
 }
 
 /**
  * The spec the canvas shows: rows up to `previewYear` with the subtitle noting
  * it, or `spec` itself (the same object) when nothing is filtered.
  */
-export function selectPreviewSpec(
-  _spec: SupportedSpec,
-  _previewYear: string | null,
-): SupportedSpec {
-  throw new Error('not implemented');
+export function selectPreviewSpec(spec: SupportedSpec, previewYear: string | null): SupportedSpec {
+  const field = temporalField(spec);
+  if (!field || !previewYear) return spec;
+  const years = selectYears(spec);
+  const selectedYear = selectSelectedYear(years, previewYear);
+  if (!selectedYear || selectedYear === years.at(-1)) return spec;
+  const subtitle = spec.chrome?.subtitle;
+  const subtitleText = typeof subtitle === 'string' ? subtitle : (subtitle?.text ?? '');
+  const text = `${subtitleText} · Preview through ${selectedYear}`;
+  return {
+    ...spec,
+    data: spec.data.filter((row) => yearOf(row[field]) <= selectedYear),
+    chrome: {
+      ...spec.chrome,
+      subtitle: typeof subtitle === 'object' ? { ...subtitle, text } : text,
+    },
+  };
 }
 
 /** How many checks failed; checks that could not run do not count. */
-export function selectFailedChecks(_diagnostics: DesignDiagnostic[]): number {
-  throw new Error('not implemented');
+export function selectFailedChecks(diagnostics: DesignDiagnostic[]): number {
+  return diagnostics.filter((diagnostic) => diagnostic.status === 'failed').length;
 }
 
 /** The save badge: "Not saved" whenever autosave is blocked or the last save failed. */
-export function selectSaveBadge(_state: EditorState): SaveBadge {
-  throw new Error('not implemented');
+export function selectSaveBadge(state: EditorState): SaveBadge {
+  return state.autosaveBlocked ? SAVE_BADGES.failed : SAVE_BADGES[state.saveStatus];
 }
 
 /** The format an export produces: always CSV for a table. */
-export function selectExportFormat(_state: EditorState): ExportFormat {
-  throw new Error('not implemented');
+export function selectExportFormat(state: EditorState): ExportFormat {
+  return selectIsTable(selectSpec(state)) ? 'csv' : state.exportFormat;
 }
 
 /** The Publish link's name: "Publish", "Publish, 1 check" or "Publish, N checks". */
-export function selectPublishLabel(_failedChecks: number): string {
-  throw new Error('not implemented');
+export function selectPublishLabel(failedChecks: number): string {
+  if (failedChecks === 0) return 'Publish';
+  return `Publish, ${failedChecks} ${failedChecks === 1 ? 'check' : 'checks'}`;
 }
