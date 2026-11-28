@@ -14,16 +14,15 @@ import {
   validateSpec,
 } from '@opendata-ai/openchart-engine';
 import { deriveChartType } from './chart-type';
-import { assertCompositionObservations } from './composition';
 import { checkImportSize, fieldType, MAX_IMPORT_ROWS } from './document';
+import { prepareSpec } from './prepare-spec';
 import { isPlainObject, isPlainObjectList, isStringList } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
 import type { StudioProjectV2 } from './project-format/types';
 import { APP_VERSION } from './project-format/version';
 import { stepsFromPreparation } from './recipe/legacy';
 import { runRecipe } from './recipe/run';
-import { groupIdentityField, summaryField } from './recipe/summarize';
-import type { RecipeStep, SummarizeStep, SummaryOp } from './recipe/types';
+import type { RecipeStep, SummaryOp } from './recipe/types';
 import { isSupported, type SupportedSpec } from './spec-kind';
 
 /** The filter and summary used by version 1 files and the Data step draft. */
@@ -95,132 +94,13 @@ export function prepareRows(source: DataRow[], preparation: Preparation): DataRo
 }
 
 /**
- * Checks that each recipe step can read the columns available at that point.
- * @throws Error when a step reads missing fields or uses invalid summary groupings.
- */
-function checkRecipeFields(source: DataRow[], recipe: RecipeStep[]): void {
-  let available = new Set(source.flatMap(Object.keys));
-  for (const step of recipe) {
-    if (step.kind === 'filter') {
-      if (step.conditions.some(({ column }) => !available.has(column)))
-        throw new Error('The filter field is missing from the source.');
-      continue;
-    }
-    const { groupby, field, op } = step;
-    if (
-      !groupby.length ||
-      new Set(groupby).size !== groupby.length ||
-      groupby.includes(field) ||
-      (op !== 'count' && !available.has(field)) ||
-      groupby.some((key) => !available.has(key))
-    )
-      throw new Error('Choose distinct, available grouping fields and a separate summary field.');
-    available = new Set([...groupby, summaryField(source, step), groupIdentityField(source)]);
-  }
-}
-
-function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
-  const step = recipe.find((step) => step.kind === 'summarize');
-  if (!step) return undefined;
-  const { kind, groupby, field, op } = step;
-  return { kind, groupby, field, op };
-}
-
-/**
  * Applies a recipe and updates the visualization's rows and field metadata.
  * @throws Error when the recipe uses unavailable or incompatible fields, changes an
  * authored transform pipeline, or creates overlapping observations.
  * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
  */
 export function prepareProject(project: StudioProject, recipe: RecipeStep[]): StudioProject {
-  checkRecipeFields(project.source, recipe);
-  const summary = summaryOf(recipe);
-  const groupKey = groupIdentityField(project.source);
-  const outputField = summary ? summaryField(project.source, summary) : '';
-  const data = runRecipe(project.source, recipe);
-  let fields = summary
-    ? (Object.fromEntries([
-        ...summary.groupby.map((key) => [key, project.sourceFields?.[key] ?? {}]),
-        [
-          outputField,
-          {
-            ...(summary.op === 'count' ? {} : project.sourceFields?.[summary.field]),
-            type: 'number',
-            ...(summary.op === 'count' ? { unit: 'rows', measure: 'row-count' } : {}),
-          },
-        ],
-        [groupKey, { type: 'text', role: 'identity' }],
-      ]) as Record<string, FieldMetadata>)
-    : project.sourceFields;
-  const sameSummary =
-    summary && JSON.stringify(summary) === JSON.stringify(summaryOf(project.recipe));
-  // Values recompute, but deliberate metadata/identity edits keep their meaning
-  // until the author changes the aggregation itself.
-  if (sameSummary) fields = project.spec.fields;
-  let spec = { ...project.spec, data, fields } as SupportedSpec;
-  const identity = sameSummary
-    ? 'type' in project.spec
-      ? project.spec.type === 'table'
-        ? project.spec.rowKey
-        : undefined
-      : project.spec.encoding.key?.field
-    : summary
-      ? groupKey
-      : project.sourceKey;
-  if (!('type' in spec)) {
-    const encoding = { ...spec.encoding };
-    if (identity) encoding.key = { field: identity, type: 'nominal' };
-    else delete encoding.key;
-    spec = { ...spec, encoding } as SupportedSpec;
-  } else if (spec.type === 'table') {
-    const available = new Set(
-      summary ? [...summary.groupby, outputField] : project.source.flatMap(Object.keys),
-    );
-    spec = {
-      ...spec,
-      rowKey: identity,
-      columns: (project.sourceColumns ?? spec.columns).filter((col) => available.has(col.key)),
-    };
-    if (summary && !spec.columns.some((column) => column.key === outputField))
-      spec.columns.push({ key: outputField, label: outputField, sortable: true });
-  }
-  const pointsOnly =
-    'type' in spec && spec.type === 'map' && !project.source.length && spec.points?.data.length;
-  if (!('type' in spec) || (spec.type === 'map' && !pointsOnly)) {
-    const available = new Set(
-      summary ? [...summary.groupby, outputField, groupKey] : project.source.flatMap(Object.keys),
-    );
-    const referenced: string[] = [];
-    const visit = (value: unknown) => {
-      if (!value || typeof value !== 'object') return;
-      if ('field' in value && typeof value.field === 'string') referenced.push(value.field);
-      for (const child of Object.values(value)) visit(child);
-    };
-    visit(spec.encoding);
-    const missing = [...new Set(referenced.filter((field) => !available.has(field)))];
-    // Authored transform outputs need not exist in source rows, but applying a
-    // second grouping operation ahead of that pipeline would change its meaning.
-    if (summary && !('type' in spec) && spec.transform?.length)
-      throw new Error(
-        'This chart already has an authored transform pipeline. Start from its source table to create a new summary.',
-      );
-    if (missing.length && (!('transform' in spec) || !spec.transform?.length))
-      throw new Error(
-        `Preparation removes fields used by this visualization: ${missing.join(', ')}. Include them in Group by, or change to a table first.`,
-      );
-  }
-  if (
-    !('type' in spec) &&
-    !spec.transform?.length &&
-    JSON.stringify(spec.data) !== JSON.stringify(project.spec.data)
-  ) {
-    assertCompositionObservations(
-      typeof spec.mark === 'string' ? spec.mark : spec.mark.type,
-      spec.encoding,
-      spec.data,
-    );
-  }
-  return { ...project, recipe, spec };
+  return { ...project, recipe, spec: prepareSpec(project, recipe) };
 }
 /** Validate a spec, migrating removed v8 fields when loading older documents. */
 export function validateProjectSpec(input: unknown): ValidationResult {
@@ -344,8 +224,7 @@ export function parseV1Project(value: unknown): StudioProjectV1 {
  * @throws TypeError when recipe cells cannot be converted to text or serialized.
  */
 function checkedPreparedSpec(project: StudioProject, recipe: RecipeStep[]): SupportedSpec {
-  const prepared = prepareProject(project, recipe);
-  const spec = { ...project.spec, data: prepared.spec.data };
+  const spec = { ...project.spec, data: prepareSpec(project, recipe).data };
   const checked = validateSpec(spec);
   if (!checked.valid) throw new Error(checked.errors.map((error) => error.message).join('\n'));
   return spec;

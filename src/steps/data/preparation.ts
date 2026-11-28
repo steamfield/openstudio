@@ -19,14 +19,19 @@ export const SUMMARY_OPTIONS: readonly SelectOption<string>[] = [
   { value: 'count', label: 'Count of rows' },
 ];
 
-/** Field choices that include the active filter's field even when no rows reach it. */
+/** Field choices that retain the active field when it exists or no rows reach the filter. */
 export function filterFieldOptions(
   rows: DataRow[],
   fields: Record<string, FieldMetadata> | undefined,
   activeField?: string,
 ): SelectOption<string>[] {
   const columns = gridColumns(rows, fields);
-  if (activeField && !columns.includes(activeField)) columns.push(activeField);
+  if (
+    activeField &&
+    !columns.includes(activeField) &&
+    (!rows.length || rows.some((row) => Object.hasOwn(row, activeField)))
+  )
+    columns.push(activeField);
   return fieldOptions(rows, fields, columns);
 }
 

@@ -38,8 +38,11 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
   }, [source, recipe]);
 
   const { filter, summary } = draft;
+  const managedSteps = recipe.filter((step) => step.owner === 'columns');
+  const summaryConflict = summary && managedSteps.some((step) => step.kind === 'summarize');
+  const previewDraft = summaryConflict ? { filter } : draft;
   const options = fieldOptions(source, sourceFields, gridColumns(source, sourceFields));
-  const filterRows = dataFilterRows(source, recipe);
+  const filterRows = dataFilterRows(source, recipe, previewDraft);
   const filterOptions =
     filterRows === source
       ? options
@@ -51,17 +54,22 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
   const filterField = filterFields.find(
     (option) => option.value !== NONE && option.label === filter?.field,
   );
-  const keepValues = filter
-    ? filterValueOptions(filterRows, filter.field, filterRows === source ? undefined : filter.value)
-    : [];
+  const filterFieldUnavailable = filter && filterRows !== source && !filterField;
+  const blocker = summaryConflict
+    ? 'A recipe holds one summary step.'
+    : (applyBlocker(draft) ?? (filterFieldUnavailable ? 'Choose a filter field.' : undefined));
+  const keepValues =
+    filter && !filterFieldUnavailable
+      ? filterValueOptions(
+          filterRows,
+          filter.field,
+          filterRows === source ? undefined : filter.value,
+        )
+      : [];
   const keepValue = keepValues.find(
     (option) => option.value !== NONE && option.label === filter?.value,
   );
   const numericOptions = options.filter((option) => option.icon === 'hash');
-  const managedSteps = recipe.filter((step) => step.owner === 'columns');
-  const summaryConflict = summary && managedSteps.some((step) => step.kind === 'summarize');
-  const blocker = summaryConflict ? 'A recipe holds one summary step.' : applyBlocker(draft);
-  const previewDraft = summaryConflict ? { filter } : draft;
   const preview = runRecipe(
     source,
     withDataSteps(recipe, previewDraft, () => 'preview'),
@@ -98,7 +106,8 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
         <Select
           label="Filter field"
           options={filterFields}
-          value={filterField?.value ?? NONE}
+          value={filterField?.value ?? (filterFieldUnavailable ? null : NONE)}
+          placeholder="Choose a field"
           onChange={(value) => {
             const field = filterFields.find(
               (option) => option.value === value && value !== NONE,
@@ -107,7 +116,7 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
           }}
         />
       </Field>
-      {filter && (
+      {filter && !filterFieldUnavailable && (
         <Field label="Keep value">
           <Select
             label="Keep value"
@@ -146,7 +155,7 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
           <Field label="Group by">
             <fieldset aria-label="Group by" className="grid min-w-0">
               {options
-                .filter((option) => option.value !== summary.field)
+                .filter((option) => summary.op === 'count' || option.value !== summary.field)
                 .map(({ value, label }) => (
                   <Checkbox
                     key={value}

@@ -13,6 +13,7 @@ import {
   updateSpec,
 } from '../core/project';
 import { stepsFromPreparation } from '../core/recipe/legacy';
+import type { RecipeStep } from '../core/recipe/types';
 import { referencePatterns, revenueSpec } from '../patterns';
 
 describe('workbench document', () => {
@@ -71,6 +72,26 @@ describe('workbench document', () => {
     };
     const imported = parseProject(JSON.stringify(spec));
     expect(parseProject(serializeProject(imported))).toEqual(imported);
+  });
+  it('reopens a count recipe whose ignored field is also its grouping key', () => {
+    const source = [{ region: 'North' }, { region: 'North' }, { region: 'South' }];
+    const saved = newProject({ type: 'table', data: source, columns: [{ key: 'region' }] });
+    const recipe: RecipeStep[] = [
+      {
+        id: 'count',
+        owner: 'data',
+        kind: 'summarize',
+        op: 'count',
+        groupby: ['region'],
+        field: 'region',
+      },
+    ];
+    const reopened = parseProject(serializeProject({ ...saved, recipe }));
+    expect(reopened.recipe).toEqual(recipe);
+    expect(reopened.spec.data.map(({ _studioGroup, ...row }) => row)).toEqual([
+      { region: 'North', 'Row count': 2 },
+      { region: 'South', 'Row count': 1 },
+    ]);
   });
   it('preserves explicit field types through portable JSON and rejects ambiguous conversions', () => {
     const fields = JSON.parse(JSON.stringify({ value: { type: 'text' } }));
