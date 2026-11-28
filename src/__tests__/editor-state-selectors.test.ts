@@ -12,6 +12,7 @@ import {
   selectProceedVariant,
   selectPublishLabel,
   selectSaveBadge,
+  selectSaveIsFailing,
   selectSelectedYear,
   selectTitle,
   selectYears,
@@ -159,6 +160,31 @@ describe('editor selectors', () => {
       'secondary',
     );
     expect(selectProceedVariant(stateOf(revenueSpec, { saveStatus: 'failed' }))).toBe('secondary');
+  });
+
+  it.each<[string, Partial<EditorState>, boolean]>([
+    ['a failed save', { saveStatus: 'failed' }, true],
+    [
+      'the next pending save while the failed-save notice shows',
+      { saveStatus: 'pending', notice: { tone: 'danger', message: 'Not saved.', source: 'save' } },
+      true,
+    ],
+    ['a pending save with no notice', { saveStatus: 'pending' }, false],
+    [
+      'a pending save under an unrelated notice',
+      { saveStatus: 'pending', notice: { tone: 'info', message: 'Exported.', source: 'export' } },
+      false,
+    ],
+    [
+      'a save that worked after the failure',
+      { saveStatus: 'saved', notice: { tone: 'danger', message: 'Not saved.', source: 'save' } },
+      false,
+    ],
+    ['an idle draft', { saveStatus: 'idle' }, false],
+  ])('treats %s as failing: %s', (_case, overrides, failing) => {
+    const state = stateOf(revenueSpec, overrides);
+    expect(selectSaveIsFailing(state)).toBe(failing);
+    expect(selectProceedVariant(state)).toBe(failing ? 'secondary' : 'primary');
   });
 
   it('offers Download project only on a failed-save notice', () => {

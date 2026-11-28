@@ -117,12 +117,23 @@ export function selectHasData(spec: SupportedSpec): boolean {
 }
 
 /**
+ * Whether the save is failing: the last save failed, or a save is pending while
+ * the failed-save notice still shows. Edits while storage stays full swing the
+ * status between 'pending' and 'failed', so the pending half counts as failing
+ * and the buttons that yield to "Download project" do not swap on each keystroke.
+ */
+export function selectSaveIsFailing(state: EditorState): boolean {
+  if (state.saveStatus === 'failed') return true;
+  return state.saveStatus === 'pending' && state.notice?.source === 'save';
+}
+
+/**
  * The look of the step footer's "Proceed": secondary while a render error or a
- * failed save puts its own action first, as the RenderError and StorageFull
- * mocks show, else the screen's one primary.
+ * failing save ({@link selectSaveIsFailing}) puts its own action first, as the
+ * RenderError and StorageFull mocks show, else the screen's one primary.
  */
 export function selectProceedVariant(state: EditorState): ButtonVariant {
-  return state.renderError !== null || state.saveStatus === 'failed' ? 'secondary' : 'primary';
+  return state.renderError !== null || selectSaveIsFailing(state) ? 'secondary' : 'primary';
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { type JSX, type RefObject, useRef } from 'react';
 import { Preview } from '../Preview';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -15,6 +15,8 @@ import { useEditor } from './EditorProvider';
  * role, so the chart keeps its element and geometry.
  * The Preview is never unmounted: with no data it is hidden under the no-data
  * screen, and when it cannot draw, the render-error notice sits above it.
+ * Closing the observation details clears the pins and moves focus to the paper,
+ * since the Close button that held it unmounts.
  */
 
 /** Props for {@link Canvas}. */
@@ -31,7 +33,9 @@ const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
 const DESK_CLASSES =
   'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
-const PAPER_CLASSES = 'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line';
+const PAPER_CLASSES =
+  'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 /** Without data the chart keeps its element but takes no room, no pointer and no focus. */
 const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
 
@@ -48,10 +52,16 @@ function PaperState(): JSX.Element | null {
 }
 
 /** The paper: the chart at the preview width, as the reader will see it. */
-function Paper(): JSX.Element {
+function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.Element {
   const { state, dispatch, spec, previewSpec, previewRef, change, hasData } = useEditor();
   return (
-    <section aria-label="Chart preview" className={PAPER_CLASSES} style={{ maxWidth: state.width }}>
+    <section
+      ref={paperRef}
+      aria-label="Chart preview"
+      tabIndex={-1}
+      className={PAPER_CLASSES}
+      style={{ maxWidth: state.width }}
+    >
       <PaperState />
       <div inert={!hasData} className={hasData ? undefined : NO_DATA_PREVIEW_CLASSES}>
         <Preview
@@ -85,6 +95,11 @@ function EditHint(): JSX.Element {
 /** The desk with its toolbar, the paper holding the chart, and the observation details. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
   const { state, spec, isChart, hasData, previewRef } = useEditor();
+  const paperRef = useRef<HTMLElement>(null);
+  const closeObservationDetails = (): void => {
+    previewRef.current?.clearSelection();
+    paperRef.current?.focus();
+  };
   return (
     // The role changes instead of the element, which would remount the chart.
     <section
@@ -95,12 +110,12 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
     >
       <CanvasToolbar />
       <div className={DESK_CLASSES}>
-        <Paper />
+        <Paper paperRef={paperRef} />
         {isChart && hasData && <EditHint />}
         <ObservationDetails
           selection={state.selection}
           spec={spec}
-          onClose={() => previewRef.current?.clearSelection()}
+          onClose={closeObservationDetails}
         />
       </div>
     </section>
