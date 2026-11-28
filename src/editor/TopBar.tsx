@@ -41,13 +41,16 @@ function Brand(): JSX.Element {
   );
 }
 
-/** The save badge, announced politely, or as an alert when the draft is not saved. */
+/**
+ * The save badge in an `<output>`, so always a polite status: a failed save's
+ * alert is the notice row's, and the badge never interrupts on top of it.
+ */
 function SaveState(): JSX.Element {
   const { saveBadge } = useEditor();
   return (
-    <span role={saveBadge.tone === 'danger' ? 'alert' : 'status'} className="inline-flex">
+    <output className="inline-flex">
       <Badge tone={saveBadge.tone}>{saveBadge.label}</Badge>
-    </span>
+    </output>
   );
 }
 

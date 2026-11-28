@@ -1,6 +1,9 @@
 import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { type EditorRoute, stepFooter } from '../editor/routes';
 import {
+  type PrimaryAction,
+  selectActionVariant,
   selectCheckCount,
   selectExportFormat,
   selectFailedChecks,
@@ -9,7 +12,7 @@ import {
   selectIsTable,
   selectNoticeOffersDownload,
   selectPreviewSpec,
-  selectProceedVariant,
+  selectPrimaryAction,
   selectPublishLabel,
   selectSaveBadge,
   selectSaveIsFailing,
@@ -154,14 +157,6 @@ describe('editor selectors', () => {
     expect(selectHasData({ ...revenueSpec, data: [] })).toBe(false);
   });
 
-  it('demotes the proceed button while the chart cannot draw or the save failed', () => {
-    expect(selectProceedVariant(stateOf(revenueSpec))).toBe('primary');
-    expect(selectProceedVariant(stateOf(revenueSpec, { renderError: 'Cannot draw.' }))).toBe(
-      'secondary',
-    );
-    expect(selectProceedVariant(stateOf(revenueSpec, { saveStatus: 'failed' }))).toBe('secondary');
-  });
-
   it.each<[string, Partial<EditorState>, boolean]>([
     ['a failed save', { saveStatus: 'failed' }, true],
     [
@@ -184,7 +179,6 @@ describe('editor selectors', () => {
   ])('treats %s as failing: %s', (_case, overrides, failing) => {
     const state = stateOf(revenueSpec, overrides);
     expect(selectSaveIsFailing(state)).toBe(failing);
-    expect(selectProceedVariant(state)).toBe(failing ? 'secondary' : 'primary');
   });
 
   it('offers Download project only on a failed-save notice', () => {
@@ -197,5 +191,92 @@ describe('editor selectors', () => {
     expect(selectNoticeOffersDownload({ tone: 'info', message: 'Opened.', source: 'draft' })).toBe(
       false,
     );
+  });
+});
+
+type Screen = 'data' | 'visualize' | 'publish';
+
+const ROUTES: Record<Screen, EditorRoute> = {
+  data: { name: 'data' },
+  visualize: { name: 'visualize', tab: 'refine' },
+  publish: { name: 'publish' },
+};
+
+const FAILED_SAVE: Partial<EditorState> = {
+  saveStatus: 'failed',
+  notice: { tone: 'danger', message: 'Not saved.', source: 'save' },
+};
+
+/**
+ * The primary candidates `state` shows on `route`: Proceed when the footer
+ * offers it, "Go to Data" on the no-data paper, Export on Publish, and
+ * "Download project" on a failed-save notice.
+ */
+function visibleCandidates(state: EditorState, route: EditorRoute): PrimaryAction[] {
+  const hasData = selectHasData(state.history.present.spec);
+  const candidates: PrimaryAction[] = [];
+  if (stepFooter(route, hasData).proceed) candidates.push('proceed');
+  if (route.name !== 'data' && !hasData) candidates.push('goToData');
+  if (route.name === 'publish') candidates.push('export');
+  if (state.notice && selectNoticeOffersDownload(state.notice)) candidates.push('downloadProject');
+  return candidates;
+}
+
+describe('editor selectors: the one primary per screen', () => {
+  it.each<[Screen, boolean, boolean, boolean, PrimaryAction]>([
+    ['data', true, false, false, 'proceed'],
+    ['data', true, true, false, 'proceed'],
+    ['data', false, false, false, 'proceed'],
+    ['data', false, true, false, 'proceed'],
+    ['data', true, false, true, 'downloadProject'],
+    ['data', true, true, true, 'downloadProject'],
+    ['data', false, false, true, 'downloadProject'],
+    ['data', false, true, true, 'downloadProject'],
+    ['visualize', true, false, false, 'proceed'],
+    ['visualize', true, true, false, 'none'],
+    ['visualize', false, false, false, 'goToData'],
+    ['visualize', false, true, false, 'goToData'],
+    ['visualize', true, false, true, 'downloadProject'],
+    ['visualize', true, true, true, 'downloadProject'],
+    ['visualize', false, false, true, 'downloadProject'],
+    ['visualize', false, true, true, 'downloadProject'],
+    ['publish', true, false, false, 'export'],
+    ['publish', true, true, false, 'none'],
+    ['publish', false, false, false, 'goToData'],
+    ['publish', false, true, false, 'goToData'],
+    ['publish', true, false, true, 'downloadProject'],
+    ['publish', true, true, true, 'downloadProject'],
+    ['publish', false, false, true, 'downloadProject'],
+    ['publish', false, true, true, 'downloadProject'],
+  ])('on %s with data %s, render error %s and a failing save %s, %s leads', (screen, hasData, renderError, saveFailing, expected) => {
+    const spec = hasData ? revenueSpec : { ...revenueSpec, data: [] };
+    const state = stateOf(spec, {
+      renderError: renderError ? 'Cannot draw.' : null,
+      ...(saveFailing ? FAILED_SAVE : {}),
+    });
+    const route = ROUTES[screen];
+    const primary = selectPrimaryAction(state, route);
+    expect(primary).toBe(expected);
+    const primaries = visibleCandidates(state, route).filter(
+      (candidate) => selectActionVariant(primary, candidate) === 'primary',
+    );
+    expect(primaries).toEqual(expected === 'none' ? [] : [expected]);
+  });
+
+  it.each<[string, Partial<EditorState>, PrimaryAction]>([
+    [
+      'the next pending save while the failed-save notice shows',
+      { ...FAILED_SAVE, saveStatus: 'pending' },
+      'downloadProject',
+    ],
+    ['a save that worked after the failure', { ...FAILED_SAVE, saveStatus: 'saved' }, 'proceed'],
+    ['a failed save whose notice was dismissed', { saveStatus: 'failed', notice: null }, 'proceed'],
+    [
+      'a failed save under an unrelated danger notice',
+      { saveStatus: 'failed', notice: { tone: 'danger', message: 'Failed.', source: 'command' } },
+      'proceed',
+    ],
+  ])('gives the primary to the right button after %s', (_case, overrides, expected) => {
+    expect(selectPrimaryAction(stateOf(revenueSpec, overrides), ROUTES.visualize)).toBe(expected);
   });
 });

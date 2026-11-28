@@ -13,7 +13,7 @@ import { useEditor } from '../EditorProvider';
  * - Its action is a secondary Button "Undo last change" that calls `undo()` from
  *   `useEditor()`. Without `canUndo` the button is disabled and the caption
  *   "There is no earlier change in this session to undo." explains why.
- * - The step footer's Proceed turns secondary meanwhile (`selectProceedVariant`).
+ * - Nothing on the screen is primary meanwhile (`selectPrimaryAction` is `none`).
  */
 
 /** Props for {@link RenderErrorNotice}. */

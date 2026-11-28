@@ -1,9 +1,13 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { SupportedSpec } from '../Preview';
 import type { BadgeTone, ButtonVariant } from '../ui';
+import type { EditorRoute } from './routes';
 import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
 
 /** Values the editor derives from its state. Pure, and safe to memoize. */
+
+/** The button that is the screen's one primary, or `none` when no button leads. */
+export type PrimaryAction = 'proceed' | 'export' | 'goToData' | 'downloadProject' | 'none';
 
 /** The save state as the top bar's badge shows it. */
 export interface SaveBadge {
@@ -128,12 +132,28 @@ export function selectSaveIsFailing(state: EditorState): boolean {
 }
 
 /**
- * The look of the step footer's "Proceed": secondary while a render error or a
- * failing save ({@link selectSaveIsFailing}) puts its own action first, as the
- * RenderError and StorageFull mocks show, else the screen's one primary.
+ * The screen's one primary button, which every candidate compares itself to:
+ *
+ * - `downloadProject`, the notice row's "Download project", on every step
+ *   while the save is failing ({@link selectSaveIsFailing}) and the failed-save
+ *   notice shows, as the StorageFull mock shows.
+ * - `proceed` on Data, whose canvas (and any render error on it) is hidden.
+ * - `goToData`, the no-data screen's button, on Visualize and Publish without rows.
+ * - `none` while the paper shows a render error, whose own action leads, as the
+ *   RenderError mock shows.
+ * - `export` on Publish and `proceed` on Visualize otherwise.
  */
-export function selectProceedVariant(state: EditorState): ButtonVariant {
-  return state.renderError !== null || selectSaveIsFailing(state) ? 'secondary' : 'primary';
+export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
+  if (selectSaveIsFailing(state) && state.notice?.source === 'save') return 'downloadProject';
+  if (route.name === 'data') return 'proceed';
+  if (!selectHasData(selectSpec(state))) return 'goToData';
+  if (state.renderError !== null) return 'none';
+  return route.name === 'publish' ? 'export' : 'proceed';
+}
+
+/** The variant of a candidate for the primary: `primary` when it is `action`, else `secondary`. */
+export function selectActionVariant(primary: PrimaryAction, action: PrimaryAction): ButtonVariant {
+  return primary === action ? 'primary' : 'secondary';
 }
 
 /**

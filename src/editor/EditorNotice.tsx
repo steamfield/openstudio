@@ -1,7 +1,7 @@
 import { type JSX, useState } from 'react';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
-import { selectNoticeOffersDownload, selectSaveIsFailing } from './selectors';
+import { selectActionVariant, selectNoticeOffersDownload } from './selectors';
 import type { EditorNotice as EditorNoticeState } from './state';
 
 /**
@@ -13,11 +13,15 @@ import type { EditorNotice as EditorNoticeState } from './state';
  *   "Notifications", mounted from the first render. It is empty without a
  *   notice and holds the message of an info notice, so screen readers announce
  *   notices that arrive later. A region that mounts already holding its text is
- *   usually not read. Danger notices are alerts and announce themselves.
+ *   usually not read. It is the only status region for an info notice, whose
+ *   visible Notice has no live role so the message is read once. Danger notices
+ *   are alerts and announce themselves.
  * - Each new notice object mounts afresh: the visible notice and the live
  *   region's message are keyed by a serial that rises whenever `state.notice`
  *   changes identity. A replacing notice never reuses the element (and its role)
- *   of the one before, and a repeated identical message is announced again.
+ *   of the one before, and a repeated identical message is announced again. A
+ *   save that keeps failing with the same message keeps its notice object
+ *   (`saveFailed`), so it is announced once and focus inside it stays.
  * - The visible `<section aria-label="Notification">` mounts only while there is
  *   a notice (`dismissNotice` waits for it to go).
  * - "Download project" follows the notice's source, never `saveStatus`: it is
@@ -27,9 +31,10 @@ import type { EditorNotice as EditorNoticeState } from './state';
  * - A notice from a failed save is titled "Your changes are not saved in this
  *   browser", its body is the message (drafts.ts:101-104), and its actions are
  *   "Download project" and "Dismiss notification". The download is the primary
- *   while `selectSaveIsFailing` holds, which keeps it through the pending save
- *   of each edit while storage stays full, and secondary once a later save
- *   works. Proceed yields on the same predicate, so the screen keeps one primary.
+ *   while `primaryAction` is `downloadProject`, which holds through the pending
+ *   save of each edit while storage stays full, and secondary once a later save
+ *   works. Every other candidate compares against the same value, so the screen
+ *   keeps one primary.
  * - Other notices are titled by their message, with "Dismiss notification" only.
  */
 
@@ -37,12 +42,14 @@ const FAILED_SAVE_TITLE = 'Your changes are not saved in this browser';
 
 /** The notice's buttons: the project download after a failed save, then dismiss. */
 function NoticeActions({ offersDownload }: { offersDownload: boolean }): JSX.Element {
-  const { state, dispatch, downloadProject } = useEditor();
-  const downloadVariant = selectSaveIsFailing(state) ? 'primary' : 'secondary';
+  const { dispatch, downloadProject, primaryAction } = useEditor();
   return (
     <>
       {offersDownload && (
-        <Button variant={downloadVariant} onPress={downloadProject}>
+        <Button
+          variant={selectActionVariant(primaryAction, 'downloadProject')}
+          onPress={downloadProject}
+        >
           Download project
         </Button>
       )}
@@ -60,14 +67,15 @@ function NoticeActions({ offersDownload }: { offersDownload: boolean }): JSX.Ele
 function NoticeRow({ notice }: { notice: EditorNoticeState }): JSX.Element {
   const offersDownload = selectNoticeOffersDownload(notice);
   const actions = <NoticeActions offersDownload={offersDownload} />;
+  const isLive = notice.tone !== 'info';
   return (
     <section aria-label="Notification" className="min-w-0 px-4 lg:col-span-2 lg:row-start-2">
       {offersDownload ? (
-        <Notice tone={notice.tone} title={FAILED_SAVE_TITLE} actions={actions}>
+        <Notice tone={notice.tone} isLive={isLive} title={FAILED_SAVE_TITLE} actions={actions}>
           {notice.message}
         </Notice>
       ) : (
-        <Notice tone={notice.tone} title={notice.message} actions={actions} />
+        <Notice tone={notice.tone} isLive={isLive} title={notice.message} actions={actions} />
       )}
     </section>
   );

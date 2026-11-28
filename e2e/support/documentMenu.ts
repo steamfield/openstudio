@@ -35,17 +35,31 @@ export async function openDocumentMenu(page: Page): Promise<Locator> {
   return menu;
 }
 
+/** The document menu's "Name" field. */
+export function documentNameField(menu: Locator): Locator {
+  return menu.getByRole('textbox', { name: 'Name', exact: true });
+}
+
 /**
- * Opens the document menu, fills "Name" with `name`, presses Tab to commit it
- * and closes the menu. Specs assert the resulting title themselves.
+ * Presses the pointer on the document menu's trigger while the menu is open,
+ * which closes it. The open popover is modal, so the page under it takes no
+ * pointer events and a locator click on the trigger would wait forever.
+ */
+export async function pressDocumentMenuTrigger(page: Page): Promise<void> {
+  const bounds = await documentMenuTrigger(page).boundingBox();
+  if (!bounds) throw new Error('The document menu trigger is not on screen.');
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+}
+
+/**
+ * Opens the document menu, fills "Name" with `name`, and presses the menu's
+ * trigger, which closes the menu and commits the name. Specs assert the
+ * resulting title themselves.
  */
 export async function renameDocument(page: Page, name: string): Promise<void> {
   const menu = await openDocumentMenu(page);
-  const field = menu.getByRole('textbox', { name: 'Name', exact: true });
-  await field.fill(name);
-  await field.press('Tab');
-  // Close the panel so the rest of the page takes presses again.
-  await page.keyboard.press('Escape');
+  await documentNameField(menu).fill(name);
+  await pressDocumentMenuTrigger(page);
   await expect(menu).toBeHidden();
 }
 

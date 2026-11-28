@@ -89,6 +89,38 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     expect(next.notice?.source).toBe('save');
   });
 
+  it('keeps the showing notice when the save fails again the same way, so it is not announced again', () => {
+    const failed = run(initialEditorState(), { type: 'saveFailed', message: 'Not saved.' });
+    const again = run(
+      failed,
+      { type: 'saveScheduled' },
+      { type: 'saveFailed', message: 'Not saved.' },
+    );
+    expect(again.saveStatus).toBe('failed');
+    expect(again.notice).toBe(failed.notice);
+  });
+
+  it.each<[string, EditorAction[]]>([
+    ['with a new message', [{ type: 'saveFailed', message: 'Storage is full.' }]],
+    [
+      'after the notice was dismissed',
+      [{ type: 'noticeDismissed' }, { type: 'saveFailed', message: 'Not saved.' }],
+    ],
+    [
+      'after another notice replaced it',
+      [
+        { type: 'noticeShown', message: 'Not saved.' },
+        { type: 'saveFailed', message: 'Not saved.' },
+      ],
+    ],
+  ])('shows a new failed-save notice %s', (_case, actions) => {
+    const failed = run(initialEditorState(), { type: 'saveFailed', message: 'Not saved.' });
+    const next = run(failed, ...actions);
+    expect(next.notice).not.toBe(failed.notice);
+    const { message } = actions.at(-1) as { message: string };
+    expect(next.notice).toEqual({ tone: 'danger', message, source: 'save' });
+  });
+
   it('records a render failure and clears it on recovery', () => {
     const failed = run(initialEditorState(), {
       type: 'renderFailed',

@@ -7,7 +7,7 @@ import { referencePatterns } from '../patterns';
 import { newProject, prepareProject, type StudioProject, serializeProject } from '../project';
 import { exportAs, saveFile } from './downloads';
 import { messageOf } from './errors';
-import { applyJson, importDocument } from './importing';
+import { applyJson, type DocumentEdits, importDocument } from './importing';
 import type { EditorRoute } from './routes';
 import { selectTitle } from './selectors';
 import type { EditorAction, EditorState } from './state';
@@ -41,10 +41,10 @@ export interface CommandDeps {
 
 /** The commands the steps, dialogs and top bar call. */
 export interface EditorCommands {
-  /** Validates `next` and makes it the present; a failure shows a notice instead. */
-  commit(next: StudioProject): void;
-  /** Validates `next` and keeps the source and preparation; a failure shows a notice instead. */
-  change(next: VizSpec): void;
+  /** Validates `next` and makes it the present; false, with a notice saying why, when it is refused. */
+  commit(next: StudioProject): boolean;
+  /** Validates `next` and keeps the source and preparation; false, with a notice saying why, when refused. */
+  change(next: VizSpec): boolean;
   /** Steps back one edit. */
   undo(): void;
   /** Steps forward one edit. */
@@ -57,18 +57,21 @@ export interface EditorCommands {
   /** Applies a filter or summary to the source rows; a failure shows a notice instead. */
   prepare(preparation: StudioProject['preparation']): void;
   /**
-   * Starts a new document from the sample `id` and opens Visualize on its last tab.
+   * Starts a new document from the sample `id` and opens Visualize on its last
+   * tab; a refused commit shows its notice and changes nothing else.
    * @throws When no sample has that id.
    */
   chooseSample(id: string): void;
   /**
    * Imports a project, a spec or delimited text, closes the dialog and opens Data.
-   * @throws When `text` cannot be parsed; the import dialog shows the message.
+   * @throws When `text` cannot be parsed or its document is refused; the import
+   *   dialog shows the message and nothing changes.
    */
   importDocument(text: string, options: ImportOptions): void;
   /**
    * Applies an edited JSON spec to the document and closes the dialog.
-   * @throws When the JSON is invalid, unsupported, too large, or would change prepared rows.
+   * @throws When the JSON is invalid, unsupported, too large, would change
+   *   prepared rows, or its document is refused; the dialog stays open.
    */
   applyJson(text: string): void;
   /** Sets the visualization's title, keeping the object form when the title has one. */
@@ -99,41 +102,61 @@ function present(deps: CommandDeps): StudioProject {
   return deps.getState().history.present;
 }
 
+/** Where a refused edit's reason goes: the notice row, or an error the caller's dialog shows. */
+type RefusalReport = (deps: CommandDeps, message: string) => void;
+
+/** Throws `message`, for a command whose dialog shows the reason and stays open. */
+function throwRefusal(_deps: CommandDeps, message: string): never {
+  throw new Error(message);
+}
+
 /** The validation errors of `spec` as one message, or '' when it is valid. */
 function validationMessage(spec: VizSpec): string {
   const validation = validateSpec(spec);
   return validation.valid ? '' : validation.errors.map((error) => error.message).join('\n');
 }
 
-/** Makes `next` the present when it serializes and validates; otherwise shows why not. */
-function commitProject(deps: CommandDeps, next: StudioProject): void {
+/** Why `next` cannot become the present, or '' when it serializes and validates. */
+function projectRefusal(next: StudioProject): string {
   try {
     serializeProject(next);
   } catch (error) {
-    showNotice(deps, messageOf(error));
-    return;
+    return messageOf(error);
   }
-  const invalid = validationMessage(next.spec);
-  if (invalid) showNotice(deps, invalid);
-  else deps.dispatch({ type: 'projectCommitted', project: next });
+  return validationMessage(next.spec);
 }
 
-/** Puts `next` in the present project when it is supported and valid; otherwise shows why not. */
-function changeSpec(deps: CommandDeps, next: VizSpec): void {
+/** Makes `next` the present and returns true, or reports why not and returns false. */
+function commitProject(deps: CommandDeps, next: StudioProject, report: RefusalReport): boolean {
+  const refusal = projectRefusal(next);
+  if (refusal) {
+    report(deps, refusal);
+    return false;
+  }
+  deps.dispatch({ type: 'projectCommitted', project: next });
+  return true;
+}
+
+/** Puts `next` in the present project and returns true, or reports why not and returns false. */
+function changeSpec(deps: CommandDeps, next: VizSpec, report: RefusalReport): boolean {
   if (!isSupported(next)) {
-    showNotice(deps, UNSUPPORTED_TYPE_MESSAGE);
-    return;
+    report(deps, UNSUPPORTED_TYPE_MESSAGE);
+    return false;
   }
   const invalid = validationMessage(next);
-  if (invalid) showNotice(deps, invalid);
-  else deps.dispatch({ type: 'specChanged', spec: next });
+  if (invalid) {
+    report(deps, invalid);
+    return false;
+  }
+  deps.dispatch({ type: 'specChanged', spec: next });
+  return true;
 }
 
 /** Starts a new document from a sample and opens Visualize on the tab it was last on. */
 function chooseSample(deps: CommandDeps, id: string): void {
   const sample = referencePatterns.find((pattern) => pattern.id === id);
   if (!sample) throw new Error(`There is no sample called "${id}".`);
-  commitProject(deps, newProject(structuredClone(sample.spec)));
+  if (!commitProject(deps, newProject(structuredClone(sample.spec)), showNotice)) return;
   deps.dispatch({ type: 'sampleChosen', id });
   deps.navigate({ name: 'visualize', tab: deps.getState().visualizeTab });
 }
@@ -148,7 +171,7 @@ function rename(deps: CommandDeps, title: string): void {
   const current = spec.chrome?.title;
   if (title === selectTitle(spec) || (title === '' && current === undefined)) return;
   const next = typeof current === 'object' ? { ...current, text: title } : title;
-  changeSpec(deps, { ...spec, chrome: { ...spec.chrome, title: next } });
+  changeSpec(deps, { ...spec, chrome: { ...spec.chrome, title: next } }, showNotice);
 }
 
 /** Reads the draft slot again and commits what it holds. */
@@ -156,7 +179,7 @@ function reopenDraft(deps: CommandDeps): void {
   try {
     const { project, recoveries, autosaveBlocked, message } = deps.drafts.open();
     deps.dispatch({ type: 'draftOpened', recoveries, autosaveBlocked, message });
-    if (project) commitProject(deps, project);
+    if (project) commitProject(deps, project, showNotice);
     else if (!message) showNotice(deps, NO_DRAFT_MESSAGE);
   } catch (error) {
     showNotice(deps, messageOf(error));
@@ -180,9 +203,16 @@ function downloadProject(deps: CommandDeps): void {
 
 /** The command set over `deps`. */
 export function createCommands(deps: CommandDeps): EditorCommands {
-  const commit = (next: StudioProject) => commitProject(deps, next);
-  const change = (next: VizSpec) => changeSpec(deps, next);
-  const edits = { commit, change };
+  const commit = (next: StudioProject) => commitProject(deps, next, showNotice);
+  const change = (next: VizSpec) => changeSpec(deps, next, showNotice);
+  const dialogEdits: DocumentEdits = {
+    commit(next) {
+      commitProject(deps, next, throwRefusal);
+    },
+    change(next) {
+      changeSpec(deps, next, throwRefusal);
+    },
+  };
   return {
     commit,
     change,
@@ -200,8 +230,8 @@ export function createCommands(deps: CommandDeps): EditorCommands {
       }
     },
     chooseSample: (id) => chooseSample(deps, id),
-    importDocument: (text, options) => importDocument(deps, edits, text, options),
-    applyJson: (text) => applyJson(deps, edits, text),
+    importDocument: (text, options) => importDocument(deps, dialogEdits, text, options),
+    applyJson: (text) => applyJson(deps, dialogEdits, text),
     rename: (title) => rename(deps, title),
     reopenDraft: () => reopenDraft(deps),
     exportAs: () => exportAs(deps),

@@ -13,7 +13,8 @@ import { Button } from '../ui';
  * - An `<output>` holding `message`, which says why a download did not happen.
  * - It renders outside the editor's provider, so it reads nothing from `useEditor()`.
  *
- * No product path reaches this screen today; no test covers it.
+ * No product path reaches this screen today; `recovery-screen.test.ts` renders
+ * it to markup.
  */
 
 /** Props for {@link RecoveryScreen}. */

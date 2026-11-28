@@ -10,7 +10,10 @@ import type { RecoveryDraft } from '../drafts';
 import type { SupportedSpec } from '../Preview';
 import { revenueSpec } from '../patterns';
 import { newProject, type StudioProject, updateSpec } from '../project';
+import { canvasReducers } from './canvasReducers';
+import { overlayReducers } from './overlayReducers';
 import type { EditorRoute, VisualizeTab } from './routes';
+import { EMPTY_SELECTION } from './selection';
 
 /**
  * The editor's state and the reducer that changes it. Pure: no storage, timers
@@ -48,8 +51,7 @@ export interface EditorNotice {
   source: NoticeSource;
 }
 
-/** No observation previewed or pinned. */
-export const EMPTY_SELECTION: ReaderSelection = { preview: null, pinned: [], announcement: '' };
+export { EMPTY_SELECTION } from './selection';
 
 /** Everything the editor remembers between renders, grouped by the part of the screen that uses it. */
 export interface EditorState {
@@ -169,7 +171,7 @@ export type EditorAction =
   | { type: 'routeChanged'; route: EditorRoute };
 
 /** One reducer per action type, each given the action already narrowed to its type. */
-type ActionReducers = {
+export type ActionReducers = {
   [Type in EditorAction['type']]: (
     state: EditorState,
     action: Extract<EditorAction, { type: Type }>,
@@ -218,56 +220,6 @@ const documentReducers = {
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,
-  }),
-} satisfies Partial<ActionReducers>;
-
-/** Suggestions, the canvas, the data view and navigation memory. */
-const canvasReducers = {
-  questionChanged: (state, { question }) => ({ ...state, question }),
-  rolesChanged: (state, { roles }) => ({ ...state, roles }),
-  widthChanged: (state, { width }) => ({ ...state, width }),
-  replayed: (state) => ({ ...state, replay: state.replay + 1 }),
-  editingSet: (state, { editing }) => ({
-    ...state,
-    editing,
-    previewYear: null,
-    selection: EMPTY_SELECTION,
-  }),
-  previewYearChanged: (state, { year }) => ({ ...state, previewYear: year, editing: false }),
-  selectionChanged: (state, { selection }) => ({ ...state, selection }),
-  diagnosticsChanged: (state, { diagnostics }) => ({ ...state, diagnostics }),
-  renderFailed: (state, { message }) => ({ ...state, renderError: message }),
-  // The preview reports every successful draw, so an unchanged state keeps its identity.
-  renderRecovered: (state) =>
-    state.renderError === null ? state : { ...state, renderError: null },
-  dataViewChanged: (state, { view }) => ({ ...state, dataView: view }),
-  routeChanged: (state, { route }) =>
-    route.name === 'visualize' ? { ...state, visualizeTab: route.tab } : state,
-} satisfies Partial<ActionReducers>;
-
-/** Export progress, dialogs, notices and the save status. */
-const overlayReducers = {
-  exportFormatChanged: (state, { format }) => ({ ...state, exportFormat: format }),
-  exportStarted: (state) => ({ ...state, exporting: true }),
-  exportEnded: (state, { message }) => ({
-    ...state,
-    exporting: false,
-    notice: { tone: 'info', message, source: 'export' },
-  }),
-  dialogOpened: (state, { dialog }) => ({ ...state, dialog }),
-  fixPreviewed: (state, { patch }) => ({ ...state, dialog: 'fix', patch }),
-  dialogClosed: (state) => ({ ...state, dialog: null, patch: null }),
-  noticeShown: (state, { message, tone = 'info' }) => ({
-    ...state,
-    notice: { tone, message, source: 'command' },
-  }),
-  noticeDismissed: (state) => ({ ...state, notice: null }),
-  saveScheduled: (state) => ({ ...state, saveStatus: 'pending' }),
-  saveSucceeded: (state) => ({ ...state, saveStatus: 'saved' }),
-  saveFailed: (state, { message }) => ({
-    ...state,
-    saveStatus: 'failed',
-    notice: { tone: 'danger', message, source: 'save' },
   }),
 } satisfies Partial<ActionReducers>;
 

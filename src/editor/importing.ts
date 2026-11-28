@@ -1,4 +1,4 @@
-import { clarity } from '@opendata-ai/openchart-core';
+import { clarity, type VizSpec } from '@opendata-ai/openchart-core';
 import { checkImportSize, type ImportedData, importDelimited, MAX_IMPORT_ROWS } from '../document';
 import { isSupported, type SupportedSpec } from '../Preview';
 import {
@@ -8,7 +8,7 @@ import {
   type StudioProject,
   validateProjectSpec,
 } from '../project';
-import type { CommandDeps, EditorCommands, ImportOptions } from './commands';
+import type { CommandDeps, ImportOptions } from './commands';
 import type { ImportKind } from './state';
 
 /**
@@ -17,8 +17,19 @@ import type { ImportKind } from './state';
  * commit what they produce.
  */
 
-/** The validating edits an import ends in. */
-type DocumentEdits = Pick<EditorCommands, 'commit' | 'change'>;
+/** The validating edits an import ends in; each throws the reason when it refuses the edit. */
+export interface DocumentEdits {
+  /**
+   * Makes `next` the present.
+   * @throws When `next` does not serialize or validate.
+   */
+  commit(next: StudioProject): void;
+  /**
+   * Puts `next` in the present project, keeping the source and preparation.
+   * @throws When `next` is unsupported or invalid.
+   */
+  change(next: VizSpec): void;
+}
 
 // The arrow is escaped because the design rules reserve literal arrows for icons;
 // the message text is the old editor's, unchanged.
@@ -87,8 +98,8 @@ function parseJsonSpec(text: string): SupportedSpec {
 
 /**
  * Commits the imported document, resets what belonged to the old one, and opens Data.
- * A commit that fails validation shows its notice and the import still completes.
- * @throws When `text` cannot be parsed; nothing is committed or reset.
+ * @throws When `text` cannot be parsed or `edits` refuses its document; nothing
+ *   is committed or reset, and the dialog stays open.
  */
 export function importDocument(
   deps: CommandDeps,
@@ -105,7 +116,8 @@ export function importDocument(
 /**
  * Applies an edited spec and closes the dialog: an appearance edit keeps the
  * source and preparation, new rows start a new document.
- * @throws When the JSON is invalid, unsupported, too large, or would change prepared rows.
+ * @throws When the JSON is invalid, unsupported, too large, would change
+ *   prepared rows, or `edits` refuses it; the dialog stays open.
  */
 export function applyJson(deps: CommandDeps, edits: DocumentEdits, text: string): void {
   const spec = parseJsonSpec(text);

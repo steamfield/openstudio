@@ -116,9 +116,9 @@ export async function previewThrough(page: Page, year: string): Promise<void> {
   await inPreviewOptions(page, () => choose(page, 'Preview through year', year));
 }
 
-/** The save state beside the document menu: `role="status"`, or `role="alert"` when not saved. */
+/** The save state beside the document menu, always `role="status"`; a failed save's alert is the notice row's. */
 export function saveState(page: Page): Locator {
-  return topBar(page).getByRole('status').or(topBar(page).getByRole('alert'));
+  return topBar(page).getByRole('status');
 }
 
 /**
