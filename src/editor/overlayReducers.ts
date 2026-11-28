@@ -1,9 +1,13 @@
+/** Reducer cases for export progress, dialogs, notices and save status. */
+
+import { selectSaveIsFailing } from './selectors';
 import type { ActionReducers, EditorNotice } from './state';
 
-/**
- * The editor reducer's cases for export progress, dialogs, notices and the
- * save status. Pure; {@link ActionReducers} gives each its action.
- */
+const CONFLICT_NOTICE: EditorNotice = {
+  tone: 'danger',
+  message: 'This chart was changed in another tab.',
+  source: 'conflict',
+};
 
 /**
  * The notice a failed save shows: the one already showing when it is the same
@@ -27,7 +31,11 @@ export const overlayReducers = {
   exportEnded: (state, { message }) => ({
     ...state,
     exporting: false,
-    notice: { tone: 'info', message, source: 'export' },
+    notice:
+      state.notice?.source === 'conflict' ||
+      (state.notice?.source === 'save' && selectSaveIsFailing(state))
+        ? state.notice
+        : { tone: 'info', message, source: 'export' },
   }),
   dialogOpened: (state, { dialog }) => ({ ...state, dialog }),
   fixPreviewed: (state, { patch }) => ({ ...state, dialog: 'fix', patch }),
@@ -37,16 +45,17 @@ export const overlayReducers = {
     notice: { tone, message, source: 'command' },
   }),
   noticeDismissed: (state) => ({ ...state, notice: null }),
-  saveScheduled: (state) => ({ ...state, saveStatus: 'pending' }),
-  saveSucceeded: (state) => ({ ...state, saveStatus: 'saved' }),
+  saveScheduled: (state) =>
+    state.saveStatus === 'conflict' ? state : { ...state, saveStatus: 'pending' },
+  saveSucceeded: (state) => ({
+    ...state,
+    saveStatus: 'saved',
+    notice: state.notice?.source === 'conflict' ? null : state.notice,
+  }),
   saveConflicted: (state) => ({
     ...state,
     saveStatus: 'conflict',
-    notice: {
-      tone: 'danger',
-      message: 'This chart was changed in another tab.',
-      source: 'conflict',
-    },
+    notice: CONFLICT_NOTICE,
   }),
   saveFailed: (state, { message, kind }) => ({
     ...state,

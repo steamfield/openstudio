@@ -1,4 +1,6 @@
-import { expect, onTestFinished, test } from 'vitest';
+/** Browser coverage for save state and its recovery notices. */
+
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../App';
 import { newProject } from '../core/project';
@@ -6,6 +8,7 @@ import { revenueSpec } from '../patterns';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { captureProjectDownload, renameDocument } from './document-menu.browser';
+import { AUTOSAVE_DELAY_MS } from './effects';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
@@ -79,6 +82,78 @@ test('the failed-save notice still offers Download project after a later save su
   await expect
     .element(notice(studio).getByRole('button', { name: 'Download project' }))
     .toBeVisible();
+});
+
+test('exporting a chart keeps the active failed-save notice', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const files = captureProjectDownload();
+  failChartWrites();
+  await renameDocument(studio, 'Unsaved title');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  const download = notice(studio).getByRole('button', { name: 'Download project', exact: true });
+  await expect.element(download).toBeVisible();
+
+  const exportButton = studio
+    .getByRole('group', { name: 'Export', exact: true })
+    .getByRole('button', { name: 'Export', exact: true });
+  await exportButton.click();
+  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.svg']);
+  await expect.element(exportButton).toBeEnabled();
+  await expect.element(download).toBeVisible();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+});
+
+test('a failed pending save keeps the edited chart open when choosing a sample', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const original = location.hash;
+  const setTimer = globalThis.setTimeout;
+  const debounce = vi
+    .spyOn(globalThis, 'setTimeout')
+    .mockImplementation((callback, delay, ...args) =>
+      setTimer(callback, delay === AUTOSAVE_DELAY_MS ? 60_000 : delay, ...args),
+    );
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  onTestFinished(() => {
+    debounce.mockRestore();
+    visibility.mockRestore();
+  });
+  failChartWrites();
+  await renameDocument(studio, 'Unsaved title');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
+
+  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
+
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  await expect
+    .element(notice(studio).getByRole('button', { name: 'Download project', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Unsaved title, document menu', exact: true }))
+    .toBeVisible();
+  expect(location.hash).toBe(original);
+});
+
+test('View JSON keeps edited rows and reports when the separate chart cannot be created', async () => {
+  const studio = await renderStudio();
+  const original = location.hash;
+  failChartWrites();
+  await studio
+    .getByRole('banner')
+    .getByRole('button', { name: /, document menu$/ })
+    .click();
+  await studio.getByRole('button', { name: 'View JSON', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Portable JSON document', exact: true });
+  const json = dialog.getByRole('textbox', { name: 'JSON spec', exact: true });
+  const edited = JSON.stringify({ ...revenueSpec, data: revenueSpec.data.slice(0, -1) });
+  await json.fill(edited);
+
+  await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
+
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toMatchTextContent(/^This browser could not create the chart\./);
+  await expect.element(json).toHaveValue(edited);
+  expect(location.hash).toBe(original);
 });
 
 test('a damaged chart opens its library row, not the editor', async () => {

@@ -1,3 +1,5 @@
+/** Values derived from editor state for the canvas and controls. */
+
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { chartTitle } from '../charts/chart-record';
 import { chartOf, tableOf } from '../core/spec-kind';
@@ -5,8 +7,6 @@ import type { SupportedSpec } from '../Preview';
 import type { BadgeTone, ButtonVariant } from '../ui';
 import type { EditorRoute } from './routes';
 import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
-
-/** Values the editor derives from its state. Pure, and safe to memoize. */
 
 /** The button that is the screen's one primary, or `none` when no button leads. */
 export type PrimaryAction = 'proceed' | 'export' | 'goToData' | 'downloadProject' | 'none';
@@ -106,9 +106,9 @@ export function selectFailedChecks(diagnostics: DesignDiagnostic[]): number {
   return diagnostics.filter((diagnostic) => diagnostic.status === 'failed').length;
 }
 
-/** The save badge: "Not saved" after a failed or conflicted save. */
+/** The save badge, which shows "Not saved" while writes are only kept in memory. */
 export function selectSaveBadge(state: EditorState): SaveBadge {
-  return SAVE_BADGES[state.saveStatus];
+  return SAVE_BADGES[state.unavailableReason ? 'failed' : state.saveStatus];
 }
 
 /** The format an export produces: always CSV for a table. */
@@ -128,7 +128,7 @@ export function selectHasData(spec: SupportedSpec): boolean {
  * and the buttons that yield to "Download project" do not swap on each keystroke.
  */
 export function selectSaveIsFailing(state: EditorState): boolean {
-  if (state.saveStatus === 'failed') return true;
+  if (state.unavailableReason || state.saveStatus === 'failed') return true;
   return state.saveStatus === 'pending' && state.notice?.source === 'save';
 }
 

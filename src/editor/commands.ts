@@ -1,19 +1,22 @@
-/** Editor commands for document edits, imports, drafts and downloads. */
+/** Editor commands for chart changes, library actions and downloads. */
 
 import type { DataRow, VizSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { Dispatch, RefObject } from 'react';
+import { chartTitle } from '../charts/chart-record';
+import { deleteChart } from '../charts/library-actions';
 import type { OperationCall } from '../core/operations/types';
-import { newProject, prepareProject, type StudioProject, serializeProject } from '../core/project';
+import { prepareProject, type StudioProject, serializeProject } from '../core/project';
 import type { RecipeStep } from '../core/recipe/types';
 import { isSupported, type PreviewHandle } from '../Preview';
-import { referencePatterns } from '../patterns';
+import type { ChartStore } from '../store/types';
 import { exportAs, saveFile } from './downloads';
+import { openLibrary } from './effects';
 import { messageOf } from './errors';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
 import type { EditorRoute } from './routes';
 import { runOperation, runOperations } from './run-operation';
-import { startDocument } from './start-chart';
+import { chooseSample, duplicateOpenChart, startEditorChart } from './start-chart';
 import type { EditorAction, EditorState } from './state';
 
 /** How an import of delimited text treats the current document. */
@@ -34,6 +37,16 @@ export interface CommandDeps {
   navigate(route: EditorRoute): void;
   /** The canvas preview, which renders image exports. */
   preview: RefObject<PreviewHandle | null>;
+  /** Storage and session controls, when the commands have a chart route. */
+  chart?: {
+    store: ChartStore;
+    id: string;
+    route: EditorRoute;
+    isOpen: boolean;
+    reload(): Promise<void>;
+    save(overwrite?: boolean): Promise<boolean>;
+    flush(): Promise<boolean>;
+  };
 }
 
 /** The commands the steps, dialogs and top bar call. */
@@ -64,22 +77,23 @@ export interface EditorCommands {
   prepare(recipe: RecipeStep[]): void;
   /**
    * Starts a new document from the sample `id` and opens Visualize on its last
-   * tab; a refused commit shows its notice and changes nothing else.
+   * tab. A failed creation shows its notice.
    * @throws When no sample has that id.
    */
-  chooseSample(id: string): void;
+  chooseSample(id: string): Promise<boolean>;
   /**
-   * Imports a project, a spec or delimited text, closes the dialog and opens Data.
+   * Imports a project, a spec or delimited text and opens Data on success.
+   * Resolves false after showing a danger notice when a new chart cannot be saved.
    * @throws When `text` cannot be parsed or its document is refused; the import
    *   dialog shows the message and nothing changes.
    */
-  importDocument(text: string, options: ImportOptions): void;
+  importDocument(text: string, options: ImportOptions): boolean | Promise<boolean>;
   /**
-   * Applies an edited JSON spec to the document and closes the dialog.
+   * Applies an edited JSON spec, or opens a new chart when the spec supplies new rows.
    * @throws When the JSON is invalid, unsupported, too large, would change
    *   prepared rows, or its document is refused; the dialog stays open.
    */
-  applyJson(text: string): void;
+  applyJson(text: string): undefined | Promise<boolean>;
   /** Sets the visualization's title, keeping the object form when the title has one. */
   rename(title: string): void;
   /** Duplicates the current chart and opens the copy. */
@@ -102,21 +116,13 @@ const UNSUPPORTED_TYPE_MESSAGE =
   'Studio supports charts, maps, and tables. Use the library for other visualization types.';
 
 /** Shows `message` in the notice row. */
-function showNotice(deps: CommandDeps, message: string): void {
-  deps.dispatch({ type: 'noticeShown', message });
+function showNotice(deps: CommandDeps, message: string, tone?: 'danger'): void {
+  deps.dispatch(tone ? { type: 'noticeShown', message, tone } : { type: 'noticeShown', message });
 }
 
 /** The document as it is when the command runs. */
 function present(deps: CommandDeps): StudioProject {
   return deps.getState().history.present;
-}
-
-/** Where a refused edit's reason goes: the notice row, or an error the caller's dialog shows. */
-type RefusalReport = (deps: CommandDeps, message: string) => void;
-
-/** Throws `message`, for a command whose dialog shows the reason and stays open. */
-function throwRefusal(_deps: CommandDeps, message: string): never {
-  throw new Error(message);
 }
 
 /** The validation errors of `spec` as one message, or '' when it is valid. */
@@ -136,10 +142,10 @@ function projectRefusal(next: StudioProject): string {
 }
 
 /** Makes `next` the present and returns true, or reports why not and returns false. */
-function commitProject(deps: CommandDeps, next: StudioProject, report: RefusalReport): boolean {
+function commitProject(deps: CommandDeps, next: StudioProject): boolean {
   const refusal = projectRefusal(next);
   if (refusal) {
-    report(deps, refusal);
+    showNotice(deps, refusal);
     return false;
   }
   deps.dispatch({ type: 'projectCommitted', project: next });
@@ -147,33 +153,33 @@ function commitProject(deps: CommandDeps, next: StudioProject, report: RefusalRe
 }
 
 /** Puts `next` in the present project and returns true, or reports why not and returns false. */
-function changeSpec(deps: CommandDeps, next: VizSpec, report: RefusalReport): boolean {
+function changeSpec(deps: CommandDeps, next: VizSpec): boolean {
   if (!isSupported(next)) {
-    report(deps, UNSUPPORTED_TYPE_MESSAGE);
+    showNotice(deps, UNSUPPORTED_TYPE_MESSAGE);
     return false;
   }
   const invalid = validationMessage(next);
   if (invalid) {
-    report(deps, invalid);
+    showNotice(deps, invalid);
     return false;
   }
   deps.dispatch({ type: 'specChanged', spec: next });
   return true;
 }
 
-/** Starts a new document from a sample and opens Visualize on the tab it was last on. */
-function chooseSample(deps: CommandDeps, id: string): void {
-  const sample = referencePatterns.find((pattern) => pattern.id === id);
-  if (!sample) throw new Error(`There is no sample called "${id}".`);
-  startDocument(
-    {
-      commit: (project) => commitProject(deps, project, showNotice),
-      resetDocumentState: () => deps.dispatch({ type: 'sampleChosen', id }),
-      navigate: deps.navigate,
-    },
-    newProject(structuredClone(sample.spec)),
-    { name: 'visualize', tab: deps.getState().visualizeTab },
-  );
+async function deleteOpenChart(deps: CommandDeps): Promise<void> {
+  const { chart } = deps;
+  const from = location.hash;
+  if (!chart?.isOpen || !(await chart.flush())) return;
+  try {
+    await deleteChart(chart.store, chart.id, Date.now());
+  } catch (error) {
+    console.error('Could not delete the chart.', error);
+    showNotice(deps, `Could not delete this chart. ${messageOf(error)}`, 'danger');
+    return;
+  }
+  if (location.hash === from)
+    openLibrary({ message: `Deleted ${chartTitle(present(deps).spec)}.`, undoChartId: chart.id });
 }
 
 /** Downloads the present project, or explains in a danger notice why it cannot. */
@@ -185,28 +191,41 @@ function downloadProject(deps: CommandDeps): void {
   }
 }
 
-/** The command set over `deps`. */
-export function createCommands(deps: CommandDeps): EditorCommands {
-  const commit = (next: StudioProject) => commitProject(deps, next, showNotice);
-  const change = (next: VizSpec) => changeSpec(deps, next, showNotice);
+function dialogCommands(deps: CommandDeps) {
   const applyInDialog = (call: OperationCall) => {
-    runOperation(deps, call, (message) => throwRefusal(deps, message));
+    runOperation(deps, call, (message) => {
+      throw new Error(message);
+    });
+  };
+  const startImport = (project: StudioProject, delimited = false) => {
+    const refusal = projectRefusal(project);
+    if (refusal) throw new Error(refusal);
+    return startEditorChart(deps, project, { name: 'data' }, delimited);
   };
   const dialogEdits: DocumentEdits = {
-    commit(next) {
-      commitProject(deps, next, throwRefusal);
-    },
+    commit: startImport,
     change(next) {
       applyInDialog({ name: 'document.replaceSpec', input: { spec: next } });
     },
   };
   return {
+    applyInDialog,
+    importDocument: (text: string, options: ImportOptions) =>
+      importDocument(deps, text, options, applyInDialog, startImport),
+    applyJson: (text: string) => applyJson(deps, dialogEdits, text),
+  };
+}
+
+/** The command set over `deps`. */
+export function createCommands(deps: CommandDeps): EditorCommands {
+  const commit = (next: StudioProject) => commitProject(deps, next);
+  return {
+    ...dialogCommands(deps),
     apply: (call) => runOperation(deps, call, (message) => showNotice(deps, message)),
     applyAll: (calls, label) =>
       runOperations(deps, calls, (message) => showNotice(deps, message), label),
-    applyInDialog,
     commit,
-    change,
+    change: (next) => changeSpec(deps, next),
     undo: () => deps.dispatch({ type: 'undone' }),
     redo: () => deps.dispatch({ type: 'redone' }),
     editSource(source, sourceFields) {
@@ -221,25 +240,19 @@ export function createCommands(deps: CommandDeps): EditorCommands {
       }
     },
     chooseSample: (id) => chooseSample(deps, id),
-    importDocument: (text, options) =>
-      importDocument(deps, dialogEdits, text, options, applyInDialog),
-    applyJson: (text) => applyJson(deps, dialogEdits, text),
     rename(title) {
       runOperation(deps, { name: 'document.rename', input: { title } }, (message) =>
         showNotice(deps, message),
       );
     },
-    async duplicateChart() {
-      throw new Error('not implemented: duplicateChart');
-    },
-    async deleteChart() {
-      throw new Error('not implemented: deleteChart');
-    },
+    duplicateChart: () => duplicateOpenChart(deps),
+    deleteChart: () => deleteOpenChart(deps),
     async retrySave() {
-      throw new Error('not implemented: retrySave');
+      await deps.chart?.save();
     },
-    async resolveConflict() {
-      throw new Error('not implemented: resolveConflict');
+    async resolveConflict(choice) {
+      if (choice === 'reload') await deps.chart?.reload();
+      else await deps.chart?.save(true);
     },
     exportAs: () => exportAs(deps),
     downloadProject: () => downloadProject(deps),

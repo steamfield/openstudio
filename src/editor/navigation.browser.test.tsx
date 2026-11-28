@@ -1,3 +1,5 @@
+/** Browser navigation across the library and the editor steps. */
+
 import { expect, test } from 'vitest';
 import { renderStudio } from '../test/studio';
 
@@ -42,6 +44,14 @@ test('the Data deep link opens Data without an inspector', async () => {
   await expect
     .element(studio.getByRole('complementary', { name: 'Inspector' }))
     .not.toBeInTheDocument();
+});
+
+test('an unknown chart opens the library with a notice on the history entry', async () => {
+  const studio = await renderStudio({ hash: '#/chart/unknown/data' });
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  expect(location.hash).toBe('#/');
+  expect(history.state).toEqual({ message: 'That chart is not in this browser.' });
+  await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
 });
 
 test.each(TABS)('the hash "%s" opens Visualize on %s', async (hash, name) => {
