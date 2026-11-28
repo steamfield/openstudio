@@ -4,6 +4,10 @@
  * so the box is easy to hit on touch.
  */
 
+import { Checkbox as AriaCheckbox } from 'react-aria-components';
+import { classes } from './classes';
+import { Icon } from './Icon';
+
 /** Props for {@link Checkbox}. */
 export interface CheckboxProps {
   /** The visible label and accessible name, such as "Thousands separator". */
@@ -17,6 +21,30 @@ export interface CheckboxProps {
 }
 
 /** A checkbox with its label. */
-export function Checkbox(_props: CheckboxProps) {
-  return <span data-stub="Checkbox" />;
+export function Checkbox({ label, value, onChange, isDisabled }: CheckboxProps) {
+  return (
+    <AriaCheckbox
+      isSelected={value}
+      onChange={onChange}
+      isDisabled={isDisabled}
+      className="group type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
+    >
+      <span
+        aria-hidden="true"
+        className={classes(
+          'grid size-icon shrink-0 place-content-center rounded-xs border border-line-control bg-canvas text-canvas [&>svg]:size-3',
+          'transition-[background-color,border-color] duration-fast ease-out motion-reduce:transition-none',
+          'group-data-hovered:not-group-data-selected:border-line-strong',
+          'group-data-selected:not-group-data-disabled:border-ink group-data-selected:not-group-data-disabled:bg-ink',
+          'group-data-focus-visible:outline-2 group-data-focus-visible:outline-offset-2 group-data-focus-visible:outline-accent',
+          'group-data-disabled:border-line group-data-disabled:bg-panel group-data-disabled:text-muted',
+        )}
+      >
+        {value && <Icon name="check" />}
+      </span>
+      <span className="truncate" title={label}>
+        {label}
+      </span>
+    </AriaCheckbox>
+  );
 }
