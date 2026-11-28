@@ -6,13 +6,14 @@ import { exportFormatOptions } from './checks';
 /**
  * Section "Export": Segmented "Export format" over `exportFormatOptions(isTable)`,
  * valued from `exportFormat`, then the Export button. Export is the screen's
- * primary, and steps down to secondary while a failed save shows its own primary
- * "Download project" in the notice row.
+ * primary, and steps down to secondary while `saveIsFailing` (a failed save, or the pending
+ * state while its notice shows), when the notice row has its own primary
+ * "Download project".
  */
 
 /** The export section. */
 export function ExportSection(): JSX.Element {
-  const { state, dispatch, isTable, exportFormat, exportAs } = useEditor();
+  const { state, dispatch, isTable, exportFormat, exportAs, saveIsFailing } = useEditor();
   return (
     <Section title="Export">
       <Segmented
@@ -23,7 +24,7 @@ export function ExportSection(): JSX.Element {
       />
       <div className="flex">
         <Button
-          variant={state.saveStatus === 'failed' ? 'secondary' : 'primary'}
+          variant={saveIsFailing ? 'secondary' : 'primary'}
           isDisabled={state.exporting}
           onPress={() => void exportAs()}
         >

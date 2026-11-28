@@ -49,10 +49,10 @@ test('map: the join report follows the feature identifier and zoom toggles', asy
   await expect(report).toContainText('30');
   await expect(report).not.toContainText('matched no geo feature');
   const identifier = panel.getByRole('textbox', { name: 'Feature identifier', exact: true });
-  await identifier.fill('nope');
+  await identifier.fill('name');
   await identifier.press('Tab');
   await expect(report).toContainText('matched no geo feature');
-  const before = (await downloadProject(page)).spec.zoom;
+  const before = (await downloadProject(page)).spec.geo.zoom;
   await press(panel.getByRole('checkbox', { name: 'Allow reader zoom & pan', exact: true }));
-  expect((await downloadProject(page)).spec.zoom).not.toEqual(before);
+  expect((await downloadProject(page)).spec.geo.zoom).not.toEqual(before);
 });
