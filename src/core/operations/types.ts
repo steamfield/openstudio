@@ -49,7 +49,13 @@ export type OperationFailureReason = 'unknown' | 'input' | 'refused' | 'invalid'
 /** The project an operation produced with its label, or why it did not apply. */
 export type OperationResult =
   | { ok: true; project: StudioProject; label: string }
-  | { ok: false; reason: OperationFailureReason; message: string };
+  | {
+      ok: false;
+      reason: OperationFailureReason;
+      message: string;
+      /** The original exception when a failure was caught. */
+      cause?: unknown;
+    };
 
 /** An operation's input does not parse; the message names the field. */
 export class OperationInputError extends Error {

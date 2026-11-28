@@ -2,17 +2,17 @@ import type { JSX } from 'react';
 import { chartOf } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Select, Switch } from '../../../ui';
-import { MOTION_OPTIONS, motionValue, withMotion } from './motion';
+import { MOTION_OPTIONS, motionValue } from './motion';
 
 /**
  * The Layout tab, as the Layout mock limited to existing controls: Section
  * "Appearance" (Motion, charts only) and Section "Footer" (the attribution
- * Switch). Edits go to the editor's `change`.
+ * Switch). Edits go through Layout operations.
  */
 
 /** The Layout tab. */
 export function LayoutTab(): JSX.Element {
-  const { spec, change } = useEditor();
+  const { spec, apply } = useEditor();
   const chart = chartOf(spec);
   return (
     <div>
@@ -23,7 +23,7 @@ export function LayoutTab(): JSX.Element {
               label="Motion"
               options={MOTION_OPTIONS}
               value={motionValue(chart)}
-              onChange={(choice) => change(withMotion(chart, choice))}
+              onChange={(choice) => apply({ name: 'layout.setMotion', input: { choice } })}
             />
           </Field>
         </Section>
@@ -32,7 +32,7 @@ export function LayoutTab(): JSX.Element {
         <Switch
           label="Include OpenChart attribution"
           value={spec.watermark === true}
-          onChange={(watermark) => change({ ...spec, watermark })}
+          onChange={(watermark) => apply({ name: 'layout.setWatermark', input: { watermark } })}
         />
       </Section>
     </div>

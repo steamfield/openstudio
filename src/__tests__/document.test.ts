@@ -2,16 +2,9 @@ import type { ChartSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { compose } from '../core/composition';
-import {
-  checkImportSize,
-  coerceField,
-  editDocument,
-  fieldType,
-  importDelimited,
-  redoDocument,
-  undoDocument,
-} from '../core/document';
+import { checkImportSize, coerceField, fieldType, importDelimited } from '../core/document';
 import { applyElementEdit } from '../core/edit';
+import { recordOperation, redoHistory, redoLabel, undoHistory, undoLabel } from '../core/history';
 import { newProject, parseProject, prepareProject, updateSpec } from '../core/project';
 import { referencePatterns, revenueSpec } from '../patterns';
 
@@ -31,10 +24,17 @@ describe('workbench document', () => {
     expect(() => importDelimited('x,y\n1,2,3')).toThrow('same number');
   });
   it('undoes and redoes complete document edits', () => {
-    const state = { past: [], present: revenueSpec, future: [] };
-    const next = editDocument(state, { ...revenueSpec, chrome: { title: 'Edited' } });
-    expect(undoDocument(next).present).toEqual(revenueSpec);
-    expect(redoDocument(undoDocument(next)).present).toEqual(next.present);
+    const original = newProject(revenueSpec);
+    const edited = updateSpec(original, { ...revenueSpec, chrome: { title: 'Edited' } });
+    const label = 'Rename to “Edited”';
+    const next = recordOperation({ past: [], present: original, future: [] }, edited, label);
+    expect(undoLabel(next)).toBe(label);
+    const undone = undoHistory(next);
+    expect(undone.present).toEqual(original);
+    expect(redoLabel(undone)).toBe(label);
+    const redone = redoHistory(undone);
+    expect(redone.present).toEqual(next.present);
+    expect(undoLabel(redone)).toBe(label);
   });
   it('rejects malformed quotes instead of silently truncating or merging imported values', () => {
     for (const text of ['name,value\nA,"12', 'name,value\nA,"12"3', 'name,value\nA,1"2'])
@@ -70,16 +70,20 @@ describe('workbench document', () => {
     });
     expect(edited.chrome?.title).toEqual({ text: 'Revised', style: { color: '#0f766e' } });
     expect(source.chrome.title.text).toBe('Original');
-    expect(
-      undoDocument(editDocument({ past: [], present: source, future: [] }, edited)).present,
-    ).toEqual(source);
+    const original = newProject(source);
+    const history = recordOperation(
+      { past: [], present: original, future: [] },
+      updateSpec(original, edited),
+      'Edit the chart',
+    );
+    expect(undoLabel(history)).toBe('Edit the chart');
+    expect(undoHistory(history).present).toEqual(original);
     expect(() =>
       applyElementEdit(source, { ops: [{ op: 'remove', path: '/chrome/nonexistent' }] }),
     ).toThrow();
   });
 });
 
-// Moved unchanged from authoring.test.ts, which must not change while its history functions move.
 const rows = importDelimited(
   'place,year,value,upper\nA,2024,10,15\nA,2025,,18\nB,2024,30,32\nB,2025,50,53',
   (() => {
@@ -127,8 +131,12 @@ describe('authoring with public package artifacts', () => {
       {},
     );
     expect(restored.spec.data).toEqual(rows.rows);
-    const history = editDocument({ past: [], present: original, future: [] }, project);
-    expect(undoDocument(history).present).toEqual(original);
-    expect(redoDocument(undoDocument(history)).present).toEqual(project);
+    const label = 'Change chart type to Bars';
+    const history = recordOperation({ past: [], present: original, future: [] }, project, label);
+    expect(undoLabel(history)).toBe(label);
+    const undone = undoHistory(history);
+    expect(undone.present).toEqual(original);
+    expect(redoLabel(undone)).toBe(label);
+    expect(redoHistory(undone).present).toEqual(project);
   });
 });

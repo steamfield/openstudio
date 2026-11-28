@@ -44,6 +44,8 @@ interface IconOnlyButton {
 interface PressAction {
   /** Fires on click, tap, Enter and Space; never while disabled. */
   onPress?: () => void;
+  /** The id of supplemental text that describes the button's action. */
+  'aria-describedby'?: string;
   href?: never;
 }
 
@@ -51,6 +53,7 @@ interface LinkAction {
   /** Renders a link that looks like a button, for navigation such as "Open library". */
   href: string;
   onPress?: never;
+  'aria-describedby'?: never;
 }
 
 /**
@@ -114,6 +117,7 @@ export function Button(props: ButtonProps) {
       onPress={props.onPress}
       isDisabled={isDisabled}
       aria-label={ariaLabel}
+      aria-describedby={props['aria-describedby']}
       className={className}
     >
       {content}

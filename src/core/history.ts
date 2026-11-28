@@ -6,11 +6,13 @@ import type { StudioProject } from './project';
  * steps, and an identical project is never a step.
  */
 
+const MAX_HISTORY_STEPS = 100;
+
 /** A project on either side of the present, with the label of the change between it and its neighbor. */
 export interface HistoryEntry {
   /** The project before (in `past`) or after (in `future`) the labelled change. */
   project: StudioProject;
-  /** The label of the change that leaves this project, such as "Set motion to off". */
+  /** The label of the change between this project and its neighbor. */
   label: string;
 }
 
@@ -27,29 +29,47 @@ export interface NamedHistory {
  * equals the present.
  */
 export function recordOperation(
-  _history: NamedHistory,
-  _project: StudioProject,
-  _label: string,
+  history: NamedHistory,
+  project: StudioProject,
+  label: string,
 ): NamedHistory {
-  throw new Error('not implemented');
+  if (history.present === project || JSON.stringify(history.present) === JSON.stringify(project))
+    return history;
+  return {
+    past: [...history.past, { project: history.present, label }].slice(-MAX_HISTORY_STEPS),
+    present: project,
+    future: [],
+  };
 }
 
 /** `history` one step back, or `history` itself when there is nothing to undo. */
-export function undoHistory(_history: NamedHistory): NamedHistory {
-  throw new Error('not implemented');
+export function undoHistory(history: NamedHistory): NamedHistory {
+  const entry = history.past.at(-1);
+  if (!entry) return history;
+  return {
+    past: history.past.slice(0, -1),
+    present: entry.project,
+    future: [{ project: history.present, label: entry.label }, ...history.future],
+  };
 }
 
 /** `history` one step forward, or `history` itself when there is nothing to redo. */
-export function redoHistory(_history: NamedHistory): NamedHistory {
-  throw new Error('not implemented');
+export function redoHistory(history: NamedHistory): NamedHistory {
+  const entry = history.future[0];
+  if (!entry) return history;
+  return {
+    past: [...history.past, { project: history.present, label: entry.label }],
+    present: entry.project,
+    future: history.future.slice(1),
+  };
 }
 
 /** The label of the change Undo reverts, or null when there is nothing to undo. */
-export function undoLabel(_history: NamedHistory): string | null {
-  throw new Error('not implemented');
+export function undoLabel(history: NamedHistory): string | null {
+  return history.past.at(-1)?.label ?? null;
 }
 
 /** The label of the change Redo applies again, or null when there is nothing to redo. */
-export function redoLabel(_history: NamedHistory): string | null {
-  throw new Error('not implemented');
+export function redoLabel(history: NamedHistory): string | null {
+  return history.future[0]?.label ?? null;
 }

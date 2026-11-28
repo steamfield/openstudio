@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { AuthoringDrafts } from '../AuthoringDrafts';
+import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
 import { createDraftSession } from '../drafts';
 import type { PreviewHandle, SupportedSpec } from '../Preview';
 import { createCommands, type EditorCommands } from './commands';
@@ -150,11 +151,8 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const saveBadge = selectSaveBadge(state);
   const primaryAction = selectPrimaryAction(state, route);
   const exportFormat = selectExportFormat(state);
-  const canUndo = history.past.length > 0;
-  const canRedo = history.future.length > 0;
-  // History entries carry no labels until the named history replaces DocumentHistory.
-  const undoLabel = null;
-  const redoLabel = null;
+  const undoLabel = nextUndoLabel(history);
+  const redoLabel = nextRedoLabel(history);
   return useMemo(
     () => ({
       spec,
@@ -169,8 +167,8 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
       saveBadge,
       primaryAction,
       exportFormat,
-      canUndo,
-      canRedo,
+      canUndo: undoLabel !== null,
+      canRedo: redoLabel !== null,
       undoLabel,
       redoLabel,
     }),
@@ -187,8 +185,8 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
       saveBadge,
       primaryAction,
       exportFormat,
-      canUndo,
-      canRedo,
+      undoLabel,
+      redoLabel,
     ],
   );
 }

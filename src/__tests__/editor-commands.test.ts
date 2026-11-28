@@ -58,8 +58,9 @@ describe('editor commands: rename', () => {
     commands.rename('');
     expect(dispatched).toHaveLength(1);
     const [action] = dispatched;
-    if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
-    expect(action.spec.chrome?.title).toBe('');
+    if (action.type !== 'operationApplied') throw new Error('Expected an operationApplied action.');
+    expect(action.project.spec.chrome?.title).toBe('');
+    expect(action.label).toBe('Rename to “”');
   });
 
   it('leaves a titled document alone when the title is unchanged', () => {
@@ -72,10 +73,10 @@ describe('editor commands: rename', () => {
     const { commands, dispatched } = commandsOver(stateWith(titled('Revenue')));
     commands.rename('Revenue by year');
     expect(dispatched).toHaveLength(1);
-    expect(dispatched[0]).toMatchObject({ type: 'specChanged' });
     const [action] = dispatched;
-    if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
-    expect(action.spec.chrome?.title).toBe('Revenue by year');
+    if (action.type !== 'operationApplied') throw new Error('Expected an operationApplied action.');
+    expect(action.project.spec.chrome?.title).toBe('Revenue by year');
+    expect(action.label).toBe('Rename to “Revenue by year”');
   });
 
   it('keeps the object form and its other fields when the title is an object', () => {
@@ -88,8 +89,9 @@ describe('editor commands: rename', () => {
     commands.rename('Revenue by year');
     expect(dispatched).toHaveLength(1);
     const [action] = dispatched;
-    if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
-    expect(action.spec.chrome?.title).toEqual({ text: 'Revenue by year', offset });
+    if (action.type !== 'operationApplied') throw new Error('Expected an operationApplied action.');
+    expect(action.project.spec.chrome?.title).toEqual({ text: 'Revenue by year', offset });
+    expect(action.label).toBe('Rename to “Revenue by year”');
   });
 });
 

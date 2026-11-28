@@ -1,3 +1,4 @@
+import { applyOperation } from '../core/operations/apply';
 import type { OperationCall } from '../core/operations/types';
 import type { CommandDeps } from './commands';
 
@@ -11,13 +12,27 @@ export type OperationReport = (message: string) => void;
 
 /**
  * Applies `call` to the present project with the browser's time and ids, and
- * dispatches `operationApplied`; true when it applied, false after `report`
- * received the refusal.
+ * dispatches `operationApplied` for a new project. Returns true on success,
+ * or false after `report` receives the refusal.
+ * @throws {Error} When the report callback throws a refusal for a dialog.
  */
 export function runOperation(
-  _deps: CommandDeps,
-  _call: OperationCall,
-  _report: OperationReport,
+  deps: CommandDeps,
+  call: OperationCall,
+  report: OperationReport,
 ): boolean {
-  throw new Error('not implemented');
+  const project = deps.getState().history.present;
+  const applied = applyOperation(project, call, {
+    now: Date.now,
+    newId: () => crypto.randomUUID(),
+  });
+  if (!applied.ok) {
+    if ('cause' in applied) console.error(applied.cause);
+    report(applied.message);
+    return false;
+  }
+  if (applied.project !== project) {
+    deps.dispatch({ type: 'operationApplied', project: applied.project, label: applied.label });
+  }
+  return true;
 }

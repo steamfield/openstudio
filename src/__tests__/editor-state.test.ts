@@ -73,7 +73,11 @@ describe('editor state: document, drafts and history', () => {
     const start = { ...initialEditorState(), selection: pinned };
     const next = titled('Committed');
     const state = run(start, { type: 'projectCommitted', project: next });
-    expect(state.history).toEqual({ past: [start.history.present], present: next, future: [] });
+    expect(state.history).toEqual({
+      past: [{ project: start.history.present, label: 'Edit the chart' }],
+      present: next,
+      future: [],
+    });
     expect(state.autosaveArmed).toBe(true);
     expect(state.selection).toEqual(EMPTY_SELECTION);
   });
@@ -83,7 +87,9 @@ describe('editor state: document, drafts and history', () => {
     const spec = { ...revenueSpec, chrome: { ...revenueSpec.chrome, title: 'Changed' } };
     const state = run(start, { type: 'specChanged', spec });
     expect(state.history.present).toEqual(updateSpec(start.history.present, spec));
-    expect(state.history.past).toEqual([start.history.present]);
+    expect(state.history.past).toEqual([
+      { project: start.history.present, label: 'Edit the chart' },
+    ]);
     expect(state.autosaveArmed).toBe(true);
     expect(state.selection).toBe(pinned);
   });
@@ -110,10 +116,18 @@ describe('editor state: document, drafts and history', () => {
     const before = titled('Before');
     const after = titled('After');
     const undone = run(withHistory(before, after), { type: 'undone' });
-    expect(undone.history).toEqual({ past: [], present: before, future: [after] });
+    expect(undone.history).toEqual({
+      past: [],
+      present: before,
+      future: [{ project: after, label: 'Edit the chart' }],
+    });
     expect(undone.autosaveArmed).toBe(true);
     const redone = run({ ...undone, autosaveArmed: false }, { type: 'redone' });
-    expect(redone.history).toEqual({ past: [before], present: after, future: [] });
+    expect(redone.history).toEqual({
+      past: [{ project: before, label: 'Edit the chart' }],
+      present: after,
+      future: [],
+    });
     expect(redone.autosaveArmed).toBe(true);
     expect(run(undone, { type: 'undone' }).history).toBe(undone.history);
     expect(run(redone, { type: 'redone' }).history).toBe(redone.history);

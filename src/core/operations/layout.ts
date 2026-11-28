@@ -1,9 +1,43 @@
-import type { AnyOperationDef } from './types';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { updateSpec } from '../project';
+import { chartOf } from '../spec-kind';
+import { defineOperation, readBoolean, readOneOf } from './define';
+import { type AnyOperationDef, OperationRefusedError } from './types';
 
 /**
  * Operations for the Layout tab: motion and the OpenChart attribution.
  * The registry imports this list; add an operation here and nowhere else.
  */
 
+const MOTION_CHOICES = ['fluid', 'subtle', 'default', 'off'] as const;
+
+/** A Motion choice: the fluid or subtle preset, the standard animation, or none. */
+export type MotionChoice = (typeof MOTION_CHOICES)[number];
+
+/** Sets the chart's animation to the choice used by the Layout tab. */
+export function withMotion(chart: ChartSpec, value: MotionChoice): ChartSpec {
+  if (value === 'off') return { ...chart, animation: false };
+  if (value === 'default') return { ...chart, animation: true };
+  return { ...chart, animation: value };
+}
+
 /** Every operation in this area, in the order the registry lists them. */
-export const layoutOperations: readonly AnyOperationDef[] = [];
+export const layoutOperations: readonly AnyOperationDef[] = [
+  defineOperation({
+    name: 'layout.setMotion',
+    parse: (input) => readOneOf(input, 'choice', MOTION_CHOICES),
+    label: (choice) => `Set motion to ${choice === 'default' ? 'standard' : choice}`,
+    run(project, choice) {
+      const chart = chartOf(project.spec);
+      if (!chart)
+        throw new OperationRefusedError('Motion applies to charts. Choose a chart type first.');
+      return updateSpec(project, withMotion(chart, choice));
+    },
+  }),
+  defineOperation({
+    name: 'layout.setWatermark',
+    parse: (input) => readBoolean(input, 'watermark'),
+    label: (watermark) => `${watermark ? 'Show' : 'Hide'} the OpenChart attribution`,
+    run: (project, watermark) => updateSpec(project, { ...project.spec, watermark }),
+  }),
+];
