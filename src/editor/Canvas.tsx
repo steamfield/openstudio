@@ -5,6 +5,7 @@ import { CanvasToolbar } from './CanvasToolbar';
 import { NoDataScreen } from './canvas/NoDataScreen';
 import { ObservationDetails } from './canvas/ObservationDetails';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
+import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
 
 /**
@@ -12,7 +13,8 @@ import { useEditor } from './EditorProvider';
  * chart, the editing hint and the observation details. Shown, it is the page's
  * `main` landmark. It stays mounted in every step; hidden, it keeps its column
  * width but takes no height, no pointer and no focus, and gives up the `main`
- * role, so the chart keeps its element and geometry.
+ * role, so the chart keeps its element and geometry. Revealed by a step change,
+ * it scrolls back into view if the page was left scrolled past it.
  * The Preview is never unmounted: with no data it is hidden under the no-data
  * screen, and when it cannot draw, the render-error notice sits above it.
  * Closing the observation details clears the pins and moves focus to the paper,
@@ -95,7 +97,9 @@ function EditHint(): JSX.Element {
 /** The desk with its toolbar, the paper holding the chart, and the observation details. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
   const { state, spec, isChart, hasData, previewRef } = useEditor();
+  const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
+  useRevealInView(canvasRef, isHidden);
   const closeObservationDetails = (): void => {
     previewRef.current?.clearSelection();
     paperRef.current?.focus();
@@ -103,6 +107,7 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
   return (
     // The role changes instead of the element, which would remount the chart.
     <section
+      ref={canvasRef}
       aria-label="Canvas"
       role={isHidden ? undefined : 'main'}
       inert={isHidden}
