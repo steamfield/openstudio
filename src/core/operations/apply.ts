@@ -1,5 +1,13 @@
-import type { StudioProject } from '../project';
-import type { OperationCall, OperationContext, OperationResult } from './types';
+import { validateSpec } from '@opendata-ai/openchart-engine';
+import { type StudioProject, serializeProject } from '../project';
+import { isSupported } from '../spec-kind';
+import { operations } from './registry';
+import {
+  type OperationCall,
+  type OperationContext,
+  OperationInputError,
+  type OperationResult,
+} from './types';
 
 /**
  * Running operations: lookup in the registry, input parsing, the pure run, and
@@ -8,6 +16,35 @@ import type { OperationCall, OperationContext, OperationResult } from './types';
  * `{ ok: false }` result.
  */
 
+const UNSUPPORTED_SPEC =
+  'Studio supports charts, maps, and tables. Use the library for other visualization types.';
+
+type OperationFailure = Extract<OperationResult, { ok: false }>;
+
+function caughtFailure(reason: OperationFailure['reason'], cause: unknown): OperationFailure {
+  const message = cause instanceof Error ? cause.message : 'The operation could not be applied.';
+  const failure: OperationFailure = { ok: false, reason, message };
+  // Like Error.cause, the diagnostic stays available without becoming part of serialized output.
+  return Object.defineProperty(failure, 'cause', { value: cause });
+}
+
+function validationFailure(project: StudioProject): OperationFailure | null {
+  try {
+    serializeProject(project);
+    if (!isSupported(project.spec))
+      return { ok: false, reason: 'invalid', message: UNSUPPORTED_SPEC };
+    const validation = validateSpec(project.spec);
+    if (validation.valid) return null;
+    return {
+      ok: false,
+      reason: 'invalid',
+      message: validation.errors.map((error) => error.message).join('\n'),
+    };
+  } catch (cause) {
+    return caughtFailure('invalid', cause);
+  }
+}
+
 /**
  * The project after `call`, with the operation's label, or why it did not apply:
  * `unknown` (no such operation), `input` (naming the field), `refused` (the
@@ -15,23 +52,48 @@ import type { OperationCall, OperationContext, OperationResult } from './types';
  * project-size or unsupported-type message). Never mutates `project`.
  */
 export function applyOperation(
-  _project: StudioProject,
-  _call: OperationCall,
-  _context: OperationContext,
+  project: StudioProject,
+  call: OperationCall,
+  context: OperationContext,
 ): OperationResult {
-  throw new Error('not implemented');
+  const { name, input } = call;
+  if (!Object.hasOwn(operations, name))
+    return { ok: false, reason: 'unknown', message: `There is no operation named “${name}”.` };
+
+  const operation = operations[name];
+  try {
+    const parsed = operation.parse(input);
+    const next = operation.run(project, parsed, context);
+    return (
+      validationFailure(next) ?? {
+        ok: true,
+        project: next,
+        label: operation.label(parsed, project),
+      }
+    );
+  } catch (cause) {
+    return caughtFailure(cause instanceof OperationInputError ? 'input' : 'refused', cause);
+  }
 }
 
 /**
  * The project after every call in order, as one change labelled `label` or the
  * first call's label; all or nothing, so the first failure is the result and
- * no partial project is returned.
+ * no partial project is returned. An empty list leaves the project as it was
+ * and uses the given label or an empty string.
  */
 export function applyOperations(
-  _project: StudioProject,
-  _calls: readonly OperationCall[],
-  _context: OperationContext,
-  _label?: string,
+  project: StudioProject,
+  calls: readonly OperationCall[],
+  context: OperationContext,
+  label?: string,
 ): OperationResult {
-  throw new Error('not implemented');
+  let next = project;
+  for (const call of calls) {
+    const applied = applyOperation(next, call, context);
+    if (!applied.ok) return applied;
+    next = applied.project;
+    label ??= applied.label;
+  }
+  return { ok: true, project: next, label: label ?? '' };
 }

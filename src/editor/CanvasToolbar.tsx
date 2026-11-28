@@ -10,6 +10,7 @@ import {
   Switch,
 } from '../ui';
 import { useEditor } from './EditorProvider';
+import { HistoryButtons } from './HistoryButtons';
 
 /**
  * The canvas toolbar: the preview width as a preset or in pixels, undo and
@@ -64,11 +65,10 @@ function WidthControls(): JSX.Element {
 
 /** Undo, redo and replay. */
 function HistoryControls(): JSX.Element {
-  const { dispatch, canUndo, canRedo, undo, redo } = useEditor();
+  const { dispatch } = useEditor();
   return (
     <div className="flex items-center gap-1">
-      <Button variant="ghost" icon="undo" aria-label="Undo" isDisabled={!canUndo} onPress={undo} />
-      <Button variant="ghost" icon="redo" aria-label="Redo" isDisabled={!canRedo} onPress={redo} />
+      <HistoryButtons />
       <Button variant="ghost" onPress={() => dispatch({ type: 'replayed' })}>
         Replay
       </Button>

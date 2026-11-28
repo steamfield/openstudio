@@ -11,7 +11,6 @@ import { messageOf } from './errors';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
 import type { EditorRoute } from './routes';
 import { runOperation } from './run-operation';
-import { selectTitle } from './selectors';
 import { startDocument } from './start-chart';
 import type { EditorAction, EditorState } from './state';
 
@@ -177,19 +176,6 @@ function chooseSample(deps: CommandDeps, id: string): void {
   );
 }
 
-/**
- * Sets the title text, in the object form when the title already uses it. The
- * displayed title, which the Name field starts from, counts as unchanged, and
- * so does an empty title on a spec that has none.
- */
-function rename(deps: CommandDeps, title: string): void {
-  const spec = present(deps).spec;
-  const current = spec.chrome?.title;
-  if (title === selectTitle(spec) || (title === '' && current === undefined)) return;
-  const next = typeof current === 'object' ? { ...current, text: title } : title;
-  changeSpec(deps, { ...spec, chrome: { ...spec.chrome, title: next } }, showNotice);
-}
-
 /** Reads the draft slot again and commits what it holds. */
 function reopenDraft(deps: CommandDeps): void {
   try {
@@ -252,7 +238,11 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     chooseSample: (id) => chooseSample(deps, id),
     importDocument: (text, options) => importDocument(deps, dialogEdits, text, options),
     applyJson: (text) => applyJson(deps, dialogEdits, text),
-    rename: (title) => rename(deps, title),
+    rename(title) {
+      runOperation(deps, { name: 'document.rename', input: { title } }, (message) =>
+        showNotice(deps, message),
+      );
+    },
     reopenDraft: () => reopenDraft(deps),
     exportAs: () => exportAs(deps),
     downloadProject: () => downloadProject(deps),

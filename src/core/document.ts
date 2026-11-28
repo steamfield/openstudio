@@ -1,17 +1,26 @@
-import type { DataRow, FieldMetadata, VizSpec } from '@opendata-ai/openchart-core';
+/** Delimited data imports, field types and import limits. */
+
+import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { csvParseRows, tsvParseRows } from 'd3-dsv';
 
+/** The types a source field can use. */
 export type FieldType = 'text' | 'number' | 'date';
+/** Imported rows, their inferred field types and the generated identity field. */
 export interface ImportedData {
   rows: DataRow[];
   fields: Record<string, FieldType>;
   key: string;
 }
 
+/** The size limit on imported text in bytes. */
 export const MAX_IMPORT_BYTES = 5_000_000;
+/** The row limit on imported data. */
 export const MAX_IMPORT_ROWS = 20_000;
 
-/** Apply the same limit to files, pasted text, JSON, and recovered drafts. */
+/**
+ * Applies the same limit to files, pasted text, JSON, and recovered drafts.
+ * @throws {Error} When the source exceeds the import size limit.
+ */
 export function checkImportSize(text: string): void {
   if (new Blob([text]).size > MAX_IMPORT_BYTES)
     throw new Error('Choose a document smaller than 5 MB.');
@@ -53,6 +62,10 @@ export function inferField(values: unknown[]): FieldType {
   return 'text';
 }
 
+/**
+ * Converts a source value to its field type, with empty values represented as null.
+ * @throws {Error} When the value is invalid for the field type.
+ */
 export function coerceField(value: unknown, type: FieldType): unknown {
   if (value === '' || value == null) return null;
   if (type === 'text') return String(value);
@@ -122,6 +135,10 @@ function validateDelimitedQuotes(text: string, delimiter: string): void {
   if (quoted) invalid();
 }
 
+/**
+ * Reads CSV or TSV into rows with inferred field types and generated identities.
+ * @throws {Error} When the input is malformed, reserved headings are used, or an import limit is exceeded.
+ */
 export function importDelimited(
   text: string,
   id: () => string = () => crypto.randomUUID(),
@@ -171,35 +188,4 @@ export function importDelimited(
   };
   checkImportSize(JSON.stringify(imported.rows));
   return imported;
-}
-
-export interface DocumentHistory<T = VizSpec> {
-  past: T[];
-  present: T;
-  future: T[];
-}
-export function editDocument(
-  history: DocumentHistory<VizSpec>,
-  next: VizSpec,
-): DocumentHistory<VizSpec>;
-export function editDocument<T>(history: DocumentHistory<T>, next: T): DocumentHistory<T>;
-export function editDocument<T>(history: DocumentHistory<T>, next: T): DocumentHistory<T> {
-  if (JSON.stringify(history.present) === JSON.stringify(next)) return history;
-  return { past: [...history.past, history.present].slice(-100), present: next, future: [] };
-}
-export function undoDocument<T>(history: DocumentHistory<T>): DocumentHistory<T> {
-  if (!history.past.length) return history;
-  return {
-    past: history.past.slice(0, -1),
-    present: history.past[history.past.length - 1],
-    future: [history.present, ...history.future],
-  };
-}
-export function redoDocument<T>(history: DocumentHistory<T>): DocumentHistory<T> {
-  if (!history.future.length) return history;
-  return {
-    past: [...history.past, history.present],
-    present: history.future[0],
-    future: history.future.slice(1),
-  };
 }

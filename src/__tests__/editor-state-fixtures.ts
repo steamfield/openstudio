@@ -40,5 +40,8 @@ export function run(state: EditorState, ...actions: EditorAction[]): EditorState
 
 /** The initial state with `before` as its only undo step and the present `after`. */
 export function withHistory(before: StudioProject, after: StudioProject): EditorState {
-  return { ...initialEditorState(), history: { past: [before], present: after, future: [] } };
+  return {
+    ...initialEditorState(),
+    history: { past: [{ project: before, label: 'Edit the chart' }], present: after, future: [] },
+  };
 }
