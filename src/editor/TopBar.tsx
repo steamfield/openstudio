@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { Badge } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
-import { formatRoute, STEP_LABELS, STEPS, type Step, stepRoute } from './routes';
+import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from './routes';
 import { selectCheckCount, selectPublishLabel } from './selectors';
 
 /**
@@ -56,11 +56,11 @@ function SaveState(): JSX.Element {
 
 /** One step's anchor; Publish carries the failed-check count in its text and name. */
 function StepLink({ step }: { step: Step }): JSX.Element {
-  const { route, state, failedChecks } = useEditor();
+  const { chartId, route, state, failedChecks } = useEditor();
   const showsChecks = step === 'publish' && failedChecks > 0;
   return (
     <a
-      href={formatRoute(stepRoute(step, state.visualizeTab))}
+      href={chartHash(chartId, stepRoute(step, state.visualizeTab))}
       aria-current={route.name === step ? 'step' : undefined}
       aria-label={showsChecks ? selectPublishLabel(failedChecks) : undefined}
       className={STEP_LINK_CLASSES}

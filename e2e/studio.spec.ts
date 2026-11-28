@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { pickSuggestion } from './support/chart-type';
 import { chooseSample, importData, startImport, submitImport } from './support/data';
 import {
@@ -6,19 +6,14 @@ import {
   choose,
   chosen,
   closeDialog,
-  failStorageWrites,
   frames,
-  seedDraft,
-  storedDraft,
   textOf,
   throttle,
 } from './support/fixtures';
-import { downloadRecoveryDraft, reopenDraft } from './support/documentMenu';
 import { inspector } from './support/sheet';
 import {
   chartSurface,
   goToStep,
-  notice,
   openEditor,
   paper,
   previewThrough,
@@ -28,11 +23,6 @@ import {
 } from './support/shell';
 import { exportAs } from './support/publish';
 import { goToTab } from './support/steps';
-
-async function expectNotice(page: Page, text: string) {
-  await expect(notice(page)).toBeVisible();
-  await expect(notice(page)).toContainText(text);
-}
 
 test.beforeEach(async ({ page }, info) => {
   await throttle(page, info);
@@ -133,6 +123,20 @@ test('invalid imports are actionable and do not replace the current document', a
   await expect(page.getByRole('alert')).toContainText('unique');
   await closeDialog(page);
   await expect(paper(page)).toContainText('Amazon pulls away');
+  const malformed = JSON.stringify({
+    mark: 'bar',
+    data: [{ name: 'A', value: 1 }],
+    encoding: {
+      x: { field: 'name', type: 'nominal' },
+      y: { field: 'value', type: 'quantitative' },
+    },
+    chrome: { title: { text: { bad: true } } },
+  });
+  await startImport(page, malformed);
+  await submitImport(page);
+  await expect(page.getByRole('alert')).toContainText('string text');
+  await closeDialog(page);
+  await expect(paper(page)).toContainText('Amazon pulls away');
 });
 
 test('keyboard inspection pins exact source values and Escape dismisses them', async ({ page }) => {
@@ -226,57 +230,6 @@ test('table pins never display stale evidence after corrections or imports', asy
   await importData(page, 'name,value\nNew row,7');
   await goToStep(page, 'Visualize');
   await expect(details).not.toContainText('MSFT');
-});
-
-test('malformed chrome imports and saved drafts are recoverable', async ({ page }) => {
-  const malformed = JSON.stringify({
-    mark: 'bar',
-    data: [{ name: 'A', value: 1 }],
-    encoding: {
-      x: { field: 'name', type: 'nominal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
-    chrome: { title: { text: { bad: true } } },
-  });
-  await startImport(page, malformed);
-  await submitImport(page);
-  await expect(page.getByRole('alert')).toContainText('string text');
-  await closeDialog(page);
-  await expect(paper(page)).toContainText('Amazon pulls away');
-  await seedDraft(page, malformed);
-  await page.reload();
-  await expectNotice(page, 'The saved draft could not be opened.');
-  await expect(paper(page)).toContainText('Amazon pulls away');
-  expect(await storedDraft(page)).toBe(malformed);
-  await importData(page, 'name,value\nRecovered,1');
-  await expect(page.getByLabel('name, row 1', { exact: true })).toHaveValue('Recovered');
-  await expect(saveState(page)).toHaveText('Saved');
-  expect(await downloadRecoveryDraft(page)).toBe(malformed);
-  await page.reload();
-  await goToStep(page, 'Data');
-  await expect(page.getByLabel('name, row 1', { exact: true })).toHaveValue('Recovered');
-  expect(await downloadRecoveryDraft(page)).toBe(malformed);
-});
-
-test('failed recovery preservation keeps the original through edits and reloads', async ({ page }) => {
-  const raw = '  { unreadable original draft\n';
-  await seedDraft(page, raw);
-  await failStorageWrites(page, 'openchart.studio.draft.v1.recovery.');
-  await page.reload();
-  await expectNotice(page, 'This browser could not preserve a recovery copy.');
-  await reopenDraft(page);
-  await expectNotice(page, 'This browser could not preserve a recovery copy.');
-  await importData(page, 'name,value\nNew work,2');
-  await expect(page.getByLabel('name, row 1', { exact: true })).toHaveValue('New work');
-  // Page-hide flushes must use the same protection as the debounced autosave.
-  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-  await expectNotice(page, 'Automatic saving is disabled to protect the original draft.');
-  expect(await storedDraft(page)).toBe(raw);
-  expect(await downloadRecoveryDraft(page)).toBe(raw);
-  await page.reload();
-  await expectNotice(page, 'This browser could not preserve a recovery copy.');
-  expect(await storedDraft(page)).toBe(raw);
-  expect(await downloadRecoveryDraft(page)).toBe(raw);
 });
 
 test('map PNG exports preserve the authored background and meaningful country details', async ({

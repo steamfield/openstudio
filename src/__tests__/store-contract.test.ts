@@ -1,0 +1,164 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { StaleWriteError, StoreFullError } from '../store/errors';
+import { createMemoryStore } from '../store/memory-store';
+import type { ChartStore } from '../store/types';
+import { chartFixture } from '../test/chart-fixtures';
+import { indexedStore } from '../test/indexed-store';
+
+describe.each([
+  ['memory', createMemoryStore],
+  ['IndexedDB', indexedStore],
+] as const)('%s store', (_name, createStore: () => ChartStore | Promise<ChartStore>) => {
+  it('returns null for an unknown id and reads back metadata and body after a put', async () => {
+    const store = await createStore();
+    const record = chartFixture();
+    expect(await store.get(record.meta.id)).toBeNull();
+    const meta = await store.put(record, { expectedRevision: null });
+    expect(meta).toEqual({ ...record.meta, revision: 1 });
+    expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
+  });
+
+  it('advances revisions on each write', async () => {
+    const store = await createStore();
+    const record = chartFixture();
+    expect((await store.put(record)).revision).toBe(1);
+    expect((await store.put(record, { expectedRevision: 1 })).revision).toBe(2);
+    expect((await store.put(record, { expectedRevision: 2 })).revision).toBe(3);
+  });
+
+  it.each([
+    0,
+    null,
+  ])('refuses a write at revision %s and leaves the stored record intact', async (expectedRevision) => {
+    const store = await createStore();
+    const record = chartFixture();
+    const current = await store.put(record);
+    const put = store.put(chartFixture(current.id, { title: 'Another tab' }), { expectedRevision });
+    await expect(put).rejects.toBeInstanceOf(StaleWriteError);
+    await expect(put).rejects.toMatchObject({ current });
+    expect(await store.get(current.id)).toEqual({ meta: current, body: record.body });
+  });
+
+  it('reports null metadata when the expected revision belongs to a missing chart', async () => {
+    const store = await createStore();
+    const record = chartFixture();
+    const write = store.put(record, { expectedRevision: 1 });
+    await expect(write).rejects.toBeInstanceOf(StaleWriteError);
+    await expect(write).rejects.toMatchObject({ current: null });
+    expect(await store.get(record.meta.id)).toBeNull();
+  });
+
+  it('lists metadata newest first, excluding deleted charts unless requested', async () => {
+    const store = await createStore();
+    const old = await store.put(chartFixture('old', { updatedAt: 10 }));
+    const removed = await store.put(chartFixture('removed', { updatedAt: 20 }));
+    const recent = await store.put(chartFixture('recent', { updatedAt: 30 }));
+    await store.delete(removed.id, 40);
+    expect(await store.list()).toEqual([recent, old]);
+    expect((await store.list({ includeDeleted: true })).map(({ id }) => id)).toEqual([
+      recent.id,
+      removed.id,
+      old.id,
+    ]);
+  });
+
+  it('advances revisions on delete and restore and retains the same body', async () => {
+    const store = await createStore();
+    const record = chartFixture();
+    const meta = await store.put(record);
+    await store.delete(meta.id, 200);
+    expect(await store.get(meta.id)).toEqual({
+      meta: { ...meta, deletedAt: 200, revision: 2 },
+      body: record.body,
+    });
+    await store.restore(meta.id);
+    expect(await store.get(meta.id)).toEqual({ meta: { ...meta, revision: 3 }, body: record.body });
+  });
+
+  it('rejects a conditional write against deleted metadata and only restore clears deletion', async () => {
+    const store = await createStore();
+    const record = chartFixture();
+    const meta = await store.put(record);
+    await store.delete(meta.id, 200);
+    const deleted = await store.get(meta.id);
+    expect(deleted?.meta.deletedAt).toBe(200);
+    const write = store.put(record, { expectedRevision: deleted?.meta.revision });
+    await expect(write).rejects.toBeInstanceOf(StaleWriteError);
+    await expect(write).rejects.toMatchObject({ current: deleted?.meta });
+    expect(await store.get(meta.id)).toEqual(deleted);
+    await store.put(record);
+    expect((await store.get(meta.id))?.meta.deletedAt).toBe(200);
+    expect(await store.list()).toEqual([]);
+    await store.restore(meta.id);
+    expect((await store.list()).map(({ id }) => id)).toEqual([meta.id]);
+    expect((await store.get(meta.id))?.meta.deletedAt).toBeUndefined();
+  });
+
+  it('purges both parts of only charts deleted before the cutoff', async () => {
+    const store = await createStore();
+    const purged = await store.put(chartFixture('purged'));
+    const kept = await store.put(chartFixture('kept'));
+    const live = await store.put(chartFixture('live'));
+    await store.delete(purged.id, 199);
+    await store.delete(kept.id, 200);
+    expect(await store.purge(200)).toBe(1);
+    expect(await store.get(purged.id)).toBeNull();
+    expect((await store.list({ includeDeleted: true })).map(({ id }) => id).sort()).toEqual([
+      'kept',
+      'live',
+    ]);
+    expect(await store.get(kept.id)).toMatchObject({ meta: { deletedAt: 200 } });
+    expect(await store.get(live.id)).toMatchObject({ meta: live });
+    expect(await store.purge(200)).toBe(0);
+  });
+
+  it('returns copies from put, get and list', async () => {
+    const store = await createStore();
+    const record = chartFixture();
+    (await store.put(record)).title = 'put result changed';
+    const result = (await store.get(record.meta.id))!;
+    result.meta.title = 'get result changed';
+    result.body = '{}';
+    (await store.list())[0].title = 'list result changed';
+    expect(await store.get(record.meta.id)).toEqual({
+      meta: { ...record.meta, revision: 1 },
+      body: record.body,
+    });
+  });
+});
+
+describe('IndexedDB capacity errors', () => {
+  it.each([
+    'request',
+    'transaction',
+  ] as const)('keeps the cause of quota exhaustion from the %s', async (boundary) => {
+    const store = await indexedStore();
+    const quota = new DOMException('Browser quota reached', 'QuotaExceededError');
+    const put = IDBObjectStore.prototype.put;
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      value,
+      key,
+    ) {
+      if (this.name !== 'bodies') return put.call(this, value, key);
+      if (boundary === 'request') throw quota;
+      const tx = this.transaction;
+      tx.addEventListener('abort', () => Object.defineProperty(tx, 'error', { value: quota }), {
+        once: true,
+      });
+      const request = put.call(this, value, key);
+      request.addEventListener('success', () => {
+        Object.defineProperty(tx, 'error', { value: quota, configurable: true });
+        tx.abort();
+      });
+      return request;
+    });
+    onTestFinished(() => spy.mockRestore());
+    const record = chartFixture();
+    const write = store.put(record);
+    await expect(write).rejects.toBeInstanceOf(StoreFullError);
+    await expect(write).rejects.toHaveProperty('cause', quota);
+    expect(await store.get(record.meta.id)).toBeNull();
+  });
+});

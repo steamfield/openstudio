@@ -7,9 +7,9 @@ import type {
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../core/history';
 import { newProject, type StudioProject, updateSpec } from '../core/project';
-import type { RecoveryDraft } from '../drafts';
 import type { SupportedSpec } from '../Preview';
 import { revenueSpec } from '../patterns';
+import type { ChartMeta } from '../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import type { EditorRoute, VisualizeTab } from './routes';
@@ -29,8 +29,8 @@ export type ExportFormat = 'svg' | 'png' | 'csv';
 /** Which rows the Data step shows: the source as imported, or the prepared rows the chart plots. */
 export type DataView = 'source' | 'prepared';
 
-/** Where the latest edit is on its way to the browser's draft slot. */
-export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed';
+/** Where the latest edit is on its way to the chart store. */
+export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed' | 'conflict';
 
 /** The modal dialog that is open, if any. */
 export type EditorDialog = 'import' | 'json' | 'fix';
@@ -39,7 +39,7 @@ export type EditorDialog = 'import' | 'json' | 'fix';
  * What raised a notice: opening the draft slot, a failed save, an export, or
  * any other command. The notice row offers "Download project" only for `save`.
  */
-export type NoticeSource = 'draft' | 'save' | 'export' | 'command';
+export type NoticeSource = 'draft' | 'save' | 'export' | 'command' | 'conflict';
 
 /** A message in the notice row under the top bar. */
 export interface EditorNotice {
@@ -49,6 +49,8 @@ export interface EditorNotice {
   message: string;
   /** What raised it, which decides the actions the row offers. */
   source: NoticeSource;
+  /** The reason a write failed, when the source is save. */
+  kind?: 'full' | 'failed';
 }
 
 /** The canvas selection when nothing is previewed or pinned. */
@@ -60,16 +62,8 @@ export interface EditorState {
   history: NamedHistory;
   /** Set by an edit, so the next new present is saved. */
   autosaveArmed: boolean;
-  /** The sample the document started from: 'line', '' after an import or restore, or a pattern id. */
-  sample: string;
-
-  /** The draft slot's state as the top bar shows it. */
+  /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
-  /** True when saving could overwrite an original draft the browser could not preserve. */
-  autosaveBlocked: boolean;
-  /** Unreadable or replaced drafts kept in this browser, oldest first. */
-  recoveries: RecoveryDraft[];
-
   /** The Visualize tab the step link reopens. */
   visualizeTab: VisualizeTab;
 
@@ -109,15 +103,12 @@ export interface EditorState {
   notice: EditorNotice | null;
 }
 
-/** The editor before a draft is read: the revenue sample on Visualize, Refine, at 768px. */
+/** The editor before a chart is read: the revenue sample on Visualize, Refine, at 768px. */
 export function initialEditorState(): EditorState {
   return {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     autosaveArmed: false,
-    sample: 'line',
     saveStatus: 'idle',
-    autosaveBlocked: false,
-    recoveries: [],
     visualizeTab: 'refine',
     question: 'comparison',
     roles: {},
@@ -139,8 +130,7 @@ export function initialEditorState(): EditorState {
 
 /** Something that happened, which the reducer turns into the next state. */
 export type EditorAction =
-  | { type: 'draftOpened'; recoveries: RecoveryDraft[]; autosaveBlocked: boolean; message: string }
-  | { type: 'draftRestored'; project: StudioProject }
+  | { type: 'chartOpened'; project: StudioProject; revision: number }
   | { type: 'projectCommitted'; project: StudioProject }
   | { type: 'operationApplied'; project: StudioProject; label: string }
   | { type: 'specChanged'; spec: SupportedSpec }
@@ -169,7 +159,8 @@ export type EditorAction =
   | { type: 'noticeDismissed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
-  | { type: 'saveFailed'; message: string }
+  | { type: 'saveFailed'; kind: 'full' | 'failed'; message: string }
+  | { type: 'saveConflicted'; current: ChartMeta }
   | { type: 'routeChanged'; route: EditorRoute };
 
 /** One reducer per action type, each given the action already narrowed to its type. */
@@ -184,17 +175,12 @@ const LEGACY_EDIT_LABEL = 'Edit the chart';
 
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
-  draftOpened: (state, { recoveries, autosaveBlocked, message }) => ({
-    ...state,
-    recoveries,
-    autosaveBlocked,
-    notice: message ? { tone: 'info', message, source: 'draft' } : null,
-  }),
-  draftRestored: (state, { project }) => ({
+  chartOpened: (state, { project }) => ({
     ...state,
     history: { past: [], present: project, future: [] },
+    autosaveArmed: false,
     saveStatus: 'saved',
-    sample: '',
+    notice: null,
   }),
   projectCommitted: (state, { project }) => ({
     ...state,
@@ -219,16 +205,14 @@ const documentReducers = {
   redone: (state) => ({ ...state, history: redoHistory(state.history), autosaveArmed: true }),
   imported: (state, { kind }) => ({
     ...state,
-    sample: '',
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,
     dialog: null,
     visualizeTab: kind === 'new' ? 'chart-type' : state.visualizeTab,
   }),
-  sampleChosen: (state, { id }) => ({
+  sampleChosen: (state) => ({
     ...state,
-    sample: id,
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,

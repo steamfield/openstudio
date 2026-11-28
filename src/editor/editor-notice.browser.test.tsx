@@ -1,9 +1,9 @@
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../App';
 import { newProject } from '../core/project';
-import { DRAFT_KEY } from '../drafts';
 import { revenueSpec } from '../patterns';
+import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { captureProjectDownload, renameDocument } from './document-menu.browser';
 
@@ -21,40 +21,10 @@ function notifications(studio: Studio) {
   return studio.getByRole('status', { name: 'Notifications', exact: true });
 }
 
-function seedMalformedDraft() {
-  const clear = Storage.prototype.clear;
-  const storage = vi.spyOn(Storage.prototype, 'clear').mockImplementationOnce(function (
-    this: Storage,
-  ) {
-    clear.call(this);
-    this.setItem(DRAFT_KEY, '{ malformed draft');
-  });
-  onTestFinished(() => {
-    storage.mockRestore();
-  });
-}
-
-function failStorageWrites(prefix: string) {
-  const setItem = Storage.prototype.setItem;
-  const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
-    this: Storage,
-    key: string,
-    value: string,
-  ) {
-    if (this === localStorage && key.startsWith(prefix))
-      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
-    setItem.call(this, key, value);
-  });
-  onTestFinished(() => {
-    storage.mockRestore();
-  });
-  return storage;
-}
-
-test('save status goes from Draft to Saving to Saved and stays Saved when reopened', async () => {
+test('save status goes from Saved to Saving to Saved and stays Saved when reopened', async () => {
   const studio = await renderStudio();
   const status = saveStatus(studio);
-  await expect.element(status).toMatchTextContent(/^Draft$/);
+  await expect.element(status).toMatchTextContent(/^Saved$/);
   const output = await status.findElement();
   const states = [output.textContent];
   const observer = new MutationObserver(() => {
@@ -65,9 +35,9 @@ test('save status goes from Draft to Saving to Saved and stays Saved when reopen
 
   await renameDocument(studio, 'Saved title');
   await expect.element(status).toMatchTextContent(/^Saved$/);
-  expect(states).toEqual(['Draft', 'Saving', 'Saved']);
+  expect(states).toEqual(['Saved', 'Saving', 'Saved']);
 
-  // Mount a fresh app with the draft the edit wrote still in browser storage.
+  // Mount a fresh app with the chart the edit wrote still in browser storage.
   await studio.unmount();
   const reopened = await render(<App />);
   await expect.element(saveStatus(reopened)).toMatchTextContent(/^Saved$/);
@@ -76,29 +46,21 @@ test('save status goes from Draft to Saving to Saved and stays Saved when reopen
     .toBeVisible();
 });
 
-test('opening a saved draft immediately shows Saved', async () => {
+test('opening a stored chart shows Saved', async () => {
   const studio = await renderStudio({ project: newProject(revenueSpec) });
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
 });
 
 test('a failed save shows Not saved and offers a working project download', async () => {
-  failStorageWrites(DRAFT_KEY);
   const studio = await renderStudio();
+  failChartWrites();
   const files = captureProjectDownload();
   await renameDocument(studio, 'Unsaved title');
 
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
   const failure = notice(studio);
   await expect
-    .element(failure.getByText('Your changes are not saved in this browser', { exact: true }))
-    .toBeVisible();
-  await expect
-    .element(
-      failure.getByText(
-        'This browser could not save the draft. Download project to keep your source data and preparation.',
-        { exact: true },
-      ),
-    )
+    .element(failure.getByText('This browser is out of space', { exact: true }))
     .toBeVisible();
   await failure.getByRole('button', { name: 'Download project', exact: true }).click();
   expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
@@ -106,12 +68,12 @@ test('a failed save shows Not saved and offers a working project download', asyn
 });
 
 test('the failed-save notice still offers Download project after a later save succeeds', async () => {
-  const storage = failStorageWrites(DRAFT_KEY);
   const studio = await renderStudio();
+  failChartWrites();
   await renameDocument(studio, 'Unsaved title');
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
 
-  storage.mockRestore();
+  restoreChartWrites();
   await renameDocument(studio, 'Saved title');
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
   await expect
@@ -119,13 +81,14 @@ test('the failed-save notice still offers Download project after a later save su
     .toBeVisible();
 });
 
-test('if a malformed draft cannot be recovered, blocked autosave shows Not saved', async () => {
-  seedMalformedDraft();
-  failStorageWrites(`${DRAFT_KEY}.recovery.`);
+test('a damaged chart opens its library row, not the editor', async () => {
   const studio = await renderStudio();
-  await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
+  await seedDamagedChart('  { damaged original\n');
+  location.hash = '#/chart/damaged-chart/data';
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect.element(studio.getByText('Damaged chart', { exact: true })).toBeVisible();
+  await expect.element(studio.getByRole('navigation', { name: 'Steps' })).not.toBeInTheDocument();
 });
-
 test('the Notifications live region starts mounted and empty', async () => {
   const studio = await renderStudio();
   await expect.element(notice(studio)).not.toBeInTheDocument();
@@ -133,12 +96,16 @@ test('the Notifications live region starts mounted and empty', async () => {
   await expect.element(notifications(studio)).toMatchTextContent(/^$/);
 });
 
-test('the malformed-draft notice persists across steps and dismissal empties the live region', async () => {
-  seedMalformedDraft();
-  const studio = await renderStudio();
+test('an export notice persists across steps and dismissal empties the live region', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  captureProjectDownload();
   const liveRegion = notifications(studio);
-  const message = /^The saved draft could not be opened\./;
+  const message = /^Your SVG export is ready\.$/;
   const announcement = await liveRegion.findElement();
+  await studio
+    .getByRole('group', { name: 'Export', exact: true })
+    .getByRole('button', { name: 'Export', exact: true })
+    .click();
   await expect.element(liveRegion).toMatchTextContent(message);
 
   const steps = studio.getByRole('navigation', { name: 'Steps' });

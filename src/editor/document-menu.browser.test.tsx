@@ -77,14 +77,36 @@ test('Download project hands the named project to the browser', async () => {
   expect(JSON.parse(await files[0].text).spec.chrome.title).toBe(SAMPLE_TITLE);
 });
 
-test('Import project opens Start with your data from the document menu', async () => {
+test('the document menu offers the six chart controls in order', async () => {
   const studio = await renderStudio();
   await documentTrigger(studio).click();
-  await studio
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Import project', exact: true })
-    .click();
+  const menu = studio.getByRole('dialog');
   await expect
-    .element(studio.getByRole('dialog', { name: 'Start with your data', exact: true }))
-    .toBeVisible();
+    .element(menu.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue(SAMPLE_TITLE);
+  const actions = menu.getByRole('button');
+  await expect.element(actions).toHaveLength(5);
+  for (const [index, name] of [
+    'Duplicate',
+    'Download project',
+    'View JSON',
+    'Back to all charts',
+    'Delete chart',
+  ].entries()) {
+    await expect.element(actions.nth(index)).toHaveAccessibleName(name);
+  }
+});
+
+test('Import projects lives in the library instead of the document menu', async () => {
+  const studio = await renderStudio();
+  await documentTrigger(studio).click();
+  const menu = studio.getByRole('dialog');
+  await expect
+    .element(menu.getByRole('button', { name: 'Import project', exact: true }))
+    .not.toBeInTheDocument();
+  await menu.getByRole('button', { name: 'Back to all charts', exact: true }).click();
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Import projects', exact: true }))
+    .toBeDisabled();
 });

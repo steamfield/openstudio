@@ -1,5 +1,4 @@
 import { type JSX, type KeyboardEvent, useRef, useState } from 'react';
-import { DRAFT_KEY, type RecoveryDraft } from '../drafts';
 import { Button, Field, Icon, Popover, TextField } from '../ui';
 import { useEditor } from './EditorProvider';
 
@@ -18,26 +17,13 @@ interface MenuAction {
   run: () => void;
 }
 
-/** The download button's name for each recovery draft, naming which draft it is. */
-function recoveryLabel(draft: RecoveryDraft, index: number, count: number): string {
-  if (count === 1) return 'Download recovery draft';
-  if (draft.key === DRAFT_KEY) return 'Download original draft (unsaved recovery)';
-  return `Download recovered draft ${index + 1}`;
-}
-
 /** The menu's actions in the order the control table gives them. */
 function useMenuActions(): MenuAction[] {
-  const { state, dispatch, downloadProject, reopenDraft, downloadRecovery } = useEditor();
-  const { recoveries } = state;
+  const { dispatch, downloadProject } = useEditor();
   return [
     { label: 'Download project', run: downloadProject },
     { label: 'View JSON', run: () => dispatch({ type: 'dialogOpened', dialog: 'json' }) },
     { label: 'Import project', run: () => dispatch({ type: 'dialogOpened', dialog: 'import' }) },
-    { label: 'Reopen draft', run: reopenDraft },
-    ...recoveries.map((draft, index) => ({
-      label: recoveryLabel(draft, index, recoveries.length),
-      run: () => downloadRecovery(draft.key),
-    })),
   ];
 }
 

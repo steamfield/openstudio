@@ -12,7 +12,7 @@ export interface ChartMeta {
   typeLabel: string;
   createdAt: number;
   updatedAt: number;
-  /** 1 on first put, +1 on every put. */
+  /** 1 on first put, +1 on each put, delete and restore. */
   revision: number;
   /** UTF-8 bytes of the body. */
   bytes: number;
@@ -53,8 +53,8 @@ export interface ChartStore {
   /** The chart with its body, or null; deleted charts too. */
   get(id: string): Promise<ChartRecord | null>;
   /**
-   * Writes meta and body in one transaction; returns the stored meta with its new revision.
-   * @throws {StaleWriteError} When `expectedRevision` does not match.
+   * Writes meta and body in one transaction, preserving any deletion. Returns the stored meta.
+   * @throws {StaleWriteError} When `expectedRevision` does not match or the conditional put targets a deleted chart.
    * @throws {StoreFullError} When the browser refuses the write for space.
    */
   put(record: ChartRecord, options?: PutOptions): Promise<ChartMeta>;

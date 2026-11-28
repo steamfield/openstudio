@@ -10,9 +10,14 @@ import type { ActionReducers, EditorNotice } from './state';
  * save failure, so the notice row neither remounts nor announces it again on
  * each edit while storage stays full, and otherwise a new danger notice.
  */
-function failedSaveNotice(showing: EditorNotice | null, message: string): EditorNotice {
-  if (showing?.source === 'save' && showing.message === message) return showing;
-  return { tone: 'danger', message, source: 'save' };
+function failedSaveNotice(
+  showing: EditorNotice | null,
+  message: string,
+  kind: 'full' | 'failed',
+): EditorNotice {
+  if (showing?.source === 'save' && showing.message === message && showing.kind === kind)
+    return showing;
+  return { tone: 'danger', message, source: 'save', kind };
 }
 
 /** Export progress, dialogs, notices and the save status. */
@@ -34,9 +39,18 @@ export const overlayReducers = {
   noticeDismissed: (state) => ({ ...state, notice: null }),
   saveScheduled: (state) => ({ ...state, saveStatus: 'pending' }),
   saveSucceeded: (state) => ({ ...state, saveStatus: 'saved' }),
-  saveFailed: (state, { message }) => ({
+  saveConflicted: (state) => ({
+    ...state,
+    saveStatus: 'conflict',
+    notice: {
+      tone: 'danger',
+      message: 'This chart was changed in another tab.',
+      source: 'conflict',
+    },
+  }),
+  saveFailed: (state, { message, kind }) => ({
     ...state,
     saveStatus: 'failed',
-    notice: failedSaveNotice(state.notice, message),
+    notice: failedSaveNotice(state.notice, message, kind),
   }),
 } satisfies Partial<ActionReducers>;
