@@ -1,17 +1,13 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
-import { TableControls } from '../../../TableMapControls';
-
-/**
- * Lane d. Refine for tables. Ports TableMapControls.tsx:8-62.
- *
- * Contract:
- * - Section "Table columns & reading": Checkbox "Let readers search", Select
- *   "Rows per page" (`rowsPerPage` / `withRowsPerPage`), Select "Phone layout".
- * - Then one sibling {@link TableColumnSection} per column, not nested.
- *
- * Interim: the legacy TableControls inside `data-legacy`.
- */
+import { Checkbox, Field, Section, Select } from '../../../ui';
+import { TableColumnSection } from './TableColumnSection';
+import {
+  PHONE_LAYOUT_OPTIONS,
+  ROWS_PER_PAGE_OPTIONS,
+  rowsPerPage,
+  withRowsPerPage,
+} from './table-map-options';
 
 /** Props for {@link TableRefine}. */
 export interface TableRefineProps {
@@ -21,13 +17,41 @@ export interface TableRefineProps {
   onChange(spec: TableSpec): void;
 }
 
-/** The table Refine body. */
+/** Reading settings followed by one section for each table column. */
 export function TableRefine({ spec, onChange }: TableRefineProps): JSX.Element {
+  const pageSize = rowsPerPage(spec);
+  const pageSizes = ROWS_PER_PAGE_OPTIONS.some((option) => option.value === pageSize)
+    ? ROWS_PER_PAGE_OPTIONS
+    : [{ value: pageSize, label: pageSize }, ...ROWS_PER_PAGE_OPTIONS];
+
   return (
-    <div data-legacy>
-      <div className="studio-inspector-content">
-        <TableControls spec={spec} onChange={onChange} />
-      </div>
+    <div>
+      <Section title="Table columns & reading">
+        <Checkbox
+          label="Let readers search"
+          value={!!spec.search}
+          onChange={(search) => onChange({ ...spec, search })}
+        />
+        <Field label="Rows per page">
+          <Select
+            label="Rows per page"
+            value={pageSize}
+            options={pageSizes}
+            onChange={(value) => onChange(withRowsPerPage(spec, value))}
+          />
+        </Field>
+        <Field label="Phone layout">
+          <Select
+            label="Phone layout"
+            value={spec.mobileLayout ?? 'cards'}
+            options={PHONE_LAYOUT_OPTIONS}
+            onChange={(mobileLayout) => onChange({ ...spec, mobileLayout })}
+          />
+        </Field>
+      </Section>
+      {spec.columns.map((column, index) => (
+        <TableColumnSection key={column.key} spec={spec} index={index} onChange={onChange} />
+      ))}
     </div>
   );
 }
