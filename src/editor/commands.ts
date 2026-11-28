@@ -77,10 +77,7 @@ export interface EditorCommands {
   reopenDraft(): void;
   /** Exports the chart in the current format and shows a notice when it is ready or fails. */
   exportAs(): Promise<void>;
-  /**
-   * Downloads the document as `openchart.studio.json`.
-   * @throws When the project exceeds 20 MB.
-   */
+  /** Downloads the document as `openchart.studio.json`; a failure shows a danger notice instead. */
   downloadProject(): void;
   /** Downloads the recovery draft stored under `key`; an unknown key downloads nothing. */
   downloadRecovery(key: string): void;
@@ -172,6 +169,15 @@ function downloadRecovery(deps: CommandDeps, key: string): void {
   if (draft) saveFile(draft.raw, 'openchart-recovery.json');
 }
 
+/** Downloads the present project, or explains in a danger notice why it cannot. */
+function downloadProject(deps: CommandDeps): void {
+  try {
+    saveFile(serializeProject(present(deps)), 'openchart.studio.json');
+  } catch (error) {
+    deps.dispatch({ type: 'noticeShown', message: messageOf(error), tone: 'danger' });
+  }
+}
+
 /** The command set over `deps`. */
 export function createCommands(deps: CommandDeps): EditorCommands {
   const commit = (next: StudioProject) => commitProject(deps, next);
@@ -199,7 +205,7 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     rename: (title) => rename(deps, title),
     reopenDraft: () => reopenDraft(deps),
     exportAs: () => exportAs(deps),
-    downloadProject: () => saveFile(serializeProject(present(deps)), 'openchart.studio.json'),
+    downloadProject: () => downloadProject(deps),
     downloadRecovery: (key) => downloadRecovery(deps, key),
     saveFile,
   };

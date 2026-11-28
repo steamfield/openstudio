@@ -161,13 +161,15 @@ export async function openDocumentMenu(page: Page): Promise<Locator> {
   return menu;
 }
 
-/** Opens the document menu, fills "Name" with `name` and presses Tab to commit it. */
+/**
+ * Opens the document menu, fills "Name" with `name`, presses Tab to commit it
+ * and closes the menu. Specs assert the resulting title themselves.
+ */
 export async function renameDocument(page: Page, name: string): Promise<void> {
   const menu = await openDocumentMenu(page);
   const field = menu.getByRole('textbox', { name: 'Name', exact: true });
   await field.fill(name);
   await field.press('Tab');
-  await expect(documentMenuTrigger(page)).toHaveAccessibleName(`${name}, document menu`);
   // Close the panel so the rest of the page takes presses again.
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();

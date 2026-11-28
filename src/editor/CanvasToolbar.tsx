@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Button, NumberField, Segmented, type SegmentedOption, Select, Switch } from '../ui';
+import { Button, Field, NumberField, Segmented, type SegmentedOption, Select, Switch } from '../ui';
 import { useEditor } from './EditorProvider';
 
 /**
@@ -20,12 +20,13 @@ const MAX_WIDTH = 1600;
 const YEAR_CAPTION =
   'Preview and image exports follow this year. Your complete dataset stays in the document.';
 
-/** The preset segments and the pixel field, both setting the paper's maximum width. */
+/** "Preview width": the preset segments and the pixel field, both setting the paper's maximum width. */
 function WidthControls(): JSX.Element {
   const { state, dispatch } = useEditor();
   const setWidth = (width: number) => dispatch({ type: 'widthChanged', width });
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <span className="type-label text-ink-2">Preview width</span>
       <Segmented
         label="Preview width"
         options={WIDTH_PRESETS}
@@ -66,24 +67,24 @@ function YearControl(): JSX.Element {
   const { dispatch, years, selectedYear } = useEditor();
   const options = years.map((year) => ({ value: year, label: year }));
   return (
-    <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
-      <div className="w-28">
-        <Select
-          label="Preview through year"
-          options={options}
-          value={selectedYear ?? null}
-          onChange={(year) => dispatch({ type: 'previewYearChanged', year })}
-        />
-      </div>
-      <p className="type-caption m-0 min-w-0 text-muted">{YEAR_CAPTION}</p>
+    <div className="min-w-0 basis-full">
+      <Field label="Preview through year" layout="stack" help={YEAR_CAPTION}>
+        <div className="w-28">
+          <Select
+            label="Preview through year"
+            options={options}
+            value={selectedYear ?? null}
+            onChange={(year) => dispatch({ type: 'previewYearChanged', year })}
+          />
+        </div>
+      </Field>
     </div>
   );
 }
 
 /** Preview width, undo and redo, replay, chart editing and the preview year. */
 export function CanvasToolbar(): JSX.Element {
-  const { state, dispatch, spec, years } = useEditor();
-  const isChart = !('type' in spec);
+  const { state, dispatch, isChart, years } = useEditor();
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-4 py-2">
       <WidthControls />

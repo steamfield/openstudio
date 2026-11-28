@@ -1,8 +1,10 @@
 import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import {
+  selectCheckCount,
   selectExportFormat,
   selectFailedChecks,
+  selectIsChart,
   selectIsTable,
   selectPreviewSpec,
   selectPublishLabel,
@@ -129,5 +131,16 @@ describe('editor selectors', () => {
     expect(selectPublishLabel(0)).toBe('Publish');
     expect(selectPublishLabel(1)).toBe('Publish, 1 check');
     expect(selectPublishLabel(2)).toBe('Publish, 2 checks');
+  });
+
+  it('tells a chart from a map or a table', () => {
+    expect(selectIsChart(revenueSpec)).toBe(true);
+    expect(selectIsChart(pattern('map'))).toBe(false);
+    expect(selectIsChart(pattern('table'))).toBe(false);
+  });
+
+  it('counts failed checks in words', () => {
+    expect(selectCheckCount(1)).toBe('1 check');
+    expect(selectCheckCount(2)).toBe('2 checks');
   });
 });

@@ -3,7 +3,7 @@ import { Badge } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
 import { formatRoute, STEP_LABELS, STEPS, type Step, stepRoute } from './routes';
-import { selectPublishLabel } from './selectors';
+import { selectCheckCount, selectPublishLabel } from './selectors';
 
 /**
  * The top bar: the placeholder mark and product name, the document menu, the
@@ -51,11 +51,6 @@ function SaveState(): JSX.Element {
   );
 }
 
-/** The visible count beside "Publish", such as "2 checks". */
-function checkCount(failedChecks: number): string {
-  return `${failedChecks} ${failedChecks === 1 ? 'check' : 'checks'}`;
-}
-
 /** One step's anchor; Publish carries the failed-check count in its text and name. */
 function StepLink({ step }: { step: Step }): JSX.Element {
   const { route, state, failedChecks } = useEditor();
@@ -68,7 +63,7 @@ function StepLink({ step }: { step: Step }): JSX.Element {
       className={STEP_LINK_CLASSES}
     >
       {STEP_LABELS[step]}
-      {showsChecks && <span className="type-caption">{checkCount(failedChecks)}</span>}
+      {showsChecks && <span className="type-caption">{selectCheckCount(failedChecks)}</span>}
     </a>
   );
 }

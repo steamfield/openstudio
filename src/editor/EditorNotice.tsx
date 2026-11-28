@@ -12,17 +12,9 @@ import type { EditorNotice as EditorNoticeState } from './state';
 /** The notice's buttons: the project download after a failed save, then dismiss. */
 function NoticeActions({ offersDownload }: { offersDownload: boolean }): JSX.Element {
   const { dispatch, downloadProject } = useEditor();
-  const download = () => {
-    try {
-      downloadProject();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      dispatch({ type: 'noticeShown', message, tone: 'danger' });
-    }
-  };
   return (
     <>
-      {offersDownload && <Button onPress={download}>Download project</Button>}
+      {offersDownload && <Button onPress={downloadProject}>Download project</Button>}
       <Button
         variant="ghost"
         icon="close"

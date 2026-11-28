@@ -21,6 +21,7 @@ import {
   type SaveBadge,
   selectExportFormat,
   selectFailedChecks,
+  selectIsChart,
   selectIsTable,
   selectPreviewSpec,
   selectSaveBadge,
@@ -70,6 +71,8 @@ export interface EditorApi extends EditorCommands {
   previewSpec: SupportedSpec;
   /** The visualization's title text. */
   title: string;
+  /** Whether the visualization is a chart, not a map or a table. */
+  isChart: boolean;
   /** Whether the visualization is a table. */
   isTable: boolean;
   /** The years "Preview through year" offers. */
@@ -105,6 +108,7 @@ type DerivedValues = Pick<
   | 'previewSpec'
   | 'years'
   | 'title'
+  | 'isChart'
   | 'isTable'
   | 'selectedYear'
   | 'failedChecks'
@@ -124,6 +128,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
   const years = useMemo(() => selectYears(spec), [spec]);
   const previewSpec = useMemo(() => selectPreviewSpec(spec, previewYear), [spec, previewYear]);
   const title = selectTitle(spec);
+  const isChart = selectIsChart(spec);
   const isTable = selectIsTable(spec);
   const selectedYear = selectSelectedYear(years, previewYear);
   const failedChecks = selectFailedChecks(diagnostics);
@@ -137,6 +142,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       previewSpec,
       years,
       title,
+      isChart,
       isTable,
       selectedYear,
       failedChecks,
@@ -150,6 +156,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       previewSpec,
       years,
       title,
+      isChart,
       isTable,
       selectedYear,
       failedChecks,

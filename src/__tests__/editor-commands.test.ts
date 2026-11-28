@@ -3,7 +3,7 @@ import { createDraftSession } from '../drafts';
 import { createCommands } from '../editor/commands';
 import { type EditorAction, type EditorState, initialEditorState } from '../editor/state';
 import { revenueSpec } from '../patterns';
-import { newProject } from '../project';
+import { MAX_PROJECT_BYTES, newProject } from '../project';
 import { titled } from './editor-state-fixtures';
 
 /** The editor's commands, run against a real state with the actions they send recorded. */
@@ -81,5 +81,20 @@ describe('editor commands: rename', () => {
     const [action] = dispatched;
     if (action.type !== 'specChanged') throw new Error('Expected a specChanged action.');
     expect(action.spec.chrome?.title).toEqual({ text: 'Revenue by year', offset });
+  });
+});
+
+describe('editor commands: downloadProject', () => {
+  it('explains in a danger notice when the project is too large to download', () => {
+    const huge = newProject({ ...revenueSpec, data: [{ note: 'x'.repeat(MAX_PROJECT_BYTES) }] });
+    const { commands, dispatched } = commandsOver(stateWith(huge));
+    commands.downloadProject();
+    expect(dispatched).toEqual([
+      {
+        type: 'noticeShown',
+        message: 'This project exceeds 20 MB. Reduce the source data before saving.',
+        tone: 'danger',
+      },
+    ]);
   });
 });
