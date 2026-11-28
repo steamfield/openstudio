@@ -65,7 +65,13 @@ function checkedSpec(validation: ValidationResult): SupportedSpec {
   return normalized;
 }
 
-function checkSource(project: Record<string, unknown>): void {
+/**
+ * Checks every source row and its metadata before a project can be opened.
+ * @throws {Error} When the source rows, identity field or metadata are invalid.
+ */
+export function checkSource(
+  project: Partial<Record<'source' | 'sourceKey' | 'sourceColumns' | 'sourceFields', unknown>>,
+): void {
   const { source, sourceKey, sourceColumns, sourceFields } = project;
   if (!isPlainObjectList(source) || source.length > MAX_IMPORT_ROWS)
     throw new Error('The project source data is invalid.');

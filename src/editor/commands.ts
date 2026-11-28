@@ -189,21 +189,22 @@ function downloadProject(deps: CommandDeps): void {
 export function createCommands(deps: CommandDeps): EditorCommands {
   const commit = (next: StudioProject) => commitProject(deps, next, showNotice);
   const change = (next: VizSpec) => changeSpec(deps, next, showNotice);
+  const applyInDialog = (call: OperationCall) => {
+    runOperation(deps, call, (message) => throwRefusal(deps, message));
+  };
   const dialogEdits: DocumentEdits = {
     commit(next) {
       commitProject(deps, next, throwRefusal);
     },
     change(next) {
-      changeSpec(deps, next, throwRefusal);
+      applyInDialog({ name: 'document.replaceSpec', input: { spec: next } });
     },
   };
   return {
     apply: (call) => runOperation(deps, call, (message) => showNotice(deps, message)),
     applyAll: (calls, label) =>
       runOperations(deps, calls, (message) => showNotice(deps, message), label),
-    applyInDialog(call) {
-      runOperation(deps, call, (message) => throwRefusal(deps, message));
-    },
+    applyInDialog,
     commit,
     change,
     undo: () => deps.dispatch({ type: 'undone' }),
@@ -220,7 +221,8 @@ export function createCommands(deps: CommandDeps): EditorCommands {
       }
     },
     chooseSample: (id) => chooseSample(deps, id),
-    importDocument: (text, options) => importDocument(deps, dialogEdits, text, options),
+    importDocument: (text, options) =>
+      importDocument(deps, dialogEdits, text, options, applyInDialog),
     applyJson: (text) => applyJson(deps, dialogEdits, text),
     rename(title) {
       runOperation(deps, { name: 'document.rename', input: { title } }, (message) =>

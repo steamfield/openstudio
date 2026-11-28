@@ -6,18 +6,13 @@ import {
   type ImportedData,
   importDelimited,
   MAX_IMPORT_ROWS,
+  sameRows,
 } from '../core/document';
-import {
-  newProject,
-  parseProject,
-  replaceSource,
-  type StudioProject,
-  validateProjectSpec,
-} from '../core/project';
-import { isSupported, type SupportedSpec } from '../Preview';
+import type { OperationCall } from '../core/operations/types';
+import { newProject, parseProject, type StudioProject, validateProjectSpec } from '../core/project';
+import { isSupported, type SupportedSpec } from '../core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
 import { startDocument } from './start-chart';
-import type { ImportKind } from './state';
 
 /** The validating edits an import ends in; each throws the reason when it refuses the edit. */
 export interface DocumentEdits {
@@ -28,15 +23,10 @@ export interface DocumentEdits {
   commit(next: StudioProject): void;
   /**
    * Puts `next` in the present project and derives its chart type, keeping the source and recipe.
-   * @throws Error when `next` is unsupported or invalid.
+   * @throws {Error} When `next` changes prepared rows, cannot serialize, or is invalid.
    */
   change(next: VizSpec): void;
 }
-
-// The arrow is escaped because the design rules reserve literal arrows for icons;
-// the message text is the old editor's, unchanged.
-const PREPARED_ROWS_MESSAGE =
-  'This JSON changes prepared rows. Choose Import data, then Start a new document, to replace the source. Appearance-only edits preserve your source and preparation.';
 
 /** Whether `text` is a JSON document rather than delimited rows. */
 function isJsonText(text: string): boolean {
@@ -67,24 +57,9 @@ function tableProject(imported: ImportedData): StudioProject {
 }
 
 /**
- * The document `text` produces: a parsed project or spec, a new table, or the
- * current design with its rows replaced.
- * @throws When the text cannot be parsed or a replaced field has no matching column.
- */
-function importedProject(
-  text: string,
-  options: ImportOptions,
-  current: StudioProject,
-): StudioProject {
-  if (isJsonText(text)) return parseProject(text);
-  const imported = importDelimited(text);
-  if (options.mode === 'replace') return replaceSource(current, imported, options.mapping);
-  return tableProject(imported);
-}
-
-/**
  * The spec an edited JSON document holds, checked against Studio's limits.
- * @throws When the JSON is too large, invalid, unsupported, or has too many rows.
+ * @throws {SyntaxError} When the text is malformed JSON.
+ * @throws {Error} When the JSON is too large, invalid, unsupported, or has too many rows.
  */
 function parseJsonSpec(text: string): SupportedSpec {
   checkImportSize(text);
@@ -99,48 +74,67 @@ function parseJsonSpec(text: string): SupportedSpec {
 
 /**
  * Commits the imported document, resets what belonged to the old one, and opens Data.
- * @throws When `text` cannot be parsed or `edits` refuses its document; nothing
- *   is committed or reset, and the dialog stays open.
+ * @throws {SyntaxError} When an imported document is malformed JSON.
+ * @throws {Error} When the import is refused. The dialog stays open with its input.
  */
 export function importDocument(
   deps: CommandDeps,
   edits: DocumentEdits,
   text: string,
   options: ImportOptions,
+  applyInDialog: (call: OperationCall) => void,
 ): void {
-  const kind: ImportKind = isJsonText(text) ? 'project' : options.mode;
-  const project = importedProject(text, options, deps.getState().history.present);
-  if (options.mode === 'new') {
-    startDocument(
-      {
-        commit(next) {
-          edits.commit(next);
-          return true;
-        },
-        resetDocumentState: () => deps.dispatch({ type: 'imported', kind }),
-        navigate: deps.navigate,
-      },
-      project,
-      { name: 'data' },
-    );
+  if (isJsonText(text)) {
+    startImportedDocument(deps, edits, parseProject(text), 'project');
     return;
   }
-  edits.commit(project);
-  deps.dispatch({ type: 'imported', kind });
+  const imported = importDelimited(text);
+  if (options.mode === 'new') {
+    startImportedDocument(deps, edits, tableProject(imported), 'new');
+    return;
+  }
+  applyInDialog({ name: 'data.replaceData', input: { imported, mapping: options.mapping } });
+  deps.dispatch({ type: 'imported', kind: 'replace' });
   deps.navigate({ name: 'data' });
 }
 
 /**
- * Applies an edited spec and closes the dialog: an appearance edit keeps the
- * source and preparation, new rows start a new document.
- * @throws Error when the JSON is invalid, unsupported, too large, would change
+ * Starts a document from a parsed import and opens Data.
+ * @throws {Error} When the project cannot serialize or validate.
+ */
+function startImportedDocument(
+  deps: CommandDeps,
+  edits: DocumentEdits,
+  project: StudioProject,
+  kind: 'new' | 'project',
+): void {
+  startDocument(
+    {
+      commit(next) {
+        edits.commit(next);
+        return true;
+      },
+      resetDocumentState: () => deps.dispatch({ type: 'imported', kind }),
+      navigate: deps.navigate,
+    },
+    project,
+    { name: 'data' },
+  );
+}
+
+/**
+ * Applies an edited design or starts a new document on Data when there are new rows.
+ * @throws {SyntaxError} When the text is malformed JSON.
+ * @throws {Error} When the JSON is invalid, unsupported, too large, would change
  *   prepared rows, or `edits` refuses it; the dialog stays open.
  */
 export function applyJson(deps: CommandDeps, edits: DocumentEdits, text: string): void {
   const spec = parseJsonSpec(text);
   const project = deps.getState().history.present;
-  if (JSON.stringify(spec.data) === JSON.stringify(project.spec.data)) edits.change(spec);
-  else if (project.recipe.length) throw new Error(PREPARED_ROWS_MESSAGE);
-  else edits.commit(newProject(spec));
-  deps.dispatch({ type: 'dialogClosed' });
+  if (project.recipe.length || sameRows(spec.data, project.spec.data)) {
+    edits.change(spec);
+    deps.dispatch({ type: 'dialogClosed' });
+    return;
+  }
+  startImportedDocument(deps, edits, newProject(spec), 'project');
 }

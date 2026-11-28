@@ -142,7 +142,7 @@ describe('withDataSteps', () => {
     const recipe = [columnsFilter, filter, yearFilter, columnsSummary];
     const edited = withDataSteps(recipe, { filter: { field: 'company', value: 'Apple' } }, ids());
     expect(edited[2]).toBe(yearFilter);
-    expect(withDataSteps(edited, {}, ids())).toEqual([columnsFilter, columnsSummary]);
+    expect(withDataSteps(edited, {}, ids(), 'restore')).toEqual([columnsFilter, columnsSummary]);
   });
 
   it('refuses a Data summary when Columns already summarizes', () => {

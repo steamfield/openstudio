@@ -1,6 +1,8 @@
-import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
+/** Edits source cells and column types through the Data operations. */
+
 import { type JSX, useState } from 'react';
 import { coerceField, type FieldType, fieldType } from '../../core/document';
+import { useEditor } from '../../editor/EditorProvider';
 import { messageOf } from '../../editor/errors';
 import { Button, Select } from '../../ui';
 import { DraftTextField } from '../DraftTextField';
@@ -8,54 +10,38 @@ import { gridColumns, pageLabel, pageStart, TYPE_OPTIONS } from './grid';
 
 const PAGE_SIZE = 20;
 
-/** Props for {@link DataGrid}. */
-export interface DataGridProps {
-  /** The source rows. */
-  data: DataRow[];
-  /** Source field metadata, including explicit types and identity roles. */
-  fields?: Record<string, FieldMetadata>;
-  /** Commits edited rows and metadata through `editSource`; may throw. */
-  onChange(rows: DataRow[], fields?: Record<string, FieldMetadata>): void;
-}
-
 /** The editable source rows, with one type selector per column and 20 rows per page. */
-export function DataGrid({ data, fields, onChange }: DataGridProps): JSX.Element {
+export function DataGrid(): JSX.Element {
+  const { state, apply } = useEditor();
+  const { source, sourceFields } = state.history.present;
   const [error, setError] = useState('');
   const [page, setPage] = useState(0);
-  const columns = gridColumns(data, fields).map((name) => ({
+  const columns = gridColumns(source, sourceFields).map((name) => ({
     name,
-    type: fieldType(data, name, fields),
+    type: fieldType(source, name, sourceFields),
   }));
-  const start = pageStart(page, data.length, PAGE_SIZE);
+  const start = pageStart(page, source.length, PAGE_SIZE);
 
-  function edit(action: () => void) {
-    try {
-      action();
-      setError('');
-    } catch (reason) {
-      setError(messageOf(reason));
-    }
-  }
-
-  function changeType(name: string, type: FieldType) {
-    edit(() =>
-      onChange(
-        data.map((row) => ({ ...row, [name]: coerceField(row[name], type) })),
-        { ...fields, [name]: { ...fields?.[name], type } },
-      ),
-    );
+  function changeType(column: string, type: FieldType) {
+    setError('');
+    apply({ name: 'data.setColumnType', input: { column, type } });
   }
 
   function editCell(index: number, name: string, type: FieldType, text: string) {
-    const row = data[index];
+    const row = source[index];
     if (text === String(row[name] ?? '')) return;
-    edit(() => {
-      const value = coerceField(text, type);
-      if (Object.is(value, row[name])) return;
-      const next = [...data];
-      next[index] = { ...row, [name]: value };
-      onChange(next, fields);
-    });
+    let value: unknown;
+    try {
+      value = coerceField(text, type);
+    } catch (reason) {
+      setError(messageOf(reason));
+      return;
+    }
+    setError('');
+    if (Object.is(value, row[name])) return;
+    const nextSource = [...source];
+    nextSource[index] = { ...row, [name]: value };
+    apply({ name: 'data.editSource', input: { source: nextSource, sourceFields } });
   }
 
   return (
@@ -68,7 +54,7 @@ export function DataGrid({ data, fields, onChange }: DataGridProps): JSX.Element
           {error}
         </p>
       )}
-      {data.length > 0 ? (
+      {source.length > 0 ? (
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 border-t border-l border-line">
             <thead className="bg-panel text-left">
@@ -98,7 +84,7 @@ export function DataGrid({ data, fields, onChange }: DataGridProps): JSX.Element
               </tr>
             </thead>
             <tbody>
-              {data.slice(start, start + PAGE_SIZE).map((row, offset) => {
+              {source.slice(start, start + PAGE_SIZE).map((row, offset) => {
                 const index = start + offset;
                 return (
                   <tr key={`${String(row._rowId ?? 'row')}:${index}`}>
@@ -146,10 +132,10 @@ export function DataGrid({ data, fields, onChange }: DataGridProps): JSX.Element
           Previous
         </Button>
         <output className="type-caption text-muted">
-          {pageLabel(start, data.length, PAGE_SIZE)}
+          {pageLabel(start, source.length, PAGE_SIZE)}
         </output>
         <Button
-          isDisabled={start + PAGE_SIZE >= data.length}
+          isDisabled={start + PAGE_SIZE >= source.length}
           onPress={() => setPage(Math.floor(start / PAGE_SIZE) + 1)}
         >
           Next

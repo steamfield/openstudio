@@ -30,6 +30,16 @@ const columnsFilter: RecipeStep = {
   match: 'all',
   conditions: [{ column: 'region', op: 'equals', value: 'North' }],
 };
+const multiFilter: RecipeStep = {
+  id: 'data-multiple',
+  owner: 'data',
+  kind: 'filter',
+  match: 'all',
+  conditions: [
+    { column: 'region', op: 'equals', value: 'South' },
+    { column: 'value', op: 'equals', value: '20' },
+  ],
+};
 const project = prepareProject(original, [columnsFilter]);
 const filter = { field: 'region', value: 'North' };
 const summary: NonNullable<Preparation['summary']> = {
@@ -129,6 +139,68 @@ describe('Data operations', () => {
     );
   });
 
+  it('clears the editable filter and keeps a saved multi-condition filter', () => {
+    const start = prepare(prepareProject(original, [multiFilter]), {
+      filter: { ...filter, value: 'South' },
+    });
+    expectEdit(
+      start,
+      { name: 'data.clearFilter', input: {} },
+      prepareProject(start, [multiFilter]),
+      'Remove the filter',
+    );
+  });
+
+  it('agrees on a no-op when neither clearing nor applying has an editable filter to remove', () => {
+    const start = prepareProject(original, [multiFilter]);
+    const cleared = run(start, 'data.clearFilter', {});
+    const applied = run(start, 'data.setPreparation', {});
+    expect(cleared.ok && cleared.project).toBe(start);
+    expect(applied.ok && applied.project).toBe(start);
+  });
+
+  it('keeps saved filters when clearing a summary with no editable filter', () => {
+    const start = prepare(prepareProject(original, [multiFilter]), { summary });
+    expectEdit(
+      start,
+      { name: 'data.clearSummary', input: {} },
+      prepareProject(start, [multiFilter]),
+      'Remove the summary',
+    );
+  });
+
+  it('applies both draft steps together, keeping the existing filter id', () => {
+    const start = prepare(original, { filter }, 'data-filter');
+    const draft = { filter: { ...filter, value: 'South' }, summary };
+    expectEdit(
+      start,
+      { name: 'data.setPreparation', input: draft },
+      prepare(start, draft),
+      'Apply preparation',
+    );
+  });
+
+  it.each([
+    [{ filter }, 'Filter to region North'],
+    [{ summary }, 'Summarize: sum of value by region'],
+  ])('names the only step changed by Apply preparation for %j', (draft, label) => {
+    expectEdit(
+      original,
+      { name: 'data.setPreparation', input: draft },
+      prepare(original, draft),
+      label,
+    );
+  });
+
+  it('refuses an invalid final preparation without applying its filter', () => {
+    const draft = { filter, summary: { ...summary, groupby: ['missing'] } };
+    expect(run(original, 'data.setPreparation', draft)).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Choose distinct, available grouping fields and a separate summary field.',
+    });
+  });
+
   const imported = importDelimited('place,period,amount\nNorth,2026,9\nSouth,2026,7');
   const mapping = { region: 'place', Year: 'period', value: 'amount' };
 
@@ -210,6 +282,8 @@ describe('Data operations', () => {
     ['data.clearFilter', 'not an input object'],
     ['data.setSummary', { groupby: ['region'], field: 'value', op: 'median' }, 'op'],
     ['data.clearSummary', 'not an input object'],
+    ['data.setPreparation', { filter: null }, 'filter'],
+    ['data.setPreparation', { summary: { ...summary, groupby: [42] } }, 'groupby'],
     ['data.replaceData', { imported, mapping: false }, 'mapping'],
     ['document.replaceSpec', { spec: 12 }, 'spec'],
   ])('%s rejects malformed input', (name, input, field) => {

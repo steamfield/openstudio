@@ -1,10 +1,10 @@
 /** The Data step's editable filter and summary and their row preview. */
 
 import { type JSX, useEffect, useState } from 'react';
-import type { Preparation, StudioProject } from '../../core/project';
+import type { DataPreparation } from '../../core/operations/data-recipe';
 import { dataFilterRows, dataStepsView, withDataSteps } from '../../core/recipe/data-steps';
 import { runRecipe } from '../../core/recipe/run';
-import type { RecipeStep } from '../../core/recipe/types';
+import { useEditor } from '../../editor/EditorProvider';
 import { Button, Checkbox, Field, Select } from '../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../field-options';
 import { gridColumns } from './grid';
@@ -20,16 +20,10 @@ import {
   withSummaryOp,
 } from './preparation';
 
-/** Props for {@link Recipe}. */
-export interface RecipeProps {
-  /** The document whose source rows and preparation the recipe starts from. */
-  project: StudioProject;
-  /** Applies the updated recipe as one undoable edit. */
-  onApply(recipe: RecipeStep[]): void;
-}
-
 /** Draft a filter and summary, preview the row counts, and apply or restore. */
-export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
+export function Recipe(): JSX.Element {
+  const { state, apply } = useEditor();
+  const project = state.history.present;
   const { source, sourceFields, recipe } = project;
   const [draft, setDraft] = useState(() => dataStepsView(recipe));
   useEffect(() => {
@@ -39,6 +33,7 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
 
   const { filter, summary } = draft;
   const managedSteps = recipe.filter((step) => step.owner === 'columns');
+  const hasDataSteps = recipe.some((step) => step.owner === 'data');
   const summaryConflict = summary && managedSteps.some((step) => step.kind === 'summarize');
   const previewDraft = summaryConflict ? { filter } : draft;
   const options = fieldOptions(source, sourceFields, gridColumns(source, sourceFields));
@@ -75,8 +70,9 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
     withDataSteps(recipe, previewDraft, () => 'preview'),
   );
 
-  function apply(preparation: Preparation) {
-    onApply(withDataSteps(recipe, preparation, () => crypto.randomUUID()));
+  function applyPreparation(preparation: DataPreparation) {
+    if (apply({ name: 'data.setPreparation', input: preparation }) && preparation.restore)
+      setDraft({});
   }
 
   function changeSummary(value: string) {
@@ -172,22 +168,22 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
         {preparationLine(source.length, preview.length, previewDraft)}
       </output>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" isDisabled={Boolean(blocker)} onPress={() => apply(draft)}>
+        <Button
+          variant="secondary"
+          isDisabled={Boolean(blocker)}
+          onPress={() => applyPreparation(draft)}
+        >
           Apply preparation
         </Button>
       </div>
       {blocker && <p className="type-caption text-muted">{blocker}</p>}
-      <div>
-        <Button
-          variant="ghost"
-          onPress={() => {
-            setDraft({});
-            apply({});
-          }}
-        >
-          {managedSteps.length ? 'Clear Data preparation' : 'Restore all source rows'}
-        </Button>
-      </div>
+      {(hasDataSteps || !managedSteps.length) && (
+        <div>
+          <Button variant="ghost" onPress={() => applyPreparation({ restore: true })}>
+            {managedSteps.length ? 'Clear Data preparation' : 'Restore all source rows'}
+          </Button>
+        </div>
+      )}
     </>
   );
 }
