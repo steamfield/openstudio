@@ -57,3 +57,14 @@ it.each<[ChartRef, ReturnType<typeof newProject>, string]>([
 ])('names an authored $kind for an undo label', (ref, project, label) => {
   expect(refLabel(ref, project)).toBe(label);
 });
+
+it.each([
+  '',
+  'chrome:heading',
+  'axis:z',
+  'series:',
+  'observation:@Acme',
+  'chart',
+])('refuses %j, which names no part of the chart', (text) => {
+  expect(() => parseRef(text)).toThrow(`“${text}” is not a reference to a part of the chart.`);
+});
