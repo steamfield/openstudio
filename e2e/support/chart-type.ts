@@ -20,22 +20,6 @@ function galleryGroupLocator(page: Page): Locator {
     .filter({ has: page.locator('button[aria-pressed]') });
 }
 
-/** The accessible name of `group`, read from the accessibility tree. */
-async function groupName(group: Locator): Promise<string> {
-  const [first = ''] = (await group.ariaSnapshot()).split('\n');
-  return /^- group "(.*)"/.exec(first)?.[1] ?? '';
-}
-
-/** The gallery's group names, in order: each `role="group"`'s accessible name. */
-export async function galleryGroups(page: Page): Promise<string[]> {
-  await goToTab(page, 'Chart type');
-  const groups = galleryGroupLocator(page);
-  await expect(groups.first()).toBeVisible();
-  const names: string[] = [];
-  for (const group of await groups.all()) names.push(await groupName(group));
-  return names;
-}
-
 /** The gallery tile named `name`, such as "Bars" or "Scatter": a toggle button. */
 export function chartTypeTile(page: Page, name: string): Locator {
   return galleryGroupLocator(page).getByRole('button', { name, exact: true });
