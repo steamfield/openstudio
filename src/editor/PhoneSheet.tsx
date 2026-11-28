@@ -61,8 +61,7 @@ const SHEET_CLASSES =
 const HANDLE_CLASSES =
   'type-label-strong flex min-h-sheet-handle w-full shrink-0 cursor-pointer flex-col items-center justify-center ' +
   'gap-1.5 border-b border-line text-ink lg:hidden ' +
-  'data-hovered:bg-panel data-focus-visible:-outline-offset-2 data-focus-visible:outline-2 ' +
-  'data-focus-visible:outline-accent';
+  'data-hovered:bg-panel data-focus-visible:focus-ring-inset';
 /** `overflow-x-hidden` is explicit: `overflow-y-auto` alone would make the x axis scroll too and hide overflow from the page. */
 const CONTENT_CLASSES =
   'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:overscroll-contain';

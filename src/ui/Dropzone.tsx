@@ -28,7 +28,7 @@ export interface DropzoneProps {
 
 const DROPZONE_CLASSES =
   'grid justify-items-center gap-2 border border-dashed bg-canvas px-4 py-6 text-center text-ink-2 ' +
-  'transition-colors duration-fast ease-out ' +
+  'transition-chrome ' +
   // An inset outline thickens the edge to 2px without moving the content.
   'data-drop-target:border-accent data-drop-target:bg-accent-wash data-drop-target:text-ink ' +
   'data-drop-target:outline-2 data-drop-target:-outline-offset-2 data-drop-target:outline-accent';
@@ -63,7 +63,7 @@ export function Dropzone({
           error ? 'border-solid border-danger' : 'border-line-control',
         )}
       >
-        <Text slot="label" className="type-headline-small m-0 text-ink">
+        <Text slot="label" className="type-headline-small text-ink">
           {title}
         </Text>
         {children && <div className="type-body">{children}</div>}
@@ -71,7 +71,7 @@ export function Dropzone({
           <Button>{chooseLabel}</Button>
         </FileTrigger>
         {error && (
-          <p role="alert" className="type-body m-0 text-danger">
+          <p role="alert" className="type-body text-danger">
             {error}
           </p>
         )}

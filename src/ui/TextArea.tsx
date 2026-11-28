@@ -58,9 +58,9 @@ export function TextArea({
         rows={rows}
         className={classes(
           'block min-h-16 w-full resize-y rounded-xs border border-line-control bg-canvas px-2 py-1 text-ink placeholder:text-muted placeholder:opacity-100',
-          'transition-[border-color] duration-fast ease-out motion-reduce:transition-none',
+          'transition-chrome',
           'data-hovered:not-data-invalid:border-line-strong data-invalid:not-data-disabled:border-2 data-invalid:not-data-disabled:border-danger',
-          'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent',
+          'data-focus-visible:focus-ring',
           'data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-panel data-disabled:text-muted',
           isMono ? 'type-data' : 'type-body',
         )}

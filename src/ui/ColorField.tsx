@@ -89,14 +89,14 @@ function Swatch({
       isDisabled={isDisabled}
       className={classes(
         'group grid size-control shrink-0 cursor-pointer place-items-center rounded-xs border-0 bg-transparent p-0',
-        'aria-expanded:outline-2 aria-expanded:outline-offset-2 aria-expanded:outline-accent',
-        'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent',
+        'aria-expanded:focus-ring',
+        'data-focus-visible:focus-ring',
         'data-hovered:bg-panel data-disabled:cursor-not-allowed',
-        'transition-[background-color] duration-fast ease-out motion-reduce:transition-none',
+        'transition-chrome',
       )}
     >
       <span
-        className="size-5 rounded-xs border border-ink/28 bg-panel transition-[border-color] duration-fast ease-out group-data-hovered:border-line-strong group-data-disabled:border-line motion-reduce:transition-none"
+        className="size-5 rounded-xs border border-swatch-edge bg-panel transition-chrome group-data-hovered:border-line-strong group-data-disabled:border-line"
         style={isDisabled ? undefined : { backgroundColor: value }}
       />
     </Button>
@@ -137,9 +137,9 @@ function HexInput({ label, value, onChange, isDisabled }: ColorFieldProps) {
         )}
         className={classes(
           'type-data block h-control w-full rounded-xs border border-line-control bg-canvas px-2 text-ink',
-          'transition-[border-color] duration-fast ease-out motion-reduce:transition-none',
+          'transition-chrome',
           'data-hovered:not-data-invalid:border-line-strong data-invalid:not-data-disabled:border-2 data-invalid:not-data-disabled:border-danger',
-          'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent',
+          'data-focus-visible:focus-ring',
           'data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-panel data-disabled:text-muted',
         )}
       />
@@ -157,15 +157,8 @@ function Picker({
   onChange: (color: Color) => void;
 }) {
   return (
-    <Popover
-      offset={8}
-      placement="bottom start"
-      className="rounded-xs border border-line-strong bg-canvas shadow-overlay"
-    >
-      <Dialog
-        aria-label={label}
-        className="grid w-58 gap-2 p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
+    <Popover offset={8} placement="bottom start" className="overlay-frame">
+      <Dialog aria-label={label} className="grid w-58 gap-2 p-3 focus-visible:focus-ring">
         <ColorPicker value={value} onChange={onChange}>
           <ColorArea
             aria-label="Saturation and brightness"
@@ -174,11 +167,11 @@ function Picker({
             yChannel="brightness"
             className="relative h-32 cursor-crosshair border border-line"
           >
-            <ColorThumb className="size-3 rounded-xs border-2 border-canvas outline-1 outline-ink data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent" />
+            <ColorThumb className="size-3 rounded-xs border-2 border-canvas outline-1 outline-ink data-focus-visible:focus-ring" />
           </ColorArea>
           <ColorSlider aria-label="Hue" channel="hue" colorSpace="hsb">
             <SliderTrack className="relative h-3 cursor-pointer border border-line pointer-coarse:h-control">
-              <ColorThumb className="top-1/2 h-icon w-2 rounded-xs border-2 border-canvas outline-1 outline-ink data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent" />
+              <ColorThumb className="top-1/2 h-icon w-2 rounded-xs border-2 border-canvas outline-1 outline-ink data-focus-visible:focus-ring" />
             </SliderTrack>
           </ColorSlider>
         </ColorPicker>

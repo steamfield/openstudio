@@ -41,7 +41,7 @@ interface StaticPreviewProps {
 function StaticPreview({ heading, spec }: StaticPreviewProps): JSX.Element {
   return (
     <section className="grid gap-2">
-      <h3 className="type-label-strong m-0 text-ink">{heading}</h3>
+      <h3 className="type-label-strong text-ink">{heading}</h3>
       <Preview
         spec={{ ...spec, animation: false }}
         replay={0}
@@ -78,7 +78,7 @@ export function FixPreviewDialog(): JSX.Element {
         )
       }
     >
-      <p className="m-0">
+      <p>
         {state.patch?.label}. Nothing changes until you apply it. Undo restores the previous
         document.
       </p>

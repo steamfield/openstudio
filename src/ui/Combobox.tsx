@@ -47,21 +47,20 @@ const EMPTY_TEXT = 'No matches';
  */
 const INPUT_CLASSES =
   'type-body h-control w-full rounded-xs border border-line-control bg-canvas pr-control pl-2 text-ink ' +
-  'placeholder:text-muted transition-colors duration-fast ease-out ' +
+  'placeholder:text-muted transition-chrome ' +
   'data-hovered:border-line-strong group-data-invalid:border-danger ' +
-  'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent ' +
+  'data-focus-visible:focus-ring ' +
   'data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-panel data-disabled:text-muted';
 
 /** The caret sits inside the input's right edge and opens the full list. */
 const CARET_CLASSES =
   'absolute inset-y-0 right-0 flex w-control cursor-pointer items-center justify-center text-muted ' +
-  'transition-colors duration-fast ease-out data-hovered:text-ink ' +
-  'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent ' +
+  'transition-chrome data-hovered:text-ink ' +
+  'data-focus-visible:focus-ring ' +
   'data-disabled:cursor-not-allowed';
 
 /** Overlays are `canvas` with a `line-strong` edge, no entrance animation. */
-const POPOVER_CLASSES =
-  'min-w-(--trigger-width) rounded-xs border border-line-strong bg-canvas shadow-overlay';
+const POPOVER_CLASSES = 'min-w-(--trigger-width) overlay-frame';
 const LIST_CLASSES = 'grid py-1 outline-none';
 const EMPTY_CLASSES = 'type-body px-3 py-2 text-muted';
 
@@ -72,9 +71,7 @@ const EMPTY_CLASSES = 'type-body px-3 py-2 text-muted';
  * text color applies only while the option is enabled.
  */
 const OPTION_CLASSES =
-  'type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent ' +
-  'pr-3 pl-2.5 text-ink-2 outline-none ' +
-  'data-focused:border-accent data-focused:bg-panel data-focused:text-ink ' +
+  'option-row text-ink-2 data-focused:text-ink ' +
   'not-data-disabled:data-selected:border-accent not-data-disabled:data-selected:bg-panel ' +
   'not-data-disabled:data-selected:text-ink ' +
   'data-disabled:cursor-not-allowed data-disabled:border-transparent data-disabled:bg-transparent ' +

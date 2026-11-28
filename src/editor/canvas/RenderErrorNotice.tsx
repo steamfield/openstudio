@@ -31,7 +31,7 @@ function UndoAction(): JSX.Element {
         Undo last change
       </Button>
       {!canUndo && (
-        <p className="type-caption m-0 self-center text-muted">
+        <p className="type-caption self-center text-muted">
           There is no earlier change in this session to undo.
         </p>
       )}
@@ -44,10 +44,8 @@ export function RenderErrorNotice({ message }: RenderErrorNoticeProps): JSX.Elem
   return (
     <div className="p-6">
       <Notice tone="danger" title="The chart could not be drawn" actions={<UndoAction />}>
-        <p className="m-0">
-          The chart engine stopped after your last change. Your data is unchanged.
-        </p>
-        <p className="type-data m-0 mt-2 text-muted">{message}</p>
+        <p>The chart engine stopped after your last change. Your data is unchanged.</p>
+        <p className="type-data mt-2 text-muted">{message}</p>
       </Notice>
     </div>
   );

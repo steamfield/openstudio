@@ -49,7 +49,7 @@ export function Slider({ label, unit, onChange, step = 1, ...props }: SliderProp
         <SliderTrack className="group relative mx-2 flex h-control cursor-pointer items-center data-disabled:cursor-not-allowed">
           <div
             className={classes(
-              'relative h-0.5 w-full transition-[background-color] duration-fast ease-out group-data-disabled:bg-line! motion-reduce:transition-none',
+              'relative h-0.5 w-full transition-chrome group-data-disabled:bg-line!',
               field?.isInvalid ? 'bg-danger' : 'bg-line-control group-data-hovered:bg-line-strong',
             )}
           >
@@ -59,7 +59,7 @@ export function Slider({ label, unit, onChange, step = 1, ...props }: SliderProp
             isInvalid={field?.isInvalid}
             className={classes(
               'top-1/2 h-icon w-3 rounded-xs bg-ink data-disabled:bg-muted',
-              'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent',
+              'data-focus-visible:focus-ring',
               field?.isInvalid && 'not-data-disabled:border-2 not-data-disabled:border-danger',
             )}
           />

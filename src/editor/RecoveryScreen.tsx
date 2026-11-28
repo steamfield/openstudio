@@ -6,7 +6,7 @@ import { Button } from '../ui';
  * author can keep the saved draft.
  *
  * Contract:
- * - A `<main data-ui>` with a `type-headline` heading "The editor could not
+ * - A `<main>` with a `type-headline` heading "The editor could not
  *   display this document" and the copy from RecoveryBoundary.tsx:37-42.
  * - A primary Button "Download saved draft" that calls `onDownloadDraft`, and a
  *   secondary Button "Restart with an example" that calls `onRestart`.
@@ -33,7 +33,7 @@ export function RecoveryScreen({
   onRestart,
 }: RecoveryScreenProps): JSX.Element {
   return (
-    <main data-ui className="type-body min-h-screen bg-canvas px-4 py-8 text-ink sm:px-8">
+    <main className="type-body min-h-screen bg-canvas px-4 py-8 text-ink sm:px-8">
       <div className="mx-auto flex max-w-160 flex-col items-start gap-4">
         <h1 className="type-headline">The editor could not display this document</h1>
         <p className="type-body-large text-ink-2">

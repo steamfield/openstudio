@@ -69,9 +69,9 @@ function ReplacementColumns({
 }: ReplacementColumnsProps): JSX.Element {
   const options = columns.map((column) => ({ value: column, label: column }));
   return (
-    <fieldset className="m-0 grid gap-2 border-0 p-0">
+    <fieldset className="grid gap-2">
       <legend className="type-label-strong text-ink">Match replacement columns</legend>
-      <p className="type-body m-0">
+      <p className="type-body ">
         Existing field names and preparation are retained. New observations receive new row
         identities.
       </p>
@@ -134,7 +134,7 @@ export function ImportDialog(): JSX.Element {
         </Button>
       }
     >
-      <p className="m-0">
+      <p>
         Paste CSV, TSV, an OpenChart spec, or a saved Studio project. JSON opens a document; CSV/TSV
         can replace data in the current design. Your data stays in this browser.
       </p>

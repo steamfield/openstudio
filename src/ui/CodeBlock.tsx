@@ -65,9 +65,7 @@ export function CodeBlock({ title, code }: CodeBlockProps) {
         </Button>
       </div>
       <section aria-label={title}>
-        <pre className="type-code m-0 whitespace-pre-wrap break-words px-3 py-3 text-ink">
-          {code}
-        </pre>
+        <pre className="type-code whitespace-pre-wrap break-words px-3 py-3 text-ink">{code}</pre>
       </section>
     </div>
   );

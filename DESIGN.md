@@ -11,7 +11,7 @@ It covers the editor's chrome. It does not cover chart themes, which style the p
 | Design system | https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr | Tokens, type specimen, every component in its states, the `os-` component stylesheet (`components/bundle.css`), the fonts |
 | Editor shell mocks | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z | The Visualize step shell at 1440px, and the field, palette and color pickers open in the inspector |
 | Tokens in the app | `src/styles/tokens.css` | The same tokens as CSS custom properties, light and dark |
-| Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind v4 theme, the type utilities, the layer order and the few component rules |
+| Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind v4 theme, the type utilities, the shared `@utility` recipes, the layer order and the chart boundary |
 | Components in the app | `src/ui/` | The primitives on React Aria Components, shown in every state at `#/specimen` |
 | Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
 
@@ -36,6 +36,19 @@ All values live in `src/styles/tokens.css`. Component styles read tokens and nev
 
 `src/styles/app.css` maps the tokens into the Tailwind theme, so the only utilities that exist are token-backed ones (`bg-canvas`, `text-ink`, `type-body`, `h-control`, `rounded-xs`). Style in this order of preference: Tailwind utilities in the component; a rule in `@layer components` in `src/styles/app.css` only where a utility cannot express it; a `style` prop only for a value computed at runtime, such as a swatch's color.
 
+Tailwind's preflight is the reset, so do not repeat it: no `m-0` on headings and paragraphs, no `list-none p-0` on lists, no `border-0 p-0` on fieldsets. A value the theme lacks becomes a token in `tokens.css` mapped in `@theme inline`, not an arbitrary value such as `max-w-[44ch]`.
+
+A class string that three or more files need becomes a shared `@utility` in `src/styles/app.css`, built from tokens and usable with any variant (`data-focus-visible:focus-ring`). These are the only shared class recipes; `src/ui/classes.ts` only joins conditional class names. The recipes are:
+
+| Utility | Use |
+| --- | --- |
+| `focus-ring` | The 2px `accent` focus outline offset by 2px, as `data-focus-visible:focus-ring` or `focus-visible:focus-ring` |
+| `focus-ring-inset` | The same outline drawn 2px inside the edge, where a frame or region would clip it: segments, section heads, the phone sheet's handle |
+| `overlay-frame` | The edge, fill, corner and `shadow-overlay` of a menu, listbox, popover or dialog |
+| `option-row` | A menu or listbox row with its focused fill and accent leading rule |
+| `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
+| `grid-cols-desk` | The desk beside the docked inspector |
+
 ### Color
 
 | Token | Light | Dark | Use |
@@ -55,6 +68,8 @@ All values live in `src/styles/tokens.css`. Component styles read tokens and nev
 | `warning` | `#8a5a00` | `#f0bf5f` | Warning text and the unpublished-changes badge, always beside a word |
 
 Show selection in ink before accent. A checked checkbox, an on switch and the selected segment are filled with `ink`. A selected option in a list takes a `panel` fill and a 2px `accent` leading rule. The current tab takes a 2px `accent` rule over the ink rule it sits on. The active grid cell has a 2px `accent` edge.
+
+Two colors are derived from `ink` rather than set: `swatch-edge` (ink at 28%, the edge of a color swatch, so it shows on light and dark chart colors) and `scrim` (ink at 40%, laid over the page behind a modal dialog).
 
 There is no success color. "Published" and "Saved" are `ink` with a check or a filled marker.
 
@@ -100,6 +115,10 @@ Set numbers that line up in columns in `type-data`. Do not turn on tabular figur
 | `icon` | 16px | Every icon |
 | `topbar-h` | 48px | The top bar |
 | `inspector-w` | 320px | The docked inspector |
+| `sheet-handle-h` | 48px | The phone sheet's handle row: the 44px touch target and its rule |
+| `map-h` | 500px | A map chart's height |
+| `measure` | 44ch | The line length of prose on the desk, such as the empty-state copy |
+| `focus-ring` | 2px | The focus outline's width and offset |
 
 ## Layout
 
@@ -169,17 +188,21 @@ A panel's heading is the name of what is in it. Set a chart's source the way a p
 
 ## Do not
 
-Reviewers check a diff against this list. Each item with a command can be checked by running it from the repo root; the command should print nothing for the new interface. `src/__tests__/design-rules.test.ts` runs the checkable items over all of `src` in the unit tests; the commands below are the same checks by hand.
+Reviewers check a diff against this list. Items marked `design-rules` are checked by `bun run test -- design-rules` (`src/__tests__/design-rules.test.ts`), which scans every `.ts`, `.tsx` and `.css` file in `src` outside `src/__tests__` and names each allowed exception with its reason. The rest are review items.
 
 | Do not | Check |
 | --- | --- |
-| Hard-code a hex value outside the tokens | `rg -n '#[0-9a-fA-F]{3,8}\b' src -g '*.css' -g '!src/styles/tokens.css'` |
-| Hard-code a pixel font size outside the tokens | `rg -n 'font(-size)?:[^;]*\dpx' src -g '*.css' -g '!src/styles/tokens.css'` |
-| Use a native `<select>`, `<details>`, color, range or file input | `rg -n '<(select|details)\b|type="(color|range|file)"' src/ui` |
-| Use an arrow or other unicode character as an icon, or add an arrow to a label | `rg -n '[↗→←↶↷↻×]' src -g '*.tsx'` |
-| Write an uppercase or letter-spaced label | `rg -n 'text-transform:\s*uppercase' src -g '*.css'` |
-| Animate with a spring, blur a backdrop or animate an entrance | `rg -n "type: 'spring'|backdrop-filter" src` |
-| Give a panel a shadow, a tint, a rounded corner or a floating card | Review. `box-shadow` appears only as `var(--shadow-overlay)` |
+| Hard-code a hex value outside the tokens | `design-rules`. Chart colors in `patterns.ts`, the color field and its specimen are allowed |
+| Hard-code a pixel font size outside the tokens | `design-rules` |
+| Use a Tailwind arbitrary color or font size (`bg-[#…]`, `text-[13px]`), or an opacity modifier on a color (`bg-ink/40`) | `design-rules`. Add a token instead |
+| Read a token or `calc` in an arbitrary class value (`grid-cols-[…var(--…)]`) | `design-rules`. Use the theme's utility, `--spacing()` or a shared `@utility` |
+| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color and the paper's width |
+| Use a native `<select>`, `<details>`, color, range or file input | `design-rules`. Dropzone's hidden file input behind its button is allowed |
+| Use an arrow or other unicode character as an icon, or add an arrow to a label | `design-rules` |
+| Write an uppercase or letter-spaced label | `design-rules` for uppercase; review for letter spacing |
+| Animate with a spring, blur a backdrop or animate an entrance | `design-rules` for springs and backdrop blur; review for entrances |
+| Set chrome in the chart font | `design-rules`. `font-chart` appears only on the element OpenChart renders into |
+| Give a panel a shadow, a tint, a rounded corner or a floating card | Review. A shadow appears only as the `shadow-overlay` utility, through `overlay-frame` |
 | Use `accent` for decoration, for a second button on a screen, or for a status | Review |
 | Put a gradient anywhere except inside the color picker | Review |
 | Set text under 11px, or in a color fainter than `muted` | Review |

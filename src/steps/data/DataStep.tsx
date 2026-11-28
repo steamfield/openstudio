@@ -15,7 +15,7 @@ export function DataStep(): JSX.Element {
   const project = state.history.present;
 
   return (
-    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_var(--spacing-inspector)]">
+    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-desk">
       <div className="min-w-0">
         <DataToolbar />
         {state.dataView === 'source' ? (

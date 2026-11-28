@@ -48,7 +48,7 @@ export function AnnotationsSection({ chart, onChange }: AnnotationsSectionProps)
   return (
     <Section title="Annotations" meta={String(annotations.length)}>
       {annotations.length > 0 && (
-        <ul aria-label="Annotations" className="m-0 grid list-none gap-1 p-0">
+        <ul aria-label="Annotations" className="grid gap-1">
           {annotations.map((annotation, index) => (
             <li
               key={annotation.id ?? index}

@@ -53,19 +53,16 @@ export interface MenuProps {
 }
 
 /** Overlays are `canvas` with a `line-strong` edge, no entrance animation. */
-const POPOVER_CLASSES = 'rounded-xs border border-line-strong bg-canvas shadow-overlay';
+const POPOVER_CLASSES = 'overlay-frame';
 const MENU_CLASSES = 'grid min-w-50 py-1 outline-none';
 const GROUP_TITLE_CLASSES = 'type-caption px-3 pt-2 pb-0.5 text-muted';
-const RULE_CLASSES = 'mx-0 my-1 border-0 border-t border-line';
+const RULE_CLASSES = 'my-1 border-t border-line';
 
 /**
  * Items are `control` height, so 44px on coarse pointers. The focused item takes
  * the `panel` fill and the accent leading rule.
  */
-const ITEM_CLASSES =
-  'type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent ' +
-  'pr-3 pl-2.5 outline-none ' +
-  'data-focused:border-accent data-focused:bg-panel';
+const ITEM_CLASSES = 'option-row';
 const ITEM_TEXT_CLASSES = 'text-ink-2 data-focused:text-ink';
 const DANGER_TEXT_CLASSES = 'text-danger';
 const ITEM_META_CLASSES = 'type-data ml-auto pl-4 text-muted';

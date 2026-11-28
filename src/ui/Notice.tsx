@@ -44,12 +44,7 @@ export function Notice({ tone = 'info', title, children, actions }: NoticeProps)
       role={ROLE_BY_TONE[tone]}
       className="flex flex-col gap-2 border-t border-t-line-strong border-b border-b-line py-3 text-ink-2"
     >
-      <p
-        className={classes(
-          'type-body-strong m-0 flex items-center gap-2',
-          TITLE_COLOR_BY_TONE[tone],
-        )}
-      >
+      <p className={classes('type-body-strong flex items-center gap-2', TITLE_COLOR_BY_TONE[tone])}>
         {showsWarningIcon && <Icon name="warning" />}
         {title}
       </p>

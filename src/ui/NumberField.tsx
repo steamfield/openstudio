@@ -71,9 +71,9 @@ function NumberInput({ unit }: { unit?: string }) {
     <Group
       className={classes(
         'relative flex h-control items-center rounded-xs bg-canvas text-ink data-disabled:cursor-not-allowed data-disabled:bg-panel data-disabled:text-muted',
-        'data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-accent',
+        'data-focus-visible:focus-ring',
         'after:pointer-events-none after:absolute after:inset-0 after:rounded-xs after:border after:border-line-control',
-        'after:transition-[border-color] after:duration-fast after:ease-out motion-reduce:after:transition-none',
+        'after:transition-chrome',
         'data-hovered:not-data-invalid:after:border-line-strong data-disabled:after:border-line',
         'data-invalid:not-data-disabled:after:border-2 data-invalid:not-data-disabled:after:border-danger',
       )}

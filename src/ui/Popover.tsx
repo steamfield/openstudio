@@ -22,7 +22,7 @@ export interface PopoverProps {
   onOpenChange?: (isOpen: boolean) => void;
 }
 
-const PANEL_CLASSES = 'max-w-80 rounded-xs border border-line-strong bg-canvas shadow-overlay';
+const PANEL_CLASSES = 'max-w-80 overlay-frame';
 const CONTENT_CLASSES = 'type-body p-3 text-ink outline-none';
 
 /** A panel that opens from a trigger. */
