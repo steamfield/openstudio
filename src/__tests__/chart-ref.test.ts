@@ -15,6 +15,7 @@ it.each<[string, ChartRef]>([
   ['axis:x', { kind: 'axis', axis: 'x' }],
   ['axis:y', { kind: 'axis', axis: 'y' }],
   ['series:A: B', { kind: 'series', name: 'A: B' }],
+  ['series:', { kind: 'series', name: '' }],
   ['annotation:annotation-2', { kind: 'annotation', id: 'annotation-2' }],
   ['legend', { kind: 'legend' }],
   ['column:Rate', { kind: 'column', field: 'Rate' }],
@@ -64,6 +65,7 @@ it('preserves the observation id and series from the reader', () => {
 it.each<[ChartRef, ReturnType<typeof newProject>, string]>([
   [{ kind: 'chrome', key: 'title' }, newProject(rates), 'the title'],
   [{ kind: 'series', name: 'Acme' }, newProject(rates), 'the Acme series'],
+  [{ kind: 'series', name: '' }, newProject(rates), 'the blank series'],
   [{ kind: 'annotation', id: 'peak' }, newProject(withNotes), 'the note “Peak”'],
   [{ kind: 'column', field: 'Rate' }, newProject(ratesTable), 'the Rate column'],
   [
@@ -82,7 +84,9 @@ it.each([
   '',
   'chrome:heading',
   'axis:z',
-  'series:',
+  'annotation:',
+  'column:',
+  'chrome:',
   'observation:@Acme',
   'observation:a@b@c',
   'chart',

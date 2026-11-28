@@ -70,7 +70,7 @@ export function parseRef(text: string): ChartRef {
   const colon = text.indexOf(':');
   const kind = colon < 0 ? text : text.slice(0, colon);
   const rest = colon < 0 ? '' : text.slice(colon + 1);
-  if (rest === '') throw new Error(`“${text}” is not a reference to a part of the chart.`);
+  if (colon < 0) throw new Error(`“${text}” is not a reference to a part of the chart.`);
   switch (kind) {
     case 'chrome':
       if (CHROME_KEYS.includes(rest as ChromeKey)) return { kind, key: rest as ChromeKey };
@@ -79,11 +79,14 @@ export function parseRef(text: string): ChartRef {
       if (rest === 'x' || rest === 'y') return { kind, axis: rest };
       break;
     case 'series':
+      // A blank category is a real series, so "series:" names it.
       return { kind, name: rest };
     case 'annotation':
-      return { kind, id: rest };
+      if (rest !== '') return { kind, id: rest };
+      break;
     case 'column':
-      return { kind, field: rest };
+      if (rest !== '') return { kind, field: rest };
+      break;
     case 'observation': {
       const [id, series, extra] = rest.split('@');
       if (id === '' || series === '' || extra !== undefined) break;
@@ -138,7 +141,7 @@ export function refLabel(ref: ChartRef, project: StudioProject): string {
     case 'axis':
       return ref.axis === 'x' ? 'the horizontal axis' : 'the vertical axis';
     case 'series':
-      return `the ${ref.name} series`;
+      return ref.name === '' ? 'the blank series' : `the ${ref.name} series`;
     case 'annotation': {
       const note = annotationsOf(project.spec).find((annotation) => annotation.id === ref.id);
       const name = typeof note?.text === 'string' ? note.text : note?.label;
