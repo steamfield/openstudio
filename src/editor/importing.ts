@@ -34,7 +34,7 @@ export interface DocumentEdits {
 // The arrow is escaped because the design rules reserve literal arrows for icons;
 // the message text is the old editor's, unchanged.
 const PREPARED_ROWS_MESSAGE =
-  'This JSON changes prepared rows. Use Import data \u2192 Start a new document to replace the source. Appearance-only edits preserve your source and preparation.';
+  'This JSON changes prepared rows. Choose Import data, then Start a new document, to replace the source. Appearance-only edits preserve your source and preparation.';
 
 /** Whether `text` is a JSON document rather than delimited rows. */
 function isJsonText(text: string): boolean {
@@ -81,7 +81,7 @@ function importedProject(
 }
 
 /**
- * The spec an edited JSON document holds, checked against the workbench's limits.
+ * The spec an edited JSON document holds, checked against Studio's limits.
  * @throws When the JSON is too large, invalid, unsupported, or has too many rows.
  */
 function parseJsonSpec(text: string): SupportedSpec {
@@ -89,10 +89,9 @@ function parseJsonSpec(text: string): SupportedSpec {
   const result = validateProjectSpec(JSON.parse(text));
   if (!result.valid || !result.normalized)
     throw new Error(result.errors.map((error) => error.message).join('\n'));
-  if (!isSupported(result.normalized))
-    throw new Error('This workbench supports charts, maps, and tables.');
+  if (!isSupported(result.normalized)) throw new Error('Studio supports charts, maps, and tables.');
   if (result.normalized.data.length > MAX_IMPORT_ROWS)
-    throw new Error('This workbench accepts up to 20,000 rows.');
+    throw new Error('Studio accepts up to 20,000 rows.');
   return result.normalized;
 }
 

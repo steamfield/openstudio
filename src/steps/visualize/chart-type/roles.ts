@@ -1,7 +1,7 @@
 import type { CompositionRoles } from '../../../composition';
 
 /**
- * Lane b. Whether the unfinished roles in the fields block still belong to the
+ * Whether the unfinished roles in the fields block still belong to the
  * chart. A draft is made from the chart's `defaultRoles`, its basis; once the
  * chart's own roles move away from that basis (a suggestion, Undo, a Refine
  * change), the draft is stale. Pure.

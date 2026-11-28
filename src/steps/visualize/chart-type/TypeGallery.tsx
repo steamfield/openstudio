@@ -14,9 +14,8 @@ import { useCommitFailure } from './useCommitFailure';
 import { useCompositionRoles } from './useCompositionRoles';
 
 /**
- * Lane b. The grouped chart-type tiles under the suggestions.
+ * The grouped chart-type tiles under the suggestions.
  *
- * Contract:
  * - A caption first says that a new type resets axes, labels and annotations.
  * - One `role="group"` per `COMPOSITION_GROUPS` entry, named by its visible
  *   `type-label-strong` heading, over a `grid-cols-3 gap-2` of Tiles.

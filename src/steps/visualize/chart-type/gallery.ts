@@ -15,12 +15,12 @@ import {
 } from '../../../composition';
 import { fieldType } from '../../../document';
 import { isSupported, type SupportedSpec } from '../../../Preview';
+import { chartOf, mapOf, tableOf } from '../../../spec-kind';
 import type { SelectOption } from '../../../ui';
 import type { ThumbnailKind } from '../../ChartThumbnail';
-import { chartOf, mapOf, tableOf } from '../../spec';
 
 /**
- * Lane b. The logic behind Chart type: the gallery's groups and fit rules, the
+ * The logic behind Chart type: the gallery's groups and fit rules, the
  * question's roles, and the spec a suggestion produces. Pure.
  */
 
@@ -65,7 +65,7 @@ export const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion>[] = [
   { value: 'relationships', label: 'Relationship' },
 ];
 
-/** The roles each question needs, as Inspector.tsx:314-321. */
+/** The roles each question needs. */
 export const REQUIRED_ROLES: Readonly<
   Record<DesignQuestion, readonly (keyof RecommendationRoles)[]>
 > = {
@@ -159,8 +159,8 @@ function fitOf(kind: Composition, { numbers, texts, dates }: ColumnCounts): stri
 }
 
 /**
- * The roles the fields block starts from: a chart's x, y, color and x2 fields
- * (ChartControls.tsx:33-39), or a table's or map's first two plotted fields with
+ * The roles the fields block starts from: a chart's x, y, color and x2 fields,
+ * or a table's or map's first two plotted fields with
  * no series or endpoint. Missing roles are ''.
  */
 export function defaultRoles(spec: SupportedSpec): CompositionRoles {
@@ -206,8 +206,8 @@ function rowKeyOf(spec: SupportedSpec): string | undefined {
 
 /**
  * The spec pressing a suggestion commits: the recommendation's spec with `spec`'s
- * data, transform, row key, fields, theme, chrome, watermark and animation
- * (Inspector.tsx:380-404). Null when the recommendation or the result is not a
+ * data, transform, row key, fields, theme, chrome, watermark and animation.
+ * Null when the recommendation or the result is not a
  * chart, table or map the editor supports.
  */
 export function suggestionSpec(

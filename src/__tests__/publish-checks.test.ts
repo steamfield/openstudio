@@ -1,6 +1,7 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { checkContext, exportFormatOptions } from '../steps/publish/checks';
+import { checkContext } from '../steps/publish/checks';
+import { exportFormatOptions } from '../steps/publish/export-formats';
 
 function check(overrides: Partial<DesignDiagnostic>): DesignDiagnostic {
   return {

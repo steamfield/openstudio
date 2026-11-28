@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
-import { chartOf } from '../../spec';
+import { chartOf } from '../../../spec-kind';
 import { AnnotationsSection } from './AnnotationsSection';
 import { TextSection } from './TextSection';
 

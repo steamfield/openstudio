@@ -18,7 +18,7 @@ interface MenuAction {
   run: () => void;
 }
 
-/** The download button's name for each recovery draft, as the old footer's picker named them. */
+/** The download button's name for each recovery draft, naming which draft it is. */
 function recoveryLabel(draft: RecoveryDraft, index: number, count: number): string {
   if (count === 1) return 'Download recovery draft';
   if (draft.key === DRAFT_KEY) return 'Download original draft (unsaved recovery)';

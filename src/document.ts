@@ -143,8 +143,7 @@ export function importDelimited(
     throw new Error('Rename the reserved column heading before importing.');
   const populated = rows.filter((row) => row.some((value) => value !== ''));
   if (!populated.length) throw new Error('Add at least one data row below the headings.');
-  if (populated.length > MAX_IMPORT_ROWS)
-    throw new Error('This workbench accepts up to 20,000 rows.');
+  if (populated.length > MAX_IMPORT_ROWS) throw new Error('Studio accepts up to 20,000 rows.');
   if (populated.some((row) => row.length !== headers.length))
     throw new Error(
       'Every row must have the same number of columns as the headings. Check delimiters and quoted values.',

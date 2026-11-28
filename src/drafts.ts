@@ -99,7 +99,7 @@ export function createDraftSession(getStorage: () => DraftStorage = () => localS
         getStorage().setItem(DRAFT_KEY, serializeProject(project));
       } catch (cause) {
         throw new Error(
-          'This browser could not save the draft. Download the Studio project to keep your source data and preparation.',
+          'This browser could not save the draft. Download project to keep your source data and preparation.',
           { cause },
         );
       }

@@ -1,9 +1,7 @@
 import { type JSX, useState } from 'react';
-import { DataStep } from '../steps/data/DataStep';
-import { ImportDialog } from '../steps/data/ImportDialog';
-import { FixPreviewDialog } from '../steps/publish/FixPreviewDialog';
-import { PublishStep } from '../steps/publish/PublishStep';
-import { VisualizeStep } from '../steps/visualize/VisualizeStep';
+import { DataStep, ImportDialog } from '../steps/data';
+import { FixPreviewDialog, PublishStep } from '../steps/publish';
+import { VisualizeStep } from '../steps/visualize';
 import { classes } from '../ui';
 import { Canvas } from './Canvas';
 import { EditorNotice } from './EditorNotice';

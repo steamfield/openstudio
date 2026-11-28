@@ -1,5 +1,6 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { SupportedSpec } from '../Preview';
+import { chartOf, tableOf } from '../spec-kind';
 import type { BadgeTone, ButtonVariant } from '../ui';
 import type { EditorRoute } from './routes';
 import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
@@ -34,8 +35,8 @@ function yearOf(value: unknown): string {
 
 /** The field a chart plots on a temporal x axis, or null for anything else. */
 function temporalField(spec: SupportedSpec): string | null {
-  if ('type' in spec) return null;
-  return spec.encoding.x?.type === 'temporal' ? spec.encoding.x.field : null;
+  const chart = chartOf(spec);
+  return chart?.encoding.x?.type === 'temporal' ? chart.encoding.x.field : null;
 }
 
 /** The current document's visualization. */
@@ -51,12 +52,12 @@ export function selectTitle(spec: SupportedSpec): string {
 
 /** Whether the visualization is a chart, not a map or a table. */
 export function selectIsChart(spec: SupportedSpec): boolean {
-  return !('type' in spec);
+  return chartOf(spec) !== null;
 }
 
 /** Whether the visualization is a table. */
 export function selectIsTable(spec: SupportedSpec): boolean {
-  return 'type' in spec && spec.type === 'table';
+  return tableOf(spec) !== null;
 }
 
 /** The sorted, unique four-digit years on a chart's temporal x field; empty for anything else. */

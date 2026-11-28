@@ -2,12 +2,11 @@ import type { JSX } from 'react';
 import { Button } from '../ui';
 
 /**
- * Lane g. What RecoveryBoundary shows after an unexpected render failure, so the
+ * What RecoveryBoundary shows after an unexpected render failure, so the
  * author can keep the saved draft.
  *
- * Contract:
  * - A `<main>` with a `type-headline` heading "The editor could not
- *   display this document" and the copy from RecoveryBoundary.tsx:37-42.
+ *   display this document" and an explanation that the saved draft is safe.
  * - A primary Button "Download saved draft" that calls `onDownloadDraft`, and a
  *   secondary Button "Restart with an example" that calls `onRestart`.
  * - An `<output>` holding `message`, which says why a download did not happen.

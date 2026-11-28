@@ -19,9 +19,8 @@ import {
 } from './gallery';
 
 /**
- * Lane b. The question block and the suggestions row. Ports Inspector.tsx:312-411.
+ * The question block and the suggestions row.
  *
- * Contract:
  * - Select "What do you want to show?" (stacked) over `QUESTION_OPTIONS`.
  * - One Select per `REQUIRED_ROLES[question]`, named by `ROLE_LABELS`, over
  *   `withNone(fieldOptions(...), 'None')`.

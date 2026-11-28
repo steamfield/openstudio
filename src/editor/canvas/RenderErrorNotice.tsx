@@ -3,10 +3,9 @@ import { Button, Notice } from '../../ui';
 import { useEditor } from '../EditorProvider';
 
 /**
- * Lane g. The render failure on the paper, from the RenderError mock. The
+ * The render failure on the paper. The
  * canvas shows it above the (still mounted) chart while `state.renderError` is set.
  *
- * Contract:
  * - A danger Notice titled "The chart could not be drawn", whose body is "The
  *   chart engine stopped after your last change. Your data is unchanged." and
  *   then `message` in `type-data text-muted`.

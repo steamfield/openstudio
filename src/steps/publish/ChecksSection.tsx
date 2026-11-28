@@ -47,8 +47,6 @@ export function ChecksSection({
                   className="grid gap-0.5 border-t border-line py-2 first:border-t-0 first:pt-0"
                 >
                   <p className="type-body text-ink">{item.message}</p>
-                  {/* The line break keeps the message and context apart in the item's text content. */}
-                  {'\n'}
                   <div className="flex items-baseline gap-3">
                     <span className="type-caption flex-1 text-muted">{checkContext(item)}</span>
                     {fix && (

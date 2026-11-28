@@ -9,10 +9,9 @@ import { useCommitFailure } from './useCommitFailure';
 import { useCompositionRoles } from './useCompositionRoles';
 
 /**
- * Lane b. The fields block at the top of Chart type. Ports the role selects of
- * ChartControls.tsx:59-105.
+ * The fields block at the top of Chart type: the role selects and the button
+ * that applies them.
  *
- * Contract:
  * - The roles are {@link useCompositionRoles}, shared with {@link Gallery};
  *   they follow the chart's own roles whenever those change.
  * - Always four Selects, "Horizontal field", "Vertical field", "Series field

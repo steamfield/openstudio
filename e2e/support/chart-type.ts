@@ -3,7 +3,7 @@ import { inspector } from './sheet';
 import { goToTab } from './steps';
 
 /**
- * Lane b. The Chart type tab: the gallery's groups and tiles, and the
+ * The Chart type tab: the gallery's groups and tiles, and the
  * suggestions above them. The async helpers go to Visualize, Chart type first;
  * {@link chartTypeTile} returns a locator and expects the tab to be open.
  */

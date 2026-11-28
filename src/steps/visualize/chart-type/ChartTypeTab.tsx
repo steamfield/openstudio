@@ -6,9 +6,9 @@ import { Suggestions } from './Suggestions';
 import { Gallery } from './TypeGallery';
 
 /**
- * Lane b. The Chart type tab, as the ChartType mock: from the top, the fields
+ * The Chart type tab: from the top, the fields
  * block ({@link CompositionFields}, keyed by the data's columns and the chart
- * type as VisualizeStep.tsx:34-39 did), the question block and "Suggested for
+ * type), the question block and "Suggested for
  * your data" ({@link Suggestions}, which this tab wires to `questionChanged` and
  * `rolesChanged`), then the grouped {@link Gallery}. Edits go to `change`.
  */

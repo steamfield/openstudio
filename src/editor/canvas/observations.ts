@@ -1,10 +1,11 @@
 import type { ChartSpec, ReaderObservation, ReaderSelection } from '@opendata-ai/openchart-core';
 import { compareObservations, type ObservationComparison } from '@opendata-ai/openchart-engine';
 import type { SupportedSpec } from '../../Preview';
+import { chartOf } from '../../spec-kind';
 
 /**
- * Lane g. What the observation details show, worked out from the reader's
- * selection. Pure: ports the logic of ReaderPanel.tsx:14-28 and :50-80.
+ * What the observation details show, worked out from the reader's
+ * selection. Pure.
  */
 
 /** One `dt`/`dd` pair of an observation. */
@@ -81,9 +82,10 @@ export function comparisonOf(
   observations: readonly ReaderObservation[],
   spec: SupportedSpec,
 ): ObservationComparison | null {
-  if ('type' in spec) return null;
-  const field = measureField(spec);
-  const metadata = field ? spec.fields?.[field] : undefined;
+  const chart = chartOf(spec);
+  if (!chart) return null;
+  const field = measureField(chart);
+  const metadata = field ? chart.fields?.[field] : undefined;
   if (!field || !metadata) return null;
   const before = observations[0]?.datum[field];
   const after = observations[1]?.datum[field];
