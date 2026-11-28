@@ -1,13 +1,13 @@
+/**
+ * Version 1's `Preparation` (one equality filter, one summary) as recipe
+ * steps, and back. Migrated steps get the fixed ids `v1-filter` and
+ * `v1-summary` and belong to the Data step.
+ */
+
 import type { Preparation } from '../project';
 import type { FilterRecipeStep } from './filter';
 import type { SummarizeRecipeStep } from './summarize';
 import type { RecipeStep } from './types';
-
-/**
- * Version 1's `Preparation` (one equality filter, one summary) as recipe
- * steps, and back. Pure. Migrated steps get the fixed ids `v1-filter` and
- * `v1-summary` and belong to the Data step.
- */
 
 /** The id a migrated filter step gets. */
 export const V1_FILTER_ID = 'v1-filter';
@@ -43,7 +43,7 @@ export function stepsFromPreparation(preparation: Preparation): RecipeStep[] {
 
 /**
  * The version 1 preparation `steps` describe, the inverse of {@link stepsFromPreparation}.
- * @throws When the steps hold something version 1 cannot express: a step
+ * @throws Error when the steps hold something version 1 cannot express: a step
  *   managed in Columns, more than one filter or summary, a summary before a
  *   filter, or a filter that is not one equality condition.
  */
@@ -60,7 +60,7 @@ export function preparationFromSteps(steps: readonly RecipeStep[]): Preparation 
 
 /**
  * Version 1's filter for `step`, given what `preparation` already holds.
- * @throws When there is already a filter or a summary, or the step is not one equality condition.
+ * @throws Error when there is already a filter or a summary, or the step is not one equality condition.
  */
 function filterOf(step: FilterRecipeStep, preparation: Preparation): Preparation['filter'] {
   if (preparation.filter) throw new Error('A version 1 project holds one filter step.');
@@ -74,7 +74,7 @@ function filterOf(step: FilterRecipeStep, preparation: Preparation): Preparation
 
 /**
  * Version 1's summary for `step`, given what `preparation` already holds.
- * @throws When there is already a summary.
+ * @throws Error when there is already a summary.
  */
 function summaryOf(step: SummarizeRecipeStep, preparation: Preparation): Preparation['summary'] {
   if (preparation.summary) throw new Error('A version 1 project holds one summary step.');
