@@ -1,14 +1,10 @@
+/** Shows design checks and the published-data sentence in the Publish inspector. */
+
 import type { DesignDiagnostic, SpecPatch } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
 import { Button, Section } from '../../ui';
 import { checkContext } from './checks';
-
-/**
- * The Publish aside's checks list: `<section aria-label="Checks">` around
- * Section "Checks" with the meta "N open", a help line, then one item per check
- * (message, muted context line, and "Preview fix" when the check has a fix),
- * separated by `line` rules. Without checks it shows the empty copy.
- */
+import { PublishedData } from './PublishedData';
 
 /** Props for {@link ChecksSection}. */
 export interface ChecksSectionProps {
@@ -61,6 +57,7 @@ export function ChecksSection({
           </ul>
         )}
       </Section>
+      <PublishedData />
     </section>
   );
 }
