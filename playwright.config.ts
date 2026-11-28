@@ -33,6 +33,8 @@ export default defineConfig({
     },
     {
       name: 'studio-narrow',
+      testMatch: ['**/shell.spec.ts', '**/phone.spec.ts'],
+      grep: /(?:every step fits without horizontal overflow|the chart fits inside the viewport above the collapsed sheet|no tab and not Publish overflow the sheet sideways at the narrowest width)$/,
       use: { browserName: 'chromium', viewport: { width: 320, height: 740 }, hasTouch: true },
     },
     {
