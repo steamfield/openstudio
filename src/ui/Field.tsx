@@ -1,4 +1,5 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useId, useMemo } from 'react';
+import { classes } from './classes';
 
 /**
  * Field: an inspector row with a visible label, the control, and help or an
@@ -50,7 +51,44 @@ export interface FieldProps {
   children: ReactNode;
 }
 
+const ROW_CLASSES =
+  'grid min-h-control grid-cols-[calc(var(--spacing)*24)_minmax(0,1fr)] items-center gap-x-2 gap-y-1';
+const STACK_CLASSES = 'grid grid-cols-[minmax(0,1fr)] gap-y-1';
+/** In a row layout the help and error sit under the control, not under the label. */
+const ROW_NOTE_CLASSES = 'col-start-2';
+
 /** A labelled inspector row that provides {@link FieldContextValue} to its controls. */
-export function Field(_props: FieldProps) {
-  return <span data-stub="Field" />;
+export function Field({ label, layout = 'row', help, error, children }: FieldProps) {
+  const descriptionId = useId();
+  const errorId = useId();
+  const hasHelp = help !== undefined && help !== null && help !== false;
+  const hasError = Boolean(error);
+  const context = useMemo<FieldContextValue>(
+    () => ({
+      descriptionId: hasHelp ? descriptionId : undefined,
+      errorId: hasError ? errorId : undefined,
+      isInvalid: hasError,
+    }),
+    [hasHelp, hasError, descriptionId, errorId],
+  );
+  const noteClasses = layout === 'row' ? ROW_NOTE_CLASSES : undefined;
+
+  return (
+    <FieldContext.Provider value={context}>
+      <div className={layout === 'row' ? ROW_CLASSES : STACK_CLASSES}>
+        <span className="type-label text-ink-2">{label}</span>
+        <div className="flex min-w-0 items-center gap-2">{children}</div>
+        {hasHelp && (
+          <p id={descriptionId} className={classes('type-caption text-muted', noteClasses)}>
+            {help}
+          </p>
+        )}
+        {hasError && (
+          <p id={errorId} role="alert" className={classes('type-caption text-danger', noteClasses)}>
+            {error}
+          </p>
+        )}
+      </div>
+    </FieldContext.Provider>
+  );
 }
