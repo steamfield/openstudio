@@ -1,29 +1,17 @@
-import type {
-  CompositionRecommendation,
-  DesignQuestion,
-  VizSpec,
-} from '@opendata-ai/openchart-core';
+/** The Chart type gallery's groups, field requirements and thumbnails. */
+import type { DesignQuestion } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import { compositionOf, markOf } from '../../../core/chart-type';
 import {
   type Composition,
-  type CompositionRoles,
-  compose,
   compositionNames,
-  encodingFields,
   encodingRows,
   visibleFields,
 } from '../../../core/composition';
 import { fieldType } from '../../../core/document';
-import { chartOf, mapOf, tableOf } from '../../../core/spec-kind';
-import { isSupported, type SupportedSpec } from '../../../Preview';
+import { chartOf, mapOf, type SupportedSpec } from '../../../core/spec-kind';
 import type { SelectOption } from '../../../ui';
 import type { ThumbnailKind } from '../../ChartThumbnail';
-
-/**
- * The logic behind Chart type: the gallery's groups and fit rules, the
- * question's roles, and the spec a suggestion produces. Pure.
- */
 
 /** A titled row of the gallery. */
 export interface CompositionGroup {
@@ -46,11 +34,8 @@ export const COMPOSITION_GROUPS: readonly CompositionGroup[] = [
   { name: 'Tables and maps', kinds: ['table'] },
 ];
 
-/** Each tile's name: `compositionNames`, except range is "Interval". */
-export const TILE_NAMES: Readonly<Record<Composition, string>> = {
-  ...compositionNames,
-  range: 'Interval',
-};
+/** The gallery tile names. */
+export { TILE_NAMES } from '../../../core/chart-type';
 
 /**
  * comparison "Comparison", change "Change over time", distribution
@@ -141,38 +126,10 @@ function fitOf(kind: Composition, { numbers, texts, dates }: ColumnCounts): stri
   return undefined;
 }
 
-/**
- * The roles the fields block starts from: a chart's x, y, color and x2 fields,
- * or a table's or map's first two plotted fields with
- * no series or endpoint. Missing roles are ''.
- */
-export function defaultRoles(spec: SupportedSpec): CompositionRoles {
-  const chart = chartOf(spec);
-  if (!chart) {
-    const [x = '', y = ''] = encodingFields(spec);
-    return { x, y, series: '', end: '' };
-  }
-  const { color } = chart.encoding;
-  return {
-    x: chart.encoding.x?.field ?? '',
-    y: chart.encoding.y?.field ?? '',
-    series: color && 'field' in color ? (color.field ?? '') : '',
-    end: chart.encoding.x2?.field ?? '',
-  };
-}
-
-/**
- * The spec pressing the `kind` tile commits: null when `kind` is already in use,
- * so the press keeps the chart's axes, labels and annotations; otherwise
- * `compose(spec, kind, roles)`, which throws when the roles cannot make it.
- */
-export function pickedSpec(
-  spec: SupportedSpec,
-  kind: Composition,
-  roles: CompositionRoles,
-): SupportedSpec | null {
-  return kind === compositionOf(spec) ? null : compose(spec, kind, roles);
-}
+/** Builds the composition for a newly selected tile. */
+export { pickedSpec } from '../../../core/chart-type';
+/** The roles the fields block starts from. */
+export { defaultRoles } from '../../../core/composition';
 
 /** The thumbnail for `spec`'s tile: `map` for a map, `arc` for an arc chart, else its composition, else bar. */
 export function thumbnailKind(spec: SupportedSpec): ThumbnailKind {
@@ -182,37 +139,5 @@ export function thumbnailKind(spec: SupportedSpec): ThumbnailKind {
   return compositionOf(spec) ?? 'bar';
 }
 
-/** The row key `spec` identifies its rows by, if any. */
-function rowKeyOf(spec: SupportedSpec): string | undefined {
-  return tableOf(spec)?.rowKey ?? chartOf(spec)?.encoding.key?.field;
-}
-
-/**
- * The spec pressing a suggestion commits: the recommendation's spec with `spec`'s
- * data, transform, row key, fields, theme, chrome, watermark and animation.
- * Null when the recommendation or the result is not a
- * chart, table or map the editor supports.
- */
-export function suggestionSpec(
-  spec: SupportedSpec,
-  recommendation: CompositionRecommendation,
-): SupportedSpec | null {
-  const recommended = recommendation.spec;
-  if (!isSupported(recommended)) return null;
-  const rowKey = rowKeyOf(spec);
-  const transform = chartOf(spec)?.transform;
-  const next = {
-    ...recommended,
-    data: spec.data,
-    ...(transform ? { transform } : {}),
-    ...(!('type' in recommended) && rowKey
-      ? { encoding: { ...recommended.encoding, key: { field: rowKey, type: 'nominal' as const } } }
-      : {}),
-    fields: spec.fields,
-    theme: spec.theme,
-    chrome: spec.chrome,
-    watermark: spec.watermark,
-    animation: spec.animation,
-  } as VizSpec;
-  return isSupported(next) ? next : null;
-}
+/** The spec for a suggestion, with the current document settings. */
+export { suggestionSpec } from '../../../core/chart-type';

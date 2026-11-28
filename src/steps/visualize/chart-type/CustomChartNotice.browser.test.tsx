@@ -1,6 +1,8 @@
+/** The custom chart notice and recorded chart type in the rendered editor. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
-import { parseProject } from '../../../core/project';
+import { rates } from '../../../__tests__/fixtures/phase-3-projects';
+import { newProject, parseProject } from '../../../core/project';
 import { renderStudio } from '../../../test/studio';
 
 const donut: ChartSpec = {
@@ -48,4 +50,23 @@ test('Refine shows the custom chart notice in place of chart settings', async ()
   await expect
     .element(panel.getByRole('button', { name: 'Colors', exact: true }))
     .not.toBeInTheDocument();
+});
+
+test('the recorded type controls the gallery when it differs from the spec', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/chart-type',
+    project: { ...newProject(rates), chartType: 'custom' },
+  });
+  const panel = studio.getByRole('tabpanel');
+  const notice = panel.getByText('Custom chart', { exact: true });
+  const lines = panel.getByRole('button', { name: 'Lines', exact: true });
+  await expect.element(lines).toHaveAttribute('aria-pressed', 'false');
+  await expect.element(notice).toBeVisible();
+
+  await lines.click();
+  await expect.element(lines).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(notice).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(lines).toHaveAttribute('aria-pressed', 'false');
+  await expect.element(notice).toBeVisible();
 });

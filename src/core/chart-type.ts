@@ -1,11 +1,16 @@
-import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { type Composition, compositionNames } from './composition';
-import { chartOf, mapOf, type SupportedSpec, tableOf } from './spec-kind';
-
 /**
- * What kind of chart a spec is: the composition it is drawn as, a map, or a
- * custom chart that matches none of the editor's types. Pure.
+ * Identifies chart types and preserves document settings when applying a recommendation.
  */
+import type { ChartSpec, CompositionRecommendation } from '@opendata-ai/openchart-core';
+import {
+  type Composition,
+  type CompositionRoles,
+  compose,
+  compositionNames,
+  defaultRoles,
+  isComposition,
+} from './composition';
+import { chartOf, isSupported, mapOf, type SupportedSpec, tableOf } from './spec-kind';
 
 /** A chart type the project records: a composition, `map`, or `custom` for anything else. */
 export type ChartTypeId = Composition | 'map' | 'custom';
@@ -22,6 +27,12 @@ export const CHART_TYPE_LABELS: Readonly<Record<ChartTypeId, string>> = {
   table: 'Table',
   map: 'Map',
   custom: 'Custom chart',
+};
+
+/** The names of the compositions in the Chart type gallery. */
+export const TILE_NAMES: Readonly<Record<Composition, string>> = {
+  ...compositionNames,
+  range: 'Interval',
 };
 
 const POINT_MARKS: ReadonlySet<string> = new Set(['point', 'circle', 'beeswarm']);
@@ -42,11 +53,50 @@ export function compositionOf(spec: SupportedSpec): Composition | null {
   if (!chart) return null;
   const mark = markOf(chart);
   if (POINT_MARKS.has(mark)) return 'point';
-  return mark in compositionNames ? (mark as Composition) : null;
+  return isComposition(mark) ? mark : null;
 }
 
 /** The chart type `spec` is: its composition, `map` for a map, else `custom`. */
 export function deriveChartType(spec: SupportedSpec): ChartTypeId {
   if (mapOf(spec)) return 'map';
   return compositionOf(spec) ?? 'custom';
+}
+
+/**
+ * Builds a composition when the chosen tile differs from the current type.
+ * @throws {CompositionError} When the roles cannot make the composition.
+ */
+export function pickedSpec(
+  spec: SupportedSpec,
+  type: Composition,
+  roles?: CompositionRoles,
+  current: ChartTypeId | null = compositionOf(spec),
+): SupportedSpec | null {
+  return type === current ? null : compose(spec, type, roles ?? defaultRoles(spec));
+}
+
+/** Applies a supported recommendation's design while retaining the current document settings. */
+export function suggestionSpec(
+  spec: SupportedSpec,
+  recommendation: CompositionRecommendation,
+): SupportedSpec | null {
+  const recommended = recommendation.spec;
+  if (!isSupported(recommended)) return null;
+  const chart = chartOf(spec);
+  const rowKey = tableOf(spec)?.rowKey ?? chart?.encoding.key?.field;
+  const transform = chart?.transform;
+  const next = {
+    ...recommended,
+    data: spec.data,
+    ...(transform ? { transform } : {}),
+    fields: spec.fields,
+    theme: spec.theme,
+    chrome: spec.chrome,
+    watermark: spec.watermark,
+    animation: spec.animation,
+  };
+  if (!('type' in next) && rowKey) {
+    next.encoding = { ...next.encoding, key: { field: rowKey, type: 'nominal' } };
+  }
+  return next;
 }
