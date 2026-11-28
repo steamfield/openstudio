@@ -23,13 +23,13 @@ for (const file of readdirSync(CASES).sort()) {
 
 it('reports the differing pointer, expected value, and actual value', () => {
   const testCase: EvaluationCase = {
-    ...readCase('revenue-to-lines.json'),
-    expect: { pointers: { '/chartType': 'line', '/spec/mark': 'bar' } },
+    ...readCase('revenue-to-bars.json'),
+    expect: { pointers: { '/chartType': 'bar', '/spec/mark': 'line' } },
   };
   expect(runEvaluationCase(testCase, loadFixture)).toEqual({
     pass: false,
     pointer: '/spec/mark',
-    expected: 'bar',
-    actual: 'line',
+    expected: 'line',
+    actual: 'bar',
   });
 });

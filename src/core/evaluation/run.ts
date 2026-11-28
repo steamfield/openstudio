@@ -1,4 +1,10 @@
+/** Runs fixture-based evaluations against the project reader and operation registry. */
+
+import { applyOperations } from '../operations/apply';
 import type { OperationCall } from '../operations/types';
+import { parseProject, type StudioProject } from '../project';
+import { isPlainObject } from '../project-format/fields';
+import { shippedData } from '../shipped-data';
 
 /** A fixture and operation sequence with the refusal or output it should produce. */
 export interface EvaluationCase {
@@ -14,10 +20,128 @@ export type EvaluationResult =
   | { pass: false; pointer: string; expected: unknown; actual: unknown }
   | { pass: false; message: string };
 
-/** Evaluates a case using fixture text supplied by the caller. */
-export function runEvaluationCase(
-  _testCase: EvaluationCase,
-  _load: (file: string) => string,
+type Difference = Extract<EvaluationResult, { pointer: string }>;
+type EvaluationError = Extract<EvaluationResult, { message: string }>;
+
+function evaluationFailure(message: string, cause?: unknown): EvaluationError {
+  const failure: EvaluationError = { pass: false, message };
+  return cause === undefined ? failure : Object.defineProperty(failure, 'cause', { value: cause });
+}
+
+function readFixture(
+  file: string,
+  load: (file: string) => string,
+  caseName: string,
+): { project: StudioProject } | { failure: EvaluationError } {
+  try {
+    return { project: parseProject(load(file)) };
+  } catch (cause) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    return {
+      failure: evaluationFailure(`${caseName}: Could not read fixture "${file}". ${detail}`, cause),
+    };
+  }
+}
+
+function ownValue(value: unknown, key: string): unknown {
+  if (Array.isArray(value) || isPlainObject(value))
+    return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+
+function jsonValue(value: unknown): unknown {
+  const text = JSON.stringify(value);
+  return text === undefined ? undefined : JSON.parse(text);
+}
+
+function firstDifference(expected: unknown, actual: unknown, pointer: string): Difference | null {
+  if (Object.is(expected, actual)) return null;
+  const bothArrays = Array.isArray(expected) && Array.isArray(actual);
+  const bothObjects = isPlainObject(expected) && isPlainObject(actual);
+  if (!bothArrays && !bothObjects) return { pass: false, pointer, expected, actual };
+
+  const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
+  for (const key of keys) {
+    const childPointer = `${pointer}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
+    const expectedValue = ownValue(expected, key);
+    const actualValue = ownValue(actual, key);
+    if (Object.hasOwn(expected, key) !== Object.hasOwn(actual, key))
+      return { pass: false, pointer: childPointer, expected: expectedValue, actual: actualValue };
+    const difference = firstDifference(expectedValue, actualValue, childPointer);
+    if (difference) return difference;
+  }
+  return null;
+}
+
+const SHIPPED_DATA = 'shippedData';
+const JSON_POINTER = /^(?:\/(?:[^~/]|~[01])*)*$/;
+const ARRAY_INDEX = /^(?:0|[1-9][0-9]*)$/;
+
+function atPointer(project: StudioProject, pointer: string): unknown {
+  if (pointer === '') return project;
+  const segments = pointer.slice(1).split('/');
+  const usesProjection = segments[0] === SHIPPED_DATA && !Object.hasOwn(project, SHIPPED_DATA);
+  let value: unknown = usesProjection ? shippedData(project) : project;
+  for (const segment of usesProjection ? segments.slice(1) : segments) {
+    const key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
+    if (Array.isArray(value) && !ARRAY_INDEX.test(key)) return undefined;
+    value = ownValue(value, key);
+  }
+  return value;
+}
+
+function checkPointers(
+  project: StudioProject,
+  pointers: Record<string, unknown>,
+  caseName: string,
 ): EvaluationResult {
-  throw new Error('not implemented: runEvaluationCase');
+  for (const [pointer, expected] of Object.entries(pointers)) {
+    if (!JSON_POINTER.test(pointer))
+      return { pass: false, message: `${caseName}: "${pointer}" is not a JSON pointer.` };
+    const difference = firstDifference(
+      jsonValue(expected),
+      jsonValue(atPointer(project, pointer)),
+      pointer,
+    );
+    if (difference) return difference;
+  }
+  return { pass: true };
+}
+
+/** Evaluates operations against a project, a set of JSON pointers, or an expected refusal. */
+export function runEvaluationCase(
+  testCase: EvaluationCase,
+  load: (file: string) => string,
+): EvaluationResult {
+  const { name, expect: expectation } = testCase;
+  const fixture = readFixture(testCase.project, load, name);
+  if ('failure' in fixture) return fixture.failure;
+
+  const { project } = fixture;
+  const original = 'refused' in expectation ? structuredClone(project) : project;
+  let id = 0;
+  const applied = applyOperations(project, testCase.operations, {
+    newId: () => `id-${++id}`,
+    now: () => 0,
+  });
+
+  if ('refused' in expectation) {
+    if (applied.ok)
+      return { pass: false, message: `${name}: Expected refusal "${expectation.refused}".` };
+    if (applied.reason !== 'refused' || applied.message !== expectation.refused) {
+      return evaluationFailure(
+        `${name}: Expected refusal "${expectation.refused}", got ${applied.reason} "${applied.message}".`,
+        applied.cause,
+      );
+    }
+    return firstDifference(original, project, '') ?? { pass: true };
+  }
+
+  if (!applied.ok) return evaluationFailure(`${name}: ${applied.message}`, applied.cause);
+  if ('pointers' in expectation) return checkPointers(applied.project, expectation.pointers, name);
+
+  const expected = readFixture(expectation.project, load, name);
+  if ('failure' in expected) return expected.failure;
+  return (
+    firstDifference(jsonValue(expected.project), jsonValue(applied.project), '') ?? { pass: true }
+  );
 }

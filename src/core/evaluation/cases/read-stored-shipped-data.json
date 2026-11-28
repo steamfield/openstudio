@@ -1,0 +1,6 @@
+{
+  "name": "Read the stored shippedData field in a project that has one",
+  "project": "visits.studio.json",
+  "operations": [],
+  "expect": { "pointers": { "/shippedData/columns": ["Desk"] } }
+}
