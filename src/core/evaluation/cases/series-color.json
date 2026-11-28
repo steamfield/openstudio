@@ -1,0 +1,13 @@
+{
+  "name": "Change the Apple series color by reference",
+  "project": "revenue.studio.json",
+  "operations": [
+    { "name": "colors.setSeriesColor", "input": { "ref": "series:Apple", "color": "#c0392b" } }
+  ],
+  "expect": {
+    "pointers": {
+      "/spec/encoding/color/scale/domain": ["Amazon", "Apple", "Alphabet", "Microsoft", "Meta"],
+      "/spec/encoding/color/scale/range": ["#0f766e", "#c0392b", "#78716c", "#64748b", "#71717a"]
+    }
+  }
+}

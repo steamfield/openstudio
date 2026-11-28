@@ -1,0 +1,8 @@
+{
+  "name": "Ship only the explicitly selected revenue column",
+  "project": "revenue.studio.json",
+  "operations": [{ "name": "published.setColumns", "input": { "columns": ["revenue"] } }],
+  "expect": {
+    "pointers": { "/published/columns": ["revenue"], "/shippedData/columns": ["revenue"] }
+  }
+}

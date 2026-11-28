@@ -1,0 +1,8 @@
+{
+  "name": "Refuse a color change for the missing Acme series",
+  "project": "revenue.studio.json",
+  "operations": [
+    { "name": "colors.setSeriesColor", "input": { "ref": "series:Acme", "color": "#c0392b" } }
+  ],
+  "expect": { "refused": "There is no Acme series in this chart." }
+}

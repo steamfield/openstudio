@@ -11,15 +11,17 @@ A browser-based visualization editor and interactive demo of [OpenChart](https:/
 - Compose bars, lines, areas, scatterplots, lollipops, intervals, histograms and tables; edit axes, colors, labels, facets and annotations.
 - Configure table columns, inline visuals, search and phone layouts; inspect map joins, palettes and zoom.
 - Inspect exact observations, compare values, preview Phone, Tablet and Desktop widths, and use chart suggestions and the Publish step's checks.
-- Undo and redo edits, recover a local draft, download project backups and JSON, and export chart/map SVG or PNG and data CSV.
+- Undo and redo named edits, keep charts in your browser library, and download project backups, JSON, SVG, PNG and CSV.
 
-The editor has three steps, Data, Visualize (Chart type, Refine, Annotate and Layout tabs) and Publish, each reachable by a hash route such as `#/visualize/refine`. See the [authoring guide](docs/authoring.md) for the routes, the supported controls and the limits of each workflow. Sample datasets are examples, not live data feeds.
+The editor has three steps, Data, Visualize and Publish. Each chart edit runs as a validated operation. The Undo and Redo controls name the edit, for example “Undo: change chart type to Lines.” If an imported spec falls outside the editor's chart types, **Custom chart** appears in Chart type and Refine. The chart still draws, and Annotate and Layout remain available. [Authoring guide](docs/authoring.md)
 
 ## Your data
 
-Local CSV, TSV and JSON files are parsed in the browser. OpenStudio does not send imported datasets to a server. One working draft is stored in browser local storage, scoped to the current browser profile and origin. Different paths on the same origin share that storage; private browsing, clearing site data or switching browsers/hosts can remove or separate drafts.
+OpenStudio parses CSV, TSV and JSON files locally and saves charts to the library in your browser profile and origin. Private browsing, clearing site data or switching browsers or hosts can make the library unavailable.
 
-Use **Download project** in the document menu to keep the source data, preparation and visualization together. Plain JSON preserves the visualization document; CSV and image exports are not lossless project backups. Browser storage can be smaller than an accepted import, so a successful import does not guarantee the draft can be saved. The editor reports storage failures. If a draft cannot be reopened, OpenStudio preserves its original text before saving new edits. Use **Download recovery draft** in the document menu to keep that original. If it cannot be preserved, autosave stays disabled so the saved original is not overwritten; download your current Studio project as well.
+Use **Download project** to keep the source data, recipe, visualization and published-data policy in a version 2 `.studio.json` file. OpenStudio upgrades version 1 projects when it opens them. A damaged chart's library row offers **Download raw file** to recover its original text.
+
+Publish shows which columns and prepared rows the CSV download contains. For example, it can say “What leaves with the chart: the Year and Rate columns, 10 rows. The Note column stays in this project.”
 
 Plain CSV/TSV/JSON imports accept up to **5 MB and 20,000 rows**. Studio project backups accept **20 MB**. There are no cloud projects, accounts, collaborative sessions, public share links or publishing APIs. You can publish downloaded artifacts through your own tools.
 
@@ -35,6 +37,8 @@ bun run dev                    # http://127.0.0.1:6007/
 The interface is React with React Aria Components primitives in `src/ui`, styled with Tailwind v4. `src/styles/tokens.css` holds every design value; utilities in the TSX come first, then `@layer components` in `src/styles/app.css`, then a `style` prop only for runtime values. [DESIGN.md](DESIGN.md) has the rules, and `#/specimen` (for example `http://127.0.0.1:6007/#/specimen`) shows every primitive in its states.
 
 OpenStudio consumes pinned public OpenChart packages. It builds independently; an OpenChart checkout or library build is not required.
+
+To add an edit, define it in its operation area under `src/core/operations/` and test its undo label. To evaluate a sequence, add a project fixture and a JSON case, then run `bun run test -- evaluation`. [Adding an operation and an evaluation case](docs/authoring.md#add-an-operation)
 
 ```sh
 bun run lint

@@ -1,0 +1,9 @@
+{
+  "name": "Keep the original revenue project when the second operation is refused",
+  "project": "revenue.studio.json",
+  "operations": [
+    { "name": "data.setFilter", "input": { "column": "company", "value": "Amazon" } },
+    { "name": "colors.setSeriesColor", "input": { "ref": "series:Apple", "color": "#c0392b" } }
+  ],
+  "expect": { "refused": "There is no Apple series in this chart." }
+}

@@ -1,0 +1,20 @@
+{
+  "format": "openchart-studio",
+  "version": 2,
+  "writtenBy": "0.1.0",
+  "chartType": "line",
+  "spec": {
+    "mark": "line",
+    "chrome": { "title": "Library visits" },
+    "data": [{ "Month": "January", "Visits": 420 }, { "Month": "February", "Visits": 550 }],
+    "encoding": {
+      "x": { "field": "Month", "type": "ordinal" },
+      "y": { "field": "Visits", "type": "quantitative" }
+    },
+    "annotations": [
+      { "id": "annotation-1", "type": "refline", "y": 500, "label": "Monthly target" }
+    ]
+  },
+  "source": [{ "Month": "January", "Visits": 420 }, { "Month": "February", "Visits": 550 }],
+  "recipe": []
+}
