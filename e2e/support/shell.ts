@@ -39,18 +39,40 @@ async function pressMenuButton(page: Page, name: string | RegExp): Promise<void>
   await menu.getByRole('button', { name, exact: typeof name === 'string' }).last().click();
 }
 
-/** Opens the editor at `hash` (none by default), then waits for nav "Steps" and the fonts. */
-export async function openEditor(page: Page, hash = ''): Promise<void> {
+/**
+ * Opens the editor at `hash` (none by default), then waits for nav "Steps" and
+ * the fonts. Below `lg` it expands the bottom sheet unless `sheet` is `collapsed`.
+ */
+export async function openEditor(
+  page: Page,
+  hash = '',
+  { sheet = 'expanded' }: { sheet?: 'expanded' | 'collapsed' } = {},
+): Promise<void> {
   await page.goto(`./${hash}`);
   await expect(stepsNav(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  if (sheet === 'expanded') await setSheet(page, true);
 }
 
-/** Follows the top bar's link to `step` and waits until it is the current step. */
+/** Follows the top bar's link to `step`, waits until it is current, then expands the bottom sheet below `lg`. */
 export async function goToStep(page: Page, step: StepName): Promise<void> {
   const link = stepLink(page, step);
   await link.click();
   await expect(link).toHaveAttribute('aria-current', 'step');
+  await setSheet(page, true);
+}
+
+/** The phone layout's sheet handle: the button named "Editor panel, <place>" with `aria-expanded`. */
+export function sheetHandle(page: Page): Locator {
+  return page.getByRole('button', { name: /^Editor panel, / });
+}
+
+/** Presses the sheet handle unless it already reports `expanded`; does nothing where there is no handle. */
+export async function setSheet(page: Page, expanded: boolean): Promise<void> {
+  const handle = sheetHandle(page);
+  if (!(await handle.isVisible())) return;
+  if ((await handle.getAttribute('aria-expanded')) !== String(expanded)) await handle.click();
+  await expect(handle).toHaveAttribute('aria-expanded', String(expanded));
 }
 
 /** The step whose top-bar link has `aria-current="step"`. */
@@ -66,7 +88,7 @@ export function stepLink(page: Page, step: StepName): Locator {
   return stepsNav(page).getByRole('link', { name, exact: true });
 }
 
-/** The aside "Inspector" that the Visualize step docks beside the canvas. */
+/** The aside "Inspector" that the Visualize step docks beside the canvas, or holds in the bottom sheet below `lg`. */
 export function inspector(page: Page): Locator {
   return page.getByRole('complementary', { name: 'Inspector', exact: true });
 }
@@ -75,6 +97,11 @@ export function inspector(page: Page): Locator {
 export function paper(page: Page): Locator {
   // The paper stays mounted, hidden, in the Data step, and specs still read its text there.
   return page.getByRole('region', { name: 'Chart preview', exact: true, includeHidden: true });
+}
+
+/** Scrolls the page until {@link paper}'s top edge meets the window's top edge, or as near as the page allows. */
+export async function scrollPaperToTop(page: Page): Promise<void> {
+  await paper(page).evaluate((element) => element.scrollIntoView({ block: 'start' }));
 }
 
 /** The focusable element OpenChart renders the chart into, inside {@link paper}. */
