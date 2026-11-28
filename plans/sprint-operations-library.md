@@ -452,7 +452,7 @@ Scaffold: ee19b5c
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | src/core/project.ts, src/core/recipe/data-steps.ts, src/core/project-format/types.ts, src/core/project-format/migrate-v1.ts, src/__tests__/editor-commands.test.ts, src/__tests__/document.test.ts, src/steps/data/Recipe.tsx, src/steps/data/preparation.ts, src/steps/data/DataStep.tsx, src/editor/importing.ts, src/editor/commands.ts, e2e/support/project-format.ts | contracts | src/__tests__/authoring.test.ts, src/__tests__/recipe-data-steps.test.ts, e2e/project-format.spec.ts, e2e/data.spec.ts, e2e/authoring.spec.ts | codex | pending | | full unit suite and project-format, data and authoring specs on port 6324; opus review |
+| a | M | src/core/project.ts, src/core/recipe/data-steps.ts, src/core/project-format/types.ts, src/core/project-format/migrate-v1.ts, src/__tests__/editor-commands.test.ts, src/__tests__/document.test.ts, src/steps/data/Recipe.tsx, src/steps/data/preparation.ts, src/steps/data/DataStep.tsx, src/editor/importing.ts, src/editor/commands.ts, e2e/support/project-format.ts | contracts | src/__tests__/authoring.test.ts, src/__tests__/recipe-data-steps.test.ts, e2e/project-format.spec.ts, e2e/data.spec.ts, e2e/authoring.spec.ts | codex | running | foreman/ops-2a | full unit suite and project-format, data and authoring specs on port 6324; opus review |
 
 #### Lane a brief
 
