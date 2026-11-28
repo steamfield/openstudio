@@ -57,7 +57,7 @@ export { EMPTY_SELECTION } from './selection';
 export interface EditorState {
   /** The document and its undo history. */
   history: DocumentHistory<StudioProject>;
-  /** Set by an edit, so the next new present is saved; Workbench's `changed` ref. */
+  /** Set by an edit, so the next new present is saved. */
   autosaveArmed: boolean;
   /** The sample the document started from: 'line', '' after an import or restore, or a pattern id. */
   sample: string;

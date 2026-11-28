@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { chooseSample } from './support/data';
 import { textOf } from './support/fixtures';
-import { checkItems, exportAs, failedCheckCount } from './support/publish';
+import { checkContext, checkItems, exportAs, failedCheckCount } from './support/publish';
 import { setSheet } from './support/sheet';
 import { goToStep, openEditor } from './support/shell';
 
@@ -16,7 +16,9 @@ test("publish: a table's checks show the uncheckable notice and 0 open", async (
   expect(await failedCheckCount(page)).toBe(0);
   await expect(checkItems(page)).toHaveCount(1);
   await expect(checkItems(page).first()).toContainText('Geometry review currently covers');
-  await expect(checkItems(page).first()).toContainText(/^Needs context · default · At \d+ px$/m);
+  await expect(checkContext(checkItems(page).first())).toHaveText(
+    /^Needs context · default · At \d+ px$/,
+  );
 });
 
 test('publish: export formats follow the document type and CSV downloads', async ({ page }) => {

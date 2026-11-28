@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
+import { chartOf } from '../../../spec-kind';
 import { Field, Section, Select, Switch } from '../../../ui';
-import { chartOf } from '../../spec';
 import { MOTION_OPTIONS, motionValue, withMotion } from './motion';
 
 /**

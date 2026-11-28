@@ -89,7 +89,7 @@ export interface EditorCommands {
 }
 
 const UNSUPPORTED_TYPE_MESSAGE =
-  'This reference workbench supports charts, maps, and tables. Use the library for other visualization types.';
+  'Studio supports charts, maps, and tables. Use the library for other visualization types.';
 const NO_DRAFT_MESSAGE = 'No saved draft yet. Your first edit creates one.';
 
 /** Shows `message` in the notice row. */

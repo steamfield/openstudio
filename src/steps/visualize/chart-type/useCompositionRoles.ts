@@ -6,7 +6,7 @@ import { defaultRoles } from './gallery';
 import { currentRoles, sameRoles } from './roles';
 
 /**
- * Lane b. The roles draft {@link CompositionFields} and {@link Gallery} share.
+ * The roles draft {@link CompositionFields} and {@link Gallery} share.
  * The draft lives in `useAuthoringDraft('composition.roles')`, so unfinished
  * choices survive a tab switch and the phone sheet closing, beside the
  * `defaultRoles(spec)` it was made from under 'composition.rolesBasis'. When the

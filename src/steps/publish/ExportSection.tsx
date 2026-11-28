@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { selectActionVariant } from '../../editor/selectors';
 import { Button, Section, Segmented } from '../../ui';
-import { exportFormatOptions } from './checks';
+import { exportFormatOptions } from './export-formats';
 
 /**
  * Section "Export": Segmented "Export format" over `exportFormatOptions(isTable)`,

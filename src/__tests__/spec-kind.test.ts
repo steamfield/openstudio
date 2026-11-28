@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { SupportedSpec } from '../Preview';
 import { referencePatterns, revenueSpec } from '../patterns';
 import { newProject } from '../project';
+import { chartOf, mapOf, tableOf } from '../spec-kind';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../steps/field-options';
-import { chartOf, mapOf, tableOf } from '../steps/spec';
 
 function pattern(id: string): SupportedSpec {
   const found = referencePatterns.find((item) => item.id === id);

@@ -224,7 +224,7 @@ export function parseProject(text: string): StudioProject {
         'Choose a valid chart, map, or table document.',
     );
   if (result.normalized.data.length > MAX_IMPORT_ROWS)
-    throw new Error('This workbench accepts up to 20,000 rows.');
+    throw new Error('Studio accepts up to 20,000 rows.');
   if (!envelope) return newProject(result.normalized);
   if (
     !Array.isArray(value.source) ||

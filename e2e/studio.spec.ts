@@ -22,6 +22,7 @@ import {
   openEditor,
   paper,
   previewThrough,
+  replay,
   saveState,
   setPreviewWidth,
 } from './support/shell';
@@ -149,7 +150,10 @@ test('keyboard inspection pins exact source values and Escape dismisses them', a
 
 test('reduced motion and resize round trips preserve the terminal chart', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.getByRole('button', { name: /Replay/ }).click();
+  const entrance = paper(page).locator('.oc-animate');
+  await expect(entrance).toHaveCount(0);
+  await replay(page);
+  await expect(entrance.first()).toBeAttached();
   const svg = paper(page).locator('svg.oc-chart');
   const before = await svg.getAttribute('viewBox');
   await setPreviewWidth(page, 320);

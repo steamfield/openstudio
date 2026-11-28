@@ -37,6 +37,11 @@ export async function failedCheckCount(page: Page): Promise<number> {
   return Number.parseInt(count, 10);
 }
 
+/** The context line of one check from {@link checkItems}: severity or "Needs context", origin and viewport. */
+export function checkContext(item: Locator): Locator {
+  return item.getByText(/ · At \d+ px$/);
+}
+
 /** The list items of {@link checks}, one per check. */
 export function checkItems(page: Page): Locator {
   return checks(page).getByRole('listitem');

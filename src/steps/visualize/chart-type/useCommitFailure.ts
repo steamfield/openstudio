@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { SupportedSpec } from '../../../Preview';
 
 /**
- * Lane b. The error a failed re-composition shows. It belongs to the spec it
+ * The error a failed re-composition shows. It belongs to the spec it
  * failed on, so it disappears once the chart changes by any route (a tile,
  * Undo, a suggestion, a new sample), and each attempt is numbered so the
  * alert can be re-mounted and announced even when the message repeats.

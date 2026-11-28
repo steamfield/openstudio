@@ -38,22 +38,15 @@ function sectionHeads(scope: Locator): Locator {
 /**
  * Opens the section titled `title` inside `scope`; does nothing when it is open.
  * Presses the Section head whose name starts with `title` while its
- * `aria-expanded` is false, or, for an interim legacy panel, the `summary`.
+ * `aria-expanded` is false; throws when `scope` has no such section.
  */
 export async function openSection(scope: Locator, title: string): Promise<void> {
   await revealStepContent(scope.page());
   const head = sectionHeads(scope).filter({ hasText: new RegExp(`^${escapeRegExp(title)}`) });
-  if ((await head.count()) > 0) {
-    const first = head.first();
-    if ((await first.getAttribute('aria-expanded')) === 'false') await first.click();
-    await expect(first).toHaveAttribute('aria-expanded', 'true');
-    return;
-  }
-  const summary = scope.locator('summary', { hasText: title }).first();
-  const details = summary.locator('xpath=..');
-  if (await details.evaluate((element) => (element as HTMLDetailsElement).open)) return;
-  await summary.click();
-  await expect(details).toHaveJSProperty('open', true);
+  if ((await head.count()) === 0) throw new Error(`No section titled "${title}" in this panel.`);
+  const first = head.first();
+  if ((await first.getAttribute('aria-expanded')) === 'false') await first.click();
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
 }
 
 /** The titles of the sections inside `scope`, in order, without their meta. */

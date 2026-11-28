@@ -22,7 +22,7 @@ Choose one of eight sample documents, paste CSV/TSV, open a local file, or impor
 
 Plain document and delimited imports accept at most 5 MB, including normalized row expansion, and 20,000 rows. Studio project backups accept 20 MB to accommodate the source plus prepared document. Headers must be unique and nonempty, and row lengths must match. Quoted delimiters, escaped quotes and newlines work; malformed quoting is rejected before parsing. Leading-zero identifiers remain text. Dates require valid ISO calendar dates or timezone-qualified timestamps.
 
-CSV/TSV rows receive unique persistent keys. Explicit type corrections are saved in field metadata; internal identity fields remain out of ordinary data controls. Blank cells remain missing observations. Edit source values or field types in the grid with **Data view** set to **Source data**. Preparation and the visualization are recomputed from those source rows.
+CSV/TSV rows receive unique persistent keys. Explicit type corrections are saved in field metadata; internal identity fields remain out of ordinary data controls. Blank cells remain missing observations. Edit source values or field types in the grid with **Data view** set to **Source data**. Preparation and the visualization are recomputed from those source rows. **Download source CSV** saves the source rows, and **Download plotted CSV** saves the rows the visualization plots, after any preparation.
 
 ## Prepare and replace
 
@@ -55,6 +55,8 @@ Map joins leave ambiguous observations uncolored and explain the join problem. A
 ## Preview and inspect
 
 Canvas width is a target capped by available space. The **Preview width** presets (Phone 320px, Tablet 768px, Desktop 1280px) and the pixel field help check the same document at different widths. On a phone the inspector is the bottom sheet, and it preserves unfinished composition/annotation choices when dismissed. Replacing the source clears obsolete pending field choices.
+
+**Replay** in the canvas toolbar runs the chart's entrance animation again, so you can judge the motion without reloading. Below the `lg` breakpoint the inline preview controls (width, **Edit chart elements** and **Preview through year**) move into a **Preview options** popover at the end of the toolbar; Undo, Redo and Replay stay in the row.
 
 The chart supports hover previews, pinning up to two observations, arrow-key navigation, Enter to pin, and Escape to clear. Pinned observations are listed under **Observation details**. Map and table activation pins one observation, cleared when the document changes. Aggregate groups are identified explicitly. A selection without persistent identity does not silently survive a data revision.
 

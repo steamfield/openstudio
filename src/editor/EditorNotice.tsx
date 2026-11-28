@@ -29,7 +29,7 @@ import type { EditorNotice as EditorNoticeState } from './state';
  *   through the next edit's pending or successful save and never joins another
  *   danger notice.
  * - A notice from a failed save is titled "Your changes are not saved in this
- *   browser", its body is the message (drafts.ts:101-104), and its actions are
+ *   browser", its body is the message, and its actions are
  *   "Download project" and "Dismiss notification". The download is the primary
  *   while `primaryAction` is `downloadProject`, which holds through the pending
  *   save of each edit while storage stays full, and secondary once a later save

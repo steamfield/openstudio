@@ -1,5 +1,5 @@
 import type { ChartSpec, GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
-import type { SupportedSpec } from '../Preview';
+import type { SupportedSpec } from './Preview';
 
 /** Which kind of document a spec is: a chart, a table or a map. Pure. */
 

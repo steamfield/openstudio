@@ -31,7 +31,7 @@ export interface CanvasProps {
 const CANVAS_CLASSES =
   'min-w-0 lg:col-start-1 lg:row-start-3 lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
-/** Below `sm` the desk's side margin is 8px, as the legacy workspace's, so a phone gives the chart its width. */
+/** Below `sm` the desk's side margin is 8px, so a phone gives the chart its width. */
 const DESK_CLASSES =
   'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */

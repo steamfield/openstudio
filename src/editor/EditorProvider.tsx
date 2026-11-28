@@ -42,8 +42,7 @@ import {
 } from './state';
 
 /**
- * The editor's provider: it holds the reducer and runs the effects Workbench
- * ran, which are draft restore on mount, autosave, the undo keys and route
+ * The editor's provider: it holds the reducer and runs the effects: draft restore on mount, autosave, the undo keys and route
  * memory. Components read state, derived values and commands through
  * {@link useEditor}.
  */

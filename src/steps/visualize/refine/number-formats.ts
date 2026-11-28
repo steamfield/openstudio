@@ -1,8 +1,8 @@
 import type { SelectOption } from '../../../ui';
 
 /**
- * The number format presets the Refine controls offer, in the prototype's order
- * (ChartControls.tsx:109-117). "Automatic" is no format, written as
+ * The number format presets the Refine controls offer, in their menu order.
+ * "Automatic" is no format, written as
  * {@link AUTOMATIC} because option values cannot be empty. Pure.
  */
 

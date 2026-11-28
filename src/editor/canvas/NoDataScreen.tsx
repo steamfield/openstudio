@@ -4,9 +4,8 @@ import { useEditor } from '../EditorProvider';
 import { selectActionVariant } from '../selectors';
 
 /**
- * Lane g. The paper while the document has no rows, from the NoData mock.
+ * The paper while the document has no rows.
  *
- * Contract:
  * - A `type-headline-small` heading "No data yet".
  * - The copy "A chart needs a table. Paste one, drop a file or open a sample in
  *   the Data step, and it is drawn here." in `type-body-large`.

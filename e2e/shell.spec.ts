@@ -263,7 +263,7 @@ test('shell: a failed save shows Not saved and offers the project download', asy
   await expect(saveState(page)).toHaveText('Not saved');
   await expect(saveState(page)).toHaveRole('status');
   await expect(notice(page)).toContainText(
-    'This browser could not save the draft. Download the Studio project to keep your source data and preparation.',
+    'This browser could not save the draft. Download project to keep your source data and preparation.',
   );
   const download = await downloadOf(page, () =>
     notice(page).getByRole('button', { name: 'Download project', exact: true }).click(),

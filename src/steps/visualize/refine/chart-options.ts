@@ -4,8 +4,7 @@ import type { SelectOption } from '../../../ui';
 
 /**
  * The getters and setters behind chart Refine, one pair per Select, and the
- * encoding guard. Pure: the value logic of the prototype's chart controls, with
- * their wording.
+ * encoding guard. Pure.
  */
 
 /** "Endpoint labels": automatic, shown, or hidden. */

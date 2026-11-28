@@ -3,14 +3,13 @@ import type { ObservationComparison } from '@opendata-ai/openchart-engine';
 import type { JSX } from 'react';
 import type { SupportedSpec } from '../../Preview';
 import { Button } from '../../ui';
+import { useEditor } from '../EditorProvider';
 import { comparisonOf, datumRows, observationsOf } from './observations';
 
 /**
- * Lane g. The observation details under the paper: what the reader previewed or
- * pinned on the chart, with its values and a comparison of two pins. Replaces
- * the prototype's ReaderPanel (ReaderPanel.tsx:14-100) through `observations.ts`.
+ * The observation details under the paper: what the reader previewed or
+ * pinned on the chart, with its values and a comparison of two pins.
  *
- * Contract:
  * - A `<section aria-label="Observation details">` under a `line` rule, no card.
  * - Its heading is "Pinned evidence" while anything is pinned, else "Inspect the evidence".
  * - While there are observations, an icon Button `close` named "Close observation
@@ -82,7 +81,7 @@ export function ObservationDetails({
 }: ObservationDetailsProps): JSX.Element {
   const observations = observationsOf(selection);
   const comparison = comparisonOf(observations, spec);
-  const isChart = !('type' in spec);
+  const { isChart } = useEditor();
   return (
     <section
       aria-label="Observation details"
