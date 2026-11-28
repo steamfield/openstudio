@@ -11,7 +11,8 @@ It covers the editor's chrome. It does not cover chart themes, which style the p
 | Design system | https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr | Tokens, type specimen, every component in its states, the `os-` component stylesheet (`components/bundle.css`), the fonts |
 | Editor shell mocks | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z | The Visualize step shell at 1440px, and the field, palette and color pickers open in the inspector |
 | Tokens in the app | `src/styles/tokens.css` | The same tokens as CSS custom properties, light and dark |
-| Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind theme, the type utilities and the layer order |
+| Theme in the app | `src/styles/app.css` | The tokens mapped into the Tailwind v4 theme, the type utilities, the layer order and the few component rules |
+| Components in the app | `src/ui/` | The primitives on React Aria Components, shown in every state at `#/specimen` |
 | Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
 
 The design system artifact is the source. When a token changes there, `src/styles/tokens.css` changes in the same piece of work.
@@ -168,15 +169,15 @@ A panel's heading is the name of what is in it. Set a chart's source the way a p
 
 ## Do not
 
-Reviewers check a diff against this list. Each item with a command can be checked by running it from the repo root; the command should print nothing for the new interface. The prototype interface (`src/studio.css` and the files it styles) fails these until it is removed.
+Reviewers check a diff against this list. Each item with a command can be checked by running it from the repo root; the command should print nothing for the new interface. `src/__tests__/design-rules.test.ts` runs the checkable items over all of `src` in the unit tests; the commands below are the same checks by hand.
 
 | Do not | Check |
 | --- | --- |
-| Hard-code a hex value outside the tokens | `rg -n '#[0-9a-fA-F]{3,8}\b' src -g '*.css' -g '!src/styles/tokens.css' -g '!src/studio.css'` |
-| Hard-code a pixel font size outside the tokens | `rg -n 'font(-size)?:[^;]*\dpx' src -g '*.css' -g '!src/styles/tokens.css' -g '!src/studio.css'` |
+| Hard-code a hex value outside the tokens | `rg -n '#[0-9a-fA-F]{3,8}\b' src -g '*.css' -g '!src/styles/tokens.css'` |
+| Hard-code a pixel font size outside the tokens | `rg -n 'font(-size)?:[^;]*\dpx' src -g '*.css' -g '!src/styles/tokens.css'` |
 | Use a native `<select>`, `<details>`, color, range or file input | `rg -n '<(select|details)\b|type="(color|range|file)"' src/ui` |
 | Use an arrow or other unicode character as an icon, or add an arrow to a label | `rg -n '[↗→←↶↷↻×]' src -g '*.tsx'` |
-| Write an uppercase or letter-spaced label | `rg -n 'text-transform:\s*uppercase' src -g '*.css' -g '!src/studio.css'` |
+| Write an uppercase or letter-spaced label | `rg -n 'text-transform:\s*uppercase' src -g '*.css'` |
 | Animate with a spring, blur a backdrop or animate an entrance | `rg -n "type: 'spring'|backdrop-filter" src` |
 | Give a panel a shadow, a tint, a rounded corner or a floating card | Review. `box-shadow` appears only as `var(--shadow-overlay)` |
 | Use `accent` for decoration, for a second button on a screen, or for a status | Review |

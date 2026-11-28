@@ -3,7 +3,7 @@
  * Tailwind theme so only token-backed utilities exist.
  */
 
-@layer theme, base, legacy, components, utilities;
+@layer theme, base, components, utilities;
 
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
@@ -138,18 +138,10 @@
   }
 
   /*
-   * Preflight stops at two boundaries: the prototype editor's subtree, which
-   * studio.css styles against browser defaults, and the element OpenChart renders
-   * into, which lays out its own DOM against them. The inherited values preflight
-   * sets on the root start over at each boundary.
+   * Preflight stops at the element OpenChart renders into, which lays out its
+   * own DOM against browser defaults. The inherited values preflight sets on the
+   * root start over at the boundary.
    */
-  [data-legacy],
-  [data-legacy] *,
-  [data-legacy] ::before,
-  [data-legacy] ::after,
-  [data-legacy] ::placeholder,
-  [data-legacy] ::backdrop,
-  [data-legacy] ::file-selector-button,
   .studio-chart,
   .studio-chart *,
   .studio-chart ::before,
@@ -158,7 +150,6 @@
     all: revert-layer;
   }
 
-  [data-legacy],
   .studio-chart {
     line-height: initial;
     tab-size: initial;
@@ -171,9 +162,15 @@
 
 /*
  * The element OpenChart renders into: the chart's box, and the font its HTML
- * inherits, since the chart font is never the chrome font. Inter's @font-face
- * stays in studio.css until the prototype goes.
+ * inherits, since the chart font is never the chrome font.
  */
+@font-face {
+  font-family: "Inter Variable";
+  src: url("../assets/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @layer components {
   .studio-chart {
     width: 100%;

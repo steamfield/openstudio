@@ -3,14 +3,16 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The checkable items of DESIGN.md's "Do not" list, run over the new interface.
- * The prototype (src/studio.css and the components it styles) is outside these
- * folders. The `data-legacy` and old-panel rules have no allowlist: nothing in
- * the new interface may wrap or import a prototype panel.
+ * The checkable items of DESIGN.md's "Do not" list, run over every source file
+ * in src. The unit tests under src/__tests__ are not scanned: they hold fixture
+ * data and the patterns these rules look for. The `data-legacy` and `studio.css`
+ * rules have no allowlist: the prototype editor is gone, and nothing may bring
+ * its markup or stylesheet back.
  */
 
 const root = join(import.meta.dirname, '..', '..');
-const folders = ['src/ui', 'src/specimen', 'src/editor', 'src/steps'];
+const folders = ['src'];
+const unscanned = 'src/__tests__';
 
 interface Rule {
   name: string;
@@ -27,8 +29,15 @@ const rules: Rule[] = [
   {
     name: 'a hex value outside the tokens',
     pattern: /#[0-9a-fA-F]{3,8}\b/,
-    // A color field holds and normalizes chart colors, and its specimen shows one.
-    allow: ['src/ui/ColorField.tsx', 'src/specimen/InputSpecimens.tsx'],
+    // tokens.css is where the values live. patterns.ts holds the starter charts'
+    // series colors, which are chart data, not chrome. A color field holds and
+    // normalizes chart colors, and its specimen shows one.
+    allow: [
+      'src/styles/tokens.css',
+      'src/patterns.ts',
+      'src/ui/ColorField.tsx',
+      'src/specimen/InputSpecimens.tsx',
+    ],
   },
   { name: 'a pixel font size', pattern: /font(-size)?:[^;]*\dpx|fontSize:\s*['"]?\d/ },
   {
@@ -64,18 +73,8 @@ const rules: Rule[] = [
     // Runtime values only: the swatch's color, the slider's filled length and the paper's width.
     allow: ['src/ui/ColorField.tsx', 'src/ui/Slider.tsx', 'src/editor/Canvas.tsx'],
   },
-  {
-    name: 'a data-legacy wrapper',
-    pattern: /data-legacy/,
-    extensions: ['.tsx'],
-    folders: ['src/editor', 'src/steps', 'src/ui', 'src/specimen'],
-  },
-  {
-    name: 'an import of a prototype module',
-    pattern:
-      /from '(\.\.?\/)+(ChartControls|TableMapControls|Inspector|PreparationPanel|DataEditor|PreparedTable|ReaderPanel|PatternThumbnail|Workbench|Sheet)'/,
-    folders: ['src/editor', 'src/steps', 'src/ui', 'src/specimen'],
-  },
+  { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },
+  { name: 'a studio.css import', pattern: /studio\.css/ },
 ];
 
 function filesUnder(folder: string): string[] {
@@ -83,6 +82,7 @@ function filesUnder(folder: string): string[] {
   if (!existsSync(path)) return [];
   return readdirSync(path).flatMap((name) => {
     const child = join(folder, name);
+    if (child === unscanned) return [];
     return statSync(join(root, child)).isDirectory() ? filesUnder(child) : [child];
   });
 }
