@@ -26,6 +26,7 @@ import {
   selectIsTable,
   selectPreviewSpec,
   selectSaveBadge,
+  selectSaveIsFailing,
   selectSelectedYear,
   selectSpec,
   selectTitle,
@@ -86,6 +87,8 @@ export interface EditorApi extends EditorCommands {
   failedChecks: number;
   /** The save badge. */
   saveBadge: SaveBadge;
+  /** Whether the save is failing, so primary buttons yield to "Download project". */
+  saveIsFailing: boolean;
   /** The format an export produces. */
   exportFormat: ExportFormat;
   /** Whether there is an edit to undo. */
@@ -117,6 +120,7 @@ type DerivedValues = Pick<
   | 'selectedYear'
   | 'failedChecks'
   | 'saveBadge'
+  | 'saveIsFailing'
   | 'exportFormat'
   | 'canUndo'
   | 'canRedo'
@@ -138,6 +142,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
   const selectedYear = selectSelectedYear(years, previewYear);
   const failedChecks = selectFailedChecks(diagnostics);
   const saveBadge = selectSaveBadge(state);
+  const saveIsFailing = selectSaveIsFailing(state);
   const exportFormat = selectExportFormat(state);
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
@@ -153,6 +158,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       selectedYear,
       failedChecks,
       saveBadge,
+      saveIsFailing,
       exportFormat,
       canUndo,
       canRedo,
@@ -168,6 +174,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       selectedYear,
       failedChecks,
       saveBadge,
+      saveIsFailing,
       exportFormat,
       canUndo,
       canRedo,

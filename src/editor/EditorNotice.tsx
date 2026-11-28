@@ -1,7 +1,7 @@
-import type { JSX } from 'react';
+import { type JSX, useState } from 'react';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
-import { selectNoticeOffersDownload } from './selectors';
+import { selectNoticeOffersDownload, selectSaveIsFailing } from './selectors';
 import type { EditorNotice as EditorNoticeState } from './state';
 
 /**
@@ -14,6 +14,10 @@ import type { EditorNotice as EditorNoticeState } from './state';
  *   notice and holds the message of an info notice, so screen readers announce
  *   notices that arrive later. A region that mounts already holding its text is
  *   usually not read. Danger notices are alerts and announce themselves.
+ * - Each new notice object mounts afresh: the visible notice and the live
+ *   region's message are keyed by a serial that rises whenever `state.notice`
+ *   changes identity. A replacing notice never reuses the element (and its role)
+ *   of the one before, and a repeated identical message is announced again.
  * - The visible `<section aria-label="Notification">` mounts only while there is
  *   a notice (`dismissNotice` waits for it to go).
  * - "Download project" follows the notice's source, never `saveStatus`: it is
@@ -23,8 +27,9 @@ import type { EditorNotice as EditorNoticeState } from './state';
  * - A notice from a failed save is titled "Your changes are not saved in this
  *   browser", its body is the message (drafts.ts:101-104), and its actions are
  *   "Download project" and "Dismiss notification". The download is the primary
- *   while the save is failing and secondary once a later save works, so the
- *   screen keeps one primary when Proceed returns to primary.
+ *   while `selectSaveIsFailing` holds, which keeps it through the pending save
+ *   of each edit while storage stays full, and secondary once a later save
+ *   works. Proceed yields on the same predicate, so the screen keeps one primary.
  * - Other notices are titled by their message, with "Dismiss notification" only.
  */
 
@@ -33,8 +38,7 @@ const FAILED_SAVE_TITLE = 'Your changes are not saved in this browser';
 /** The notice's buttons: the project download after a failed save, then dismiss. */
 function NoticeActions({ offersDownload }: { offersDownload: boolean }): JSX.Element {
   const { state, dispatch, downloadProject } = useEditor();
-  // Proceed is demoted only while the save is failing; after that it is the primary again.
-  const downloadVariant = state.saveStatus === 'failed' ? 'primary' : 'secondary';
+  const downloadVariant = selectSaveIsFailing(state) ? 'primary' : 'secondary';
   return (
     <>
       {offersDownload && (
@@ -69,16 +73,28 @@ function NoticeRow({ notice }: { notice: EditorNoticeState }): JSX.Element {
   );
 }
 
+/** A number that rises each time `notice` changes identity, for keying what each notice mounts. */
+function useNoticeSerial(notice: EditorNoticeState | null): number {
+  const [seen, setSeen] = useState({ notice, serial: 0 });
+  if (seen.notice !== notice) {
+    const next = { notice, serial: seen.serial + 1 };
+    setSeen(next);
+    return next.serial;
+  }
+  return seen.serial;
+}
+
 /** The notice row under the top bar: the live region, and the notice when there is one. */
 export function EditorNotice(): JSX.Element {
   const { state } = useEditor();
   const { notice } = state;
+  const serial = useNoticeSerial(notice);
   return (
     <>
       <output aria-label="Notifications" className="sr-only">
-        {notice?.tone === 'info' ? notice.message : ''}
+        <span key={serial}>{notice?.tone === 'info' ? notice.message : ''}</span>
       </output>
-      {notice && <NoticeRow notice={notice} />}
+      {notice && <NoticeRow key={serial} notice={notice} />}
     </>
   );
 }

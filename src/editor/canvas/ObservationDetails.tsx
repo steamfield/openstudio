@@ -48,8 +48,8 @@ function ObservationValues({
 }): JSX.Element {
   return (
     <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
-      {datumRows(item, spec).map((row) => (
-        <div key={row.term} className="contents">
+      {[...datumRows(item, spec).entries()].map(([position, row]) => (
+        <div key={position} className="contents">
           <dt className="type-label text-ink-2">{row.term}</dt>
           <dd className="type-body m-0 min-w-0 text-ink">{row.detail}</dd>
         </div>

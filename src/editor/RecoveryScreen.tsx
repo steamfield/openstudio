@@ -35,10 +35,8 @@ export function RecoveryScreen({
   return (
     <main data-ui className="type-body min-h-screen bg-canvas px-4 py-8 text-ink sm:px-8">
       <div className="mx-auto flex max-w-160 flex-col items-start gap-4">
-        <h1 className="type-headline m-0 tracking-headline">
-          The editor could not display this document
-        </h1>
-        <p className="type-body-large m-0 text-ink-2">
+        <h1 className="type-headline">The editor could not display this document</h1>
+        <p className="type-body-large text-ink-2">
           Download the saved draft for recovery, or restart with an example. Restarting preserves a
           recovery copy before automatic saving resumes. If the browser cannot preserve it,
           automatic saving stays disabled and you can download your new project.
