@@ -1,11 +1,13 @@
 import { type JSX, useState } from 'react';
 import { Button, Dialog, Notice, TextArea } from '../ui';
 import { useEditor } from './EditorProvider';
+import { messageOf } from './errors';
 
 /**
  * The JSON dialog: the current spec as editable JSON, which can be downloaded
- * or applied to the document. A failed apply shows its reason and keeps the
- * dialog open with the text as typed.
+ * or applied to the document. A successful apply closes the dialog through the
+ * `applyJson` command; a failed one shows its reason and keeps the dialog open
+ * with the text as typed.
  */
 
 const JSON_ROWS = 20;
@@ -19,9 +21,8 @@ function JsonEditor(): JSX.Element {
   const apply = () => {
     try {
       applyJson(json);
-      close();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(messageOf(reason));
     }
   };
 

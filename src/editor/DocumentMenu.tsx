@@ -1,4 +1,4 @@
-import { type JSX, useRef, useState } from 'react';
+import { type JSX, type KeyboardEvent, useRef, useState } from 'react';
 import { DRAFT_KEY, type RecoveryDraft } from '../drafts';
 import { Button, Field, Icon, Popover, TextField } from '../ui';
 import { useEditor } from './EditorProvider';
@@ -27,16 +27,8 @@ function recoveryLabel(draft: RecoveryDraft, index: number, count: number): stri
 function useMenuActions(): MenuAction[] {
   const { state, dispatch, downloadProject, reopenDraft, downloadRecovery } = useEditor();
   const { recoveries } = state;
-  const downloadProjectOrExplain = () => {
-    try {
-      downloadProject();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      dispatch({ type: 'noticeShown', message, tone: 'danger' });
-    }
-  };
   return [
-    { label: 'Download project', run: downloadProjectOrExplain },
+    { label: 'Download project', run: downloadProject },
     { label: 'View JSON', run: () => dispatch({ type: 'dialogOpened', dialog: 'json' }) },
     { label: 'Import project', run: () => dispatch({ type: 'dialogOpened', dialog: 'import' }) },
     { label: 'Reopen draft', run: reopenDraft },
@@ -53,17 +45,27 @@ export function DocumentMenu(): JSX.Element {
   const actions = useMenuActions();
   const [isOpen, setOpen] = useState(false);
   const [name, setName] = useState(title);
-  // Closing with Escape discards the typed name. The field may blur after the
-  // popover starts closing, so the blur handler reads this ref, not render state.
+  // Escape discards the typed name; every other close commits it. Once the
+  // popover closes, the field's late blur must not commit again, and it may
+  // fire before the next render, so both live in refs rather than render state.
   const isDiscarding = useRef(false);
+  const isClosed = useRef(true);
 
   const changeOpen = (next: boolean) => {
-    isDiscarding.current = !next;
-    if (next) setName(title);
+    if (next) {
+      isDiscarding.current = false;
+      setName(title);
+    } else if (!isClosed.current && !isDiscarding.current) {
+      rename(name);
+    }
+    isClosed.current = !next;
     setOpen(next);
   };
   const commitName = () => {
-    if (!isDiscarding.current) rename(name);
+    if (!isClosed.current) rename(name);
+  };
+  const markEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') isDiscarding.current = true;
   };
   const closeThenRun = (action: MenuAction) => {
     changeOpen(false);
@@ -82,7 +84,7 @@ export function DocumentMenu(): JSX.Element {
   );
   return (
     <Popover label={title} trigger={trigger} isOpen={isOpen} onOpenChange={changeOpen}>
-      <div className="grid w-60 max-w-full gap-2">
+      <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={markEscape}>
         <Field label="Name" layout="stack">
           <TextField label="Name" value={name} onChange={setName} onBlur={commitName} />
         </Field>

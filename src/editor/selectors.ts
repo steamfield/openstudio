@@ -45,6 +45,11 @@ export function selectTitle(spec: SupportedSpec): string {
   return typeof title === 'string' ? title : (title?.text ?? UNTITLED);
 }
 
+/** Whether the visualization is a chart, not a map or a table. */
+export function selectIsChart(spec: SupportedSpec): boolean {
+  return !('type' in spec);
+}
+
 /** Whether the visualization is a table. */
 export function selectIsTable(spec: SupportedSpec): boolean {
   return 'type' in spec && spec.type === 'table';
@@ -106,8 +111,13 @@ export function selectExportFormat(state: EditorState): ExportFormat {
   return selectIsTable(selectSpec(state)) ? 'csv' : state.exportFormat;
 }
 
+/** The failed-check count in words: "1 check" or "N checks". */
+export function selectCheckCount(failedChecks: number): string {
+  return `${failedChecks} ${failedChecks === 1 ? 'check' : 'checks'}`;
+}
+
 /** The Publish link's name: "Publish", "Publish, 1 check" or "Publish, N checks". */
 export function selectPublishLabel(failedChecks: number): string {
   if (failedChecks === 0) return 'Publish';
-  return `Publish, ${failedChecks} ${failedChecks === 1 ? 'check' : 'checks'}`;
+  return `Publish, ${selectCheckCount(failedChecks)}`;
 }

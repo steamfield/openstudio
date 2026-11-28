@@ -7,9 +7,10 @@ import { useEditor } from './EditorProvider';
 
 /**
  * The canvas: its toolbar over a `panel` desk that holds the paper with the
- * chart, the editing hint and the observation details. It stays mounted in
- * every step; hidden, it keeps its column width but takes no height, no
- * pointer and no focus, so the chart keeps its element and geometry.
+ * chart, the editing hint and the observation details. Shown, it is the page's
+ * `main` landmark. It stays mounted in every step; hidden, it keeps its column
+ * width but takes no height, no pointer and no focus, and gives up the `main`
+ * role, so the chart keeps its element and geometry.
  * Preview and ReaderPanel are the prototype's components, so each sits in a
  * `data-legacy` wrapper.
  */
@@ -24,8 +25,11 @@ export interface CanvasProps {
 const CANVAS_CLASSES =
   'min-w-0 lg:col-start-1 lg:row-start-3 lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
-const DESK_CLASSES = 'grid min-w-0 content-start gap-4 bg-panel p-4 lg:overflow-auto lg:p-6';
-const PAPER_CLASSES = 'mx-auto w-full min-w-0 overflow-hidden border border-line bg-canvas';
+/** Below `sm` the desk's side margin is 8px, as the legacy workspace's, so a phone gives the chart its width. */
+const DESK_CLASSES =
+  'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
+/** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
+const PAPER_CLASSES = 'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line';
 
 const EDITING_HINT =
   'Double-click text to edit. Drag labels or annotations. Changes can be undone.';
@@ -64,11 +68,12 @@ function EditHint(): JSX.Element {
 
 /** The desk with its toolbar, the paper holding the chart, and the observation details. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
-  const { state, spec, previewRef } = useEditor();
-  const isChart = !('type' in spec);
+  const { state, spec, isChart, previewRef } = useEditor();
   return (
+    // The role changes instead of the element, which would remount the chart.
     <section
       aria-label="Canvas"
+      role={isHidden ? undefined : 'main'}
       inert={isHidden}
       className={classes(CANVAS_CLASSES, isHidden && HIDDEN_CLASSES)}
     >
