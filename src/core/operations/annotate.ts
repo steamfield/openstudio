@@ -94,25 +94,24 @@ function noteLabel(text: string): string {
   return text === '' ? 'the note' : `the note “${text}”`;
 }
 
-function editableRefLabel(ref: ChartRef, project: StudioProject): string {
-  return ref.kind === 'annotation'
-    ? refLabel(ref, { ...project, spec: withEditableAnnotationIds(requireChart(project)) })
-    : refLabel(ref, project);
-}
-
 function canvasLabel(
   target: ChartRef,
   transaction: EditTransaction,
   project: StudioProject,
 ): string {
-  const part = editableRefLabel(target, project);
+  const part = refLabel(target, project);
   const first = transaction.ops[0];
   if (first.path === ANNOTATION_APPEND_PATH) {
     const { value } = first;
     if (typeof value === 'object' && value && 'text' in value && typeof value.text === 'string')
       return `Add ${noteLabel(value.text)}`;
   }
-  if (first.op === 'remove' && elementFromEdit(requireChart(project), first)?.path === first.path)
+  const chart = requireChart(project);
+  if (
+    transaction.ops.some(
+      (edit) => edit.op === 'remove' && elementFromEdit(chart, edit)?.path === edit.path,
+    )
+  )
     return `Remove ${part}`;
   if (target.kind === 'annotation' && !/\/(?:label|text)$/.test(first.path)) return `Move ${part}`;
   return `Edit ${part}`;
@@ -142,25 +141,29 @@ export const annotateOperations: readonly AnyOperationDef[] = [
     parse: readDraft,
     label: ({ text }) => `Add ${noteLabel(text)}`,
     run(project, draft, context) {
-      const chart = withEditableAnnotationIds(requireChart(project));
+      const chart = requireChart(project);
       if (!draft.text.trim()) throw new OperationRefusedError('Enter text for the annotation.');
-      const annotation = annotationFrom(chart, draft, context.newId());
+      const id = context.newId();
+      const annotation = annotationFrom(chart, draft, id);
+      const repaired = withEditableAnnotationIds(chart, id);
       return updateSpec(project, {
-        ...chart,
-        annotations: [...(chart.annotations ?? []), annotation],
+        ...repaired,
+        annotations: [...(repaired.annotations ?? []), annotation],
       });
     },
   }),
   defineOperation({
     name: 'annotation.remove',
     parse: readAnnotationRef,
-    label: (ref, project) => `Remove ${editableRefLabel(ref, project)}`,
+    label: (ref, project) => `Remove ${refLabel(ref, project)}`,
     run(project, { id }) {
-      const chart = withEditableAnnotationIds(requireChart(project));
+      const chart = requireChart(project);
       const current = chart.annotations ?? [];
       const annotations = current.filter((annotation) => annotation.id !== id);
       if (annotations.length === current.length)
         throw new OperationRefusedError(`There is no note with id “${id}” in this chart.`);
+      if (annotations.length !== current.length - 1)
+        throw new OperationRefusedError(`More than one note has the id “${id}”.`);
       return updateSpec(project, { ...chart, annotations });
     },
   }),

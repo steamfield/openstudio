@@ -1,6 +1,5 @@
 /** The text and chart annotation sections of the Annotate tab. */
 import type { JSX } from 'react';
-import { withEditableAnnotationIds } from '../../../core/edit';
 import { chartOf } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { AnnotationsSection } from './AnnotationsSection';
@@ -13,7 +12,7 @@ export function AnnotateTab(): JSX.Element {
   return (
     <div>
       <TextSection />
-      {chart && <AnnotationsSection chart={withEditableAnnotationIds(chart)} />}
+      {chart && <AnnotationsSection chart={chart} />}
     </div>
   );
 }

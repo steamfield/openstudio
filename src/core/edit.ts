@@ -10,17 +10,23 @@ import {
 import type { ChartRef } from './chart-ref';
 import { OperationInputError, OperationRefusedError } from './operations/types';
 import { readAnnotationLists } from './project-format/annotation-ids';
+import { chartOf, type SupportedSpec } from './spec-kind';
 
 /** The pointer OpenChart emits when the author adds a note on the canvas. */
 export const ANNOTATION_APPEND_PATH = '/annotations/-';
 
 /**
  * Give old notes with missing, empty or repeated ids a stable address for editing.
+ * A reserved id is already allocated to a note about to be added.
  * @throws {Error} When saved annotation lists have an invalid shape.
  */
-export function withEditableAnnotationIds(chart: ChartSpec): ChartSpec {
+export function withEditableAnnotationIds(spec: ChartSpec, reservedId?: string): ChartSpec;
+/** Repair note ids on a supported visualization before exposing it to the editor. */
+export function withEditableAnnotationIds(spec: SupportedSpec, reservedId?: string): SupportedSpec;
+export function withEditableAnnotationIds(spec: SupportedSpec, reservedId?: string): SupportedSpec {
+  const chart = chartOf(spec);
+  if (!chart?.annotations?.length) return spec;
   const current = chart.annotations;
-  if (!current?.length) return chart;
   const counts = new Map<string, number>();
   for (const { id } of current) {
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -30,6 +36,7 @@ export function withEditableAnnotationIds(chart: ChartSpec): ChartSpec {
 
   // Reserve old ids so a previously ambiguous reference cannot name a repaired note.
   const used = new Set(readAnnotationLists(chart).flatMap((notes) => notes.map(({ id }) => id)));
+  if (reservedId !== undefined) used.add(reservedId);
   let nextNumber = 1;
   const annotations = current.map((note, index) => {
     if (hasUniqueId(note)) return note;
@@ -112,19 +119,46 @@ export function elementFromEdit(chart: ChartSpec, edit: EditOp): ElementRef | nu
   }
 }
 
+function canvasAnchor(chart: ChartSpec, axis: 'x' | 'y', value: unknown): unknown {
+  if (
+    chart.encoding[axis]?.type !== 'temporal' ||
+    typeof value !== 'number' ||
+    !Number.isFinite(value)
+  )
+    return value;
+  // OpenChart issue 141 tracks numeric anchors from time and UTC edits. Placement reads date strings.
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()))
+    throw new OperationRefusedError('Use a valid date for the note anchor.');
+  return date.toISOString();
+}
+
 function annotationEdit(chart: ChartSpec, edit: EditOp, id: string): EditOp {
   if (edit.op === 'add' && edit.path === ANNOTATION_APPEND_PATH) {
-    if (isRecord(edit.value) && edit.value.type === 'text' && typeof edit.value.text === 'string')
-      return { ...edit, value: { ...edit.value, id } };
-    throw new OperationRefusedError('Enter text to add a note on the canvas.');
+    const { value } = edit;
+    if (!isRecord(value) || value.type !== 'text' || typeof value.text !== 'string')
+      throw new OperationRefusedError('Enter text to add a note on the canvas.');
+    return {
+      ...edit,
+      value: {
+        ...value,
+        id,
+        x: canvasAnchor(chart, 'x', value.x),
+        y: canvasAnchor(chart, 'y', value.y),
+      },
+    };
   }
   const element = elementFromEdit(chart, edit);
-  if (element?.type !== 'annotation') throw wrongTarget();
+  if (element?.type !== 'annotation' || !element.path) throw wrongTarget();
   if (edit.path === element.path && edit.op !== 'remove') throw wrongTarget();
-  if (edit.path === `${element.path}/id`) throw wrongTarget();
+  const field = edit.path.slice(element.path.length + 1);
+  if (field === 'id') throw wrongTarget();
   if (edit.expect?.id !== undefined && edit.expect.id !== id)
     throw new OperationRefusedError('Annotation id changed; discard the stale edit.');
-  return { ...edit, expect: { ...edit.expect, id } };
+  const bound = { ...edit, expect: { ...edit.expect, id } };
+  return edit.op !== 'remove' && (field === 'x' || field === 'y')
+    ? { ...bound, value: canvasAnchor(chart, field, edit.value) }
+    : bound;
 }
 
 function wrongTarget(): OperationRefusedError {
@@ -137,11 +171,13 @@ function targetElementEdit(
   transaction: EditTransaction,
 ): EditTransaction {
   if (target.kind === 'annotation') {
+    const matches = chart.annotations?.filter(({ id }) => id === target.id).length ?? 0;
     if (transaction.ops.some(({ path }) => path === ANNOTATION_APPEND_PATH)) {
       if (transaction.ops.length !== 1) throw wrongTarget();
-      if (chart.annotations?.some(({ id }) => id === target.id))
-        throw new OperationRefusedError(`A note already has the id “${target.id}”.`);
+      if (matches > 0) throw new OperationRefusedError(`A note already has the id “${target.id}”.`);
     }
+    if (matches > 1)
+      throw new OperationRefusedError(`More than one note has the id “${target.id}”.`);
     return {
       ...transaction,
       ops: transaction.ops.map((edit) => annotationEdit(chart, edit, target.id)),
@@ -166,21 +202,45 @@ function checkAnnotationText(note: Annotation): void {
   if (!valid) throw new OperationRefusedError('A note’s text and labels must be text.');
 }
 
+function isAnchor(value: unknown): boolean {
+  return typeof value === 'string'
+    ? value.trim() !== ''
+    : typeof value === 'number' && Number.isFinite(value);
+}
+
+function isAnchorPair(start: unknown, end: unknown): boolean {
+  return (start === undefined && end === undefined) || (isAnchor(start) && isAnchor(end));
+}
+
+function checkAnnotation(note: Annotation): void {
+  checkAnnotationText(note);
+  switch (note.type) {
+    case 'text':
+      if (isAnchor(note.x) && isAnchor(note.y)) return;
+      break;
+    case 'refline':
+      if (isAnchor(note.y === undefined ? note.x : note.y)) return;
+      break;
+    case 'range':
+      if (isAnchorPair(note.x1, note.x2) && isAnchorPair(note.y1, note.y2)) return;
+      break;
+  }
+  throw new OperationRefusedError('A note must have a valid type and anchors.');
+}
+
 /**
  * Apply a transaction to its named part and check the result before it can be drawn.
- * @throws {OperationRefusedError} When the edit targets a different part, is rejected by OpenChart, or produces invalid note text.
- * @throws {Error} When saved annotation lists have an invalid shape.
+ * @throws {OperationRefusedError} When the edit targets a different part, is rejected by OpenChart, or produces an invalid note.
  */
 export function applyCanvasEdit(
   chart: ChartSpec,
   target: ChartRef,
   transaction: EditTransaction,
 ): ChartSpec {
-  const source = target.kind === 'annotation' ? withEditableAnnotationIds(chart) : chart;
-  const edited = applyElementEdit(source, targetElementEdit(source, target, transaction));
+  const edited = applyElementEdit(chart, targetElementEdit(chart, target, transaction));
   if (target.kind === 'annotation') {
     const note = edited.annotations?.find(({ id }) => id === target.id);
-    if (note) checkAnnotationText(note);
+    if (note) checkAnnotation(note);
   }
   return edited;
 }

@@ -1,9 +1,9 @@
 /** The chart canvas, preview controls and observation details. */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
-import { type JSX, type RefObject, useMemo, useRef } from 'react';
+import { type JSX, type RefObject, useRef } from 'react';
 import { type ChartRef, formatRef, refFromElement } from '../core/chart-ref';
-import { ANNOTATION_APPEND_PATH, withEditableAnnotationIds } from '../core/edit';
-import { chartOf, type SupportedSpec } from '../core/spec-kind';
+import { ANNOTATION_APPEND_PATH } from '../core/edit';
+import type { SupportedSpec } from '../core/spec-kind';
 import { Preview } from '../Preview';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -78,11 +78,7 @@ function useCanvasEdit(
 function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.Element {
   const { state, dispatch, spec, previewSpec, previewRef, hasData } = useEditor();
   const editing = state.editing && previewSpec === spec;
-  const drawnSpec = useMemo(() => {
-    const chart = editing ? chartOf(previewSpec) : null;
-    return chart ? withEditableAnnotationIds(chart) : previewSpec;
-  }, [editing, previewSpec]);
-  const edit = useCanvasEdit(drawnSpec);
+  const edit = useCanvasEdit(spec);
   return (
     <section
       ref={paperRef}
@@ -97,7 +93,7 @@ function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.E
           ref={previewRef}
           editing={editing}
           onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
-          spec={drawnSpec}
+          spec={previewSpec}
           editSource={spec}
           replay={state.replay}
           onEdit={edit}

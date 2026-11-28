@@ -15,6 +15,7 @@ import {
 } from '@opendata-ai/openchart-engine';
 import { deriveChartType } from './chart-type';
 import { checkImportSize, fieldType, MAX_IMPORT_ROWS } from './document';
+import { withEditableAnnotationIds } from './edit';
 import { prepareSpec } from './prepare-spec';
 import { isPlainObject, isPlainObjectList, isStringList } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
@@ -50,7 +51,7 @@ interface StudioProjectV1 {
 }
 /**
  * Starts a project from an authored spec, using its data as the source.
- * @throws Error when the spec is outside the supported chart, map, and table types.
+ * @throws Error when the spec is unsupported or has malformed annotation lists.
  */
 export function newProject(spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
@@ -59,7 +60,7 @@ export function newProject(spec: VizSpec): StudioProject {
     version: 2,
     writtenBy: APP_VERSION,
     chartType: deriveChartType(spec),
-    spec,
+    spec: withEditableAnnotationIds(spec),
     source: spec.data,
     sourceKey:
       'type' in spec ? (spec.type === 'table' ? spec.rowKey : undefined) : spec.encoding.key?.field,
@@ -128,9 +129,10 @@ export function parseProject(text: string): StudioProject {
   const envelope = isPlainObject(value) && value.format === 'openchart-studio';
   if (!envelope) checkImportSize(text);
   const project = parseEnvelope(value);
-  if (envelope && value.version === 2)
-    return { ...project, spec: checkedPreparedSpec(project, project.recipe) };
-  return project;
+  const spec =
+    envelope && value.version === 2 ? checkedPreparedSpec(project, project.recipe) : project.spec;
+  const editableSpec = withEditableAnnotationIds(spec);
+  return editableSpec === project.spec ? project : { ...project, spec: editableSpec };
 }
 
 const SUMMARY_OPS: readonly SummaryOp[] = ['sum', 'mean', 'min', 'max', 'count'];
@@ -231,7 +233,7 @@ function checkedPreparedSpec(project: StudioProject, recipe: RecipeStep[]): Supp
 }
 /**
  * Updates the visualization and its chart type while retaining the source and recipe.
- * @throws Error when the spec is outside the supported chart, map, and table types.
+ * @throws Error when the spec is unsupported or has malformed annotation lists.
  */
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
@@ -259,7 +261,7 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
       : spec.encoding.key?.field;
   return {
     ...project,
-    spec,
+    spec: withEditableAnnotationIds(spec),
     chartType: deriveChartType(spec),
     sourceColumns,
     sourceFields,
