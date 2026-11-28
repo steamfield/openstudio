@@ -12,6 +12,7 @@ import { Button, Select, type SelectOption } from '../../ui';
 const CHART_FORMAT_OPTIONS: readonly SelectOption<ExportFormat>[] = [
   { value: 'svg', label: 'SVG' },
   { value: 'png', label: 'PNG' },
+  { value: 'csv', label: 'CSV' },
 ];
 const TABLE_FORMAT_OPTIONS: readonly SelectOption<ExportFormat>[] = [
   { value: 'csv', label: 'CSV' },

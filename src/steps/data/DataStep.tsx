@@ -23,18 +23,33 @@ const CSV_TYPE = 'text/csv';
 
 /** The Data step: import, samples, preparation, the data view and its downloads. */
 export function DataStep(): JSX.Element {
-  const { state, dispatch, spec, prepare, editSource, saveFile } = useEditor();
+  const { state, dispatch, spec, prepare, editSource, saveFile, canUndo, canRedo, undo, redo } =
+    useEditor();
   const project = state.history.present;
 
   return (
-    <div className="grid gap-4 p-4">
-      <div className="flex">
+    <div className="grid min-w-0 grid-cols-1 gap-4 p-4">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
           onPress={() => dispatch({ type: 'dialogOpened', dialog: 'import' })}
         >
           Import data
         </Button>
+        <Button
+          variant="ghost"
+          icon="undo"
+          aria-label="Undo"
+          isDisabled={!canUndo}
+          onPress={undo}
+        />
+        <Button
+          variant="ghost"
+          icon="redo"
+          aria-label="Redo"
+          isDisabled={!canRedo}
+          onPress={redo}
+        />
       </div>
       <SampleList />
       <div data-legacy>
@@ -58,7 +73,7 @@ export function DataStep(): JSX.Element {
           Download plotted CSV
         </Button>
       </div>
-      <div data-legacy>
+      <div data-legacy className="min-w-0">
         {state.dataView === 'source' ? (
           <DataEditor data={project.source} fields={project.sourceFields} onChange={editSource} />
         ) : (
