@@ -1,8 +1,10 @@
 import type { JSX } from 'react';
-import { CompositionControl } from '../../../ChartControls';
 import { useEditor } from '../../../editor/EditorProvider';
-import { RecommendationInspector } from '../../../Inspector';
 import type { SupportedSpec } from '../../../Preview';
+import { CompositionFields } from './CompositionFields';
+// On a case-insensitive disk './Gallery' resolves to gallery.ts first; the extension picks Gallery.tsx.
+import { Gallery } from './Gallery.jsx';
+import { Suggestions } from './Suggestions';
 
 /**
  * Lane b. The Chart type tab, as the ChartType mock: from the top, the fields
@@ -10,9 +12,6 @@ import type { SupportedSpec } from '../../../Preview';
  * type as VisualizeStep.tsx:34-39 did), the question block and "Suggested for
  * your data" ({@link Suggestions}, which this tab wires to `questionChanged` and
  * `rolesChanged`), then the grouped {@link Gallery}. Edits go to `change`.
- *
- * Interim: the legacy RecommendationInspector and CompositionControl inside
- * `data-legacy`.
  */
 
 /** Re-creates the composition control when the data's columns or the chart type change. */
@@ -27,18 +26,17 @@ function compositionKey(spec: SupportedSpec): string {
 export function ChartTypeTab(): JSX.Element {
   const { state, dispatch, spec, change } = useEditor();
   return (
-    <div data-legacy>
-      <RecommendationInspector
+    <div className="grid">
+      <CompositionFields key={compositionKey(spec)} spec={spec} onChange={change} />
+      <Suggestions
         spec={spec}
-        onChange={change}
         question={state.question}
-        setQuestion={(question) => dispatch({ type: 'questionChanged', question })}
         roles={state.roles}
-        setRoles={(roles) => dispatch({ type: 'rolesChanged', roles })}
+        onQuestionChange={(question) => dispatch({ type: 'questionChanged', question })}
+        onRolesChange={(roles) => dispatch({ type: 'rolesChanged', roles })}
+        onChange={change}
       />
-      <div className="studio-inspector-content">
-        <CompositionControl key={compositionKey(spec)} spec={spec} onChange={change} />
-      </div>
+      <Gallery spec={spec} onChange={change} />
     </div>
   );
 }

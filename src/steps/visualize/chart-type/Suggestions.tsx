@@ -1,7 +1,22 @@
-import type { DesignQuestion, VizSpec } from '@opendata-ai/openchart-core';
-import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
+import type {
+  CompositionRecommendation,
+  DesignQuestion,
+  VizSpec,
+} from '@opendata-ai/openchart-core';
+import { type RecommendationRoles, recommendCompositions } from '@opendata-ai/openchart-engine';
 import type { JSX } from 'react';
-import type { SupportedSpec } from '../../../Preview';
+import { encodingFields, encodingRows } from '../../../composition';
+import { isSupported, type SupportedSpec } from '../../../Preview';
+import { Field, Select, Tile } from '../../../ui';
+import { ChartThumbnail } from '../../ChartThumbnail';
+import { fieldOptions, fromOption, toOption, withNone } from '../../field-options';
+import {
+  QUESTION_OPTIONS,
+  REQUIRED_ROLES,
+  ROLE_LABELS,
+  suggestionSpec,
+  thumbnailKind,
+} from './gallery';
 
 /**
  * Lane b. The question block and the suggestions row. Ports Inspector.tsx:312-411.
@@ -34,8 +49,88 @@ export interface SuggestionsProps {
   onChange(spec: VizSpec): void;
 }
 
+/** The engine names missing roles by key or in words; keys read as their lower-cased labels. */
+function roleWords(missing: readonly string[]): string {
+  return missing
+    .map((role) => ROLE_LABELS[role as keyof RecommendationRoles]?.toLowerCase() ?? role)
+    .join(' and ');
+}
+
+/** The thumbnail of a recommendation's chart; one the editor cannot show draws as bars. */
+function suggestionThumbnail(recommendation: CompositionRecommendation): JSX.Element {
+  const kind = isSupported(recommendation.spec) ? thumbnailKind(recommendation.spec) : 'bar';
+  return <ChartThumbnail kind={kind} />;
+}
+
 /** The question, its roles, and the suggested tiles. */
-export function Suggestions(props: SuggestionsProps): JSX.Element {
-  void props;
-  return <div data-stub="Suggestions" />;
+export function Suggestions({
+  spec,
+  question,
+  roles,
+  onQuestionChange,
+  onRolesChange,
+  onChange,
+}: SuggestionsProps): JSX.Element {
+  const rows = encodingRows(spec);
+  const options = withNone(fieldOptions(rows, spec.fields, encodingFields(spec)), 'None');
+  const result = recommendCompositions(rows, question, roles);
+  const caption =
+    result.explanation ??
+    (result.missingRoles.length > 0
+      ? `Choose ${roleWords(result.missingRoles)} to see suggestions.`
+      : undefined);
+
+  const apply = (recommendation: CompositionRecommendation) => {
+    const next = suggestionSpec(spec, recommendation);
+    if (next) onChange(next);
+  };
+
+  return (
+    <div className="grid gap-2 p-3">
+      <Field label="What do you want to show?" layout="stack">
+        <Select
+          label="What do you want to show?"
+          options={QUESTION_OPTIONS}
+          value={question}
+          onChange={onQuestionChange}
+        />
+      </Field>
+      {REQUIRED_ROLES[question].map((role) => (
+        <Field key={role} label={ROLE_LABELS[role]}>
+          <Select
+            label={ROLE_LABELS[role]}
+            options={options}
+            value={toOption(roles[role])}
+            onChange={(value) => onRolesChange({ ...roles, [role]: fromOption(value) })}
+          />
+        </Field>
+      ))}
+      {caption && <p className="type-caption text-muted">{caption}</p>}
+      <h2 className="type-label-strong m-0 pt-2 text-ink">Suggested for your data</h2>
+      <fieldset
+        aria-label="Suggested for your data"
+        className="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0"
+      >
+        {result.recommendations.map((recommendation) => (
+          <Tile
+            key={recommendation.id}
+            name={recommendation.title}
+            thumbnail={suggestionThumbnail(recommendation)}
+            isSelected={false}
+            onPress={() => apply(recommendation)}
+          />
+        ))}
+      </fieldset>
+      {result.recommendations.length > 0 && (
+        <ul className="m-0 grid list-none gap-1 p-0">
+          {result.recommendations.map((recommendation) => (
+            <li key={recommendation.id} className="type-caption text-muted">
+              <span className="text-ink-2">{recommendation.title}.</span> {recommendation.reason}{' '}
+              {recommendation.tradeoff}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }

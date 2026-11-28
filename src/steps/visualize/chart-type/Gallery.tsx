@@ -1,5 +1,16 @@
-import type { JSX } from 'react';
+import { type JSX, useState } from 'react';
+import { useAuthoringDraft } from '../../../AuthoringDrafts';
+import { type Composition, type CompositionRoles, compose } from '../../../composition';
 import type { SupportedSpec } from '../../../Preview';
+import { Tile } from '../../../ui';
+import { ChartThumbnail } from '../../ChartThumbnail';
+import {
+  COMPOSITION_GROUPS,
+  compositionFit,
+  compositionOf,
+  defaultRoles,
+  TILE_NAMES,
+} from './gallery';
 
 /**
  * Lane b. The grouped chart-type tiles under the suggestions.
@@ -25,7 +36,47 @@ export interface GalleryProps {
 
 /** The chart-type gallery. */
 export function Gallery({ spec, onChange }: GalleryProps): JSX.Element {
-  void spec;
-  void onChange;
-  return <div data-stub="Gallery" />;
+  const [roles] = useAuthoringDraft<CompositionRoles>('composition.roles', defaultRoles(spec));
+  const [error, setError] = useState('');
+  const current = compositionOf(spec);
+
+  const pick = (kind: Composition) => {
+    try {
+      onChange(compose(spec, kind, roles));
+      setError('');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  return (
+    <div className="grid">
+      {COMPOSITION_GROUPS.map((group) => (
+        <section key={group.name} className="grid gap-2 border-t border-line p-3">
+          <h2 className="type-label-strong m-0 text-ink">{group.name}</h2>
+          <fieldset
+            aria-label={group.name}
+            className="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0"
+          >
+            {group.kinds.map((kind) => (
+              <Tile
+                key={kind}
+                name={TILE_NAMES[kind]}
+                hint={current === kind ? 'In use' : undefined}
+                thumbnail={<ChartThumbnail kind={kind} />}
+                isSelected={current === kind}
+                disabledReason={compositionFit(kind, spec)}
+                onPress={() => pick(kind)}
+              />
+            ))}
+          </fieldset>
+        </section>
+      ))}
+      {error && (
+        <p role="alert" className="type-caption px-3 pb-3 text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
