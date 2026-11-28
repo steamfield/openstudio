@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import { Popover as AriaPopover, Dialog, DialogTrigger } from 'react-aria-components';
 
 /**
  * Popover: React Aria's DialogTrigger, Popover and Dialog, a non-modal panel
@@ -17,7 +18,19 @@ export interface PopoverProps {
   children: ReactNode;
 }
 
+const PANEL_CLASSES = 'max-w-80 rounded-xs border border-line-strong bg-canvas shadow-overlay';
+const CONTENT_CLASSES = 'type-body p-3 text-ink outline-none';
+
 /** A panel that opens from a trigger. */
-export function Popover(_props: PopoverProps) {
-  return <span data-stub="Popover" />;
+export function Popover({ label, trigger, children }: PopoverProps) {
+  return (
+    <DialogTrigger>
+      {trigger}
+      <AriaPopover placement="bottom start" className={PANEL_CLASSES}>
+        <Dialog aria-label={label} className={CONTENT_CLASSES}>
+          {children}
+        </Dialog>
+      </AriaPopover>
+    </DialogTrigger>
+  );
 }

@@ -1,4 +1,15 @@
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement, useId } from 'react';
+import {
+  Menu as AriaMenu,
+  MenuItem as AriaMenuItem,
+  MenuSection as AriaMenuSection,
+  Header,
+  MenuTrigger,
+  Popover,
+  Separator,
+  Text,
+} from 'react-aria-components';
+import { classes } from './classes';
 
 /**
  * Menu: React Aria's MenuTrigger, Popover and Menu. Items sit in sections split
@@ -41,7 +52,76 @@ export interface MenuProps {
   sections: readonly MenuSection[];
 }
 
+/** Overlays are `canvas` with a `line-strong` edge, no entrance animation. */
+const POPOVER_CLASSES = 'rounded-xs border border-line-strong bg-canvas shadow-overlay';
+const MENU_CLASSES = 'grid min-w-50 py-1 outline-none';
+const GROUP_TITLE_CLASSES = 'type-caption px-3 pt-2 pb-0.5 text-muted';
+const RULE_CLASSES = 'mx-0 my-1 border-0 border-t border-line';
+
+/**
+ * Items are `control` height, so 44px on coarse pointers. The focused item takes
+ * the `panel` fill and the accent leading rule.
+ */
+const ITEM_CLASSES =
+  'type-body flex min-h-control cursor-pointer items-center gap-2 border-l-2 border-transparent ' +
+  'pr-3 pl-2.5 outline-none ' +
+  'data-focused:border-accent data-focused:bg-panel';
+const ITEM_TEXT_CLASSES = 'text-ink-2 data-focused:text-ink';
+const DANGER_TEXT_CLASSES = 'text-danger';
+const ITEM_META_CLASSES = 'type-data ml-auto pl-4 text-muted';
+
+/** One action row: its label, and a muted meta when it has one. */
+function MenuItemRow({ item }: { item: MenuItem }) {
+  return (
+    <AriaMenuItem
+      id={item.id}
+      textValue={item.label}
+      onAction={item.onAction}
+      className={classes(ITEM_CLASSES, item.isDanger ? DANGER_TEXT_CLASSES : ITEM_TEXT_CLASSES)}
+    >
+      <Text slot="label">{item.label}</Text>
+      {item.meta && (
+        <Text slot="description" className={ITEM_META_CLASSES}>
+          {item.meta}
+        </Text>
+      )}
+    </AriaMenuItem>
+  );
+}
+
+/** One section: an optional group title over its items. */
+function MenuSectionGroup({ section }: { section: MenuSection }) {
+  return (
+    <AriaMenuSection id={section.id}>
+      {section.title && <Header className={GROUP_TITLE_CLASSES}>{section.title}</Header>}
+      {section.items.map((item) => (
+        <MenuItemRow key={item.id} item={item} />
+      ))}
+    </AriaMenuSection>
+  );
+}
+
 /** A menu of actions opened from a trigger. */
-export function Menu(_props: MenuProps) {
-  return <span data-stub="Menu" />;
+export function Menu({ label, trigger, sections }: MenuProps) {
+  const labelId = useId();
+  // MenuTrigger labels the menu by its trigger; a hidden label of its own wins
+  // over that, because an `aria-label` alone loses to `aria-labelledby`.
+  return (
+    <MenuTrigger>
+      {trigger}
+      <Popover placement="bottom start" className={POPOVER_CLASSES}>
+        <span id={labelId} hidden>
+          {label}
+        </span>
+        <AriaMenu aria-labelledby={labelId} className={MENU_CLASSES}>
+          {sections.map((section, index) => (
+            <Fragment key={section.id}>
+              {index > 0 && <Separator className={RULE_CLASSES} />}
+              <MenuSectionGroup section={section} />
+            </Fragment>
+          ))}
+        </AriaMenu>
+      </Popover>
+    </MenuTrigger>
+  );
 }
