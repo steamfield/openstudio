@@ -116,8 +116,7 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
             </Field>
           )}
           <Field label="Group by">
-            {/* biome-ignore lint/a11y/useSemanticElements: Field supplies the visible label for this group. */}
-            <div role="group" aria-label="Group by" className="grid min-w-0">
+            <fieldset aria-label="Group by" className="grid min-w-0">
               {options
                 .filter((option) => option.value !== summary.field)
                 .map(({ value, label }) => (
@@ -128,7 +127,7 @@ export function Recipe({ project, onApply }: RecipeProps): JSX.Element {
                     onChange={(on) => setDraft(withGroupBy(draft, value, on))}
                   />
                 ))}
-            </div>
+            </fieldset>
           </Field>
         </>
       )}
