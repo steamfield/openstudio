@@ -16,7 +16,7 @@ interface ImportOptions {
 
 const IMPORT_DIALOG_NAME = 'Start with your data';
 const IMPORT_MODE_LABELS = {
-  new: 'Start a new document',
+  new: 'Start a new chart',
   replace: 'Replace data · keep this design',
 } as const;
 

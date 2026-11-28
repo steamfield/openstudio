@@ -129,7 +129,7 @@ test('Apply composition updates the fields of the current Bars chart', async () 
   await dialog
     .getByRole('textbox', { name: 'Or paste data', exact: true })
     .fill('region,value,other\nA,10,5\nB,30,7');
-  await select(studio, /Import action$/, 'Start a new document');
+  await select(studio, /Import action$/, 'Start a new chart');
   await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await goToStep(studio, 'Visualize');

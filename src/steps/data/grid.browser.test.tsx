@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import { SAMPLE_TITLE } from '../../editor/document-menu.browser';
+import { openStore } from '../../store/open-store';
+import { holdChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
 import { choose, goToStep, importData, preview, type Studio } from './data.browser';
 
@@ -75,4 +77,26 @@ test('choosing a sample starts a new chart and keeps the original', async () => 
     .element(studio.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` }))
     .toBeVisible();
   await expect.element(cell(studio, 'revenue, row 1')).toHaveValue('280');
+});
+
+test('choosing two samples before the first saves creates only the first sample', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  const release = await holdChartWrites();
+  try {
+    await studio
+      .getByRole('button', { name: 'A clear comparison', exact: true })
+      .click({ timeout: 3000 });
+    await studio
+      .getByRole('button', { name: 'A geographic lens', exact: true })
+      .click({ timeout: 3000 });
+  } finally {
+    await release();
+  }
+
+  const title = 'Two countries, more than a billion people each';
+  await expect
+    .element(studio.getByRole('button', { name: `${title}, document menu`, exact: true }))
+    .toBeVisible();
+  const { store } = await openStore();
+  expect((await store.list()).map((chart) => chart.title).sort()).toEqual([SAMPLE_TITLE, title]);
 });

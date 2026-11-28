@@ -34,7 +34,7 @@ const FIELD_TYPES = ['text', 'number', 'date'] as const;
 const SUMMARY_OPS = ['sum', 'mean', 'min', 'max', 'count'] as const;
 const DOCUMENT_AREA = 'document';
 const PREPARED_ROWS_MESSAGE =
-  'This JSON changes prepared rows. Choose Import data, then Start a new document, to replace the source. Appearance-only edits preserve your source and preparation.';
+  'This JSON changes prepared rows. Choose Import data, then Start a new chart, to replace the source. Appearance-only edits preserve your source and preparation.';
 
 function readObject(input: unknown, field = 'input'): Record<string, unknown> {
   if (!isPlainObject(input)) throw new OperationInputError(`“${field}” must be an object.`);

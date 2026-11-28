@@ -1,28 +1,15 @@
+/** The fallback shown when the editor cannot render a chart. */
+
 import type { JSX } from 'react';
 import { Button } from '../ui';
 
-/**
- * What RecoveryBoundary shows after an unexpected render failure, so the
- * author can keep the saved draft.
- *
- * - A `<main>` with a `type-headline` heading "The editor could not
- *   display this document" and an explanation that the saved draft is safe.
- * - A primary Button "Download saved draft" that calls `onDownloadDraft`, and a
- *   secondary Button "Restart with an example" that calls `onRestart`.
- * - An `<output>` holding `message`, which says why a download did not happen.
- * - It renders outside the editor's provider, so it reads nothing from `useEditor()`.
- *
- * No product path reaches this screen today; `recovery-screen.test.ts` renders
- * it to markup.
- */
-
 /** Props for {@link RecoveryScreen}. */
 export interface RecoveryScreenProps {
-  /** Why the last download did not happen, or ''. */
+  /** Why a recovery action failed, or ''. */
   message: string;
-  /** Downloads the browser's saved draft. */
+  /** Downloads the saved chart from the library. */
   onDownloadDraft(): void;
-  /** Starts again from the example, keeping a recovery copy of the draft. */
+  /** Opens a separate chart based on the example. */
   onRestart(): void;
 }
 
@@ -37,15 +24,16 @@ export function RecoveryScreen({
       <div className="mx-auto flex max-w-160 flex-col items-start gap-4">
         <h1 className="type-headline">The editor could not display this document</h1>
         <p className="type-body-large text-ink-2">
-          Download the saved draft for recovery, or restart with an example. Restarting preserves a
-          recovery copy before automatic saving resumes. If the browser cannot preserve it,
-          automatic saving stays disabled and you can download your new project.
+          Download the saved chart from this browser, or start a separate chart from an example.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" onPress={onDownloadDraft}>
-            Download saved draft
+            Download saved chart
           </Button>
           <Button onPress={onRestart}>Restart with an example</Button>
+          <Button variant="ghost" href="#/">
+            Open library
+          </Button>
         </div>
         <output className="type-body text-danger">{message}</output>
       </div>

@@ -1,4 +1,8 @@
+/** The chart menu's name editing, navigation and project download. */
+
 import { expect, test } from 'vitest';
+import { newProject } from '../core/project';
+import { revenueSpec } from '../patterns';
 import { renderStudio } from '../test/studio';
 import {
   captureProjectDownload,
@@ -77,6 +81,29 @@ test('Download project hands the named project to the browser', async () => {
   expect(JSON.parse(await files[0].text).spec.chrome.title).toBe(SAMPLE_TITLE);
 });
 
+test('Download project includes the name typed in the open menu', async () => {
+  const studio = await renderStudio();
+  const files = captureProjectDownload();
+  const menu = await typeDocumentName(studio, 'Revenue leaders');
+  await menu.getByRole('button', { name: 'Download project', exact: true }).click();
+  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Revenue leaders');
+});
+
+test('using the menu on an untitled chart leaves its title empty', async () => {
+  const studio = await renderStudio({ project: newProject({ ...revenueSpec, chrome: {} }) });
+  const files = captureProjectDownload();
+  await documentTrigger(studio).click();
+  const menu = studio.getByRole('dialog');
+  await expect
+    .element(menu.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Untitled chart');
+  await menu.getByRole('button', { name: 'Download project', exact: true }).click();
+  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome?.title).toBeUndefined();
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
 test('the document menu offers the six chart controls in order', async () => {
   const studio = await renderStudio();
   await documentTrigger(studio).click();
@@ -84,6 +111,8 @@ test('the document menu offers the six chart controls in order', async () => {
   await expect
     .element(menu.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue(SAMPLE_TITLE);
+  await expect.element(menu.getByText('.studio.json', { exact: true })).toBeVisible();
+  await expect.element(menu.getByRole('separator')).toBeVisible();
   const actions = menu.getByRole('button');
   await expect.element(actions).toHaveLength(5);
   for (const [index, name] of [
