@@ -4,8 +4,8 @@ import type {
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import { type RecommendationRoles, recommendCompositions } from '@opendata-ai/openchart-engine';
-import type { JSX } from 'react';
-import { encodingFields, encodingRows } from '../../../composition';
+import { type JSX, useId, useMemo } from 'react';
+import { encodingRows, visibleFields } from '../../../composition';
 import { isSupported, type SupportedSpec } from '../../../Preview';
 import { Field, Select, Tile } from '../../../ui';
 import { ChartThumbnail } from '../../ChartThumbnail';
@@ -26,9 +26,10 @@ import {
  * - One Select per `REQUIRED_ROLES[question]`, named by `ROLE_LABELS`, over
  *   `withNone(fieldOptions(...), 'None')`.
  * - The engine's explanation, or "Choose <roles> to see suggestions.", as a caption.
- * - `<div role="group" aria-label="Suggested for your data">` with one Tile per
- *   recommendation, named by its title, drawn with `ChartThumbnail`; under the
- *   row a caption list of each title's reason and tradeoff.
+ * - A `role="group"` named by its visible "Suggested for your data" heading,
+ *   with one one-shot Tile per recommendation, named by its title, drawn with
+ *   `ChartThumbnail`; under the row a caption list of each title's reason and
+ *   tradeoff.
  * - Pressing a tile calls `onChange(suggestionSpec(spec, recommendation))`,
  *   ignoring null.
  */
@@ -71,9 +72,16 @@ export function Suggestions({
   onRolesChange,
   onChange,
 }: SuggestionsProps): JSX.Element {
-  const rows = encodingRows(spec);
-  const options = withNone(fieldOptions(rows, spec.fields, encodingFields(spec)), 'None');
-  const result = recommendCompositions(rows, question, roles);
+  const headingId = useId();
+  const rows = useMemo(() => encodingRows(spec), [spec]);
+  const options = withNone(
+    fieldOptions(rows, spec.fields, visibleFields({ ...spec, data: rows })),
+    'None',
+  );
+  const result = useMemo(
+    () => recommendCompositions(rows, question, roles),
+    [rows, question, roles],
+  );
   const caption =
     result.explanation ??
     (result.missingRoles.length > 0
@@ -106,9 +114,11 @@ export function Suggestions({
         </Field>
       ))}
       {caption && <p className="type-caption text-muted">{caption}</p>}
-      <h2 className="type-label-strong m-0 pt-2 text-ink">Suggested for your data</h2>
+      <h2 id={headingId} className="type-label-strong m-0 pt-2 text-ink">
+        Suggested for your data
+      </h2>
       <fieldset
-        aria-label="Suggested for your data"
+        aria-labelledby={headingId}
         className="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0"
       >
         {result.recommendations.map((recommendation) => (
@@ -116,7 +126,6 @@ export function Suggestions({
             key={recommendation.id}
             name={recommendation.title}
             thumbnail={suggestionThumbnail(recommendation)}
-            isSelected={false}
             onPress={() => apply(recommendation)}
           />
         ))}

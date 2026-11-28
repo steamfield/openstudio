@@ -12,14 +12,17 @@ import { newProject } from '../project';
 import {
   COMPOSITION_GROUPS,
   compositionFit,
+  compositionFits,
   compositionOf,
   defaultRoles,
+  pickedSpec,
   QUESTION_OPTIONS,
   REQUIRED_ROLES,
   suggestionSpec,
   TILE_NAMES,
   thumbnailKind,
 } from '../steps/visualize/chart-type/gallery';
+import { currentRoles } from '../steps/visualize/chart-type/roles';
 
 function pattern(id: string): SupportedSpec {
   const found = referencePatterns.find((item) => item.id === id);
@@ -173,5 +176,47 @@ describe('chart gallery', () => {
   it('gives null for a suggestion the editor cannot show', () => {
     const graph = { type: 'graph', nodes: [], edges: [] } as unknown as VizSpec;
     expect(suggestionSpec(revenueSpec, recommendation(graph))).toBeNull();
+  });
+});
+
+describe('pressing a gallery tile', () => {
+  const roles = defaultRoles(revenueSpec);
+
+  it('leaves the chart alone when the tile is the type in use', () => {
+    expect(compositionOf(revenueSpec)).toBe('line');
+    expect(pickedSpec(revenueSpec, 'line', { ...roles, y: 'company' })).toBeNull();
+  });
+
+  it('re-composes for another type, keeping the chrome', () => {
+    const next = pickedSpec(revenueSpec, 'area', roles) as ChartSpec;
+    expect(next.mark).toBe('area');
+    expect(next.chrome).toBe(revenueSpec.chrome);
+  });
+
+  it('throws when the roles cannot make the type', () => {
+    expect(() =>
+      pickedSpec(revenueSpec, 'bar', { ...roles, x: 'company', y: 'company' }),
+    ).toThrow();
+  });
+
+  it('gives every kind the same fit as one compositionFit call', () => {
+    for (const spec of [revenueSpec, textTable])
+      expect(compositionFits(spec)).toEqual(
+        Object.fromEntries(compositions.map((kind) => [kind, compositionFit(kind, spec)])),
+      );
+  });
+});
+
+describe('the roles draft', () => {
+  const basis = { x: 'year', y: 'revenue', series: 'company', end: '' };
+  const draft = { ...basis, x: 'revenue' };
+
+  it('keeps unfinished roles while the chart still has the roles they started from', () => {
+    expect(currentRoles(draft, { ...basis }, basis)).toBe(draft);
+  });
+
+  it('gives way to the chart once its own roles change', () => {
+    const changed = { ...basis, series: '' };
+    expect(currentRoles(draft, basis, changed)).toBe(changed);
   });
 });

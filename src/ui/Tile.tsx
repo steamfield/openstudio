@@ -1,10 +1,11 @@
 import { type ReactNode, useId } from 'react';
-import { ToggleButton } from 'react-aria-components';
+import { Button, ToggleButton } from 'react-aria-components';
 
 /**
- * Tile: a chart-type tile, React Aria's ToggleButton with a `line` edge, a
- * monochrome thumbnail and a name. The selected tile has an `accent` edge and
- * `aria-pressed="true"`.
+ * Tile: a chart-type tile with a `line` edge, a monochrome thumbnail and a
+ * name. With `isSelected` set it is React Aria's ToggleButton, and the selected
+ * tile has an `accent` edge and `aria-pressed="true"`. Without it the tile is a
+ * one-shot action, a plain Button with no `aria-pressed`, such as a suggestion.
  */
 
 /** Props for {@link Tile}. */
@@ -15,7 +16,10 @@ export interface TileProps {
   hint?: string;
   /** The monochrome thumbnail, an SVG drawn in `currentColor` and the line tokens. */
   thumbnail: ReactNode;
-  /** Whether this is the current chart type. */
+  /**
+   * Whether this is the current chart type. Omit it for a tile that acts once
+   * rather than choosing a state; that tile reads as a plain press button.
+   */
   isSelected?: boolean;
   /** Fires when the author picks the tile. */
   onPress?: () => void;
@@ -42,18 +46,16 @@ export function Tile({ name, hint, thumbnail, isSelected, onPress, disabledReaso
   const reasonId = useId();
   const isDisabled = disabledReason !== undefined;
   const caption = isDisabled ? disabledReason : hint;
-
-  return (
-    <ToggleButton
-      aria-label={name}
-      aria-describedby={isDisabled ? reasonId : undefined}
-      // A disabled button takes no hover or focus, so the native title carries the reason on hover.
-      {...(isDisabled ? { title: disabledReason } : {})}
-      isDisabled={isDisabled}
-      isSelected={isSelected}
-      onChange={() => onPress?.()}
-      className={TILE_CLASSES}
-    >
+  const shared = {
+    'aria-label': name,
+    'aria-describedby': isDisabled ? reasonId : undefined,
+    // A disabled button takes no hover or focus, so the native title carries the reason on hover.
+    ...(isDisabled ? { title: disabledReason } : {}),
+    isDisabled,
+    className: TILE_CLASSES,
+  };
+  const content = (
+    <>
       <span aria-hidden="true" className={THUMBNAIL_CLASSES}>
         {thumbnail}
       </span>
@@ -65,6 +67,18 @@ export function Tile({ name, hint, thumbnail, isSelected, onPress, disabledReaso
           </span>
         )}
       </span>
+    </>
+  );
+
+  if (isSelected === undefined)
+    return (
+      <Button {...shared} onPress={onPress}>
+        {content}
+      </Button>
+    );
+  return (
+    <ToggleButton {...shared} isSelected={isSelected} onChange={() => onPress?.()}>
+      {content}
     </ToggleButton>
   );
 }
