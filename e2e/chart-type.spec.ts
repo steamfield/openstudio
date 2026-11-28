@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { chartTypeTile, galleryGroups, pickChartType, pickSuggestion } from './support/chart-type';
 import { importData } from './support/data';
 import { choose } from './support/fixtures';
-import { downloadProject, inspector, openEditor } from './support/shell';
+import { downloadProject } from './support/documentMenu';
+import { inspector } from './support/sheet';
+import { openEditor } from './support/shell';
 import { goToTab } from './support/steps';
 
 const GROUPS: [string, string[]][] = [

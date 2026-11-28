@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { escapeRegExp } from './fixtures';
-import { inspector } from './shell';
+import { inspector } from './sheet';
 import { goToTab, openSection } from './steps';
 
 /**

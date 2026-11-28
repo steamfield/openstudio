@@ -1,7 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { throttle } from './support/fixtures';
 import { closeColorPicker, openSeriesColorPicker, seriesColor } from './support/refine';
-import { inspector, openEditor } from './support/shell';
+import { inspector } from './support/sheet';
+import { openEditor } from './support/shell';
 import { goToTab, openSection } from './support/steps';
 
 async function openSeriesControls(page: Page) {

@@ -1,4 +1,11 @@
-import { type JSX, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
+import {
+  type FocusEvent,
+  type JSX,
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+  useRef,
+} from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { classes, Icon } from '../ui';
 
@@ -6,11 +13,19 @@ import { classes, Icon } from '../ui';
  * The step's aside. From `lg` up it is the docked inspector column and the
  * sheet chrome is gone. Below `lg` it is a bottom sheet, as the Phone mock: a
  * handle row that is always visible over the canvas, and the step's content
- * under it, collapsed on mount. The sheet is not modal: it sticks to the bottom
- * of the window and the page above it keeps scrolling and taking presses.
+ * under it. The sheet is not modal: it sticks to the bottom of the window and
+ * the page above it keeps scrolling and taking presses.
+ *
+ * On arrival it is collapsed when the editor first loads. After that every
+ * step change, by link or back and forward through history, keeps whatever
+ * state the author left it in, including a trip through Data, which has no
+ * sheet: the Shell owns the expanded state, so it outlives the sheet itself.
+ *
  * Collapsed, the content is hidden with `display: none`, never unmounted, so
  * the tabs keep their selection and unfinished choices. Escape inside the
- * expanded sheet collapses it and returns focus to the handle.
+ * expanded sheet collapses it and returns focus to the handle; Escape that ends
+ * an IME composition does not. A field focused inside the sheet is scrolled
+ * into its visible part, so the on-screen keyboard does not hide it.
  */
 
 /** Props for {@link PhoneSheet}. */
@@ -19,6 +34,10 @@ export interface PhoneSheetProps {
   label: string;
   /** Where the author is, shown in the handle row, such as "Refine". */
   place: string;
+  /** Whether the sheet shows its content below `lg`; ignored from `lg` up. */
+  isExpanded: boolean;
+  /** Called with the new state when the handle or Escape expands or collapses the sheet. */
+  onExpandedChange: (isExpanded: boolean) => void;
   /** The step's aside content: the same instances at every width. */
   children: ReactNode;
 }
@@ -44,8 +63,9 @@ const HANDLE_CLASSES =
   'gap-1.5 border-b border-line text-ink lg:hidden ' +
   'data-hovered:bg-panel data-focus-visible:-outline-offset-2 data-focus-visible:outline-2 ' +
   'data-focus-visible:outline-accent';
+/** `overflow-x-hidden` is explicit: `overflow-y-auto` alone would make the x axis scroll too and hide overflow from the page. */
 const CONTENT_CLASSES =
-  'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:overscroll-contain';
+  'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:overscroll-contain';
 
 /** The handle row: the mock's grab bar, then the current place with a caret that says which way it goes. */
 function HandleFace({ place, isExpanded }: { place: string; isExpanded: boolean }): JSX.Element {
@@ -62,21 +82,43 @@ function HandleFace({ place, isExpanded }: { place: string; isExpanded: boolean 
   );
 }
 
+/** Whether the handle is laid out, which is false from `lg` up where the sheet chrome is hidden. */
+function isDisplayed(element: HTMLElement | null): element is HTMLElement {
+  return element?.offsetParent != null;
+}
+
 /** The step's aside: docked from `lg` up, a collapsible bottom sheet below it. */
-export function PhoneSheet({ label, place, children }: PhoneSheetProps): JSX.Element {
-  const [isExpanded, setExpanded] = useState(false);
+export function PhoneSheet({
+  label,
+  place,
+  isExpanded,
+  onExpandedChange: setExpanded,
+  children,
+}: PhoneSheetProps): JSX.Element {
   const handleRef = useRef<HTMLButtonElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const contentId = useId();
   const collapseOnEscape = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || !isExpanded) return;
+    if (event.nativeEvent.isComposing) return;
     // Events from portaled popovers bubble here through React; only the sheet's own focus counts.
     if (!event.currentTarget.contains(event.target as Node)) return;
-    if (!handleRef.current?.checkVisibility()) return;
+    // After a phone-to-desktop resize the sheet can still be expanded with its handle hidden.
+    if (!isDisplayed(handleRef.current)) return;
     setExpanded(false);
     handleRef.current.focus();
   };
+  const revealFocused = (event: FocusEvent<HTMLElement>): void => {
+    if (!contentRef.current?.contains(event.target) || !isDisplayed(handleRef.current)) return;
+    event.target.scrollIntoView({ block: 'nearest' });
+  };
   return (
-    <aside aria-label={label} className={ASIDE_CLASSES} onKeyDown={collapseOnEscape}>
+    <aside
+      aria-label={label}
+      className={ASIDE_CLASSES}
+      onKeyDown={collapseOnEscape}
+      onFocus={revealFocused}
+    >
       <div className={SHEET_CLASSES}>
         <AriaButton
           ref={handleRef}
@@ -88,7 +130,11 @@ export function PhoneSheet({ label, place, children }: PhoneSheetProps): JSX.Ele
         >
           <HandleFace place={place} isExpanded={isExpanded} />
         </AriaButton>
-        <div id={contentId} className={classes(CONTENT_CLASSES, !isExpanded && 'max-lg:hidden')}>
+        <div
+          ref={contentRef}
+          id={contentId}
+          className={classes(CONTENT_CLASSES, !isExpanded && 'max-lg:hidden')}
+        >
           {children}
         </div>
       </div>

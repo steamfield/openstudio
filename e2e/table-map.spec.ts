@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { chooseSample } from './support/data';
 import { choose, press } from './support/fixtures';
-import { downloadProject, inspector, openEditor, paper } from './support/shell';
+import { downloadProject } from './support/documentMenu';
+import { inspector } from './support/sheet';
+import { openEditor, paper } from './support/shell';
 import { goToTab, openSection } from './support/steps';
 import { columnSection, joinReport } from './support/table-map';
 

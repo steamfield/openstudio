@@ -13,16 +13,15 @@ import {
   textOf,
   throttle,
 } from './support/fixtures';
+import { downloadRecoveryDraft, reopenDraft } from './support/documentMenu';
+import { inspector } from './support/sheet';
 import {
   chartSurface,
-  downloadRecoveryDraft,
   goToStep,
-  inspector,
   notice,
   openEditor,
   paper,
   previewThrough,
-  reopenDraft,
   saveState,
   setPreviewWidth,
 } from './support/shell';
