@@ -469,6 +469,7 @@ Tag: ops-phase-2
 
 Demo: `bun run test` runs the node core suite and a browser integration suite that renders the real app in Chromium; `bun run test:e2e` runs a short list of cross-app journeys and browser-only checks instead of 118 cases on four profiles, and the gate is faster. Every UI behavior that the removed e2e cases covered is still asserted, now through the rendered app.
 Depends on: phase 2
+Scaffold: 5d2c85a
 
 Why: on 2026-11-28 the user asked for the suite to follow ce:writing-tests: integration tests by default, e2e only for journeys and boundaries only the full stack shows. Today there are no UI integration tests at all: every UI behavior is a Playwright case run on four browser profiles (about 470 runs, 7 minutes), and phases 3 to 6 would add five more e2e specs.
 
@@ -728,3 +729,4 @@ Test cases:
 - 2026-11-28: 2/a lane review (Codex) triaged, all five accepted and sent back: count step refused when field equals a groupby field; Restore left a second Data filter active; filter choices stale after a draft summary change; an unchanged migrated summary recorded an undo step through key order; project.ts split (recipe-to-spec rebuild into core/prepare-spec.ts). Owns widened for the split and the data-steps cases.
 - 2026-11-28: user asked for the suite to follow ce:writing-tests (integration by default, e2e minimal). Added phase 7 (tests on the trophy) between phases 2 and 3: Vitest browser mode harness, a keep list for e2e, four migration lanes. Phases 3 and 4 now depend on phase 7. When phase 7 tags, rewrite phases 3 to 6's e2e test lists and Done-when commands to browser integration tests, keeping e2e only for reload, second-tab, download/upload and viewport-layout cases (library persistence across reload, two tabs, backup download).
 - 2026-11-28: 2/a gate on the lane branch: lint, typecheck, unit, e2e 375 passed and 2 WebKit failures from innerText's trailing newline in the refusal helper (fixed, project-format 56/56 on all profiles). Merged; phase 2 has one lane, so its gate is the lane's. Tagged ops-phase-2.
+- 2026-11-28: phase 7 scaffold (Codex) merged as 5d2c85a: gate green, unit 456 (core and app projects), e2e 280 passed and 104 skipped in 6.1 min (was about 8). CI installs browsers before the unit run, since the app project needs Chromium.
