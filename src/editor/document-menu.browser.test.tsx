@@ -1,0 +1,90 @@
+import { expect, test } from 'vitest';
+import { renderStudio } from '../test/studio';
+import {
+  captureProjectDownload,
+  documentTrigger,
+  renameDocument,
+  SAMPLE_TITLE,
+  typeDocumentName,
+} from './document-menu.browser';
+
+test('closing the menu with its trigger renames the chart and Undo restores it', async () => {
+  const studio = await renderStudio();
+  const trigger = documentTrigger(studio);
+  const preview = studio.getByRole('region', { name: 'Chart preview' });
+  await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
+
+  await renameDocument(studio, 'Revenue leaders');
+  await expect.element(trigger).toHaveAccessibleName('Revenue leaders, document menu');
+  await expect.element(preview.getByText('Revenue leaders', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
+  await expect.element(preview.getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
+});
+
+test('pressing outside the document menu commits the name', async () => {
+  const studio = await renderStudio();
+  const menu = await typeDocumentName(studio, 'Revenue leaders');
+  await studio.getByRole('main', { name: 'Canvas', includeHidden: true }).click({ force: true });
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect
+    .element(documentTrigger(studio))
+    .toHaveAccessibleName('Revenue leaders, document menu');
+});
+
+test('View JSON commits the typed name and opens the portable JSON document', async () => {
+  const studio = await renderStudio();
+  const menu = await typeDocumentName(studio, 'Revenue leaders');
+  await menu.getByRole('button', { name: 'View JSON', exact: true }).click();
+  const json = studio.getByRole('dialog', { name: 'Portable JSON document', exact: true });
+  await expect.element(json).toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(json).not.toBeInTheDocument();
+  await expect
+    .element(documentTrigger(studio))
+    .toHaveAccessibleName('Revenue leaders, document menu');
+});
+
+test.each([
+  'from Name',
+  'after tabbing away from Name',
+])('Escape %s discards the name and returns focus to the document menu trigger', async (from) => {
+  const studio = await renderStudio();
+  const menu = await typeDocumentName(studio, 'Discarded title');
+  if (from.startsWith('after')) {
+    await studio.userEvent.tab();
+    await expect
+      .element(menu.getByRole('textbox', { name: 'Name', exact: true }))
+      .not.toHaveFocus();
+  }
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(menu).not.toBeInTheDocument();
+  const trigger = documentTrigger(studio);
+  await expect.element(trigger).toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
+  await expect.element(trigger).toHaveFocus();
+});
+
+test('Download project hands the named project to the browser', async () => {
+  const studio = await renderStudio();
+  const files = captureProjectDownload();
+  const obsoleteDownload = { name: 'Download Studio project', exact: true };
+  await expect.element(studio.getByRole('button', obsoleteDownload)).not.toBeInTheDocument();
+  await documentTrigger(studio).click();
+  const menu = studio.getByRole('dialog');
+  await expect.element(menu.getByRole('button', obsoleteDownload)).not.toBeInTheDocument();
+  await menu.getByRole('button', { name: 'Download project', exact: true }).click();
+  expect(files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe(SAMPLE_TITLE);
+});
+
+test('Import project opens Start with your data from the document menu', async () => {
+  const studio = await renderStudio();
+  await documentTrigger(studio).click();
+  await studio
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Import project', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('dialog', { name: 'Start with your data', exact: true }))
+    .toBeVisible();
+});
