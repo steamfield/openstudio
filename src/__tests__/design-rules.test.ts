@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * The checkable items of DESIGN.md's "Do not" list, run over the new interface.
  * The prototype (src/studio.css and the components it styles) is outside these
- * folders until it is removed.
+ * folders. The `data-legacy` and old-panel rules have no allowlist: nothing in
+ * the new interface may wrap or import a prototype panel.
  */
 
 const root = join(import.meta.dirname, '..', '..');
@@ -21,24 +22,6 @@ interface Rule {
   /** Limit the rule to these folders. */
   folders?: string[];
 }
-
-/**
- * Phase 3's interim step bodies, which still mount a prototype panel inside
- * `data-legacy` until their lane replaces it. The phase landing empties this.
- */
-const INTERIM_LEGACY = [
-  'src/editor/RecoveryScreen.tsx',
-  'src/editor/canvas/ObservationDetails.tsx',
-  'src/steps/data/DataStep.tsx',
-  'src/steps/data/SampleList.tsx',
-  'src/steps/publish/PublishStep.tsx',
-  'src/steps/visualize/annotate/AnnotateTab.tsx',
-  'src/steps/visualize/chart-type/ChartTypeTab.tsx',
-  'src/steps/visualize/layout/LayoutTab.tsx',
-  'src/steps/visualize/refine/ChartRefine.tsx',
-  'src/steps/visualize/refine/MapRefine.tsx',
-  'src/steps/visualize/refine/TableRefine.tsx',
-];
 
 const rules: Rule[] = [
   {
@@ -85,15 +68,13 @@ const rules: Rule[] = [
     name: 'a data-legacy wrapper',
     pattern: /data-legacy/,
     extensions: ['.tsx'],
-    folders: ['src/editor', 'src/steps'],
-    allow: INTERIM_LEGACY,
+    folders: ['src/editor', 'src/steps', 'src/ui', 'src/specimen'],
   },
   {
     name: 'an import of a prototype module',
     pattern:
-      /from '(\.\.\/)+(ChartControls|TableMapControls|Inspector|PreparationPanel|DataEditor|PreparedTable|ReaderPanel|PatternThumbnail|Workbench|Sheet)'/,
-    folders: ['src/editor', 'src/steps'],
-    allow: INTERIM_LEGACY,
+      /from '(\.\.?\/)+(ChartControls|TableMapControls|Inspector|PreparationPanel|DataEditor|PreparedTable|ReaderPanel|PatternThumbnail|Workbench|Sheet)'/,
+    folders: ['src/editor', 'src/steps', 'src/ui', 'src/specimen'],
   },
 ];
 
