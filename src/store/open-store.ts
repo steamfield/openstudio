@@ -58,6 +58,8 @@ export async function openStore(
   } catch (error) {
     if (error instanceof DOMException && error.name === 'VersionError') {
       unavailableReason = NEWER_LIBRARY;
+    } else {
+      console.warn('IndexedDB could not open the chart library.', error);
     }
   }
   return { store: createMemoryStore(), unavailableReason };

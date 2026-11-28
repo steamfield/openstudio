@@ -45,6 +45,12 @@ export interface PutOptions {
   expectedRevision?: number | null;
 }
 
+/** Options for {@link ChartStore.purge}. */
+export interface PurgeOptions {
+  /** Chart IDs to retain even when their deletion has expired. */
+  keep?: readonly string[];
+}
+
 /** The library's storage. The RFC 12 server implements the same interface. */
 export interface ChartStore {
   readonly kind: 'indexeddb' | 'memory';
@@ -53,7 +59,8 @@ export interface ChartStore {
   /** The chart with its body, or null; deleted charts too. */
   get(id: string): Promise<ChartRecord | null>;
   /**
-   * Writes meta and body in one transaction, preserving any deletion. Returns the stored meta.
+   * Writes meta and body in one transaction and returns the stored meta.
+   * The stored chart supplies the deletion state. New charts start live.
    * @throws {StaleWriteError} When `expectedRevision` does not match or the conditional put targets a deleted chart.
    * @throws {StoreFullError} When the browser refuses the write for space.
    */
@@ -68,6 +75,6 @@ export interface ChartStore {
    * @throws {ChartNotFoundError} When no chart has `id`.
    */
   restore(id: string): Promise<void>;
-  /** Removes charts deleted before `before`; returns how many. */
-  purge(before: number): Promise<number>;
+  /** Removes charts deleted before `before` except retained IDs and returns how many. */
+  purge(before: number, options?: PurgeOptions): Promise<number>;
 }

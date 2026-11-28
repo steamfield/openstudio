@@ -7,6 +7,7 @@ import { openStore } from '../store/open-store';
 import type { ChartStore } from '../store/types';
 import { recordFor } from './chart-record';
 import {
+  LEGACY_DRAFT_ID,
   type LegacyStorage,
   LIBRARY_MARKER_KEY,
   markLibrarySeeded,
@@ -89,17 +90,16 @@ export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
   const temporary = opened.unavailableReason !== null;
   // An in-memory copy must leave migration pending for the persistent library.
   const legacy = storage && !temporary ? storage : transientMarker(storage);
-  let prepared: boolean;
+  let prepared = false;
   try {
     prepared = await prepareLibrary(opened.store, legacy, now, temporary);
   } catch (cause) {
     console.warn('This browser could not finish preparing its chart library.', cause);
-    return opened;
   }
-  // Keep tombstones until a durable marker can prevent their legacy copies from returning.
-  if (!temporary && (!prepared || !storage)) return opened;
+  // Retain the draft tombstone until a durable marker prevents its legacy copy from returning.
+  const keep = !temporary && (!prepared || !storage) ? [LEGACY_DRAFT_ID] : undefined;
   try {
-    await opened.store.purge(now - DELETION_RETENTION_MS);
+    await opened.store.purge(now - DELETION_RETENTION_MS, { keep });
   } catch (cause) {
     console.warn('This browser could not clear expired charts.', cause);
   }

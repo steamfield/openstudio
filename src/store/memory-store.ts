@@ -34,6 +34,7 @@ export function createMemoryStore(): ChartStore {
         revision: (current?.revision ?? 0) + 1,
       };
       if (current?.deletedAt !== undefined) meta.deletedAt = current.deletedAt;
+      else delete meta.deletedAt;
       records.set(meta.id, { meta, body: record.body });
       return { ...meta };
     },
@@ -49,10 +50,11 @@ export function createMemoryStore(): ChartStore {
       delete record.meta.deletedAt;
       record.meta.revision++;
     },
-    async purge(before) {
+    async purge(before, { keep } = {}) {
+      const retained = new Set(keep);
       let purged = 0;
       for (const [id, { meta }] of records) {
-        if (meta.deletedAt !== undefined && meta.deletedAt < before) {
+        if (meta.deletedAt !== undefined && meta.deletedAt < before && !retained.has(id)) {
           records.delete(id);
           purged++;
         }

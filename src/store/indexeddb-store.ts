@@ -103,6 +103,7 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
         }
         const meta = { ...incoming, revision: (current?.revision ?? 0) + 1 };
         if (current?.deletedAt !== undefined) meta.deletedAt = current.deletedAt;
+        else delete meta.deletedAt;
         await tx.objectStore('bodies').put({ id, body });
         await metas.put(meta);
         return meta;
@@ -114,14 +115,15 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
     restore(id) {
       return changeDeletion(db, id);
     },
-    async purge(before) {
+    async purge(before, { keep } = {}) {
+      const retained = new Set(keep);
       return runTransaction(db, ['meta', 'bodies'], 'readwrite', async (tx) => {
         const metas = tx.objectStore('meta');
         const bodies = tx.objectStore('bodies');
         const charts: ChartMeta[] = await metas.getAll();
         let purged = 0;
         for (const { id, deletedAt } of charts) {
-          if (deletedAt !== undefined && deletedAt < before) {
+          if (deletedAt !== undefined && deletedAt < before && !retained.has(id)) {
             await metas.delete(id);
             await bodies.delete(id);
             purged++;

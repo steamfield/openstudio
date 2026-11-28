@@ -10,8 +10,11 @@ import { recordFor } from './chart-record';
 /** The storage key used by the old single-chart editor. */
 export const DRAFT_KEY = 'openchart.studio.draft.v1';
 const RECOVERY_PREFIX = `${DRAFT_KEY}.recovery.`;
-const DRAFT_ID = 'legacy-draft';
 const DAMAGED_REASON = "This chart's file is damaged and cannot be opened here.";
+const MIGRATION_FAILED = 'This browser could not migrate its saved drafts.';
+
+/** The reserved chart ID for the saved draft. */
+export const LEGACY_DRAFT_ID = 'legacy-draft';
 
 /** The storage key for the draft digest and first-run seed decision. */
 export const LIBRARY_MARKER_KEY = 'openchart.studio.library.v1';
@@ -97,9 +100,9 @@ function draftRecord(raw: string, now: number): ChartRecord {
       error instanceof ProjectUpgradeError || error instanceof NewerProjectError
         ? error.message
         : DAMAGED_REASON;
-    return damagedRecord(DRAFT_ID, 'Saved draft', raw, now, reason);
+    return damagedRecord(LEGACY_DRAFT_ID, 'Saved draft', raw, now, reason);
   }
-  return { meta: { ...recordFor(project, null, now), id: DRAFT_ID }, body };
+  return { meta: { ...recordFor(project, null, now), id: LEGACY_DRAFT_ID }, body };
 }
 
 function recoveryRecords(storage: LegacyStorage, now: number): ChartRecord[] {
@@ -131,8 +134,21 @@ function matchesLegacyRecord(stored: ChartRecord, record: ChartRecord): boolean 
   );
 }
 
-async function copyLegacyRecord(store: ChartStore, record: ChartRecord): Promise<boolean> {
+function markerCoversDraft(marker: LibraryMarker, digest: string | null): boolean {
+  return marker.migratedDraft !== undefined && (digest === null || marker.migratedDraft === digest);
+}
+
+async function copyLegacyRecord(
+  store: ChartStore,
+  record: ChartRecord,
+  migrationComplete: () => boolean,
+): Promise<'inserted' | 'retained' | 'mismatch'> {
   const { id } = record.meta;
+  const existing = await store.get(id);
+  // Another boot can mark migration complete and purge the tombstone while the read is pending.
+  if (migrationComplete()) return 'retained';
+  if (existing) return matchesLegacyRecord(existing, record) ? 'retained' : 'mismatch';
+
   let inserted = true;
   try {
     await store.put(record, { expectedRevision: null });
@@ -141,21 +157,9 @@ async function copyLegacyRecord(store: ChartStore, record: ChartRecord): Promise
     inserted = false;
   }
   const stored = await store.get(id);
-  // A previous boot may have exposed the verified draft before the marker could be written.
-  if (
-    !inserted &&
-    stored?.meta.id === id &&
-    stored.meta.revision > 1 &&
-    stored.meta.status === 'ok' &&
-    record.meta.status === 'ok' &&
-    stored.meta.formatVersion === record.meta.formatVersion
-  ) {
-    return false;
-  }
-  if (!stored || !matchesLegacyRecord(stored, record)) {
-    throw new Error(`Could not verify the saved copy of ${id}. The original draft is unchanged.`);
-  }
-  return inserted;
+  if (!inserted && migrationComplete()) return 'retained';
+  if (!stored || !matchesLegacyRecord(stored, record)) return 'mismatch';
+  return inserted ? 'inserted' : 'retained';
 }
 
 /** Copies legacy draft bytes to deterministic chart IDs before marking migration complete. */
@@ -165,29 +169,32 @@ export async function migrateLegacyDraft(
   now: number,
 ): Promise<{ migrated: string[]; problem: string | null }> {
   const migrated: string[] = [];
+  let problem: string | null = null;
   try {
-    const marker = readLibraryMarker(storage);
     const raw = storage.getItem(DRAFT_KEY);
     const digest = raw === null ? null : await draftDigest(raw);
-    if (
-      marker.migratedDraft !== undefined &&
-      (digest === null || digest === marker.migratedDraft)
-    ) {
-      return { migrated, problem: null };
-    }
+    const migrationComplete = () => markerCoversDraft(readLibraryMarker(storage), digest);
+    if (migrationComplete()) return { migrated, problem: null };
 
     const records = recoveryRecords(storage, now);
     if (raw !== null) records.unshift(draftRecord(raw, now));
     if (records.length === 0) return { migrated, problem: null };
     for (const record of records) {
-      if (await copyLegacyRecord(store, record)) migrated.push(record.meta.id);
+      const copy = await copyLegacyRecord(store, record, migrationComplete);
+      const { id } = record.meta;
+      if (copy === 'inserted') migrated.push(id);
+      if (copy === 'mismatch') {
+        problem ??= `${MIGRATION_FAILED} Could not verify the saved copy of ${id}. The original draft is unchanged.`;
+      }
     }
 
     const latest = readLibraryMarker(storage);
-    storage.setItem(LIBRARY_MARKER_KEY, JSON.stringify({ ...latest, migratedDraft: digest }));
-    return { migrated, problem: null };
+    if (!problem && !markerCoversDraft(latest, digest)) {
+      storage.setItem(LIBRARY_MARKER_KEY, JSON.stringify({ ...latest, migratedDraft: digest }));
+    }
   } catch (error) {
     const detail = error instanceof Error ? ` ${error.message}` : '';
-    return { migrated, problem: `This browser could not migrate its saved drafts.${detail}` };
+    problem ??= `${MIGRATION_FAILED}${detail}`;
   }
+  return { migrated, problem };
 }
