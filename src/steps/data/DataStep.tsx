@@ -1,6 +1,70 @@
+import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { JSX } from 'react';
+import { DataEditor } from '../../DataEditor';
+import { useEditor } from '../../editor/EditorProvider';
+import type { DataView as DataViewName } from '../../editor/state';
+import { PreparationPanel } from '../../PreparationPanel';
+import { PreparedTable } from '../../PreparedTable';
+import { Button, Segmented, type SegmentedOption } from '../../ui';
+import { SampleList } from './SampleList';
+
+/**
+ * The Data step's body: where a document's rows come from (import, samples),
+ * how they are prepared, and a view of the source or prepared rows. Every
+ * change to the document goes through the editor's commands.
+ */
+
+const DATA_VIEW_OPTIONS: readonly SegmentedOption<DataViewName>[] = [
+  { value: 'source', label: 'Source data' },
+  { value: 'prepared', label: 'Prepared data' },
+];
+
+const CSV_TYPE = 'text/csv';
 
 /** The Data step: import, samples, preparation, the data view and its downloads. */
 export function DataStep(): JSX.Element {
-  return <div data-stub="DataStep" />;
+  const { state, dispatch, spec, prepare, editSource, saveFile } = useEditor();
+  const project = state.history.present;
+
+  return (
+    <div className="grid gap-4 p-4">
+      <div className="flex">
+        <Button
+          variant="primary"
+          onPress={() => dispatch({ type: 'dialogOpened', dialog: 'import' })}
+        >
+          Import data
+        </Button>
+      </div>
+      <SampleList />
+      <div data-legacy>
+        <PreparationPanel
+          key={JSON.stringify(project.preparation)}
+          project={project}
+          onApply={prepare}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Data view"
+          options={DATA_VIEW_OPTIONS}
+          value={state.dataView}
+          onChange={(view) => dispatch({ type: 'dataViewChanged', view })}
+        />
+        <Button onPress={() => saveFile(exportCSV(project.source), 'source.csv', CSV_TYPE)}>
+          Download source CSV
+        </Button>
+        <Button onPress={() => saveFile(exportCSV(spec.data), 'plotted.csv', CSV_TYPE)}>
+          Download plotted CSV
+        </Button>
+      </div>
+      <div data-legacy>
+        {state.dataView === 'source' ? (
+          <DataEditor data={project.source} fields={project.sourceFields} onChange={editSource} />
+        ) : (
+          <PreparedTable spec={spec} />
+        )}
+      </div>
+    </div>
+  );
 }
