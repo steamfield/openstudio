@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { Button } from '../../ui';
 import { useEditor } from '../EditorProvider';
+import { selectActionVariant } from '../selectors';
 
 /**
  * Lane g. The paper while the document has no rows, from the NoData mock.
@@ -10,9 +11,9 @@ import { useEditor } from '../EditorProvider';
  * - The copy "A chart needs a table. Paste one, drop a file or open a sample in
  *   the Data step, and it is drawn here." in `type-body-large`.
  * - A Button "Go to Data" that calls `navigate({ name: 'data' })` from
- *   `useEditor()`. It is the screen's one primary, as the step footer shows no
- *   Proceed while there is no data, except while `saveIsFailing` holds: then it
- *   is secondary and the notice row's "Download project" is the primary.
+ *   `useEditor()`. It is primary when `primaryAction` is `goToData`, the
+ *   screen's one primary while there is no data, and secondary while the notice
+ *   row's "Download project" leads.
  *
  * No product path reaches this screen today: OpenChart rejects empty data, so
  * it is covered by the `selectHasData` and `stepFooter` unit tests only.
@@ -20,7 +21,7 @@ import { useEditor } from '../EditorProvider';
 
 /** The no-data paper. */
 export function NoDataScreen(): JSX.Element {
-  const { navigate, saveIsFailing } = useEditor();
+  const { navigate, primaryAction } = useEditor();
   return (
     <div className="flex min-h-75 flex-col items-start justify-center gap-3 p-8">
       <h2 className="type-headline-small text-ink">No data yet</h2>
@@ -29,7 +30,7 @@ export function NoDataScreen(): JSX.Element {
         drawn here.
       </p>
       <Button
-        variant={saveIsFailing ? 'secondary' : 'primary'}
+        variant={selectActionVariant(primaryAction, 'goToData')}
         onPress={() => navigate({ name: 'data' })}
       >
         Go to Data

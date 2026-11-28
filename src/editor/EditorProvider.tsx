@@ -18,6 +18,7 @@ import { createCommands, type EditorCommands } from './commands';
 import { useAutosave, useDraftRestore, useRouteMemory, useUndoKeys } from './effects';
 import { type EditorRoute, formatRoute } from './routes';
 import {
+  type PrimaryAction,
   type SaveBadge,
   selectExportFormat,
   selectFailedChecks,
@@ -25,8 +26,8 @@ import {
   selectIsChart,
   selectIsTable,
   selectPreviewSpec,
+  selectPrimaryAction,
   selectSaveBadge,
-  selectSaveIsFailing,
   selectSelectedYear,
   selectSpec,
   selectTitle,
@@ -87,8 +88,8 @@ export interface EditorApi extends EditorCommands {
   failedChecks: number;
   /** The save badge. */
   saveBadge: SaveBadge;
-  /** Whether the save is failing, so primary buttons yield to "Download project". */
-  saveIsFailing: boolean;
+  /** The screen's one primary button; each candidate is primary only when it is this one. */
+  primaryAction: PrimaryAction;
   /** The format an export produces. */
   exportFormat: ExportFormat;
   /** Whether there is an edit to undo. */
@@ -120,17 +121,17 @@ type DerivedValues = Pick<
   | 'selectedYear'
   | 'failedChecks'
   | 'saveBadge'
-  | 'saveIsFailing'
+  | 'primaryAction'
   | 'exportFormat'
   | 'canUndo'
   | 'canRedo'
 >;
 
 /**
- * The derived values in {@link EditorApi}, with `previewSpec === spec` whenever
- * nothing is filtered. The object keeps its identity while every value does.
+ * The derived values in {@link EditorApi} on `route`, with `previewSpec === spec`
+ * whenever nothing is filtered. The object keeps its identity while every value does.
  */
-function useDerivedValues(state: EditorState): DerivedValues {
+function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues {
   const spec = selectSpec(state);
   const { previewYear, diagnostics, history } = state;
   const years = useMemo(() => selectYears(spec), [spec]);
@@ -142,7 +143,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
   const selectedYear = selectSelectedYear(years, previewYear);
   const failedChecks = selectFailedChecks(diagnostics);
   const saveBadge = selectSaveBadge(state);
-  const saveIsFailing = selectSaveIsFailing(state);
+  const primaryAction = selectPrimaryAction(state, route);
   const exportFormat = selectExportFormat(state);
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
@@ -158,7 +159,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       selectedYear,
       failedChecks,
       saveBadge,
-      saveIsFailing,
+      primaryAction,
       exportFormat,
       canUndo,
       canRedo,
@@ -174,7 +175,7 @@ function useDerivedValues(state: EditorState): DerivedValues {
       selectedYear,
       failedChecks,
       saveBadge,
-      saveIsFailing,
+      primaryAction,
       exportFormat,
       canUndo,
       canRedo,
@@ -214,8 +215,8 @@ export function EditorProvider({
   useRouteMemory(route, dispatch);
   useDraftRestore(drafts, restoreDraft, dispatch);
   useAutosave(state.history.present, drafts, latestState, dispatch);
-  useUndoKeys(dispatch);
-  const derived = useDerivedValues(state);
+  useUndoKeys(latestState, dispatch);
+  const derived = useDerivedValues(state, route);
   const api = useMemo<EditorApi>(
     () => ({ ...commands, ...derived, state, dispatch, route, navigate, previewRef }),
     [commands, derived, state, route],

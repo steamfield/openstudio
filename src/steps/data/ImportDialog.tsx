@@ -2,6 +2,7 @@ import { type JSX, useMemo, useState } from 'react';
 import { type ImportedData, importDelimited } from '../../document';
 import type { ImportOptions } from '../../editor/commands';
 import { useEditor } from '../../editor/EditorProvider';
+import { messageOf } from '../../editor/errors';
 import { MAX_PROJECT_BYTES, type StudioProject } from '../../project';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
 
@@ -9,6 +10,8 @@ import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea }
  * The import dialog: collects pasted or chosen text, the import mode and, when
  * replacing rows, which new column feeds each existing field. The editor's
  * `importDocument` command parses and applies it; this file only gathers input.
+ * A successful import clears what was gathered, so the next open starts empty;
+ * a failed one keeps it beside the reason.
  */
 
 type ImportMode = ImportOptions['mode'];
@@ -112,13 +115,22 @@ export function ImportDialog(): JSX.Element {
     }
   }
 
+  function reset() {
+    setText('');
+    setMode('new');
+    setMapping({});
+    setFileError('');
+    setImportError('');
+  }
+
   function submit() {
     try {
       importDocument(text, { mode, mapping });
-      setImportError('');
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : String(error));
+      setImportError(messageOf(error));
+      return;
     }
+    reset();
   }
 
   return (

@@ -1,19 +1,20 @@
 import type { JSX } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
+import { selectActionVariant } from '../../editor/selectors';
 import { Button, Section, Segmented } from '../../ui';
 import { exportFormatOptions } from './checks';
 
 /**
  * Section "Export": Segmented "Export format" over `exportFormatOptions(isTable)`,
- * valued from `exportFormat`, then the Export button. Export is the screen's
- * primary, and steps down to secondary while `saveIsFailing` (a failed save, or the pending
- * state while its notice shows), when the notice row has its own primary
- * "Download project".
+ * valued from `exportFormat`, then the Export button. Export is primary when
+ * `primaryAction` is `export`, and secondary while another button leads: the
+ * notice row's "Download project", the no-data screen's "Go to Data", or none
+ * while the chart cannot draw.
  */
 
 /** The export section. */
 export function ExportSection(): JSX.Element {
-  const { state, dispatch, isTable, exportFormat, exportAs, saveIsFailing } = useEditor();
+  const { state, dispatch, isTable, exportFormat, exportAs, primaryAction } = useEditor();
   return (
     <Section title="Export">
       <Segmented
@@ -24,7 +25,7 @@ export function ExportSection(): JSX.Element {
       />
       <div className="flex">
         <Button
-          variant={saveIsFailing ? 'secondary' : 'primary'}
+          variant={selectActionVariant(primaryAction, 'export')}
           isDisabled={state.exporting}
           onPress={() => void exportAs()}
         >

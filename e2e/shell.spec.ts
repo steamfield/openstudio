@@ -11,9 +11,11 @@ import {
 } from './support/fixtures';
 import {
   documentMenuTrigger,
+  documentNameField,
   openDocumentMenu,
   openImportFromMenu,
   openJsonDocument,
+  pressDocumentMenuTrigger,
   renameDocument,
 } from './support/documentMenu';
 import { inspector } from './support/sheet';
@@ -196,6 +198,49 @@ test('shell: the document menu closes on Escape and returns focus to its trigger
   await expect(documentMenuTrigger(page)).toBeFocused();
 });
 
+test('shell: the document menu commits a typed name on every close but Escape', async ({
+  page,
+}) => {
+  only('studio-desktop');
+  await openEditor(page);
+  const trigger = documentMenuTrigger(page);
+  const typeName = async (name: string) => {
+    const menu = await openDocumentMenu(page);
+    await documentNameField(menu).fill(name);
+    return menu;
+  };
+
+  let menu = await typeName('Discarded in the field');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toHaveAccessibleName(`${TITLE}, document menu`);
+
+  menu = await typeName('Discarded after Tab');
+  await page.keyboard.press('Tab');
+  await expect(documentNameField(menu)).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toHaveAccessibleName(`${TITLE}, document menu`);
+
+  menu = await typeName('Committed by the trigger');
+  await pressDocumentMenuTrigger(page);
+  await expect(menu).toBeHidden();
+  await expect(trigger).toHaveAccessibleName('Committed by the trigger, document menu');
+
+  menu = await typeName('Committed by an outside press');
+  await page.mouse.click(4, page.viewportSize()!.height - 4);
+  await expect(menu).toBeHidden();
+  await expect(trigger).toHaveAccessibleName('Committed by an outside press, document menu');
+
+  menu = await typeName('Committed by an action');
+  await menu.getByRole('button', { name: 'View JSON', exact: true }).click();
+  const json = page.getByRole('dialog', { name: 'Portable JSON document', exact: true });
+  await expect(json).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(json).toBeHidden();
+  await expect(trigger).toHaveAccessibleName('Committed by an action, document menu');
+});
+
 test('shell: save state goes from Draft to Saving to Saved', async ({ page }) => {
   only('studio-desktop');
   await openEditor(page);
@@ -216,7 +261,7 @@ test('shell: a failed save shows Not saved and offers the project download', asy
   await openEditor(page);
   await renameDocument(page, 'Unsaved title');
   await expect(saveState(page)).toHaveText('Not saved');
-  await expect(saveState(page)).toHaveRole('alert');
+  await expect(saveState(page)).toHaveRole('status');
   await expect(notice(page)).toContainText(
     'This browser could not save the draft. Download the Studio project to keep your source data and preparation.',
   );
@@ -275,6 +320,12 @@ test('shell: Cmd/Ctrl+Z undoes outside text fields only', async ({ page }) => {
   await goToTab(page, 'Annotate');
   await inspector(page).getByRole('textbox', { name: 'Title', exact: true }).focus();
   await page.keyboard.press('ControlOrMeta+z');
+  await expect(documentMenuTrigger(page)).toHaveAccessibleName('Keyboard title, document menu');
+  const json = await openJsonDocument(page);
+  await json.getByRole('button', { name: 'Download JSON', exact: true }).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('Escape');
+  await expect(json).toBeHidden();
   await expect(documentMenuTrigger(page)).toHaveAccessibleName('Keyboard title, document menu');
 });
 

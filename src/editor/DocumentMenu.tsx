@@ -7,7 +7,9 @@ import { useEditor } from './EditorProvider';
  * The document menu: the title in the top bar opens a popover with the Name
  * field, then the project, JSON, import and draft actions. It is a Popover, not
  * a Menu, because a text field inside a menu fights the menu's focus handling.
- * Every action closes the popover before it runs.
+ * Every action closes the popover before it runs. The typed name commits when
+ * the popover closes, by any path but Escape, never when focus moves inside it,
+ * so Escape discards it from any focus position.
  */
 
 /** One action in the menu's column of buttons. */
@@ -45,9 +47,9 @@ export function DocumentMenu(): JSX.Element {
   const actions = useMenuActions();
   const [isOpen, setOpen] = useState(false);
   const [name, setName] = useState(title);
-  // Escape discards the typed name; every other close commits it. Once the
-  // popover closes, the field's late blur must not commit again, and it may
-  // fire before the next render, so both live in refs rather than render state.
+  // Escape's keydown sets its flag and the close it causes reads it in the same
+  // event, and a close may be reported while already closed, so both flags live
+  // in refs rather than render state.
   const isDiscarding = useRef(false);
   const isClosed = useRef(true);
 
@@ -60,9 +62,6 @@ export function DocumentMenu(): JSX.Element {
     }
     isClosed.current = !next;
     setOpen(next);
-  };
-  const commitName = () => {
-    if (!isClosed.current) rename(name);
   };
   const markEscape = (event: KeyboardEvent) => {
     if (event.key === 'Escape') isDiscarding.current = true;
@@ -86,7 +85,7 @@ export function DocumentMenu(): JSX.Element {
     <Popover label={title} trigger={trigger} isOpen={isOpen} onOpenChange={changeOpen}>
       <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={markEscape}>
         <Field label="Name" layout="stack">
-          <TextField label="Name" value={name} onChange={setName} onBlur={commitName} />
+          <TextField label="Name" value={name} onChange={setName} />
         </Field>
         <div className="flex flex-col items-start border-t border-line pt-2">
           {actions.map((action) => (

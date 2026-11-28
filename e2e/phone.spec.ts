@@ -111,6 +111,17 @@ test('phone: the tab and an unfinished annotation survive collapse and expand', 
   await expect(textHead).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('phone: the last Annotate field scrolls into view when focused in the expanded sheet', async ({
+  page,
+}) => {
+  await setSheet(page, true);
+  await goToTab(page, 'Annotate');
+  const lastField = inspector(page).getByRole('textbox').last();
+  await lastField.focus();
+  await expect(lastField).toBeFocused();
+  await expect(lastField).toBeInViewport();
+});
+
 test('phone: no tab and not Publish overflow the sheet sideways at the narrowest width', async ({
   page,
 }) => {
