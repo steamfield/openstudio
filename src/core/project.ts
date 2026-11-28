@@ -280,10 +280,12 @@ export function parseProject(text: string): StudioProject {
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
   const available = new Set(project.spec.data.flatMap(Object.keys));
+  const sourceKeys = new Set(project.source.flatMap(Object.keys));
   const sourceColumns =
     'type' in spec && spec.type === 'table'
       ? [
-          ...spec.columns,
+          // Summary-derived columns such as "Row count" exist only in the prepared rows.
+          ...spec.columns.filter((column) => sourceKeys.has(column.key)),
           ...(project.preparation.summary ? (project.sourceColumns ?? []) : []).filter(
             (column) =>
               !available.has(column.key) && !spec.columns.some((next) => next.key === column.key),
