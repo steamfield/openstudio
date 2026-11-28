@@ -19,11 +19,11 @@ function stepsNav(page: Page): Locator {
 }
 
 /**
- * Opens the editor at `hash` (none by default), then waits for nav "Steps" and
+ * Opens the editor at `hash` (Visualize, Refine by default), then waits for nav "Steps" and
  * the fonts. The bottom sheet is left as the page loads it.
  */
 export async function openEditor(page: Page, hash = ''): Promise<void> {
-  await page.goto(`./${hash}`);
+  await page.goto(`./${hash || '#/visualize/refine'}`);
   await expect(stepsNav(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }

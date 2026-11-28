@@ -1,60 +1,79 @@
-/**
- * The location hash as a route. Hashes look like `#/visualize/refine`, `#/data`,
- * `#/publish` and `#/specimen`. Parsing never throws: anything it does not
- * recognize, including an empty hash, resolves to {@link DEFAULT_ROUTE}.
- */
-
 /** The four tabs of the Visualize step, in the order the inspector shows them. */
 export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as const;
 
 /** A tab of the Visualize step. */
 export type VisualizeTab = (typeof VISUALIZE_TABS)[number];
 
-/** A place in the app that the hash can name. */
-export type Route =
-  | { name: 'specimen' }
+/** The step and optional tab within a chart. */
+export type EditorRoute =
   | { name: 'data' }
   | { name: 'visualize'; tab: VisualizeTab }
   | { name: 'publish' };
 
-/** Where the editor opens when the hash names nothing it knows: Visualize on Refine. */
-export const DEFAULT_ROUTE: Route = { name: 'visualize', tab: 'refine' };
+/** The library, an app screen, or a chart at a particular editor step. */
+export type AppRoute =
+  | { name: 'library' }
+  | { name: 'new' }
+  | { name: 'specimen' }
+  | { name: 'chart'; id: string; route: EditorRoute }
+  | { name: 'legacy'; route: EditorRoute };
+
+/** The first step and tab shown when opening a chart from the library. */
+export const DEFAULT_ROUTE: EditorRoute = { name: 'visualize', tab: 'refine' };
+
+function editorRoute(segments: string[]): EditorRoute | null {
+  const [name, tab] = segments;
+  if (segments.length === 1 && (name === 'data' || name === 'publish')) return { name };
+  if (segments.length === 2 && name === 'visualize' && isVisualizeTab(tab)) return { name, tab };
+  return null;
+}
 
 function isVisualizeTab(value: string): value is VisualizeTab {
   return (VISUALIZE_TABS as readonly string[]).includes(value);
 }
 
-/**
- * Read a route from a location hash such as `window.location.hash`. The hash must
- * be exactly `#/` followed by known segments; a missing slash, a trailing slash, a
- * query string, an unknown step or tab, or a malformed percent sequence all give
- * the default route.
- */
-export function parseRoute(hash: string): Route {
-  if (!hash.startsWith('#/')) return DEFAULT_ROUTE;
+/** Parses a chart, app screen or legacy link. Unknown and malformed hashes open the library. */
+export function parseAppRoute(hash: string): AppRoute {
+  if (!hash.startsWith('#/')) return { name: 'library' };
   let segments: string[];
   try {
     segments = hash.slice(2).split('/').map(decodeURIComponent);
   } catch {
-    return DEFAULT_ROUTE;
+    return { name: 'library' };
   }
-  const [name, tab, ...rest] = segments;
-  if (rest.length > 0) return DEFAULT_ROUTE;
-  if (tab === undefined) {
-    if (name === 'specimen' || name === 'data' || name === 'publish') return { name };
-    return DEFAULT_ROUTE;
+  const [name, id, ...step] = segments;
+  if (segments.length === 1 && (name === 'new' || name === 'specimen')) return { name };
+  if (name === 'chart' && /^[A-Za-z0-9-]{1,64}$/.test(id ?? '')) {
+    const route = editorRoute(step);
+    if (route) return { name: 'chart', id, route };
   }
-  if (name === 'visualize' && isVisualizeTab(tab)) return { name, tab };
-  return DEFAULT_ROUTE;
+  const route = editorRoute(segments);
+  return route ? { name: 'legacy', route } : { name: 'library' };
 }
 
-/** Write a route as a location hash, the inverse of {@link parseRoute}. */
-export function formatRoute(route: Route): string {
+/** Writes a step as a legacy hash. */
+export function formatRoute(route: EditorRoute): string {
   return route.name === 'visualize' ? `#/visualize/${route.tab}` : `#/${route.name}`;
 }
 
-/** A route the editor shows: every route except the specimen page. */
-export type EditorRoute = Exclude<Route, { name: 'specimen' }>;
+/** Writes a chart id and an editor step as a chart hash. */
+export function chartHash(id: string, route: EditorRoute): string {
+  return `#/chart/${encodeURIComponent(id)}${formatRoute(route).slice(1)}`;
+}
+
+/** Writes an app route as a location hash. */
+export function formatAppRoute(route: AppRoute): string {
+  switch (route.name) {
+    case 'library':
+      return '#/';
+    case 'legacy':
+      return formatRoute(route.route);
+    case 'chart':
+      return chartHash(route.id, route.route);
+    default:
+      return `#/${route.name}`;
+  }
+}
 
 /** A step of the editor, named as its route is. */
 export type Step = EditorRoute['name'];

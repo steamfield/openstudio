@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { compose } from '../core/composition';
 import type { OperationCall } from '../core/operations/types';
 import { MAX_PROJECT_BYTES, newProject } from '../core/project';
-import { createDraftSession } from '../drafts';
 import { createCommands } from '../editor/commands';
 import { applyJson, type DocumentEdits } from '../editor/importing';
 import type { EditorRoute } from '../editor/routes';
@@ -31,7 +30,6 @@ function depsOver(state: EditorState) {
     dispatch: (action: EditorAction) => dispatched.push(action),
     navigate: (route: EditorRoute) => navigated.push(route),
     preview: { current: null },
-    drafts: createDraftSession(),
   };
   return { deps, dispatched, navigated };
 }

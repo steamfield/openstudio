@@ -15,9 +15,9 @@ const SAMPLE_THUMBNAILS: Record<string, ThumbnailKind> = {
   narrative: 'line',
 };
 
-/** One tile per sample document, with the current sample pressed. */
+/** One tile per sample document, which can open in the editor. */
 export function SampleList(): JSX.Element {
-  const { state, chooseSample } = useEditor();
+  const { chooseSample } = useEditor();
 
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -27,7 +27,6 @@ export function SampleList(): JSX.Element {
           name={title}
           hint={description}
           thumbnail={<ChartThumbnail kind={SAMPLE_THUMBNAILS[id]} />}
-          isSelected={state.sample === id}
           onPress={() => chooseSample(id)}
         />
       ))}

@@ -59,7 +59,7 @@ describe('editor selectors', () => {
     expect(selectTitle({ ...revenueSpec, chrome: { title: { text: 'An object title' } } })).toBe(
       'An object title',
     );
-    expect(selectTitle({ ...revenueSpec, chrome: {} })).toBe('Untitled visualization');
+    expect(selectTitle({ ...revenueSpec, chrome: {} })).toBe('Untitled chart');
   });
 
   it('tells a table from a chart', () => {
@@ -117,16 +117,9 @@ describe('editor selectors', () => {
     ['pending', 'Saving', 'neutral'],
     ['saved', 'Saved', 'done'],
     ['failed', 'Not saved', 'danger'],
+    ['conflict', 'Not saved', 'danger'],
   ])('shows a %s save as %s', (saveStatus, label, tone) => {
     expect(selectSaveBadge(stateOf(revenueSpec, { saveStatus }))).toEqual({ label, tone });
-  });
-
-  it('shows Not saved whenever autosave is blocked', () => {
-    for (const saveStatus of ['idle', 'pending', 'saved', 'failed'] as const)
-      expect(selectSaveBadge(stateOf(revenueSpec, { saveStatus, autosaveBlocked: true }))).toEqual({
-        label: 'Not saved',
-        tone: 'danger',
-      });
   });
 
   it('exports a table as CSV whatever format is chosen', () => {

@@ -1,18 +1,17 @@
-import { type Dispatch, type RefObject, useEffect } from 'react';
-import type { StudioProject } from '../core/project';
-import type { createDraftSession } from '../drafts';
+import { type Dispatch, type RefObject, useEffect, useState } from 'react';
+import { recordFor } from '../charts/chart-record';
+import { parseProject, type StudioProject, serializeProject } from '../core/project';
+import type { ChartStore } from '../store/types';
 import { messageOf } from './errors';
 import type { EditorRoute } from './routes';
 import type { EditorAction, EditorState } from './state';
 
 /**
- * The editor's side effects on mount and on change: route memory, draft
+ * The editor's side effects on mount and on change: route memory, chart
  * restore, autosave and the undo keys. The provider runs them in that order.
  */
 
-type DraftSession = ReturnType<typeof createDraftSession>;
-
-/** How long autosave waits after an edit before it writes the draft. */
+/** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;
 
 /** The elements where Cmd/Ctrl+Z edits text rather than the document. */
@@ -33,22 +32,37 @@ export function useRouteMemory(route: EditorRoute, dispatch: Dispatch<EditorActi
   useEffect(() => dispatch({ type: 'routeChanged', route }), [route, dispatch]);
 }
 
-/** Opens the draft slot on mount and restores the draft it holds, unless `restoreDraft` is false. */
-export function useDraftRestore(
-  drafts: DraftSession,
+/** Opens the chart for the scaffold until the editor owns a ChartSession. */
+export function useChartRestore(
+  store: ChartStore,
+  chartId: string,
   restoreDraft: boolean,
   dispatch: Dispatch<EditorAction>,
-): void {
+): boolean {
+  const [ready, setReady] = useState(!restoreDraft);
   useEffect(() => {
-    try {
-      const { project, recoveries, autosaveBlocked, message } = drafts.open(restoreDraft);
-      dispatch({ type: 'draftOpened', recoveries, autosaveBlocked, message });
-      if (project) dispatch({ type: 'draftRestored', project });
-    } catch (error) {
-      console.error(error);
-      dispatch({ type: 'noticeShown', message: messageOf(error) });
-    }
-  }, [drafts, restoreDraft, dispatch]);
+    if (!restoreDraft) return;
+    let active = true;
+    void store
+      .get(chartId)
+      .then((record) => {
+        if (!active) return;
+        if (!record || record.meta.status !== 'ok' || record.meta.deletedAt !== undefined) {
+          location.replace('#/');
+          return;
+        }
+        const project = parseProject(record.body);
+        dispatch({ type: 'chartOpened', project, revision: record.meta.revision });
+        setReady(true);
+      })
+      .catch(() => {
+        if (active) location.replace('#/');
+      });
+    return () => {
+      active = false;
+    };
+  }, [store, chartId, restoreDraft, dispatch]);
+  return ready;
 }
 
 /**
@@ -57,26 +71,33 @@ export function useDraftRestore(
  */
 export function useAutosave(
   present: StudioProject,
-  drafts: DraftSession,
+  store: ChartStore,
+  chartId: string | null,
   latestState: RefObject<EditorState>,
   dispatch: Dispatch<EditorAction>,
 ): void {
   useEffect(() => {
     // Arming lives in the latest state, not in this effect's dependencies, so an
     // arm without a new present never saves.
-    if (!latestState.current.autosaveArmed) return;
+    if (chartId === null || !latestState.current.autosaveArmed) return;
     dispatch({ type: 'saveScheduled' });
-    const save = () => {
+    const save = async () => {
       try {
-        drafts.save(present);
+        const previous = await store.get(chartId);
+        if (!previous || previous.meta.status !== 'ok' || previous.meta.deletedAt !== undefined)
+          return;
+        await store.put({
+          meta: recordFor(present, previous.meta, Date.now()),
+          body: serializeProject(present),
+        });
         dispatch({ type: 'saveSucceeded' });
       } catch (error) {
         console.error(error);
-        dispatch({ type: 'saveFailed', message: messageOf(error) });
+        dispatch({ type: 'saveFailed', kind: 'failed', message: messageOf(error) });
       }
     };
     const saveWhenHidden = () => {
-      if (document.visibilityState === 'hidden') save();
+      if (document.visibilityState === 'hidden') void save();
     };
     const timer = setTimeout(save, AUTOSAVE_DELAY_MS);
     window.addEventListener('pagehide', save);
@@ -86,7 +107,7 @@ export function useAutosave(
       window.removeEventListener('pagehide', save);
       document.removeEventListener('visibilitychange', saveWhenHidden);
     };
-  }, [present, drafts, latestState, dispatch]);
+  }, [present, store, chartId, latestState, dispatch]);
 }
 
 /**

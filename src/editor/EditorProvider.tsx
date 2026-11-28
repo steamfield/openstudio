@@ -4,20 +4,20 @@ import {
   type JSX,
   type ReactNode,
   type RefObject,
+  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
-  useState,
 } from 'react';
 import { AuthoringDrafts } from '../AuthoringDrafts';
+import { useChartStore } from '../app/StoreProvider';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
-import { createDraftSession } from '../drafts';
 import type { PreviewHandle, SupportedSpec } from '../Preview';
 import { createCommands, type EditorCommands } from './commands';
-import { useAutosave, useDraftRestore, useRouteMemory, useUndoKeys } from './effects';
-import { type EditorRoute, formatRoute } from './routes';
+import { useAutosave, useChartRestore, useRouteMemory, useUndoKeys } from './effects';
+import { chartHash, type EditorRoute } from './routes';
 import {
   type PrimaryAction,
   type SaveBadge,
@@ -43,13 +43,15 @@ import {
 } from './state';
 
 /**
- * The editor's provider: it holds the reducer and runs the effects: draft restore on mount, autosave, the undo keys and route
+ * The editor's provider: it holds the reducer and runs the effects: chart restore on mount, autosave, the undo keys and route
  * memory. Components read state, derived values and commands through
  * {@link useEditor}.
  */
 
 /** Props for {@link EditorProvider}. */
 export interface EditorProviderProps {
+  /** The chart this editor works on. */
+  chartId: string;
   /** False after RecoveryBoundary's restart, so the provider starts from the sample. */
   restoreDraft: boolean;
   /** The route the location hash names. */
@@ -64,6 +66,8 @@ export interface EditorApi extends EditorCommands {
   state: EditorState;
   /** Sends an action to the reducer. */
   dispatch: Dispatch<EditorAction>;
+  /** The id of the open chart. */
+  chartId: string;
   /** The current route. */
   route: EditorRoute;
   /** Moves to `route`, pushing a history entry. */
@@ -105,12 +109,6 @@ export interface EditorApi extends EditorCommands {
 }
 
 const EditorContext = createContext<EditorApi | null>(null);
-
-/** Sets the location hash to `route`, which pushes a history entry, unless it already names it. */
-function navigate(route: EditorRoute): void {
-  const hash = formatRoute(route);
-  if (window.location.hash !== hash) window.location.hash = hash;
-}
 
 /** The values {@link useDerivedValues} computes from the state. */
 type DerivedValues = Pick<
@@ -192,10 +190,11 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
 }
 
 /**
- * Owns the editor's state: the reducer, draft restore, autosave and the undo
+ * Owns the editor's state: the reducer, chart restore, autosave and the undo
  * keys, with the authoring drafts around its children.
  */
 export function EditorProvider({
+  chartId,
   restoreDraft,
   route,
   children,
@@ -208,7 +207,14 @@ export function EditorProvider({
     latestState.current = state;
   }, [state]);
   const previewRef = useRef<PreviewHandle | null>(null);
-  const [drafts] = useState(() => createDraftSession());
+  const { store } = useChartStore();
+  const navigate = useCallback(
+    (next: EditorRoute) => {
+      const hash = chartHash(chartId, next);
+      if (location.hash !== hash) location.hash = hash;
+    },
+    [chartId],
+  );
   const commands = useMemo(
     () =>
       createCommands({
@@ -216,19 +222,19 @@ export function EditorProvider({
         dispatch,
         navigate,
         preview: previewRef,
-        drafts,
       }),
-    [drafts],
+    [navigate],
   );
   useRouteMemory(route, dispatch);
-  useDraftRestore(drafts, restoreDraft, dispatch);
-  useAutosave(state.history.present, drafts, latestState, dispatch);
+  const ready = useChartRestore(store, chartId, restoreDraft, dispatch);
+  useAutosave(state.history.present, store, restoreDraft ? chartId : null, latestState, dispatch);
   useUndoKeys(latestState, dispatch);
   const derived = useDerivedValues(state, route);
   const api = useMemo<EditorApi>(
-    () => ({ ...commands, ...derived, state, dispatch, route, navigate, previewRef }),
-    [commands, derived, state, route],
+    () => ({ ...commands, ...derived, state, dispatch, chartId, route, navigate, previewRef }),
+    [commands, derived, state, chartId, route, navigate],
   );
+  if (!ready) return <p className="type-body">Opening your charts</p>;
   return (
     <EditorContext.Provider value={api}>
       <AuthoringDrafts source={state.history.present.source}>{children}</AuthoringDrafts>

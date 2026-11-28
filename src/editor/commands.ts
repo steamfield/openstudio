@@ -6,7 +6,6 @@ import type { Dispatch, RefObject } from 'react';
 import type { OperationCall } from '../core/operations/types';
 import { newProject, prepareProject, type StudioProject, serializeProject } from '../core/project';
 import type { RecipeStep } from '../core/recipe/types';
-import type { createDraftSession } from '../drafts';
 import { isSupported, type PreviewHandle } from '../Preview';
 import { referencePatterns } from '../patterns';
 import { exportAs, saveFile } from './downloads';
@@ -35,8 +34,6 @@ export interface CommandDeps {
   navigate(route: EditorRoute): void;
   /** The canvas preview, which renders image exports. */
   preview: RefObject<PreviewHandle | null>;
-  /** The provider's one draft session. */
-  drafts: ReturnType<typeof createDraftSession>;
 }
 
 /** The commands the steps, dialogs and top bar call. */
@@ -85,21 +82,24 @@ export interface EditorCommands {
   applyJson(text: string): void;
   /** Sets the visualization's title, keeping the object form when the title has one. */
   rename(title: string): void;
-  /** Reads the browser's draft again and commits it, or explains why there is none. */
-  reopenDraft(): void;
+  /** Duplicates the current chart and opens the copy. */
+  duplicateChart(): Promise<void>;
+  /** Deletes the current chart and returns to the library. */
+  deleteChart(): Promise<void>;
+  /** Retries saving the current chart. */
+  retrySave(): Promise<void>;
+  /** Loads the newer version or keeps this tab's version. */
+  resolveConflict(choice: 'reload' | 'keep'): Promise<void>;
   /** Exports the chart in the current format and shows a notice when it is ready or fails. */
   exportAs(): Promise<void>;
   /** Downloads the document as `openchart.studio.json`; a failure shows a danger notice instead. */
   downloadProject(): void;
-  /** Downloads the recovery draft stored under `key`; an unknown key downloads nothing. */
-  downloadRecovery(key: string): void;
   /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
   saveFile(contents: string, name: string, type?: string): void;
 }
 
 const UNSUPPORTED_TYPE_MESSAGE =
   'Studio supports charts, maps, and tables. Use the library for other visualization types.';
-const NO_DRAFT_MESSAGE = 'No saved draft yet. Your first edit creates one.';
 
 /** Shows `message` in the notice row. */
 function showNotice(deps: CommandDeps, message: string): void {
@@ -176,24 +176,6 @@ function chooseSample(deps: CommandDeps, id: string): void {
   );
 }
 
-/** Reads the draft slot again and commits what it holds. */
-function reopenDraft(deps: CommandDeps): void {
-  try {
-    const { project, recoveries, autosaveBlocked, message } = deps.drafts.open();
-    deps.dispatch({ type: 'draftOpened', recoveries, autosaveBlocked, message });
-    if (project) commitProject(deps, project, showNotice);
-    else if (!message) showNotice(deps, NO_DRAFT_MESSAGE);
-  } catch (error) {
-    showNotice(deps, messageOf(error));
-  }
-}
-
-/** Downloads the recovery draft under `key`, if the editor knows one. */
-function downloadRecovery(deps: CommandDeps, key: string): void {
-  const draft = deps.getState().recoveries.find((item) => item.key === key);
-  if (draft) saveFile(draft.raw, 'openchart-recovery.json');
-}
-
 /** Downloads the present project, or explains in a danger notice why it cannot. */
 function downloadProject(deps: CommandDeps): void {
   try {
@@ -245,10 +227,20 @@ export function createCommands(deps: CommandDeps): EditorCommands {
         showNotice(deps, message),
       );
     },
-    reopenDraft: () => reopenDraft(deps),
+    async duplicateChart() {
+      throw new Error('not implemented: duplicateChart');
+    },
+    async deleteChart() {
+      throw new Error('not implemented: deleteChart');
+    },
+    async retrySave() {
+      throw new Error('not implemented: retrySave');
+    },
+    async resolveConflict() {
+      throw new Error('not implemented: resolveConflict');
+    },
     exportAs: () => exportAs(deps),
     downloadProject: () => downloadProject(deps),
-    downloadRecovery: (key) => downloadRecovery(deps, key),
     saveFile,
   };
 }

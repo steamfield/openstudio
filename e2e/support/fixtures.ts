@@ -116,29 +116,16 @@ export async function closeDialog(page: Page): Promise<void> {
   await expect(close).toHaveCount(0);
 }
 
-/** Writes `raw` into the draft slot of the page's origin; reload to have the editor read it. */
-export async function seedDraft(page: Page, raw: string): Promise<void> {
-  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [DRAFT_KEY, raw]);
+/** Seeds the former draft key before bootstrap on the first real page load. */
+export async function seedLegacyDraft(page: Page, raw: string): Promise<void> {
+  await page.addInitScript(([key, value]) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+  }, [DRAFT_KEY, raw]);
 }
 
 /** The raw text in the draft slot, or null when there is none. */
 export async function storedDraft(page: Page): Promise<string | null> {
   return page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY);
-}
-
-/**
- * Makes every later page load throw QuotaExceededError on `localStorage` writes
- * to keys that start with `keyPrefix`, as a full browser store does.
- */
-export async function failStorageWrites(page: Page, keyPrefix: string): Promise<void> {
-  await page.addInitScript((prefix) => {
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key: string, value: string) {
-      if (key.startsWith(prefix))
-        throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
-      return setItem.call(this, key, value);
-    };
-  }, keyPrefix);
 }
 
 /** Waits for `count` animation frames in the page. */

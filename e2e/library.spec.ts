@@ -1,0 +1,90 @@
+import { expect, type Page, test } from '@playwright/test';
+import { v1Fixture } from '../src/__tests__/v1-fixtures';
+import { downloadProject } from './support/documentMenu';
+import { seedLegacyDraft, storedDraft } from './support/fixtures';
+import { chooseLibraryAction, createLibraryChart, libraryChart, openLibrary } from './support/library';
+import { goToStep } from './support/shell';
+
+const SAMPLE_TITLE = 'Amazon pulls away from its peers';
+const ROWS = [
+  ['Japan and Brazil', [['Japan', '84.7'], ['Brazil', '75.8']]],
+  ['Canada and Mexico', [['Canada', '12.5'], ['Mexico', '24.1']]],
+] as const;
+
+async function expectRows(page: Page, rows: readonly (readonly [string, string])[]) {
+  await goToStep(page, 'Data');
+  for (const [index, [country, value]] of rows.entries()) {
+    await expect(page.getByRole('textbox', { name: `country, row ${index + 1}`, exact: true })).toHaveValue(country);
+    await expect(page.getByRole('textbox', { name: `value, row ${index + 1}`, exact: true })).toHaveValue(value);
+  }
+  await expect(page.getByRole('textbox', { name: 'country, row 3', exact: true })).toHaveCount(0);
+}
+
+test('two new charts reopen after a real reload with independent data and fresh history', async ({ page }) => {
+  for (const [title, rows] of ROWS) {
+    await openLibrary(page);
+    await createLibraryChart(page, title, `country,value\n${rows.map((row) => row.join(',')).join('\n')}`);
+    await expectRows(page, rows);
+  }
+  await openLibrary(page);
+  await page.reload();
+  for (const [title, rows] of ROWS) {
+    await libraryChart(page, title).click();
+    await expectRows(page, rows);
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await openLibrary(page);
+  }
+  await expect(libraryChart(page, SAMPLE_TITLE)).toBeVisible();
+});
+
+test('a v1 draft upgrades once and a damaged legacy recovery survives a real reload', async ({ page }) => {
+  const title = 'Legacy revenue draft';
+  const legacy = v1Fixture('line').value;
+  const raw = JSON.stringify({ ...legacy, spec: { ...legacy.spec, chrome: { ...legacy.spec.chrome, title } } });
+  const damaged = '  { unreadable original draft\n';
+  const recoveryKey = 'openchart.studio.draft.v1.recovery.123.a';
+  await seedLegacyDraft(page, raw);
+  await page.addInitScript(([key, value]) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+  }, [recoveryKey, damaged]);
+  await openLibrary(page);
+  const original = libraryChart(page, title);
+  const problem = page.getByText("This chart's file is damaged and cannot be opened here.", { exact: true });
+  await expect(original).toHaveCount(1);
+  await expect(original).toHaveAttribute('href', '#/chart/legacy-draft/visualize/refine');
+  await expect(problem).toHaveCount(1);
+  await expect(page.getByText('2 charts, 1 damaged', { exact: true })).toBeVisible();
+  await original.click();
+  await expect(page.getByRole('button', { name: `${title}, document menu` })).toBeVisible();
+  expect((await downloadProject(page)).version).toBe(2);
+  await openLibrary(page);
+  await page.reload();
+  await expect(original).toHaveCount(1);
+  await expect(problem).toHaveCount(1);
+  await expect(page.getByText('2 charts, 1 damaged', { exact: true })).toBeVisible();
+  expect(await storedDraft(page)).toBe(raw);
+  expect(await page.evaluate((key) => localStorage.getItem(key), recoveryKey)).toBe(damaged);
+});
+
+test('Undo restores a deleted chart after reloading the library', async ({ page }) => {
+  await openLibrary(page);
+  const original = libraryChart(page, SAMPLE_TITLE);
+  await expect(original).toBeVisible();
+  await chooseLibraryAction(page, SAMPLE_TITLE, 'Delete chart');
+  await expect(original).toHaveCount(0);
+  await expect(page.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(original).toHaveCount(0);
+  await expect(page.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(original).toBeVisible();
+});
+
+test('the built library does not overflow horizontally at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openLibrary(page);
+  await expect(libraryChart(page, SAMPLE_TITLE)).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )).toBeLessThanOrEqual(1);
+});

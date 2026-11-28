@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { SAMPLE_TITLE } from '../../editor/document-menu.browser';
 import { renderStudio } from '../../test/studio';
 import { choose, goToStep, importData, preview, type Studio } from './data.browser';
 
@@ -59,15 +60,19 @@ test('the grid pages through rows with Next and Previous', async () => {
   await expect.element(range).toMatchTextContent(/^1–20 of 30$/);
 });
 
-test('choosing a sample switches which tile is pressed', async () => {
+test('choosing a sample starts a new chart and keeps the original', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  const first = studio.getByRole('button', { name: 'Change over time', exact: true });
-  const second = studio.getByRole('button', { name: 'A clear comparison', exact: true });
-  await expect.element(first).toHaveAttribute('aria-pressed', 'true');
-  await expect.element(second).toHaveAttribute('aria-pressed', 'false');
-  await second.click();
+  const original = location.hash;
+  const sample = 'Two countries, more than a billion people each';
+  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
   await expect.element(studio.getByRole('tablist', { name: 'Visualize' })).toBeVisible();
-  await goToStep(studio, 'Data');
-  await expect.element(first).toHaveAttribute('aria-pressed', 'false');
-  await expect.element(second).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .element(studio.getByRole('button', { name: `${sample}, document menu` }))
+    .toBeVisible();
+  expect(location.hash.split('/')[2]).not.toBe(original.split('/')[2]);
+  location.hash = original;
+  await expect
+    .element(studio.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` }))
+    .toBeVisible();
+  await expect.element(cell(studio, 'revenue, row 1')).toHaveValue('280');
 });

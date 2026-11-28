@@ -1,4 +1,5 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { chartTitle } from '../charts/chart-record';
 import { chartOf, tableOf } from '../core/spec-kind';
 import type { SupportedSpec } from '../Preview';
 import type { BadgeTone, ButtonVariant } from '../ui';
@@ -18,7 +19,6 @@ export interface SaveBadge {
   tone: BadgeTone;
 }
 
-const UNTITLED = 'Untitled visualization';
 const FOUR_DIGIT_YEAR = /^\d{4}$/;
 
 const SAVE_BADGES: Record<SaveStatus, SaveBadge> = {
@@ -26,6 +26,7 @@ const SAVE_BADGES: Record<SaveStatus, SaveBadge> = {
   pending: { label: 'Saving', tone: 'neutral' },
   saved: { label: 'Saved', tone: 'done' },
   failed: { label: 'Not saved', tone: 'danger' },
+  conflict: { label: 'Not saved', tone: 'danger' },
 };
 
 /** The first four characters of a row's time value, which are its year when it has one. */
@@ -44,10 +45,9 @@ export function selectSpec(state: EditorState): SupportedSpec {
   return state.history.present.spec;
 }
 
-/** The visualization's title text, or "Untitled visualization" when it has none. */
+/** The chart title as it appears in the library. */
 export function selectTitle(spec: SupportedSpec): string {
-  const title = spec.chrome?.title;
-  return typeof title === 'string' ? title : (title?.text ?? UNTITLED);
+  return chartTitle(spec);
 }
 
 /** Whether the visualization is a chart, not a map or a table. */
@@ -106,9 +106,9 @@ export function selectFailedChecks(diagnostics: DesignDiagnostic[]): number {
   return diagnostics.filter((diagnostic) => diagnostic.status === 'failed').length;
 }
 
-/** The save badge: "Not saved" whenever autosave is blocked or the last save failed. */
+/** The save badge: "Not saved" after a failed or conflicted save. */
 export function selectSaveBadge(state: EditorState): SaveBadge {
-  return state.autosaveBlocked ? SAVE_BADGES.failed : SAVE_BADGES[state.saveStatus];
+  return SAVE_BADGES[state.saveStatus];
 }
 
 /** The format an export produces: always CSV for a table. */
