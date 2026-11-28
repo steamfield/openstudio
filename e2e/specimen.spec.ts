@@ -330,6 +330,10 @@ test('Combobox: typing filters, no match shows "No matches", and choosing sets t
   const input = block.getByRole('combobox', { name: 'Find a column', exact: true });
   const listbox = page.getByRole('listbox');
 
+  // A page scroll closes the open list, so bring the field into view before
+  // typing and wait one frame, when the browser dispatches the scroll event.
+  await input.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   await input.fill('re');
   await expect(listbox).toBeVisible();
   await expect(listbox.getByRole('option', { name: /^Region/ })).toBeVisible();
