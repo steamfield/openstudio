@@ -19,15 +19,17 @@ function yearSelect(studio: Studio) {
 
 async function pinObservation(studio: Studio) {
   const pinned = details(studio).getByRole('heading', { name: 'Pinned evidence' });
-  // The keyboard reader is the next focus stop after the preview controls. Keys go to the frame
-  // that has focus, and parallel test files take it in turn, so each try takes focus back first
-  // and the press repeats until the evidence is pinned.
+  // The chart's keyboard reader carries the chart's alt text, as do the SVG and its title inside
+  // it, so the reader is the first of them. Keys go to the frame that has focus and parallel test
+  // files take it in turn, so the reader is focused in the same call that types, and the press
+  // repeats until the evidence is pinned.
+  const reader = preview(studio)
+    .getByLabelText(`Line chart showing ${SAMPLE_TITLE}`, { exact: false })
+    .first();
   await vi.waitFor(
     async () => {
       window.focus();
-      (await yearSelect(studio).findElement()).focus();
-      await studio.userEvent.tab();
-      await studio.userEvent.keyboard('{ArrowRight}{Enter}');
+      await studio.userEvent.type(reader, '{ArrowRight}{Enter}');
       expect(pinned.query()).not.toBeNull();
     },
     { timeout: 10_000, interval: 200 },
