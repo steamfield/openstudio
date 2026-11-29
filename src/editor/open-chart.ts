@@ -1,40 +1,18 @@
 /** Opens the routed chart from the library store, and returns to the library with a notice. */
 
 import { type Dispatch, useCallback, useEffect, useRef, useState } from 'react';
+import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { messageOf } from '../core/errors';
 import type { ChartStore } from '../store/types';
 import type { EditorAction } from './state/state';
 
-const LIBRARY_NOTICE_EVENT = 'openstudio:library-notice';
-
 /** Opens the library with a notice saved on its history entry. */
-export function openLibrary(
-  notice: { message: string; undoChartId?: string },
-  replace = false,
-): void {
-  const onLibrary = parseAppRoute(location.hash).name === 'library';
+export function openLibrary(notice: AppNotice, replace = false): void {
   if (replace) location.replace('#/');
   else location.hash = '#/';
-  history.replaceState(notice, '');
-  // The library reads its notice when it mounts, and staying on its hash fires no
-  // hashchange, so a notice for the library already showing asks App to mount it again.
-  if (onLibrary) window.dispatchEvent(new Event(LIBRARY_NOTICE_EVENT));
-}
-
-/**
- * A count that changes each time {@link openLibrary} posts a notice to the library
- * already on screen. Key the library on it so it mounts again and shows the notice.
- */
-export function useLibraryNoticeCount(): number {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    const remount = () => setCount((previous) => previous + 1);
-    window.addEventListener(LIBRARY_NOTICE_EVENT, remount);
-    return () => window.removeEventListener(LIBRARY_NOTICE_EVENT, remount);
-  }, []);
-  return count;
+  showAppNotice(notice);
 }
 
 /** What {@link useOpenChart} returns. */

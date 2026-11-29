@@ -5,6 +5,7 @@
  */
 
 import { deriveChartType } from '../chart-type';
+import { ProjectFormatError } from '../errors';
 import { stepsFromPreparation } from '../recipe/legacy';
 import { withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject } from './fields';
@@ -13,7 +14,7 @@ import type { StudioProjectV2 } from './types';
 import { APP_VERSION } from './version';
 
 /** A version 1 project that fails a check on the way to version 2; `part` says which. */
-export class ProjectUpgradeError extends Error {
+export class ProjectUpgradeError extends ProjectFormatError {
   override name = 'ProjectUpgradeError';
   /** What failed, as a sentence fragment: "the saved summary is invalid". */
   readonly part: string;

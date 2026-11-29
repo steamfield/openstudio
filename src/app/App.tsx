@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { EditorProvider } from '../editor/EditorProvider';
-import { useLibraryNoticeCount } from '../editor/open-chart';
 import { Shell } from '../editor/Shell';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
@@ -37,10 +36,9 @@ function LegacyRoute({ route }: { route: EditorRoute }) {
 }
 
 function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }> }) {
-  const libraryNotices = useLibraryNoticeCount();
   switch (route.name) {
     case 'library':
-      return <LibraryScreen key={libraryNotices} />;
+      return <LibraryScreen />;
     case 'new':
       return <NewChartScreen />;
     case 'legacy':

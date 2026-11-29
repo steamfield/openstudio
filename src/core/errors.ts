@@ -1,8 +1,25 @@
 /**
- * Turns a caught failure into the text a notice or error row shows.
+ * The failure kinds core logic throws or returns, and the text a caught
+ * failure shows. Expected refusals are typed so callers can branch on them
+ * and show a fixed sentence; anything else is an unexpected failure.
  */
 
 /** The text a caught failure shows: an Error's message, or anything else as a string. */
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+/** A project or spec that does not meet the project format. */
+export class ProjectFormatError extends Error {
+  override name = 'ProjectFormatError';
+}
+
+/** An import that goes past a size, row or heading limit. */
+export class ImportRefusedError extends Error {
+  override name = 'ImportRefusedError';
+}
+
+/** A failure a caller branches on: the message is safe to show, `cause` is for developers. */
+export type Result<T = void> =
+  | { ok: true; value: T }
+  | { ok: false; message: string; cause?: unknown };
