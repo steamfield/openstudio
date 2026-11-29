@@ -308,6 +308,10 @@ Both `data.setHeaderRow` and `data.transpose` rename every column, so they canno
 - `data.deleteColumn` and `data.setColumnHidden` (3/c) use the Columns sentence in the Operations table for a column a Columns-owned step reads.
 - `brokenSteps` (scaffold 4) reports broken Columns-owned steps too, and the replace notice names them: "1 column in Columns is missing: Rate. Choose its values again in Chart type."
 - 4/a's `withDataSteps` change keeps refusing a second summary (`parse.ts:53-54` allows one); RFC 05's `columns.sumRepeats` relies on it.
+- `recipe.removeStep` (4/c) refuses to remove a Columns-owned stack with the same sentence, "This step is managed in Columns." (added 2026-11-29 from `sprint-chart-catalog.md`).
+- The placement rule for the Columns-owned stack is one pure exported function, `withColumnsStack(recipe, step | null): RecipeStep[]` in `src/core/recipe/columns-stack.ts`, which inserts, replaces or removes the one Columns-owned stack at its position. Scaffold 4 writes its contract and failing node cases; 4/b implements it and `recipe.stack` calls it. RFC 05's `columns.set` calls it too, so it never calls another operation.
+- `renameColumn` (`src/core/rename-column.ts`) renames a column inside every stack step's `columns`, Columns-owned or not (4/b, with the stack note in the Log).
+- `StackStep` stays `{ kind: 'stack'; columns; key; value; owner? }` as the Recipe steps contract below states, since RFC 05 phase 3 writes it directly.
 
 ### Recipe steps (`src/core/recipe/types.ts`, scaffold 4)
 
