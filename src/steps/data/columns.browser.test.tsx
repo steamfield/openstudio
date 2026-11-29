@@ -1,0 +1,217 @@
+/** The Data step's column controls: add, rename, hide and show, and delete, as an author uses them. */
+
+import { expect, test } from 'vitest';
+import { prepareProject, type StudioProject } from '../../core/project';
+import { columnButton, goToStep, importData, type Studio, showData } from '../../test/data-step';
+import { filteredPublication } from '../../test/fixtures/phase-3-projects';
+import { cell, expectCell } from '../../test/grid';
+import { renderStudio } from '../../test/studio';
+
+const NOTE_SHIPS =
+  'What leaves with the chart: the Year, Rate and Note columns, 2 rows. The Region column stays in this project.';
+const NOTE_STAYS =
+  'What leaves with the chart: the Year and Rate columns, 2 rows. The Region and Note columns stay in this project.';
+
+/**
+ * Rate by Year, filtered to Region = North (2 of 3 rows), with Rate drawn, Region used only by the
+ * filter, and a published policy that lists Note.
+ */
+function publication(): StudioProject {
+  const base = filteredPublication();
+  return prepareProject(
+    {
+      ...base,
+      sourceFields: { ...base.sourceFields, Rate: { type: 'number' } },
+      published: { columns: ['Year', 'Rate', 'Note'] },
+    },
+    base.recipe,
+  );
+}
+
+function grid(studio: Studio) {
+  return studio.getByRole('region', { name: 'Data editor' });
+}
+
+function notification(studio: Studio) {
+  return studio.getByRole('region', { name: 'Notification', exact: true });
+}
+
+/** Opens `column`'s menu and chooses `action`, waiting for the menu to close. */
+async function chooseColumnAction(studio: Studio, column: string, action: RegExp) {
+  await columnButton(grid(studio), column).click();
+  const menu = studio.getByRole('menu');
+  await menu.getByRole('menuitem', { name: action }).click();
+  await expect.element(menu).not.toBeInTheDocument();
+}
+
+/** Checks Publish's sentence about what leaves with the chart, then returns to the Data step. */
+async function expectPublished(studio: Studio, sentence: string) {
+  await goToStep(studio, 'Publish');
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Checks', exact: true })
+        .getByText(sentence, { exact: true }),
+    )
+    .toBeVisible();
+  await goToStep(studio, 'Data');
+}
+
+function header(studio: Studio, column: string) {
+  return grid(studio).getByRole('columnheader', { name: new RegExp(`^${column} column, `) });
+}
+
+test('Add column adds "Column 4" at the end, then "Column 5" after it', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'Region,Rate,Note\nNorth,5.1,a\nSouth,6.2,b');
+  const add = studio.getByRole('button', { name: 'Add column', exact: true });
+
+  await add.click();
+  await expect.element(columnButton(grid(studio), 'Column 4')).toBeVisible();
+  await expect.element(columnButton(grid(studio), 'Column 5')).not.toBeInTheDocument();
+  await expectCell(studio, 'Column 4', 1, '');
+
+  await add.click();
+  await expect.element(columnButton(grid(studio), 'Column 5')).toBeVisible();
+  await expectCell(studio, 'Column 5', 2, '');
+  await expect.element(columnButton(grid(studio), 'Column 4')).toBeVisible();
+});
+
+test('Rename gives the column its new heading in the grid, the chart and the published columns', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+  await expectPublished(studio, NOTE_SHIPS);
+
+  await chooseColumnAction(studio, 'Rate', /^Rename/);
+  const dialog = studio.getByRole('dialog', { name: /^Rename/ });
+  await dialog.getByRole('textbox').fill('Unemployment rate');
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+
+  await expect.element(columnButton(grid(studio), 'Unemployment rate')).toBeVisible();
+  await expect.element(columnButton(grid(studio), 'Rate')).not.toBeInTheDocument();
+  await expectCell(studio, 'Unemployment rate', 1, '0.2');
+  await expectPublished(
+    studio,
+    'What leaves with the chart: the Year, Unemployment rate and Note columns, 2 rows. The Region column stays in this project.',
+  );
+});
+
+test('Rename keeps the dialog open with the heading sentence when another column has the name', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+
+  await chooseColumnAction(studio, 'Rate', /^Rename/);
+  const dialog = studio.getByRole('dialog', { name: /^Rename/ });
+  await dialog.getByRole('textbox').fill('Note');
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+
+  await expect
+    .element(dialog.getByText('Give every column a unique, nonempty heading.', { exact: true }))
+    .toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(columnButton(grid(studio), 'Rate')).toBeVisible();
+  await expect.element(columnButton(grid(studio), 'Note')).toBeVisible();
+});
+
+test('Hide keeps the column in the grid marked Hidden, out of Prepared data and out of what Publish ships, and Show brings it back', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+  await expectPublished(studio, NOTE_SHIPS);
+  await expect
+    .element(header(studio, 'Note').getByText('Hidden', { exact: true }))
+    .not.toBeInTheDocument();
+
+  await chooseColumnAction(studio, 'Note', /^Hide/);
+
+  await expect.element(header(studio, 'Note').getByText('Hidden', { exact: true })).toBeVisible();
+  await expectCell(studio, 'Note', 1, 'Estimate');
+  await expectCell(studio, 'Note', 3, 'Final');
+  await showData(studio, 'Prepared data');
+  const prepared = studio.getByRole('region', { name: 'Data', exact: true }).getByRole('table');
+  await expect.element(prepared.getByRole('columnheader', { name: 'Region' })).toBeVisible();
+  await expect
+    .element(prepared.getByRole('columnheader', { name: 'Note' }))
+    .not.toBeInTheDocument();
+  await expectPublished(studio, NOTE_STAYS);
+
+  await showData(studio, 'Source data');
+  await chooseColumnAction(studio, 'Note', /^Show/);
+  await expect
+    .element(header(studio, 'Note').getByText('Hidden', { exact: true }))
+    .not.toBeInTheDocument();
+  await expectPublished(studio, NOTE_SHIPS);
+});
+
+test('a filter on a hidden column still filters the prepared rows', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+
+  await chooseColumnAction(studio, 'Region', /^Hide/);
+
+  await showData(studio, 'Prepared data');
+  const prepared = studio.getByRole('region', { name: 'Data', exact: true }).getByRole('table');
+  await expect
+    .element(studio.getByText('2 prepared rows. Edit Source data to change values.'))
+    .toBeVisible();
+  await expect
+    .element(prepared.getByRole('columnheader', { name: 'Region' }))
+    .not.toBeInTheDocument();
+  await expect.element(prepared.getByRole('cell', { name: 'Estimate' })).toBeVisible();
+  await expect.element(prepared.getByRole('cell', { name: 'Final' })).toBeVisible();
+  await expect.element(prepared.getByRole('cell', { name: 'Private' })).not.toBeInTheDocument();
+});
+
+test('Hide is refused for a column the chart uses, and the column stays as it was', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+
+  await chooseColumnAction(studio, 'Rate', /^Hide/);
+
+  await expect
+    .element(
+      notification(studio).getByText('Rate is used by the chart. Choose another field first.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(header(studio, 'Rate').getByText('Hidden', { exact: true }))
+    .not.toBeInTheDocument();
+  await expectCell(studio, 'Rate', 1, '0.2');
+});
+
+test('Delete removes a column nothing uses', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+  await expect.element(cell(studio, 'Note', 1)).toBeVisible();
+
+  await chooseColumnAction(studio, 'Note', /^Delete/);
+
+  await expect.element(columnButton(grid(studio), 'Note')).not.toBeInTheDocument();
+  await expect.element(columnButton(grid(studio), 'Region')).toBeVisible();
+  await expectPublished(
+    studio,
+    'What leaves with the chart: the Year and Rate columns, 2 rows. The Region column stays in this project.',
+  );
+});
+
+test('Delete is refused for a column the chart uses and for a column a filter uses, naming the step', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: publication() });
+
+  await chooseColumnAction(studio, 'Rate', /^Delete/);
+  await expect
+    .element(
+      notification(studio).getByText('Rate is used by the chart. Choose another field first.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+
+  await chooseColumnAction(studio, 'Region', /^Delete/);
+  await expect
+    .element(
+      notification(studio).getByText(
+        'Region is used by the recipe step “Filtered: Region = North”. Remove that step first.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(columnButton(grid(studio), 'Rate')).toBeVisible();
+  await expect.element(columnButton(grid(studio), 'Region')).toBeVisible();
+});
