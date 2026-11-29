@@ -19,7 +19,7 @@ import { isSupported } from './spec-kind';
 export { newProject } from './project-format/new-project';
 export { validateProjectSpec } from './project-format/validate-spec';
 export type { Preparation } from './recipe/legacy';
-export { replaceSource } from './replace-source';
+export { type ReplacedSource, replacedSource, replaceSource } from './replace-source';
 
 /** The current Studio project envelope. */
 export type StudioProject = StudioProjectV2;
@@ -88,7 +88,11 @@ export function parseProject(text: string): StudioProject {
  */
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new ProjectFormatError('Choose a chart, map, or table.');
-  const hasSummary = project.recipe.some((step) => step.kind === 'summarize');
+  // A summary or a stack gives the spec rows of another shape, so its fields and key are not the
+  // source's and must not replace them.
+  const reshapesRows = project.recipe.some(
+    (step) => step.kind === 'summarize' || step.kind === 'stack',
+  );
   const available = new Set(project.spec.data.flatMap(Object.keys));
   const sourceKeys = new Set(project.source.flatMap(Object.keys));
   const sourceColumns =
@@ -96,14 +100,14 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
       ? [
           // Summary-derived columns such as "Row count" exist only in the prepared rows.
           ...spec.columns.filter((column) => sourceKeys.has(column.key)),
-          ...(hasSummary ? (project.sourceColumns ?? []) : []).filter(
+          ...(reshapesRows ? (project.sourceColumns ?? []) : []).filter(
             (column) =>
               !available.has(column.key) && !spec.columns.some((next) => next.key === column.key),
           ),
         ]
       : project.sourceColumns;
-  const sourceFields = hasSummary ? project.sourceFields : spec.fields;
-  const sourceKey = hasSummary
+  const sourceFields = reshapesRows ? project.sourceFields : spec.fields;
+  const sourceKey = reshapesRows
     ? project.sourceKey
     : 'type' in spec
       ? spec.type === 'table'

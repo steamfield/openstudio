@@ -9,6 +9,8 @@ import type { ColumnMeta, StudioProjectV2 } from './project-format/types';
 import { cellText, columnFormat, readValue } from './reading/cells';
 import { isPercentFormat } from './reading/numbers';
 import type { ColumnFormat } from './reading/types';
+import { type BrokenStep, brokenSteps } from './recipe/broken';
+import { chartColumns } from './shipped-data';
 
 type StudioProject = StudioProjectV2;
 
@@ -96,33 +98,42 @@ function matchingHeading(
     : '';
 }
 
+/** The current columns a replace feeds from the new data, and those the new data lacks. */
+interface ResolvedColumns {
+  resolved: ResolvedColumn[];
+  missing: string[];
+}
+
 /**
  * Pairs every current column (without the row identity) with the new data's column that feeds it:
- * the author's `mapping`, else {@link matchingHeading}.
- * @throws ProjectFormatError when a column has no match or two columns share one.
+ * the author's `mapping`, else {@link matchingHeading}. A column with no match is missing; only
+ * one the chart reads refuses the replace, since the chart cannot draw without it.
+ * @throws ProjectFormatError when a column the chart reads has no match, or two columns share one.
  */
 function resolvedColumns(
   project: StudioProject,
   imported: ImportedData,
   mapping: Record<string, string>,
-): ResolvedColumn[] {
+): ResolvedColumns {
   const expected = [...new Set(project.source.flatMap(Object.keys))].filter(
     (key) => project.sourceFields?.[key]?.role !== 'identity',
   );
-  const resolved = expected.map(
+  const paired = expected.map(
     (field): ResolvedColumn => [
       field,
       mapping[field] ?? matchingHeading(project, imported, field, expected),
     ],
   );
-  const missing = resolved.filter(([, from]) => !from || !(from in imported.fields));
-  if (missing.length)
-    throw new ProjectFormatError(
-      `Map the replacement fields: ${missing.map(([field]) => field).join(', ')}.`,
-    );
+  const found = ([, from]: ResolvedColumn) => from !== '' && from in imported.fields;
+  const missing = paired.filter((column) => !found(column)).map(([field]) => field);
+  const charted = new Set(chartColumns(project.spec));
+  const needed = missing.filter((field) => charted.has(field));
+  if (needed.length)
+    throw new ProjectFormatError(`Map the replacement fields: ${needed.join(', ')}.`);
+  const resolved = paired.filter(found);
   if (new Set(resolved.map(([, from]) => from)).size !== resolved.length)
     throw new ProjectFormatError('Map each existing field to a different replacement column.');
-  return resolved;
+  return { resolved, missing };
 }
 
 /**
@@ -173,12 +184,21 @@ function replacedSourceFields(
   ]);
 }
 
+/** A replaced project and, when the replace dropped or broke something, the sentence saying so. */
+export interface ReplacedSource {
+  project: StudioProject;
+  notice?: string;
+}
+
 /**
  * Replaces source values while retaining the document and explicit preparation. A column whose
  * current number or date reading reads every new value keeps that reading (Decisions, "Replace
- * keeps the column's reading"); any other column takes the new data's reading.
- * @throws ProjectFormatError when a mapping is incomplete or reuses a replacement column, an axis loses numeric
- * data, or the preparation cannot be applied to the new source.
+ * keeps the column's reading"); any other column takes the new data's reading. A column the new
+ * data lacks refuses the replace when the chart reads it; otherwise it leaves the source (its
+ * `columns` entry stays), and any recipe step that read it is broken, so the chart keeps its
+ * last good rows.
+ * @throws ProjectFormatError when a column the chart reads is unmapped, a mapping reuses a
+ * replacement column, an axis loses numeric data, or the preparation cannot be applied.
  * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
  */
 export function replaceSource(
@@ -186,7 +206,37 @@ export function replaceSource(
   imported: ImportedData,
   mapping: Record<string, string>,
 ): StudioProject {
-  const resolved = resolvedColumns(project, imported, mapping);
+  return replacedSource(project, imported, mapping).project;
+}
+
+/**
+ * {@link replaceSource}, with the notice for what the new data lacked: "Note was not in the new
+ * data and was removed." for a column nothing read, and for one only recipe steps read "The new
+ * data has no Region column. 1 recipe step is broken: remap or remove it."
+ * @throws ProjectFormatError and TypeError as {@link replaceSource} does.
+ */
+export function replacedSource(
+  project: StudioProject,
+  imported: ImportedData,
+  mapping: Record<string, string>,
+): ReplacedSource {
+  const { resolved, missing } = resolvedColumns(project, imported, mapping);
+  const next = replacedProject(project, imported, resolved, missing);
+  const notice = replaceNotice(next, missing);
+  return notice ? { project: next, notice } : { project: next };
+}
+
+/**
+ * The project with the new data in place of the current columns `resolved` names; the `missing`
+ * columns leave the source, its fields and a table's columns.
+ * @throws ProjectFormatError and TypeError as {@link replaceSource} does.
+ */
+function replacedProject(
+  project: StudioProject,
+  imported: ImportedData,
+  resolved: readonly ResolvedColumn[],
+  missing: readonly string[],
+): StudioProject {
   const kept = new Map(
     resolved.flatMap((column) => {
       const reading = keptReading(project, imported, column);
@@ -214,6 +264,9 @@ export function replaceSource(
     source,
     sourceFields,
     sourceKey: key,
+    ...(project.sourceColumns && {
+      sourceColumns: project.sourceColumns.filter((column) => !missing.includes(column.key)),
+    }),
     ...(imported.columns && {
       columns: replacedColumns(project.columns, imported.columns, resolved, kept),
     }),
@@ -221,4 +274,59 @@ export function replaceSource(
   const next = { ...replaced, spec: prepareSpec(replaced, replaced.recipe) };
   checkNumericAxes(next, sourceFields);
   return next;
+}
+
+/** "Note", "Note and Source", "Note, Source and Rate". */
+function namesText(names: readonly string[]): string {
+  if (names.length < 2) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** Every column the `steps` miss, each once, in step order. */
+function missedColumns(steps: readonly BrokenStep[]): string[] {
+  return [...new Set(steps.flatMap(({ missing }) => missing))];
+}
+
+/** "The new data has no Region column. 1 recipe step is broken: remap or remove it." */
+function brokenStepsSentence(steps: readonly BrokenStep[]): string | null {
+  const columns = missedColumns(steps);
+  if (!columns.length) return null;
+  const lacking = `The new data has no ${namesText(columns)} ${columns.length === 1 ? 'column' : 'columns'}.`;
+  return steps.length === 1
+    ? `${lacking} 1 recipe step is broken: remap or remove it.`
+    : `${lacking} ${steps.length} recipe steps are broken: remap or remove them.`;
+}
+
+/** RFC 05's "1 column in Columns is missing: Rate. Choose its values again in Chart type." */
+function columnsStepSentence(steps: readonly BrokenStep[]): string | null {
+  const columns = missedColumns(steps);
+  if (!columns.length) return null;
+  return columns.length === 1
+    ? `1 column in Columns is missing: ${columns[0]}. Choose its values again in Chart type.`
+    : `${columns.length} columns in Columns are missing: ${columns.join(', ')}. Choose their values again in Chart type.`;
+}
+
+/** "Note was not in the new data and was removed." */
+function removedSentence(columns: readonly string[]): string | null {
+  if (!columns.length) return null;
+  const verb = columns.length === 1 ? 'was' : 'were';
+  return `${namesText(columns)} ${verb} not in the new data and ${verb} removed.`;
+}
+
+/**
+ * What a replace says about the columns it found `missing`: the recipe steps they broke (Data
+ * steps, then Columns steps), then the columns nothing read, which were removed. Undefined when
+ * nothing was missing.
+ */
+function replaceNotice(next: StudioProject, missing: readonly string[]): string | undefined {
+  const broken = brokenSteps(next.source, next.recipe);
+  const dataSteps = broken.filter(({ step }) => step.owner !== 'columns');
+  const columnsSteps = broken.filter(({ step }) => step.owner === 'columns');
+  const read = new Set(missedColumns(broken));
+  const sentences = [
+    brokenStepsSentence(dataSteps),
+    columnsStepSentence(columnsSteps),
+    removedSentence(missing.filter((column) => !read.has(column))),
+  ].filter((sentence) => sentence !== null);
+  return sentences.length ? sentences.join(' ') : undefined;
 }

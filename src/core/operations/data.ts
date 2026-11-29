@@ -3,7 +3,7 @@
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { ImportedData } from '../document';
 import { ProjectFormatError } from '../errors';
-import { type Preparation, prepareProject, replaceSource, type StudioProject } from '../project';
+import { type Preparation, prepareProject, replacedSource, type StudioProject } from '../project';
 import { checkColumnMeta } from '../project-format/column-meta';
 import type { ColumnMeta } from '../project-format/types';
 import {
@@ -212,6 +212,9 @@ export const dataOperations: readonly AnyOperationDef[] = [
     name: 'data.replaceData',
     parse: readReplacement,
     label: () => 'Replace data',
-    run: (project, { imported, mapping }) => replaceSource(project, imported, mapping),
+    run: (project, { imported, mapping }) => {
+      const { project: replaced, notice } = replacedSource(project, imported, mapping);
+      return notice === undefined ? replaced : { project: replaced, notice };
+    },
   }),
 ];

@@ -51,17 +51,21 @@ function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
 }
 
-const YEAR_VALUE = 'year,value\n2019,1\n2020,2\n2021,3';
+/**
+ * A file whose first row is data, imported with the header on, so its headings are the first
+ * row's values. With the header off, "Column 1" reads as dates and "Column 2" as numbers.
+ */
+const FIRST_ROW_DATA = '2018-01-01,5.5\n2019-01-01,1\n2020-01-01,2\n2021-01-01,3';
 
 test('turning the header row off keeps the line chart, chooses its fields again and says so', async () => {
   const studio = await renderStudio({
     hash: '#/data',
-    project: lines(YEAR_VALUE, 'year', 'value'),
+    project: lines(FIRST_ROW_DATA, '2018-01-01', '5.5'),
   });
   expect(lineFields(await downloadProject(studio))).toEqual({
     chartType: 'line',
-    x: 'year',
-    y: 'value',
+    x: '2018-01-01',
+    y: '5.5',
   });
 
   await setHeaderRow(studio, false);
@@ -77,7 +81,7 @@ test('turning the header row off keeps the line chart, chooses its fields again 
 test('one undo after turning the header row off restores the headings, the fields and the chart', async () => {
   const studio = await renderStudio({
     hash: '#/data',
-    project: lines(YEAR_VALUE, 'year', 'value'),
+    project: lines(FIRST_ROW_DATA, '2018-01-01', '5.5'),
   });
   const before = await downloadProject(studio);
 
@@ -85,7 +89,7 @@ test('one undo after turning the header row off restores the headings, the field
   await undoButton(studio).click();
   await expect.element(headerRowSwitch(studio)).toBeChecked();
   const restored = await downloadProject(studio);
-  expect(lineFields(restored)).toEqual({ chartType: 'line', x: 'year', y: 'value' });
+  expect(lineFields(restored)).toEqual({ chartType: 'line', x: '2018-01-01', y: '5.5' });
   expect(restored.source).toEqual(before.source);
   expect(restored.spec.data).toEqual(before.spec.data);
   expect(restored.columns).toEqual(before.columns);
@@ -113,8 +117,8 @@ test('with a table chart, turning the header row off keeps every column and one 
 });
 
 test('swapping rows and columns with a line chart on the old columns chooses its fields again', async () => {
-  const wide = 'year,Apple,Microsoft\n2019,260,126\n2020,274,143\n2021,365,168';
-  const studio = await renderStudio({ hash: '#/data', project: lines(wide, 'year', 'Apple') });
+  const wide = 'quarter,Apple,Microsoft\nQ1,260,126\nQ2,274,143\nQ3,365,168';
+  const studio = await renderStudio({ hash: '#/data', project: lines(wide, 'quarter', 'Apple') });
   const before = await downloadProject(studio);
 
   await goToStep(studio, 'Data');
@@ -123,10 +127,10 @@ test('swapping rows and columns with a line chart on the old columns chooses its
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Swap rows and columns');
   const swapped = await downloadProject(studio);
   expect(swapped.sourceReading).toEqual({ headerRow: true, transposed: true });
-  expect(lineFields(swapped)).toEqual({ chartType: 'line', x: 'year', y: '2019' });
+  expect(lineFields(swapped)).toEqual({ chartType: 'line', x: 'quarter', y: 'Q1' });
 
   await undoButton(studio).click();
   const restored = await downloadProject(studio);
-  expect(lineFields(restored)).toEqual({ chartType: 'line', x: 'year', y: 'Apple' });
+  expect(lineFields(restored)).toEqual({ chartType: 'line', x: 'quarter', y: 'Apple' });
   expect(restored.source).toEqual(before.source);
 });
