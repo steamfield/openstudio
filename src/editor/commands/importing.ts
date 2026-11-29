@@ -22,6 +22,8 @@ export interface DocumentEdits {
   applyInDialog(call: OperationCall): OperationResult;
 }
 
+const INVALID_JSON = 'This is not valid JSON. Check it and try again.';
+
 const DONE: Result = { ok: true, value: undefined };
 
 /** Whether `error` is an expected refusal whose message is written for the author. */
@@ -52,14 +54,27 @@ async function refusing(attempt: () => Promise<Result>): Promise<Result> {
 }
 
 /**
+ * Parses `text` as JSON.
+ * @throws {SyntaxError} With a fixed sentence and the parser's error as `cause`.
+ */
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    if (cause instanceof SyntaxError) throw new SyntaxError(INVALID_JSON, { cause });
+    throw cause;
+  }
+}
+
+/**
  * The spec an edited JSON document holds, checked against Studio's limits.
- * @throws {SyntaxError} When the text is malformed JSON.
+ * @throws {SyntaxError} When the text is malformed JSON, with a fixed sentence.
  * @throws {ImportRefusedError} When the JSON is too large or has too many rows.
  * @throws {ProjectFormatError} When the JSON is invalid or unsupported.
  */
 function parseJsonSpec(text: string): SupportedSpec {
   checkImportSize(text);
-  const result = validateProjectSpec(JSON.parse(text));
+  const result = validateProjectSpec(parseJson(text));
   if (!result.valid || !result.normalized)
     throw new ProjectFormatError(result.errors.map((error) => error.message).join('\n'));
   if (!isSupported(result.normalized))

@@ -120,7 +120,9 @@ test('a failed rename keeps the typed name so the author can retry', async () =>
   await rename.click();
   await expect
     .element(dialog.getByRole('alert'))
-    .toMatchTextContent(/^Could not rename the chart\. This browser is out of space\.$/);
+    .toMatchTextContent(
+      /^Could not rename the chart\. This browser is out of space\. Download a project or delete charts to free space\.$/,
+    );
   await expect.element(name).toHaveValue(newTitle);
   restoreChartWrites();
   await rename.click();
@@ -241,4 +243,22 @@ test('a failed first library read does not report an empty library', async () =>
   await studio.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();
   await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+});
+
+test('a download of a chart removed in another tab says it is gone, without the chart id', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const { store } = await openStore();
+  const [stored] = await store.list();
+  if (!stored) throw new Error('Expected the seeded chart in the library.');
+  await store.delete(stored.id, Date.now());
+  const files = captureProjectDownload();
+
+  await rowAction(studio, SAMPLE_TITLE, 'Download project');
+
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(
+      'Could not download the chart. This chart is no longer in this browser. Refresh the list.',
+    );
+  expect(files).toEqual([]);
 });

@@ -1,5 +1,6 @@
 /** Persists new charts and applies library actions to stored records. */
 
+import { ProjectFormatError } from '../core/errors';
 import { applyOperation } from '../core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '../core/project';
 import { ChartNotFoundError } from '../store/errors';
@@ -10,8 +11,13 @@ import { announceLibraryChange } from './library-events';
 
 const LOCKED_CHART_MESSAGE = 'This chart is open in another tab. Close it there first.';
 
+/** A chart another tab has open, which a rename or delete here would pull out from under it. */
+export class ChartLockedError extends Error {
+  override name = 'ChartLockedError';
+}
+
 async function assertUnlockedElsewhere(id: string): Promise<void> {
-  if (await isChartOwnedElsewhere(id)) throw new Error(LOCKED_CHART_MESSAGE);
+  if (await isChartOwnedElsewhere(id)) throw new ChartLockedError(LOCKED_CHART_MESSAGE);
 }
 
 async function readLiveChart(store: ChartStore, id: string): Promise<ChartRecord> {
@@ -22,12 +28,14 @@ async function readLiveChart(store: ChartStore, id: string): Promise<ChartRecord
 
 function readProject({ meta, body }: ChartRecord): StudioProject {
   if (meta.status === 'newer') {
-    throw new Error(
+    throw new ProjectFormatError(
       meta.statusReason ?? 'Saved by a newer OpenStudio. Update this install to open it.',
     );
   }
   if (meta.status === 'damaged') {
-    throw new Error(meta.statusReason ?? "This chart's file is damaged and cannot be opened here.");
+    throw new ProjectFormatError(
+      meta.statusReason ?? "This chart's file is damaged and cannot be opened here.",
+    );
   }
   return parseProject(body);
 }
@@ -38,7 +46,7 @@ function withTitle(project: StudioProject, title: string, now: number): StudioPr
     { name: 'document.rename', input: { title } },
     { now: () => now, newId: () => crypto.randomUUID() },
   );
-  if (!renamed.ok) throw new Error(renamed.message, { cause: renamed.cause });
+  if (!renamed.ok) throw new ProjectFormatError(renamed.message, { cause: renamed.cause });
   return renamed.project;
 }
 

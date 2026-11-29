@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { chartHash, DEFAULT_ROUTE } from '../app/routes';
 import { deleteChart, duplicateChart, restoreChart } from '../charts/library-actions';
-import { messageOf } from '../core/errors';
+import { libraryFailureDetail } from '../charts/library-failure';
 import { ChartNotFoundError } from '../store/errors';
 import type { ChartMeta, ChartStore } from '../store/types';
 import { downloadChartFile } from './library-download';
@@ -40,8 +40,7 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
       await action(isCurrent);
     } catch (cause) {
       console.error(description, cause);
-      const detail = messageOf(cause);
-      if (isCurrent()) showProblem(`${description} ${detail}`);
+      if (isCurrent()) showProblem(`${description} ${libraryFailureDetail(cause)}`);
     }
   }
 

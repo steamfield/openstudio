@@ -5,6 +5,7 @@ import type { Dispatch, RefObject } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
+import { libraryFailureDetail } from '../../charts/library-failure';
 import { messageOf, ProjectFormatError, type Result } from '../../core/errors';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
@@ -138,7 +139,7 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     await deleteChart(chart.store, chart.id, Date.now());
   } catch (error) {
     console.error('Could not delete the chart.', error);
-    showNotice(deps, `Could not delete this chart. ${messageOf(error)}`, 'danger');
+    showNotice(deps, `Could not delete this chart. ${libraryFailureDetail(error)}`, 'danger');
     return;
   }
   if (chart.currentHash() === from) {
