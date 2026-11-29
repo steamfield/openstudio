@@ -139,9 +139,9 @@ Nothing else starts until 01, 02 and 20 land. Every later spec adds interface an
 
 | Spec | What it delivers | Size | Depends on |
 | --- | --- | --- | --- |
-| [01 Design system and DESIGN.md](01-design-system.md) (done 2026-11-28 on `sprint/editor-shell`, not merged) | A design system artifact, `DESIGN.md`, tokens and primitives; mocks for the new editor | M | None |
-| [02 Editor workflow](02-editor-workflow.md) (done 2026-11-28 on `sprint/editor-shell`, not merged; click-to-select waits for 21) | Data, Visualize, Publish; click any chart element to select it | L | 01, 21 |
-| [20 Project format and operations](20-project-format-and-operations.md) (in progress on `sprint/operations-library`: phases 1, 2 and 7 tagged; phase 3, controls as operations, landing; see [the sprint plan](sprint-operations-library.md)) | One file format and one kind of change under every control, the assistant and the API | M | None |
+| [01 Design system and DESIGN.md](01-design-system.md) (done 2026-11-28, merged to main in 0b86e9d) | A design system artifact, `DESIGN.md`, tokens and primitives; mocks for the new editor | M | None |
+| [02 Editor workflow](02-editor-workflow.md) (done 2026-11-28, merged to main in 0b86e9d; click-to-select waits for 21) | Data, Visualize, Publish; click any chart element to select it | L | 01, 21 |
+| [20 Project format and operations](20-project-format-and-operations.md) (done 2026-11-28: every phase of [the sprint plan](sprint-operations-library.md) merged to main; the final review over the sprint diff has not run) | One file format and one kind of change under every control, the assistant and the API | M | None |
 | [21 OpenChart engine work](21-openchart-engine-work.md) | Selection, locale, logo, table rendering and the rest, landed in the engine | L, ongoing | None |
 
 Also in phase 0, and not a spec: recruit five to eight newsroom design partners. About twenty success criteria in these specs are moderated tests or pilot reviews, and several phase 2 decisions say "ask the first teams". No interviews were done for this plan.
