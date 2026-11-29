@@ -16,7 +16,7 @@
     "@opendata-ai/openchart-core": "9.2.3",
     "@opendata-ai/openchart-engine": "9.2.3",
     "@opendata-ai/openchart-vanilla": "9.2.3",
-    "d3-dsv": "3.0.1",
+    "d3-dsv": "3.0.2",
     "fflate": "0.8.3",
     "gifenc": "1.0.3",
     "idb": "8.0.4",
