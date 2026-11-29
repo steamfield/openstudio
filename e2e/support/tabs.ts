@@ -75,6 +75,55 @@ export async function commitRenameWithoutSaveWait(page: Page, title: string): Pr
   await expectChartTitle(page, title);
 }
 
+/**
+ * Stops `page`'s timers, so its autosave never fires on its own; only a flush
+ * or an explicit `page.clock.runFor` can save after this.
+ */
+export async function pauseTimers(page: Page): Promise<void> {
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1_000);
+}
+
+/** The title and revision the library database holds for the chart `page` has open. */
+export async function storedChart(page: Page): Promise<{ title: string; revision: number }> {
+  const id = decodeURIComponent(new URL(page.url()).hash.split('/')[2] ?? '');
+  return page.evaluate(async (chartId) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('openstudio');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Could not open the library.'));
+    });
+    try {
+      const meta = await new Promise<{ title: string; revision: number } | undefined>(
+        (resolve, reject) => {
+          const get = db.transaction('meta').objectStore('meta').get(chartId);
+          get.onsuccess = () => resolve(get.result);
+          get.onerror = () => reject(get.error ?? new Error('Could not read the chart.'));
+        },
+      );
+      if (!meta) throw new Error(`No stored chart has the id "${chartId}".`);
+      return { title: meta.title, revision: meta.revision };
+    } finally {
+      db.close();
+    }
+  }, id);
+}
+
+/**
+ * Edits the title in View JSON and presses Apply, leaving the dialog open.
+ * Returns the dialog so the caller can check what it says.
+ */
+export async function applyJsonTitle(page: Page, title: string): Promise<Locator> {
+  await documentMenuTrigger(page).click();
+  await page.getByRole('button', { name: 'View JSON', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Portable JSON document', exact: true });
+  const json = dialog.getByRole('textbox', { name: 'JSON spec', exact: true });
+  const spec = JSON.parse(await json.inputValue());
+  await json.fill(JSON.stringify({ ...spec, chrome: { ...spec.chrome, title } }));
+  await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
+  return dialog;
+}
+
 /** Asserts the open editor's document title in the top bar. */
 export async function expectChartTitle(page: Page, title: string): Promise<void> {
   await expect(
