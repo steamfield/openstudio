@@ -33,3 +33,22 @@ export async function chooseLibraryAction(page: Page, title: string, action: str
   await page.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
+
+/** Backdates a stored chart's `updatedAt` in IndexedDB by `hours` so an edit visibly changes its label. */
+export async function backdateLibraryChart(
+  _page: Page,
+  _title: string,
+  _hours: number,
+): Promise<void> {
+  throw new Error('not implemented: backdateLibraryChart');
+}
+
+/** Returns the edited-time text shown on the library row for `title`. */
+export async function libraryEditedTime(_page: Page, _title: string): Promise<string> {
+  throw new Error('not implemented: libraryEditedTime');
+}
+
+/** Renames the chart open in `page` through the document menu and waits for the save to complete. */
+export async function renameOpenChart(_page: Page, _title: string): Promise<void> {
+  throw new Error('not implemented: renameOpenChart');
+}

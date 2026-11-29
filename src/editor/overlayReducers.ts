@@ -65,4 +65,6 @@ export const overlayReducers = {
     saveFailureKind: kind,
     notice: failedSaveNotice(state.notice, message, kind),
   }),
+  chartLockLost: (state) => ({ ...state, access: 'viewer' }),
+  chartLockGained: (state) => ({ ...state, access: 'owner' }),
 } satisfies Partial<ActionReducers>;

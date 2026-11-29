@@ -127,4 +127,18 @@ describe('editor state: document and history', () => {
     expect(state).toMatchObject({ roles: {}, previewYear: null });
     expect(state.selection).toEqual(EMPTY_SELECTION);
   });
+
+  it('starts as owner with no unsaved edit time', () => {
+    const state = initialEditorState();
+    expect(state.access).toBe('owner');
+    expect(state.unsavedSince).toBeNull();
+  });
+
+  it('flips chart access on lock loss and gain without changing the rest of the state', () => {
+    const start = initialEditorState();
+    const viewer = run(start, { type: 'chartLockLost' });
+    expect(viewer).toEqual({ ...start, access: 'viewer' });
+    const owner = run(viewer, { type: 'chartLockGained' });
+    expect(owner).toEqual({ ...viewer, access: 'owner' });
+  });
 });

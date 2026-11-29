@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { thumbnailFor } from '../charts/thumbnail';
+import { newProject } from '../core/project';
+import { isSupported } from '../core/spec-kind';
+import { referencePatterns, revenueSpec } from '../patterns';
+
+const MAX_THUMBNAIL_BYTES = 16 * 1024;
+
+function tableSpec() {
+  const pattern = referencePatterns.find((item) => item.id === 'table');
+  if (!pattern || !isSupported(pattern.spec)) {
+    throw new Error('Expected a supported table pattern.');
+  }
+  return structuredClone(pattern.spec);
+}
+
+describe('thumbnailFor', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders SVG text under 16 KB for the revenue sample without its title text', () => {
+    const project = newProject(structuredClone(revenueSpec));
+    const svg = thumbnailFor(project.spec);
+    expect(svg).not.toBeNull();
+    const trimmed = svg!.trim();
+    expect(trimmed.startsWith('<svg')).toBe(true);
+    expect(trimmed.endsWith('</svg>')).toBe(true);
+    expect(new TextEncoder().encode(trimmed).length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
+    expect(trimmed).not.toContain('Amazon pulls away from its peers');
+    expect(trimmed).not.toContain('Annual revenue');
+  });
+
+  it('returns null for a table project', () => {
+    const project = newProject(tableSpec());
+    expect(thumbnailFor(project.spec)).toBeNull();
+  });
+
+  it('returns null and logs with the spec kind when rendering throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = { ...structuredClone(revenueSpec), data: [] };
+
+    expect(thumbnailFor(broken)).toBeNull();
+
+    const calls = [...warn.mock.calls, ...error.mock.calls];
+    expect(calls.length).toBeGreaterThan(0);
+    const logged = calls.flat().map(String).join(' ');
+    expect(logged).toMatch(/\b(?:chart|line)\b/i);
+  });
+});

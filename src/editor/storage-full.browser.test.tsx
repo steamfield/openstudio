@@ -1,6 +1,6 @@
 /** The editor's storage failure messages and recovery actions. */
 
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { StoreProvider } from '../app/StoreProvider';
 import { serializeProject } from '../core/project';
@@ -170,4 +170,40 @@ test('crash recovery can return to the library when it cannot save an example', 
   await expect.element(library).toBeVisible();
   await library.click({ timeout: 3000 });
   await expect.poll(() => location.hash).toBe('#/');
+});
+
+function formatLocaleTime(at: number): string {
+  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(at);
+}
+
+test('the full-storage notice names the first unsaved edit time in the browser locale and keeps it across later edits', async () => {
+  const studio = await renderStudio();
+  const status = studio.getByRole('banner').getByRole('status');
+  await expect.element(status).toMatchTextContent(/^Saved$/);
+
+  const firstEditAt = new Date(2026, 10, 28, 14, 2, 0).getTime();
+  const laterEditAt = new Date(2026, 10, 28, 14, 19, 0).getTime();
+  const firstTime = formatLocaleTime(firstEditAt);
+  const laterTime = formatLocaleTime(laterEditAt);
+
+  let clock = firstEditAt;
+  const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+  onTestFinished(() => nowSpy.mockRestore());
+
+  failChartWrites();
+  await renameDocument(studio, 'First unsaved edit');
+  await expect.element(status).toMatchTextContent(/^Not saved$/);
+
+  const notice = studio.getByRole('region', { name: 'Notification' });
+  await expect.element(notice.getByText(FULL_TITLE, { exact: true })).toBeVisible();
+  await expect.element(notice).toHaveTextContent(`Edits since ${firstTime}`);
+
+  clock = laterEditAt;
+  await renameDocument(studio, 'Second unsaved edit');
+  await expect
+    .element(studio.getByRole('button', { name: 'Second unsaved edit, document menu' }))
+    .toBeVisible();
+  await expect.element(status).toMatchTextContent(/^Not saved$/);
+  await expect.element(notice).toHaveTextContent(`Edits since ${firstTime}`);
+  await expect.element(notice).not.toHaveTextContent(laterTime);
 });

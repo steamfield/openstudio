@@ -31,6 +31,9 @@ export type SaveStatus = 'idle' | 'pending' | 'saved' | 'failed' | 'conflict';
 /** The kind of failure reported by a chart write. */
 export type SaveFailureKind = 'full' | 'failed';
 
+/** Whether this tab owns the chart's edit lock or views it read-only. */
+export type ChartAccess = 'owner' | 'viewer';
+
 /** The modal dialog that is open, if any. */
 export type EditorDialog = 'import' | 'json' | 'fix';
 
@@ -65,6 +68,10 @@ export interface EditorState {
   saveStatus: SaveStatus;
   /** The active save failure, retained while a retry is pending. */
   saveFailureKind: SaveFailureKind | null;
+  /** The time of the first edit not yet saved, or null when everything is saved. */
+  unsavedSince: number | null;
+  /** Whether this tab owns the chart's edit lock or views it read-only. */
+  access: ChartAccess;
   /** Why this browser is keeping edits in memory only, when storage is unavailable. */
   unavailableReason: string | null;
   /** The Visualize tab the step link reopens. */
@@ -113,6 +120,8 @@ export function initialEditorState(): EditorState {
     autosaveArmed: false,
     saveStatus: 'idle',
     saveFailureKind: null,
+    unsavedSince: null,
+    access: 'owner',
     unavailableReason: null,
     visualizeTab: 'refine',
     question: 'comparison',
@@ -169,6 +178,8 @@ export type EditorAction =
   | { type: 'saveSucceeded' }
   | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
   | { type: 'saveConflicted'; current: ChartMeta }
+  | { type: 'chartLockLost' }
+  | { type: 'chartLockGained' }
   | { type: 'routeChanged'; route: EditorRoute };
 
 /** One reducer per action type, each given the action already narrowed to its type. */
