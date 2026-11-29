@@ -88,11 +88,16 @@ export async function editCell(
   text: string,
 ): Promise<void> {
   await showRow(scope, column, row);
-  await pressCell(scope, column, row, 2);
   const editor = dataGrid(scope).getByRole('textbox', {
     name: `${column}, row ${row}`,
     exact: true,
   });
+  // React Aria ignores presses until the grid has finished scrolling, which WebKit can report
+  // late, so the double click repeats until the editor opens.
+  await expect(async () => {
+    if ((await editor.count()) === 0) await pressCell(scope, column, row, 2);
+    await expect(editor).toBeVisible({ timeout: 1_000 });
+  }).toPass({ intervals: [200], timeout: 10_000 });
   await editor.fill(text);
   await editor.press('Enter');
   await expect(editor).toHaveCount(0);
