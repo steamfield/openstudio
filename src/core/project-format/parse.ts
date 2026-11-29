@@ -4,16 +4,17 @@
  */
 
 import { type ValidationResult, validateSpec } from '@opendata-ai/openchart-engine';
-import { CHART_TYPE_LABELS, deriveChartType } from '../chart-type';
+import { CHART_TYPE_LABELS } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
-import { newProject, validateProjectSpec } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject, isPlainObjectList, isStringList } from './fields';
 import { migrateV1 } from './migrate-v1';
+import { newProject } from './new-project';
 import type { StudioProjectV2 } from './types';
-import { APP_VERSION, NewerProjectError } from './version';
+import { validateProjectSpec } from './validate-spec';
+import { NewerProjectError } from './version';
 
 function isRecipeStep(value: unknown): value is RecipeStep {
   if (
@@ -105,20 +106,7 @@ function checkV2Fields(
 }
 
 function wrapPlainSpec(value: unknown): StudioProjectV2 {
-  const spec = withAnnotationIds(checkedSpec(validateProjectSpec(value)));
-  const { source, sourceKey, sourceColumns, sourceFields } = newProject(spec);
-  return {
-    format: 'openchart-studio',
-    version: 2,
-    writtenBy: APP_VERSION,
-    chartType: deriveChartType(spec),
-    spec,
-    source,
-    sourceKey,
-    sourceColumns,
-    sourceFields,
-    recipe: [],
-  };
+  return newProject(checkedSpec(validateProjectSpec(value)));
 }
 
 function describeVersion(version: unknown): string {
@@ -129,16 +117,7 @@ function describeVersion(version: unknown): string {
   return String(version);
 }
 
-/**
- * The version 2 project `value` holds: a version 2 envelope as it is (unknown
- * top-level keys and reserved fields kept verbatim), a version 1 envelope
- * migrated, or a plain OpenChart spec wrapped as a new project with a derived
- * `chartType`.
- * @throws {NewerProjectError} When `version` is an integer above 2.
- * @throws {ProjectUpgradeError} When a version 1 envelope fails to migrate.
- * @throws {Error} When the version, spec, or a project field is invalid.
- */
-export function parseEnvelope(value: unknown): StudioProjectV2 {
+function readEnvelope(value: unknown): StudioProjectV2 {
   if (!isPlainObject(value) || value.format !== 'openchart-studio') return wrapPlainSpec(value);
 
   const { version, writtenBy } = value;
@@ -150,4 +129,20 @@ export function parseEnvelope(value: unknown): StudioProjectV2 {
   if (typeof version === 'number' && Number.isInteger(version) && version > 2)
     throw new NewerProjectError(typeof writtenBy === 'string' ? writtenBy : undefined);
   throw new Error(`This Studio project version is not supported: ${describeVersion(version)}.`);
+}
+
+/**
+ * The version 2 project `value` holds: a version 2 envelope as it is (unknown
+ * top-level keys and reserved fields kept verbatim), a version 1 envelope
+ * migrated, or a plain OpenChart spec wrapped as a new project with a derived
+ * `chartType`. Whatever the version, every annotation in the base chart and
+ * its breakpoint overrides comes back with a usable id.
+ * @throws {NewerProjectError} When `version` is an integer above 2.
+ * @throws {ProjectUpgradeError} When a version 1 envelope fails to migrate.
+ * @throws {Error} When the version, spec, or a project field is invalid.
+ */
+export function parseEnvelope(value: unknown): StudioProjectV2 {
+  const project = readEnvelope(value);
+  const spec = withAnnotationIds(project.spec);
+  return spec === project.spec ? project : { ...project, spec };
 }

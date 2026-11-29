@@ -15,7 +15,7 @@ import {
 } from '../composition';
 import { type StudioProject, updateSpec } from '../project';
 import { chartOf, type SupportedSpec } from '../spec-kind';
-import { defineOperation, readOneOf, readString } from './define';
+import { defineOperation, readObject, readOneOf, readOptional, readString } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 interface SuggestionQuery {
@@ -39,43 +39,47 @@ const DESIGN_QUESTIONS = [
 
 const RECOMMENDATION_ROLES = ['category', 'measure', 'time', 'series', 'secondMeasure'] as const;
 
-function optionalField(input: unknown, field: string): unknown {
-  if (typeof input !== 'object' || input === null) return undefined;
-  return Object.getOwnPropertyDescriptor(input, field)?.value;
-}
-
 function readComposition(input: unknown): Composition {
   const type = readString(input, 'type');
   if (isComposition(type)) return type;
   throw new OperationInputError(`“type” must be one of ${Object.keys(TILE_NAMES).join(', ')}.`);
 }
 
-function readRolesObject(input: unknown): object {
-  if (typeof input === 'object' && input !== null && !Array.isArray(input)) return input;
-  throw new OperationInputError('“roles” must be an object of field names.');
+function readCompositionRoles(input: unknown): CompositionRoles {
+  readObject(input, 'roles');
+  return {
+    x: readString(input, ['roles', 'x']),
+    y: readString(input, ['roles', 'y']),
+    series: readString(input, ['roles', 'series']),
+    end: readString(input, ['roles', 'end']),
+  };
 }
 
-function readCompositionRoles(input: unknown): CompositionRoles {
-  const roles = readRolesObject(input);
-  return {
-    x: readString(roles, 'x'),
-    y: readString(roles, 'y'),
-    series: readString(roles, 'series'),
-    end: readString(roles, 'end'),
-  };
+function readRecommendationRoles(input: unknown): RecommendationRoles {
+  readObject(input, 'roles');
+  const roles: RecommendationRoles = {};
+  for (const role of RECOMMENDATION_ROLES) {
+    const field = readOptional(input, ['roles', role], readString);
+    if (field !== undefined) roles[role] = field;
+  }
+  return roles;
 }
 
 function readSuggestionInput(input: unknown): SuggestionInput {
   const id = readString(input, 'id');
-  const draftRoles = optionalField(input, 'roles');
-  if (optionalField(input, 'question') === undefined && draftRoles === undefined) return { id };
-  const question = readOneOf(input, 'question', DESIGN_QUESTIONS);
-  const fields = readRolesObject(draftRoles);
-  const roles: RecommendationRoles = {};
-  for (const role of RECOMMENDATION_ROLES) {
-    if (optionalField(fields, role) !== undefined) roles[role] = readString(fields, role);
-  }
-  return { id, query: { question, roles } };
+  const question = readOptional(input, 'question', (from, field) =>
+    readOneOf(from, field, DESIGN_QUESTIONS),
+  );
+  const roles = readOptional(input, 'roles', readRecommendationRoles);
+  if (question === undefined && roles === undefined) return { id };
+  return {
+    id,
+    query: {
+      // Each half of the query is required once the other is given.
+      question: question ?? readOneOf(input, 'question', DESIGN_QUESTIONS),
+      roles: roles ?? readRecommendationRoles(input),
+    },
+  };
 }
 
 /** The recommendation query implied by an existing chart's encodings. */
@@ -137,11 +141,9 @@ export const chartTypeOperations: readonly AnyOperationDef[] = [
   defineOperation({
     name: 'chartType.choose',
     parse(input) {
-      const type = readComposition(input);
-      const draftRoles = optionalField(input, 'roles');
       return {
-        type,
-        roles: draftRoles === undefined ? undefined : readCompositionRoles(draftRoles),
+        type: readComposition(input),
+        roles: readOptional(input, 'roles', readCompositionRoles),
       };
     },
     label: ({ type }) => `Change chart type to ${TILE_NAMES[type]}`,
@@ -154,7 +156,7 @@ export const chartTypeOperations: readonly AnyOperationDef[] = [
     name: 'chartType.compose',
     parse: (input) => ({
       type: readComposition(input),
-      roles: readCompositionRoles(optionalField(input, 'roles')),
+      roles: readCompositionRoles(input),
     }),
     label: ({ type, roles }) => compositionLabel(type, roles),
     run: (project, { type, roles }) =>

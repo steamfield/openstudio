@@ -5,7 +5,15 @@ import type { ChartRef } from '../chart-ref';
 import { fieldType } from '../document';
 import { type StudioProject, updateSpec } from '../project';
 import { tableOf } from '../spec-kind';
-import { defineOperation, readBoolean, readNumber, readOneOf, readRef, readString } from './define';
+import {
+  defineOperation,
+  readBoolean,
+  readNumber,
+  readOneOf,
+  readOptional,
+  readRef,
+  readString,
+} from './define';
 import {
   type AnyOperationDef,
   type OperationDef,
@@ -95,21 +103,12 @@ interface ColumnTarget {
   columnIndex?: number;
 }
 
-function isInputRecord(input: unknown): input is Record<string, unknown> {
-  return typeof input === 'object' && input !== null && !Array.isArray(input);
-}
-
 function readColumnTarget(input: unknown): ColumnTarget {
   const ref = readRef(input, 'ref');
   if (ref.kind !== 'column' || ref.field === '')
     throw new OperationInputError('“ref” must name a table column, such as “column:Rate”.');
-  if (
-    !isInputRecord(input) ||
-    !Object.hasOwn(input, 'columnIndex') ||
-    input.columnIndex === undefined
-  )
-    return { ref };
-  const columnIndex = readNumber(input, 'columnIndex');
+  const columnIndex = readOptional(input, 'columnIndex', readNumber);
+  if (columnIndex === undefined) return { ref };
   if (!Number.isSafeInteger(columnIndex) || columnIndex < 0)
     throw new OperationInputError('“columnIndex” must be a whole number starting at 0.');
   return { ref, columnIndex };
@@ -156,10 +155,8 @@ function columnOperation<Input>(definition: {
 }
 
 function readColumnFormat(input: unknown): string | undefined {
-  if (isInputRecord(input) && (!Object.hasOwn(input, 'format') || input.format === undefined))
-    return undefined;
-  const format = readString(input, 'format');
-  if (resolveNumberFormatter(format)) return format;
+  const format = readOptional(input, 'format', readString);
+  if (format === undefined || resolveNumberFormatter(format)) return format;
   throw new OperationInputError(
     `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
   );

@@ -6,8 +6,8 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import type { Preparation } from '../project';
 import type { FilterRecipeStep } from './filter';
+import type { Preparation } from './legacy';
 import { runRecipe } from './run';
 import type { RecipeStep } from './types';
 

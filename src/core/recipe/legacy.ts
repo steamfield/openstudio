@@ -4,10 +4,15 @@
  * `v1-summary` and belong to the Data step.
  */
 
-import type { Preparation } from '../project';
 import type { FilterRecipeStep } from './filter';
 import type { SummarizeRecipeStep } from './summarize';
-import type { RecipeStep } from './types';
+import type { RecipeStep, SummaryOp } from './types';
+
+/** The filter and summary used by version 1 files and the Data step draft. */
+export interface Preparation {
+  filter?: { field: string; value: string };
+  summary?: { groupby: string[]; field: string; op: SummaryOp };
+}
 
 /** The id a migrated filter step gets. */
 export const V1_FILTER_ID = 'v1-filter';

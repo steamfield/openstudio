@@ -239,7 +239,8 @@ export function shippedData(project: StudioProject): ShippedData {
   };
 }
 
-function columnPhrase(columns: string[]): string {
+/** "Rate column" or "Year, Region and Rate columns", for sentences that name columns. */
+export function columnPhrase(columns: readonly string[]): string {
   if (columns.length === 1) return `${columns[0]} column`;
   return `${columns.slice(0, -1).join(', ')} and ${columns.at(-1)} columns`;
 }

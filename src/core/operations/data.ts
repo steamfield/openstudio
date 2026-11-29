@@ -1,23 +1,8 @@
-/** Operations that edit source rows, Data preparation, or the JSON design. */
+/** Operations that edit source rows and Data preparation. */
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
-import {
-  coerceField,
-  type FieldType,
-  type ImportedData,
-  MAX_IMPORT_ROWS,
-  sameRows,
-} from '../document';
-import {
-  type Preparation,
-  prepareProject,
-  replaceSource,
-  type StudioProject,
-  updateSpec,
-} from '../project';
-import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
-import { checkSource } from '../project-format/parse';
-import { isSupported, type SupportedSpec } from '../spec-kind';
+import { coerceField, type FieldType, type ImportedData } from '../document';
+import { type Preparation, prepareProject, replaceSource, type StudioProject } from '../project';
 import {
   type DataPreparation,
   filterLabel,
@@ -27,33 +12,24 @@ import {
   setSummary,
   summaryLabel,
 } from './data-recipe';
-import { defineOperation, readBoolean, readOneOf, readString } from './define';
+import {
+  defineOperation,
+  type FieldPath,
+  readBoolean,
+  readColumnNames,
+  readObject,
+  readOneOf,
+  readOptional,
+  readRows,
+  readString,
+} from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
 const SUMMARY_OPS = ['sum', 'mean', 'min', 'max', 'count'] as const;
-const DOCUMENT_AREA = 'document';
-const PREPARED_ROWS_MESSAGE =
-  'This JSON changes prepared rows. Choose Import data, then Start a new chart, to replace the source. Appearance-only edits preserve your source and preparation.';
 
-function readObject(input: unknown, field = 'input'): Record<string, unknown> {
-  if (!isPlainObject(input)) throw new OperationInputError(`“${field}” must be an object.`);
-  return input;
-}
-
-function readRows(value: unknown, field: string) {
-  if (!isPlainObjectList(value))
-    throw new OperationInputError(`“${field}” must be a list of row objects.`);
-  if (value.length > MAX_IMPORT_ROWS)
-    throw new OperationInputError(
-      `“${field}” exceeds the limit. Studio accepts up to 20,000 rows.`,
-    );
-  return value;
-}
-
-function readSourceFields(input: unknown): StudioProject['sourceFields'] {
-  if (input === undefined) return undefined;
-  const fields = readObject(input, 'sourceFields');
+function readSourceFields(input: unknown, field: FieldPath): StudioProject['sourceFields'] {
+  const fields = readObject(input, field);
   const { normalized, errors } = validateSpec({ type: 'table', data: [{}], columns: [], fields });
   if (normalized && 'type' in normalized && normalized.type === 'table') return normalized.fields;
   throw new OperationInputError(
@@ -62,62 +38,63 @@ function readSourceFields(input: unknown): StudioProject['sourceFields'] {
 }
 
 function readSourceEdit(input: unknown) {
-  const { source, sourceFields } = readObject(input);
-  return { source: readRows(source, 'source'), sourceFields: readSourceFields(sourceFields) };
+  return {
+    source: readRows(input, 'source'),
+    sourceFields: readOptional(input, 'sourceFields', readSourceFields),
+  };
 }
 
 function readReplacement(input: unknown) {
-  const { imported, mapping } = readObject(input);
-  const source = readObject(imported, 'imported');
-  const types = readObject(source.fields, 'imported.fields');
-  const requested = readObject(mapping, 'mapping');
+  readObject(input, 'imported');
+  const types = readObject(input, ['imported', 'fields']);
+  const requested = readObject(input, 'mapping');
   const replacement: ImportedData = {
-    rows: readRows(source.rows, 'imported.rows'),
-    key: readString(source, 'key'),
+    rows: readRows(input, ['imported', 'rows']),
+    key: readString(input, ['imported', 'key']),
     fields: Object.fromEntries(
-      Object.keys(types).map((key) => [key, readOneOf(types, key, FIELD_TYPES)]),
+      Object.keys(types).map((key) => [
+        key,
+        readOneOf(input, ['imported', 'fields', key], FIELD_TYPES),
+      ]),
     ),
   };
   return {
     imported: replacement,
     mapping: Object.fromEntries(
-      Object.keys(requested).map((column) => [column, readString(requested, column)]),
+      Object.keys(requested).map((column) => [column, readString(input, ['mapping', column])]),
     ),
   };
 }
 
-function readSummary(input: unknown, inputField = 'input'): NonNullable<Preparation['summary']> {
-  const { groupby } = readObject(input, inputField);
-  if (!isStringList(groupby))
-    throw new OperationInputError('“groupby” must be a list of column names.');
+/** The summary at `at` in the input; an empty path reads it from the input itself. */
+function readSummary(
+  input: unknown,
+  at: readonly string[] = [],
+): NonNullable<Preparation['summary']> {
+  readObject(input, at);
   return {
-    groupby,
-    field: readString(input, 'field'),
-    op: readOneOf(input, 'op', SUMMARY_OPS),
+    groupby: readColumnNames(input, [...at, 'groupby']),
+    field: readString(input, [...at, 'field']),
+    op: readOneOf(input, [...at, 'op'], SUMMARY_OPS),
   };
 }
 
-function readFilter(input: unknown, columnField: 'column' | 'field') {
-  return { field: readString(input, columnField), value: readString(input, 'value') };
+/** The filter at `at` in the input, whose column is named by `columnField`. */
+function readFilter(input: unknown, columnField: 'column' | 'field', at: readonly string[] = []) {
+  readObject(input, at);
+  return {
+    field: readString(input, [...at, columnField]),
+    value: readString(input, [...at, 'value']),
+  };
 }
 
 function readPreparation(input: unknown): DataPreparation {
-  const { filter, summary, restore } = readObject(input);
-  if (restore !== undefined && readBoolean(input, 'restore')) return { restore: true };
+  readObject(input, []);
+  if (readOptional(input, 'restore', readBoolean)) return { restore: true };
   return {
-    filter: filter === undefined ? undefined : readFilter(readObject(filter, 'filter'), 'field'),
-    summary: summary === undefined ? undefined : readSummary(summary, 'summary'),
+    filter: readOptional(input, 'filter', () => readFilter(input, 'field', ['filter'])),
+    summary: readOptional(input, 'summary', () => readSummary(input, ['summary'])),
   };
-}
-
-function readSpec(input: unknown): SupportedSpec {
-  const spec = readObject(readObject(input).spec, 'spec');
-  readRows(spec.data, 'spec.data');
-  const { normalized, errors } = validateSpec(spec);
-  if (normalized && isSupported(normalized)) return normalized;
-  const reason =
-    errors.map(({ message }) => message).join('\n') || 'Choose a chart, map, or table.';
-  throw new OperationInputError(`“spec” is invalid. ${reason}`);
 }
 
 /**
@@ -189,19 +166,19 @@ export const dataOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'data.clearFilter',
-    parse: readObject,
+    parse: (input) => readObject(input, []),
     label: () => filterLabel(),
     run: (project, _input, context) => setFilter(project, undefined, context),
   }),
   defineOperation({
     name: 'data.setSummary',
-    parse: readSummary,
+    parse: (input) => readSummary(input),
     label: summaryLabel,
     run: setSummary,
   }),
   defineOperation({
     name: 'data.clearSummary',
-    parse: readObject,
+    parse: (input) => readObject(input, []),
     label: () => summaryLabel(),
     run: (project, _input, context) => setSummary(project, undefined, context),
   }),
@@ -216,17 +193,5 @@ export const dataOperations: readonly AnyOperationDef[] = [
     parse: readReplacement,
     label: () => 'Replace data',
     run: (project, { imported, mapping }) => replaceSource(project, imported, mapping),
-  }),
-  defineOperation({
-    name: `${DOCUMENT_AREA}.replaceSpec`,
-    parse: readSpec,
-    label: () => 'Edit the JSON',
-    run(project, spec) {
-      if (!sameRows(spec.data, project.spec.data))
-        throw new OperationRefusedError(PREPARED_ROWS_MESSAGE);
-      const next = updateSpec(project, { ...spec, data: project.spec.data });
-      checkSource(next);
-      return next;
-    },
   }),
 ];

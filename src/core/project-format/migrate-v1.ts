@@ -5,10 +5,10 @@
  */
 
 import { deriveChartType } from '../chart-type';
-import { parseV1Project } from '../project';
 import { stepsFromPreparation } from '../recipe/legacy';
 import { withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject } from './fields';
+import { parseV1Project } from './read-v1';
 import type { StudioProjectV2 } from './types';
 import { APP_VERSION } from './version';
 
@@ -62,7 +62,7 @@ function upgradeSavedProject(value: Record<string, unknown>): StudioProjectV2 {
 /**
  * The version 2 project a version 1 envelope holds: `recipe` from its
  * preparation, `chartType` derived from its spec, `writtenBy` this build, and
- * `annotation-<n>` for each annotation without an id (n is its 1-based
+ * `annotation-<n>` for each annotation whose id is missing, empty or repeated (n is its 1-based
  * position, or the next unused number above it when that id is taken).
  * @throws {ProjectUpgradeError} When a version 1 check fails, naming the part.
  */

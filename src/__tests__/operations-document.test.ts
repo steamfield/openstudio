@@ -26,6 +26,18 @@ describe('document.rename', () => {
     });
   });
 
+  it('names an empty title as clearing it', () => {
+    const project = newProject(revenueSpec);
+    expect(rename(project, '')).toEqual({
+      ok: true,
+      project: updateSpec(project, {
+        ...revenueSpec,
+        chrome: { ...revenueSpec.chrome, title: '' },
+      }),
+      label: 'Clear the title',
+    });
+  });
+
   it('keeps an object-form title’s other keys', () => {
     const styled = {
       ...revenueSpec,
