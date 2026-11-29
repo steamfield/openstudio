@@ -35,8 +35,14 @@ test('Combobox filters the options as the user types', async () => {
   await input.fill('re');
 
   await expect.element(listbox).toBeVisible();
-  await expect.element(listbox.getByRole('option', { name: /^Region/ })).toBeVisible();
-  await expect.element(listbox.getByRole('option', { name: /^Year/ })).not.toBeInTheDocument();
+  await expect
+    .poll(() =>
+      listbox
+        .getByRole('option')
+        .elements()
+        .map((option) => option.textContent),
+    )
+    .toEqual(['Region', 'Custom order (retained)']);
 });
 
 test('Combobox shows No matches when the query has no results', async () => {
