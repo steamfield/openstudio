@@ -506,7 +506,41 @@ Test cases (browser integration unless marked):
 
 Order: a, b, c and d start from the scaffold and run in parallel. 3/a's scope beyond the skeleton is selection, clipboard, range, Delete on a range, the "Delete 3 rows" case and keeping `GridCell.tsx`'s dimming of hidden columns; 3/b fills in `RowMenu.tsx` only, from the row id and `onApply` the skeleton passes; 3/c owns the "Hidden" marker in `ColumnHeader.tsx` (3/a's `DataGrid.tsx` only renders the header); the `renderStudio` cases that need two lanes' work (hidden column dimmed with its marker, range delete through the row menu) run at the phase gate.
 
-(Lane briefs written while phase 2 runs.)
+#### Lane 3a brief
+
+- Goal: the grid selects ranges, copies and pastes TSV with spreadsheets, clears ranges, and writes every cell change through `data.setCells`.
+- Interface: `grid/selection.ts` and `grid/clipboard.ts` as in Contracts (Grid); `data.setCells` in `src/core/operations/source-cells.ts` as in the Operations table (registered by scaffold 3); `GridCell.tsx` renders one cell's view, edit, active and selected states; `DataGrid.tsx` wires native `copy` and `paste` events on the grid and keyboard selection into RAC focus.
+- Behavior: every "Grid roles", "Selection", "Copy", "Paste", "Editing" and "Speed" case, the range "Delete 3 rows" case, and the rewritten invalid-number test (the refusal shows in the editor notice row). Cells that read go through `readCell` in each column's format; one unreadable value refuses the whole call with the cell sentence. Rows past the end get new identity values the way `data.insertRows` will (`_rowId` values from the project's id source); columns past the end are "Column N" with the next free N.
+- Decisions already made: Decisions (Grid, Cells); selection is view-index based; a hidden column stays in the grid, dimmed, and in copies.
+- Out of scope: the row menu (3/b); column menu items and the Hidden marker (3/c); XLSX (3/d).
+- Done when: the lane table's row.
+
+#### Lane 3b brief
+
+- Goal: each row header has a menu that inserts rows above or below and deletes the row.
+- Interface: `RowMenu` (props from the scaffold stub: the row's identity value, its view row number, `onApply`); `data.insertRows` and `data.deleteRows` in `src/core/operations/source-rows.ts` as in the Operations table.
+- Behavior: every "Rows" case except range delete, and the row half of "Notices after row changes" in node form (row indexes shift). Inserted rows are empty in every column with fresh identity values; delete takes identity values, so undo restores the same identities. Limits: 20,000 rows, the sentences in the Operations table.
+- Decisions already made: menus open as sheets on phone through `src/ui/` primitives.
+- Out of scope: selection and range delete (3/a); columns (3/c).
+- Done when: the lane table's row.
+
+#### Lane 3c brief
+
+- Goal: the column menu renames, hides, shows and deletes columns, the table bar adds columns, and hidden columns never reach the chart or published data.
+- Interface: `renameColumn(project, from, to)` in `src/core/rename-column.ts` (every place a project names a column: chart encodings, recipe steps, `columns`, `sourceFields`, `sourceColumns`, the published policy); `data.addColumn`, `data.renameColumn`, `data.deleteColumn`, `data.setColumnHidden` in `src/core/operations/source-columns.ts`; `RenameColumnDialog`, `AddColumn`; menu items in `ColumnMenu.tsx`; the "Hidden" marker in `ColumnHeader.tsx`; `prepareSpec` drops hidden columns after `runRecipe`.
+- Behavior: every "Columns" case, with the Operations table's labels and refusal sentences (the step sentence names the step with `stepLabel`, the step-to-columns lookup is `recipe/broken.ts`'s). Rename keeps `importedAs`. Publish's withheld sentence needs no change (Decisions, Hidden columns).
+- Decisions already made: hiding or deleting a column the chart uses is refused; the identity key cannot be renamed.
+- Out of scope: sort (4/c); cell editing (3/a).
+- Done when: the lane table's row.
+
+#### Lane 3d brief
+
+- Goal: XLSX files import on the new-chart screen and in the import dialog, with a sheet picker for workbooks with several sheets, and data files over 5 MB get the sized limit sentence.
+- Interface: `readWorkbook(bytes: ArrayBuffer): Promise<{ sheets: { name: string; cells: Cell[][] }[] }>` in `src/charts/xlsx.ts` (the only importer of `read-excel-file/universal`, by dynamic `import()`); `readDataFile(file: File): Promise<{ kind: 'text'; text: string } | { kind: 'workbook'; sheets: … }>` in `src/charts/read-data-file.ts`; `SheetPicker` (a radio group in a dialog, "Which sheet?"); the dialog and new-chart screen call `importTable` (scaffold 3) with `tableFromCells(sheet.cells)`.
+- Behavior: every "XLSX" case, the file limit sentence through `limitMessage`, and the errors from the Error model as `ImportRefusedError` (a failed lazy load keeps `cause` and is logged once). Dismissing the picker imports nothing. The drop zone captions read "CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.".
+- Decisions already made: Decisions (XLSX); Excel cells keep their type (Assumptions); the main chunk grows by at most 2 KB.
+- Out of scope: ODS; the grid; paste.
+- Done when: the lane table's row.
 
 ### Phase 4: the recipe: filter, sort, stack, header row and swap
 
