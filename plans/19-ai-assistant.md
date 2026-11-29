@@ -192,9 +192,9 @@ People now expect to type a request and see the artifact change, with undo. They
 
 ## Open questions
 
-- [ ] Panel placement. Left of the canvas keeps the inspector visible, which makes the assistant's changes legible. The alternative is a fourth inspector tab. The mocks in RFC 01 should show both.
-- [ ] Which model is the default? Choose from evaluation results on cost, speed and success rate, and revisit it each release.
-- [ ] Should the conversation be saved inside the project file? It helps handoff, and it may contain data samples that the author did not expect to export.
+- [x] Decided 2026-11-29: docked left of the canvas, as Figma, Canva and code editors place an assistant beside the work, and as `Assistant.dc.html` draws it. Panel placement. Left of the canvas keeps the inspector visible, which makes the assistant's changes legible. The alternative is a fourth inspector tab. The mocks in RFC 01 should show both.
+- [ ] Which model is the default? Not a call to make now: the evaluation picks it when this RFC is built. Choose from evaluation results on cost, speed and success rate, and revisit it each release.
+- [x] Decided 2026-11-29: kept with the chart in the library so handoff works, and left out of exported project files, embeds and bundles, as `sprint-operations-library.md` already assumes. Should the conversation be saved inside the project file? It helps handoff, and it may contain data samples that the author did not expect to export.
 
 ## Handoff
 

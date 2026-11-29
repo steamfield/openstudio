@@ -206,6 +206,8 @@ Playwright, each with its boundary: a theme and the default survive a reload, an
 
 ## Open decisions
 
+Decided 2026-11-29, under the user's direction to take the conventional default where one exists: all four recommendations stand. An upload attestation checkbox is how hosted design tools handle font licensing they cannot verify.
+
 - **Do project files carry font files?** Recommended: no. Project files name families; theme files, backups and RFC 11's embed carry the WOFF2 data. A project opened elsewhere without its theme renders in the fallback font.
 - **Font licensing.** A WOFF2's embedding permission is inside its compressed tables and cannot be read cheaply. Recommended: no check; a required checkbox at upload, "I may embed this font in published charts", with the note that fonts ship inside every export and embed.
 - **Which three built-ins?** Recommended: Broadsheet (serif editorial), Wire (compact, for dashboards) and High contrast (derived from Clarity), each with bundled open-licensed fonts.

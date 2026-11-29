@@ -188,6 +188,8 @@ Playwright: none. Every case above runs in Vitest browser mode, phone width incl
 
 ## Open decisions
 
+Decided 2026-11-29, under the user's direction to take the conventional default where one exists: all three recommendations stand. For 2, phase 2 ships "Show on phones" and "may move to notes", and Hide follows in phase 5 when the engine item lands; holding phase 2 for one control would delay every other annotation Must.
+
 1. **Preview year on entering Annotate.** Recommended: clear it, as the switch does today (`canvasReducers.ts:15-21`), and hide the year control there. The alternative keeps the year and leaves the chart read-only with a hint.
 2. **Deferring "hide on phones".** It is a product-plan Must, and 9.2.2 cannot express it. Recommended: ship "Show on phones" and "may move to notes" in phase 2 and add Hide in phase 5 when the engine item lands, rather than holding phase 2. This deferral needs the user's OK.
 3. **Tooltip title column.** Recommended: leave it out of v1 and let the engine's choice stand until OpenChart has a title slot.

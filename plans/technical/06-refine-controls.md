@@ -213,6 +213,8 @@ Playwright, one case: the panel-length metric measures layout at 900px, the name
 
 ## Open decisions
 
+Decided 2026-11-29, under the user's direction to take the conventional default where one exists: all three recommendations stand.
+
 1. **Switching to Highlight drops custom series colors until E2.** Recommended: accept it; Undo restores them.
 2. **Range before E1: both ends required, or hold the range control.** Recommended: both-ends ranges in phase 3 with help text.
 3. **The muted ("Bar color") swatch on `Main.dc.html`.** The product plan says the muted gray comes from the theme. Recommended: drop it from the board and let RFC 10 set it once E2 makes it theme-driven.

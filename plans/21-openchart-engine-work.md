@@ -1,6 +1,6 @@
 # 21. OpenChart engine work
 
-> **Status:** ONGOING. Items land in OpenChart ahead of each consuming spec; RFC 09's plan carries table selection, table SVG and date formats as its phase 2. Engine bugs found so far: tryopendata/openchart#140, #141, #142, #146, #147, #148. The technical RFCs added the items under "Added by the technical RFCs"
+> **Status:** ONGOING. Items land in OpenChart ahead of each consuming spec; RFC 09's plan carries table selection, table SVG and date formats as its phase 2. Engine bugs found so far: tryopendata/openchart#140, #141, #142, #146, #147, #148. #140, #141 and #142 are fixed in OpenChart 9.2.3, which OpenStudio uses from 2026-11-29; #146, #147 and #148 are open. The technical RFCs added the items under "Added by the technical RFCs"
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 0 onward (starts in the foundation phase and runs ahead of each consuming spec)
@@ -191,8 +191,8 @@ The technical RFCs for 05, 06, 07, 10 and 11 checked their engine needs against 
 
 ## Open questions
 
-- [ ] Does browser-free PNG belong in OpenChart (a rasterizing export) or in the OpenStudio server? Recommendation: in OpenChart's static package, so the CLI and other users get it.
-- [ ] Which locales first? The list above is a guess; the first design partners should set it.
+- [x] Decided 2026-11-29: in OpenChart, so the CLI and other hosts get it. Does browser-free PNG belong in OpenChart (a rasterizing export) or in the OpenStudio server? Recommendation: in OpenChart's static package, so the CLI and other users get it.
+- [x] Decided 2026-11-29: ship the list above; design partners correct it. Which locales first? The list above is a guess; the first design partners should set it.
 
 ## Handoff
 

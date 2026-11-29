@@ -239,6 +239,8 @@ The product plan has the HTML table fallback as a Must. This RFC moves it to pha
 
 ## Open decisions
 
+Decided 2026-11-29, under the user's direction to take the conventional default where one exists: all seven recommendations stand. The runtime ships at about 280 KB gzipped with a size ratchet in CI, and the ratchet lowers when OpenChart splits its entry points.
+
 1. **Runtime size.** Ship v1 at about 280 KB gzipped with a ratchet, or hold the embed until OpenChart splits its entry points. Recommended: ship.
 2. **CSV.** Recommended and planned in phase 1: "Download data" beside the published-data sentence instead of a format in the Image card.
 3. **PDF.** Recommended: out of v1; vector PDF later as an OpenChart export.

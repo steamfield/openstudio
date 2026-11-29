@@ -203,9 +203,9 @@ Authors expect a neutral frame, a visible preview at a chosen width, and labeled
 
 ## Open questions
 
-- [ ] Accent hue. Recommendation is blue for selection with ink for primary actions. The alternative is keeping teal as brand continuity with OpenChart, at the cost of colliding with data colors.
-- [ ] Is there an OpenData brand palette or wordmark the product should inherit?
-- [ ] Headless library. Recommendation is React Aria Components, because it includes color picker parts and has strong touch support. Radix is the fallback. Verify bundle size against the current build before committing.
+- [x] Accent hue. Settled by `DESIGN.md`: one `accent` (`#07798d` light, `#22d3ee` dark) for focus, the primary button, the current tab and selection. Recommendation is blue for selection with ink for primary actions. The alternative is keeping teal as brand continuity with OpenChart, at the cost of colliding with data colors.
+- [x] Decided 2026-11-29: no; OpenStudio carries the OpenChart mark and its own name, as `DESIGN.md` sets out. Is there an OpenData brand palette or wordmark the product should inherit?
+- [x] Headless library. Settled: React Aria Components, in use in `src/ui/`. Recommendation is React Aria Components, because it includes color picker parts and has strong touch support. Radix is the fallback. Verify bundle size against the current build before committing.
 
 ## Handoff
 

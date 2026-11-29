@@ -274,18 +274,23 @@ Interface work follows `DESIGN.md` once RFC 01 produces it.
 
 ## Decisions still open
 
-| Decision | Spec | Recommendation |
+None at the plan level. On 2026-11-29 the user asked for every call that has a conventional answer to be made; these were settled then, and each spec's open questions are marked:
+
+| Decision | Spec | Decided |
 | --- | --- | --- |
-| Accent color, and whether OpenStudio carries OpenData branding | 01 | One blue accent for selection and focus; settle branding before the mocks |
-| Headless component library | 01 | React Aria Components, with Radix as the fallback |
-| Inspector on the right or controls on the left | 02 | Right; mock both |
-| Assistant panel placement | 19 | Docked left of the canvas; mock it against an inspector tab |
-| Assistant changes apply at once with undo, or wait for approval | 19 | Apply at once; test with five authors |
-| Which locales ship first | 21 | Start from the list in RFC 21; let design partners correct it |
-| One hostname with sandboxed published pages, or two hostnames required | 12, 13 | One by default so install stays simple, two documented as hardening; get a security review |
-| Server framework and repo layout | 12 | Bun with workspaces; pick the router to match the rest of the OpenData stack |
-| Whether browser-free PNG lives in OpenChart or the server | 21 | OpenChart, so the CLI and other users get it |
+| Accent color, and whether OpenStudio carries OpenData branding | 01 | One teal `accent` as `DESIGN.md` sets it; OpenStudio carries the OpenChart mark and its own name, not OpenData's |
+| Headless component library | 01 | React Aria Components (in use) |
+| Inspector on the right or controls on the left | 02 | Right (built) |
+| Assistant panel placement | 19 | Docked left of the canvas, as the Assistant boards draw it |
+| Assistant changes apply at once with undo, or wait for approval | 19 | Apply at once, with the per-reply change list and one-step undo; test with five authors |
+| Assistant default model | 19 | Not decided now: the evaluation picks it when RFC 19 is built |
+| Which locales ship first | 21 | The list in RFC 21; design partners correct it |
+| One hostname with sandboxed published pages, or two hostnames required | 12, 13 | One hostname by default: published pages are served with a `sandbox` CSP (no `allow-same-origin`) and the session cookie is `SameSite=Strict`. Two hostnames are documented as hardening. A security review signs this off before RFC 13 ships |
+| Server framework and repo layout | 12 | Bun with workspaces; the router is chosen when RFC 12 is written, to match the rest of the OpenData stack |
+| Whether browser-free PNG lives in OpenChart or the server | 21 | OpenChart |
 | Locking in place of real-time co-editing | 15 | Locking; ask the first three teams how often two people edit one chart |
+
+The technical RFCs' and execution plans' own open decisions were settled the same day; see each document's Open decisions section.
 
 ## Not planned
 

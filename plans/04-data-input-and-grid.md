@@ -146,9 +146,9 @@ Authors expect paste to work, expect each column to be a series, and expect to b
 
 ## Open questions
 
-- [ ] Grid library. Candidates are Glide Data Grid and TanStack Table with a virtualizer. Decide on range selection, clipboard support, keyboard access, license and maintenance status after a one-day spike.
-- [ ] XLSX parser choice and its license and distribution terms.
-- [ ] Formula language for computed columns: OpenChart's `CalculateTransform` expression syntax, or spreadsheet-style formulas as Datawrapper uses?
+- [x] Grid library. Decided 2026-11-29: React Aria Components `Table` with `Virtualizer` and our own range selection, with RevoGrid as the fallback if the phase 3 spike fails (`sprint-data-grid.md`, open decision 1). Candidates are Glide Data Grid and TanStack Table with a virtualizer. Decide on range selection, clipboard support, keyboard access, license and maintenance status after a one-day spike.
+- [x] Decided 2026-11-29: `read-excel-file` from npm (MIT, `.xlsx` only). XLSX parser choice and its license and distribution terms.
+- [x] Decided 2026-11-29: spreadsheet-style, since that is what newsroom authors already type: column names, arithmetic, and Excel function names such as `ROUND` and `IF`, compiled to `CalculateTransform` expressions. The project keeps the formula text the author wrote, so the language can grow without migrating saved charts. Computed columns stay a deferred Should. Formula language for computed columns: OpenChart's `CalculateTransform` expression syntax, or spreadsheet-style formulas as Datawrapper uses?
 
 ## Handoff
 

@@ -135,7 +135,7 @@ Authors expect to act on a column by clicking it. Bring settings to the column, 
 
 ## Open questions
 
-- [ ] Is a PNG of only the first page acceptable, or should export offer "all rows" as a tall image?
+- [x] Decided 2026-11-29: the PNG shows the reader's first view; "all rows" can follow as one Publish control (`sprint-tables.md`, open decision 1). Is a PNG of only the first page acceptable, or should export offer "all rows" as a tall image?
 
 ## Handoff
 

@@ -310,6 +310,8 @@ Each cause has exactly one surface. Today's dead-end sentence (`composition.ts:2
 
 ## Open decisions
 
+Decided 2026-11-29, under the user's direction to take the conventional default where one exists: all four defaults below stand. Columns above the gallery and a suggestion row match how Datawrapper and Excel's recommended charts lead with the data and the top picks; opening on the first suggestion keeps the happy path one step, and Undo reverses it.
+
 1. **Order of the tab.** Default: Columns above the gallery, as the `ChartType` board shows.
 2. **Suggestions as a row or as hints on tiles.** Default: the row (`ChartType`), since it still works when the suggested tiles sit in different groups.
 3. **Names for the stack's key and value.** Default: "Series" and "Value"; RFC 06's axis title control renames what readers see.
