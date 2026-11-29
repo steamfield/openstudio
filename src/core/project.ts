@@ -6,7 +6,7 @@ import { checkImportSize } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
-import { checkColumnMeta } from './project-format/column-meta';
+import { checkColumnMeta, checkSourceReading } from './project-format/column-meta';
 import { isPlainObject } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
 import type { StudioProjectV2 } from './project-format/types';
@@ -77,6 +77,7 @@ export function parseProject(text: string): StudioProject {
   if (!envelope) checkImportSize(text);
   const project = parseEnvelope(value);
   if (project.columns !== undefined) checkColumnMeta(project.columns);
+  if (project.sourceReading !== undefined) checkSourceReading(project.sourceReading);
   if (!envelope || value.version !== 2) return project;
   return { ...project, spec: checkedPreparedSpec(project, project.recipe) };
 }
