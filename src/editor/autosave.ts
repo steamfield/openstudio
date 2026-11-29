@@ -15,6 +15,7 @@ import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '
 import { parseAppRoute } from '../app/routes';
 import { chartTitle } from '../charts/chart-record';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
+import { ImportRefusedError } from '../core/errors';
 import { type StudioProject, serializeProject } from '../core/project';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
@@ -34,6 +35,8 @@ function heldDownload(project: StudioProject): AppDownload | undefined {
   try {
     return { name: 'openchart.studio.json', contents: serializeProject(project) };
   } catch (cause) {
+    // A project over the size limit has no file to offer; the failed save already logged it.
+    if (cause instanceof ImportRefusedError) return undefined;
     console.error('Could not hold the unsaved project for download.', cause);
     return undefined;
   }

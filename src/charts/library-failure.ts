@@ -23,7 +23,7 @@ export function libraryFailureDetail(cause: unknown): string {
   if (cause instanceof StoreFullError)
     return 'This browser is out of space; download a project or delete charts.';
   if (cause instanceof StoreUnavailableError)
-    return 'This browser could not use its chart storage. Reload the page and try again.';
+    return 'Chart storage is not working. Reload the page and try again.';
   if (cause instanceof StaleWriteError)
     return 'This chart changed in another tab. Refresh the list and try again.';
   if (cause instanceof ChartNotFoundError)

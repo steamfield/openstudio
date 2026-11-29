@@ -20,7 +20,7 @@ test('a chart that cannot be read shows a fixed sentence on the library, not the
   await expect
     .element(
       studio.getByText(
-        'This browser could not open the chart. This browser could not use its chart storage. Reload the page and try again.',
+        'The chart could not be opened. Chart storage is not working. Reload the page and try again.',
         { exact: true },
       ),
     )

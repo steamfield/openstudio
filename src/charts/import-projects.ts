@@ -39,7 +39,7 @@ export interface ImportProjectsResult {
 type StoreStop = StoreFullError | StoreUnavailableError;
 
 /** The reason shown for a file that failed in a way that is a bug, not a refusal. */
-const UNREADABLE_FILE = 'This file could not be imported.';
+const UNREADABLE_FILE = 'This file could not be imported. Try again.';
 
 function formatParseError(error: unknown): string {
   if (error instanceof SyntaxError) return INVALID_JSON;

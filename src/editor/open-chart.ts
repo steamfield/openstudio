@@ -61,7 +61,7 @@ export function useOpenChart(
       if (!isCurrent()) return;
       console.error('Could not open the chart.', error);
       openLibrary(
-        { message: `This browser could not open the chart. ${libraryFailureDetail(error)}` },
+        { message: `The chart could not be opened. ${libraryFailureDetail(error)}` },
         true,
       );
     }
