@@ -1,35 +1,21 @@
 /** The local chart library, its search and its row actions. */
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import type { ChartMeta } from '../store/types';
 import { Button, Notice, TextField } from '../ui';
+import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
 import { LibraryTopBar } from './LibraryTopBar';
 import { countLine, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
+import { useLibraryBackup } from './useLibraryBackup';
 import { useLibraryCharts } from './useLibraryCharts';
 
-function BackupNotice() {
-  const backupDescription = useId();
-  return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-t-line-strong border-b border-b-line py-3">
-      <p className="type-body-strong grow text-ink">
-        Stored in this browser. Back up to keep them safe.
-      </p>
-      <span id={backupDescription} hidden>
-        Arrives with backup
-      </span>
-      <Button isDisabled aria-describedby={backupDescription}>
-        Back up all
-      </Button>
-      <Button variant="ghost" isDisabled aria-describedby={backupDescription}>
-        Import projects
-      </Button>
-    </div>
-  );
+function errorMessage(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 /** Lists charts stored in this browser and lets the author manage them. */
@@ -37,6 +23,7 @@ export function LibraryScreen() {
   const { store, unavailableReason } = useChartStore();
   const { charts, failure, refresh } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
+  const backup = useLibraryBackup(store, refresh);
   const loadError = failure?.cause;
   return (
     <>
@@ -49,14 +36,20 @@ export function LibraryScreen() {
       </LibraryTopBar>
       <main className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 px-4 py-8 wrap-anywhere sm:px-8">
         <h1 className="type-headline text-ink">Charts</h1>
-        <BackupNotice />
+        <BackupStrip
+          onBackupAll={() => void backup.backupAll()}
+          onImportFiles={(files) => void backup.importFiles(files)}
+          isBackingUp={backup.isBackingUp}
+          isImporting={backup.isImporting}
+        />
         {unavailableReason && <Notice tone="danger" title={unavailableReason} />}
+        {backup.feedback && <Notice tone={backup.feedback.tone} title={backup.feedback.message} />}
         {actions.notice && <Notice title={actions.notice.message} actions={undoButton(actions)} />}
         {actions.problem && <Notice tone="danger" title={actions.problem} />}
         {failure && (
           <Notice
             tone="danger"
-            title={`Could not load the chart library. ${loadError instanceof Error ? loadError.message : String(loadError)}`}
+            title={`Could not load the chart library. ${errorMessage(loadError)}`}
             actions={<Button onPress={refresh}>Try again</Button>}
           />
         )}

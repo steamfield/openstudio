@@ -17,9 +17,11 @@ The editor has three steps, Data, Visualize and Publish. Each chart edit runs as
 
 ## Your data
 
-OpenStudio parses CSV, TSV and JSON files locally and saves charts to the library in your browser profile and origin. Private browsing, clearing site data or switching browsers or hosts can make the library unavailable.
+OpenStudio parses CSV, TSV and JSON files locally and keeps your chart library in this browser's IndexedDB (`openstudio`) for the current profile and origin. On the first save, OpenStudio requests persistent storage (`navigator.storage.persist()`) so the browser is less likely to evict saved charts, though private browsing, clearing site data or switching browsers or hosts can still remove or hide the library. If IndexedDB cannot open, OpenStudio falls back to in-memory storage and warns that charts are not being kept.
 
-Use **Download project** to keep the source data, recipe, visualization and published-data policy in a version 2 `.studio.json` file. OpenStudio upgrades version 1 projects when it opens them. A damaged chart's library row offers **Download raw file** to recover its original text.
+Use **Back up all** on the library to download one `.zip` archive of every non-deleted chart (`.studio.json` for readable charts and `.raw.json` for damaged or newer ones), and **Import projects** to restore `.studio.json`, `.json` and backup `.zip` files as new charts (up to 500 files, 20 MB per file and 100 MB total). Use **Download project** to keep a single chart's source data, recipe, visualization and published-data policy in a version 2 `.studio.json` file. OpenStudio upgrades version 1 projects when it opens them. A damaged chart's library row offers **Download raw file** to recover its original text.
+
+One tab owns an open chart at a time; opening the same chart in a second tab shows it read-only until you choose **Take over** or close the first tab, and open library tabs refresh when another tab saves. Hiding a tab flushes pending edits, but closing a tab mid-save can lose the last edit.
 
 Publish shows which columns and prepared rows the CSV download contains. For example, it can say “What leaves with the chart: the Year and Rate columns, 10 rows. The Note column stays in this project.”
 
