@@ -15,7 +15,7 @@ function thrownBy(run: () => unknown): unknown {
 }
 
 describe('format refusals are typed', () => {
-  it('a project whose field has has an invalid field is a ProjectFormatError', () => {
+  it('a project with an invalid field is a ProjectFormatError', () => {
     const text = JSON.stringify({
       format: 'openchart-studio',
       version: 2,
