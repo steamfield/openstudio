@@ -110,6 +110,11 @@ type FormattableKind = 'number' | 'date';
 /** One date directive of d3-time-format, such as `%Y`, `%b` or `%-d`. */
 const DATE_DIRECTIVE = /%[-_0]?[A-Za-z]/;
 
+/** Whether `format` has a date directive, which makes it a date format. */
+export function isDateFormat(format: string): boolean {
+  return DATE_DIRECTIVE.test(format);
+}
+
 /**
  * The kind of values the column holds, when a format applies to them.
  * @throws {OperationRefusedError} When the column holds neither numbers nor dates.
@@ -128,7 +133,7 @@ function requireFormattableColumn(spec: TableSpec, { key }: TableColumn): Format
  */
 function requireFormatFor(kind: FormattableKind, format: string): void {
   if (kind === 'date') {
-    if (DATE_DIRECTIVE.test(format)) return;
+    if (isDateFormat(format)) return;
     throw new OperationInputError(
       `“format” cannot use “${format}” for dates. Choose a date format or use Automatic.`,
     );
@@ -139,10 +144,18 @@ function requireFormatFor(kind: FormattableKind, format: string): void {
   );
 }
 
-/** The column with a number format, or none when `format` is undefined. */
+/**
+ * The column with a number format, or none when `format` is undefined. A `temporal` type left
+ * from when the field held dates is dropped, since it would draw numbers as dates.
+ */
 function withNumberFormat(column: TableColumn, format: string | undefined): TableColumn {
-  const { format: _format, ...kept } = column;
+  const { format: _format, ...rest } = column;
+  const kept = rest.type === 'temporal' ? withoutType(rest) : rest;
   return format === undefined ? kept : { ...kept, format };
+}
+
+function withoutType({ type: _type, ...kept }: TableColumn): TableColumn {
+  return kept;
 }
 
 /** The column with a date format and the temporal type that applies it, or neither when `format` is undefined. */

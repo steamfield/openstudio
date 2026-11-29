@@ -1,4 +1,6 @@
+import type { TableSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
+import { updateSpec } from '../../../core/project';
 import { renderStudio } from '../../../test/studio';
 import { countriesProject } from '../../../test/table-fixtures';
 import { preview, readDocument, type Studio, select } from '../../../test/visualize-step';
@@ -87,4 +89,19 @@ test('the Joined column shows Date format in place of Number format', async () =
 
   await expect.element(studio.getByRole('button', { name: dateFormat })).toBeVisible();
   await expect.element(studio.getByRole('button', { name: numberFormat })).not.toBeInTheDocument();
+});
+
+test('a number format left on a date column shows as Automatic, with no Custom option', async () => {
+  const project = countriesProject();
+  const spec = project.spec as TableSpec;
+  const columns = spec.columns.map((column) =>
+    column.key === 'joined' ? { ...column, format: ',.0f' } : column,
+  );
+  const studio = await renderStudio({ project: updateSpec(project, { ...spec, columns }) });
+  await openColumn(studio, 'Joined');
+
+  const trigger = studio.getByRole('button', { name: dateFormat });
+  await expect.element(trigger).toHaveTextContent('Automatic');
+  await trigger.click();
+  await expect.element(studio.getByRole('listbox').getByRole('option')).toHaveLength(5);
 });

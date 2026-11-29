@@ -1,3 +1,4 @@
+import { isDateFormat } from '../../../core/operations/refine-table';
 import type { SelectOption } from '../../../ui';
 import { AUTOMATIC } from './number-formats';
 
@@ -21,8 +22,19 @@ export const DATE_FORMAT_PRESETS: readonly SelectOption<string>[] = [
  * authored format stays visible and selectable.
  */
 export function dateFormatOptions(current?: string): SelectOption<string>[] {
-  const isCustom = !!current && !DATE_FORMAT_PRESETS.some((preset) => preset.value === current);
+  const isCustom =
+    !!current &&
+    isDateFormat(current) &&
+    !DATE_FORMAT_PRESETS.some((preset) => preset.value === current);
   return isCustom
     ? [{ value: current, label: `Custom · ${current}` }, ...DATE_FORMAT_PRESETS]
     : [...DATE_FORMAT_PRESETS];
+}
+
+/**
+ * The option value for `current`: the format when it is a date format, else {@link AUTOMATIC},
+ * because the engine ignores a leftover number format on a date column.
+ */
+export function dateFormatValue(current?: string): string {
+  return current && isDateFormat(current) ? current : AUTOMATIC;
 }

@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { Select } from '../../../ui';
-import { dateFormatOptions } from './date-formats';
-import { formatOption, toFormat } from './number-formats';
+import { dateFormatOptions, dateFormatValue } from './date-formats';
+import { toFormat } from './number-formats';
 
 /** A Select over the date format presets, for a date column's "Date format" field. */
 
@@ -19,7 +19,7 @@ export function DateFormatSelect({ value, onChange }: DateFormatSelectProps): JS
     <Select
       label="Date format"
       options={dateFormatOptions(value)}
-      value={formatOption(value)}
+      value={dateFormatValue(value)}
       onChange={(option) => onChange(toFormat(option))}
     />
   );

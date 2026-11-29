@@ -7,11 +7,13 @@ import { updateSpec } from '../project';
 const joined = { ref: 'column:joined' };
 const plainJoined = { key: 'joined', label: 'Joined', priority: 2 } as const;
 
-/** The countries project with its Joined column replaced by `column`. */
-function withJoined(column: TableSpec['columns'][number]) {
-  const columns = countriesTable.columns.map((each) => (each.key === 'joined' ? column : each));
+/** The countries project with the column for `key` replaced by `column`. */
+function withColumn(column: TableSpec['columns'][number], key: string) {
+  const columns = countriesTable.columns.map((each) => (each.key === key ? column : each));
   return updateSpec(countriesProject(), { ...countriesTable, columns });
 }
+
+const withJoined = (column: TableSpec['columns'][number]) => withColumn(column, 'joined');
 
 it('writes a date format and the temporal type on a date column', () => {
   expectEdit(
@@ -50,9 +52,23 @@ it('refuses a number format on a date column as input, naming the format', () =>
 });
 
 it('refuses text with no date directive on a date column', () => {
-  expect(
-    run(countriesProject(), 'tableColumn.setFormat', { ...joined, format: 'March' }),
-  ).toMatchObject({ ok: false, reason: 'input' });
+  expect(run(countriesProject(), 'tableColumn.setFormat', { ...joined, format: 'March' })).toEqual({
+    ok: false,
+    reason: 'input',
+    message: '“format” cannot use “March” for dates. Choose a date format or use Automatic.',
+  });
+});
+
+it('drops a temporal type left on a column that is now numbers', () => {
+  const stale = withColumn(
+    { key: 'population', label: 'Population', priority: 2, format: '%Y', type: 'temporal' },
+    'population',
+  );
+  const result = run(stale, 'tableColumn.setFormat', { ref: 'column:population' });
+  if (!result.ok) throw new Error(result.message);
+  expect(result.project).toEqual(
+    withColumn({ key: 'population', label: 'Population', priority: 2 }, 'population'),
+  );
 });
 
 it('refuses a date format on a number column as input, naming the format', () => {
