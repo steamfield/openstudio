@@ -5,16 +5,25 @@
  * reading never depends on the browser's locale.
  */
 
-import type { NumberFormat } from './types';
+import type { ColumnFormat, NumberFormat } from './types';
 
 /** The format of plain numbers: a decimal point, no grouping, nothing around the digits. */
-export const PLAIN_NUMBER: NumberFormat = {
+export const PLAIN_NUMBER: Readonly<NumberFormat> = Object.freeze({
   decimal: '.',
   group: '',
   prefix: '',
   suffix: '',
   parensNegative: false,
-};
+});
+
+/**
+ * Whether `format` reads numbers written with a percent sign after them, so the column holds
+ * percents stored 0 to 100. Text, date and missing formats are not percent.
+ * @throws Never.
+ */
+export function isPercentFormat(format: ColumnFormat | undefined): boolean {
+  return format?.type === 'number' && format.number.suffix.trim() === '%';
+}
 
 type Separators = Pick<NumberFormat, 'decimal' | 'group'>;
 

@@ -5,12 +5,48 @@
 
 import { CellReadError } from '../errors';
 import { dateText, readDate } from './dates';
-import { isEmptyValue } from './detect';
 import { numberText, PLAIN_NUMBER, readNumber } from './numbers';
 import type { ColumnFormat, NumberFormat } from './types';
 
+/** Values that mean "no value" in number and date columns, so they count as empty. */
+const PLACEHOLDERS: ReadonlySet<string> = new Set(['-', '–', '—', 'n/a', 'N/A', 'NA', '..', '…']);
+
 /** The value whose written form shows a number format in the refusal sentence. */
 const SAMPLE_NUMBER = 1234.5;
+
+/**
+ * The format a column of `type` is read with: its `stored` format, else today's strict one
+ * (plain numbers, ISO dates, text).
+ * @throws Never.
+ */
+export function columnFormat(type: ColumnFormat['type'], stored?: ColumnFormat): ColumnFormat {
+  if (stored) return stored;
+  if (type === 'number') return { type: 'number', number: PLAIN_NUMBER };
+  if (type === 'date') return { type: 'date', date: 'ISO' };
+  return { type: 'text' };
+}
+
+/**
+ * Whether trimmed `text` is empty for reading: blank, or one of the placeholders such as `n/a`.
+ * @throws Never.
+ */
+export function isEmptyValue(text: string): boolean {
+  return text === '' || PLACEHOLDERS.has(text);
+}
+
+/**
+ * The value `text` reads as in `format`: null for an empty or placeholder value, undefined when
+ * the text does not read. A text format reads every value, and only the empty string is null.
+ * @throws Never: text that does not read gives undefined.
+ */
+export function readValue(text: string, format: ColumnFormat): number | string | null | undefined {
+  if (format.type === 'text') return text === '' ? null : text;
+  const trimmed = text.trim();
+  if (isEmptyValue(trimmed)) return null;
+  const value =
+    format.type === 'number' ? readNumber(trimmed, format.number) : readDate(trimmed, format.date);
+  return value ?? undefined;
+}
 
 /**
  * The value to store for `text` typed or pasted into `column`: a number, ISO date text, the
@@ -27,12 +63,9 @@ export function readCell(
   format: ColumnFormat | undefined,
   column: string,
 ): number | string | null {
-  if (!format || format.type === 'text') return text === '' ? null : text;
-  const trimmed = text.trim();
-  if (isEmptyValue(trimmed)) return null;
-  const value =
-    format.type === 'number' ? readNumber(trimmed, format.number) : readDate(trimmed, format.date);
-  if (value === null) throw new CellReadError(unreadSentence(text, format, column));
+  if (!format || format.type === 'text') return readValue(text, { type: 'text' }) ?? null;
+  const value = readValue(text, format);
+  if (value === undefined) throw new CellReadError(unreadSentence(text, format, column));
   return value;
 }
 

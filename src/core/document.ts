@@ -5,29 +5,11 @@ import { ProjectFormatError } from './errors';
 import { delimitedCells } from './import/delimited';
 import { checkImportSize } from './import/limits';
 import { tableFromCells } from './import/table';
+import type { FieldType, ImportedData } from './import/types';
 import { isPlainObject } from './project-format/fields';
-import type { ColumnMeta } from './project-format/types';
-
-/** The types a source field can use. */
-export type FieldType = 'text' | 'number' | 'date';
-/** One cell as an import source hands it over: text from delimited data, typed values from Excel. */
-export type Cell = string | number | boolean | Date | null;
-/**
- * Imported rows, their field types, the generated identity field, and how each column was read.
- * `columns` is optional so existing callers still type-check.
- */
-export interface ImportedData {
-  /** The data rows, each with the identity field `key`. */
-  rows: DataRow[];
-  /** The type of every imported column, by heading. */
-  fields: Record<string, FieldType>;
-  /** The generated identity field: `_rowId`, or more underscores when a heading takes it. */
-  key: string;
-  /** Each column's reading format and imported heading, by heading. */
-  columns?: Record<string, ColumnMeta>;
-}
 
 export { checkImportSize, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from './import/limits';
+export type { Cell, FieldType, ImportedData } from './import/types';
 
 function sortedObjectKeys(_key: string, value: unknown): unknown {
   if (!isPlainObject(value)) return value;

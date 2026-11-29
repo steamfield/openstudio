@@ -3,7 +3,7 @@
 import { clarity, type FieldMetadata } from '@opendata-ai/openchart-core';
 import { type ImportedData, importDelimited } from './document';
 import { newProject, parseProject, type StudioProject } from './project';
-import type { ColumnMeta } from './project-format/types';
+import { isPercentFormat } from './reading/numbers';
 
 /**
  * Whether pasted text is a JSON document rather than delimited rows. A leading brace alone is
@@ -22,17 +22,14 @@ export function isJsonDocument(text: string): boolean {
   }
 }
 
-/** Whether a column was read as numbers written with a percent sign after them. */
-function isPercent(meta: ColumnMeta | undefined): boolean {
-  return meta?.format?.type === 'number' && meta.format.number.suffix.trim() === '%';
-}
-
 /** The field metadata for each imported column, marking percent columns as percents. */
 function importedFields(imported: ImportedData): Record<string, FieldMetadata> {
   return Object.fromEntries(
     Object.entries(imported.fields).map(([key, type]) => [
       key,
-      isPercent(imported.columns?.[key]) ? { type, representation: 'percent' } : { type },
+      isPercentFormat(imported.columns?.[key]?.format)
+        ? { type, representation: 'percent' }
+        : { type },
     ]),
   );
 }
