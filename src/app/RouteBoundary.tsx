@@ -2,6 +2,7 @@
 
 import { Component, type ReactNode } from 'react';
 import { Button } from '../ui';
+import { parseAppRoute } from './routes';
 
 interface RouteBoundaryProps {
   /** The route's screen. */
@@ -10,6 +11,8 @@ interface RouteBoundaryProps {
 
 /** The full-page fallback: reassurance, a way back to the library, and a reload. */
 export function RouteFallback() {
+  // On the library itself the link would go nowhere, so only Reload is offered.
+  const onLibrary = parseAppRoute(location.hash).name === 'library';
   return (
     <main className="type-body min-h-screen bg-canvas px-4 py-8 text-ink sm:px-8">
       <div className="mx-auto flex max-w-160 flex-col items-start gap-4">
@@ -18,10 +21,14 @@ export function RouteFallback() {
           Your saved charts are safe. Go back to the library or reload.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" href="#/">
-            Open library
+          {!onLibrary && (
+            <Button variant="primary" href="#/">
+              Open library
+            </Button>
+          )}
+          <Button variant={onLibrary ? 'primary' : 'secondary'} onPress={() => location.reload()}>
+            Reload
           </Button>
-          <Button onPress={() => location.reload()}>Reload</Button>
         </div>
       </div>
     </main>

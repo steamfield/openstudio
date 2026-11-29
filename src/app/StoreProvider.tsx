@@ -30,6 +30,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       (result) => {
         if (active) setLibrary(result);
       },
+      // A guard: openStore falls back to memory and later steps are caught, so no known state gets here.
       (cause: unknown) => {
         console.error('Could not open the chart library.', cause);
         if (active) setFailed(true);

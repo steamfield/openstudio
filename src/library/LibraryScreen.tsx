@@ -44,8 +44,11 @@ export function LibraryScreen() {
         {migrationProblem && (
           <Notice
             tone="warning"
-            title="Your earlier draft could not be moved into the library. It is still saved; reload to try again."
-          />
+            isLive={false}
+            title="Your earlier draft could not be moved into the library"
+          >
+            It is still saved. Reload to try again.
+          </Notice>
         )}
         {backup.feedback && <BackupNotice feedback={backup.feedback} />}
         {actions.notice && (
