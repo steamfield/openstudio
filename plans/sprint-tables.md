@@ -8,6 +8,8 @@ Runner: plain commands. Each OpenStudio lane has its own `STUDIO_TEST_PORT` (col
 Worktree setup: `ln -s /Users/riley/Projects/openstudio/node_modules node_modules`.
 Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
+Tags: `tables-phase-N`, since this repo already has `phase-1` to `phase-4` from the editor-shell sprint and `ops-phase-1` to `ops-phase-7`.
+Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it, rather than merging the fix untested.
 Progress (updated at every landing, here and in RFC 09's row of plans/README.md): not started.
 
 Every lane gets a lane review before it merges (deliver profile); phase 1 also gets a phase boundary review before its tag, because phases 3 and 4 build on its contracts; the run ends with a final review, at most one fix review, and a merge to main after the user approves. Phases 2 and 3 run side by side after phase 1 tags. Phase 2 is cross-repo: its lanes edit `/Users/riley/Projects/openchart`, never this repo, and this repo picks the work up only through an OpenChart release and a version bump in phase 4's scaffold. Agents read this file at its absolute path, `/Users/riley/Projects/openstudio/plans/sprint-tables.md`.

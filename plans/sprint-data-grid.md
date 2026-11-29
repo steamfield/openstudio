@@ -8,6 +8,8 @@ Runner: plain commands. Each lane has its own `STUDIO_TEST_PORT` (column "Done w
 Worktree setup: `ln -s /Users/riley/Projects/openstudio/node_modules node_modules`.
 Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
+Tags: `grid-phase-N`, since this repo already has `phase-1` to `phase-4` from the editor-shell sprint and `ops-phase-1` to `ops-phase-7`.
+Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it, rather than merging the fix untested.
 Progress (updated at every landing, here and in RFC 04's row of plans/README.md): not started.
 
 Every lane gets a lane review before it merges (deliver profile); phase 1 also gets a phase boundary review before its tag; the run ends with a final review, at most one fix review, and a local merge to main after the user approves. Agents read this file at its absolute path in the main checkout, `/Users/riley/Projects/openstudio/plans/sprint-data-grid.md`.
