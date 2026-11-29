@@ -60,6 +60,17 @@ describe('overflowsPhone', () => {
     ).toBe(true);
   });
 
+  it.each([
+    ['percent', '60%', true],
+    ['bare-number', '200', true],
+    ['percent', '40%', false],
+  ])('sizes %s widths the way the engine does (%s each)', (_form, width, overflows) => {
+    const spec = countriesIn(['country', 'region']);
+    expect(
+      overflowsPhone({ ...spec, columns: spec.columns.map((column) => ({ ...column, width })) }),
+    ).toBe(overflows);
+  });
+
   it('measures at the width it is given rather than the Phone preset', () => {
     const scroll: TableSpec = { ...stock, mobileLayout: 'scroll' };
     expect([overflowsPhone(scroll, PHONE_PREVIEW_WIDTH), overflowsPhone(scroll, 1280)]).toEqual([

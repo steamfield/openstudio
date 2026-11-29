@@ -77,6 +77,17 @@ describe('imageLinks', () => {
   it('ignores columns not shown as Image, even when they hold links', () => {
     expect(imageLinks(countriesTable)).toEqual([]);
   });
+
+  it('ignores a column with image settings that the engine draws as a bar', () => {
+    const spec = withLogoImages();
+    const asBar: TableSpec = {
+      ...spec,
+      columns: spec.columns.map((column) =>
+        column.key === 'logo' ? { ...column, bar: {} } : column,
+      ),
+    };
+    expect([imageLinks(spec).length, imageLinks(asBar)]).toEqual([1, []]);
+  });
 });
 
 describe('imageCheckMessages', () => {
