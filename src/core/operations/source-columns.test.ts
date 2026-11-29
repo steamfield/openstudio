@@ -6,6 +6,7 @@ import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
 import { newProject, prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
+import { shippedData } from '../shipped-data';
 import type { OperationName } from './types';
 
 /** Row identities row-1, row-2 and on, so rows can be compared in full. */
@@ -191,6 +192,45 @@ describe('data.setColumnHidden', () => {
       ok: false,
       reason: 'refused',
       message: 'Rate is used by the chart. Choose another field first.',
+    });
+  });
+
+  describe('with a stack step folding the column', () => {
+    /** A line chart of revenue by year over `year,Apple,Meta` stacked into company / revenue. */
+    function stackedRevenue(owner: 'data' | 'columns'): StudioProject {
+      const wide = tableProject(importDelimited('year,Apple,Meta\n2020,1,2\n2021,5,6', counter()));
+      const stacked = applied(wide, 'recipe.stack', {
+        columns: ['Apple', 'Meta'],
+        key: 'company',
+        value: 'revenue',
+        ...(owner === 'columns' && { owner }),
+      }).project;
+      return applied(stacked, 'chartType.compose', {
+        type: 'line',
+        roles: { x: 'year', y: 'revenue', series: 'company', end: '' },
+      }).project;
+    }
+
+    it('refuses hiding a column a Data stack folds, naming the step, since its values would stay in the stacked rows', () => {
+      const start = stackedRevenue('data');
+      const result = run(start, 'data.setColumnHidden', { column: 'Meta', hidden: true });
+      expect(result).toMatchObject({
+        ok: false,
+        reason: 'refused',
+        message:
+          'Meta is used by the recipe step “Stacked 2 columns into company / revenue”. Remove that step first.',
+      });
+      expect(shippedData(start).rows.map(({ company }) => company)).toContain('Meta');
+    });
+
+    it('refuses hiding a column a Columns-owned stack folds with the Columns sentence', () => {
+      expect(
+        run(stackedRevenue('columns'), 'data.setColumnHidden', { column: 'Meta', hidden: true }),
+      ).toMatchObject({
+        ok: false,
+        reason: 'refused',
+        message: 'Meta is a value in Columns. Remove it there first.',
+      });
     });
   });
 });

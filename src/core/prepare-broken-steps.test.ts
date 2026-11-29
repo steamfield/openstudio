@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { brokenFilterChart, counter, westOnly } from '../test/fixtures/broken-recipe';
+import {
+  after as afterOperation,
+  brokenFilterChart,
+  counter,
+  westOnly,
+} from '../test/fixtures/broken-recipe';
 import { expectEdit } from '../test/fixtures/operation-assertions';
 import { importDelimited } from './document';
 import { tableProject } from './new-chart';
-import { parseProject, prepareProject, serializeProject } from './project';
+import { parseProject, prepareProject, type StudioProject, serializeProject } from './project';
+import { brokenSteps } from './recipe/broken';
 import type { RecipeStep } from './recipe/types';
+import { shippedData } from './shipped-data';
 
 /**
  * Preparing a recipe with a broken step (one that reads a column the source no longer has, as a
@@ -13,6 +20,18 @@ import type { RecipeStep } from './recipe/types';
  */
 
 const broken = brokenFilterChart();
+
+/**
+ * `broken` as preparing it leaves it: the fixture's last good rows still hold Region, which the
+ * new source lacks and only the broken filter read, so they lose it.
+ */
+const settled = {
+  ...broken,
+  spec: {
+    ...broken.spec,
+    data: broken.spec.data.map(({ Region: _region, ...row }) => row),
+  },
+};
 
 /** `[year, value]` for each row, in order. */
 function yearValues(rows: readonly Record<string, unknown>[]): unknown[][] {
@@ -25,7 +44,7 @@ describe('preparing with a broken step', () => {
       ['2024', 4],
       ['2025', 5],
     ]);
-    expect(prepareProject(broken, broken.recipe)).toEqual(broken);
+    expect(prepareProject(broken, broken.recipe)).toEqual(settled);
   });
 
   it('still refuses a new step that reads a missing column', () => {
@@ -52,7 +71,7 @@ describe('preparing with a broken step', () => {
   it('reopens a saved project with its last good rows and the broken step kept', () => {
     const reopened = parseProject(serializeProject(broken));
     expect(reopened.recipe).toEqual([westOnly]);
-    expect(reopened.spec.data).toEqual(broken.spec.data);
+    expect(reopened.spec.data).toEqual(settled.spec.data);
   });
 
   it('records a cell edit while broken and leaves the chart rows as they were', () => {
@@ -61,7 +80,7 @@ describe('preparing with a broken step', () => {
     expectEdit(
       broken,
       { name: 'data.setCells', input: { start: { row: 0, column: 'value' }, cells: [['9']] } },
-      { ...broken, source: [{ ...first, value: 9 }, ...rest] },
+      { ...settled, source: [{ ...first, value: 9 }, ...rest] },
       'Edit value, row 1',
     );
   });
@@ -118,5 +137,78 @@ describe('the recipe column check, by step kind', () => {
     ],
   ])('refuses %s', (_name, recipe, message) => {
     expect(() => prepareProject(table, recipe)).toThrow(message);
+  });
+});
+
+describe('column changes while a step is broken', () => {
+  /**
+   * A bar chart of Value by Region over Extra-filtered rows that publishes Region, Value and
+   * Note, after a replace with `Region,Value,Note` rows that has no Extra: the filter is broken
+   * and `spec.data` still holds the last good rows.
+   */
+  function brokenBar(): StudioProject {
+    const start = tableProject(
+      importDelimited('Region,Value,Note,Extra\nNorth,10,s1,a\nSouth,20,s2,b', counter('r')),
+    );
+    const bar = afterOperation(start, 'chartType.compose', {
+      type: 'bar',
+      roles: { x: 'Region', y: 'Value', series: '', end: '' },
+    });
+    const filtered = afterOperation(bar, 'recipe.setFilter', {
+      match: 'all',
+      conditions: [{ column: 'Extra', op: 'isNotEmpty' }],
+    });
+    const published = { ...filtered, published: { columns: ['Region', 'Value', 'Note'] } };
+    const imported = importDelimited('Region,Value,Note\nNorth,11,s1\nSouth,21,s2', counter('n'));
+    return afterOperation(published, 'data.replaceData', { imported, mapping: {} });
+  }
+
+  /** The prepared rows' keys, without the row identity. */
+  function dataKeys(project: StudioProject): string[] {
+    return [...new Set(project.spec.data.flatMap(Object.keys))].filter((key) => key !== '_rowId');
+  }
+
+  const LAST_GOOD = [
+    { Region: 'North', Value: 10, Note: 's1' },
+    { Region: 'South', Value: 20, Note: 's2' },
+  ];
+  const WITHOUT_NOTE = LAST_GOOD.map(({ Note: _note, ...row }) => row);
+
+  it('keeps the last good values but drops a column the new source lacks', () => {
+    const replaced = brokenBar();
+    expect(brokenSteps(replaced.source, replaced.recipe)).toHaveLength(1);
+    expect(dataKeys(replaced)).toEqual(['Region', 'Value', 'Note']);
+    expect(shippedData(replaced).rows).toEqual(LAST_GOOD);
+  });
+
+  it('stops shipping a column hidden while a step is broken, and keeps it out when shown', () => {
+    const hidden = afterOperation(brokenBar(), 'data.setColumnHidden', {
+      column: 'Note',
+      hidden: true,
+    });
+    expect(dataKeys(hidden)).toEqual(['Region', 'Value']);
+    expect(shippedData(hidden).columns).toEqual(['Region', 'Value']);
+    expect(shippedData(hidden).rows).toEqual(WITHOUT_NOTE);
+
+    const shown = afterOperation(hidden, 'data.setColumnHidden', { column: 'Note', hidden: false });
+    expect(shippedData(shown).rows).toEqual(WITHOUT_NOTE);
+  });
+
+  it('carries a rename into the last good rows and what ships', () => {
+    const renamed = afterOperation(brokenBar(), 'data.renameColumn', {
+      column: 'Note',
+      name: 'Memo',
+    });
+    expect(dataKeys(renamed)).toEqual(['Region', 'Value', 'Memo']);
+    expect(shippedData(renamed).columns).toEqual(['Region', 'Value', 'Memo']);
+    expect(shippedData(renamed).rows).toEqual(
+      LAST_GOOD.map(({ Note, ...row }) => ({ ...row, Memo: Note })),
+    );
+  });
+
+  it('removes a deleted column from the last good rows', () => {
+    const deleted = afterOperation(brokenBar(), 'data.deleteColumn', { column: 'Note' });
+    expect(dataKeys(deleted)).toEqual(['Region', 'Value']);
+    expect(shippedData(deleted).rows).toEqual(WITHOUT_NOTE);
   });
 });
