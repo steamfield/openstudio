@@ -5,20 +5,14 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import {
-  type Cell,
-  checkImportSize,
-  type FieldType,
-  type ImportedData,
-  MAX_IMPORT_BYTES,
-  MAX_IMPORT_ROWS,
-} from '../document';
+import type { Cell, FieldType, ImportedData } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import type { ColumnMeta } from '../project-format/types';
 import { readCell } from '../reading/cells';
 import { readColumn } from '../reading/detect';
 import { PLAIN_NUMBER } from '../reading/numbers';
 import type { ColumnFormat } from '../reading/types';
+import { checkImportSize, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from './limits';
 
 /** Headings that would reach an object's prototype if used as row keys. */
 const RESERVED_HEADINGS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);

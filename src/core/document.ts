@@ -1,8 +1,9 @@
 /** Delimited data imports, field types, import limits, and JSON row values. The reading itself lives in `import/` and `reading/`. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import { ImportRefusedError, ProjectFormatError } from './errors';
+import { ProjectFormatError } from './errors';
 import { delimitedCells } from './import/delimited';
+import { checkImportSize } from './import/limits';
 import { tableFromCells } from './import/table';
 import { isPlainObject } from './project-format/fields';
 import type { ColumnMeta } from './project-format/types';
@@ -26,10 +27,7 @@ export interface ImportedData {
   columns?: Record<string, ColumnMeta>;
 }
 
-/** The size limit on imported text in bytes. */
-export const MAX_IMPORT_BYTES = 5_000_000;
-/** The row limit on imported data. */
-export const MAX_IMPORT_ROWS = 20_000;
+export { checkImportSize, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from './import/limits';
 
 function sortedObjectKeys(_key: string, value: unknown): unknown {
   if (!isPlainObject(value)) return value;
@@ -49,15 +47,6 @@ export function sameRows(left: DataRow[], right: DataRow[]): boolean {
     left.length === right.length &&
     JSON.stringify(left, sortedObjectKeys) === JSON.stringify(right, sortedObjectKeys)
   );
-}
-
-/**
- * Applies the same limit to files, pasted text, JSON, and recovered drafts.
- * @throws {ImportRefusedError} When the source exceeds the import size limit.
- */
-export function checkImportSize(text: string): void {
-  if (new Blob([text]).size > MAX_IMPORT_BYTES)
-    throw new ImportRefusedError('Choose a document smaller than 5 MB.');
 }
 
 function validDate(value: string): boolean {
