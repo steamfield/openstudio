@@ -1,6 +1,7 @@
 /** Exercises the new-chart route and data intake against the real browser store. */
 
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -125,4 +126,27 @@ test('pasted JSON with a syntax error is refused, not read as a table', async ()
     .toHaveTextContent('Could not create the chartThis is not valid JSON. Check it and try again.');
   expect(location.hash).toBe('#/new');
   await expect.element(paste).toHaveValue('{\n  "mark": "bar",\n}');
+});
+
+test('a refused paste is not logged, but a store that cannot save is, once, with its own sentence', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const paste = studio.getByRole('textbox', { name: 'Or paste data', exact: true });
+  const create = studio.getByRole('button', { name: 'Create chart', exact: true });
+
+  await paste.fill('{\n  "mark": "bar",\n}');
+  await create.click();
+  await expect.element(studio.getByRole('alert')).toBeVisible();
+  expect(log).not.toHaveBeenCalled();
+
+  failChartWrites();
+  await paste.fill('country,value\nJapan,84.7');
+  await create.click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(
+      'Could not create the chartThis browser is out of space. Download a project or delete charts to free space.',
+    );
+  expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);
 });

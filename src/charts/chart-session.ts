@@ -120,9 +120,7 @@ const persistenceRequested = new WeakSet<ChartStore>();
 function requestChartPersistence(store: ChartStore): void {
   if (store.kind !== 'indexeddb' || persistenceRequested.has(store)) return;
   persistenceRequested.add(store);
-  void requestPersistence().catch((error) => {
-    console.warn('Could not request persistent storage.', error);
-  });
+  void requestPersistence();
 }
 
 /**

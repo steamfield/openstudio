@@ -62,9 +62,6 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
         DEFAULT_ROUTE,
       );
       if (!started.ok) this.setState({ message: started.message });
-    } catch (error) {
-      console.error('Could not start again with an example.', error);
-      this.setState({ message: `The example could not be opened. ${messageOf(error)}` });
     } finally {
       this.restarting = false;
     }
