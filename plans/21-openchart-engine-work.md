@@ -1,11 +1,12 @@
 # 21. OpenChart engine work
 
-> **Status:** DRAFT
+> **Status:** ONGOING. Items land in OpenChart ahead of each consuming spec; RFC 09's plan carries table selection, table SVG and date formats as its phase 2. Engine bugs found so far: tryopendata/openchart#140, #141, #142, #146, #147, #148. The technical RFCs added the items under "Added by the technical RFCs"
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 0 onward (starts in the foundation phase and runs ahead of each consuming spec)
 > **Depends on:** nothing. Gates Must items in 02, 05, 07, 09, 10, 11, 13, 16, 18.
 > **Size:** L in total, delivered as separate OpenChart releases
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Selected` (Refine, axis selected on the chart); `RefineHighlight` (Refine, a series selected on the chart and highlighted); `AnnotateVariants` (Annotate, placing notes and range and line settings); `ThemeType` (Theme editor, type and brand).
 
 ## TL;DR
 
@@ -60,7 +61,7 @@ The work, in the order the other specs need it:
 
 | Engine change | Needed by | Needed before |
 | --- | --- | --- |
-| A selection mode: hit-testing that reports which element was clicked (series, axis, legend, annotation, title, table column) while reader interactions stay on, with no remount when editing starts | 02, 07, 19 | The RFC 02 restructure |
+| A selection mode: hit-testing that reports which element was clicked (series, axis, legend, annotation, title, table column) while reader interactions stay on, with no remount when editing starts. The engine draws the hover and selected outlines and the element's name tag for charts and tables alike, in a selection color the host passes (the editor passes its accent) | 02, 07, 19 | The RFC 02 restructure |
 | Locale-aware number and date formatting for a first list of locales | 06, 10 | RFC 06's format builder |
 | A link on the source line | 07 | RFC 07 |
 | Verify, and add where missing: waterfall, dual axis, arrow plot, bullet bars, election donut | 05 | RFC 05's Should list |
@@ -139,6 +140,31 @@ Authors expect every output of the same chart to look the same. That holds only 
 - [ ] Chord, radar, word cloud. No evidence of demand yet.
 - [ ] Tile basemaps for locator maps. A product in itself.
 - [ ] 3D output in the editor.
+
+### Added by the technical RFCs (2026-11-29)
+
+The technical RFCs for 05, 06, 07, 10 and 11 checked their engine needs against OpenChart 9.2.2 and found these items beyond the lists above. Each RFC's Engine work section has the exact shape and the evidence; the consuming RFC treats each as a stated limit until it lands.
+
+| Item | Priority | Needed by |
+| --- | --- | --- |
+| Placement tools in edit mode (arm Text, Range or Line; the engine takes the click, drag, keyboard or touch and emits one `add` through `onEdit`) | Must | [RFC 07](technical/07-annotations-and-text.md) phase 4 |
+| Per-note "hide on phones" | Must | RFC 07 |
+| `a11y.description` on `TableSpec` and `GeoMapSpec` | Must | RFC 07, RFC 11 (alt text on table and map images) |
+| Locale widened: a top-level `locale` on every spec kind, a `ThemeConfig.locale` default, a list of supported tags, and a locale argument on `buildD3Formatter` and `buildTemporalFormatter` | Must (extends the locale item above) | [RFC 10](technical/10-themes-and-branding.md), [RFC 06](technical/06-refine-controls.md) |
+| Logo shape: `ThemeConfig.logo: { src, position, height }`, data-URI PNG or SVG only, drawn as `<image href>` | Must (shapes the logo item above) | RFC 10 |
+| Explicit `fonts` export option, and escaping the family name in exported SVG | Must | RFC 10; tryopendata/openchart#147, #148 |
+| E1: one-sided axis domain | Must | RFC 06 |
+| E2: highlight works with an explicit `range` or `scheme`, muted color from the theme | Should | RFC 06, RFC 10 |
+| E3: `AxisConfig.labelPrefix`, axis affixes in tooltips | Must | RFC 06 |
+| E4: a diagnostic for observations outside an explicit domain | Should | RFC 06 (Publish check) |
+| E5: `prefix` and `suffix` on endpoint labels | Must | RFC 06 |
+| Scheme names resolved against the theme's palettes | Must | RFC 06, RFC 10 |
+| A smaller embed runtime through separate entry points (today 280 KB gzipped for a chart; target 150 KB) | Should | [RFC 11](technical/11-export-and-embed-bundle.md) |
+| A documented drawn callback on every instance, in place of `data-oc-render-gen` | Should | RFC 11 |
+| Theme-level source prefix, header and footer text alignment, light and dark pairs for sequential and diverging palettes | Should | RFC 10 |
+| A diagnostic naming notes dropped for an out-of-domain anchor; a tooltip title slot; italic and links in note text | Should | RFC 07 |
+| Value labels on highlighted series only; `tickStep`; affixes on pie labels | Should | RFC 06 |
+| Arc `innerRadius` honors its value | Bug | [RFC 05](technical/05-chart-catalog.md), RFC 06 hole size; tryopendata/openchart#146 |
 
 ## Success criteria
 

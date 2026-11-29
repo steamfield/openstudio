@@ -1,11 +1,14 @@
 # 07. Annotate: text, annotations and tooltips
 
-> **Status:** DRAFT
+> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Technical RFC:** [technical/07-annotations-and-text.md](technical/07-annotations-and-text.md) (reviewed 2026-11-29)
+> **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
 > **Depends on:** 01, 02 (Annotate tab, selection), 21 (source link)
 > **Size:** M
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Annotate` (Annotate); `Publish` (Publish, browser only); `AnnotatePhone` (Annotate, phone preview with a note moved below); `AnnotateVariants` (Annotate, placing notes and range and line settings); `PhoneSheets` (Chart type, Annotate and Publish on a phone).
 
 ## TL;DR
 

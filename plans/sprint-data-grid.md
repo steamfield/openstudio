@@ -1,5 +1,7 @@
 # Plan: data that reads as meant, in a grid you can work in (RFC 04)
 
+Product plan: [04 Data input and grid](04-data-input-and-grid.md). Index of all plans: [README.md](README.md).
+
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.6/shared/scripts/plan_graph.py
 Started: not started (plan written 2026-11-28 against main at 535292a, after the operations sprint merged). Timebox: none. Landing branch: deliver/data-grid (cut from main).
@@ -283,8 +285,8 @@ Every input is parsed by hand with the readers in `src/core/operations/define.ts
 | `data.deleteRows` | `{ rows: string[] }` (identity values) | "Delete row 4"; "Delete 3 rows" | all rows: "Keep at least one data row."; an unknown id: "Row … is not in the data." |
 | `data.addColumn` | `{ at?: number; name?: string }` | "Add the column “Column 4”" | a duplicate or reserved name: today's heading sentences |
 | `data.renameColumn` | `{ column; name }` | "Rename Rate to Unemployment rate" | empty, duplicate, reserved or the identity key: "Give every column a unique, nonempty heading." / "Rename the reserved column heading before importing."; unknown column |
-| `data.deleteColumn` | `{ column }` | "Delete the column Note" | used by the chart: "Rate is used by the chart. Choose another field first."; used by a step: "Rate is used by the recipe step “Filtered: Rate ≥ 5”. Remove that step first."; the last column: "Keep at least one column." |
-| `data.setColumnHidden` | `{ column; hidden: boolean }` | "Hide Note from the chart and from readers"; "Show Note" | used by the chart (same sentence as delete) |
+| `data.deleteColumn` | `{ column }` | "Delete the column Note" | used by the chart: "Rate is used by the chart. Choose another field first."; used by a step: "Rate is used by the recipe step “Filtered: Rate ≥ 5”. Remove that step first."; used by a step owned by Columns (RFC 05): "Rate is a value in Columns. Remove it there first."; the last column: "Keep at least one column." |
+| `data.setColumnHidden` | `{ column; hidden: boolean }` | "Hide Note from the chart and from readers"; "Show Note" | used by the chart, or by a step owned by Columns (same sentences as delete) |
 | `data.setHeaderRow` | `{ on: boolean }` | "Use the first row as the header"; "Read the first row as data" | on with a first row that has empty or repeated values: the heading sentence |
 | `data.transpose` | `{}` | "Swap rows and columns" | over 1,000 rows (they would become columns): "Swapping would make 4,800 columns. Studio swaps tables of up to 1,000 rows."; a first column with empty or repeated values: the heading sentence |
 | `recipe.setFilter` | `{ id?: string; match: 'all' \| 'any'; conditions: FilterCondition[] }` (1 to 10 conditions) | "Filter rows: year ≥ 2019"; "Filter rows: 3 conditions" | a missing column (today's "The filter field is missing from the source."); a value that does not read in the column's format: the cell sentence |
@@ -293,6 +295,15 @@ Every input is parsed by hand with the readers in `src/core/operations/define.ts
 | `recipe.setSort` | `{ by: { column: string; direction: 'ascending' \| 'descending' }[] }` (empty clears) | "Sort by Rate, largest first"; "Sort by Rate, smallest first"; "Remove the sort" | missing column |
 | `recipe.removeStep` | `{ id }` | "Remove the step “Filtered: year ≥ 2019”" | owner `columns`: "This step is managed in Columns." |
 | `recipe.moveStep` | `{ id; to: number }` | "Move “Filtered: year ≥ 2019” up" / "down" | out of range; moving a summarize step before a step that reads a column it removes: that step's missing-column sentence |
+
+### Requirements from RFC 05 (added 2026-11-29)
+
+`plans/technical/05-chart-catalog.md` builds its multi-column Values on this plan's stack step. These hold for the lanes named:
+
+- `recipe.stack` (4/b) accepts `owner: 'columns'` when RFC 05's `columns.set` creates the step. A Columns-owned stack always sits after every other non-summary step and before the summary; `recipe.moveStep` (4/c) refuses to move it with "This step is managed in Columns."
+- `data.deleteColumn` and `data.setColumnHidden` (3/c) use the Columns sentence in the Operations table for a column a Columns-owned step reads.
+- `brokenSteps` (scaffold 4) reports broken Columns-owned steps too, and the replace notice names them: "1 column in Columns is missing: Rate. Choose its values again in Chart type."
+- 4/a's `withDataSteps` change keeps refusing a second summary (`parse.ts:53-54` allows one); RFC 05's `columns.sumRepeats` relies on it.
 
 ### Recipe steps (`src/core/recipe/types.ts`, scaffold 4)
 
@@ -509,3 +520,5 @@ Order: a, b, c and d start from the scaffold and run in parallel. `src/steps/dat
 - 2026-11-29: Sibling-lane check: phase 2 assertions that need 2/a's `formatLabel`, `ColumnHeader` and column menu (header reads "Date, as DD/MM/YYYY"; phone header menu) move out of 2/b's cases to 2/a's `column-header.browser.test.tsx`.
 - 2026-11-29: Sibling-lane check: `broken-steps.browser.test.tsx` leaves 4/d's Owns, Tests and Done when and becomes a phase 4 gate check (needs 4/b's stack, 4/c's `Recipe.tsx` and `recipe.removeStep`).
 - 2026-11-29: Sibling-lane check: the stack-first summary case in `src/core/recipe/data-steps.test.ts` is cut to an insert-index check with a literal stack step in 4/a; the full prepared rows match goes to the phase 4 gate, not 4/b, because the insert logic is 4/a's `data-steps.ts` and 4/b would otherwise wait on 4/a.
+- 2026-11-29: RFC 05's technical design (`plans/technical/05-chart-catalog.md`, reviewed) needs four things from this plan; they are under Contracts, "Requirements from RFC 05", and in the `data.deleteColumn` and `data.setColumnHidden` rows.
+- 2026-11-29: the design boards say "columns" in every row count ("10 rows, 3 columns"), and `src/steps/data/DataToolbar.tsx:35` still says "fields". The lane that owns `DataToolbar.tsx` changes it to match.

@@ -16,43 +16,30 @@
 body{margin:0}
 </style>
 </helmet>
-<div style="--control-h: var(--control-h-touch); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; width: 100%; height: 100vh; min-height: 640px; background: var(--panel); color: var(--ink); font: 400 14px/20px var(--font-sans)">
-
+<div style="--control-h: var(--control-h-touch); box-sizing: border-box; width: 100%; height: 100vh; min-height: 640px; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; background: var(--panel); color: var(--ink); font: 400 14px/20px var(--font-sans)">
   <header style="display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--canvas)">
-    <a href="Library.dc.html" aria-label="All charts" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; color: var(--ink)">
-      <span style="display: inline-flex; width: 18px; height: 18px"><svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg></span>
-    </a>
-    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-label="Unemployment rate, document menu" style="flex: 1 1 auto; min-width: 0; justify-content: flex-start; color: var(--ink); font-weight: 600; padding: 0 6px">
-      <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Unemployment rate</span>
-    </button>
+    <a href="Library.dc.html" aria-label="All charts" style="display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-left: -12px; color: var(--ink)"><span style="display: inline-flex; width: 18px; height: 18px"><svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg></span></a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-label="Unemployment rate, document menu" style="flex: 1 1 auto; min-width: 0; justify-content: flex-start; color: var(--ink); font-weight: 600; padding: 0 6px"><span data-ph-title style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Unemployment rate</span></button>
     <span class="os-badge os-badge-published" role="status" style="flex: none">Saved</span>
-    <button class="os-btn os-btn-ghost" type="button" style="flex: none">Undo</button>
+    
+    <button class="os-btn os-btn-ghost" type="button" style="flex: none; padding: 0 8px">Undo</button>
   </header>
-
-  <nav class="os-steps" aria-label="Steps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); background: var(--canvas)">
-    <a class="os-step" href="Data.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none">Data</a>
-    <a class="os-step" href="Main.dc.html" aria-current="step" style="justify-content: center; min-height: 44px; text-decoration: none">Visualize</a>
-    <a class="os-step" href="Publish.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
-  </nav>
-
-  <div style="overflow-y: auto; min-height: 0; padding: var(--space-3)">
-    <div class="os-paper" style="width: 100%; box-sizing: border-box">
-      <dc-import name="Chart" hint-size="100%,300px"></dc-import>
-    </div>
+  <nav class="os-steps" aria-label="Steps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); background: var(--canvas)"><a class="os-step" href="Data.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Data</a><a class="os-step" href="Main.dc.html" aria-current="step" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Visualize</a><a class="os-step" href="Publish.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a></nav>
+  <div style="overflow: hidden; min-height: 0; padding: var(--space-3)">
+    <div class="os-paper" style="width: 100%; box-sizing: border-box"><dc-import name="Chart" hint-size="100%,300px"></dc-import></div>
   </div>
-
-  <section aria-label="Editor" style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 392px; border-top: 1px solid var(--line-strong); background: var(--canvas)">
-    <button type="button" aria-expanded="true" aria-label="Editor panel. Drag or tap to make it taller or put it away" style="display: flex; align-items: center; justify-content: center; height: 24px; border: 0; background: none; cursor: grab">
-      <span aria-hidden="true" style="width: 36px; height: 3px; background: var(--line-strong)"></span>
-    </button>
-    <div class="os-tabs mk-scroll-x" role="tablist" style="overflow-x: auto">
-      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Chart type</a>
-      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Refine</a>
-      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Annotate</a>
-      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Layout</a>
-    </div>
-    <div style="overflow-y: auto; min-height: 0">
-      <div class="os-inspector">
+  <section aria-label="Inspector" style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 392px; border-top: 1px solid var(--line-strong); background: var(--canvas)">
+    <button type="button" aria-expanded="true" aria-controls="sheet-content" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: 600 13px/18px var(--font-sans); cursor: pointer"><span aria-hidden="true" style="width: 36px; height: 3px; background: var(--line-strong)"></span><span style="display: inline-flex; align-items: center; gap: 4px">Refine<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span></button>
+    <div class="os-tabs mk-scroll-x" role="tablist" style="overflow-x: auto"><a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Chart type</a><a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Refine</a><a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Annotate</a><a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">Layout</a></div>
+    <div id="sheet-content" style="overflow-y: auto; overflow-x: hidden; min-height: 0">
+      <div class="os-inspector" style="width: 100%">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false" style="height: 44px">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years, 2015 to 2024</span>
+          </button>
+        </section>
         <section class="os-section">
           <button class="os-section-head" type="button" aria-expanded="true" style="height: 44px">
             <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
@@ -92,7 +79,6 @@ body{margin:0}
       </div>
     </div>
   </section>
-
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>

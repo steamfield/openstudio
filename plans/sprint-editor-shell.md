@@ -1,5 +1,7 @@
 # Plan: editor shell on the design system (RFC 01 and RFC 02)
 
+Product plan: [01 Design system](01-design-system.md) and [02 Editor workflow](02-editor-workflow.md). Index of all plans: [README.md](README.md).
+
 Skill: sprint. Profile: sprint. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.6/shared/scripts/plan_graph.py
 Started: 1795848617 (2026-11-28). Timebox: none. Landing branch: sprint/editor-shell (cut from design-system-foundation at b4b5de5).

@@ -6,6 +6,7 @@
 > **Phase:** 2 (a desk can run on it)
 > **Depends on:** 03 (store interface), 20 (shared project package). Blocks 13, 14, 15, 16, 22.
 > **Size:** L (cut down from XL: one shared library, no offline sync)
+> **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
 ## TL;DR
 

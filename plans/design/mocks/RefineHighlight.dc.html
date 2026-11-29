@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Refine tab for a five-line chart: Amazon clicked on the chart opens and marks its color row (phase 4, gated on OpenChart selection mode, RFC 21), Highlight keeps it in color and the rest gray, the axis range set at both ends, and width and dash set per line.">
+<title>Refine, a series selected on the chart and highlighted</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Big Tech revenue, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Big Tech revenue</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Amazon pulls away from the rest of Big Tech</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual revenue, billions of US dollars, 2018 to 2024</p>
+          <svg viewBox="0 0 572 268" role="img" aria-label="Line chart of annual revenue for five companies, 2018 to 2024, with Amazon highlighted and selected. Amazon reached 638 billion dollars in 2024; the others are drawn in gray." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="34" y1="188.0" x2="516" y2="188.0"></line><line x1="34" y1="130.0" x2="516" y2="130.0"></line><line x1="34" y1="72.0" x2="516" y2="72.0"></line><line x1="34" y1="14.0" x2="516" y2="14.0"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="250.0">0</text><text x="0" y="192.0">200</text><text x="0" y="134.0">400</text><text x="0" y="76.0">600</text><text x="0" y="18.0">$800bn</text></g><polyline points="34.0,169.0 107.7,170.5 181.3,166.4 255.0,139.9 328.7,131.7 402.3,134.8 476.0,132.6" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,214.0 107.7,209.5 181.3,204.5 255.0,197.3 328.7,188.5 402.3,184.5 476.0,174.9" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,206.3 107.7,199.0 181.3,193.1 255.0,171.3 328.7,164.0 402.3,156.9 476.0,144.5" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,229.8 107.7,225.5 181.3,221.1 255.0,211.8 328.7,212.2 402.3,206.9 476.0,198.3" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,178.5 107.7,164.7 181.3,134.0 255.0,109.8 328.7,96.9 402.3,79.3 476.0,61.0" fill="none" stroke-width="9" stroke-linejoin="round" opacity="0.22" style="stroke: var(--accent)"></polyline><polyline points="34.0,178.5 107.7,164.7 181.3,134.0 255.0,109.8 328.7,96.9 402.3,79.3 476.0,61.0" fill="none" stroke-width="3" stroke-linejoin="round" style="stroke: var(--sample-4)"></polyline><text x="482" y="65.0" font-size="11" font-weight="600" style="fill: var(--chart-ink)">Amazon</text><text x="482" y="136.6" font-size="11" style="fill: var(--chart-muted)">Apple</text><text x="482" y="150.6" font-size="11" style="fill: var(--chart-muted)">Alphabet</text><text x="482" y="178.9" font-size="11" style="fill: var(--chart-muted)">Microsoft</text><text x="482" y="202.3" font-size="11" style="fill: var(--chart-muted)">Meta</text><g aria-hidden="true"><rect x="298.7" y="70.9" width="72" height="18" style="fill: var(--ink)"></rect><text x="304.7" y="83.9" font-size="11" font-weight="500" style="fill: var(--canvas); font-family: var(--font-sans)">Amazon line</text></g><line x1="34" y1="246.5" x2="516" y2="246.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="34.0" y="262">2018</text><text x="107.7" y="262">2019</text><text x="181.3" y="262">2020</text><text x="255.0" y="262">2021</text><text x="328.7" y="262">2022</text><text x="402.3" y="262">2023</text><text x="476.0" y="262">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Company annual reports. Apple and Microsoft report by fiscal year.</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ColumnsValues.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="RefineHighlight.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Date labels</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Date labels"><span>2024</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Range</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="0" aria-label="Vertical axis minimum"></label>
+                <span style="color: var(--muted); font-size: 12px">to</span>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="800" aria-label="Vertical axis maximum"></label>
+              </div>
+              <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid</span>
+              <div class="os-segmented" role="group" aria-label="Grid lines"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">On</button><button class="os-segment" type="button" aria-pressed="false">Off</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true" style="background: var(--panel); box-shadow: inset 0 -1px 0 var(--accent)">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">Amazon selected</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-segmented" role="group" aria-label="Color mode"><button class="os-segment" type="button" aria-pressed="false">Series</button><button class="os-segment" type="button" aria-pressed="true">Highlight</button></div>
+            <div aria-current="true" style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: var(--space-2); min-height: 28px; margin: 0 calc(-1 * var(--space-3)); padding: 0 var(--space-3) 0 10px; background: var(--panel); border-left: 2px solid var(--accent)">
+              <input class="os-checkbox" type="checkbox" checked aria-label="Highlight Amazon">
+              <span style="color: var(--ink); font-weight: 600">Amazon</span>
+              <button class="os-swatch" type="button" aria-label="Amazon color, #b0518f" style="--os-color: var(--sample-4)"></button>
+            </div>
+            <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: var(--space-2); min-height: 28px">
+              <input class="os-checkbox" type="checkbox" aria-label="Highlight Apple">
+              <span style="color: var(--ink-2)">Apple</span>
+              <span class="os-swatch" role="img" aria-label="Apple is muted" style="--os-color: var(--chart-series); cursor: default"></span>
+            </div>
+            <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: var(--space-2); min-height: 28px">
+              <input class="os-checkbox" type="checkbox" aria-label="Highlight Alphabet">
+              <span style="color: var(--ink-2)">Alphabet</span>
+              <span class="os-swatch" role="img" aria-label="Alphabet is muted" style="--os-color: var(--chart-series); cursor: default"></span>
+            </div>
+            <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: var(--space-2); min-height: 28px">
+              <input class="os-checkbox" type="checkbox" aria-label="Highlight Microsoft">
+              <span style="color: var(--ink-2)">Microsoft</span>
+              <span class="os-swatch" role="img" aria-label="Microsoft is muted" style="--os-color: var(--chart-series); cursor: default"></span>
+            </div>
+            <div style="display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: var(--space-2); min-height: 28px">
+              <input class="os-checkbox" type="checkbox" aria-label="Highlight Meta">
+              <span style="color: var(--ink-2)">Meta</span>
+              <span class="os-swatch" role="img" aria-label="Meta is muted" style="--os-color: var(--chart-series); cursor: default"></span>
+            </div>
+            <p class="os-field-help">Ticked series keep their color and the rest are drawn in gray.</p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+            <span class="os-section-meta">Names at line ends</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Lines</span>
+          </button>
+          <div class="os-section-body">
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px 124px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Amazon</span>
+              <label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="3" aria-label="Amazon line width"><span class="os-number-unit">px</span></label>
+              <div class="os-segmented" role="group" aria-label="Amazon line style"><button class="os-segment" type="button" aria-pressed="true">Solid</button><button class="os-segment" type="button" aria-pressed="false">Dashed</button></div>
+            </div>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px 124px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Apple</span>
+              <label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="2" aria-label="Apple line width"><span class="os-number-unit">px</span></label>
+              <div class="os-segmented" role="group" aria-label="Apple line style"><button class="os-segment" type="button" aria-pressed="true">Solid</button><button class="os-segment" type="button" aria-pressed="false">Dashed</button></div>
+            </div>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px 124px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Alphabet</span>
+              <label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="2" aria-label="Alphabet line width"><span class="os-number-unit">px</span></label>
+              <div class="os-segmented" role="group" aria-label="Alphabet line style"><button class="os-segment" type="button" aria-pressed="true">Solid</button><button class="os-segment" type="button" aria-pressed="false">Dashed</button></div>
+            </div>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px 124px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Microsoft</span>
+              <label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="2" aria-label="Microsoft line width"><span class="os-number-unit">px</span></label>
+              <div class="os-segmented" role="group" aria-label="Microsoft line style"><button class="os-segment" type="button" aria-pressed="true">Solid</button><button class="os-segment" type="button" aria-pressed="false">Dashed</button></div>
+            </div>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px 124px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Meta</span>
+              <label class="os-number" style="width: 64px"><input type="text" inputmode="decimal" value="2" aria-label="Meta line width"><span class="os-number-unit">px</span></label>
+              <div class="os-segmented" role="group" aria-label="Meta line style"><button class="os-segment" type="button" aria-pressed="true">Solid</button><button class="os-segment" type="button" aria-pressed="false">Dashed</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Legend</span>
+            <span class="os-section-meta">Automatic</span>
+          </button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ColumnsValues.dc.html">Back</a><a class="os-btn os-btn-primary" href="AnnotatePhone.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

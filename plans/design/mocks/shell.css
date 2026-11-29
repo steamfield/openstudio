@@ -61,3 +61,21 @@ div.os-notice, div.os-notice-warning, div.os-notice-danger { padding: var(--spac
   .mk-split { grid-template-columns: minmax(0, 1fr) !important; }
   .mk-scroll-x { overflow-x: auto; }
 }
+
+/* Segmented controls fill the field column they sit in, so a row of segments never ends in an empty box that reads as a clipped segment. Segment and button labels never wrap or shrink below their text. */
+.os-segmented { max-width: 100%; }
+.os-segmented > .os-segment { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
+.os-btn, .os-btn-text, .os-segment { white-space: nowrap; }
+.os-btn, .os-btn-text { flex-shrink: 0; }
+/* A lone button in a section body keeps its own width instead of stretching across the grid column. */
+.os-section-body > .os-btn, .os-section-body > .os-btn-text { justify-self: start; }
+/* A dialog carries the overlay frame (DESIGN.md overlay-frame): ink edge, canvas fill, radius-xs, shadow-overlay. */
+.os-dialog { border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--canvas); color: var(--ink); box-shadow: var(--shadow-overlay); }
+/* Number input: digits keep the same inset on the right whether or not a unit follows (DESIGN.md number input). */
+.os-number input:last-child { padding-right: 8px; }
+/* Selected is not active: a selected option carries the trailing check (.os-check); the panel fill and accent rule mark only the active (hovered or keyboard) item. bundle.css paints aria-selected like active; this undoes it until the design system is fixed. */
+.os-menu-item[aria-selected="true"]:not(:hover):not(.is-active) { border-left-color: transparent; background: none; }
+/* DESIGN.md: a dropzone keeps its dashed edge in the error state; bundle.css draws it solid. shell.css loads before bundle.css, hence :root. */
+:root .os-dropzone.is-error { border-style: dashed; }
+/* A disabled text button reads as disabled; bundle.css styles .os-btn-text:disabled the same as enabled. */
+:root .os-btn-text:disabled { opacity: 0.4; cursor: not-allowed; text-decoration: none; }

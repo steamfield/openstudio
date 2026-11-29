@@ -1,11 +1,14 @@
 # 06. Refine: axes, colors, labels and sorting
 
-> **Status:** DRAFT
+> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Technical RFC:** [technical/06-refine-controls.md](technical/06-refine-controls.md) (reviewed 2026-11-29)
+> **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
 > **Depends on:** 01 (controls), 02 (Refine tab), 05 (registry), 20 (operations), 21 (locale)
 > **Size:** L
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Main` (Refine); `Selected` (Refine, axis selected on the chart); `RenderError` (Chart could not be drawn); `Phone` (Visualize on a phone); `Pickers` (Field and color pickers); `RefineHighlight` (Refine, a series selected on the chart and highlighted); `RefineBars` (Refine, stacked columns in a hand-set order); `RefineVariants` (Refine variants: dates, invalid range, donut, scatter, color notes).
 
 ## TL;DR
 

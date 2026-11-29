@@ -1,11 +1,14 @@
 # 05. Chart type gallery and catalog
 
-> **Status:** DRAFT
+> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Technical RFC:** [technical/05-chart-catalog.md](technical/05-chart-catalog.md) (reviewed 2026-11-29)
+> **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
 > **Depends on:** 02 (Chart type tab), 04 (multi-column series), 20 (chart type in the project)
 > **Size:** L
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `NoData` (Visualize before any data); `ChartType` (Chart type, suggestions in a row); `ChartTypeTags` (Chart type, suggestions as tags); `Phone` (Visualize on a phone); `Pickers` (Field and color pickers); `DataRecipe` (Data, a recipe step broken after a replace); `ColumnsValues` (Chart type, five series and the Values picker open); `ColumnsRoles` (Columns roles, repeated categories and tile focus); `PhoneSheets` (Chart type, Annotate and Publish on a phone).
 
 ## TL;DR
 

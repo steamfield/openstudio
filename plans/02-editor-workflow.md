@@ -1,11 +1,14 @@
 # 02. Editor workflow and information architecture
 
-> **Status:** DONE (2026-11-28) on branch `sprint/editor-shell`, tag `final`; not merged to main or pushed. Left open: click-to-select (waits for 21) and the library route (waits for 03). Sprint record in `plans/sprint-editor-shell.md`
+> **Status:** DONE (2026-11-28), merged to main in 0b86e9d. Sprint record in `plans/sprint-editor-shell.md`. The library route landed with 03. Left open: click-to-select, which waits for 21
+> **Technical RFC:** none; the technical design is in the execution plan
+> **Execution plan:** [sprint-editor-shell.md](sprint-editor-shell.md) (done)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 0 (foundation)
 > **Depends on:** 01 (design system), 21 (selection mode in OpenChart). Mocks for this RFC are built with the design system.
 > **Size:** L (mocks, then a restructure of `src/Workbench.tsx` and `src/Inspector.tsx`)
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Library` (Library); `NewChart` (New chart, no data yet); `Data` (Data, column menu open); `DataError` (Data, paste not read); `NoData` (Visualize before any data); `ChartType` (Chart type, suggestions in a row); `ChartTypeTags` (Chart type, suggestions as tags); `Main` (Refine); `Selected` (Refine, axis selected on the chart); `Annotate` (Annotate); `Layout` (Layout); `Publish` (Publish, browser only); `RenderError` (Chart could not be drawn); `StorageFull` (Browser storage full); `Phone` (Visualize on a phone); `DocMenu` (Document menu).
 
 ## TL;DR
 

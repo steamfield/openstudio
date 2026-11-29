@@ -72,8 +72,8 @@ body{margin:0}
           </div>
           <div class="os-field">
             <label class="os-field-label" for="fmt-error">Number format</label>
-            <input class="os-input os-input-mono" id="fmt-error" type="text" value="0.0%%" aria-invalid="true" aria-describedby="fmt-error-msg">
-            <p class="os-field-help os-field-error" id="fmt-error-msg">This format has two percent signs. Use 0.0%.</p>
+            <input class="os-input os-input-mono" id="fmt-error" type="text" value=".1%%" aria-invalid="true" aria-describedby="fmt-error-msg">
+            <p class="os-field-help os-field-error" id="fmt-error-msg">“.1%%” is not a number format, such as ,.1f.</p>
           </div>
         </div>
       </section>
@@ -90,6 +90,10 @@ body{margin:0}
           <span>Colors</span>
         </button>
         <div class="os-section-body">
+          <div class="os-field">
+            <span class="os-field-label">Color by</span>
+            <div class="os-segmented" role="group" aria-label="Color by"><button class="os-segment" type="button" aria-pressed="true">Bars</button><button class="os-segment" type="button" aria-pressed="false">Highlight</button></div>
+          </div>
           <div class="os-popover os-palette-list" role="listbox" aria-label="Palette" style="width: 100%">
             <sc-for list="{{ palettes }}" as="palette" hint-placeholder-count="3">
               <button class="os-palette" type="button" role="option" aria-selected="{{ palette.selected }}" style="white-space: nowrap">
@@ -101,10 +105,10 @@ body{margin:0}
             </sc-for>
           </div>
           <div class="os-field">
-            <span class="os-field-label">Highlight</span>
+            <span class="os-field-label">Bar color</span>
             <div class="os-swatch-field">
-              <button class="os-swatch" type="button" aria-pressed="true" aria-label="Highlight color, #d9622b" style="--os-color: var(--chart-highlight)"></button>
-              <input class="os-input os-input-mono" type="text" value="#d9622b" aria-label="Highlight color hex">
+              <button class="os-swatch" type="button" aria-pressed="true" aria-label="Bar color, #3867d6" style="--os-color: var(--sample-1)"></button>
+              <input class="os-input os-input-mono" type="text" value="#3867d6" aria-label="Bar color hex">
             </div>
           </div>
           <div class="os-popover os-color-picker" style="margin-left: 56px">
@@ -118,7 +122,6 @@ body{margin:0}
               <sc-for list="{{ swatches }}" as="swatch" hint-placeholder-count="5">
                 <button class="os-swatch" type="button" aria-pressed="{{ swatch.pressed }}" aria-label="{{ swatch.label }}" style="--os-color: {{ swatch.color }}"></button>
               </sc-for>
-              <button class="os-swatch os-swatch-none" type="button" aria-pressed="false" aria-label="No color"></button>
             </div>
           </div>
         </div>
@@ -139,8 +142,8 @@ class Component extends DCLogic {
         { name: 'Diverging', selected: 'false', colors: [v('sample-2'), v('div-2'), v('div-3'), v('div-4'), v('sample-1')] }
       ],
       swatches: [
-        { color: v('sample-1'), label: 'Blue', pressed: 'false' },
-        { color: v('sample-2'), label: 'Orange', pressed: 'true' },
+        { color: v('sample-1'), label: 'Blue', pressed: 'true' },
+        { color: v('sample-2'), label: 'Orange', pressed: 'false' },
         { color: v('sample-3'), label: 'Teal', pressed: 'false' },
         { color: v('sample-4'), label: 'Plum', pressed: 'false' },
         { color: v('sample-5'), label: 'Gold', pressed: 'false' }

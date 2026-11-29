@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Dialogs from the Data step drawn over the screen they open from: a filter with two conditions matched together over long data, a stack refused for mixing types over wide data, choosing a sheet from a workbook on the new-chart screen, and the filter on a phone with a value that does not read.">
+<title>Filter, stack and sheet dialogs</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 100vh; padding: 64px; display: flex; flex-direction: column; gap: 96px; background: var(--panel); color: var(--ink); font: 400 13px/18px var(--font-sans)">
+ <div style="display: flex; align-items: flex-start; gap: 96px">
+  <section aria-label="Filter rows: two conditions matched together" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Filter rows: two conditions matched together</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Big Tech revenue, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Big Tech revenue</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0">
+    <div class="os-deskbar">
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">35 rows, 3 columns</span>
+      <div class="os-deskbar-end">
+        <button class="os-btn" type="button">Import data</button>
+      </div>
+    </div>
+    <div class="os-deskbar" style="gap: var(--space-2)">
+      <label class="os-choice" style="margin-right: var(--space-2)"><input class="os-checkbox" type="checkbox" checked><span>First row is header</span></label>
+      <button class="os-btn os-btn-ghost" type="button">Swap rows and columns</button>
+      <button class="os-btn os-btn-ghost" type="button">Stack columns into series</button>
+      <button class="os-btn os-btn-ghost" type="button">Add column</button>
+      <button class="os-btn os-btn-ghost" type="button">Filter rows</button>
+    </div>
+    <div class="mk-scroll-x" style="overflow: hidden; padding: var(--space-4)">
+      <table class="os-grid" role="grid" aria-label="Data editor">
+        <thead>
+          <tr>
+            <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="year column, Date, as YYYY. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg><span style="flex: 1 1 auto">year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">2018, 2019, 2020</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 150px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="company column, Text. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"></path></svg><span style="flex: 1 1 auto">company</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Text</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">Apple, Apple, Apple</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 130px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="revenue column, Number, as 1,234.5. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">revenue</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number, as 1,234.5</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">265.6, 260.2, 274.5</span>
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th class="os-grid-row" scope="row">1</th><td class="is-number">2018</td><td>Apple</td><td class="is-number">265.6</td></tr>
+          <tr><th class="os-grid-row" scope="row">2</th><td class="is-number">2019</td><td>Apple</td><td class="is-number">260.2</td></tr>
+          <tr><th class="os-grid-row" scope="row">3</th><td class="is-number">2020</td><td>Apple</td><td class="is-number">274.5</td></tr>
+          <tr><th class="os-grid-row" scope="row">4</th><td class="is-number">2021</td><td>Apple</td><td class="is-number">365.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">5</th><td class="is-number">2022</td><td>Apple</td><td class="is-number">394.3</td></tr>
+          <tr><th class="os-grid-row" scope="row">6</th><td class="is-number">2023</td><td>Apple</td><td class="is-number">383.3</td></tr>
+          <tr><th class="os-grid-row" scope="row">7</th><td class="is-number">2024</td><td>Apple</td><td class="is-number">391.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">8</th><td class="is-number">2018</td><td>Microsoft</td><td class="is-number">110.4</td></tr>
+          <tr><th class="os-grid-row" scope="row">9</th><td class="is-number">2019</td><td>Microsoft</td><td class="is-number">125.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">10</th><td class="is-number">2020</td><td>Microsoft</td><td class="is-number">143.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">11</th><td class="is-number">2021</td><td>Microsoft</td><td class="is-number">168.1</td></tr>
+          <tr><th class="os-grid-row" scope="row">12</th><td class="is-number">2022</td><td>Microsoft</td><td class="is-number">198.3</td></tr>
+          <tr><th class="os-grid-row" scope="row">13</th><td class="is-number">2023</td><td>Microsoft</td><td class="is-number">211.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">14</th><td class="is-number">2024</td><td>Microsoft</td><td class="is-number">245.1</td></tr>
+          <tr><th class="os-grid-row" scope="row">15</th><td class="is-number">2018</td><td>Alphabet</td><td class="is-number">136.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">16</th><td class="is-number">2019</td><td>Alphabet</td><td class="is-number">161.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">17</th><td class="is-number">2020</td><td>Alphabet</td><td class="is-number">182.5</td></tr>
+          <tr><th class="os-grid-row" scope="row">18</th><td class="is-number">2021</td><td>Alphabet</td><td class="is-number">257.6</td></tr>
+          <tr><th class="os-grid-row" scope="row">19</th><td class="is-number">2022</td><td>Alphabet</td><td class="is-number">282.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">20</th><td class="is-number">2023</td><td>Alphabet</td><td class="is-number">307.4</td></tr>
+          <tr><th class="os-grid-row" scope="row">21</th><td class="is-number">2024</td><td>Alphabet</td><td class="is-number">350.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">22</th><td class="is-number">2018</td><td>Amazon</td><td class="is-number">232.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">23</th><td class="is-number">2019</td><td>Amazon</td><td class="is-number">280.5</td></tr>
+          <tr><th class="os-grid-row" scope="row">24</th><td class="is-number">2020</td><td>Amazon</td><td class="is-number">386.1</td></tr>
+          <tr><th class="os-grid-row" scope="row">25</th><td class="is-number">2021</td><td>Amazon</td><td class="is-number">469.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">26</th><td class="is-number">2022</td><td>Amazon</td><td class="is-number">514.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">27</th><td class="is-number">2023</td><td>Amazon</td><td class="is-number">574.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">28</th><td class="is-number">2024</td><td>Amazon</td><td class="is-number">638.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">29</th><td class="is-number">2018</td><td>Meta</td><td class="is-number">55.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">30</th><td class="is-number">2019</td><td>Meta</td><td class="is-number">70.7</td></tr>
+          <tr><th class="os-grid-row" scope="row">31</th><td class="is-number">2020</td><td>Meta</td><td class="is-number">86.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">32</th><td class="is-number">2021</td><td>Meta</td><td class="is-number">117.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">33</th><td class="is-number">2022</td><td>Meta</td><td class="is-number">116.6</td></tr>
+          <tr><th class="os-grid-row" scope="row">34</th><td class="is-number">2023</td><td>Meta</td><td class="is-number">134.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">35</th><td class="is-number">2024</td><td>Meta</td><td class="is-number">164.5</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Recipe</span>
+            <span class="os-section-meta">No steps</span>
+          </button>
+          <div class="os-section-body">
+            <p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn os-btn-primary" href="ChartType.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+      <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: color-mix(in srgb, var(--ink) 40%, transparent)">
+  <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Filter" style="width: 480px; flex: none">
+    <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Filter">Filter rows</h2></div>
+    <div class="os-dialog-body">
+      <div class="os-field os-field-stack">
+        <span class="os-field-label">Keep rows that match</span>
+        <div class="os-segmented" role="group" aria-label="Keep rows that match"><button class="os-segment" type="button" aria-pressed="true">All conditions</button><button class="os-segment" type="button" aria-pressed="false">Any condition</button></div>
+      </div>
+      <div role="group" aria-label="Condition 1" style="display: grid; grid-template-columns: 112px 128px minmax(0, 1fr) 28px; gap: var(--space-2); align-items: center">
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 1 column"><span>year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 1 test"><span>is at least</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <input class="os-input os-input-mono" type="text" value="2019" aria-label="Condition 1 value">
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove condition 1"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+      </div>
+      <div role="group" aria-label="Condition 2" style="display: grid; grid-template-columns: 112px 128px minmax(0, 1fr) 28px; gap: var(--space-2); align-items: center">
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 2 column"><span>company</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 2 test"><span>is one of</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 2 values"><span>Apple, Meta</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove condition 2"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+      </div>
+      <button class="os-btn-text" type="button" style="justify-self: start">Add condition</button>
+      <p role="status" style="color: var(--ink-2)">Keeps 12 of 35 rows. Values are read in each column’s format.</p>
+    </div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button">Filter rows</button></div>
+  </div>
+      </div>
+    </div>
+  </section>
+  <section aria-label="Stack columns refused: the checked columns are of two types" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Stack columns refused: the checked columns are of two types</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Big Tech revenue, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Big Tech revenue</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0">
+    <div class="os-deskbar">
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">7 rows, 7 columns</span>
+      <div class="os-deskbar-end">
+        <button class="os-btn" type="button">Import data</button>
+      </div>
+    </div>
+    <div class="os-deskbar" style="gap: var(--space-2)">
+      <label class="os-choice" style="margin-right: var(--space-2)"><input class="os-checkbox" type="checkbox" checked><span>First row is header</span></label>
+      <button class="os-btn os-btn-ghost" type="button">Swap rows and columns</button>
+      <button class="os-btn os-btn-ghost" type="button">Stack columns into series</button>
+      <button class="os-btn os-btn-ghost" type="button">Add column</button>
+      <button class="os-btn os-btn-ghost" type="button">Filter rows</button>
+    </div>
+    <div class="mk-scroll-x" style="overflow: hidden; padding: var(--space-4)">
+      <table class="os-grid" role="grid" aria-label="Data editor">
+        <thead>
+          <tr>
+            <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+            <th scope="col" style="position: relative; min-width: 90px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="year column, Date, as YYYY. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg><span style="flex: 1 1 auto">year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">2018, 2019, 2020</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 104px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Apple column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Apple</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">265.6, 260.2</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 104px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Microsoft column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Microsoft</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">110.4, 125.8</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 104px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Alphabet column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Alphabet</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">136.8, 161.9</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 104px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Amazon column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Amazon</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">232.9, 280.5</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 104px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Meta column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Meta</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">55.8, 70.7</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 130px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="note column, Text. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"></path></svg><span style="flex: 1 1 auto">note</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Text</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">Pandemic year</span>
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th class="os-grid-row" scope="row">1</th><td class="is-number">2018</td><td class="is-number">265.6</td><td class="is-number">110.4</td><td class="is-number">136.8</td><td class="is-number">232.9</td><td class="is-number">55.8</td><td class="is-empty"></td></tr>
+          <tr><th class="os-grid-row" scope="row">2</th><td class="is-number">2019</td><td class="is-number">260.2</td><td class="is-number">125.8</td><td class="is-number">161.9</td><td class="is-number">280.5</td><td class="is-number">70.7</td><td class="is-empty"></td></tr>
+          <tr><th class="os-grid-row" scope="row">3</th><td class="is-number">2020</td><td class="is-number">274.5</td><td class="is-number">143.0</td><td class="is-number">182.5</td><td class="is-number">386.1</td><td class="is-number">86.0</td><td class="">Pandemic year</td></tr>
+          <tr><th class="os-grid-row" scope="row">4</th><td class="is-number">2021</td><td class="is-number">365.8</td><td class="is-number">168.1</td><td class="is-number">257.6</td><td class="is-number">469.8</td><td class="is-number">117.9</td><td class="is-empty"></td></tr>
+          <tr><th class="os-grid-row" scope="row">5</th><td class="is-number">2022</td><td class="is-number">394.3</td><td class="is-number">198.3</td><td class="is-number">282.8</td><td class="is-number">514.0</td><td class="is-number">116.6</td><td class="is-empty"></td></tr>
+          <tr><th class="os-grid-row" scope="row">6</th><td class="is-number">2023</td><td class="is-number">383.3</td><td class="is-number">211.9</td><td class="is-number">307.4</td><td class="is-number">574.8</td><td class="is-number">134.9</td><td class="is-empty"></td></tr>
+          <tr><th class="os-grid-row" scope="row">7</th><td class="is-number">2024</td><td class="is-number">391.0</td><td class="is-number">245.1</td><td class="is-number">350.0</td><td class="is-number">638.0</td><td class="is-number">164.5</td><td class="is-empty"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Recipe</span>
+            <span class="os-section-meta">No steps</span>
+          </button>
+          <div class="os-section-body">
+            <p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn os-btn-primary" href="ChartType.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+      <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: color-mix(in srgb, var(--ink) 40%, transparent)">
+  <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Stack" style="width: 480px; flex: none">
+    <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Stack">Stack columns into series</h2></div>
+    <div class="os-dialog-body">
+      <p>Turns one column per series into two columns, so each series becomes rows. Use it when a chart needs a series column; choosing several Values in Visualize does this for you.</p>
+      <fieldset class="os-radio-group" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+        <legend class="os-field-label" style="margin-bottom: var(--space-1)">Columns to stack</legend>
+        <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>year</span></label><label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Apple</span></label><label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Microsoft</span></label><label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Alphabet</span></label><label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Amazon</span></label><label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Meta</span></label><label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>note</span></label>
+      </fieldset>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2)">
+        <label class="os-field os-field-stack"><span class="os-field-label">Name column</span><input class="os-input" type="text" value="company"></label>
+        <label class="os-field os-field-stack"><span class="os-field-label">Value column</span><input class="os-input" type="text" value="revenue"></label>
+      </div>
+      <div class="os-notice os-notice-warning" role="alert"><p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>These columns cannot be stacked</p><p>Stack columns of one type. Apple is a number and note is text.</p></div>
+    </div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button">Stack 6 columns</button></div>
+  </div>
+      </div>
+    </div>
+  </section>
+  <section aria-label="A workbook with two sheets, names only" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">A workbook with two sheets, names only</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell is-wide" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <span class="os-topbar-title">Untitled chart</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="NewChart.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="ChartType.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" style="text-decoration: none">Publish</a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main>
+    <div style="box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-8) var(--space-6); display: flex; flex-direction: column; gap: var(--space-8)">
+      <div class="os-dropzone" style="padding: 48px var(--space-4)">
+        <h1 class="os-dropzone-title">Paste a table or drop a file</h1>
+        <p>Copy cells from a spreadsheet and paste them anywhere on this page.</p>
+        <p style="color: var(--muted); font: 500 11px/14px var(--font-sans)">CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.</p>
+        <button class="os-btn" type="button" style="margin-top: var(--space-2)">Choose a file</button>
+      </div>
+
+      <section style="display: flex; flex-direction: column">
+        <h2 style="margin: 0; padding: 0 0 var(--space-2); border-bottom: 1px solid var(--line-strong); font: 600 13px/18px var(--font-sans)">Try a sample</h2>
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Unemployment rate</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">3 columns, 10 rows</span>
+        </a>
+        <hr class="os-rule">
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Home prices by metro area</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Line chart</span>
+        </a>
+        <hr class="os-rule">
+        <a class="os-menu-item" href="Data.dc.html" style="text-decoration: none; min-height: 40px">
+          <span style="color: var(--ink); font-weight: 500">Council votes by ward</span>
+          <span style="margin-left: auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Table</span>
+        </a>
+      </section>
+    </div>
+  </main>
+
+</div>
+      <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: color-mix(in srgb, var(--ink) 40%, transparent)">
+  <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-Which" style="width: 400px; flex: none">
+    <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-Which">Which sheet?</h2></div>
+    <div class="os-dialog-body">
+      <p>city-budget.xlsx has 2 sheets. Choose the one to import; the other is left out.</p>
+      <fieldset class="os-radio-group" style="gap: 0">
+        <legend style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Sheet</legend>
+        <label class="os-choice" style="min-height: 28px; border-top: 1px solid var(--line)"><input class="os-radio" type="radio" name="sheet"><span>2023</span></label>
+        <label class="os-choice" style="min-height: 28px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)"><input class="os-radio" type="radio" name="sheet" checked><span>2024</span></label>
+      </fieldset>
+    </div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button">Cancel</button><button class="os-btn os-btn-primary" type="button">Import sheet</button></div>
+  </div>
+      </div>
+    </div>
+  </section>
+  <section aria-label="Phone: a value that does not read in the column’s format" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 390px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Phone: a value that does not read in the column’s format</h2>
+    <div style="position: relative; width: 390px; height: 844px; overflow: hidden; outline: 1px solid var(--line-strong)">
+  <div style="width: 390px; height: 844px; overflow: hidden; --control-h: var(--control-h-touch); display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); background: var(--panel); color: var(--ink); font: 400 14px/20px var(--font-sans)">
+  <header style="display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--canvas)">
+    <a href="Library.dc.html" aria-label="All charts" style="display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-left: -12px; color: var(--ink)"><span style="display: inline-flex; width: 18px; height: 18px"><svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg></span></a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-label="Big Tech revenue, document menu" style="flex: 1 1 auto; min-width: 0; justify-content: flex-start; color: var(--ink); font-weight: 600; padding: 0 6px"><span data-ph-title style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Big Tech revenue</span></button>
+    <span class="os-badge os-badge-published" role="status" style="flex: none">Saved</span>
+    
+    <button class="os-btn os-btn-ghost" type="button" style="flex: none; padding: 0 8px">Undo</button>
+  </header>
+  <nav class="os-steps" aria-label="Steps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); background: var(--canvas)"><a class="os-step" href="Data.dc.html" aria-current="step" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Data</a><a class="os-step" href="Main.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Visualize</a><a class="os-step" href="Publish.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Publish</a></nav>
+    <div style="display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--canvas)"><span style="flex: 1 1 auto; color: var(--muted); font-size: 12px">35 rows, 3 columns</span><button class="os-btn" type="button">Filter rows</button></div>
+    <div style="overflow: hidden; padding: var(--space-3)">
+      <table class="os-grid" role="grid" aria-label="Data editor">
+        <thead><tr><th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>            <th scope="col" style="position: relative; min-width: 80px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="year column, Date, as YYYY. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg><span style="flex: 1 1 auto">year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">2018, 2019</span>
+              </button>
+            </th>            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="company column, Text. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"></path></svg><span style="flex: 1 1 auto">company</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Text</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">Apple</span>
+              </button>
+            </th>            <th scope="col" style="position: relative; min-width: 100px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="revenue column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">revenue</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">265.6</span>
+              </button>
+            </th></tr></thead>
+        <tbody>
+          <tr><th class="os-grid-row" scope="row">1</th><td class="is-number">2018</td><td>Apple</td><td class="is-number">265.6</td></tr>
+          <tr><th class="os-grid-row" scope="row">2</th><td class="is-number">2019</td><td>Apple</td><td class="is-number">260.2</td></tr>
+          <tr><th class="os-grid-row" scope="row">3</th><td class="is-number">2020</td><td>Apple</td><td class="is-number">274.5</td></tr>
+          <tr><th class="os-grid-row" scope="row">4</th><td class="is-number">2021</td><td>Apple</td><td class="is-number">365.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">5</th><td class="is-number">2022</td><td>Apple</td><td class="is-number">394.3</td></tr>
+          <tr><th class="os-grid-row" scope="row">6</th><td class="is-number">2023</td><td>Apple</td><td class="is-number">383.3</td></tr>
+          <tr><th class="os-grid-row" scope="row">7</th><td class="is-number">2024</td><td>Apple</td><td class="is-number">391.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">8</th><td class="is-number">2018</td><td>Microsoft</td><td class="is-number">110.4</td></tr>
+          <tr><th class="os-grid-row" scope="row">9</th><td class="is-number">2019</td><td>Microsoft</td><td class="is-number">125.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">10</th><td class="is-number">2020</td><td>Microsoft</td><td class="is-number">143.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">11</th><td class="is-number">2021</td><td>Microsoft</td><td class="is-number">168.1</td></tr>
+          <tr><th class="os-grid-row" scope="row">12</th><td class="is-number">2022</td><td>Microsoft</td><td class="is-number">198.3</td></tr>
+          <tr><th class="os-grid-row" scope="row">13</th><td class="is-number">2023</td><td>Microsoft</td><td class="is-number">211.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">14</th><td class="is-number">2024</td><td>Microsoft</td><td class="is-number">245.1</td></tr>
+          <tr><th class="os-grid-row" scope="row">15</th><td class="is-number">2018</td><td>Alphabet</td><td class="is-number">136.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">16</th><td class="is-number">2019</td><td>Alphabet</td><td class="is-number">161.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">17</th><td class="is-number">2020</td><td>Alphabet</td><td class="is-number">182.5</td></tr>
+          <tr><th class="os-grid-row" scope="row">18</th><td class="is-number">2021</td><td>Alphabet</td><td class="is-number">257.6</td></tr>
+          <tr><th class="os-grid-row" scope="row">19</th><td class="is-number">2022</td><td>Alphabet</td><td class="is-number">282.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">20</th><td class="is-number">2023</td><td>Alphabet</td><td class="is-number">307.4</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+      <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: color-mix(in srgb, var(--ink) 40%, transparent)">
+  <div class="os-popover os-dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-pfilter" style="box-sizing: border-box; width: 100%; align-self: flex-end; --control-h: var(--control-h-touch)">
+    <div class="os-dialog-head"><h2 class="os-dialog-title" id="dlg-pfilter">Filter rows</h2></div>
+    <div class="os-dialog-body">
+      <div class="os-field os-field-stack">
+        <span class="os-field-label">Keep rows that match</span>
+        <div class="os-segmented" role="group" aria-label="Keep rows that match" style="width: 100%"><button class="os-segment" type="button" aria-pressed="true" style="flex: 1 1 0; min-height: 44px; height: 44px">All conditions</button><button class="os-segment" type="button" aria-pressed="false" style="flex: 1 1 0; min-height: 44px; height: 44px">Any condition</button></div>
+      </div>
+      <div role="group" aria-label="Condition 1" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line)">
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 1 column" style="min-height: 44px; height: 44px"><span>year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 1 test" style="min-height: 44px; height: 44px"><span>is at least</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove condition 1" style="width: 44px; min-height: 44px; height: 44px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+        <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-1)"><input class="os-input os-input-mono" type="text" value="20l9" aria-label="Condition 1 value" aria-invalid="true" aria-describedby="pf-err" style="width: 100%; min-height: 44px; height: 44px"><p class="os-field-error" id="pf-err" style="margin: 0; font: 500 12px/16px var(--font-sans)">“20l9” is not a date in year (YYYY). Correct the value or read year as text.</p></div>
+      </div>
+      <div role="group" aria-label="Condition 2" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line)">
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 2 column" style="min-height: 44px; height: 44px"><span>company</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 2 test" style="min-height: 44px; height: 44px"><span>is one of</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove condition 2" style="width: 44px; min-height: 44px; height: 44px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+        <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-1)"><button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Condition 2 values" style="width: 100%; min-height: 44px; height: 44px"><span>Apple, Meta</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button></div>
+      </div>
+      <button class="os-btn-text" type="button" style="justify-self: start; min-height: 44px">Add condition</button>
+    </div>
+    <div class="os-dialog-foot"><button class="os-btn" type="button" style="min-height: 44px; height: 44px">Cancel</button><button class="os-btn os-btn-primary" type="button" style="min-height: 44px; height: 44px">Filter rows</button></div>
+  </div>
+      </div>
+    </div>
+  </section>
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":5126,"height":1072}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,11 +1,14 @@
 # 11. Export and the self-contained embed
 
-> **Status:** DRAFT
+> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Technical RFC:** [technical/11-export-and-embed-bundle.md](technical/11-export-and-embed-bundle.md) (reviewed 2026-11-29)
+> **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
-> **Depends on:** 02 (Publish step), 10 (fonts in exports)
+> **Depends on:** 02 (Publish step), 05, 06 and 07 (they land first; see the technical RFC). Theme fonts in exports arrive with 10, which lands after this
 > **Size:** M
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Publish` (Publish, browser only); `PublishHosted` (Publish, on a server); `RenderError` (Chart could not be drawn); `PublishSized` (Publish, image at a social card size); `PublishVariants` (Publish variants: iframe, progress, refusals); `EmbedPage` (The reader's embed page); `PhoneSheets` (Chart type, Annotate and Publish on a phone).
 
 ## TL;DR
 

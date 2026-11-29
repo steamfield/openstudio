@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Refine tab for stacked columns over years: the stack mode and spacing, value labels with a prefix and suffix placed automatically, and the legend position and visibility. No Sorting section, since the axis is time.">
+<title>Refine, stacked columns with value labels</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Big Tech revenue, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Big Tech revenue</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Big Tech’s combined revenue more than doubled since 2018</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual revenue, billions of US dollars, 2018 to 2024</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; line-height: 16px; color: var(--chart-ink-2)"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: var(--sample-4)"></span>Amazon</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: var(--sample-1)"></span>Apple</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: var(--sample-3)"></span>Alphabet</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: var(--sample-2)"></span>Microsoft</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: var(--sample-5)"></span>Meta</span></div><svg viewBox="0 0 572 300" role="img" aria-label="Stacked column chart of the combined annual revenue of Amazon, Apple, Alphabet, Microsoft and Meta, 2018 to 2024, rising from 802 to 1,789 billion dollars." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="44" y1="211.0" x2="572" y2="211.0"></line><line x1="44" y1="144.0" x2="572" y2="144.0"></line><line x1="44" y1="77.0" x2="572" y2="77.0"></line><line x1="44" y1="10.0" x2="572" y2="10.0"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="282.0">0</text><text x="0" y="215.0">500</text><text x="0" y="148.0">1,000</text><text x="0" y="81.0">1,500</text><text x="0" y="14.0">$2,000bn</text></g><rect x="60.5" y="246.8" width="41.9" height="31.2" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="81.4" y="266.4" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$233bn</text><rect x="60.5" y="211.2" width="41.9" height="35.6" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="81.4" y="233.0" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$266bn</text><rect x="60.5" y="192.9" width="41.9" height="18.3" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="81.4" y="206.0" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$137bn</text><rect x="60.5" y="178.1" width="41.9" height="14.8" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="60.5" y="170.6" width="41.9" height="7.5" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="81.4" y="294" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2018</text><rect x="135.3" y="240.4" width="41.9" height="37.6" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="156.3" y="263.2" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$280bn</text><rect x="135.3" y="205.5" width="41.9" height="34.9" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="156.3" y="227.0" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$260bn</text><rect x="135.3" y="183.9" width="41.9" height="21.7" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="156.3" y="198.7" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$162bn</text><rect x="135.3" y="167.0" width="41.9" height="16.9" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="156.3" y="179.4" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$126bn</text><rect x="135.3" y="157.5" width="41.9" height="9.5" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="156.3" y="294" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2019</text><rect x="210.2" y="226.3" width="41.9" height="51.7" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="231.1" y="256.1" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$386bn</text><rect x="210.2" y="189.5" width="41.9" height="36.8" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="231.1" y="211.9" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$274bn</text><rect x="210.2" y="165.0" width="41.9" height="24.5" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="231.1" y="181.3" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$182bn</text><rect x="210.2" y="145.9" width="41.9" height="19.2" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="231.1" y="159.4" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$143bn</text><rect x="210.2" y="134.3" width="41.9" height="11.5" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="231.1" y="294" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2020</text><rect x="285.0" y="215.0" width="41.9" height="63.0" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="306.0" y="250.5" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$470bn</text><rect x="285.0" y="166.0" width="41.9" height="49.0" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="306.0" y="194.5" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$366bn</text><rect x="285.0" y="131.5" width="41.9" height="34.5" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="306.0" y="152.8" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$258bn</text><rect x="285.0" y="109.0" width="41.9" height="22.5" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="306.0" y="124.2" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$168bn</text><rect x="285.0" y="93.2" width="41.9" height="15.8" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="306.0" y="294" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2021</text><rect x="359.9" y="209.1" width="41.9" height="68.9" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="380.9" y="247.6" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$514bn</text><rect x="359.9" y="156.3" width="41.9" height="52.8" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="380.9" y="186.7" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$394bn</text><rect x="359.9" y="118.4" width="41.9" height="37.9" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="380.9" y="141.3" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$283bn</text><rect x="359.9" y="91.8" width="41.9" height="26.6" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="380.9" y="109.1" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$198bn</text><rect x="359.9" y="76.2" width="41.9" height="15.6" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="380.9" y="294" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2022</text><rect x="434.8" y="201.0" width="41.9" height="77.0" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="455.7" y="243.5" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$575bn</text><rect x="434.8" y="149.6" width="41.9" height="51.4" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="455.7" y="179.3" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$383bn</text><rect x="434.8" y="108.4" width="41.9" height="41.2" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="455.7" y="133.0" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$307bn</text><rect x="434.8" y="80.0" width="41.9" height="28.4" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="455.7" y="98.2" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$212bn</text><rect x="434.8" y="62.0" width="41.9" height="18.1" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="455.7" y="75.0" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$135bn</text><text x="455.7" y="294" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2023</text><rect x="509.6" y="192.5" width="41.9" height="85.5" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="530.6" y="239.3" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$638bn</text><rect x="509.6" y="140.1" width="41.9" height="52.4" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="530.6" y="170.3" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$391bn</text><rect x="509.6" y="93.2" width="41.9" height="46.9" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="530.6" y="120.7" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$350bn</text><rect x="509.6" y="60.4" width="41.9" height="32.8" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="530.6" y="80.8" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: #ffffff">$245bn</text><rect x="509.6" y="38.3" width="41.9" height="22.0" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="530.6" y="53.3" font-size="10.5" font-weight="600" text-anchor="middle" style="fill: var(--chart-ink)">$164bn</text><text x="530.6" y="294" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2024</text><line x1="44" y1="278.5" x2="572" y2="278.5" stroke-width="1" style="stroke: var(--chart-ink)"></line></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Company annual reports. Apple and Microsoft report by fiscal year.</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ColumnsValues.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="RefineHighlight.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Vertical axis</span>
+            <span class="os-section-meta">0 to 2,000, automatic</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">Series, theme palette</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Labels</span>
+            <span class="os-section-meta">Each part, $ and bn</span>
+          </button>
+          <div class="os-section-body">
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show values</span></label>
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Placement</span>
+              <div class="os-segmented" role="group" aria-label="Label placement"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">Inside</button><button class="os-segment" type="button" aria-pressed="false">Outside</button></div>
+            </div>
+            <div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--space-2)">
+              <span class="os-field-label">Around values</span>
+              <input class="os-input os-input-mono" type="text" value="$" aria-label="Prefix" placeholder="Prefix">
+              <input class="os-input os-input-mono" type="text" value="bn" aria-label="Suffix" placeholder="Suffix">
+            </div>
+            <p class="os-field-help">Prefix and suffix. Labels read <span style="color: var(--ink); font: 400 12px/16px var(--font-mono)">$575bn</span>. Automatic puts a label inside each part tall enough to hold it.</p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Bars</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Stack</span>
+              <div class="os-segmented" role="group" aria-label="Stack mode"><button class="os-segment" type="button" aria-pressed="false">Grouped</button><button class="os-segment" type="button" aria-pressed="true">Stacked</button><button class="os-segment" type="button" aria-pressed="false">Percent</button></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Spacing</span>
+              <div class="os-slider-row">
+                <input class="os-slider" type="range" min="0" max="90" value="44" aria-label="Column spacing" style="--os-fill: 49%">
+                <label class="os-number"><input type="text" inputmode="numeric" value="44" aria-label="Column spacing in percent"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Legend</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Position</span>
+              <div class="os-segmented" role="group" aria-label="Legend position"><button class="os-segment" type="button" aria-pressed="false">Automatic</button><button class="os-segment" type="button" aria-pressed="true">Top</button><button class="os-segment" type="button" aria-pressed="false">Right</button><button class="os-segment" type="button" aria-pressed="false">Bottom</button></div>
+            </div>
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">Show</span>
+              <div class="os-segmented" role="group" aria-label="Legend shown"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">Shown</button><button class="os-segment" type="button" aria-pressed="false">Hidden</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="ColumnsValues.dc.html">Back</a><a class="os-btn os-btn-primary" href="AnnotatePhone.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

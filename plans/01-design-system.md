@@ -1,22 +1,27 @@
 # 01. Design system and DESIGN.md
 
-> **Status:** DONE (2026-11-28) on branch `sprint/editor-shell`, tag `final`; not merged to main or pushed. Left open: dark chrome, a contrast check, specimen screenshot tests
+> **Status:** DONE (2026-11-28), merged to main in 0b86e9d. Left open: dark chrome, a contrast check, specimen screenshot tests
+> **Technical RFC:** none (a design-system spec; `DESIGN.md` is its output)
+> **Execution plan:** [sprint-editor-shell.md](sprint-editor-shell.md) (done)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 0 (foundation)
 > **Depends on:** nothing. Blocks 02 and every UI change after it.
 > **Size:** M (about a week to tokens, primitives and a restyled shell)
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Pickers` (Field and color pickers).
 
 ## Progress (2026-11-28)
 
 | Deliverable | State | Location |
 | --- | --- | --- |
 | Design system artifact | Done | https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr |
-| Editor shell mocks | Twenty boards done and revised after a devil's-advocate product review (2026-11-28). Not yet rendered or reviewed by eye. The canvas overrides the system's `.os-notice` left stripe and `DESIGN.md` now matches; the design system artifact's own stylesheet still has the stripe | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z |
+| Editor shell mocks | Forty-five boards as of 2026-11-29 (rows 6 to 13 added for specs 04 to 11 and 19, reviewed by a UX devil's advocate and redone with a rendered visual pass). The first twenty boards were done and revised after a devil's-advocate product review (2026-11-28). Not yet rendered or reviewed by eye. The canvas overrides the system's `.os-notice` left stripe and `DESIGN.md` now matches; the design system artifact's own stylesheet still has the stripe | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z |
 | `DESIGN.md` | Written and committed | `DESIGN.md` at the repo root |
 | Tokens | The app's only source of values; `src/styles/app.css` maps them into Tailwind's `@theme`, and `src/studio.css` is deleted | `src/styles/tokens.css`, fonts in `src/assets/fonts/` |
 | Font licenses | Done | `public/SchibstedGrotesk-LICENSE.txt`, `public/Newsreader-LICENSE.txt`, `public/IBMPlexMono-LICENSE.txt`; attributed in `NOTICE`, `public/NOTICE.txt` and `README.md` |
 | Primitives in `src/ui/`, restyled shell | Done on `sprint/editor-shell` (tag `final`). React Aria Components primitives, Tailwind v4 utilities from the tokens, `src/__tests__/design-rules.test.ts` enforcing the "Do not" list | `src/ui/`, `src/editor/`, `src/styles/app.css`; sprint record in `plans/sprint-editor-shell.md` |
+
+Pending `DESIGN.md` rows (from the 2026-11-29 UX review of the spec boards; each lands before the first lane that builds the component): `ReorderList` (28px handle, 44 on touch; Enter, arrow keys, Enter; no handle on hidden rows; dragged row in panel fill with no shadow; 2px ink drop rule), the multi-select Values picker (React Aria `Select` in multiple mode; selected options carry a check glyph, since the panel fill plus accent leading rule is the active-item style, `DESIGN.md:159`; the check joins the icon list), chart and table selection (one treatment: an accent outline drawn by the engine with an ink name tag, handles only on draggable notes), `TileGrid` (GridList, selected tile with the accent edge, the reason in `aria-describedby`), the existing `os-menu-item-danger` as the one sanctioned destructive treatment (destructive dialogs keep the accent primary and focus Cancel), and the option thumbnails in the table "Show as" select as a documented icon use. Four `os-` stylesheet defects the canvas works around in `project/shell.css`, to fix in the design system artifact's `bundle.css` and in `src/ui/`: `.os-menu-item[aria-selected]` paints the active-item fill and rule (selection is a check), `.os-number input` has no right padding without a unit, `.os-dropzone.is-error` is solid instead of dashed, and `.os-btn-text:disabled` looks enabled.
 
 The design system artifact superseded the "Proposed tokens" table below: Schibsted Grotesk with Newsreader headlines and IBM Plex Mono, a teal accent, an accent-filled primary button, and a 2px maximum radius. `DESIGN.md` holds the current values.
 

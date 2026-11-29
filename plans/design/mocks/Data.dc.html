@@ -33,20 +33,14 @@ body{margin:0}
       <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
       <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
     </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
   </header>
 
   <main style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0">
     <div class="os-deskbar">
-      <span class="os-field-label">Source</span>
-      <div class="os-segmented" role="group" aria-label="Source">
-        <button class="os-segment" type="button" aria-pressed="true">Paste</button>
-        <button class="os-segment" type="button" aria-pressed="false">Upload</button>
-        <button class="os-segment" type="button" aria-pressed="false">Link</button>
-        <button class="os-segment" type="button" aria-pressed="false">Sample</button>
-      </div>
-      <span style="color: var(--muted); font-size: 12px; line-height: 16px">Pasted table, 3 columns and 10 rows</span>
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">10 rows, 3 columns</span>
       <div class="os-deskbar-end">
-        <button class="os-btn" type="button">Replace data</button>
+        <button class="os-btn" type="button">Import data</button>
       </div>
     </div>
     <div class="os-deskbar" style="gap: var(--space-2)">
@@ -114,23 +108,9 @@ body{margin:0}
     </div>
   </main>
 
-  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+  <aside class="os-side" aria-label="Recipe" style="grid-template-rows: minmax(0, 1fr) auto">
     <div class="os-side-scroll">
       <div class="os-inspector">
-        <section class="os-section">
-          <button class="os-section-head" type="button" aria-expanded="true">
-            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
-            <span>Preview</span>
-            <span class="os-section-meta">Column chart</span>
-          </button>
-          <div class="os-section-body">
-            <svg viewBox="0 0 296 120" role="img" aria-label="Small preview of the column chart" style="width: 100%; height: auto; border: 1px solid var(--line); background: var(--canvas); color: var(--ink-2)">
-              <path d="M24 100V52h14v48z M50 100V56h14v44z M76 100V60h14v40z M102 100V64h14v36z M128 100V66h14v34z M154 100V20h14v80z M180 100V51h14v49z M206 100V66h14v34z M232 100V67h14v33z M258 100V63h14v37z" fill="currentColor"></path>
-              <path d="M16 100.5h264" stroke="currentColor" stroke-width="1" fill="none"></path>
-            </svg>
-            <a class="os-btn" href="Main.dc.html">Open in Visualize</a>
-          </div>
-        </section>
         <section class="os-section">
           <button class="os-section-head" type="button" aria-expanded="true">
             <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
@@ -138,7 +118,8 @@ body{margin:0}
             <span class="os-section-meta">No steps</span>
           </button>
           <div class="os-section-body">
-            <p class="os-field-help">Nothing has been changed. Reshaping, filtering or retyping a column adds a step here that you can remove. The source rows are never changed.</p>
+            <p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p>
+            <button class="os-btn" type="button" style="align-self: flex-start">Summarize rows</button>
           </div>
         </section>
       </div>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The Publish step in the browser-only build: design checks, what data leaves with the chart, image export and a downloadable embed folder.">
+<meta name="description" content="The Publish step in the browser-only build: design checks, what data leaves with the chart, image export and a downloadable embed folder whose Site address fills the embed code (RFC 11 open decision 7, recommended default).">
 <title>Publish, without a server</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -33,15 +33,16 @@ body{margin:0}
       <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
       <a class="os-step" href="Publish.dc.html" aria-current="step" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
     </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
   </header>
 
   <main class="os-desk">
     <div class="os-deskbar">
-      <span class="os-field-label">Preview at</span>
+      <span class="os-field-label">Preview width</span>
       <div class="os-segmented" role="group" aria-label="Preview width">
         <button class="os-segment" type="button" aria-pressed="false">Phone</button>
         <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
-        <button class="os-segment" type="button" aria-pressed="true">Desktop</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
       </div>
       <label class="os-number" style="width: 80px">
         <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
@@ -79,14 +80,13 @@ body{margin:0}
             </div>
             <hr class="os-rule">
             <div style="display: flex; flex-direction: column; gap: 2px">
-              <p style="margin: 0; color: var(--ink)">Alt text is automatic.</p>
+              <p style="margin: 0; color: var(--ink)">Alt text is automatic. Write one in Annotate.</p>
               <div style="display: flex; align-items: baseline; gap: var(--space-3)">
                 <span style="flex: 1 1 auto; color: var(--muted); font: 500 11px/14px var(--font-sans)">Advice</span>
-                <a class="os-btn-text" href="Annotate.dc.html">Write one</a>
+                <a class="os-btn-text" href="Annotate.dc.html">Open Annotate</a>
                 <button class="os-btn-text" type="button">Dismiss</button>
               </div>
             </div>
-            <p class="os-field-help">Checks never block publishing. A fix opens the setting, and Publish stays one click away in the top bar.</p>
           </div>
         </section>
 
@@ -105,19 +105,25 @@ body{margin:0}
               <button class="os-btn os-btn-primary" type="button">Download embed</button>
               <button class="os-btn-text" type="button">Test locally</button>
             </div>
+            <label class="os-field os-field-stack">
+              <span class="os-field-label">Site address</span>
+              <input class="os-input" type="text" value="https://graphics.example.org/charts" placeholder="https://YOUR-SITE">
+              <span class="os-field-help">Where you upload the folder. The embed code uses it; left empty, the code keeps a placeholder to replace.</span>
+            </label>
             <div class="os-field">
               <span class="os-field-label">Code</span>
               <div class="os-segmented" role="group" aria-label="Code"><button class="os-segment" type="button" aria-pressed="true">Responsive</button><button class="os-segment" type="button" aria-pressed="false">Iframe</button></div>
             </div>
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>“Get the data” link</span></label>
             <div class="os-code">
               <div class="os-code-title">
                 <span>Embed code</span>
                 <button class="os-btn-text" type="button">Copy</button>
               </div>
-              <pre aria-label="Embed code" style="white-space: pre-wrap; overflow-wrap: anywhere">&lt;div data-openstudio="<mark style="background: var(--accent-wash); color: inherit">https://YOUR-SITE/unemployment-rate/</mark>"&gt;&lt;/div&gt;
-&lt;script async src="<mark style="background: var(--accent-wash); color: inherit">https://YOUR-SITE/unemployment-rate/</mark>embed.js"&gt;&lt;/script&gt;</pre>
+              <pre aria-label="Embed code" style="white-space: pre-wrap; overflow-wrap: anywhere">&lt;div data-openstudio="https://graphics.example.org/charts/unemployment-rate/"&gt;&lt;/div&gt;
+&lt;script async src="https://graphics.example.org/charts/unemployment-rate/embed.js"&gt;&lt;/script&gt;</pre>
             </div>
-            <p class="os-field-help">Replace the marked address with where you uploaded the folder. The chart sizes itself to the article.</p>
+            <p class="os-field-help">The chart sizes itself to the article.</p>
           </div>
         </section>
 
@@ -129,7 +135,7 @@ body{margin:0}
           <div class="os-section-body">
             <div class="os-field">
               <span class="os-field-label">Format</span>
-              <div class="os-segmented" role="group" aria-label="Format"><button class="os-segment" type="button" aria-pressed="true">PNG</button><button class="os-segment" type="button" aria-pressed="false">SVG</button><button class="os-segment" type="button" aria-pressed="false">JPG</button><button class="os-segment" type="button" aria-pressed="false">PDF</button></div>
+              <div class="os-segmented" role="group" aria-label="Format"><button class="os-segment" type="button" aria-pressed="true">PNG</button><button class="os-segment" type="button" aria-pressed="false">SVG</button><button class="os-segment" type="button" aria-pressed="false">JPG</button></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Size</span>

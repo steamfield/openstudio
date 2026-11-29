@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step after replacing the data with a table that lacks a column: the recipe lists its steps with their actions, the broken step is marked, and the chart keeps its last good data.">
+<title>Data, a recipe step broken after a replace</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Big Tech revenue, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Big Tech revenue</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main style="display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); min-width: 0">
+    <div class="os-deskbar">
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">7 rows, 5 columns</span>
+      <div class="os-deskbar-end">
+        <button class="os-btn" type="button">Import data</button>
+      </div>
+    </div>
+    <div class="os-deskbar" style="gap: var(--space-2)">
+      <label class="os-choice" style="margin-right: var(--space-2)"><input class="os-checkbox" type="checkbox" checked><span>First row is header</span></label>
+      <button class="os-btn os-btn-ghost" type="button">Swap rows and columns</button>
+      <button class="os-btn os-btn-ghost" type="button">Stack columns into series</button>
+      <button class="os-btn os-btn-ghost" type="button">Add column</button>
+      <button class="os-btn os-btn-ghost" type="button">Filter rows</button>
+    </div>
+    <div class="os-notice os-notice-warning" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-4) var(--space-4) 0">
+      <div style="flex: 1 1 320px">
+        <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Data replaced</p>
+        <p>1 column in Columns is missing: Meta. Choose its values again in Chart type. Until then the chart keeps the data it had before the replace.</p>
+      </div>
+      <a class="os-btn" href="ColumnsValues.dc.html">Open Columns</a>
+    </div>
+    <div class="mk-scroll-x" style="overflow: auto; padding: var(--space-4) var(--space-4) 200px">
+      <table class="os-grid" role="grid" aria-label="Data editor">
+        <thead>
+          <tr>
+            <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="year column, Date, as YYYY. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg><span style="flex: 1 1 auto">year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">2018, 2019, 2020</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 120px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Apple column, Number, as 1,234.5. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Apple</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number, as 1,234.5</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">265.6, 260.2, 274.5</span>
+              </button>
+            </th>            <th scope="col" style="position: relative; min-width: 120px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Microsoft column, Number, as 1,234.5. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Microsoft</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number, as 1,234.5</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">110.4, 125.8, 143.0</span>
+              </button>
+            </th>            <th scope="col" style="position: relative; min-width: 120px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Alphabet column, Number, as 1,234.5. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Alphabet</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number, as 1,234.5</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">136.8, 161.9, 182.5</span>
+              </button>
+            </th>            <th scope="col" style="position: relative; min-width: 120px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Amazon column, Number, as 1,234.5. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Amazon</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number, as 1,234.5</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">232.9, 280.5, 386.1</span>
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th class="os-grid-row" scope="row">1</th><td class="is-number">2018</td><td class="is-number">265.6</td><td class="is-number">110.4</td><td class="is-number">136.8</td><td class="is-number">232.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">2</th><td class="is-number">2019</td><td class="is-number">260.2</td><td class="is-number">125.8</td><td class="is-number">161.9</td><td class="is-number">280.5</td></tr>
+          <tr><th class="os-grid-row" scope="row">3</th><td class="is-number">2020</td><td class="is-number">274.5</td><td class="is-number">143.0</td><td class="is-number">182.5</td><td class="is-number">386.1</td></tr>
+          <tr><th class="os-grid-row" scope="row">4</th><td class="is-number">2021</td><td class="is-number">365.8</td><td class="is-number">168.1</td><td class="is-number">257.6</td><td class="is-number">469.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">5</th><td class="is-number">2022</td><td class="is-number">394.3</td><td class="is-number">198.3</td><td class="is-number">282.8</td><td class="is-number">514.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">6</th><td class="is-number">2023</td><td class="is-number">383.3</td><td class="is-number">211.9</td><td class="is-number">307.4</td><td class="is-number">574.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">7</th><td class="is-number">2024</td><td class="is-number">391.0</td><td class="is-number">245.1</td><td class="is-number">350.0</td><td class="is-number">638.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Recipe</span>
+            <span class="os-section-meta">3 steps, 1 broken</span>
+          </button>
+          <div class="os-section-body">
+            <div role="list" aria-label="Recipe steps" style="border-top: 1px solid var(--line)">
+              <div role="listitem" style="display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line)">
+                <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">1</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <p style="margin: 0; color: var(--ink)">Filtered: year ≥ 2019</p>
+                  
+                  <div style="display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: 2px"><button class="os-btn-text" type="button">Edit</button><button class="os-btn-text" type="button" disabled>Move up</button><button class="os-btn-text" type="button">Move down</button><button class="os-btn-text" type="button">Remove</button></div>
+                </div>
+              </div>
+              <div role="listitem" style="display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line)">
+                <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">2</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <p style="margin: 0; color: var(--ink)">Sorted: year, newest first</p>
+                  
+                  <div style="display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: 2px"><button class="os-btn-text" type="button">Edit</button><button class="os-btn-text" type="button">Move up</button><button class="os-btn-text" type="button" disabled>Move down</button><button class="os-btn-text" type="button">Remove</button></div>
+                </div>
+              </div>
+              <div role="listitem" style="display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line)">
+                <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">3</span>
+                <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <p style="margin: 0; color: var(--ink)">Stacked 5 columns into Series / Value</p>
+                  <span style="display: flex; align-items: center; gap: var(--space-1); color: var(--muted); font: 500 11px/14px var(--font-sans)">Managed in Columns</span><span style="display: flex; align-items: center; gap: var(--space-1); color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--warning)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Broken: Meta is missing</span>
+                  <div style="display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: 2px"><a class="os-btn" href="ColumnsValues.dc.html">Open Columns</a></div>
+                </div>
+              </div>
+            </div>
+            <p class="os-field-help">Steps run from the top on a copy of the source. The step Columns made always runs last, so Sorted cannot move below it. While a step is broken, none of them run and the chart keeps the data it had before.</p>
+            <button class="os-btn" type="button" style="align-self: flex-start">Summarize rows</button>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn os-btn-primary" href="ChartType.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

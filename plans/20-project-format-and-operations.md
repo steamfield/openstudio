@@ -1,11 +1,14 @@
 # 20. Project format and chart operations
 
-> **Status:** DRAFT
+> **Status:** DONE (2026-11-28), merged to main with the operations sprint (`plans/sprint-operations-library.md`, tags `ops-phase-1` to `ops-phase-3`, `ops-phase-5`, `ops-phase-7`); final review fixes merged 2026-11-29
+> **Technical RFC:** none; the technical design is in the execution plan
+> **Execution plan:** [sprint-operations-library.md](sprint-operations-library.md) (done)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 0 (foundation)
 > **Depends on:** nothing. Runs beside 01 and 02. Blocks 04, 05, 06, 10, 16, 19.
 > **Size:** M
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Data` (Data, column menu open); `Publish` (Publish, browser only); `PublishHosted` (Publish, on a server); `DataRecipe` (Data, a recipe step broken after a replace); `PublishVariants` (Publish variants: iframe, progress, refusals).
 
 ## TL;DR
 

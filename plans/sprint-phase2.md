@@ -1,3 +1,5 @@
+> History: a section of the editor-shell sprint ([sprint-editor-shell.md](sprint-editor-shell.md)), kept as a record. Not a plan to execute.
+
 ## Phase 2 section: shell, routes and editor state
 
 ### 1. Scaffold brief

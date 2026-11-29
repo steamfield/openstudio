@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step of a new chart once the assistant is set up: under the pasted data, Describe what you want to show returns up to three candidate charts as thumbnails, and picking one opens it in the editor. All copy is proposed.">
+<title>New chart, describe what you want to show</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Untitled chart, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Untitled chart</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" style="text-decoration: none; gap: 6px">Publish</a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main style="display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); min-width: 0">
+    <div class="os-deskbar">
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">7 rows, 6 columns</span>
+      <div class="os-deskbar-end">
+        <button class="os-btn" type="button">Import data</button>
+      </div>
+    </div>
+    <div class="os-deskbar" style="gap: var(--space-2)">
+      <label class="os-choice" style="margin-right: var(--space-2)"><input class="os-checkbox" type="checkbox" checked><span>First row is header</span></label>
+      <button class="os-btn os-btn-ghost" type="button">Swap rows and columns</button>
+      <button class="os-btn os-btn-ghost" type="button">Stack columns into series</button>
+      <button class="os-btn os-btn-ghost" type="button">Add column</button>
+      <button class="os-btn os-btn-ghost" type="button">Filter rows</button>
+    </div>
+    <div class="mk-scroll-x" style="overflow: auto; padding: var(--space-4)">
+      <table class="os-grid" role="grid" aria-label="Data editor">
+        <thead>
+          <tr>
+            <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+            <th scope="col" style="position: relative; min-width: 90px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="year column, Date, as YYYY. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg><span style="flex: 1 1 auto">year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">2018, 2019, 2020</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Apple column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Apple</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">265.6, 260.2</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Microsoft column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Microsoft</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">110.4, 125.8</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Alphabet column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Alphabet</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">136.8, 161.9</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Amazon column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Amazon</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">232.9, 280.5</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 110px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Meta column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Meta</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">55.8, 70.7</span>
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th class="os-grid-row" scope="row">1</th><td class="is-number">2018</td><td class="is-number">265.6</td><td class="is-number">110.4</td><td class="is-number">136.8</td><td class="is-number">232.9</td><td class="is-number">55.8</td></tr>
+          <tr><th class="os-grid-row" scope="row">2</th><td class="is-number">2019</td><td class="is-number">260.2</td><td class="is-number">125.8</td><td class="is-number">161.9</td><td class="is-number">280.5</td><td class="is-number">70.7</td></tr>
+          <tr><th class="os-grid-row" scope="row">3</th><td class="is-number">2020</td><td class="is-number">274.5</td><td class="is-number">143.0</td><td class="is-number">182.5</td><td class="is-number">386.1</td><td class="is-number">86.0</td></tr>
+          <tr><th class="os-grid-row" scope="row">4</th><td class="is-number">2021</td><td class="is-number">365.8</td><td class="is-number">168.1</td><td class="is-number">257.6</td><td class="is-number">469.8</td><td class="is-number">117.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">5</th><td class="is-number">2022</td><td class="is-number">394.3</td><td class="is-number">198.3</td><td class="is-number">282.8</td><td class="is-number">514.0</td><td class="is-number">116.6</td></tr>
+          <tr><th class="os-grid-row" scope="row">6</th><td class="is-number">2023</td><td class="is-number">383.3</td><td class="is-number">211.9</td><td class="is-number">307.4</td><td class="is-number">574.8</td><td class="is-number">134.9</td></tr>
+          <tr><th class="os-grid-row" scope="row">7</th><td class="is-number">2024</td><td class="is-number">391.0</td><td class="is-number">245.1</td><td class="is-number">350.0</td><td class="is-number">638.0</td><td class="is-number">164.5</td></tr>
+        </tbody>
+      </table>
+    </div>
+      <section aria-labelledby="describe-h" style="display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-top: 1px solid var(--line-strong)">
+        <h2 id="describe-h" style="margin: 0; font: 500 20px/26px var(--font-display)">Describe what you want to show</h2>
+        <div style="display: flex; gap: var(--space-2); align-items: flex-start; max-width: 760px">
+          <textarea class="os-input" rows="2" aria-labelledby="describe-h" style="flex: 1 1 auto; height: auto; padding-block: 5px; resize: none">How Amazon pulled away from the others</textarea>
+          <button class="os-btn" type="button">Suggest charts</button>
+        </div>
+        <p style="margin: 0; color: var(--muted); font: 500 11px/14px var(--font-sans)">No rows are sent. Pick a chart to open it in the editor.</p>
+        <div role="group" aria-label="Suggested charts" style="display: grid; grid-template-columns: repeat(3, minmax(0, 300px)); gap: var(--space-3)">
+          <button type="button" style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line); border-radius: 0; background: var(--canvas); text-align: left; font: inherit; color: var(--ink); cursor: pointer">
+            <span style="display: block; background: var(--chart-paper)"><svg viewBox="0 0 300 150" role="img" aria-label="Thumbnail: Amazon in color, the others gray." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="34" y1="71.0" x2="284" y2="71.0"></line><line x1="34" y1="14.0" x2="284" y2="14.0"></line></g><g font-size="9" style="fill: var(--chart-muted)"><text x="0" y="132.0">0</text><text x="0" y="75.0">350</text><text x="0" y="18.0">700</text></g><polyline points="34.0,84.7 69.0,85.6 104.0,83.3 139.0,68.4 174.0,63.8 209.0,65.6 244.0,64.3" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,110.0 69.0,107.5 104.0,104.7 139.0,100.6 174.0,95.7 209.0,93.5 244.0,88.1" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,105.7 69.0,101.6 104.0,98.3 139.0,86.0 174.0,81.9 209.0,77.9 244.0,71.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,118.9 69.0,116.5 104.0,114.0 139.0,108.8 174.0,109.0 209.0,106.0 244.0,101.2" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--chart-series)"></polyline><polyline points="34.0,90.1 69.0,82.3 104.0,65.1 139.0,51.5 174.0,44.3 209.0,34.4 244.0,24.1" fill="none" stroke-width="3" stroke-linejoin="round" style="stroke: var(--sample-4)"></polyline><text x="250" y="28.1" font-size="9" font-weight="600" style="fill: var(--chart-ink)">Amazon</text><text x="250" y="68.3" font-size="9" style="fill: var(--chart-muted)">Apple</text><text x="250" y="80.3" font-size="9" style="fill: var(--chart-muted)">Alphabet</text><text x="250" y="92.3" font-size="9" style="fill: var(--chart-muted)">Microsoft</text><text x="250" y="105.2" font-size="9" style="fill: var(--chart-muted)">Meta</text><line x1="34" y1="128.5" x2="284" y2="128.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="9" text-anchor="middle" style="fill: var(--chart-muted)"><text x="34.0" y="144">2018</text><text x="104.0" y="144">2020</text><text x="174.0" y="144">2022</text><text x="244.0" y="144">2024</text></g></svg></span>
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font: 500 13px/18px var(--font-sans); color: var(--ink)">Amazon pulls away from the rest of Big Tech</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Lines, Amazon highlighted</span></span>
+          </button>
+          <button type="button" style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line); border-radius: 0; background: var(--canvas); text-align: left; font: inherit; color: var(--ink); cursor: pointer">
+            <span style="display: block; background: var(--chart-paper)"><svg viewBox="0 0 300 150" role="img" aria-label="Thumbnail: five revenue lines, Amazon highest." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="34" y1="71.0" x2="284" y2="71.0"></line><line x1="34" y1="14.0" x2="284" y2="14.0"></line></g><g font-size="9" style="fill: var(--chart-muted)"><text x="0" y="132.0">0</text><text x="0" y="75.0">350</text><text x="0" y="18.0">700</text></g><polyline points="34.0,84.7 69.0,85.6 104.0,83.3 139.0,68.4 174.0,63.8 209.0,65.6 244.0,64.3" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--sample-1)"></polyline><polyline points="34.0,110.0 69.0,107.5 104.0,104.7 139.0,100.6 174.0,95.7 209.0,93.5 244.0,88.1" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--sample-2)"></polyline><polyline points="34.0,105.7 69.0,101.6 104.0,98.3 139.0,86.0 174.0,81.9 209.0,77.9 244.0,71.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--sample-3)"></polyline><polyline points="34.0,90.1 69.0,82.3 104.0,65.1 139.0,51.5 174.0,44.3 209.0,34.4 244.0,24.1" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--sample-4)"></polyline><polyline points="34.0,118.9 69.0,116.5 104.0,114.0 139.0,108.8 174.0,109.0 209.0,106.0 244.0,101.2" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: var(--sample-5)"></polyline><text x="250" y="28.1" font-size="9" style="fill: var(--chart-ink)">Amazon</text><text x="250" y="68.3" font-size="9" style="fill: var(--chart-ink)">Apple</text><text x="250" y="80.3" font-size="9" style="fill: var(--chart-ink)">Alphabet</text><text x="250" y="92.3" font-size="9" style="fill: var(--chart-ink)">Microsoft</text><text x="250" y="105.2" font-size="9" style="fill: var(--chart-ink)">Meta</text><line x1="34" y1="128.5" x2="284" y2="128.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="9" text-anchor="middle" style="fill: var(--chart-muted)"><text x="34.0" y="144">2018</text><text x="104.0" y="144">2020</text><text x="174.0" y="144">2022</text><text x="244.0" y="144">2024</text></g></svg></span>
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font: 500 13px/18px var(--font-sans); color: var(--ink)">Big Tech revenue since 2018</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Lines, one per company</span></span>
+          </button>
+          <button type="button" style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line); border-radius: 0; background: var(--canvas); text-align: left; font: inherit; color: var(--ink); cursor: pointer">
+            <span style="display: block; background: var(--chart-paper)"><svg viewBox="0 0 300 150" role="img" aria-label="Thumbnail: stacked columns of combined revenue by year." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="44" y1="69.0" x2="300" y2="69.0"></line><line x1="44" y1="10.0" x2="300" y2="10.0"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="132.0">0</text><text x="0" y="73.0">1,000</text><text x="0" y="14.0">$2,000bn</text></g><rect x="51.9" y="112.3" width="20.2" height="15.7" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="51.9" y="105.8" width="20.2" height="6.5" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="51.9" y="97.7" width="20.2" height="8.1" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="51.9" y="84.0" width="20.2" height="13.7" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="51.9" y="80.7" width="20.2" height="3.3" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="62.0" y="144" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2018</text><rect x="87.9" y="112.6" width="20.2" height="15.4" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="87.9" y="105.2" width="20.2" height="7.4" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="87.9" y="95.7" width="20.2" height="9.6" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="87.9" y="79.1" width="20.2" height="16.5" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="87.9" y="75.0" width="20.2" height="4.2" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="98.0" y="144" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2019</text><rect x="123.9" y="111.8" width="20.2" height="16.2" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="123.9" y="103.4" width="20.2" height="8.4" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="123.9" y="92.6" width="20.2" height="10.8" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="123.9" y="69.8" width="20.2" height="22.8" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="123.9" y="64.7" width="20.2" height="5.1" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="134.0" y="144" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2020</text><rect x="159.9" y="106.4" width="20.2" height="21.6" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="159.9" y="96.5" width="20.2" height="9.9" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="159.9" y="81.3" width="20.2" height="15.2" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="159.9" y="53.6" width="20.2" height="27.7" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="159.9" y="46.6" width="20.2" height="7.0" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="170.0" y="144" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2021</text><rect x="195.9" y="104.7" width="20.2" height="23.3" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="195.9" y="93.0" width="20.2" height="11.7" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="195.9" y="76.4" width="20.2" height="16.7" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="195.9" y="46.0" width="20.2" height="30.3" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="195.9" y="39.1" width="20.2" height="6.9" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="206.0" y="144" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2022</text><rect x="231.9" y="105.4" width="20.2" height="22.6" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="231.9" y="92.9" width="20.2" height="12.5" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="231.9" y="74.7" width="20.2" height="18.1" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="231.9" y="40.8" width="20.2" height="33.9" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="231.9" y="32.9" width="20.2" height="8.0" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="242.0" y="144" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2023</text><rect x="267.9" y="104.9" width="20.2" height="23.1" style="fill: var(--sample-1); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="267.9" y="90.5" width="20.2" height="14.5" style="fill: var(--sample-2); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="267.9" y="69.8" width="20.2" height="20.7" style="fill: var(--sample-3); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="267.9" y="32.2" width="20.2" height="37.6" style="fill: var(--sample-4); stroke: var(--chart-paper)" stroke-width="1"></rect><rect x="267.9" y="22.5" width="20.2" height="9.7" style="fill: var(--sample-5); stroke: var(--chart-paper)" stroke-width="1"></rect><text x="278.0" y="144" font-size="11" text-anchor="middle" style="fill: var(--chart-muted)">2024</text><line x1="44" y1="128.5" x2="300" y2="128.5" stroke-width="1" style="stroke: var(--chart-ink)"></line></svg></span>
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font: 500 13px/18px var(--font-sans); color: var(--ink)">Big Tech’s combined revenue more than doubled</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Stacked columns</span></span>
+          </button>
+        </div>
+      </section>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Recipe</span>
+            <span class="os-section-meta">No steps</span>
+          </button>
+          <div class="os-section-body">
+            <p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn os-btn-primary" href="ChartType.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The theme editor at 390 by 844: the theme chosen from a select in the header, the reference charts above one at a time with Previous and Next and the light and dark preview, and the settings in the bottom sheet with Colors open and Save theme at its foot.">
+<title>Theme editor on a phone</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="--control-h: var(--control-h-touch); box-sizing: border-box; width: 100%; height: 100vh; min-height: 640px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--panel); color: var(--ink); font: 400 14px/20px var(--font-sans)">
+  <header style="display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--canvas)">
+    <a class="os-btn os-btn-ghost" href="Layout.dc.html" style="flex: none; min-height: 44px; height: 44px">Back</a>
+    <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Theme" style="flex: 1 1 auto; min-width: 0; min-height: 44px; height: 44px"><span>Herald</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+    <span class="os-badge os-badge-changes" role="status" style="flex: none">Unsaved</span>
+    
+    
+  </header>
+  <div style="overflow: hidden; min-height: 0; padding: var(--space-3)">
+    <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+      <div class="os-segmented" role="group" aria-label="Preview"><button class="os-segment" style="flex: 1 1 0; min-height: 44px; height: 44px" type="button" aria-pressed="true">Light</button><button class="os-segment" style="flex: 1 1 0; min-height: 44px; height: 44px" type="button" aria-pressed="false">Dark</button></div>
+      <div style="border: 1px solid var(--line); background: var(--chart-paper)"><article style="box-sizing: border-box; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: "Libre Franklin", "Helvetica Neue", sans-serif; color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 18px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Amazon pulls away</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual revenue, billions of US dollars</p>
+          <svg viewBox="0 0 460 190" role="img" aria-label="Reference line chart: five company revenue series drawn in the theme palette." style="width: 100%; height: auto; display: block; font-family: "Libre Franklin", "Helvetica Neue", sans-serif"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="34" y1="124.0" x2="430" y2="124.0"></line><line x1="34" y1="80.0" x2="430" y2="80.0"></line><line x1="34" y1="36.0" x2="430" y2="36.0"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="172.0">0</text><text x="0" y="128.0">200</text><text x="0" y="84.0">400</text><text x="0" y="40.0">600</text></g><polyline points="34.0,116.8 93.3,106.3 152.7,83.1 212.0,64.6 271.3,54.9 330.7,41.5 390.0,27.6" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #1d4e89"></polyline><polyline points="34.0,109.6 93.3,110.8 152.7,107.6 212.0,87.5 271.3,81.3 330.7,83.7 390.0,82.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #e07a2f"></polyline><polyline points="34.0,137.9 93.3,132.4 152.7,127.9 212.0,111.3 271.3,105.8 330.7,100.4 390.0,91.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #2f8f5b"></polyline><polyline points="34.0,143.7 93.3,140.3 152.7,136.5 212.0,131.0 271.3,124.4 330.7,121.4 390.0,114.1" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #c4403a"></polyline><polyline points="34.0,155.7 93.3,152.4 152.7,149.1 212.0,142.1 271.3,142.3 330.7,138.3 390.0,131.8" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #7a5aa6"></polyline><text x="396" y="31.6" font-size="11" style="fill: var(--chart-ink)">Amazon</text><text x="396" y="86.0" font-size="11" style="fill: var(--chart-ink)">Apple</text><text x="396" y="100.0" font-size="11" style="fill: var(--chart-ink)">Alphabet</text><text x="396" y="118.1" font-size="11" style="fill: var(--chart-ink)">Microsoft</text><text x="396" y="135.8" font-size="11" style="fill: var(--chart-ink)">Meta</text><line x1="34" y1="168.5" x2="430" y2="168.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="34.0" y="184">2018</text><text x="93.3" y="184">2019</text><text x="152.7" y="184">2020</text><text x="212.0" y="184">2021</text><text x="271.3" y="184">2022</text><text x="330.7" y="184">2023</text><text x="390.0" y="184">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Company annual reports</p></div>
+        </article></div>
+      <div style="display: flex; align-items: center; gap: var(--space-2)">
+        <button class="os-btn" type="button" disabled style="min-height: 44px; height: 44px">Previous</button>
+        <span role="status" style="flex: 1 1 auto; text-align: center; color: var(--muted); font-size: 12px; line-height: 16px">Line chart, 1 of 4</span>
+        <button class="os-btn" type="button" aria-label="Next reference chart: bar chart" style="min-height: 44px; height: 44px">Next</button>
+      </div>
+    </div>
+  </div>
+  <section aria-label="Theme settings" style="display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 380px; border-top: 1px solid var(--line-strong); background: var(--canvas)">
+    <button type="button" aria-expanded="true" aria-controls="sheet-content" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: 600 13px/18px var(--font-sans); cursor: pointer"><span aria-hidden="true" style="width: 36px; height: 3px; background: var(--line-strong)"></span><span style="display: inline-flex; align-items: center; gap: 4px">Theme settings<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span></button>
+    
+    <div id="sheet-content" style="overflow-y: auto; overflow-x: hidden; min-height: 0">
+      <div class="os-inspector" style="width: 100%">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false" style="height: 44px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg><span>Typography</span><span class="os-section-meta">Herald Sans</span></button>
+        </section>
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true" style="height: 44px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg><span>Colors</span><span class="os-section-meta">6 categorical</span></button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Background</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Background, #ffffff" style="--os-color: #ffffff"></button><input class="os-input os-input-mono" type="text" value="#ffffff" aria-label="Background hex"></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Text</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Text, #1b1b1b" style="--os-color: #1b1b1b"></button><input class="os-input os-input-mono" type="text" value="#1b1b1b" aria-label="Text hex"></div>
+            </div>
+            <span class="os-field-label" style="margin-top: var(--space-1)">Categorical palette</span>
+            <div role="grid" aria-label="Categorical palette, in order" style="border-top: 1px solid var(--line)">
+            <div role="row" style="display: grid; grid-template-columns: 44px 16px 20px minmax(0, 1fr) 44px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 1" style="width: 44px; min-width: 44px; height: 44px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">1</span>
+              <button class="os-swatch" type="button" aria-label="Color 1, #1d4e89" style="--os-color: #1d4e89"></button>
+              <input class="os-input os-input-mono" type="text" value="#1d4e89" style="min-width: 0; width: 100%" aria-label="Color 1 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 1"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 44px 16px 20px minmax(0, 1fr) 44px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 2" style="width: 44px; min-width: 44px; height: 44px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">2</span>
+              <button class="os-swatch" type="button" aria-label="Color 2, #e07a2f" style="--os-color: #e07a2f"></button>
+              <input class="os-input os-input-mono" type="text" value="#e07a2f" style="min-width: 0; width: 100%" aria-label="Color 2 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 2"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 44px 16px 20px minmax(0, 1fr) 44px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 3" style="width: 44px; min-width: 44px; height: 44px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">3</span>
+              <button class="os-swatch" type="button" aria-label="Color 3, #2f8f5b" style="--os-color: #2f8f5b"></button>
+              <input class="os-input os-input-mono" type="text" value="#2f8f5b" style="min-width: 0; width: 100%" aria-label="Color 3 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 3"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 44px 16px 20px minmax(0, 1fr) 44px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 4" style="width: 44px; min-width: 44px; height: 44px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">4</span>
+              <button class="os-swatch" type="button" aria-label="Color 4, #c4403a" style="--os-color: #c4403a"></button>
+              <input class="os-input os-input-mono" type="text" value="#c4403a" style="min-width: 0; width: 100%" aria-label="Color 4 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 4"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            </div>
+            <p class="os-field-help">Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter.</p>
+          </div>
+        </section>
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false" style="height: 44px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg><span>Brand</span><span class="os-section-meta">No logo</span></button>
+        </section>
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false" style="height: 44px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg><span>Footer</span><span class="os-section-meta">Attribution off</span></button>
+        </section>
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false" style="height: 44px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg><span>Layout</span><span class="os-section-meta">16 and 12 px</span></button>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)"><button class="os-btn" type="button" style="min-height: 44px; height: 44px">Discard changes</button><button class="os-btn os-btn-primary" type="button" style="min-height: 44px; height: 44px">Save theme</button></div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Six Chart type screens: Columns for a scatter (X, Y, Size, Group by), a range plot (Labels, Start, End) and a histogram (Values); a pick refused because categories would repeat, with its three fixes; the desk banner when an opened file already repeats; and keyboard focus on a dimmed tile showing its reason.">
+<title>Chart type, column roles, repeated categories and tile focus</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 100vh; padding: 64px; display: flex; flex-direction: column; gap: 96px; background: var(--panel); color: var(--ink); font: 400 13px/18px var(--font-sans)">
+ <div style="display: flex; align-items: flex-start; gap: 96px">
+  <section aria-label="Scatter: X, Y, Size and Group by" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Scatter: X, Y, Size and Group by</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment, 2023 and 2024, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment, 2023 and 2024</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Most states’ unemployment rose from 2023 to 2024</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Unemployment rate, percent, by state</p>
+          <svg viewBox="0 0 572 300" role="img" aria-label="Scatter plot of nine states, 2023 rate across and 2024 rate up." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><line x1="46.0" x2="46.0" y1="32" y2="260" stroke="var(--chart-grid)"/><text x="46.0" y="276" font-size="11" fill="var(--chart-muted)" text-anchor="middle">3.5</text><line x1="174.5" x2="174.5" y1="32" y2="260" stroke="var(--chart-grid)"/><text x="174.5" y="276" font-size="11" fill="var(--chart-muted)" text-anchor="middle">4.0</text><line x1="303.0" x2="303.0" y1="32" y2="260" stroke="var(--chart-grid)"/><text x="303.0" y="276" font-size="11" fill="var(--chart-muted)" text-anchor="middle">4.5</text><line x1="431.5" x2="431.5" y1="32" y2="260" stroke="var(--chart-grid)"/><text x="431.5" y="276" font-size="11" fill="var(--chart-muted)" text-anchor="middle">5.0</text><line x1="560.0" x2="560.0" y1="32" y2="260" stroke="var(--chart-grid)"/><text x="560.0" y="276" font-size="11" fill="var(--chart-muted)" text-anchor="middle">5.5</text><line x1="46" x2="560" y1="260.0" y2="260.0" stroke="var(--chart-grid)"/><text x="40" y="264.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">3.5</text><line x1="46" x2="560" y1="203.0" y2="203.0" stroke="var(--chart-grid)"/><text x="40" y="207.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">4.0</text><line x1="46" x2="560" y1="146.0" y2="146.0" stroke="var(--chart-grid)"/><text x="40" y="150.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">4.5</text><line x1="46" x2="560" y1="89.0" y2="89.0" stroke="var(--chart-grid)"/><text x="40" y="93.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">5.0</text><line x1="46" x2="560" y1="32.0" y2="32.0" stroke="var(--chart-grid)"/><text x="40" y="36.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">5.5</text><text x="309" y="296" font-size="11" fill="var(--chart-ink-2)" text-anchor="middle">Rate, 2023</text><text x="12" y="130" font-size="11" fill="var(--chart-ink-2)" transform="rotate(-90 12 130)" text-anchor="middle">Rate, 2024</text><circle cx="457.2" cy="43.4" r="5" fill="var(--sample-1)" fill-opacity="0.85"/><text x="465.2" y="47.4" font-size="10" fill="var(--chart-ink-2)">NV</text><circle cx="405.8" cy="54.8" r="5" fill="var(--sample-2)" fill-opacity="0.85"/><text x="413.8" y="58.8" font-size="10" fill="var(--chart-ink-2)">DC</text><circle cx="354.4" cy="54.8" r="5" fill="var(--sample-1)" fill-opacity="0.85"/><text x="362.4" y="58.8" font-size="10" fill="var(--chart-ink-2)">CA</text><circle cx="303.0" cy="89.0" r="5" fill="var(--sample-3)" fill-opacity="0.85"/><text x="311.0" y="93.0" font-size="10" fill="var(--chart-ink-2)">IL</text><circle cx="251.6" cy="111.8" r="5" fill="var(--sample-2)" fill-opacity="0.85"/><text x="259.6" y="115.8" font-size="10" fill="var(--chart-ink-2)">KY</text><circle cx="148.8" cy="123.2" r="5" fill="var(--sample-3)" fill-opacity="0.85"/><text x="156.8" y="127.2" font-size="10" fill="var(--chart-ink-2)">MI</text><circle cx="251.6" cy="134.6" r="5" fill="var(--sample-4)" fill-opacity="0.85"/><text x="259.6" y="138.6" font-size="10" fill="var(--chart-ink-2)">NJ</text><circle cx="251.6" cy="146.0" r="5" fill="var(--sample-1)" fill-opacity="0.85"/><text x="259.6" y="150.0" font-size="10" fill="var(--chart-ink-2)">AK</text><circle cx="225.9" cy="146.0" r="5" fill="var(--sample-1)" fill-opacity="0.85"/><text x="233.9" y="150.0" font-size="10" fill="var(--chart-ink-2)">WA</text><circle cx="60" cy="14" r="5" fill="var(--sample-1)"/><text x="70" y="18" font-size="11" fill="var(--chart-ink)">West</text><circle cx="150" cy="14" r="5" fill="var(--sample-2)"/><text x="160" y="18" font-size="11" fill="var(--chart-ink)">South</text><circle cx="240" cy="14" r="5" fill="var(--sample-3)"/><text x="250" y="18" font-size="11" fill="var(--chart-ink)">Midwest</text><circle cx="330" cy="14" r="5" fill="var(--sample-4)"/><text x="340" y="18" font-size="11" fill="var(--chart-ink)">Northeast</text></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, Local Area Unemployment Statistics</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="true" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line)">
+            <div class="os-field">
+              <span class="os-field-label">X</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="X"><span>Rate, 2023</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Y</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Y"><span>Rate, 2024</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Size</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Size"><span>None</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Group by</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Group by"><span>Region</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <p class="os-field-help">A column in Size turns the dots into bubbles.</p>
+        </div>
+
+        <div style="padding: var(--space-3) var(--space-3) 0">
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">What do you want to show?</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="What do you want to show?"><span>Relationship</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+        </div>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Suggested for your data</h2>
+          <div role="grid" aria-label="Suggested for your data" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" aria-describedby="why-scatter-224" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-224">In use</span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M24 13h34 M16 27h50 M34 41h30"></path></svg>
+                  <span class="os-tile-name">Range plot<span class="os-tile-hint" id="why-range-1651"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Bars</h2>
+          <div role="grid" aria-label="Bars" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z"></path></svg>
+                  <span class="os-tile-name">Bar<span class="os-tile-hint" id="why-bar-4371"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h30v8H10z M40 10h20v8H40z M10 24h40v8H10z M50 24h26v8H50z M10 38h20v8H10z M30 38h14v8H30z"></path></svg>
+                  <span class="os-tile-name">Stacked bar<span class="os-tile-hint" id="why-sbar-7130"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 8h46v5H10z M10 14h34v5H10z M10 26h60v5H10z M10 32h40v5H10z M10 44h28v5H10z"></path></svg>
+                  <span class="os-tile-name">Grouped bar<span class="os-tile-hint" id="why-gbar-2534"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h20v8H10z M46 10h26v8H46z M10 24h28v8H10z M46 24h14v8H46z M10 38h12v8H10z M46 38h30v8H46z"></path></svg>
+                  <span class="os-tile-name">Split bars<span class="os-tile-hint" id="why-split-4560"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 13h46 M10 27h62 M10 41h32"></path></svg>
+                  <span class="os-tile-name">Lollipop<span class="os-tile-hint" id="why-lolli-8266"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M24 13h34 M16 27h50 M34 41h30"></path></svg>
+                  <span class="os-tile-name">Range plot<span class="os-tile-hint" id="why-range-1651"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Columns</h2>
+          <div role="grid" aria-label="Columns" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h10v22z M28 48V20h10v28z M44 48V30h10v18z M60 48V10h10v38z"></path></svg>
+                  <span class="os-tile-name">Column<span class="os-tile-hint" id="why-col-7283"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V34h10v14z M12 32V24h10v8z M28 48V30h10v18z M28 28V16h10v12z M44 48V36h10v12z M44 34V28h10v6z M60 48V26h10v22z M60 24V10h10v14z"></path></svg>
+                  <span class="os-tile-name">Stacked column<span class="os-tile-hint" id="why-scol-419"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h6v22z M19 48V32h6v16z M36 48V18h6v30z M43 48V28h6v20z M60 48V12h6v36z M67 48V24h6v24z"></path></svg>
+                  <span class="os-tile-name">Grouped column<span class="os-tile-hint" id="why-gcol-5523"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Lines and areas</h2>
+          <div role="grid" aria-label="Lines and areas" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M8 42 L26 30 L44 34 L62 14 L80 20"></path></svg>
+                  <span class="os-tile-name">Line<span class="os-tile-hint" id="why-line-8314"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 38 L26 28 L44 32 L62 14 L80 20 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Area<span class="os-tile-hint" id="why-area-4874"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Stacked area<span class="os-tile-hint" id="why-sarea-9067"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Parts of a whole</h2>
+          <div role="grid" aria-label="Parts of a whole" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10L44 28z"></path></svg>
+                  <span class="os-tile-name">Pie<span class="os-tile-hint" id="why-pie-9873"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10l7 4A12 12 0 1 0 44 16z"></path></svg>
+                  <span class="os-tile-name">Donut<span class="os-tile-hint" id="why-donut-6283"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Distribution</h2>
+          <div role="grid" aria-label="Distribution" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 48V36h10v12z M21 48V22h10v26z M32 48V12h10v36z M43 48V20h10v28z M54 48V34h10v14z M65 48V42h10v6z"></path></svg>
+                  <span class="os-tile-name">Histogram<span class="os-tile-hint" id="why-hist-1246"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Correlation</h2>
+          <div role="grid" aria-label="Correlation" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="true" aria-disabled="false" tabindex="0" style="width: auto; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink)">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-4876"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Tables and maps</h2>
+          <div role="grid" aria-label="Tables and maps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-714"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Data.dc.html">Back</a><a class="os-btn os-btn-primary" href="Main.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="Range plot: Labels, Start and End" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Range plot: Labels, Start and End</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment, 2023 and 2024, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment, 2023 and 2024</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment rose in every state shown</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Rate in 2023 (gray dot) and 2024 (orange dot), percent</p>
+          <svg viewBox="0 0 572 262" role="img" aria-label="Range plot of nine states from the 2023 rate to the 2024 rate." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><line x1="150.0" x2="150.0" y1="6" y2="242" stroke="var(--chart-grid)"/><text x="150.0" y="256" font-size="11" fill="var(--chart-muted)" text-anchor="middle">3.5%</text><line x1="310.8" x2="310.8" y1="6" y2="242" stroke="var(--chart-grid)"/><text x="310.8" y="256" font-size="11" fill="var(--chart-muted)" text-anchor="middle">4.5%</text><line x1="471.6" x2="471.6" y1="6" y2="242" stroke="var(--chart-grid)"/><text x="471.6" y="256" font-size="11" fill="var(--chart-muted)" text-anchor="middle">5.5%</text><text x="142" y="22" font-size="12" fill="var(--chart-ink)" text-anchor="end">Nevada</text><line x1="407.3" x2="455.5" y1="18" y2="18" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="407.3" cy="18" r="4" fill="var(--chart-muted)"/><circle cx="455.5" cy="18" r="4" fill="var(--chart-highlight)"/><text x="142" y="48" font-size="12" fill="var(--chart-ink)" text-anchor="end">District of Columbia</text><line x1="375.1" x2="439.4" y1="44" y2="44" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="375.1" cy="44" r="4" fill="var(--chart-muted)"/><circle cx="439.4" cy="44" r="4" fill="var(--chart-highlight)"/><text x="142" y="74" font-size="12" fill="var(--chart-ink)" text-anchor="end">California</text><line x1="343.0" x2="439.4" y1="70" y2="70" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="343.0" cy="70" r="4" fill="var(--chart-muted)"/><circle cx="439.4" cy="70" r="4" fill="var(--chart-highlight)"/><text x="142" y="100" font-size="12" fill="var(--chart-ink)" text-anchor="end">Illinois</text><line x1="310.8" x2="391.2" y1="96" y2="96" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="310.8" cy="96" r="4" fill="var(--chart-muted)"/><circle cx="391.2" cy="96" r="4" fill="var(--chart-highlight)"/><text x="142" y="126" font-size="12" fill="var(--chart-ink)" text-anchor="end">Kentucky</text><line x1="278.6" x2="359.0" y1="122" y2="122" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="278.6" cy="122" r="4" fill="var(--chart-muted)"/><circle cx="359.0" cy="122" r="4" fill="var(--chart-highlight)"/><text x="142" y="152" font-size="12" fill="var(--chart-ink)" text-anchor="end">Michigan</text><line x1="214.3" x2="343.0" y1="148" y2="148" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="214.3" cy="148" r="4" fill="var(--chart-muted)"/><circle cx="343.0" cy="148" r="4" fill="var(--chart-highlight)"/><text x="142" y="178" font-size="12" fill="var(--chart-ink)" text-anchor="end">New Jersey</text><line x1="278.6" x2="326.9" y1="174" y2="174" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="278.6" cy="174" r="4" fill="var(--chart-muted)"/><circle cx="326.9" cy="174" r="4" fill="var(--chart-highlight)"/><text x="142" y="204" font-size="12" fill="var(--chart-ink)" text-anchor="end">Alaska</text><line x1="278.6" x2="310.8" y1="200" y2="200" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="278.6" cy="200" r="4" fill="var(--chart-muted)"/><circle cx="310.8" cy="200" r="4" fill="var(--chart-highlight)"/><text x="142" y="230" font-size="12" fill="var(--chart-ink)" text-anchor="end">Washington</text><line x1="262.6" x2="310.8" y1="226" y2="226" stroke="var(--chart-muted)" stroke-width="2"/><circle cx="262.6" cy="226" r="4" fill="var(--chart-muted)"/><circle cx="310.8" cy="226" r="4" fill="var(--chart-highlight)"/></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, Local Area Unemployment Statistics</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="true" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line)">
+            <div class="os-field">
+              <span class="os-field-label">Labels</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Labels"><span>State</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Start</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Start"><span>Rate, 2023</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">End</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="End"><span>Rate, 2024</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <p class="os-field-help">Each row draws a line from Start to End.</p>
+        </div>
+
+        <div style="padding: var(--space-3) var(--space-3) 0">
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">What do you want to show?</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="What do you want to show?"><span>Comparison</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+        </div>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Suggested for your data</h2>
+          <div role="grid" aria-label="Suggested for your data" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-4876"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" aria-describedby="why-range-6964" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M24 13h34 M16 27h50 M34 41h30"></path></svg>
+                  <span class="os-tile-name">Range plot<span class="os-tile-hint" id="why-range-6964">In use</span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Bars</h2>
+          <div role="grid" aria-label="Bars" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z"></path></svg>
+                  <span class="os-tile-name">Bar<span class="os-tile-hint" id="why-bar-4371"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h30v8H10z M40 10h20v8H40z M10 24h40v8H10z M50 24h26v8H50z M10 38h20v8H10z M30 38h14v8H30z"></path></svg>
+                  <span class="os-tile-name">Stacked bar<span class="os-tile-hint" id="why-sbar-7130"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 8h46v5H10z M10 14h34v5H10z M10 26h60v5H10z M10 32h40v5H10z M10 44h28v5H10z"></path></svg>
+                  <span class="os-tile-name">Grouped bar<span class="os-tile-hint" id="why-gbar-2534"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h20v8H10z M46 10h26v8H46z M10 24h28v8H10z M46 24h14v8H46z M10 38h12v8H10z M46 38h30v8H46z"></path></svg>
+                  <span class="os-tile-name">Split bars<span class="os-tile-hint" id="why-split-4560"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 13h46 M10 27h62 M10 41h32"></path></svg>
+                  <span class="os-tile-name">Lollipop<span class="os-tile-hint" id="why-lolli-8266"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="true" aria-disabled="false" tabindex="0" style="width: auto; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink)">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M24 13h34 M16 27h50 M34 41h30"></path></svg>
+                  <span class="os-tile-name">Range plot<span class="os-tile-hint" id="why-range-1651"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Columns</h2>
+          <div role="grid" aria-label="Columns" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h10v22z M28 48V20h10v28z M44 48V30h10v18z M60 48V10h10v38z"></path></svg>
+                  <span class="os-tile-name">Column<span class="os-tile-hint" id="why-col-7283"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V34h10v14z M12 32V24h10v8z M28 48V30h10v18z M28 28V16h10v12z M44 48V36h10v12z M44 34V28h10v6z M60 48V26h10v22z M60 24V10h10v14z"></path></svg>
+                  <span class="os-tile-name">Stacked column<span class="os-tile-hint" id="why-scol-419"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h6v22z M19 48V32h6v16z M36 48V18h6v30z M43 48V28h6v20z M60 48V12h6v36z M67 48V24h6v24z"></path></svg>
+                  <span class="os-tile-name">Grouped column<span class="os-tile-hint" id="why-gcol-5523"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Lines and areas</h2>
+          <div role="grid" aria-label="Lines and areas" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M8 42 L26 30 L44 34 L62 14 L80 20"></path></svg>
+                  <span class="os-tile-name">Line<span class="os-tile-hint" id="why-line-8314"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 38 L26 28 L44 32 L62 14 L80 20 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Area<span class="os-tile-hint" id="why-area-4874"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Stacked area<span class="os-tile-hint" id="why-sarea-9067"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Parts of a whole</h2>
+          <div role="grid" aria-label="Parts of a whole" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10L44 28z"></path></svg>
+                  <span class="os-tile-name">Pie<span class="os-tile-hint" id="why-pie-9873"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10l7 4A12 12 0 1 0 44 16z"></path></svg>
+                  <span class="os-tile-name">Donut<span class="os-tile-hint" id="why-donut-6283"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Distribution</h2>
+          <div role="grid" aria-label="Distribution" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 48V36h10v12z M21 48V22h10v26z M32 48V12h10v36z M43 48V20h10v28z M54 48V34h10v14z M65 48V42h10v6z"></path></svg>
+                  <span class="os-tile-name">Histogram<span class="os-tile-hint" id="why-hist-1246"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Correlation</h2>
+          <div role="grid" aria-label="Correlation" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-4876"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Tables and maps</h2>
+          <div role="grid" aria-label="Tables and maps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-714"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Data.dc.html">Back</a><a class="os-btn os-btn-primary" href="Main.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="Histogram: one Values" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Histogram: one Values</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment in every state, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment in every state</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Most states had unemployment between 3% and 4.5%</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Number of states by 2024 unemployment rate</p>
+          <svg viewBox="0 0 572 260" role="img" aria-label="Histogram of 51 states by 2024 unemployment rate." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><line x1="40.0" x2="40.0" y1="8" y2="220" stroke="var(--chart-grid)"/><text x="40.0" y="236" font-size="11" fill="var(--chart-muted)" text-anchor="middle">1.5</text><line x1="170.0" x2="170.0" y1="8" y2="220" stroke="var(--chart-grid)"/><text x="170.0" y="236" font-size="11" fill="var(--chart-muted)" text-anchor="middle">2.5</text><line x1="300.0" x2="300.0" y1="8" y2="220" stroke="var(--chart-grid)"/><text x="300.0" y="236" font-size="11" fill="var(--chart-muted)" text-anchor="middle">3.5</text><line x1="430.0" x2="430.0" y1="8" y2="220" stroke="var(--chart-grid)"/><text x="430.0" y="236" font-size="11" fill="var(--chart-muted)" text-anchor="middle">4.5</text><line x1="560.0" x2="560.0" y1="8" y2="220" stroke="var(--chart-grid)"/><text x="560.0" y="236" font-size="11" fill="var(--chart-muted)" text-anchor="middle">5.5</text><line x1="40" x2="560" y1="220.0" y2="220.0" stroke="var(--chart-grid)"/><text x="34" y="224.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">0</text><line x1="40" x2="560" y1="167.0" y2="167.0" stroke="var(--chart-grid)"/><text x="34" y="171.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">4</text><line x1="40" x2="560" y1="114.0" y2="114.0" stroke="var(--chart-grid)"/><text x="34" y="118.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">8</text><line x1="40" x2="560" y1="61.0" y2="61.0" stroke="var(--chart-grid)"/><text x="34" y="65.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">12</text><line x1="40" x2="560" y1="8.0" y2="8.0" stroke="var(--chart-grid)"/><text x="34" y="12.0" font-size="11" fill="var(--chart-muted)" text-anchor="end">16</text><text x="306" y="256" font-size="11" fill="var(--chart-ink-2)" text-anchor="middle">Rate, 2024 (%)</text><text x="12" y="110" font-size="11" fill="var(--chart-ink-2)" transform="rotate(-90 12 110)" text-anchor="middle">States</text><rect x="41.0" y="206.8" width="63.0" height="13.2" fill="var(--sample-1)"/><rect x="106.0" y="193.5" width="63.0" height="26.5" fill="var(--sample-1)"/><rect x="171.0" y="167.0" width="63.0" height="53.0" fill="var(--sample-1)"/><rect x="236.0" y="21.2" width="63.0" height="198.8" fill="var(--sample-1)"/><rect x="301.0" y="114.0" width="63.0" height="106.0" fill="var(--sample-1)"/><rect x="366.0" y="61.0" width="63.0" height="159.0" fill="var(--sample-1)"/><rect x="431.0" y="153.8" width="63.0" height="66.2" fill="var(--sample-1)"/><rect x="496.0" y="167.0" width="63.0" height="53.0" fill="var(--sample-1)"/></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, Local Area Unemployment Statistics</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="true" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line)">
+            <div class="os-field">
+              <span class="os-field-label">Values</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Values"><span>Rate, 2024</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <p class="os-field-help">Histograms take one value column and count the rows in each band.</p>
+        </div>
+
+        <div style="padding: var(--space-3) var(--space-3) 0">
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">What do you want to show?</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="What do you want to show?"><span>Distribution</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+        </div>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Suggested for your data</h2>
+          <div role="grid" aria-label="Suggested for your data" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" aria-describedby="why-hist-5293" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 48V36h10v12z M21 48V22h10v26z M32 48V12h10v36z M43 48V20h10v28z M54 48V34h10v14z M65 48V42h10v6z"></path></svg>
+                  <span class="os-tile-name">Histogram<span class="os-tile-hint" id="why-hist-5293">In use</span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z"></path></svg>
+                  <span class="os-tile-name">Bar<span class="os-tile-hint" id="why-bar-4371"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Bars</h2>
+          <div role="grid" aria-label="Bars" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z"></path></svg>
+                  <span class="os-tile-name">Bar<span class="os-tile-hint" id="why-bar-4371"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h30v8H10z M40 10h20v8H40z M10 24h40v8H10z M50 24h26v8H50z M10 38h20v8H10z M30 38h14v8H30z"></path></svg>
+                  <span class="os-tile-name">Stacked bar<span class="os-tile-hint" id="why-sbar-7130"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 8h46v5H10z M10 14h34v5H10z M10 26h60v5H10z M10 32h40v5H10z M10 44h28v5H10z"></path></svg>
+                  <span class="os-tile-name">Grouped bar<span class="os-tile-hint" id="why-gbar-2534"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h20v8H10z M46 10h26v8H46z M10 24h28v8H10z M46 24h14v8H46z M10 38h12v8H10z M46 38h30v8H46z"></path></svg>
+                  <span class="os-tile-name">Split bars<span class="os-tile-hint" id="why-split-4560"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 13h46 M10 27h62 M10 41h32"></path></svg>
+                  <span class="os-tile-name">Lollipop<span class="os-tile-hint" id="why-lolli-8266"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M24 13h34 M16 27h50 M34 41h30"></path></svg>
+                  <span class="os-tile-name">Range plot<span class="os-tile-hint" id="why-range-1651"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Columns</h2>
+          <div role="grid" aria-label="Columns" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h10v22z M28 48V20h10v28z M44 48V30h10v18z M60 48V10h10v38z"></path></svg>
+                  <span class="os-tile-name">Column<span class="os-tile-hint" id="why-col-7283"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V34h10v14z M12 32V24h10v8z M28 48V30h10v18z M28 28V16h10v12z M44 48V36h10v12z M44 34V28h10v6z M60 48V26h10v22z M60 24V10h10v14z"></path></svg>
+                  <span class="os-tile-name">Stacked column<span class="os-tile-hint" id="why-scol-419"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h6v22z M19 48V32h6v16z M36 48V18h6v30z M43 48V28h6v20z M60 48V12h6v36z M67 48V24h6v24z"></path></svg>
+                  <span class="os-tile-name">Grouped column<span class="os-tile-hint" id="why-gcol-5523"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Lines and areas</h2>
+          <div role="grid" aria-label="Lines and areas" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M8 42 L26 30 L44 34 L62 14 L80 20"></path></svg>
+                  <span class="os-tile-name">Line<span class="os-tile-hint" id="why-line-8314"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 38 L26 28 L44 32 L62 14 L80 20 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Area<span class="os-tile-hint" id="why-area-4874"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Stacked area<span class="os-tile-hint" id="why-sarea-9067"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Parts of a whole</h2>
+          <div role="grid" aria-label="Parts of a whole" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10L44 28z"></path></svg>
+                  <span class="os-tile-name">Pie<span class="os-tile-hint" id="why-pie-9873"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10l7 4A12 12 0 1 0 44 16z"></path></svg>
+                  <span class="os-tile-name">Donut<span class="os-tile-hint" id="why-donut-6283"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Distribution</h2>
+          <div role="grid" aria-label="Distribution" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="true" aria-disabled="false" tabindex="0" style="width: auto; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink)">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 48V36h10v12z M21 48V22h10v26z M32 48V12h10v36z M43 48V20h10v28z M54 48V34h10v14z M65 48V42h10v6z"></path></svg>
+                  <span class="os-tile-name">Histogram<span class="os-tile-hint" id="why-hist-1246"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Correlation</h2>
+          <div role="grid" aria-label="Correlation" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-4876"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Tables and maps</h2>
+          <div role="grid" aria-label="Tables and maps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-714"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Data.dc.html">Back</a><a class="os-btn os-btn-primary" href="Main.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+ </div>
+ <div style="display: flex; align-items: flex-start; gap: 96px">
+  <section aria-label="A pick that makes repeats is refused; the table stays" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">A pick that makes repeats is refused; the table stays</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment by state, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment by state</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Where unemployment was highest in 2024</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual average unemployment rate, percent. Change is in percentage points from 2023.</p>
+          <div style="display: flex; align-items: center; height: 30px; padding: 0 8px; border: 1px solid var(--chart-grid); color: var(--chart-muted); font-size: 12px">Search 9 rows</div><div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-family: var(--font-chart); font-size: 13px; line-height: 18px; color: var(--chart-ink)"><thead><tr><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">State</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Rate, 2024</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: right; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Change from 2023</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Region</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">2024 by month</th></tr></thead><tbody><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Nevada</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.4</span><span style="display: inline-block; width: 62px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,5.2 6.5,5.2 13.1,4.4 19.6,3.5 26.2,3.5 32.7,3.5 39.3,2.7 45.8,2.7 52.4,2.7 58.9,2.7 65.5,3.5 72.0,3.5" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">District of Columbia</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.3</span><span style="display: inline-block; width: 61px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.4</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-2) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">South</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,6.1 6.5,6.1 13.1,6.1 19.6,5.2 26.2,5.2 32.7,4.4 39.3,3.5 45.8,3.5 52.4,3.5 58.9,3.5 65.5,2.7 72.0,1.8" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">California</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.3</span><span style="display: inline-block; width: 61px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.6</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,6.1 6.5,6.1 13.1,5.2 19.6,5.2 26.2,5.2 32.7,4.4 39.3,3.5 45.8,3.5 52.4,3.5 58.9,3.5 65.5,3.5 72.0,3.5" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Illinois</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.0</span><span style="display: inline-block; width: 57px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.5</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-3) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Midwest</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,7.7 6.5,7.7 13.1,6.9 19.6,6.1 26.2,6.1 32.7,6.1 39.3,6.1 45.8,6.1 52.4,6.9 58.9,7.7 65.5,8.6 72.0,8.6" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Kentucky</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.8</span><span style="display: inline-block; width: 55px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.5</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-2) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">South</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,10.3 6.5,10.3 13.1,9.4 19.6,8.6 26.2,8.6 32.7,7.7 39.3,7.7 45.8,7.7 52.4,7.7 58.9,7.7 65.5,7.7 72.0,7.7" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Michigan</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.7</span><span style="display: inline-block; width: 54px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.8</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-3) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Midwest</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,16.2 6.5,15.3 13.1,13.6 19.6,11.9 26.2,11.1 32.7,9.4 39.3,8.6 45.8,6.9 52.4,6.1 58.9,6.1 65.5,5.2 72.0,4.4" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">New Jersey</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.6</span><span style="display: inline-block; width: 53px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-4) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Northeast</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,11.1 6.5,11.1 13.1,11.1 19.6,10.3 26.2,10.3 32.7,10.3 39.3,9.4 45.8,9.4 52.4,9.4 58.9,9.4 65.5,8.6 72.0,8.6" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Alaska</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.5</span><span style="display: inline-block; width: 51px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.2</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,11.1 6.5,11.1 13.1,11.1 19.6,11.1 26.2,11.1 32.7,11.1 39.3,10.3 45.8,10.3 52.4,10.3 58.9,10.3 65.5,10.3 72.0,11.1" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Washington</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.5</span><span style="display: inline-block; width: 51px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,10.3 6.5,10.3 13.1,10.3 19.6,10.3 26.2,10.3 32.7,10.3 39.3,11.1 45.8,11.1 52.4,11.9 58.9,11.9 65.5,12.8 72.0,12.8" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr></tbody></table></div>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, Local Area Unemployment Statistics</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="true" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line)">
+            <div class="os-field">
+              <span class="os-field-label">Labels</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Labels"><span>Region</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Values</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Values"><span>Rate, 2024</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Group by</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Group by"><span>None</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-notice os-notice-warning" role="alert">
+              <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Bar was not applied</p>
+              <p>3 categories repeat. West has 4 rows, South 2 and Midwest 2. Sum them, average them, or show a table.</p>
+              <div style="display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Sum</button><button class="os-btn" type="button">Average</button><button class="os-btn" type="button">Show a table</button></div>
+            </div>
+        </div>
+
+        <div style="padding: var(--space-3) var(--space-3) 0">
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">What do you want to show?</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="What do you want to show?"><span>Comparison</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+        </div>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Suggested for your data</h2>
+          <div role="grid" aria-label="Suggested for your data" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z"></path></svg>
+                  <span class="os-tile-name">Bar<span class="os-tile-hint" id="why-bar-4371"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h10v22z M28 48V20h10v28z M44 48V30h10v18z M60 48V10h10v38z"></path></svg>
+                  <span class="os-tile-name">Column<span class="os-tile-hint" id="why-col-7283"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" aria-describedby="why-table-4556" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-4556">In use</span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Bars</h2>
+          <div role="grid" aria-label="Bars" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z"></path></svg>
+                  <span class="os-tile-name">Bar<span class="os-tile-hint" id="why-bar-4371"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h30v8H10z M40 10h20v8H40z M10 24h40v8H10z M50 24h26v8H50z M10 38h20v8H10z M30 38h14v8H30z"></path></svg>
+                  <span class="os-tile-name">Stacked bar<span class="os-tile-hint" id="why-sbar-7130"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 8h46v5H10z M10 14h34v5H10z M10 26h60v5H10z M10 32h40v5H10z M10 44h28v5H10z"></path></svg>
+                  <span class="os-tile-name">Grouped bar<span class="os-tile-hint" id="why-gbar-2534"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h20v8H10z M46 10h26v8H46z M10 24h28v8H10z M46 24h14v8H46z M10 38h12v8H10z M46 38h30v8H46z"></path></svg>
+                  <span class="os-tile-name">Split bars<span class="os-tile-hint" id="why-split-4560"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 13h46 M10 27h62 M10 41h32"></path></svg>
+                  <span class="os-tile-name">Lollipop<span class="os-tile-hint" id="why-lolli-8266"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M24 13h34 M16 27h50 M34 41h30"></path></svg>
+                  <span class="os-tile-name">Range plot<span class="os-tile-hint" id="why-range-1651"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Columns</h2>
+          <div role="grid" aria-label="Columns" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h10v22z M28 48V20h10v28z M44 48V30h10v18z M60 48V10h10v38z"></path></svg>
+                  <span class="os-tile-name">Column<span class="os-tile-hint" id="why-col-7283"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V34h10v14z M12 32V24h10v8z M28 48V30h10v18z M28 28V16h10v12z M44 48V36h10v12z M44 34V28h10v6z M60 48V26h10v22z M60 24V10h10v14z"></path></svg>
+                  <span class="os-tile-name">Stacked column<span class="os-tile-hint" id="why-scol-419"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h6v22z M19 48V32h6v16z M36 48V18h6v30z M43 48V28h6v20z M60 48V12h6v36z M67 48V24h6v24z"></path></svg>
+                  <span class="os-tile-name">Grouped column<span class="os-tile-hint" id="why-gcol-5523"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Lines and areas</h2>
+          <div role="grid" aria-label="Lines and areas" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M8 42 L26 30 L44 34 L62 14 L80 20"></path></svg>
+                  <span class="os-tile-name">Line<span class="os-tile-hint" id="why-line-8314"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 38 L26 28 L44 32 L62 14 L80 20 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Area<span class="os-tile-hint" id="why-area-4874"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Stacked area<span class="os-tile-hint" id="why-sarea-9067"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Parts of a whole</h2>
+          <div role="grid" aria-label="Parts of a whole" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10L44 28z"></path></svg>
+                  <span class="os-tile-name">Pie<span class="os-tile-hint" id="why-pie-9873"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10l7 4A12 12 0 1 0 44 16z"></path></svg>
+                  <span class="os-tile-name">Donut<span class="os-tile-hint" id="why-donut-6283"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Distribution</h2>
+          <div role="grid" aria-label="Distribution" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 48V36h10v12z M21 48V22h10v26z M32 48V12h10v36z M43 48V20h10v28z M54 48V34h10v14z M65 48V42h10v6z"></path></svg>
+                  <span class="os-tile-name">Histogram<span class="os-tile-hint" id="why-hist-1246"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Correlation</h2>
+          <div role="grid" aria-label="Correlation" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-4876"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Tables and maps</h2>
+          <div role="grid" aria-label="Tables and maps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="true" aria-disabled="false" tabindex="0" style="width: auto; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink)">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-714"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Data.dc.html">Back</a><a class="os-btn os-btn-primary" href="Main.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="Desk banner: an opened file whose rows repeat" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Desk banner: an opened file whose rows repeat</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment by region, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment by region</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk" style="grid-template-rows: auto auto minmax(0, 1fr)">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-notice os-notice-warning" role="alert" style="margin: var(--space-4) var(--space-4) 0">
+      <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>This file’s rows repeat.</p>
+      <p>3 categories repeat. West has 4 rows, South 2 and Midwest 2. Sum them, average them, or show a table. Your choice is added to the Data recipe, where you can remove it.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2)"><button class="os-btn" type="button">Sum</button><button class="os-btn" type="button">Average</button><button class="os-btn" type="button">Show a table</button></div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <article style="box-sizing: border-box; padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 22px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Where unemployment was highest in 2024</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual average unemployment rate, percent. Change is in percentage points from 2023.</p>
+          <div style="display: flex; align-items: center; height: 30px; padding: 0 8px; border: 1px solid var(--chart-grid); color: var(--chart-muted); font-size: 12px">Search 9 rows</div><div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-family: var(--font-chart); font-size: 13px; line-height: 18px; color: var(--chart-ink)"><thead><tr><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">State</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Rate, 2024</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: right; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Change from 2023</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Region</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 12px; color: var(--chart-ink-2); white-space: nowrap; position: relative">2024 by month</th></tr></thead><tbody><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Nevada</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.4</span><span style="display: inline-block; width: 62px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,5.2 6.5,5.2 13.1,4.4 19.6,3.5 26.2,3.5 32.7,3.5 39.3,2.7 45.8,2.7 52.4,2.7 58.9,2.7 65.5,3.5 72.0,3.5" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">District of Columbia</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.3</span><span style="display: inline-block; width: 61px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.4</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-2) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">South</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,6.1 6.5,6.1 13.1,6.1 19.6,5.2 26.2,5.2 32.7,4.4 39.3,3.5 45.8,3.5 52.4,3.5 58.9,3.5 65.5,2.7 72.0,1.8" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">California</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.3</span><span style="display: inline-block; width: 61px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.6</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,6.1 6.5,6.1 13.1,5.2 19.6,5.2 26.2,5.2 32.7,4.4 39.3,3.5 45.8,3.5 52.4,3.5 58.9,3.5 65.5,3.5 72.0,3.5" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Illinois</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">5.0</span><span style="display: inline-block; width: 57px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.5</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-3) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Midwest</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,7.7 6.5,7.7 13.1,6.9 19.6,6.1 26.2,6.1 32.7,6.1 39.3,6.1 45.8,6.1 52.4,6.9 58.9,7.7 65.5,8.6 72.0,8.6" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Kentucky</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.8</span><span style="display: inline-block; width: 55px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.5</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-2) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">South</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,10.3 6.5,10.3 13.1,9.4 19.6,8.6 26.2,8.6 32.7,7.7 39.3,7.7 45.8,7.7 52.4,7.7 58.9,7.7 65.5,7.7 72.0,7.7" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Michigan</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.7</span><span style="display: inline-block; width: 54px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.8</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-3) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Midwest</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,16.2 6.5,15.3 13.1,13.6 19.6,11.9 26.2,11.1 32.7,9.4 39.3,8.6 45.8,6.9 52.4,6.1 58.9,6.1 65.5,5.2 72.0,4.4" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">New Jersey</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.6</span><span style="display: inline-block; width: 53px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-4) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">Northeast</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,11.1 6.5,11.1 13.1,11.1 19.6,10.3 26.2,10.3 32.7,10.3 39.3,9.4 45.8,9.4 52.4,9.4 58.9,9.4 65.5,8.6 72.0,8.6" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Alaska</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.5</span><span style="display: inline-block; width: 51px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.2</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,11.1 6.5,11.1 13.1,11.1 19.6,11.1 26.2,11.1 32.7,11.1 39.3,10.3 45.8,10.3 52.4,10.3 58.9,10.3 65.5,10.3 72.0,11.1" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Washington</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="font-variant-numeric: tabular-nums">4.5</span><span style="display: inline-block; width: 51px; height: 10px; background: var(--chart-series)"></span></span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">+0.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--sample-1) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 12px; line-height: 16px">West</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle"><svg viewBox="0 0 72 18" width="72" height="18" aria-hidden="true" style="display: block"><polyline points="0.0,10.3 6.5,10.3 13.1,10.3 19.6,10.3 26.2,10.3 32.7,10.3 39.3,11.1 45.8,11.1 52.4,11.9 58.9,11.9 65.5,12.8 72.0,12.8" fill="none" stroke-width="1.5" style="stroke: var(--chart-ink-2)"></polyline></svg></td></tr></tbody></table></div>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, Local Area Unemployment Statistics</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="true" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line)">
+            <div class="os-field">
+              <span class="os-field-label">Labels</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Labels"><span>Region</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Values</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Values"><span>Rate, 2024</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Group by</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Group by"><span>None</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+        </div>
+
+        <div style="padding: var(--space-3) var(--space-3) 0">
+            <div class="os-field os-field-stack">
+              <span class="os-field-label">What do you want to show?</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="What do you want to show?"><span>Comparison</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+        </div>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Suggested for your data</h2>
+          <div role="grid" aria-label="Suggested for your data" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" aria-describedby="why-table-4556" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-4556">In use</span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Bars</h2>
+          <div role="grid" aria-label="Bars" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h50v8H10z M10 24h66v8H10z M10 38h34v8H10z"></path></svg>
+                  <span class="os-tile-name">Bar<span class="os-tile-hint" id="why-bar-4371"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h30v8H10z M40 10h20v8H40z M10 24h40v8H10z M50 24h26v8H50z M10 38h20v8H10z M30 38h14v8H30z"></path></svg>
+                  <span class="os-tile-name">Stacked bar<span class="os-tile-hint" id="why-sbar-7130"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 8h46v5H10z M10 14h34v5H10z M10 26h60v5H10z M10 32h40v5H10z M10 44h28v5H10z"></path></svg>
+                  <span class="os-tile-name">Grouped bar<span class="os-tile-hint" id="why-gbar-2534"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 10h20v8H10z M46 10h26v8H46z M10 24h28v8H10z M46 24h14v8H46z M10 38h12v8H10z M46 38h30v8H46z"></path></svg>
+                  <span class="os-tile-name">Split bars<span class="os-tile-hint" id="why-split-4560"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 13h46 M10 27h62 M10 41h32"></path></svg>
+                  <span class="os-tile-name">Lollipop<span class="os-tile-hint" id="why-lolli-8266"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M30 13a3 3 0 1 0 .01 0z M56 13a3 3 0 1 0 .01 0z M20 27a3 3 0 1 0 .01 0z M64 27a3 3 0 1 0 .01 0z M38 41a3 3 0 1 0 .01 0z M50 41a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Dot plot<span class="os-tile-hint" id="why-dot-8951"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M24 13h34 M16 27h50 M34 41h30"></path></svg>
+                  <span class="os-tile-name">Range plot<span class="os-tile-hint" id="why-range-1651"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Columns</h2>
+          <div role="grid" aria-label="Columns" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h10v22z M28 48V20h10v28z M44 48V30h10v18z M60 48V10h10v38z"></path></svg>
+                  <span class="os-tile-name">Column<span class="os-tile-hint" id="why-col-7283"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V34h10v14z M12 32V24h10v8z M28 48V30h10v18z M28 28V16h10v12z M44 48V36h10v12z M44 34V28h10v6z M60 48V26h10v22z M60 24V10h10v14z"></path></svg>
+                  <span class="os-tile-name">Stacked column<span class="os-tile-hint" id="why-scol-419"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M12 48V26h6v22z M19 48V32h6v16z M36 48V18h6v30z M43 48V28h6v20z M60 48V12h6v36z M67 48V24h6v24z"></path></svg>
+                  <span class="os-tile-name">Grouped column<span class="os-tile-hint" id="why-gcol-5523"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Lines and areas</h2>
+          <div role="grid" aria-label="Lines and areas" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M8 42 L26 30 L44 34 L62 14 L80 20"></path></svg>
+                  <span class="os-tile-name">Line<span class="os-tile-hint" id="why-line-8314"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 38 L26 28 L44 32 L62 14 L80 20 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Area<span class="os-tile-hint" id="why-area-4874"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Stacked area<span class="os-tile-hint" id="why-sarea-9067"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Parts of a whole</h2>
+          <div role="grid" aria-label="Parts of a whole" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10L44 28z"></path></svg>
+                  <span class="os-tile-name">Pie<span class="os-tile-hint" id="why-pie-9873"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10l7 4A12 12 0 1 0 44 16z"></path></svg>
+                  <span class="os-tile-name">Donut<span class="os-tile-hint" id="why-donut-6283"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Distribution</h2>
+          <div role="grid" aria-label="Distribution" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 48V36h10v12z M21 48V22h10v26z M32 48V12h10v36z M43 48V20h10v28z M54 48V34h10v14z M65 48V42h10v6z"></path></svg>
+                  <span class="os-tile-name">Histogram<span class="os-tile-hint" id="why-hist-1246"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Correlation</h2>
+          <div role="grid" aria-label="Correlation" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-4876"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Tables and maps</h2>
+          <div role="grid" aria-label="Tables and maps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="true" aria-disabled="false" tabindex="0" style="width: auto; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink)">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-714"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Data.dc.html">Back</a><a class="os-btn os-btn-primary" href="Main.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+  <section aria-label="Keyboard focus on a dimmed tile, its reason shown (inspector scrolled down)" style="flex: none; display: flex; flex-direction: column; gap: 16px; width: 1440px">
+    <h2 style="margin: 0; min-height: 28px; font: 600 20px/28px var(--font-sans); color: var(--ink)">Keyboard focus on a dimmed tile, its reason shown (inspector scrolled down)</h2>
+    <div style="position: relative; width: 1440px; height: 900px; overflow: hidden; outline: 1px solid var(--line-strong)">
+<div class="os-shell" style="height: 900px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width">
+        <button class="os-segment" type="button" aria-pressed="false">Phone</button>
+        <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
+      </div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper">
+        <dc-import name="Chart" hint-size="100%,440px"></dc-import>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="true" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Lines and areas</h2>
+          <div role="grid" aria-label="Lines and areas" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M8 42 L26 30 L44 34 L62 14 L80 20"></path></svg>
+                  <span class="os-tile-name">Line<span class="os-tile-hint" id="why-line-8314"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 38 L26 28 L44 32 L62 14 L80 20 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Area<span class="os-tile-hint" id="why-area-4874"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z"></path></svg>
+                  <span class="os-tile-name">Stacked area<span class="os-tile-hint" id="why-sarea-9067"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Parts of a whole</h2>
+          <div role="grid" aria-label="Parts of a whole" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10L44 28z"></path></svg>
+                  <span class="os-tile-name">Pie<span class="os-tile-hint" id="why-pie-9873"></span></span>
+                </div>
+              </div>
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M44 8a20 20 0 1 1-17.3 10l7 4A12 12 0 1 0 44 16z"></path></svg>
+                  <span class="os-tile-name">Donut<span class="os-tile-hint" id="why-donut-6283"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Distribution</h2>
+          <div role="grid" aria-label="Distribution" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m" d="M10 48V36h10v12z M21 48V22h10v26z M32 48V12h10v36z M43 48V20h10v28z M54 48V34h10v14z M65 48V42h10v6z"></path></svg>
+                  <span class="os-tile-name">Histogram<span class="os-tile-hint" id="why-hist-1246"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Correlation</h2>
+          <div role="grid" aria-label="Correlation" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="true" tabindex="-1" aria-describedby="why-scatter-1138" style="width: auto; outline: 2px solid var(--accent); outline-offset: 2px">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="m2" d="M18 38a3 3 0 1 0 .01 0z M34 28a3 3 0 1 0 .01 0z M50 32a3 3 0 1 0 .01 0z M62 16a3 3 0 1 0 .01 0z M70 24a3 3 0 1 0 .01 0z"></path></svg>
+                  <span class="os-tile-name">Scatter<span class="os-tile-hint" id="why-scatter-1138">Needs two numeric columns</span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+        <section class="os-section" style="padding: var(--space-2) var(--space-3) var(--space-3)">
+          <h2 style="margin: 0 0 var(--space-2); font: 600 12px/16px var(--font-sans)">Tables and maps</h2>
+          <div role="grid" aria-label="Tables and maps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <div class="os-tile" role="row" aria-selected="false" aria-disabled="false" tabindex="-1" style="width: auto">
+                <div role="gridcell" style="display: contents">
+                  <svg viewBox="0 0 88 56" aria-hidden="true"><path class="s" d="M10 12h68 M10 24h68 M10 36h68 M10 48h44"></path></svg>
+                  <span class="os-tile-name">Table<span class="os-tile-hint" id="why-table-714"></span></span>
+                </div>
+              </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Data.dc.html">Back</a><a class="os-btn os-btn-primary" href="Main.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+    </div>
+  </section>
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":4640,"height":2112}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

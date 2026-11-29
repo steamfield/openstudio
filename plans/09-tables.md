@@ -1,11 +1,14 @@
 # 09. Tables
 
-> **Status:** DRAFT
+> **Status:** PLANNED (2026-11-28): execution plan `plans/sprint-tables.md`, critiqued; not started. Its open decisions wait for the user
+> **Technical RFC:** none; the technical design is in the execution plan
+> **Execution plan:** [sprint-tables.md](sprint-tables.md) (critiqued, not started)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
 > **Depends on:** 01, 02, 21 (table image export)
 > **Size:** S
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `TableColumn` (Refine, table column selected from its header); `TableShowAs` (Table column, Show as open); `TableList` (Refine, table settings and the column list).
 
 ## TL;DR
 

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Annotate tab with the preview at phone width: the selected note with Show on phones off shows as note 1 below the chart, a note whose anchor left the data, the double-click hint with Add with values, and the tooltip columns open.">
+<title>Annotate, phone preview with a note moved below</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main class="os-desk">
+    <div class="os-deskbar">
+      <span class="os-field-label">Preview width</span>
+      <div class="os-segmented" role="group" aria-label="Preview width"><button class="os-segment" type="button" aria-pressed="true">Phone</button><button class="os-segment" type="button" aria-pressed="false">Tablet</button><button class="os-segment" type="button" aria-pressed="false">Desktop</button></div>
+      <label class="os-number" style="width: 80px">
+        <input type="text" inputmode="numeric" value="320" aria-label="Width in pixels">
+        <span class="os-number-unit">px</span>
+      </label>
+      <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Redo" disabled>
+          <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"></path></svg>
+        </button>
+        <button class="os-btn os-btn-ghost" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper" style="max-width: 320px">
+        <article style="box-sizing: border-box; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: var(--font-chart); color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: var(--font-chart); font-size: 19px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment averaged 8.1% in 2020</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">U.S. unemployment rate, average of monthly rates, 2015 to 2024</p>
+          <svg viewBox="0 0 272 200" role="img" aria-label="Column chart of the U.S. unemployment rate by year, 2015 to 2024, with 2020 highlighted at 8.1% and note 1 marked on it." style="width: 100%; height: auto; display: block; font-family: var(--font-chart)"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="22" y1="125.3" x2="272" y2="125.3"></line><line x1="22" y1="68.7" x2="272" y2="68.7"></line><line x1="22" y1="12.0" x2="272" y2="12.0"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="185.0">0%</text><text x="0" y="128.3">3%</text><text x="0" y="71.7">6%</text><text x="0" y="15.0">9%</text></g><rect x="147.0" y="12" width="25.0" height="170" style="fill: var(--chart-grid)" opacity="0.6"></rect><rect x="27.0" y="81.9" width="15.0" height="100.1" style="fill: var(--chart-series)"></rect><rect x="52.0" y="89.4" width="15.0" height="92.6" style="fill: var(--chart-series)"></rect><rect x="77.0" y="98.9" width="15.0" height="83.1" style="fill: var(--chart-series)"></rect><rect x="102.0" y="108.3" width="15.0" height="73.7" style="fill: var(--chart-series)"></rect><rect x="127.0" y="112.1" width="15.0" height="69.9" style="fill: var(--chart-series)"></rect><rect x="152.0" y="29.0" width="15.0" height="153.0" style="fill: var(--chart-highlight)"></rect><rect x="177.0" y="80.0" width="15.0" height="102.0" style="fill: var(--chart-series)"></rect><rect x="202.0" y="112.1" width="15.0" height="69.9" style="fill: var(--chart-series)"></rect><rect x="227.0" y="114.0" width="15.0" height="68.0" style="fill: var(--chart-series)"></rect><rect x="252.0" y="106.4" width="15.0" height="75.6" style="fill: var(--chart-series)"></rect><circle cx="159.5" cy="17.0" r="7" style="fill: var(--chart-ink)"></circle><text x="159.5" y="20.5" font-size="11" font-weight="600" text-anchor="middle" style="fill: var(--chart-paper)">1</text><line x1="22" y1="182.5" x2="272" y2="182.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="34.5" y="196">2015</text><text x="159.5" y="196">2020</text><text x="259.5" y="196">2024</text></g></svg><ol style="margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--chart-ink-2)"><li style="display: flex; gap: 6px"><span style="flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--chart-ink); color: var(--chart-paper); font-size: 11px; font-weight: 600">1</span><span>Monthly peak of 14.8% in April 2020</span></li></ol>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Bureau of Labor Statistics, via FRED</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Inspector" style="grid-template-rows: auto minmax(0, 1fr) auto">
+    <div class="os-tabs" role="tablist">
+      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="text-decoration: none">Chart type</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Main.dc.html" style="text-decoration: none">Refine</a>
+      <a class="os-tab" role="tab" aria-selected="true" href="Annotate.dc.html" style="text-decoration: none">Annotate</a>
+      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="text-decoration: none">Layout</a>
+    </div>
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Text</span>
+            <span class="os-section-meta">Title, description, source and 1 more</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Annotations</span>
+            <span class="os-section-meta">3</span>
+          </button>
+          <div class="os-section-body">
+            <p style="margin: 0; color: var(--ink-2)">Double-click the chart where the note goes.</p>
+            <div style="border-top: 1px solid var(--line)">
+              <button class="os-section-head" type="button" aria-expanded="false" style="padding-left: 0; height: 32px; background: none"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg><span style="font-weight: 500">Add with values</span></button>
+            </div>
+            <div role="grid" aria-label="Notes" style="min-width: 0">
+              <div role="row" aria-selected="true" style="display: flex; align-items: stretch; min-width: 0">
+                <button class="os-menu-item" type="button" role="gridcell" style="flex: 1 1 auto; min-width: 0; min-height: 28px; background: var(--panel); border-left-color: var(--accent)">
+                  <span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600">Monthly peak of 14.8% in April 2020</span>
+                  <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Text</span>
+                </button>
+                <button class="os-btn-text" type="button" aria-label="Remove Monthly peak of 14.8% in April 2020" style="flex: none; min-height: 28px; padding: 0 var(--space-2)">Remove</button>
+              </div>
+              <hr class="os-rule">
+              <div role="row" aria-selected="false" style="display: flex; align-items: stretch; min-width: 0">
+                <button class="os-menu-item" type="button" role="gridcell" style="flex: 1 1 auto; min-width: 0; min-height: 28px">
+                  <span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink)">2020</span>
+                  <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Range</span>
+                </button>
+                <button class="os-btn-text" type="button" aria-label="Remove 2020" style="flex: none; min-height: 28px; padding: 0 var(--space-2)">Remove</button>
+              </div>
+              <hr class="os-rule">
+              <div role="row" aria-selected="false" style="display: flex; align-items: stretch; min-width: 0">
+                <button class="os-menu-item" type="button" role="gridcell" style="flex: 1 1 auto; min-width: 0; min-height: 28px">
+                  <span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2)">Jobs back to the 2019 level</span>
+                  <span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--muted); font: 500 11px/14px var(--font-sans); color: var(--warning)"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="width: 12px; height: 12px"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Not on the chart</span>
+                </button>
+                <button class="os-btn-text" type="button" aria-label="Remove Jobs back to the 2019 level" style="flex: none; min-height: 28px; padding: 0 var(--space-2)">Remove</button>
+              </div>
+            </div>
+            <label class="os-field os-field-stack">
+              <span class="os-field-label">Text</span>
+              <input class="os-input" type="text" value="Monthly peak of 14.8% in April 2020">
+            </label>
+            <div class="os-field">
+              <span class="os-field-label">Anchored at</span>
+              <div style="display: flex; align-items: center; gap: var(--space-2)">
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="2020" aria-label="Anchor year"></label>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="8.1" aria-label="Anchor rate"><span class="os-number-unit">%</span></label>
+              </div>
+            </div>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Draw a connector to the anchor</span></label>
+            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Show on phones</span></label>
+            <p class="os-field-help">On, the note stays on the chart at every width. Off, a narrow chart can move it to the numbered list below; below 400px one note stays on the chart. Here it is note 1.</p>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Tooltips</span>
+            <span class="os-section-meta">Year and Rate</span>
+          </button>
+          <div class="os-section-body">
+            <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 72px; gap: var(--space-2)"><span class="os-field-label">Column</span><span class="os-field-label">Label</span><span class="os-field-label">Format</span></div>
+            <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 72px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Year</span>
+              <input class="os-input" type="text" value="Year" aria-label="Year label in the tooltip">
+              <input class="os-input os-input-mono" type="text" value="" aria-label="Year format in the tooltip">
+            </div>
+            <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) 72px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Rate</span>
+              <input class="os-input" type="text" value="Unemployment rate (%)" aria-label="Rate label in the tooltip">
+              <input class="os-input os-input-mono" type="text" value=".1f" aria-label="Rate format in the tooltip">
+            </div>
+            <button class="os-btn-text" type="button" style="align-self: flex-start">Add a column</button>
+            <p class="os-field-help">Hover the chart on Refine to check.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn" href="Main.dc.html">Back</a><a class="os-btn os-btn-primary" href="Layout.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

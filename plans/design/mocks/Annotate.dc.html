@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The Annotate tab: the text every chart carries, annotations placed by clicking the chart with one selected, and tooltips.">
+<meta name="description" content="The Annotate tab in phases 2 and 3: notes are placed by double-clicking the chart or typed with Add with values. A note is selected, so Text folds away and the note’s settings are in view.">
 <title>Visualize, Annotate</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -33,6 +33,7 @@ body{margin:0}
       <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
       <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
     </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
   </header>
 
   <main class="os-desk">
@@ -41,13 +42,14 @@ body{margin:0}
       <div class="os-segmented" role="group" aria-label="Preview width">
         <button class="os-segment" type="button" aria-pressed="false">Phone</button>
         <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
-        <button class="os-segment" type="button" aria-pressed="true">Desktop</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
       </div>
       <label class="os-number" style="width: 80px">
         <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
         <span class="os-number-unit">px</span>
       </label>
       <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Double-click text to edit. Drag notes to move them.</span>
         <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
           <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
         </button>
@@ -61,6 +63,7 @@ body{margin:0}
       <div class="os-paper" style="position: relative">
         <dc-import name="Chart" hint-size="100%,440px"></dc-import>
         <div role="group" aria-label="Selected annotation: Monthly peak of 14.8% in April" style="position: absolute; left: 378px; top: 138px; width: 132px; height: 36px; outline: 1px solid var(--accent); cursor: move">
+          <span aria-hidden="true" style="position: absolute; z-index: 1; padding: 1px 6px; background: var(--ink); color: var(--canvas); font: 500 11px/16px var(--font-sans); white-space: nowrap; pointer-events: none; left: -1px; bottom: calc(100% + 5px)">Text note</span>
           <span aria-hidden="true" style="position: absolute; left: -4px; top: -4px; width: 7px; height: 7px; background: var(--accent)"></span>
           <span aria-hidden="true" style="position: absolute; right: -4px; top: -4px; width: 7px; height: 7px; background: var(--accent)"></span>
           <span aria-hidden="true" style="position: absolute; left: -4px; bottom: -4px; width: 7px; height: 7px; background: var(--accent)"></span>
@@ -80,42 +83,11 @@ body{margin:0}
     <div class="os-side-scroll">
       <div class="os-inspector">
         <section class="os-section">
-          <button class="os-section-head" type="button" aria-expanded="true">
+          <button class="os-section-head" type="button" aria-expanded="false">
             <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
             <span>Text</span>
+            <span class="os-section-meta">Title, description, source and 1 more</span>
           </button>
-          <div class="os-section-body">
-            <label class="os-field os-field-stack">
-              <span class="os-field-label">Title</span>
-              <input class="os-input" type="text" value="Unemployment averaged 8.1% in 2020">
-            </label>
-            <label class="os-field os-field-stack">
-              <span class="os-field-label">Description</span>
-              <textarea class="os-input" rows="2" style="height: auto; padding-block: 5px; resize: vertical">U.S. unemployment rate, average of monthly rates, 2015 to 2024</textarea>
-            </label>
-            <label class="os-field os-field-stack">
-              <span class="os-field-label">Notes</span>
-              <textarea class="os-input" rows="2" style="height: auto; padding-block: 5px; resize: vertical" placeholder="Method, caveats or definitions, shown under the chart"></textarea>
-            </label>
-            <label class="os-field os-field-stack">
-              <span class="os-field-label">Source name</span>
-              <input class="os-input" type="text" value="Bureau of Labor Statistics, via FRED">
-            </label>
-            <label class="os-field os-field-stack">
-              <span class="os-field-label">Source link</span>
-              <input class="os-input" type="url" value="" placeholder="https://">
-            </label>
-            <label class="os-field os-field-stack">
-              <span class="os-field-label">Byline</span>
-              <input class="os-input" type="text" value="" placeholder="Name or desk">
-              <span class="os-field-help">Shown in the footer when filled in.</span>
-            </label>
-            <label class="os-field os-field-stack">
-              <span class="os-field-label">Alt text</span>
-              <textarea class="os-input" rows="3" style="height: auto; padding-block: 5px; resize: vertical" placeholder="Column chart of the U.S. unemployment rate by year, 2015 to 2024. The highest value is 8.1% in 2020."></textarea>
-              <span class="os-field-help">Left empty, the generated description shown here is used.</span>
-            </label>
-          </div>
         </section>
 
         <section class="os-section">
@@ -125,24 +97,19 @@ body{margin:0}
             <span class="os-section-meta">2</span>
           </button>
           <div class="os-section-body">
-            <div style="display: flex; align-items: center; gap: var(--space-2)">
-              <span class="os-field-label" style="flex: 1 1 auto">Add</span>
-              <button class="os-btn" type="button" aria-pressed="false">Text</button>
-              <button class="os-btn" type="button" aria-pressed="false">Range</button>
-              <button class="os-btn" type="button" aria-pressed="false">Line</button>
+            <p style="margin: 0; color: var(--ink-2)">Double-click the chart where the note goes.</p>
+            <div style="border-top: 1px solid var(--line)">
+              <button class="os-section-head" type="button" aria-expanded="false" style="padding-left: 0; height: 32px; background: none"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg><span style="font-weight: 500">Add with values</span></button>
             </div>
-            <p class="os-field-help">Press one, then click the chart where it goes. For a range, drag across the years.</p>
-            <div>
-              <div class="os-menu-item" aria-current="true" style="background: var(--panel); border-left-color: transparent">
-                <span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600">Monthly peak of 14.8% in April</span>
-                <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Text</span>
-                <button class="os-btn-text" type="button">Remove</button>
+            <div role="grid" aria-label="Annotations">
+              <div class="os-menu-item" role="row" aria-selected="true" style="background: var(--panel); border-left-color: var(--accent)">
+                <span role="gridcell" style="display: contents"><button type="button" aria-label="Monthly peak of 14.8% in April, Text" style="display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; height: var(--control-h); padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit"><span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600">Monthly peak of 14.8% in April</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Text</span></button></span>
+                <span role="gridcell" style="display: contents"><button class="os-btn-text" type="button" aria-label="Remove Monthly peak of 14.8% in April">Remove</button></span>
               </div>
               <hr class="os-rule">
-              <div class="os-menu-item">
-                <span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink)">2020</span>
-                <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Range</span>
-                <button class="os-btn-text" type="button">Remove</button>
+              <div class="os-menu-item" role="row" aria-selected="false" style="border-left-color: transparent">
+                <span role="gridcell" style="display: contents"><button type="button" aria-label="2020, Range" style="display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; height: var(--control-h); padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit"><span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink)">2020</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Range</span></button></span>
+                <span role="gridcell" style="display: contents"><button class="os-btn-text" type="button" aria-label="Remove 2020">Remove</button></span>
               </div>
             </div>
             <label class="os-field os-field-stack">

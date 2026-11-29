@@ -1,3 +1,5 @@
+> History: a section of the editor-shell sprint ([sprint-editor-shell.md](sprint-editor-shell.md)), kept as a record. Not a plan to execute.
+
 ## Phase 3 section: step contents on the primitives
 
 This plan was written against `sprint/editor-shell` at e7a48b0, where lane 2/c has merged on top of the b339f90 scaffold. Phase 2 lanes a and b have not landed yet, so the scaffold below starts only after they do. Wherever this section cites `src/steps/**` line numbers, they are from e7a48b0.

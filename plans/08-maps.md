@@ -6,6 +6,7 @@
 > **Phase:** 2 (a desk can run on it), after 13
 > **Depends on:** 02, 04 (data), 05 (gallery)
 > **Size:** L
+> **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
 ## TL;DR
 

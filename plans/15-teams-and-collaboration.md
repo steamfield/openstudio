@@ -6,6 +6,7 @@
 > **Phase:** 2 (a desk can run on it)
 > **Depends on:** 12 (accounts), 13 (publishing), 10 (themes)
 > **Size:** L
+> **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
 ## TL;DR
 

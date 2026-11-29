@@ -1,11 +1,14 @@
 # 10. Themes, branding and locale
 
-> **Status:** DRAFT
+> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Technical RFC:** [technical/10-themes-and-branding.md](technical/10-themes-and-branding.md) (reviewed 2026-11-29)
+> **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
-> **Depends on:** 01, 02 (Layout tab), 06 (palettes), 21 (logo, title font, locale)
+> **Depends on:** 01, 02 (Layout tab), 06 (palettes), 11 (the shared mount module and font export, per the technical RFCs), 21 (logo, title font, locale)
 > **Size:** L
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Layout` (Layout); `ThemeColors` (Theme editor, colors); `ThemeType` (Theme editor, type and brand); `ThemeDialogs` (Theme notices, delete and import); `ThemeChecks` (Palette contrast and colorblind flags, phase 4); `ThemePhone` (Theme editor on a phone).
 
 ## TL;DR
 
@@ -50,7 +53,7 @@ For the author: when I make a chart, I want it to already look right, so I only 
 
 The Layout tab has a Theme picker listing built-in themes and the organization's own, with a small preview of each. Below it: a dark mode setting (light, dark, follow the reader's device), an output locale, and footer toggles (logo, source line, attribution, "Get the data" link).
 
-"Edit themes" opens the theme editor, a full screen with settings on the left and a live sheet on the right showing four reference charts at once: a multi-series line, a bar chart, a choropleth and a table. A theme has:
+"Edit themes" opens the theme editor, a full screen in the editor shell's layout: the theme list on the left, a live sheet in the center and the settings in the inspector on the right (`ThemeColors` and `ThemeType` boards), showing four reference charts at once: a multi-series line, a bar chart, a choropleth and a table. A theme has:
 
 - Typography: a font for titles and one for everything else, from bundled fonts or uploaded WOFF2 files, with size and weight for title, description, axis labels and notes. The separate title font needs an engine addition (RFC 21).
 - Colors: background, text, gridlines; a categorical palette as an ordered list of swatches; sequential and diverging palettes; the muted color used by Highlight mode. A dark variant is generated and can be adjusted.

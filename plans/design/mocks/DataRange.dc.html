@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step grid: a range of cells selected with the active cell marked, the row menu open on the selection, and a hidden column dimmed and labelled.">
+<title>Data, cells selected and the row menu open</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell is-data" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Unemployment rate, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Unemployment rate</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0">
+    <div class="os-deskbar">
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">10 rows, 3 columns</span>
+      <div class="os-deskbar-end">
+        <button class="os-btn" type="button">Import data</button>
+      </div>
+    </div>
+    <div class="os-deskbar" style="gap: var(--space-2)">
+      <label class="os-choice" style="margin-right: var(--space-2)"><input class="os-checkbox" type="checkbox" checked><span>First row is header</span></label>
+      <button class="os-btn os-btn-ghost" type="button">Swap rows and columns</button>
+      <button class="os-btn os-btn-ghost" type="button">Stack columns into series</button>
+      <button class="os-btn os-btn-ghost" type="button">Add column</button>
+      <button class="os-btn os-btn-ghost" type="button">Filter rows</button>
+      <div class="os-deskbar-end"><span role="status" style="color: var(--muted); font-size: 12px; line-height: 16px">3 cells selected: Rate, rows 4 to 6</span></div>
+    </div>
+    <div class="mk-scroll-x" style="overflow: auto; padding: var(--space-4) var(--space-4) 280px">
+      <table class="os-grid" role="grid" aria-label="Data editor" aria-multiselectable="true">
+        <thead>
+          <tr>
+            <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+            <th scope="col" style="position: relative; min-width: 150px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Year column, Date, as YYYY. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"></path></svg><span style="flex: 1 1 auto">Year</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Date, as YYYY</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">2015, 2016, 2017</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 170px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Rate column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Rate</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">5.3, 4.9, 4.4</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 240px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Note column, Text, hidden. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: var(--panel); color: var(--muted); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"></path></svg><span style="flex: 1 1 auto">Note</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Hidden</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Text</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">Monthly peak of 14.8% in April</span>
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; "><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 1. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">1</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 1">2015</td>
+            <td class="is-number" role="gridcell" aria-selected="false" aria-label="Rate, row 1">5.3</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 1"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; "><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 2. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">2</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 2">2016</td>
+            <td class="is-number" role="gridcell" aria-selected="false" aria-label="Rate, row 2">4.9</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 2"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; "><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 3. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">3</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 3">2017</td>
+            <td class="is-number" role="gridcell" aria-selected="false" aria-label="Rate, row 3">4.4</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 3"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; color: var(--ink); background: var(--panel); font-weight: 600"><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 4. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">4</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 4">2018</td>
+            <td class="is-number is-range is-selected" role="gridcell" aria-selected="true" aria-label="Rate, row 4">3.9</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 4"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; color: var(--ink); background: var(--panel); font-weight: 600"><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 5. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">5</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 5">2019</td>
+            <td class="is-number is-range" role="gridcell" aria-selected="true" aria-label="Rate, row 5">3.7</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 5"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; color: var(--ink); background: var(--panel); font-weight: 600"><button type="button" aria-haspopup="menu" aria-expanded="true" aria-label="Row 6. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">6</button>
+                <div class="os-popover" style="position: absolute; left: 100%; top: 0; z-index: 2; width: 220px; margin-left: 2px; text-align: left; font: 400 13px/18px var(--font-sans)">
+                  <div class="os-menu" role="menu" aria-label="Rows 4 to 6">
+                    <button class="os-menu-item" type="button" role="menuitem"><span>Insert row above</span></button>
+                    <button class="os-menu-item" type="button" role="menuitem"><span>Insert row below</span></button>
+                    <hr class="os-menu-rule">
+                    <button class="os-menu-item" type="button" role="menuitem"><span>Copy 3 cells</span></button>
+                    <button class="os-menu-item" type="button" role="menuitem"><span>Clear 3 cells</span><span class="os-menu-meta">Delete</span></button>
+                    <hr class="os-menu-rule">
+                    <button class="os-menu-item os-menu-item-danger" type="button" role="menuitem"><span>Delete 3 rows</span></button>
+                  </div>
+                </div></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 6">2020</td>
+            <td class="is-number is-range" role="gridcell" aria-selected="true" aria-label="Rate, row 6">8.1</td>
+            <td class="is-hidden-col" role="gridcell" aria-label="Note, row 6">Monthly peak of 14.8% in April</td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; "><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 7. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">7</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 7">2021</td>
+            <td class="is-number" role="gridcell" aria-selected="false" aria-label="Rate, row 7">5.4</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 7"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; "><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 8. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">8</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 8">2022</td>
+            <td class="is-number" role="gridcell" aria-selected="false" aria-label="Rate, row 8">3.7</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 8"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; "><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 9. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">9</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 9">2023</td>
+            <td class="is-number" role="gridcell" aria-selected="false" aria-label="Rate, row 9">3.6</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 9"></td>
+          </tr>
+          <tr>
+            <th class="os-grid-row" scope="row" style="position: relative; padding: 0; "><button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Row 10. Open row menu" style="width: 100%; height: 100%; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer">10</button></th>
+            <td class="is-number" role="gridcell" aria-label="Year, row 10">2024</td>
+            <td class="is-number" role="gridcell" aria-selected="false" aria-label="Rate, row 10">4.0</td>
+            <td class="is-hidden-col is-empty" role="gridcell" aria-label="Note, row 10"></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="os-caption" style="margin-top: var(--space-2)">Note is hidden: it stays in this project and leaves nothing on the chart or in anything published.</p>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Recipe</span>
+            <span class="os-section-meta">No steps</span>
+          </button>
+          <div class="os-section-body">
+            <p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn os-btn-primary" href="ChartType.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

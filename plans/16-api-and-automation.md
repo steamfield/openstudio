@@ -6,6 +6,7 @@
 > **Phase:** 1 for local mode, 2 for the multi-user API and remote MCP
 > **Depends on:** 20 (operations), 03 (store interface). The local mode shell ships first and RFC 19 builds on it; the MCP tools follow the assistant and use its evaluation set; the multi-user API and remote MCP also need 12 and 13.
 > **Size:** L
+> **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
 ## TL;DR
 

@@ -6,6 +6,7 @@
 > **Phase:** 1, AI track. Needs local mode or a server
 > **Depends on:** 20 (operations), 02 (editor frame), 05 (chart catalog), 06 (refine controls), 07 (annotations), 16 (the local mode shell, which holds the key). Its evaluation set feeds the MCP tools in 16.
 > **Size:** L
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Assistant` (Assistant panel: entry, setup, replies, selection as context, fixes, static build); `AssistantNewChart` (Describe what you want to show, with three candidates).
 
 ## TL;DR
 

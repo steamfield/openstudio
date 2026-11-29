@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The Data step right after an import whose date column fits day-first and month-first: the notice above the grid with both readings and three parsed values each, one choice to read the column.">
+<title>Data, dates that read two ways</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Rainfall by station, document menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Rainfall by station</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span class="os-badge os-badge-published" role="status">Saved</span>
+    <nav class="os-steps" aria-label="Steps">
+      <a class="os-step" href="Data.dc.html" aria-current="step" style="text-decoration: none">Data</a>
+      <a class="os-step" href="Main.dc.html" style="text-decoration: none">Visualize</a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
+    </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
+  </header>
+
+  <main style="display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); min-width: 0">
+    <div class="os-deskbar">
+      <span style="color: var(--muted); font-size: 12px; line-height: 16px">5 rows, 3 columns</span>
+      <div class="os-deskbar-end">
+        <button class="os-btn" type="button">Import data</button>
+      </div>
+    </div>
+    <div class="os-deskbar" style="gap: var(--space-2)">
+      <label class="os-choice" style="margin-right: var(--space-2)"><input class="os-checkbox" type="checkbox" checked><span>First row is header</span></label>
+      <button class="os-btn os-btn-ghost" type="button">Swap rows and columns</button>
+      <button class="os-btn os-btn-ghost" type="button">Stack columns into series</button>
+      <button class="os-btn os-btn-ghost" type="button">Add column</button>
+      <button class="os-btn os-btn-ghost" type="button">Filter rows</button>
+    </div>
+    <div class="os-notice os-notice-warning" role="group" aria-labelledby="dates-title" style="display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) var(--space-4) 0">
+      <div>
+        <p class="os-notice-title" id="dates-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>Dates in Day could be read two ways</p>
+        <p>Every value works day first and month first, so Day is read as text until you choose. Nothing is guessed. Each button shows the first three values as that reading would date them.</p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3)">
+        <button class="os-btn" type="button" style="white-space: nowrap; min-width: 112px">Day first</button>
+        <span style="flex: 1 1 260px; color: var(--ink-2)">3 April 2024; 5 June 2024; 7 August 2024</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3)">
+        <button class="os-btn" type="button" style="white-space: nowrap; min-width: 112px">Month first</button>
+        <span style="flex: 1 1 260px; color: var(--ink-2)">4 March 2024; 6 May 2024; 8 July 2024</span>
+      </div>
+    </div>
+    <div class="mk-scroll-x" style="overflow: auto; padding: var(--space-4)">
+      <table class="os-grid" role="grid" aria-label="Data editor">
+        <thead>
+          <tr>
+            <th class="os-grid-row" scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Row</span></th>
+            <th scope="col" style="position: relative; min-width: 190px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Day column, Text. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"></path></svg><span style="flex: 1 1 auto">Day</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Text</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">03/04/2024, 05/06/2024, 07/08/2024</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 150px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Station column, Text. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M208,56V88a8,8,0,0,1-16,0V64H136V192h24a8,8,0,0,1,0,16H96a8,8,0,0,1,0-16h24V64H64V88a8,8,0,0,1-16,0V56a8,8,0,0,1,8-8H200A8,8,0,0,1,208,56Z"></path></svg><span style="flex: 1 1 auto">Station</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Text</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">Downtown, Downtown, Downtown</span>
+              </button>
+            </th>
+            <th scope="col" style="position: relative; min-width: 150px; height: auto; padding: 0; vertical-align: top">
+              <button type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Rainfall (mm) column, Number. Open column menu" style="display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+                <span style="display: flex; align-items: center; gap: 6px; font-weight: 600"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0; color: var(--muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"></path></svg><span style="flex: 1 1 auto">Rainfall (mm)</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="margin: 0"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-sans)">Number</span>
+                <span style="color: var(--muted); font: 400 11px/14px var(--font-mono)">41.2, 18.7, 63.0</span>
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody><tr><th class="os-grid-row" scope="row">1</th><td>03/04/2024</td><td>Downtown</td><td class="is-number">41.2</td></tr><tr><th class="os-grid-row" scope="row">2</th><td>05/06/2024</td><td>Downtown</td><td class="is-number">18.7</td></tr><tr><th class="os-grid-row" scope="row">3</th><td>07/08/2024</td><td>Downtown</td><td class="is-number">63.0</td></tr><tr><th class="os-grid-row" scope="row">4</th><td>09/10/2024</td><td>Downtown</td><td class="is-number">22.4</td></tr><tr><th class="os-grid-row" scope="row">5</th><td>11/12/2024</td><td>Downtown</td><td class="is-number">35.9</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Recipe and preview" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Recipe</span>
+            <span class="os-section-meta">No steps</span>
+          </button>
+          <div class="os-section-body">
+            <p class="os-field-help">Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <a class="os-btn os-btn-primary" href="ChartType.dc.html">Proceed</a>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

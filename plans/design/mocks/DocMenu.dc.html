@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The chart title in the top bar opened as a menu: rename in place, duplicate, download the project, history and delete.">
+<meta name="description" content="The chart title in the top bar opened as a menu: rename in place, duplicate, download the project, view the JSON and delete.">
 <title>Document menu</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -32,6 +32,7 @@ body{margin:0}
       <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
       <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
     </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
   </header>
   <div class="os-popover" style="width: 260px; margin: 4px 0 0 132px">
     <div style="padding: var(--space-2) var(--space-3)">
@@ -44,7 +45,7 @@ body{margin:0}
     <div class="os-menu" role="menu" aria-label="Unemployment rate">
       <button class="os-menu-item" type="button" role="menuitem"><span>Duplicate</span></button>
       <button class="os-menu-item" type="button" role="menuitem"><span>Download project</span><span class="os-menu-meta">.studio.json</span></button>
-      <button class="os-menu-item" type="button" role="menuitem"><span>Version history</span></button>
+      <button class="os-menu-item" type="button" role="menuitem"><span>View JSON</span></button>
       <hr class="os-menu-rule">
       <button class="os-menu-item" type="button" role="menuitem"><span>Back to all charts</span></button>
       <button class="os-menu-item os-menu-item-danger" type="button" role="menuitem"><span>Delete chart</span></button>

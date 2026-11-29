@@ -1,5 +1,7 @@
 # Plan: one project format and one kind of change, then many charts (RFC 20 and RFC 03)
 
+Product plan: [20 Project format and operations](20-project-format-and-operations.md) and [03 Local chart library](03-chart-library.md). Index of all plans: [README.md](README.md).
+
 Skill: deliver. Profile: deliver. (Switched from sprint on 2026-11-28 after 1/a merged; branch name kept.) On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.6/shared/scripts/plan_graph.py
 Started: 2026-11-28 (epoch 1795874875). Timebox: none. Landing branch: sprint/operations-library (cut from main at fc6e634, which is cd70c7e merged plus the commit that tracks plans/).
@@ -8,7 +10,7 @@ Runner: plain commands. Each lane has its own `STUDIO_TEST_PORT` (column "Done w
 Worktree setup: `ln -s /Users/riley/Projects/openstudio/node_modules node_modules`.
 Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
-Progress (updated at every landing): phase 1 tagged ops-phase-1; phase 2 tagged ops-phase-2; phase 7 tagged ops-phase-7; phase 3 tagged ops-phase-3; phase 4 tagged ops-phase-4; phases 1 to 4 and 7 merged to main on 2026-11-28 at the user's request, before the final review; phase 5 tagged ops-phase-5 and merged to main on 2026-11-28; phase 6 tagged ops-phase-6 and merged to main on 2026-11-28. All phases are done; the sprint's final review over the whole diff has not run. Not pushed.
+Progress (updated at every landing): phase 1 tagged ops-phase-1; phase 2 tagged ops-phase-2; phase 7 tagged ops-phase-7; phase 3 tagged ops-phase-3; phase 4 tagged ops-phase-4; phases 1 to 4 and 7 merged to main on 2026-11-28 at the user's request, before the final review; phase 5 tagged ops-phase-5 and merged to main on 2026-11-28; phase 6 tagged ops-phase-6 and merged to main on 2026-11-28. All phases are done. Final review ran 2026-11-29 and its fixes, the structure refactor and the error-handling pass are merged to main (see Log). Not pushed.
 
 Lanes run as Codex agents through foreman, one git worktree each, on disjoint files. For this run (user instruction, 2026-11-28) every delegated step is Codex: scaffolds are foreman runs, lane, boundary and final reviews are read-only `codex exec` runs with the lane-dag prompts. Plan critique: the sonnet critique already ran this session, so deliver's critique is skipped. Every lane is `codex` in the Model column. Every lane gets a lane review before it merges (deliver profile); phase 1 also gets a phase boundary review before its tag; the run ends with a final review, at most one fix review, and a local merge to main after the user approves. At most four lanes are in flight at once across phases 3 and 4, which run side by side. `plans/` is tracked since fc6e634; agents still read this file at its absolute path in the main checkout, `/Users/riley/Projects/openstudio/plans/sprint-operations-library.md`.
 

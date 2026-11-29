@@ -1,237 +1,822 @@
 {
-  "v": 3,
-  "createdOnFiles": {
-    "v": 1,
-    "at": "2026-11-27T18:00:00Z"
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-27T18:00:00Z"
+ },
+ "title": "OpenStudio editor shell",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Library.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Library",
+   "expand": "fill"
   },
-  "title": "OpenStudio editor shell",
-  "launch": {
-    "view": "canvas"
+  "NewChart.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "New chart, no data yet",
+   "expand": "fill"
   },
-  "pages": [],
-  "boards": {
-    "Library.dc.html": {
-      "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "Library",
-      "expand": "fill"
-    },
-    "NewChart.dc.html": {
-      "x": 1520,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "New chart, no data yet",
-      "expand": "fill"
-    },
-    "Data.dc.html": {
-      "x": 3040,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "Data, column menu open",
-      "expand": "fill"
-    },
-    "DataError.dc.html": {
-      "x": 4560,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "Data, paste not read",
-      "expand": "fill"
-    },
-    "NoData.dc.html": {
-      "x": 0,
-      "y": 1240,
-      "w": 1440,
-      "h": 900,
-      "title": "Visualize before any data",
-      "expand": "fill"
-    },
-    "ChartType.dc.html": {
-      "x": 1520,
-      "y": 1240,
-      "w": 1440,
-      "h": 900,
-      "title": "Chart type, suggestions in a row",
-      "expand": "fill"
-    },
-    "ChartTypeTags.dc.html": {
-      "x": 3040,
-      "y": 1240,
-      "w": 1440,
-      "h": 900,
-      "title": "Chart type, suggestions as tags",
-      "expand": "fill"
-    },
-    "Main.dc.html": {
-      "x": 4560,
-      "y": 1240,
-      "w": 1440,
-      "h": 900,
-      "title": "Refine",
-      "expand": "fill"
-    },
-    "Selected.dc.html": {
-      "x": 6080,
-      "y": 1240,
-      "w": 1440,
-      "h": 900,
-      "title": "Refine, axis selected on the chart",
-      "expand": "fill"
-    },
-    "Annotate.dc.html": {
-      "x": 7600,
-      "y": 1240,
-      "w": 1440,
-      "h": 900,
-      "title": "Annotate",
-      "expand": "fill"
-    },
-    "Layout.dc.html": {
-      "x": 9120,
-      "y": 1240,
-      "w": 1440,
-      "h": 900,
-      "title": "Layout",
-      "expand": "fill"
-    },
-    "Publish.dc.html": {
-      "x": 0,
-      "y": 2480,
-      "w": 1440,
-      "h": 900,
-      "title": "Publish, browser only",
-      "expand": "fill"
-    },
-    "PublishHosted.dc.html": {
-      "x": 1520,
-      "y": 2480,
-      "w": 1440,
-      "h": 900,
-      "title": "Publish, on a server",
-      "expand": "fill"
-    },
-    "RenderError.dc.html": {
-      "x": 0,
-      "y": 3720,
-      "w": 1440,
-      "h": 900,
-      "title": "Chart could not be drawn",
-      "expand": "fill"
-    },
-    "StorageFull.dc.html": {
-      "x": 1520,
-      "y": 3720,
-      "w": 1440,
-      "h": 900,
-      "title": "Browser storage full",
-      "expand": "fill"
-    },
-    "Phone.dc.html": {
-      "x": 0,
-      "y": 4960,
-      "w": 390,
-      "h": 844,
-      "title": "Visualize on a phone"
-    },
-    "Pickers.dc.html": {
-      "x": 470,
-      "y": 4960,
-      "w": 713,
-      "h": 620,
-      "title": "Field and color pickers"
-    },
-    "DataMixed.dc.html": {
-      "x": 1263,
-      "y": 4960,
-      "w": 760,
-      "h": 400,
-      "title": "Column mixing numbers and text"
-    },
-    "DocMenu.dc.html": {
-      "x": 2103,
-      "y": 4960,
-      "w": 760,
-      "h": 360,
-      "title": "Document menu"
-    },
-    "Chart.dc.html": {
-      "x": 2943,
-      "y": 4960,
-      "w": 620,
-      "h": 440,
-      "title": "Sample chart"
-    }
+  "Data.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Data, column menu open",
+   "expand": "fill"
   },
-  "order": [
-    "Library.dc.html",
-    "NewChart.dc.html",
-    "Data.dc.html",
-    "DataError.dc.html",
-    "NoData.dc.html",
-    "ChartType.dc.html",
-    "ChartTypeTags.dc.html",
-    "Main.dc.html",
-    "Selected.dc.html",
-    "Annotate.dc.html",
-    "Layout.dc.html",
-    "Publish.dc.html",
-    "PublishHosted.dc.html",
-    "RenderError.dc.html",
-    "StorageFull.dc.html",
-    "Phone.dc.html",
-    "Pickers.dc.html",
-    "DataMixed.dc.html",
-    "DocMenu.dc.html",
-    "Chart.dc.html"
-  ],
-  "notes": {
-    "row1": {
-      "x": 0,
-      "y": -300,
-      "text": "Library and data",
-      "kind": "title1",
-      "maxW": 5920
-    },
-    "row2": {
-      "x": 0,
-      "y": 940,
-      "text": "Visualize",
-      "kind": "title1",
-      "maxW": 5920
-    },
-    "row3": {
-      "x": 0,
-      "y": 2180,
-      "text": "Publish",
-      "kind": "title1",
-      "maxW": 5920
-    },
-    "row4": {
-      "x": 0,
-      "y": 3420,
-      "text": "Failure states",
-      "kind": "title1",
-      "maxW": 5920
-    },
-    "row5": {
-      "x": 0,
-      "y": 4660,
-      "text": "Phone and parts",
-      "kind": "title1",
-      "maxW": 5920
-    }
+  "DataError.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Data, paste not read",
+   "expand": "fill"
   },
-  "designSystems": [
-    {
-      "title": "OpenStudio Design System",
-      "namespace": "openstudio",
-      "artifact": "https://claude.ai/code/artifact/8af8ed5a-6716-458d-908e-7121b94866c9",
-      "version": "1795844760-0477",
-      "copiedAt": "2026-11-27T18:00:00Z"
-    }
-  ]
+  "NoData.dc.html": {
+   "x": 0,
+   "y": 1840,
+   "w": 1440,
+   "h": 900,
+   "title": "Visualize before any data",
+   "expand": "fill"
+  },
+  "ChartType.dc.html": {
+   "x": 1520,
+   "y": 1840,
+   "w": 1440,
+   "h": 900,
+   "title": "Chart type, suggestions in a row",
+   "expand": "fill"
+  },
+  "ChartTypeTags.dc.html": {
+   "x": 3040,
+   "y": 1840,
+   "w": 1440,
+   "h": 900,
+   "title": "Chart type, suggestions as tags",
+   "expand": "fill"
+  },
+  "Main.dc.html": {
+   "x": 4560,
+   "y": 1840,
+   "w": 1440,
+   "h": 900,
+   "title": "Refine",
+   "expand": "fill"
+  },
+  "Selected.dc.html": {
+   "x": 6080,
+   "y": 1840,
+   "w": 1440,
+   "h": 900,
+   "title": "Refine, axis selected on the chart",
+   "expand": "fill"
+  },
+  "Annotate.dc.html": {
+   "x": 7600,
+   "y": 1840,
+   "w": 1440,
+   "h": 900,
+   "title": "Annotate",
+   "expand": "fill"
+  },
+  "Layout.dc.html": {
+   "x": 9120,
+   "y": 1840,
+   "w": 1440,
+   "h": 900,
+   "title": "Layout",
+   "expand": "fill"
+  },
+  "Publish.dc.html": {
+   "x": 0,
+   "y": 3680,
+   "w": 1440,
+   "h": 900,
+   "title": "Publish, browser only",
+   "expand": "fill"
+  },
+  "PublishHosted.dc.html": {
+   "x": 1520,
+   "y": 3680,
+   "w": 3104,
+   "h": 2112,
+   "title": "Publish, with a server",
+   "expand": "fill"
+  },
+  "RenderError.dc.html": {
+   "x": 0,
+   "y": 6732,
+   "w": 1440,
+   "h": 900,
+   "title": "Chart could not be drawn",
+   "expand": "fill"
+  },
+  "StorageFull.dc.html": {
+   "x": 1520,
+   "y": 6732,
+   "w": 1440,
+   "h": 900,
+   "title": "Browser storage full",
+   "expand": "fill"
+  },
+  "Phone.dc.html": {
+   "x": 0,
+   "y": 8572,
+   "w": 390,
+   "h": 844,
+   "title": "Visualize on a phone"
+  },
+  "Pickers.dc.html": {
+   "x": 470,
+   "y": 8572,
+   "w": 713,
+   "h": 620,
+   "title": "Field and color pickers"
+  },
+  "DataMixed.dc.html": {
+   "x": 1263,
+   "y": 8572,
+   "w": 760,
+   "h": 400,
+   "title": "Column mixing numbers and text"
+  },
+  "DocMenu.dc.html": {
+   "x": 2103,
+   "y": 8572,
+   "w": 760,
+   "h": 360,
+   "title": "Document menu"
+  },
+  "Chart.dc.html": {
+   "x": 2943,
+   "y": 8572,
+   "w": 620,
+   "h": 440,
+   "title": "Sample chart"
+  },
+  "DataRange.dc.html": {
+   "x": 0,
+   "y": 10356,
+   "w": 1440,
+   "h": 900,
+   "title": "Data, cells selected and the row menu open",
+   "expand": "fill"
+  },
+  "DataRecipe.dc.html": {
+   "x": 1520,
+   "y": 10356,
+   "w": 1440,
+   "h": 900,
+   "title": "Data, a recipe step broken after a replace",
+   "expand": "fill"
+  },
+  "DataDates.dc.html": {
+   "x": 3040,
+   "y": 10356,
+   "w": 1440,
+   "h": 900,
+   "title": "Data, dates that read two ways",
+   "expand": "fill"
+  },
+  "DataDialogs.dc.html": {
+   "x": 4560,
+   "y": 10356,
+   "w": 5126,
+   "h": 1072,
+   "title": "Filter, stack and sheet dialogs"
+  },
+  "ColumnsValues.dc.html": {
+   "x": 0,
+   "y": 12368,
+   "w": 1440,
+   "h": 900,
+   "title": "Chart type, five series and the Values picker open",
+   "expand": "fill"
+  },
+  "ColumnsRoles.dc.html": {
+   "x": 1520,
+   "y": 12368,
+   "w": 4640,
+   "h": 2112,
+   "title": "Chart type, column roles, repeated categories and tile focus"
+  },
+  "RefineHighlight.dc.html": {
+   "x": 6240,
+   "y": 12368,
+   "w": 1440,
+   "h": 900,
+   "title": "Refine, a series selected on the chart and highlighted",
+   "expand": "fill"
+  },
+  "RefineBars.dc.html": {
+   "x": 7760,
+   "y": 12368,
+   "w": 1440,
+   "h": 900,
+   "title": "Refine, stacked columns with value labels",
+   "expand": "fill"
+  },
+  "RefineVariants.dc.html": {
+   "x": 9280,
+   "y": 12368,
+   "w": 6176,
+   "h": 2112,
+   "title": "Refine, axis, sorting and color states in the editor"
+  },
+  "AnnotatePhone.dc.html": {
+   "x": 0,
+   "y": 15420,
+   "w": 1440,
+   "h": 900,
+   "title": "Annotate, phone preview with a note moved below",
+   "expand": "fill"
+  },
+  "AnnotateVariants.dc.html": {
+   "x": 1520,
+   "y": 15420,
+   "w": 4640,
+   "h": 2112,
+   "title": "Annotate, placing notes and range and line settings"
+  },
+  "TableColumn.dc.html": {
+   "x": 0,
+   "y": 18472,
+   "w": 1440,
+   "h": 900,
+   "title": "Refine, table column selected from its header",
+   "expand": "fill"
+  },
+  "TableShowAs.dc.html": {
+   "x": 1520,
+   "y": 18472,
+   "w": 1440,
+   "h": 900,
+   "title": "Table column, Show as open",
+   "expand": "fill"
+  },
+  "TableList.dc.html": {
+   "x": 3040,
+   "y": 18472,
+   "w": 1440,
+   "h": 900,
+   "title": "Refine, table settings and the column list",
+   "expand": "fill"
+  },
+  "ThemeColors.dc.html": {
+   "x": 0,
+   "y": 20312,
+   "w": 1440,
+   "h": 1000,
+   "title": "Theme editor, colors",
+   "expand": "fill"
+  },
+  "ThemeType.dc.html": {
+   "x": 1520,
+   "y": 20312,
+   "w": 1440,
+   "h": 1260,
+   "title": "Theme editor, type, brand and footer",
+   "expand": "fill"
+  },
+  "ThemeDialogs.dc.html": {
+   "x": 3040,
+   "y": 20312,
+   "w": 6176,
+   "h": 2112,
+   "title": "Theme notices, dialogs and editor states"
+  },
+  "ThemeChecks.dc.html": {
+   "x": 9296,
+   "y": 20312,
+   "w": 1568,
+   "h": 1172,
+   "title": "Theme editor, color checks"
+  },
+  "ThemePhone.dc.html": {
+   "x": 10944,
+   "y": 20312,
+   "w": 390,
+   "h": 844,
+   "title": "Theme editor on a phone"
+  },
+  "PublishSized.dc.html": {
+   "x": 0,
+   "y": 23364,
+   "w": 1440,
+   "h": 900,
+   "title": "Publish, image at a social card size",
+   "expand": "fill"
+  },
+  "PublishVariants.dc.html": {
+   "x": 1520,
+   "y": 23364,
+   "w": 6176,
+   "h": 2112,
+   "title": "Publish variants: iframe, progress, refusals"
+  },
+  "EmbedPage.dc.html": {
+   "x": 7776,
+   "y": 23364,
+   "w": 2410,
+   "h": 560,
+   "title": "The reader’s embed page"
+  },
+  "PhoneSheets.dc.html": {
+   "x": 0,
+   "y": 26416,
+   "w": 1266,
+   "h": 892,
+   "title": "Chart type, Annotate and Publish on a phone"
+  },
+  "Assistant.dc.html": {
+   "x": 0,
+   "y": 28248,
+   "w": 4640,
+   "h": 2112,
+   "title": "Assistant panel, setup, a reply with its changes, selection and checks"
+  },
+  "AssistantNewChart.dc.html": {
+   "x": 4720,
+   "y": 28248,
+   "w": 1440,
+   "h": 900,
+   "title": "New chart, describe what you want to show",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Library.dc.html",
+  "NewChart.dc.html",
+  "Data.dc.html",
+  "DataError.dc.html",
+  "NoData.dc.html",
+  "ChartType.dc.html",
+  "ChartTypeTags.dc.html",
+  "Main.dc.html",
+  "Selected.dc.html",
+  "Annotate.dc.html",
+  "Layout.dc.html",
+  "Publish.dc.html",
+  "PublishHosted.dc.html",
+  "RenderError.dc.html",
+  "StorageFull.dc.html",
+  "Phone.dc.html",
+  "Pickers.dc.html",
+  "DataMixed.dc.html",
+  "DocMenu.dc.html",
+  "Chart.dc.html",
+  "DataRange.dc.html",
+  "DataRecipe.dc.html",
+  "DataDates.dc.html",
+  "DataDialogs.dc.html",
+  "ColumnsValues.dc.html",
+  "ColumnsRoles.dc.html",
+  "RefineHighlight.dc.html",
+  "RefineBars.dc.html",
+  "RefineVariants.dc.html",
+  "AnnotatePhone.dc.html",
+  "AnnotateVariants.dc.html",
+  "TableColumn.dc.html",
+  "TableShowAs.dc.html",
+  "TableList.dc.html",
+  "ThemeColors.dc.html",
+  "ThemeType.dc.html",
+  "ThemeDialogs.dc.html",
+  "ThemeChecks.dc.html",
+  "ThemePhone.dc.html",
+  "PublishSized.dc.html",
+  "PublishVariants.dc.html",
+  "EmbedPage.dc.html",
+  "PhoneSheets.dc.html",
+  "Assistant.dc.html",
+  "AssistantNewChart.dc.html"
+ ],
+ "notes": {
+  "row1": {
+   "x": 0,
+   "y": -300,
+   "text": "Library and data",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-Library": {
+   "x": 0,
+   "y": 940,
+   "text": "Spec: built (sprint-editor-shell). Plan 02, Library route.\nLeft out: folders, sharing (plans 15).\nCopy: shipped strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-NewChart": {
+   "x": 1520,
+   "y": 940,
+   "text": "Spec: built. Plan 04, new chart entry: paste, upload, sample.\nLeft out: live data sources (plan 14), Datawrapper import (plan 22).\nCopy: shipped strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-Data": {
+   "x": 3040,
+   "y": 940,
+   "text": "Spec: built (sprint-data-grid). Plan 04, grid and column menu.\nLeft out: nothing gated on this screen.\nCopy: shipped strings, except '10 rows, 3 columns' (src says 'fields').",
+   "w": 900,
+   "size": "s"
+  },
+  "note-DataError": {
+   "x": 4560,
+   "y": 940,
+   "text": "Spec: built. Plan 04, paste parse failure, with the dropzone (dashed, error state) and Choose a file kept as in NewChartScreen.\nCopy: shipped strings; the dropzone title is proposed.",
+   "w": 900,
+   "size": "s"
+  },
+  "row2": {
+   "x": 0,
+   "y": 1540,
+   "text": "Visualize",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-NoData": {
+   "x": 0,
+   "y": 2780,
+   "text": "Spec: built. Plan 02, Visualize before any data.\nLeft out: nothing.\nCopy: shipped strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-ChartType": {
+   "x": 1520,
+   "y": 2780,
+   "text": "Spec: RFC 05 (technical/05), Chart type tab: Columns, the question, Suggested row and the seven RFC 05 groups (18 tiles).\nMulti-select Values: ColumnsValues (phase 2).\nCopy: group names from RFC 05; tile reasons proposed.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-ChartTypeTags": {
+   "x": 3040,
+   "y": 2780,
+   "text": "Alternative to ChartType: suggestions as hints on the gallery tiles. Spec: RFC 05, same seven groups.\nQuestion list from QUESTION_OPTIONS in gallery.ts.\nNot chosen yet; keep beside ChartType for comparison.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-Main": {
+   "x": 4560,
+   "y": 2780,
+   "text": "Spec: RFC 06 (technical/06), Refine sections. Toolbar hint: 'Click any part of the chart to change it.'\nGrid keeps Automatic / On / Off (axis.setGrid takes auto|on|off).\nPreview width: Desktop is 1280 (CanvasToolbar.tsx); 620 px is a custom width, so no preset is pressed.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-Selected": {
+   "x": 6080,
+   "y": 2780,
+   "text": "Spec: RFC 06, an axis selected on the chart opens and marks its section, with a close X to clear the selection; a dashed outline shows the hover state on the 2020 column.\nGated: clicking the chart to select is RFC 21 selection mode (engine draws the accent outline and ink name tag in the host-passed selection color).\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-Annotate": {
+   "x": 7600,
+   "y": 2780,
+   "text": "Spec: RFC 07 (technical/07), phases 2 and 3: the double-click hint and Add with values. A note is selected, so Text folds away and the note's settings are in view; handles only on the draggable note.\nGated: clicking the chart to select is RFC 21 selection mode (engine draws the accent outline and ink name tag in the host-passed selection color).\nPhase 4 placement tools and the phase 5 Source link: AnnotateVariants.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-Layout": {
+   "x": 9120,
+   "y": 2780,
+   "text": "Spec: RFC 10, Layout tab: theme list with a trailing check on the theme in use, each row's menu (open on Herald: Use for new charts, Edit theme), dark mode, motion, output locale and logo held with their engine reason, attribution switch.\nTheme notice states: ThemeDialogs screens 1 and 2.",
+   "w": 900,
+   "size": "s"
+  },
+  "row3": {
+   "x": 0,
+   "y": 3380,
+   "text": "Publish",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-Publish": {
+   "x": 0,
+   "y": 4620,
+   "text": "Spec: RFC 11 (technical/11), Publish without a server: Checks, Embed, Image.\nSite address in Embed is RFC 11 open decision 7, drawn as its recommended default: it fills the embed code; left empty, the code keeps the YOUR-SITE placeholder (PublishVariants).\nOther states: PublishVariants, PublishSized.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-PublishHosted": {
+   "x": 1520,
+   "y": 5832,
+   "text": "Spec: plan 13, Publish on a server, four screens: never published (Publish is the one primary), publishing in progress, the first link at version 1, and republish with unpublished changes and versions.\nGated: hosted publish needs the server (plan 12).\nCopy: 'Include OpenChart attribution' everywhere (src label). First-publish sentences proposed.",
+   "w": 900,
+   "size": "s"
+  },
+  "row4": {
+   "x": 0,
+   "y": 6432,
+   "text": "Failure states",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-RenderError": {
+   "x": 0,
+   "y": 7672,
+   "text": "Spec: RFC 11 / plan 02, the chart could not be drawn (RenderErrorNotice).\nPublish controls in this state: PublishVariants screen 6.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-StorageFull": {
+   "x": 1520,
+   "y": 7672,
+   "text": "Spec: plans 02 and 20, browser storage full: inline notice with its warning icon.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "row5": {
+   "x": 0,
+   "y": 8272,
+   "text": "Phone and parts",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-Phone": {
+   "x": 0,
+   "y": 9456,
+   "text": "Spec: plan 02 and DESIGN.md's phone rules: one phone shell (48px top bar, steps, the 48px sheet handle row with its place and caret, full-width 44px sections at 390). Shared by PhoneSheets, ThemePhone and the DataDialogs phone screen.\nAssistant on a phone: measured at 390, the button (79 px) left of Undo makes the bar 411 px and cuts the title under 120 px, so it goes in the document menu instead.\nCopy: spec strings.",
+   "w": 390,
+   "size": "s"
+  },
+  "note-Pickers": {
+   "x": 470,
+   "y": 9232,
+   "text": "Parts: field picker and swatch popover (RFC 06). Used by ThemeColors palette editing.\nCopy: spec strings.",
+   "w": 713,
+   "size": "s"
+  },
+  "note-DataMixed": {
+   "x": 1263,
+   "y": 9012,
+   "text": "Part: a column that mixes numbers and text (plan 04).\nCopy: spec strings.",
+   "w": 760,
+   "size": "s"
+  },
+  "note-DocMenu": {
+   "x": 2103,
+   "y": 8972,
+   "text": "Part: document menu (plan 02). Not a shell screen, so no top bar here.\nCopy: shipped strings.",
+   "w": 760,
+   "size": "s"
+  },
+  "note-Chart": {
+   "x": 2943,
+   "y": 9052,
+   "text": "Sample chart used inside the screens. Not a UI board.",
+   "w": 620,
+   "size": "s"
+  },
+  "row6": {
+   "x": 0,
+   "y": 10056,
+   "text": "Data: grid, recipe and import",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-DataRange": {
+   "x": 0,
+   "y": 11296,
+   "text": "Spec: plan 04 / sprint-data-grid, cell range and row menu.\nEvery menu item is a recipe operation (plan 20).\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-DataRecipe": {
+   "x": 1520,
+   "y": 11296,
+   "text": "Spec: plan 20, a recipe step broken after a replace. Move up is disabled on step 1 and Move down on step 2; Open Columns is one secondary button in the notice and the step row.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-DataDates": {
+   "x": 3040,
+   "y": 11296,
+   "text": "Spec: plan 04, dates that read two ways. Now a full Data screen (was a fragment).\nCopy proposed: the notice sentence and its two choices.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-DataDialogs": {
+   "x": 4560,
+   "y": 11468,
+   "text": "Spec: plan 04 + plan 20 operations: Filter rows, Stack columns into series (refusal as an inline notice), sheet picker, and the phone filter on the shared phone shell.\nEach control maps to an operation's parameters; nothing without an operation is drawn.\nCopy proposed: refusal sentence on Stack, 'Which sheet?'. Row counts say 'columns'; src DataToolbar.tsx:35 still says 'fields'.",
+   "w": 900,
+   "size": "s"
+  },
+  "row7": {
+   "x": 0,
+   "y": 12068,
+   "text": "Chart type and Refine",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-ColumnsValues": {
+   "x": 0,
+   "y": 13308,
+   "text": "Spec: RFC 05 phase 2: five series and the multi-select Values picker; selected options carry a trailing check (the panel fill and accent rule mark only the active option). Small multiples switch under Group by (technical/05:204).\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-ColumnsRoles": {
+   "x": 1520,
+   "y": 14520,
+   "text": "Spec: RFC 05 column roles: scatter X/Y/Size/Group by, range Start/End, histogram single Values, the repeats refusal (CommitAlert), the repeats banner, focus on a dimmed tile (focus ring, the reason under the name, no tooltip).\nMulti-select Values and the small multiples switch: ColumnsValues.\nCopy: refusal and banner text from RFC 05; tile reasons proposed.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-RefineHighlight": {
+   "x": 6240,
+   "y": 13308,
+   "text": "Spec: RFC 06, a series selected on the chart opens and marks its color row.\nGated: clicking the chart to select is RFC 21 selection mode (engine draws the accent outline and ink name tag in the host-passed selection color).\nHighlighting several series (multi-select) is RFC 06 phase 2; its listbox follows ColumnsValues.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-RefineBars": {
+   "x": 7760,
+   "y": 13308,
+   "text": "Spec: RFC 06, Bars (spacing, stack), Labels with prefix and suffix, Legend, closed axis sections.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-RefineVariants": {
+   "x": 9280,
+   "y": 14520,
+   "text": "Spec: RFC 06 states: date label format, refused range (inline notice), donut (Colors, Labels, Legend only), scatter with Swap axes, manual sort mid-drag, the 12-category note, low contrast (phase 5, Should).\nSections follow ChartRefine.browser.test.tsx.\nCopy proposed: 'Range not applied' and its sentence.",
+   "w": 900,
+   "size": "s"
+  },
+  "row8": {
+   "x": 0,
+   "y": 15120,
+   "text": "Annotate",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-AnnotatePhone": {
+   "x": 0,
+   "y": 16360,
+   "text": "Spec: RFC 07, the desktop editor previewing phone width (Phone preset, 320): a note moved below as numbered note 1.\nThis is the desktop shell with a phone-width preview, not a phone screen, so the phone shell does not apply.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-AnnotateVariants": {
+   "x": 1520,
+   "y": 17572,
+   "text": "Spec: RFC 07 phase 4, gated on RFC 21's placement tools: Text, Range and Line tools armed and disabled with a reason; range and line note settings; inline anchor error. Phase 5, gated on RFC 21's source link: the Source link field.\nCopy: hint text from RFC 07; donut reason proposed.",
+   "w": 900,
+   "size": "s"
+  },
+  "row9": {
+   "x": 0,
+   "y": 18172,
+   "text": "Tables",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-TableColumn": {
+   "x": 0,
+   "y": 19412,
+   "text": "Spec: plan 09 / sprint-tables, a table column selected from its header: accent outline with the ink name tag.\nGated: clicking the chart to select is RFC 21 selection mode (engine draws the accent outline and ink name tag in the host-passed selection color).\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-TableShowAs": {
+   "x": 1520,
+   "y": 19412,
+   "text": "Spec: plan 09, Show as open. Now a full screen (was a fragment).\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-TableList": {
+   "x": 3040,
+   "y": 19412,
+   "text": "Spec: plan 09, table settings and the column list.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "row10": {
+   "x": 0,
+   "y": 20012,
+   "text": "Themes",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-ThemeColors": {
+   "x": 0,
+   "y": 21352,
+   "text": "Spec: RFC 10 (technical/10), theme editor Colors: palette editing with reorder (ReorderList, swatch popover), Use for new charts under Name, the Layout section (spacing, alignment held for the engine).\nContrast and colorblind flags are phase 4: ThemeChecks.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-ThemeType": {
+   "x": 1520,
+   "y": 21612,
+   "text": "Spec: RFC 10, Typography, Brand, Footer and Layout; font upload uses Dropzone (error state keeps its dashed edge). The line reference chart shows the footer credit and the logo where it lands; logos need a newer chart engine, so Brand's upload is disabled.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-ThemeDialogs": {
+   "x": 3040,
+   "y": 22464,
+   "text": "Spec: RFC 10 notices and dialogs: theme changed, theme missing, Delete theme, Import refused (inline notice), id collision (Replace / Import as a copy), unsaved-changes guard, built-in read-only (list, top bar, settings and reference charts all Clarity), changed in another tab.\nOpen: RFC 10 does not place the editor notice row; drawn at the top of the inspector (proposed).",
+   "w": 900,
+   "size": "s"
+  },
+  "note-ThemeChecks": {
+   "x": 9296,
+   "y": 21524,
+   "text": "New. Spec: RFC 10 phase 4 (technical/10:140): color-blindness and contrast flags under the palette rows, ratio as text.\nCopy proposed.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-ThemePhone": {
+   "x": 10944,
+   "y": 21196,
+   "text": "Spec: RFC 10, theme editor on the shared phone shell at 390: theme select in the top bar, Previous and Next through the four reference charts, settings in the sheet with Save theme at its foot.\nCopy: spec strings; 'Line chart, 1 of 4' proposed.",
+   "w": 390,
+   "size": "s"
+  },
+  "row11": {
+   "x": 0,
+   "y": 23064,
+   "text": "Export and embed",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-PublishSized": {
+   "x": 0,
+   "y": 24304,
+   "text": "Spec: RFC 11, image at a social card size, Scale.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-PublishVariants": {
+   "x": 1520,
+   "y": 25516,
+   "text": "Spec: RFC 11 states: iframe snippet, Get the data columns, Test locally blocked, Making embed..., embed failure, table formats disabled, 3x past the limit, render error, inline refusal; the empty Site address keeps YOUR-SITE.\nCopy: refusals and reasons from RFC 11's interface table.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-EmbedPage": {
+   "x": 7776,
+   "y": 23964,
+   "text": "Spec: RFC 11, the reader's embed page and fallback.png. The source is plain text until RFC 21's source link lands.\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "row12": {
+   "x": 0,
+   "y": 26116,
+   "text": "Phone sheets",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-PhoneSheets": {
+   "x": 0,
+   "y": 27348,
+   "text": "Spec: RFC 05/07/11, Chart type, Annotate and Publish in the phone sheet, on the shared phone shell (handle row names the tab).\nAssistant on a phone is a document menu item (see Phone).\nCopy: spec strings.",
+   "w": 900,
+   "size": "s"
+  },
+  "row13": {
+   "x": 0,
+   "y": 27948,
+   "text": "Assistant (RFC 19, all copy proposed)",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-Assistant": {
+   "x": 0,
+   "y": 30400,
+   "text": "New. Spec: RFC 19. Text-only Assistant button in the top bar, panel docked left with the inspector visible, first run (what is sent, to whom, every change is a JSON edit with View JSON, Sign in with OpenRouter), replies whose change items use the control labels and open and mark their section (Colors: Highlight pressed), Undo on the latest reply only, selection as context, Fix with assistant (Should), static build pointing to local mode.\nSend is secondary; Enter sends.\nOpen decision 19: panel placement (left dock drawn).\nAll copy proposed; 'npx openstudio local' is proposed copy, not named in RFC 16.",
+   "w": 900,
+   "size": "s"
+  },
+  "note-AssistantNewChart": {
+   "x": 4720,
+   "y": 29188,
+   "text": "New. Spec: RFC 19 line 76: 'Describe what you want to show' with up to three candidates as tiles on the Data step. Suggest charts is secondary; Proceed stays the one primary.\nAll copy proposed.",
+   "w": 900,
+   "size": "s"
+  }
+ },
+ "designSystems": [
+  {
+   "title": "OpenStudio Design System",
+   "namespace": "openstudio",
+   "artifact": "https://claude.ai/code/artifact/8af8ed5a-6716-458d-908e-7121b94866c9",
+   "version": "1795844760-0477",
+   "copiedAt": "2026-11-27T18:00:00Z"
+  }
+ ]
 }

@@ -1,11 +1,14 @@
 # 04. Data input and the data grid
 
-> **Status:** DRAFT
+> **Status:** PLANNED (2026-11-28): execution plan `plans/sprint-data-grid.md`, critiqued; not started. Its open decisions wait for the user
+> **Technical RFC:** none; the technical design is in the execution plan
+> **Execution plan:** [sprint-data-grid.md](sprint-data-grid.md) (critiqued, not started)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
 > **Depends on:** 02 (Data step), 20 (project format). Blocks 05 (multi-column series) and 14 (live data).
 > **Size:** L
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `NewChart` (New chart, no data yet); `Data` (Data, column menu open); `DataError` (Data, paste not read); `DataMixed` (Column mixing numbers and text); `DataRange` (Data, cells selected and the row menu open); `DataRecipe` (Data, a recipe step broken after a replace); `DataDates` (Dates that read two ways); `DataDialogs` (Filter, stack and sheet dialogs); `ColumnsValues` (Chart type, five series and the Values picker open).
 
 ## TL;DR
 

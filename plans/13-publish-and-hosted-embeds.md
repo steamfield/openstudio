@@ -6,6 +6,7 @@
 > **Phase:** 2 (a desk can run on it)
 > **Depends on:** 11 (embed runtime), 12 (server), 21 (rendering without a browser)
 > **Size:** L
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `PublishHosted` (Publish, on a server).
 
 ## TL;DR
 

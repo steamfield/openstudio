@@ -6,6 +6,7 @@
 > **Phase:** 3 (beyond Datawrapper)
 > **Depends on:** 07 (annotations), 11 (embed runtime), 13 (publishing)
 > **Size:** L
+> **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
 ## TL;DR
 

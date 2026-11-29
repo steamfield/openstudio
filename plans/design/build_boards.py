@@ -9,9 +9,23 @@ CHECK = '<svg class="os-icon os-check" viewBox="0 0 256 256" aria-hidden="true">
 MARK = '<svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>'
 META = 'color: var(--muted); font: 500 11px/14px var(--font-sans)'
 FONTS = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap'
+CLOSE = '<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg>'
+# Selection, one treatment everywhere: the engine draws an accent outline (the host passes its accent) and the element's name tag in ink.
+SEL_HEAD = 'background: var(--panel); box-shadow: inset 0 -1px 0 var(--accent)'
+NAME_TAG = 'position: absolute; z-index: 1; padding: 1px 6px; background: var(--ink); color: var(--canvas); font: 500 11px/16px var(--font-sans); white-space: nowrap; pointer-events: none'
+def sel_tag(name, style):
+    return f'<span aria-hidden="true" style="{NAME_TAG}; {style}">{name}</span>'
 
 main_src = open(P + 'Main.dc.html').read()
 DESKBAR = main_src[main_src.index('<div class="os-deskbar">'):main_src.index('<div class="os-stage">')].rstrip()
+DESKBAR = re.sub(r'\n\s*<span data-desk-hint[^>]*>[^<]*</span>', '', DESKBAR)
+DESKBAR = DESKBAR.replace('aria-pressed="true">Desktop', 'aria-pressed="false">Desktop')
+HINT = 'Click any part of the chart to change it.'
+def deskbar_hint(hint):
+    return DESKBAR_BARE.replace('<div class="os-deskbar-end">', '<div class="os-deskbar-end">\n        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">' + hint + '</span>', 1)
+
+DESKBAR_BARE = DESKBAR
+DESKBAR = deskbar_hint(HINT)
 
 def page(title, desc, body, w=1440, h=900, script='renderVals() { return {}; }'):
     return f'''<!doctype html>
@@ -43,7 +57,11 @@ class Component extends DCLogic {{
 </html>
 '''
 
-def top(step, save='<span class="os-badge os-badge-published" role="status">Saved</span>', extra='', title='Unemployment rate', checks=True, menu_open=False):
+def ai_button(pressed=False):
+    st = ' style="background: var(--panel); border-color: var(--line-strong)"' if pressed else ''
+    return f'\n    <button class="os-btn os-btn-ghost" type="button" aria-pressed="{'true' if pressed else 'false'}" aria-controls="assistant"{st}>Assistant</button>'
+
+def top(step, save='<span class="os-badge os-badge-published" role="status">Saved</span>', extra='', title='Unemployment rate', checks=True, menu_open=False, ai=True, ai_pressed=False):
     cur = lambda s: ' aria-current="step"' if s == step else ''
     count = f'<span style="font: 500 11px/14px var(--font-sans)">2 checks</span>' if checks else ''
     label = ' aria-label="Publish, 2 checks"' if checks else ''
@@ -61,7 +79,7 @@ def top(step, save='<span class="os-badge os-badge-published" role="status">Save
       <a class="os-step" href="Data.dc.html"{cur('Data')} style="text-decoration: none">Data</a>
       <a class="os-step" href="Main.dc.html"{cur('Visualize')} style="text-decoration: none">Visualize</a>
       <a class="os-step" href="Publish.dc.html"{cur('Publish')}{label} style="text-decoration: none; gap: 6px">Publish{count}</a>
-    </nav>
+    </nav>{ai_button(ai_pressed) if ai else ''}
   </header>'''
 
 CHART = '<dc-import name="Chart" hint-size="100%,440px"></dc-import>'
@@ -83,10 +101,21 @@ def tabs(sel):
         out.append(f'      <a class="os-tab" role="tab" aria-selected="{"true" if name == sel else "false"}" href="{href}.dc.html" style="text-decoration: none">{name}</a>')
     return '\n'.join(out + ['    </div>'])
 
-def sec(title, body='', meta='', open_=True, head_style=''):
+def sec(title, body='', meta='', open_=True, head_style='', close=None):
     m = f'\n            <span class="os-section-meta">{meta}</span>' if meta else ''
     hs = f' style="{head_style}"' if head_style else ''
     b = f'\n          <div class="os-section-body">\n{body}\n          </div>' if open_ and body else ''
+    if close:
+        # a section opened by selecting its part on the chart: marked, with a close X that clears the selection
+        return f'''        <section class="os-section">
+          <div style="display: flex; align-items: center; {SEL_HEAD}">
+            <button class="os-section-head" type="button" aria-expanded="true" style="flex: 1 1 auto; background: none">
+            {CHEV}
+            <span>{title}</span>{m}
+            </button>
+            <a class="os-btn os-btn-ghost os-btn-icon" href="{close}.dc.html" aria-label="Clear the selection" style="margin-right: var(--space-1)">{CLOSE}</a>
+          </div>{b}
+        </section>'''
     return f'''        <section class="os-section">
           <button class="os-section-head" type="button" aria-expanded="{'true' if open_ and body else 'false'}"{hs}>
             {CHEV}
@@ -149,69 +178,122 @@ def shell(*parts):
 def write(name, html):
     open(P + name + '.dc.html', 'w').write(html)
 
+# ---------------------------------------------------------------- Phone shell, shared by every phone board (DESIGN.md: control-h-touch, sheet-handle-h; src/editor/PhoneSheet.tsx)
+PH_AI = False  # measured at 390: with Assistant (79 px) left of Undo the bar needs 411 px and the title shrinks to under 120 px, so on a phone Assistant is a document menu item instead
+def ph_top(title='Unemployment rate', save='<span class="os-badge os-badge-published" role="status" style="flex: none">Saved</span>', ai=None, lead=None):
+    ai = PH_AI if ai is None else ai
+    lead = lead if lead is not None else f"""<a href="Library.dc.html" aria-label="All charts" style="display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-left: -12px; color: var(--ink)"><span style="display: inline-flex; width: 18px; height: 18px">{MARK}</span></a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-label="{title}, document menu" style="flex: 1 1 auto; min-width: 0; justify-content: flex-start; color: var(--ink); font-weight: 600; padding: 0 6px"><span data-ph-title style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{title}</span></button>"""
+    a = '<button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant" style="flex: none; padding: 0 8px">Assistant</button>' if ai else ''
+    return f"""  <header style="display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--canvas)">
+    {lead}
+    {save}
+    {a}
+    <button class="os-btn os-btn-ghost" type="button" style="flex: none; padding: 0 8px">Undo</button>
+  </header>"""
+def ph_steps(step, checks=True):
+    hrefs = [('Data', 'Data'), ('Visualize', 'Main'), ('Publish', 'Publish')]
+    c = '<span style="font: 500 11px/14px var(--font-sans)">2 checks</span>' if checks else ''
+    return '  <nav class="os-steps" aria-label="Steps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); background: var(--canvas)">' + ''.join(
+        f'<a class="os-step" href="{h}.dc.html"{" aria-current=" + chr(34) + "step" + chr(34) if n == step else ""} style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">{n}{c if n == "Publish" else ""}</a>' for n, h in hrefs) + '</nav>'
+def ph_tabs(sel, hrefs):
+    return '<div class="os-tabs mk-scroll-x" role="tablist" style="overflow-x: auto">' + ''.join(
+        f'<a class="os-tab" role="tab" aria-selected="{"true" if n == sel else "false"}" href="{h}.dc.html" style="flex: none; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none">{n}</a>' for n, h in hrefs) + '</div>'
+PH_TABS = [('Chart type', 'ChartType'), ('Refine', 'Main'), ('Annotate', 'Annotate'), ('Layout', 'Layout')]
+def ph_sheet(label, place, body='', tabs='', h=392, foot='', expanded=True):
+    caret = CARET.replace('aria-hidden="true"', 'aria-hidden="true" style="color: var(--muted)' + ('' if expanded else '; transform: rotate(180deg)') + '"', 1)
+    handle = f"""<button type="button" aria-expanded="{"true" if expanded else "false"}" aria-controls="sheet-content" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: 600 13px/18px var(--font-sans); cursor: pointer"><span aria-hidden="true" style="width: 36px; height: 3px; background: var(--line-strong)"></span><span style="display: inline-flex; align-items: center; gap: 4px">{place}{caret}</span></button>"""
+    if not expanded:
+        return f'  <section aria-label="{label}" style="border-top: 1px solid var(--line-strong); background: var(--canvas)">\n    {handle}\n  </section>'
+    rows = ' '.join(['auto'] + (['auto'] if tabs else []) + ['minmax(0, 1fr)'] + (['auto'] if foot else []))
+    return f"""  <section aria-label="{label}" style="display: grid; grid-template-rows: {rows}; height: {h}px; border-top: 1px solid var(--line-strong); background: var(--canvas)">
+    {handle}
+    {tabs}
+    <div id="sheet-content" style="overflow-y: auto; overflow-x: hidden; min-height: 0">
+      <div class="os-inspector" style="width: 100%">
+{body}
+      </div>
+    </div>{foot}
+  </section>"""
+def ph_frame(head, desk_html, sheet, w=390, h=844, framed=False):
+    """A phone screen: the rows above the desk (top bar, steps, any toolbar) as a list, the desk (the canvas preview), then the sheet."""
+    frame = f'flex: 0 0 {w}px; width: {w}px; height: {h}px; border: 1px solid var(--line-strong); overflow: hidden' if framed else 'width: 100%; height: 100vh; min-height: 640px'
+    return f"""<div style="--control-h: var(--control-h-touch); box-sizing: border-box; {frame}; display: grid; grid-template-rows: {'auto ' * len(head)}minmax(0, 1fr) auto; background: var(--panel); color: var(--ink); font: 400 14px/20px var(--font-sans)">
+{chr(10).join(head)}
+  <div style="overflow: hidden; min-height: 0; padding: var(--space-3)">
+{desk_html}
+  </div>
+{sheet}
+</div>"""
+PH_CHART = '    <div class="os-paper" style="width: 100%; box-sizing: border-box"><dc-import name="Chart" hint-size="100%,300px"></dc-import></div>'
+
 # ---------------------------------------------------------------- Refine
-def refine_sections(axes_head=''):
+def refine_sections(axes_head='', axes_close=None):
     axes = f'''            <div class="os-field">
               <span class="os-field-label">Range</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)">
-                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
                 <span style="color: var(--muted); font-size: 12px">to</span>
-                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
               </div>
             </div>
+            <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
             <div class="os-field">
               <span class="os-field-label">Ticks</span>
-              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="3" aria-label="Tick spacing"><span class="os-number-unit">%</span></label>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="" placeholder="4" aria-label="Number of ticks"></label>
             </div>
+{seg('Grid', ['Automatic', 'On', 'Off'], 'Automatic')}
             <div class="os-field">
               <span class="os-field-label">Decimals</span>
               <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
             </div>
-            <div class="os-field">
-              <span class="os-field-label">Before the number</span>
-              <input class="os-input" type="text" value="" aria-label="Text before the number" style="width: 72px">
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">After the number</span>
-              <input class="os-input" type="text" value="%" aria-label="Text after the number" style="width: 72px">
-            </div>
 {check('Thousands separator')}
-{check('Values are fractions: show 0.053 as 5.3%')}
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" disabled aria-describedby="prefix-gate" aria-label="Axis prefix" style="width: 72px">
+            </div>
+            <p class="os-field-help" id="prefix-gate">Axis prefixes arrive with a later engine release.</p>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
+            </div>
             <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>'''
-    colors = '''            <div class="os-field">
-              <span class="os-field-label">Bars</span>
+    colors = seg('Color by', ['Bars', 'Highlight'], 'Highlight') + '\n' + select('Highlighted bar', '2020') + '''
+            <div class="os-field">
+              <span class="os-field-label">Highlight color</span>
               <div class="os-swatch-field">
-                <button class="os-swatch" type="button" aria-label="Bar color, #8a8f98" style="--os-color: var(--chart-series)"></button>
-                <input class="os-input os-input-mono" type="text" value="#8a8f98" aria-label="Bar color hex">
+                <span class="os-swatch" aria-hidden="true" style="--os-color: var(--chart-highlight)"></span>
+                <span style="color: var(--muted)">Theme highlight</span>
               </div>
+            </div>
+            <p class="os-field-help">The highlight uses the theme’s color for now.</p>'''
+    labels = check('Show value labels', True, switch=True) + '\n' + select('Placement', 'Automatic') + '''
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" aria-label="Label prefix" style="width: 72px">
             </div>
             <div class="os-field">
-              <span class="os-field-label">Highlight</span>
-              <div class="os-swatch-field">
-                <button class="os-swatch" type="button" aria-label="Highlight color, #d9622b" style="--os-color: var(--chart-highlight)"></button>
-                <input class="os-input os-input-mono" type="text" value="#d9622b" aria-label="Highlight color hex">
-              </div>
-            </div>
-''' + select('Highlighted bar', '2020')
-    labels = check('Show value labels', True, switch=True) + '\n' + check('Only on the highlighted bar', True)
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Label suffix" style="width: 72px">
+            </div>'''
     bars = '''            <div class="os-field">
               <span class="os-field-label">Spacing</span>
               <div class="os-slider-row">
-                <input class="os-slider" type="range" min="0" max="80" value="56" aria-label="Bar spacing" style="--os-fill: 70%">
+                <input class="os-slider" type="range" min="0" max="90" value="56" aria-label="Bar spacing" style="--os-fill: 62%">
                 <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
               </div>
             </div>'''
-    return '\n\n'.join([sec('Vertical axis', axes, head_style=axes_head), sec('Colors', colors), sec('Labels', labels), sec('Bars', bars), sec('Sorting', '', meta='Data order', open_=False)])
+    return '\n\n'.join([sec('Horizontal axis', '', meta='Years, 2015 to 2024', open_=False), sec('Vertical axis', axes, head_style=axes_head, close=axes_close), sec('Colors', colors, meta='2020 highlighted'), sec('Labels', labels), sec('Bars', bars), sec('Sorting', '', meta='Data order', open_=False)])
 
 write('Main', page('Visualize, Refine', 'The Visualize step on the Refine tab: axis range and number format, colors, labels and bar spacing beside the chart.',
     shell(top('Visualize'), desk(), side(refine_sections(), tab='Refine', footer=foot('ChartType', 'Annotate')))))
 
-sel_overlay = CHART + '''
-        <div role="group" aria-label="Selected on the chart: vertical axis" style="position: absolute; left: 20px; top: 106px; width: 30px; height: 242px; outline: 1px solid var(--accent); outline-offset: 2px; cursor: pointer"></div>
-        <div class="os-tooltip" role="status" style="position: absolute; left: 60px; top: 108px">Vertical axis</div>'''
-write('Selected', page('Visualize, an axis selected on the chart', 'Clicking a part of the chart selects it and opens its controls: here the vertical axis is selected and the inspector shows its section.',
+sel_overlay = CHART + f'''
+        <div role="group" aria-label="Selected on the chart: vertical axis" style="position: absolute; left: 20px; top: 106px; width: 30px; height: 242px; outline: 1px solid var(--accent); outline-offset: 2px; cursor: pointer">{sel_tag("Vertical axis", "left: -3px; bottom: calc(100% + 3px)")}</div>
+        <div aria-label="Under the pointer: the 2020 column" style="position: absolute; left: 330px; top: 150px; width: 40px; height: 198px; outline: 1px dashed var(--accent); outline-offset: 2px; cursor: pointer"></div>'''
+write('Selected', page('Visualize, an axis selected on the chart', 'Clicking a part of the chart selects it and opens its controls: the vertical axis is selected (accent outline, its name tag in ink) and its section opens marked, with a close X that clears the selection. The 2020 column is under the pointer and shows the hover outline.',
     shell(top('Visualize'), desk(sel_overlay, paper_style='position: relative'),
-          side(refine_sections(axes_head='background: var(--panel); box-shadow: inset 0 -1px 0 var(--accent)'), tab='Refine', footer=foot('ChartType', 'Annotate')))))
+          side(refine_sections(axes_close='Main'), tab='Refine', footer=foot('ChartType', 'Annotate')))))
 
 # ---------------------------------------------------------------- Chart type
 def chart_type(name, title, desc, row):
@@ -266,7 +348,7 @@ def chart_type(name, title, desc, row):
     return {{
       suggested: [t('Line', line, 's'), t('Column', column, 'm', {{ hint: 'In use' }}), t('Area', area, 'm')],
       groups: [
-        {{ name: 'Bars and columns', tiles: [t('Bar', bar, 'm'), t('Column', column, 'm', {{ pressed: true, hint: tag }}), t('Stacked column', stacked, 'm', {{ disabled: true, hint: 'Needs two value columns' }})] }},
+        {{ name: 'Bars and columns', tiles: [t('Bar', bar, 'm'), t('Column', column, 'm', {{ pressed: true, hint: tag }}), t('Stacked column', stacked, 'm')] }},
         {{ name: 'Lines and areas', tiles: [t('Line', line, 's', {{ hint: tag }}), t('Area', area, 'm', {{ hint: tag }})] }},
         {{ name: 'Correlation', tiles: [t('Scatter', dots, 'm2', {{ disabled: true, hint: 'Needs two numeric columns' }})] }},
         {{ name: 'Tables and maps', tiles: [t('Table', rows, 's')] }}
@@ -276,30 +358,18 @@ def chart_type(name, title, desc, row):
     write(name, page(title, desc, shell(top('Visualize'), desk(), side(inner, tab='Chart type', footer=foot('Data', 'Main'))), script=script))
 
 chart_type('ChartType', 'Visualize, Chart type', 'The Chart type tab: the columns in use pinned on top, a row of suggested types, then the gallery with types that do not fit dimmed and explained.', True)
-chart_type('ChartTypeTags', 'Visualize, Chart type, suggestions as tags', 'The other placement for suggestions: no separate row, with suggested types tagged inside the gallery.', False)
+chart_type('ChartTypeTags', 'Visualize, Chart type, suggestions as tags (alternative)', 'The alternative placement for suggestions, not the default: no separate row, with suggested types tagged inside the gallery.', False)
 
 # ---------------------------------------------------------------- Annotate
-ann_row = lambda label, kind, current: f'''              <div class="os-menu-item"{' aria-current="true" style="background: var(--panel); border-left-color: transparent"' if current else ''}>
-                <span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink){'; font-weight: 600' if current else ''}">{label}</span>
-                <span style="{META}">{kind}</span>
-                <button class="os-btn-text" type="button">Remove</button>
+ann_row = lambda label, kind, current: f'''              <div class="os-menu-item" role="row" aria-selected="{'true' if current else 'false'}"{' style="background: var(--panel); border-left-color: var(--accent)"' if current else ' style="border-left-color: transparent"'}>
+                <span role="gridcell" style="display: contents"><button type="button" aria-label="{label}, {kind}" style="display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; height: var(--control-h); padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit"><span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink){'; font-weight: 600' if current else ''}">{label}</span><span style="{META}">{kind}</span></button></span>
+                <span role="gridcell" style="display: contents"><button class="os-btn-text" type="button" aria-label="Remove {label}">Remove</button></span>
               </div>'''
-ann_text = '\n'.join([
-    text('Title', 'Unemployment averaged 8.1% in 2020'),
-    text('Description', 'U.S. unemployment rate, average of monthly rates, 2015 to 2024', rows=2),
-    text('Notes', placeholder='Method, caveats or definitions, shown under the chart', rows=2),
-    text('Source name', 'Bureau of Labor Statistics, via FRED'),
-    text('Source link', placeholder='https://', type_='url'),
-    text('Byline', placeholder='Name or desk', help_='Shown in the footer when filled in.'),
-    text('Alt text', placeholder='Column chart of the U.S. unemployment rate by year, 2015 to 2024. The highest value is 8.1% in 2020.', rows=3, help_='Left empty, the generated description shown here is used.')])
-ann_list = f'''            <div style="display: flex; align-items: center; gap: var(--space-2)">
-              <span class="os-field-label" style="flex: 1 1 auto">Add</span>
-              <button class="os-btn" type="button" aria-pressed="false">Text</button>
-              <button class="os-btn" type="button" aria-pressed="false">Range</button>
-              <button class="os-btn" type="button" aria-pressed="false">Line</button>
+ann_list = f'''            <p style="margin: 0; color: var(--ink-2)">Double-click the chart where the note goes.</p>
+            <div style="border-top: 1px solid var(--line)">
+              <button class="os-section-head" type="button" aria-expanded="false" style="padding-left: 0; height: 32px; background: none">{CHEV}<span style="font-weight: 500">Add with values</span></button>
             </div>
-            <p class="os-field-help">Press one, then click the chart where it goes. For a range, drag across the years.</p>
-            <div>
+            <div role="grid" aria-label="Annotations">
 {ann_row('Monthly peak of 14.8% in April', 'Text', True)}
               <hr class="os-rule">
 {ann_row('2020', 'Range', False)}
@@ -314,19 +384,21 @@ ann_list = f'''            <div style="display: flex; align-items: center; gap: 
             </div>
 {check('Draw a connector to the anchor', True)}
 {check('Show on phones', True)}'''
-ann_overlay = CHART + '''
+ann_overlay = CHART + f'''
         <div role="group" aria-label="Selected annotation: Monthly peak of 14.8% in April" style="position: absolute; left: 378px; top: 138px; width: 132px; height: 36px; outline: 1px solid var(--accent); cursor: move">
+          {sel_tag("Text note", "left: -1px; bottom: calc(100% + 5px)")}
           <span aria-hidden="true" style="position: absolute; left: -4px; top: -4px; width: 7px; height: 7px; background: var(--accent)"></span>
           <span aria-hidden="true" style="position: absolute; right: -4px; top: -4px; width: 7px; height: 7px; background: var(--accent)"></span>
           <span aria-hidden="true" style="position: absolute; left: -4px; bottom: -4px; width: 7px; height: 7px; background: var(--accent)"></span>
           <span aria-hidden="true" style="position: absolute; right: -4px; bottom: -4px; width: 7px; height: 7px; background: var(--accent)"></span>
         </div>'''
-write('Annotate', page('Visualize, Annotate', 'The Annotate tab: the text every chart carries, annotations placed by clicking the chart with one selected, and tooltips.',
-    shell(top('Visualize'), desk(ann_overlay, paper_style='position: relative'),
-          side('\n\n'.join([sec('Text', ann_text), sec('Annotations', ann_list, meta='2'), sec('Tooltips', '', meta='Year and Rate', open_=False)]), tab='Annotate', footer=foot('Main', 'Layout')))))
+write('Annotate', page('Visualize, Annotate', 'The Annotate tab in phases 2 and 3: notes are placed by double-clicking the chart or typed with Add with values. A note is selected, so Text folds away and the note’s settings are in view.',
+    shell(top('Visualize'), desk(ann_overlay, deskbar=deskbar_hint('Double-click text to edit. Drag notes to move them.'), paper_style='position: relative'),
+          side('\n\n'.join([sec('Text', '', meta='Title, description, source and 1 more', open_=False), sec('Annotations', ann_list, meta='2'), sec('Tooltips', '', meta='Year and Rate', open_=False)]), tab='Annotate', footer=foot('Main', 'Layout')))))
 
 # ---------------------------------------------------------------- Layout
-theme = f'''            <div role="listbox" aria-label="Theme">
+theme = f'''            <div style="position: relative">
+            <div role="listbox" aria-label="Theme">
               <sc-for list="{{{{ themes }}}}" as="theme" hint-placeholder-count="3">
                 <div class="os-menu-item" role="option" aria-selected="{{{{ theme.selected }}}}" style="min-height: 36px; border-left-color: transparent">
                   <span aria-hidden="true" style="display: inline-flex; gap: 2px">
@@ -336,38 +408,45 @@ theme = f'''            <div role="listbox" aria-label="Theme">
                   </span>
                   <span style="flex: 1 1 auto; color: var(--ink); font-weight: {{{{ theme.weight }}}}">{{{{ theme.name }}}}</span>
                   <span style="{META}">{{{{ theme.note }}}}</span>
+                  {CHECK.replace('class="os-icon os-check"', 'class="os-icon os-check" style="visibility: {{ theme.check }}"')}
+                  <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-expanded="{{{{ theme.open }}}}" aria-label="More for {{{{ theme.name }}}}" style="width: 24px; min-width: 24px; height: 24px; margin-left: 2px; background: {{{{ theme.openbg }}}}"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
                 </div>
               </sc-for>
             </div>
-            <button class="os-btn" type="button" style="align-self: flex-start">Edit themes</button>'''
-size = select('Width', 'Fills the space it is given') + '''
-            <div class="os-field">
-              <span class="os-field-label">Height</span>
-              <div style="display: flex; align-items: center; gap: var(--space-2)">
-                <div class="os-segmented" role="group" aria-label="Height"><button class="os-segment" type="button" aria-pressed="true">Auto</button><button class="os-segment" type="button" aria-pressed="false">Fixed</button></div>
+            <div class="os-popover" style="position: absolute; right: 0; top: 108px; z-index: 2; width: 196px">
+              <div class="os-menu" role="menu" aria-label="Herald">
+                <button class="os-menu-item" type="button" role="menuitem"><span>Use for new charts</span></button>
+                <a class="os-menu-item" href="ThemeColors.dc.html" role="menuitem" style="text-decoration: none; color: inherit"><span>Edit theme</span></a>
               </div>
             </div>
-            <p class="os-field-help">The chart is 440 px tall at the 620 px preview width. The preview width above only changes what you see here.</p>'''
-appearance = seg('Dark mode', ['Light', 'Dark', 'Reader’s device'], 'Reader’s device', stack=True) + '\n' + select('Output locale', 'English (United States)', help_='Sets decimal marks, thousands separators and date names.')
-footer_sw = '\n'.join([check('Source line', True, True), check('Logo', False, True), check('“Get the data” link', False, True), check('“Made with OpenStudio” credit', False, True)]) + '\n            <p class="os-field-help">“Get the data” lets readers download the Year and Rate columns.</p>'
-write('Layout', page('Visualize, Layout', 'The Layout tab: theme, the chart’s size, dark mode, output locale and the parts of the footer.',
-    shell(top('Visualize'), desk(), side('\n\n'.join([sec('Theme', theme), sec('Size', size), sec('Appearance', appearance), sec('Footer', footer_sw)]), tab='Layout', footer=foot('Annotate', 'Publish'))),
+            </div>
+            <a class="os-btn" href="ThemeColors.dc.html" style="align-self: flex-start">Edit themes</a>'''
+appearance = seg('Dark mode', ['Light', 'Dark', 'Reader’s device'], 'Reader’s device', stack=True) + '\n' + select('Motion', 'Standard · classic timing') + '''
+            <div class="os-field">
+              <span class="os-field-label">Output locale</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Output locale" disabled aria-describedby="locale-gate"><span>Theme default (English, United States)</span>''' + CARET + '''</button>
+              <p class="os-field-help" id="locale-gate">Locales need a newer chart engine.</p>
+            </div>'''
+footer_sw = '''            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" disabled aria-describedby="logo-gate"><span>Logo</span></label>
+            <p class="os-field-help" id="logo-gate">Logos need a newer chart engine.</p>
+''' + check('Include OpenChart attribution', False, True)
+write('Layout', page('Visualize, Layout', 'The Layout tab: theme, with each theme’s menu open on Herald to make it the default for new charts, dark mode, motion, the output locale and logo held for the chart engine, and the attribution switch.',
+    shell(top('Visualize'), desk(), side('\n\n'.join([sec('Theme', theme), sec('Appearance', appearance), sec('Footer', footer_sw)]), tab='Layout', footer=foot('Annotate', 'Publish'))),
     script='''renderVals() {
-    var t = function (name, note, c, selected) {
-      return { name: name, note: note, c1: c[0], c2: c[1], c3: c[2], selected: selected ? 'true' : 'false', weight: selected ? 600 : 400 };
+    var t = function (name, note, c, selected, open) {
+      return { name: name, note: note, c1: c[0], c2: c[1], c3: c[2], selected: selected ? 'true' : 'false', weight: selected ? 600 : 400, check: selected ? 'visible' : 'hidden', open: open ? 'true' : 'false', openbg: open ? 'var(--panel)' : 'transparent' };
     };
     return {
       themes: [
-        t('Clarity', 'In use', ['var(--chart-series)', 'var(--chart-highlight)', 'var(--chart-ink)'], true),
-        t('Newsprint', '', ['var(--sample-1)', 'var(--sample-2)', 'var(--sample-3)'], false),
-        t('Metro desk', 'Yours', ['var(--sample-4)', 'var(--sample-5)', 'var(--chart-ink-2)'], false)
+        t('Clarity', 'Default for new charts', ['var(--chart-series)', 'var(--chart-highlight)', 'var(--chart-ink)'], true),
+        t('Broadsheet', '', ['var(--sample-1)', 'var(--sample-2)', 'var(--sample-3)'], false),
+        t('Herald', 'Yours', ['var(--sample-4)', 'var(--sample-5)', 'var(--chart-ink-2)'], false, true)
       ]
     };
   }'''))
 
 # ---------------------------------------------------------------- Publish
 pub_deskbar = DESKBAR[:DESKBAR.index('<div class="os-deskbar-end">')] + '<div class="os-deskbar-end">\n        <span style="color: var(--muted); font-size: 12px; line-height: 16px">Shown as readers will see it</span>\n      </div>\n    </div>'
-pub_deskbar = pub_deskbar.replace('>Preview width<', '>Preview at<')
 def a_check(textline, where, fix, fix_href=''):
     fixel = f'<a class="os-btn-text" href="{fix_href}.dc.html">{fix}</a>' if fix_href else f'<button class="os-btn-text" type="button">{fix}</button>'
     return f'''            <div style="display: flex; flex-direction: column; gap: 2px">
@@ -378,11 +457,11 @@ def a_check(textline, where, fix, fix_href=''):
                 <button class="os-btn-text" type="button">Dismiss</button>
               </div>
             </div>'''
-checks = a_check('Year labels overlap each other.', 'At phone width, 320 px', 'Preview fix') + '\n            <hr class="os-rule">\n' + a_check('Alt text is automatic.', 'Advice', 'Write one', 'Annotate') + '\n            <p class="os-field-help">Checks never block publishing. A fix opens the setting, and Publish stays one click away in the top bar.</p>'
+checks = a_check('Year labels overlap each other.', 'At phone width, 320 px', 'Preview fix') + '\n            <hr class="os-rule">\n' + a_check('Alt text is automatic. Write one in Annotate.', 'Advice', 'Open Annotate', 'Annotate')
 ships = '''        <div style="padding: var(--space-3); border-bottom: 1px solid var(--line)">
           <p style="margin: 0"><span style="color: var(--ink); font-weight: 600">What leaves with the chart:</span> the Year and Rate columns, 10 rows. The Note column stays in this project.</p>
         </div>'''
-image = '\n'.join([seg('Format', ['PNG', 'SVG', 'JPG', 'PDF'], 'PNG'), select('Size', 'Chart size, 620 × 440'), seg('Scale', ['1x', '2x', '3x'], '2x'), seg('Background', ['Theme', 'Transparent'], 'Theme'),
+image = '\n'.join([seg('Format', ['PNG', 'SVG', 'JPG'], 'PNG'), select('Size', 'Chart size, 620 × 440'), seg('Scale', ['1x', '2x', '3x'], '2x'), seg('Background', ['Theme', 'Transparent'], 'Theme'),
     check('Chart only, without title and footer'),
     '            <div style="display: flex; align-items: center; gap: var(--space-3)"><button class="os-btn" type="button">Export image</button><span style="' + META + '">unemployment-rate.png, 1240 × 880</span></div>'])
 def code(title, body, extra=''):
@@ -398,10 +477,12 @@ embed_self = lambda primary: f'''            <p style="margin: 0">A folder to up
               <button class="os-btn{' os-btn-primary' if primary else ''}" type="button">Download embed</button>
               <button class="os-btn-text" type="button">Test locally</button>
             </div>
+{text('Site address', 'https://graphics.example.org/charts', placeholder='https://YOUR-SITE', help_='Where you upload the folder. The embed code uses it; left empty, the code keeps a placeholder to replace.')}
 {seg('Code', ['Responsive', 'Iframe'], 'Responsive')}
-{code('Embed code', '&lt;div data-openstudio="<mark style="background: var(--accent-wash); color: inherit">https://YOUR-SITE/unemployment-rate/</mark>"&gt;&lt;/div&gt;' + chr(10) + '&lt;script async src="<mark style="background: var(--accent-wash); color: inherit">https://YOUR-SITE/unemployment-rate/</mark>embed.js"&gt;&lt;/script&gt;')}
-            <p class="os-field-help">Replace the marked address with where you uploaded the folder. The chart sizes itself to the article.</p>'''
-write('Publish', page('Publish, without a server', 'The Publish step in the browser-only build: design checks, what data leaves with the chart, image export and a downloadable embed folder.',
+{check('“Get the data” link', False, True)}
+{code('Embed code', '&lt;div data-openstudio="https://graphics.example.org/charts/unemployment-rate/"&gt;&lt;/div&gt;' + chr(10) + '&lt;script async src="https://graphics.example.org/charts/unemployment-rate/embed.js"&gt;&lt;/script&gt;')}
+            <p class="os-field-help">The chart sizes itself to the article.</p>'''
+write('Publish', page('Publish, without a server', 'The Publish step in the browser-only build: design checks, what data leaves with the chart, image export and a downloadable embed folder whose Site address fills the embed code (RFC 11 open decision 7, recommended default).',
     shell(top('Publish'), desk(deskbar=pub_deskbar),
           side('\n\n'.join([sec('Checks', checks, meta='2 open'), ships, sec('Embed', embed_self(True)), sec('Image', image)]), label='Publish', footer=foot('Layout')))))
 
@@ -415,10 +496,8 @@ published = f'''            <p style="margin: 0">Readers see version 3 until you
               <span class="os-field-label">Public link</span>
               <span style="display: flex; gap: var(--space-2)"><input class="os-input os-input-mono" type="text" readonly value="https://charts.example.org/unemployment-rate" style="flex: 1 1 auto; min-width: 0"><button class="os-btn" type="button">Copy</button></span>
             </label>
-{seg('Code', ['Responsive', 'Iframe', 'Image link'], 'Responsive')}
+{seg('Code', ['Responsive', 'Iframe', 'Image link'], 'Responsive', stack=True)}
 {code('Embed code', '&lt;div data-openstudio="https://charts.example.org/unemployment-rate/"&gt;&lt;/div&gt;' + chr(10) + '&lt;script async src="https://charts.example.org/embed.js"&gt;&lt;/script&gt;')}
-{check('Readers can download the data', False, True)}
-{check('Follow the reader’s dark mode', True, True)}
 {check('Hide from search engines', False, True)}'''
 ver = lambda n, when, who, live: f'''            <div style="display: flex; align-items: baseline; gap: var(--space-2); min-height: var(--control-h)">
               <span style="color: var(--ink); font-weight: {600 if live else 400}">Version {n}</span>
@@ -436,23 +515,19 @@ write('PublishHosted', page('Publish, with a server', 'The Publish step when Ope
 err_paper = f'''<div style="min-height: 440px; display: flex; flex-direction: column; justify-content: center; gap: var(--space-3); padding: var(--space-6)">
           <div class="os-notice os-notice-danger" role="alert">
             <p class="os-notice-title">{WARN}The chart could not be drawn</p>
-            <p>The chart engine stopped after your last change, turning on “Values are fractions”. Your data is unchanged, and the saved chart is still the last version that drew.</p>
-            <p style="margin-top: var(--space-2); font: 400 12px/16px var(--font-mono); color: var(--muted)">Scale domain is not finite for field “Rate”</p>
+            <p>The chart engine stopped after your last change. Your data is unchanged.</p>
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
             <button class="os-btn" type="button" style="white-space: nowrap">Undo last change</button>
-            <button class="os-btn os-btn-ghost" type="button" style="white-space: nowrap">Go back to the version saved at 14:02</button>
           </div>
         </div>'''
-err_top = top('Visualize').replace('<a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>',
-    '<a class="os-step" href="Publish.dc.html" aria-disabled="true" aria-label="Publish, unavailable until the chart draws" style="text-decoration: none; gap: 6px; color: var(--muted)">Publish<span style="font: 500 11px/14px var(--font-sans)">Chart error</span></a>')
-write('RenderError', page('Visualize, chart could not be drawn', 'The Visualize step when the chart engine fails after a change: what happened, that the saved chart is safe, and two ways back.',
-    shell(err_top, desk(err_paper), side(refine_sections(), tab='Refine', footer=foot('ChartType', 'Annotate', primary=False)))))
+write('RenderError', page('Visualize, chart could not be drawn', 'The Visualize step when the chart engine fails after a change: what happened, that the data is unchanged, and Undo last change.',
+    shell(top('Visualize'), desk(err_paper), side(refine_sections(), tab='Refine', footer=foot('ChartType', 'Annotate', primary=False)))))
 
-full_notice = '''    <div class="os-notice os-notice-danger" role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-4) var(--space-4) 0">
+full_notice = f'''    <div class="os-notice os-notice-danger" role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-4) var(--space-4) 0">
       <div style="flex: 1 1 320px">
-        <p class="os-notice-title">This browser is out of space</p>
-        <p>Edits since 14:02 are only in this tab and will be lost if you close it. Download the project to keep them. To free space, back up and delete other charts in the library; saving resumes on its own once there is room.</p>
+        <p class="os-notice-title">{WARN}This browser is out of space</p>
+        <p>Edits since 14:02 are only in this tab. Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving starts again when you choose Try saving again.</p>
       </div>
       <button class="os-btn os-btn-primary" type="button">Download project</button>
       <button class="os-btn" type="button">Try saving again</button>
@@ -489,69 +564,28 @@ docmenu = f'''<div style="box-sizing: border-box; width: 100%; min-height: 100vh
     <div class="os-menu" role="menu" aria-label="Unemployment rate">
       {item('Duplicate')}
       {item('Download project', '.studio.json')}
-      {item('Version history')}
+      {item('View JSON')}
       <hr class="os-menu-rule">
       {item('Back to all charts')}
       {item('Delete chart', cls=' os-menu-item-danger')}
     </div>
   </div>
 </div>'''
-write('DocMenu', page('Document menu', 'The chart title in the top bar opened as a menu: rename in place, duplicate, download the project, history and delete.', docmenu, w=760, h=360))
+write('DocMenu', page('Document menu', 'The chart title in the top bar opened as a menu: rename in place, duplicate, download the project, view the JSON and delete.', docmenu, w=760, h=360))
 
 # ---------------------------------------------------------------- Phone
-ph_head = 'min-height: 44px'
-phone = f'''<div style="--control-h: var(--control-h-touch); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; width: 100%; height: 100vh; min-height: 640px; background: var(--panel); color: var(--ink); font: 400 14px/20px var(--font-sans)">
-
-  <header style="display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--canvas)">
-    <a href="Library.dc.html" aria-label="All charts" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -12px; color: var(--ink)">
-      <span style="display: inline-flex; width: 18px; height: 18px">{MARK}</span>
-    </a>
-    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-label="Unemployment rate, document menu" style="flex: 1 1 auto; min-width: 0; justify-content: flex-start; color: var(--ink); font-weight: 600; padding: 0 6px">
-      <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Unemployment rate</span>
-    </button>
-    <span class="os-badge os-badge-published" role="status" style="flex: none">Saved</span>
-    <button class="os-btn os-btn-ghost" type="button" style="flex: none">Undo</button>
-  </header>
-
-  <nav class="os-steps" aria-label="Steps" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); background: var(--canvas)">
-    <a class="os-step" href="Data.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none">Data</a>
-    <a class="os-step" href="Main.dc.html" aria-current="step" style="justify-content: center; min-height: 44px; text-decoration: none">Visualize</a>
-    <a class="os-step" href="Publish.dc.html" style="justify-content: center; min-height: 44px; text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
-  </nav>
-
-  <div style="overflow-y: auto; min-height: 0; padding: var(--space-3)">
-    <div class="os-paper" style="width: 100%; box-sizing: border-box">
-      <dc-import name="Chart" hint-size="100%,300px"></dc-import>
-    </div>
-  </div>
-
-  <section aria-label="Editor" style="display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 392px; border-top: 1px solid var(--line-strong); background: var(--canvas)">
-    <button type="button" aria-expanded="true" aria-label="Editor panel. Drag or tap to make it taller or put it away" style="display: flex; align-items: center; justify-content: center; height: 24px; border: 0; background: none; cursor: grab">
-      <span aria-hidden="true" style="width: 36px; height: 3px; background: var(--line-strong)"></span>
-    </button>
-    <div class="os-tabs mk-scroll-x" role="tablist" style="overflow-x: auto">
-      <a class="os-tab" role="tab" aria-selected="false" href="ChartType.dc.html" style="flex: none; {ph_head}; display: inline-flex; align-items: center; text-decoration: none">Chart type</a>
-      <a class="os-tab" role="tab" aria-selected="true" href="Main.dc.html" style="flex: none; {ph_head}; display: inline-flex; align-items: center; text-decoration: none">Refine</a>
-      <a class="os-tab" role="tab" aria-selected="false" href="Annotate.dc.html" style="flex: none; {ph_head}; display: inline-flex; align-items: center; text-decoration: none">Annotate</a>
-      <a class="os-tab" role="tab" aria-selected="false" href="Layout.dc.html" style="flex: none; {ph_head}; display: inline-flex; align-items: center; text-decoration: none">Layout</a>
-    </div>
-    <div style="overflow-y: auto; min-height: 0">
-      <div class="os-inspector">
-{sec('Vertical axis', """            <div class="os-field os-field-stack">
+ph_refine = '\n'.join([sec('Horizontal axis', '', meta='Years, 2015 to 2024', open_=False, head_style='height: 44px'),
+    sec('Vertical axis', """            <div class="os-field os-field-stack">
               <span class="os-field-label">Range</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)">
                 <label class="os-number" style="flex: 1 1 0"><input type="text" inputmode="decimal" value="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
                 <span style="color: var(--muted); font-size: 12px">to</span>
                 <label class="os-number" style="flex: 1 1 0"><input type="text" inputmode="decimal" value="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
               </div>
-            </div>""", head_style='height: 44px')}
-{sec('Colors', '', meta='2020 highlighted', open_=False, head_style='height: 44px')}
-{sec('Labels', '', meta='On', open_=False, head_style='height: 44px')}
-{sec('Bars', '', open_=False, head_style='height: 44px')}
-      </div>
-    </div>
-  </section>
-
-</div>'''
+            </div>""", head_style='height: 44px'),
+    sec('Colors', '', meta='2020 highlighted', open_=False, head_style='height: 44px'),
+    sec('Labels', '', meta='On', open_=False, head_style='height: 44px'),
+    sec('Bars', '', open_=False, head_style='height: 44px')])
+phone = ph_frame([ph_top(), ph_steps('Visualize')], PH_CHART, ph_sheet('Inspector', 'Refine', ph_refine, tabs=ph_tabs('Refine', PH_TABS)))
 write('Phone', page('Visualize on a phone', 'The Visualize step on a phone: the chart fills the screen and the editor is a bottom sheet that can be raised, lowered or put away.', phone, w=390, h=844))
 print('ok')

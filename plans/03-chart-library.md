@@ -1,11 +1,14 @@
 # 03. Local chart library
 
-> **Status:** DRAFT
+> **Status:** DONE (2026-11-28), merged to main with the operations sprint (`plans/sprint-operations-library.md`, tags `ops-phase-4` to `ops-phase-6`); final review fixes merged 2026-11-29
+> **Technical RFC:** none; the technical design is in the execution plan
+> **Execution plan:** [sprint-operations-library.md](sprint-operations-library.md) (done)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
 > **Depends on:** 02 (routes and shell)
 > **Size:** M
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Library` (Library); `NewChart` (New chart, no data yet); `StorageFull` (Browser storage full); `DocMenu` (Document menu).
 
 ## TL;DR
 

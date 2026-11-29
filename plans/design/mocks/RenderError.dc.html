@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The Visualize step when the chart engine fails after a change: what happened, that the saved chart is safe, and two ways back.">
+<meta name="description" content="The Visualize step when the chart engine fails after a change: what happened, that the data is unchanged, and Undo last change.">
 <title>Visualize, chart could not be drawn</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -31,8 +31,9 @@ body{margin:0}
     <nav class="os-steps" aria-label="Steps">
       <a class="os-step" href="Data.dc.html" style="text-decoration: none">Data</a>
       <a class="os-step" href="Main.dc.html" aria-current="step" style="text-decoration: none">Visualize</a>
-      <a class="os-step" href="Publish.dc.html" aria-disabled="true" aria-label="Publish, unavailable until the chart draws" style="text-decoration: none; gap: 6px; color: var(--muted)">Publish<span style="font: 500 11px/14px var(--font-sans)">Chart error</span></a>
+      <a class="os-step" href="Publish.dc.html" aria-label="Publish, 2 checks" style="text-decoration: none; gap: 6px">Publish<span style="font: 500 11px/14px var(--font-sans)">2 checks</span></a>
     </nav>
+    <button class="os-btn os-btn-ghost" type="button" aria-pressed="false" aria-controls="assistant">Assistant</button>
   </header>
 
   <main class="os-desk">
@@ -41,13 +42,14 @@ body{margin:0}
       <div class="os-segmented" role="group" aria-label="Preview width">
         <button class="os-segment" type="button" aria-pressed="false">Phone</button>
         <button class="os-segment" type="button" aria-pressed="false">Tablet</button>
-        <button class="os-segment" type="button" aria-pressed="true">Desktop</button>
+        <button class="os-segment" type="button" aria-pressed="false">Desktop</button>
       </div>
       <label class="os-number" style="width: 80px">
         <input type="text" inputmode="numeric" value="620" aria-label="Width in pixels">
         <span class="os-number-unit">px</span>
       </label>
       <div class="os-deskbar-end">
+        <span data-desk-hint style="color: var(--muted); font-size: 12px; line-height: 16px">Click any part of the chart to change it.</span>
         <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">
           <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"></path></svg>
         </button>
@@ -62,12 +64,10 @@ body{margin:0}
         <div style="min-height: 440px; display: flex; flex-direction: column; justify-content: center; gap: var(--space-3); padding: var(--space-6)">
           <div class="os-notice os-notice-danger" role="alert">
             <p class="os-notice-title"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"></path></svg>The chart could not be drawn</p>
-            <p>The chart engine stopped after your last change, turning on “Values are fractions”. Your data is unchanged, and the saved chart is still the last version that drew.</p>
-            <p style="margin-top: var(--space-2); font: 400 12px/16px var(--font-mono); color: var(--muted)">Scale domain is not finite for field “Rate”</p>
+            <p>The chart engine stopped after your last change. Your data is unchanged.</p>
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
             <button class="os-btn" type="button" style="white-space: nowrap">Undo last change</button>
-            <button class="os-btn os-btn-ghost" type="button" style="white-space: nowrap">Go back to the version saved at 14:02</button>
           </div>
         </div>
       </div>
@@ -84,6 +84,14 @@ body{margin:0}
     <div class="os-side-scroll">
       <div class="os-inspector">
         <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Horizontal axis</span>
+            <span class="os-section-meta">Years, 2015 to 2024</span>
+          </button>
+        </section>
+
+        <section class="os-section">
           <button class="os-section-head" type="button" aria-expanded="true">
             <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
             <span>Vertical axis</span>
@@ -92,29 +100,34 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Range</span>
               <div style="display: flex; align-items: center; gap: var(--space-2)">
-                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="0" aria-label="Range minimum"><span class="os-number-unit">%</span></label>
                 <span style="color: var(--muted); font-size: 12px">to</span>
-                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
+                <label class="os-number" style="width: 72px"><input type="text" inputmode="decimal" value="" placeholder="9" aria-label="Range maximum"><span class="os-number-unit">%</span></label>
               </div>
             </div>
+            <p class="os-field-help">Enter both ends, or clear both for the automatic range.</p>
             <div class="os-field">
               <span class="os-field-label">Ticks</span>
-              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="3" aria-label="Tick spacing"><span class="os-number-unit">%</span></label>
+              <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="" placeholder="4" aria-label="Number of ticks"></label>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid</span>
+              <div class="os-segmented" role="group" aria-label="Grid"><button class="os-segment" type="button" aria-pressed="true">Automatic</button><button class="os-segment" type="button" aria-pressed="false">On</button><button class="os-segment" type="button" aria-pressed="false">Off</button></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Decimals</span>
               <label class="os-number" style="width: 72px"><input type="text" inputmode="numeric" value="1" aria-label="Decimals"></label>
             </div>
-            <div class="os-field">
-              <span class="os-field-label">Before the number</span>
-              <input class="os-input" type="text" value="" aria-label="Text before the number" style="width: 72px">
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">After the number</span>
-              <input class="os-input" type="text" value="%" aria-label="Text after the number" style="width: 72px">
-            </div>
             <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Thousands separator</span></label>
-            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Values are fractions: show 0.053 as 5.3%</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" disabled aria-describedby="prefix-gate" aria-label="Axis prefix" style="width: 72px">
+            </div>
+            <p class="os-field-help" id="prefix-gate">Axis prefixes arrive with a later engine release.</p>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
+            </div>
             <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>
           </div>
         </section>
@@ -123,26 +136,25 @@ body{margin:0}
           <button class="os-section-head" type="button" aria-expanded="true">
             <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
             <span>Colors</span>
+            <span class="os-section-meta">2020 highlighted</span>
           </button>
           <div class="os-section-body">
             <div class="os-field">
-              <span class="os-field-label">Bars</span>
-              <div class="os-swatch-field">
-                <button class="os-swatch" type="button" aria-label="Bar color, #8a8f98" style="--os-color: var(--chart-series)"></button>
-                <input class="os-input os-input-mono" type="text" value="#8a8f98" aria-label="Bar color hex">
-              </div>
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">Highlight</span>
-              <div class="os-swatch-field">
-                <button class="os-swatch" type="button" aria-label="Highlight color, #d9622b" style="--os-color: var(--chart-highlight)"></button>
-                <input class="os-input os-input-mono" type="text" value="#d9622b" aria-label="Highlight color hex">
-              </div>
+              <span class="os-field-label">Color by</span>
+              <div class="os-segmented" role="group" aria-label="Color by"><button class="os-segment" type="button" aria-pressed="false">Bars</button><button class="os-segment" type="button" aria-pressed="true">Highlight</button></div>
             </div>
             <div class="os-field">
               <span class="os-field-label">Highlighted bar</span>
               <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Highlighted bar"><span>2020</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
+            <div class="os-field">
+              <span class="os-field-label">Highlight color</span>
+              <div class="os-swatch-field">
+                <span class="os-swatch" aria-hidden="true" style="--os-color: var(--chart-highlight)"></span>
+                <span style="color: var(--muted)">Theme highlight</span>
+              </div>
+            </div>
+            <p class="os-field-help">The highlight uses the theme’s color for now.</p>
           </div>
         </section>
 
@@ -153,7 +165,18 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" checked><span>Show value labels</span></label>
-            <label class="os-choice"><input class="os-checkbox" type="checkbox" checked><span>Only on the highlighted bar</span></label>
+            <div class="os-field">
+              <span class="os-field-label">Placement</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Placement"><span>Automatic</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Prefix</span>
+              <input class="os-input" type="text" value="" aria-label="Label prefix" style="width: 72px">
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Suffix</span>
+              <input class="os-input" type="text" value="%" aria-label="Label suffix" style="width: 72px">
+            </div>
           </div>
         </section>
 
@@ -166,7 +189,7 @@ body{margin:0}
             <div class="os-field">
               <span class="os-field-label">Spacing</span>
               <div class="os-slider-row">
-                <input class="os-slider" type="range" min="0" max="80" value="56" aria-label="Bar spacing" style="--os-fill: 70%">
+                <input class="os-slider" type="range" min="0" max="90" value="56" aria-label="Bar spacing" style="--os-fill: 62%">
                 <label class="os-number"><input type="text" inputmode="numeric" value="56" aria-label="Bar spacing in percent"><span class="os-number-unit">%</span></label>
               </div>
             </div>

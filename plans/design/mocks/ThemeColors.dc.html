@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="The theme editor with Colors open: built-ins first in the list, base colors, the categorical palette in order with the phase 4 color-blindness and contrast flags, sequential and diverging palettes, the muted color held until OpenChart E2, and four reference charts updating live.">
+<title>Theme editor, colors</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="ds/openstudio/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Newsreader:wght@500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="os-shell" style="grid-template-columns: 208px minmax(0, 1fr) var(--inspector-w); height: 100vh; min-height: 640px">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      <svg viewBox="0 0 18 18" role="img" aria-label="OpenChart mark placeholder"><rect x="0.5" y="0.5" width="17" height="17" fill="none" stroke="currentColor" stroke-dasharray="2 2"></rect></svg>
+      <span>OpenStudio</span>
+    </a>
+    <button class="os-btn os-btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Herald, theme menu" style="color: var(--ink); font-weight: 600; padding: 0 6px">
+      <span class="os-topbar-title">Herald</span>
+      <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true" style="color: var(--muted)"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg>
+    </button>
+    <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Theme</span>
+    <span class="os-badge os-badge-changes" role="status">Unsaved changes</span>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: var(--space-2)">
+      <a class="os-btn os-btn-ghost" href="Layout.dc.html">Back to the chart</a>
+    </div>
+  </header>
+
+  <nav aria-label="Themes" style="grid-row: 2; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
+    <div role="listbox" aria-label="Themes" style="flex: 1 1 auto; overflow-y: auto">
+      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
+        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Clarity</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #3867d6"></i><i style="--os-color: #d9622b"></i><i style="--os-color: #2a9d8f"></i></span>
+      </a>
+      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
+        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Broadsheet</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1b1b1b"></i><i style="--os-color: #9b2f2f"></i><i style="--os-color: #5c6b7a"></i></span>
+      </a>
+      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
+        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Wire</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b5cad"></i><i style="--os-color: #e0a100"></i><i style="--os-color: #6c717a"></i></span>
+      </a>
+      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
+        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">High contrast</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #000000"></i><i style="--os-color: #0057d9"></i><i style="--os-color: #d93a00"></i></span>
+      </a>
+      <a href="#" role="option" aria-selected="true" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); background: var(--panel); border-left-color: var(--accent)">
+        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 600">Herald</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">14 charts</span></span>
+        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1d4e89"></i><i style="--os-color: #e07a2f"></i><i style="--os-color: #2f8f5b"></i></span>
+      </a>
+      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
+        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Herald Sport</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">3 charts</span></span>
+        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b6e4f"></i><i style="--os-color: #f2a541"></i><i style="--os-color: #1b1b1b"></i></span>
+      </a>
+    </div>
+    <div style="display: flex; gap: var(--space-3); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <button class="os-btn" type="button">Duplicate</button>
+      <button class="os-btn-text" type="button" aria-haspopup="dialog" style="align-self: center">Import</button>
+    </div>
+  </nav>
+
+  <main class="os-desk">
+        <div class="os-deskbar">
+      <span class="os-field-label">Preview</span>
+      <div class="os-segmented" role="group" aria-label="Preview"><button class="os-segment" type="button" aria-pressed="true">Light</button><button class="os-segment" type="button" aria-pressed="false">Dark</button></div>
+      <span class="os-field-label" style="margin-left: var(--space-2); white-space: nowrap">Colors as seen with</span>
+      <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Colors as seen with" style="width: 168px"><span>Full color</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+      <div class="os-deskbar-end"><span style="color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap">Drawn with your unsaved changes</span></div>
+    </div>
+    <div class="os-stage">
+      <div class="os-paper" style="max-width: 1040px; border: 1px solid var(--line)">
+        <div role="group" aria-label="Reference charts drawn with the Herald theme" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--line); gap: 1px">
+          <div style="background: var(--chart-paper)"><article style="box-sizing: border-box; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: "Libre Franklin", "Helvetica Neue", sans-serif; color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 18px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Amazon pulls away</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual revenue, billions of US dollars</p>
+          <svg viewBox="0 0 460 190" role="img" aria-label="Reference line chart: five company revenue series drawn in the theme palette." style="width: 100%; height: auto; display: block; font-family: "Libre Franklin", "Helvetica Neue", sans-serif"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="34" y1="124.0" x2="430" y2="124.0"></line><line x1="34" y1="80.0" x2="430" y2="80.0"></line><line x1="34" y1="36.0" x2="430" y2="36.0"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="172.0">0</text><text x="0" y="128.0">200</text><text x="0" y="84.0">400</text><text x="0" y="40.0">600</text></g><polyline points="34.0,116.8 93.3,106.3 152.7,83.1 212.0,64.6 271.3,54.9 330.7,41.5 390.0,27.6" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #1d4e89"></polyline><polyline points="34.0,109.6 93.3,110.8 152.7,107.6 212.0,87.5 271.3,81.3 330.7,83.7 390.0,82.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #e07a2f"></polyline><polyline points="34.0,137.9 93.3,132.4 152.7,127.9 212.0,111.3 271.3,105.8 330.7,100.4 390.0,91.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #2f8f5b"></polyline><polyline points="34.0,143.7 93.3,140.3 152.7,136.5 212.0,131.0 271.3,124.4 330.7,121.4 390.0,114.1" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #c4403a"></polyline><polyline points="34.0,155.7 93.3,152.4 152.7,149.1 212.0,142.1 271.3,142.3 330.7,138.3 390.0,131.8" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #7a5aa6"></polyline><text x="396" y="31.6" font-size="11" style="fill: var(--chart-ink)">Amazon</text><text x="396" y="86.0" font-size="11" style="fill: var(--chart-ink)">Apple</text><text x="396" y="100.0" font-size="11" style="fill: var(--chart-ink)">Alphabet</text><text x="396" y="118.1" font-size="11" style="fill: var(--chart-ink)">Microsoft</text><text x="396" y="135.8" font-size="11" style="fill: var(--chart-ink)">Meta</text><line x1="34" y1="168.5" x2="430" y2="168.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="34.0" y="184">2018</text><text x="93.3" y="184">2019</text><text x="152.7" y="184">2020</text><text x="212.0" y="184">2021</text><text x="271.3" y="184">2022</text><text x="330.7" y="184">2023</text><text x="390.0" y="184">2024</text></g></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Company annual reports</p></div>
+        </article></div>
+          <div style="background: var(--chart-paper)"><article style="box-sizing: border-box; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: "Libre Franklin", "Helvetica Neue", sans-serif; color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 18px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Highest unemployment, 2024</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual average, percent</p>
+          <div role="img" aria-label="Reference bar chart of the nine highest state unemployment rates in 2024." style="display: grid; gap: 4px"><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Nevada</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 79%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">5.4</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">District of Columbia</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 78%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">5.3</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">California</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 78%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">5.3</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Illinois</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 73%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">5.0</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Kentucky</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 70%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">4.8</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Michigan</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 69%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">4.7</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">New Jersey</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 67%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">4.6</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Alaska</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 66%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">4.5</span></span></div><div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 11px; line-height: 15px"><span style="color: var(--chart-ink-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Washington</span><span style="display: flex; align-items: center; gap: 6px"><span style="display: inline-block; height: 11px; width: 66%; background: #1d4e89"></span><span style="font-variant-numeric: tabular-nums">4.5</span></span></div></div>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: BLS</p></div>
+        </article></div>
+          <div style="background: var(--chart-paper)"><article style="box-sizing: border-box; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: "Libre Franklin", "Helvetica Neue", sans-serif; color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 18px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Unemployment by state, 2024</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual average unemployment rate</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--chart-ink-2)"><span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 18px; height: 10px; background: #dbe6f2"></span>Under 3%</span><span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 18px; height: 10px; background: #9dbbdc"></span>3 to 3.9</span><span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 18px; height: 10px; background: #5b8cc2"></span>4 to 4.9</span><span style="display: inline-flex; align-items: center; gap: 4px"><span style="width: 18px; height: 10px; background: #1d4e89"></span>5% and up</span></div><svg viewBox="0 0 406 206" role="img" aria-label="Reference choropleth: states as tiles shaded by their 2024 unemployment rate, in the theme’s sequential palette." style="width: 100%; height: auto; display: block; font-family: "Libre Franklin", "Helvetica Neue", sans-serif"><rect x="0" y="0" width="32" height="24" fill="#5b8cc2"></rect><text x="16" y="16" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">AK</text><rect x="374" y="0" width="32" height="24" fill="#9dbbdc"></rect><text x="390" y="16" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">ME</text><rect x="340" y="26" width="32" height="24" fill="#dbe6f2"></rect><text x="356" y="42" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">VT</text><rect x="374" y="26" width="32" height="24" fill="#dbe6f2"></rect><text x="390" y="42" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">NH</text><rect x="34" y="52" width="32" height="24" fill="#5b8cc2"></rect><text x="50" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">WA</text><rect x="68" y="52" width="32" height="24" fill="#9dbbdc"></rect><text x="84" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">ID</text><rect x="102" y="52" width="32" height="24" fill="#9dbbdc"></rect><text x="118" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">MT</text><rect x="136" y="52" width="32" height="24" fill="#dbe6f2"></rect><text x="152" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">ND</text><rect x="170" y="52" width="32" height="24" fill="#9dbbdc"></rect><text x="186" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">MN</text><rect x="204" y="52" width="32" height="24" fill="#1d4e89"></rect><text x="220" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">IL</text><rect x="238" y="52" width="32" height="24" fill="#9dbbdc"></rect><text x="254" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">WI</text><rect x="272" y="52" width="32" height="24" fill="#5b8cc2"></rect><text x="288" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">MI</text><rect x="306" y="52" width="32" height="24" fill="#5b8cc2"></rect><text x="322" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">NY</text><rect x="340" y="52" width="32" height="24" fill="#5b8cc2"></rect><text x="356" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">RI</text><rect x="374" y="52" width="32" height="24" fill="#5b8cc2"></rect><text x="390" y="68" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">MA</text><rect x="34" y="78" width="32" height="24" fill="#5b8cc2"></rect><text x="50" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">OR</text><rect x="68" y="78" width="32" height="24" fill="#1d4e89"></rect><text x="84" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">NV</text><rect x="102" y="78" width="32" height="24" fill="#9dbbdc"></rect><text x="118" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">WY</text><rect x="136" y="78" width="32" height="24" fill="#dbe6f2"></rect><text x="152" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">SD</text><rect x="170" y="78" width="32" height="24" fill="#9dbbdc"></rect><text x="186" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">IA</text><rect x="204" y="78" width="32" height="24" fill="#5b8cc2"></rect><text x="220" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">IN</text><rect x="238" y="78" width="32" height="24" fill="#5b8cc2"></rect><text x="254" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">OH</text><rect x="272" y="78" width="32" height="24" fill="#9dbbdc"></rect><text x="288" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">PA</text><rect x="306" y="78" width="32" height="24" fill="#5b8cc2"></rect><text x="322" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">NJ</text><rect x="340" y="78" width="32" height="24" fill="#9dbbdc"></rect><text x="356" y="94" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">CT</text><rect x="34" y="104" width="32" height="24" fill="#1d4e89"></rect><text x="50" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">CA</text><rect x="68" y="104" width="32" height="24" fill="#9dbbdc"></rect><text x="84" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">UT</text><rect x="102" y="104" width="32" height="24" fill="#5b8cc2"></rect><text x="118" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">CO</text><rect x="136" y="104" width="32" height="24" fill="#dbe6f2"></rect><text x="152" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">NE</text><rect x="170" y="104" width="32" height="24" fill="#9dbbdc"></rect><text x="186" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">MO</text><rect x="204" y="104" width="32" height="24" fill="#5b8cc2"></rect><text x="220" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">KY</text><rect x="238" y="104" width="32" height="24" fill="#5b8cc2"></rect><text x="254" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">WV</text><rect x="272" y="104" width="32" height="24" fill="#dbe6f2"></rect><text x="288" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">VA</text><rect x="306" y="104" width="32" height="24" fill="#9dbbdc"></rect><text x="322" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">MD</text><rect x="340" y="104" width="32" height="24" fill="#9dbbdc"></rect><text x="356" y="120" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">DE</text><rect x="68" y="130" width="32" height="24" fill="#9dbbdc"></rect><text x="84" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">AZ</text><rect x="102" y="130" width="32" height="24" fill="#5b8cc2"></rect><text x="118" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">NM</text><rect x="136" y="130" width="32" height="24" fill="#9dbbdc"></rect><text x="152" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">KS</text><rect x="170" y="130" width="32" height="24" fill="#9dbbdc"></rect><text x="186" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">AR</text><rect x="204" y="130" width="32" height="24" fill="#9dbbdc"></rect><text x="220" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">TN</text><rect x="238" y="130" width="32" height="24" fill="#9dbbdc"></rect><text x="254" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">NC</text><rect x="272" y="130" width="32" height="24" fill="#5b8cc2"></rect><text x="288" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">SC</text><rect x="306" y="130" width="32" height="24" fill="#1d4e89"></rect><text x="322" y="146" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">DC</text><rect x="136" y="156" width="32" height="24" fill="#9dbbdc"></rect><text x="152" y="172" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">OK</text><rect x="170" y="156" width="32" height="24" fill="#5b8cc2"></rect><text x="186" y="172" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">LA</text><rect x="204" y="156" width="32" height="24" fill="#9dbbdc"></rect><text x="220" y="172" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">MS</text><rect x="238" y="156" width="32" height="24" fill="#9dbbdc"></rect><text x="254" y="172" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">AL</text><rect x="272" y="156" width="32" height="24" fill="#9dbbdc"></rect><text x="288" y="172" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">GA</text><rect x="0" y="182" width="32" height="24" fill="#dbe6f2"></rect><text x="16" y="198" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">HI</text><rect x="136" y="182" width="32" height="24" fill="#5b8cc2"></rect><text x="152" y="198" font-size="11" text-anchor="middle" style="fill: var(--chart-paper)">TX</text><rect x="306" y="182" width="32" height="24" fill="#9dbbdc"></rect><text x="322" y="198" font-size="11" text-anchor="middle" style="fill: var(--chart-ink)">FL</text></svg>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: BLS</p></div>
+        </article></div>
+          <div style="background: var(--chart-paper)"><article style="box-sizing: border-box; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: "Libre Franklin", "Helvetica Neue", sans-serif; color: var(--chart-ink)">
+          <h1 style="margin: 0; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 18px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Where it rose most</h1>
+          <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Change in percentage points, 2023 to 2024</p>
+          <div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 12px; line-height: 18px; color: var(--chart-ink)"><thead><tr><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: left; font-weight: 600; font-size: 11px; color: var(--chart-ink-2); white-space: nowrap; position: relative">State</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: right; font-weight: 600; font-size: 11px; color: var(--chart-ink-2); white-space: nowrap; position: relative">2024</th><th scope="col" style="padding: 6px 8px; border-bottom: 1px solid var(--chart-ink); text-align: right; font-weight: 600; font-size: 11px; color: var(--chart-ink-2); white-space: nowrap; position: relative">Change</th></tr></thead><tbody><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Nevada</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="font-variant-numeric: tabular-nums">5.4</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 11px; line-height: 16px">+0.3</span></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">District of Columbia</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="font-variant-numeric: tabular-nums">5.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 11px; line-height: 16px">+0.4</span></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">California</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="font-variant-numeric: tabular-nums">5.3</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 11px; line-height: 16px">+0.6</span></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Illinois</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="font-variant-numeric: tabular-nums">5.0</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 11px; line-height: 16px">+0.5</span></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Kentucky</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="font-variant-numeric: tabular-nums">4.8</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 11px; line-height: 16px">+0.5</span></td></tr><tr><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: left; white-space: nowrap; vertical-align: middle; position: sticky; left: 0; background: var(--chart-paper)">Michigan</td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="font-variant-numeric: tabular-nums">4.7</span></td><td style="padding: 6px 8px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; vertical-align: middle"><span style="display: inline-block; padding: 1px 6px; background: color-mix(in srgb, var(--chart-highlight) 20%, var(--chart-paper)); color: var(--chart-ink); font-size: 11px; line-height: 16px">+0.8</span></td></tr></tbody></table></div>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: BLS</p></div>
+        </article></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="os-side" aria-label="Theme settings" style="grid-template-rows: minmax(0, 1fr) auto">
+    <div class="os-side-scroll">
+      <div class="os-inspector">
+        <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--line-strong)">
+            <label class="os-field os-field-stack">
+              <span class="os-field-label">Name</span>
+              <input class="os-input" type="text" value="Herald">
+            </label>
+            <label class="os-choice"><input class="os-checkbox" type="checkbox"><span>Use for new charts</span></label>
+            <p class="os-field-help" style="margin: 0">New charts start with Clarity now. Charts you already made keep their theme.</p>
+        </div>
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Typography</span>
+            <span class="os-section-meta">Herald Sans</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Colors</span>
+            <span class="os-section-meta">6 categorical</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Background</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Background, #ffffff" style="--os-color: #ffffff"></button><input class="os-input os-input-mono" type="text" value="#ffffff" aria-label="Background hex"></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Text</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Text, #1b1b1b" style="--os-color: #1b1b1b"></button><input class="os-input os-input-mono" type="text" value="#1b1b1b" aria-label="Text hex"></div>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Grid lines</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" aria-label="Grid lines, #e2e2e2" style="--os-color: #e2e2e2"></button><input class="os-input os-input-mono" type="text" value="#e2e2e2" aria-label="Grid lines hex"></div>
+            </div>
+            <span class="os-field-label" style="margin-top: var(--space-1)">Categorical palette</span>
+            <div role="grid" aria-label="Categorical palette, in order" style="border-top: 1px solid var(--line)">
+            <div role="row" style="display: grid; grid-template-columns: 28px 16px 20px minmax(0, 1fr) 28px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 1" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">1</span>
+              <button class="os-swatch" type="button" aria-label="Color 1, #1d4e89" style="--os-color: #1d4e89"></button>
+              <input class="os-input os-input-mono" type="text" value="#1d4e89" style="min-width: 0; width: 100%" aria-label="Color 1 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 1"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 28px 16px 20px minmax(0, 1fr) 28px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 2" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">2</span>
+              <button class="os-swatch" type="button" aria-label="Color 2, #e07a2f" style="--os-color: #e07a2f"></button>
+              <input class="os-input os-input-mono" type="text" value="#e07a2f" style="min-width: 0; width: 100%" aria-label="Color 2 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 2"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 28px 16px 20px minmax(0, 1fr) 28px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 3" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">3</span>
+              <button class="os-swatch" type="button" aria-label="Color 3, #2f8f5b" style="--os-color: #2f8f5b"></button>
+              <input class="os-input os-input-mono" type="text" value="#2f8f5b" style="min-width: 0; width: 100%" aria-label="Color 3 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 3"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 28px 16px 20px minmax(0, 1fr) 28px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 4" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">4</span>
+              <button class="os-swatch" type="button" aria-label="Color 4, #c4403a" style="--os-color: #c4403a"></button>
+              <input class="os-input os-input-mono" type="text" value="#c4403a" style="min-width: 0; width: 100%" aria-label="Color 4 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 4"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 28px 16px 20px minmax(0, 1fr) 28px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 5" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">5</span>
+              <button class="os-swatch" type="button" aria-label="Color 5, #7a5aa6" style="--os-color: #7a5aa6"></button>
+              <input class="os-input os-input-mono" type="text" value="#7a5aa6" style="min-width: 0; width: 100%" aria-label="Color 5 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 5"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            <div role="row" style="display: grid; grid-template-columns: 28px 16px 20px minmax(0, 1fr) 28px; align-items: center; gap: 4px var(--space-2); min-height: 32px; border-bottom: 1px solid var(--line)">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Move color 6" style="width: 28px; min-width: 28px; cursor: grab"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"></path></svg></button>
+              <span style="font: 400 12px/16px var(--font-mono); color: var(--muted)">6</span>
+              <button class="os-swatch" type="button" aria-label="Color 6, #c9a227" style="--os-color: #c9a227"></button>
+              <input class="os-input os-input-mono" type="text" value="#c9a227" style="min-width: 0; width: 100%" aria-label="Color 6 hex" aria-invalid="false">
+              <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Remove color 6"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"></path></svg></button>
+              
+            </div>
+            </div>
+            <p class="os-field-help">Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter.</p>
+            <div style="display: flex; gap: var(--space-3)"><button class="os-btn-text" type="button">Add a color</button><button class="os-btn-text" type="button">Paste hex values</button></div>
+            <div class="os-field">
+              <span class="os-field-label">Sequential</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-label="Sequential palette" style="display: flex; align-items: center; gap: var(--space-2)"><span class="os-palette-strip" style="flex: 1 1 auto"><i style="--os-color: #dbe6f2"></i><i style="--os-color: #9dbbdc"></i><i style="--os-color: #5b8cc2"></i><i style="--os-color: #1d4e89"></i></span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Diverging</span>
+              <button class="os-select" type="button" aria-haspopup="listbox" aria-label="Diverging palette" style="display: flex; align-items: center; gap: var(--space-2)"><span class="os-palette-strip" style="flex: 1 1 auto"><i style="--os-color: #c4403a"></i><i style="--os-color: #e9a29d"></i><i style="--os-color: #f1f1ee"></i><i style="--os-color: #9dbbdc"></i><i style="--os-color: #1d4e89"></i></span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Muted, for Highlight</span>
+              <div class="os-swatch-field"><button class="os-swatch" type="button" disabled aria-describedby="muted-gate" style="--os-color: #8a8f98; cursor: not-allowed; opacity: 0.5" aria-label="Muted color"></button><input class="os-input os-input-mono" type="text" value="#8a8f98" disabled aria-label="Muted color hex"></div>
+              <p class="os-field-help" id="muted-gate">Set by OpenChart for now. Editable once highlight takes its muted color from the theme.</p>
+            </div>
+            <div class="os-field">
+              <span class="os-field-label">Dark variant</span>
+              <span style="color: var(--ink-2)">Made from these colors</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Brand</span>
+            <span class="os-section-meta">No logo</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="false">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Footer</span>
+            <span class="os-section-meta">Attribution off</span>
+          </button>
+        </section>
+
+        <section class="os-section">
+          <button class="os-section-head" type="button" aria-expanded="true">
+            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
+            <span>Layout</span>
+            <span class="os-section-meta">16 and 12 px</span>
+          </button>
+          <div class="os-section-body">
+            <div class="os-field">
+              <span class="os-field-label">Text alignment</span>
+              <div class="os-segmented" role="group" aria-describedby="align-gate" aria-label="Text alignment"><button class="os-segment" type="button" aria-pressed="true" disabled>Left</button><button class="os-segment" type="button" aria-pressed="false" disabled>Center</button></div>
+              <p class="os-field-help" id="align-gate">Alignment needs a newer chart engine. Titles and notes start at the left.</p>
+            </div>
+            <span class="os-field-label" style="margin-top: var(--space-1)">Space between</span>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: var(--space-2)">
+              <span style="color: var(--ink-2)">Header and chart</span>
+              <label class="os-number" style="width: 88px"><input type="text" inputmode="decimal" value="16" aria-label="Space between header and chart"><span class="os-number-unit">px</span></label>
+              <span style="color: var(--ink-2)">Chart and footer</span>
+              <label class="os-number" style="width: 88px"><input type="text" inputmode="decimal" value="12" aria-label="Space between chart and footer"><span class="os-number-unit">px</span></label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)">
+      <p class="os-field-help" style="margin: 0">After you save, charts using Herald show “Theme updated” in Layout. Nothing changes until their author applies it.</p>
+      <div style="display: flex; justify-content: space-between; gap: var(--space-2)"><button class="os-btn" type="button">Discard changes</button><button class="os-btn os-btn-primary" type="button">Save theme</button></div>
+    </div>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

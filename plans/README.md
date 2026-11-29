@@ -1,10 +1,73 @@
 # OpenStudio roadmap
 
-> **Status:** DRAFT, revised after a product review
+> **Status:** ACTIVE. Phase 0 is done; phase 1 is next (see "What to work on next")
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 
 Twenty-two product specs, one per gap. Each follows the same template: the problem and its evidence, the experience, competitive research, scope, success criteria, risks, and a handoff with a technical place to start.
+
+## What we are building
+
+OpenStudio is a self-hostable replacement for Datawrapper and Flourish. Newsroom graphics desks make most of their charts in those two products, and both are vendor-hosted. Neither editor can run on a desk's own servers. Custom themes and the API cost extra or are metered. An AI agent can do only what the vendor chooses to expose. OpenStudio is the editor a desk runs itself, with no seats and nothing held back.
+
+It is built on OpenChart, which draws every chart from a JSON spec, so a chart in OpenStudio is a document. Every control in the editor is an edit to that document, and so is every change the in-app assistant or an outside agent makes. All of those edits go through one set of operations (RFC 20) and are validated before anything is drawn. That is why a chart an agent made can be finished by hand, and a chart made by hand can be updated by a script. The editor's job is to make the spec easy to write: guided steps from data to publish, controls that map to spec fields, and a click on any chart element to reach its settings.
+
+Every spec in this folder follows from that:
+
+- When a chart needs something the spec can't express, the capability goes into OpenChart. The editor never draws around the gap.
+- Nothing exists only in the interface. Anything a person can do with a control, an agent can do with the same operation.
+
+## What to work on next
+
+Work top to bottom. Take the first row that is not done whose "Starts after" rows are all done; rows marked "alongside" can run in parallel with the row above them. Each row's documents are listed in the document map below. Update this table and the spec's Status line at every landing.
+
+| Order | Spec | State (2026-11-29) | Next action | Starts after |
+| --- | --- | --- | --- | --- |
+| 1 | 04 Data input and grid | Execution plan written and critiqued, not started | Get the user's answers to its open decisions, then run `sprint-data-grid.md` under `ce:deliver` | 02, 20 (done) |
+| 1a | 09 Tables | Execution plan written and critiqued, not started | Same: open decisions, then `sprint-tables.md`. Its phase 2 is RFC 21 engine work | 02, 20 (done); alongside 04 |
+| 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
+| 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
+| 4 | 07 Annotations and text | Technical RFC reviewed | Execution plan from the RFC. Phases 4 and 5 wait on RFC 21's placement tools | 05 (`carryOver`) |
+| 5 | 11 Export and embed bundle | Technical RFC reviewed | Execution plan from the RFC | 05, 06, 07 |
+| 6 | 10 Themes and branding | Technical RFC reviewed | Execution plan from the RFC | 06, 11 |
+| 7 | 16 Local mode (the phase 1 part of 16) | Product plan only | Technical RFC | 03, 20 (done) |
+| 8 | 19 AI assistant | Product plan only | Technical RFC | 06, 07, 16 local mode |
+| ongoing | 21 OpenChart engine work | Items land ahead of each consumer | Land the items the next row needs, in tryopendata/openchart | none |
+
+After phase 1, phase 2 starts with 12 then 13, strictly in that order (see "The specs, in order").
+
+## Document map
+
+Every spec has up to three documents. The product plan (`NN-*.md`) says what to build and why. The technical RFC (`technical/NN-*.md`) says how it fits the code. The execution plan (`sprint-*.md`) is the `ce:deliver` plan that lanes run from. Specs 01 to 04, 09 and 20 have no separate RFC: their technical design is in the execution plan. Design boards are on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) as `project/<Name>.dc.html`, mirrored in `design/mocks/`. Each document's header repeats its links, so start from any of them.
+
+| Spec | Product plan | Technical RFC | Execution plan | Design boards | State |
+| --- | --- | --- | --- | --- | --- |
+| 01 | [Design system and DESIGN.md](01-design-system.md) | none; `DESIGN.md` is its output | [sprint-editor-shell.md](sprint-editor-shell.md) | `Pickers` | Done |
+| 02 | [Editor workflow and information architecture](02-editor-workflow.md) | in the execution plan | [sprint-editor-shell.md](sprint-editor-shell.md) | `Library`, `NewChart`, `Data`, `DataError`, `NoData`, `ChartType`, `ChartTypeTags`, `Main`, `Selected`, `Annotate`, `Layout`, `Publish`, `RenderError`, `StorageFull`, `Phone`, `DocMenu` | Done |
+| 03 | [Local chart library](03-chart-library.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Library`, `NewChart`, `StorageFull`, `DocMenu` | Done |
+| 04 | [Data input and the data grid](04-data-input-and-grid.md) | in the execution plan | [sprint-data-grid.md](sprint-data-grid.md) | `NewChart`, `Data`, `DataError`, `DataMixed`, `DataRange`, `DataRecipe`, `DataDates`, `DataDialogs`, `ColumnsValues` | Planned |
+| 05 | [Chart type gallery and catalog](05-chart-catalog.md) | [RFC](technical/05-chart-catalog.md) | not written | `NoData`, `ChartType`, `ChartTypeTags`, `Phone`, `Pickers`, `DataRecipe`, `ColumnsValues`, `ColumnsRoles`, `PhoneSheets` | RFC reviewed |
+| 06 | [Refine: axes, colors, labels and sorting](06-refine-controls.md) | [RFC](technical/06-refine-controls.md) | not written | `Main`, `Selected`, `RenderError`, `Phone`, `Pickers`, `RefineHighlight`, `RefineBars`, `RefineVariants` | RFC reviewed |
+| 07 | [Annotate: text, annotations and tooltips](07-annotations-and-text.md) | [RFC](technical/07-annotations-and-text.md) | not written | `Annotate`, `Publish`, `AnnotatePhone`, `AnnotateVariants`, `PhoneSheets` | RFC reviewed |
+| 08 | [Maps: choropleth and symbol](08-maps.md) | not written | not written | none yet | Product plan only |
+| 09 | [Tables](09-tables.md) | in the execution plan | [sprint-tables.md](sprint-tables.md) | `TableColumn`, `TableShowAs`, `TableList` | Planned |
+| 10 | [Themes, branding and locale](10-themes-and-branding.md) | [RFC](technical/10-themes-and-branding.md) | not written | `Layout`, `ThemeColors`, `ThemeType`, `ThemeDialogs`, `ThemeChecks`, `ThemePhone` | RFC reviewed |
+| 11 | [Export and the self-contained embed](11-export-and-embed-bundle.md) | [RFC](technical/11-export-and-embed-bundle.md) | not written | `Publish`, `PublishHosted`, `RenderError`, `PublishSized`, `PublishVariants`, `EmbedPage`, `PhoneSheets` | RFC reviewed |
+| 12 | [Self-hosted server](12-self-hosted-server.md) | not written | not written | none yet | Product plan only |
+| 13 | [Publish and hosted embeds](13-publish-and-hosted-embeds.md) | not written | not written | `PublishHosted` | Product plan only |
+| 14 | [Live data](14-live-data.md) | not written | not written | none yet | Product plan only |
+| 15 | [Teams and collaboration](15-teams-and-collaboration.md) | not written | not written | none yet | Product plan only |
+| 16 | [API, CLI and MCP](16-api-and-automation.md) | not written | not written | none yet | Product plan only |
+| 17 | [Stories and scrollytelling](17-stories-and-scrollytelling.md) | not written | not written | none yet | Product plan only |
+| 18 | [Flow, race and seat charts](18-flow-network-and-animated-templates.md) | not written | not written | none yet | Product plan only |
+| 19 | [AI assistant](19-ai-assistant.md) | not written | not written | `Assistant`, `AssistantNewChart` | Product plan only |
+| 20 | [Project format and chart operations](20-project-format-and-operations.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Data`, `Publish`, `PublishHosted`, `DataRecipe`, `PublishVariants` | Done |
+| 21 | [OpenChart engine work](21-openchart-engine-work.md) | each item's shape is in the consuming RFC's Engine work section | items land in tryopendata/openchart | `Selected`, `RefineHighlight`, `AnnotateVariants`, `ThemeType` | Ongoing |
+| 22 | [Import from Datawrapper](22-import-from-datawrapper.md) | not written | not written | none yet | Product plan only |
+
+History, not plans to execute: `sprint-phase2.md`, `sprint-phase3.md` and `sprint-phase1-lane-brief.txt` are sections and briefs from the editor-shell sprint. `architecture-refactor-brief.md` and `error-handling-brief.md` are the briefs for work merged on 2026-11-29; `error-handling-brief.md` still defines the error model RFCs cite.
+
+Rules for new documents: a product plan, RFC or execution plan carries the header links above (Product plan, Technical RFC, Execution plan, Design boards) and is added to this table and to "What to work on next". New RFCs follow the template in [technical/README.md](technical/README.md). Interface work without a board gets one on the canvas first.
 
 ## Design assets
 
@@ -14,9 +77,16 @@ Read these before any interface work. `DESIGN.md` at the repo root is the rulebo
 | --- | --- | --- |
 | Design rules | `DESIGN.md` (repo root) | The six rules, token tables, per-component rules, copy rules, the "do not" list with its greps |
 | Design system artifact | https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr | Tokens (`project/tokens.json`), usage rules (`project/README.md`), the `os-` component stylesheet (`project/components/bundle.css`), fonts (`project/fonts/`) |
-| Editor shell mocks (Design canvas) | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z | Twenty boards in five rows. Library and data: `Library`, `NewChart`, `Data` (column menu open), `DataError`. Visualize: `NoData`, `ChartType` and `ChartTypeTags` (the two placements for suggestions), `Main` (Refine), `Selected` (an axis selected on the chart), `Annotate`, `Layout`. Publish: `Publish` (browser only, RFC 11) and `PublishHosted` (on a server, RFC 13). Failure states: `RenderError`, `StorageFull`. Phone and parts: `Phone` (bottom sheet), `Pickers`, `DataMixed`, `DocMenu`, `Chart`. Each is `project/<Name>.dc.html`; tokens and fonts are in `project/shell.css`. A product review of the mocks was applied on 2026-11-28; the boards link to each other as a prototype |
+| Editor mock canvas (Design canvas) | https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z | Forty-five boards, each `project/<Name>.dc.html`, mirrored in `plans/design/mocks/` and generated by `plans/design/build_boards.py` (rows 1 to 5, the editor shell) and `plans/design/build_spec_boards.py` (rows 6 to 13, added 2026-11-29 for specs 04 to 11 and 19: Data; Chart type and Refine; Annotate; Tables; Themes; Export and embed; Phone sheets; Assistant). Each board carries a sticky note naming the spec state, the RFC section it follows, what is left out and which copy is proposed. The document map above lists the boards per spec, and each spec's header names them with their titles. Tokens and fonts are in `project/shell.css`; the boards link to each other as a prototype |
 | Tokens in the app | `src/styles/tokens.css` | The design system's tokens as CSS custom properties, light and dark |
 | Fonts in the app | `src/assets/fonts/` | Schibsted Grotesk, Newsreader, IBM Plex Mono |
+
+Boards are a contract. An implementation agent builds what a board shows, so a board shows only what its spec's RFC or execution plan builds:
+
+- Every interactive control traces to an operation, route or command named in that RFC or plan. A control waiting on engine work is drawn in its gated state with a board note naming the gate, or left off; it is never drawn as working.
+- Every sentence is the spec's fixed copy where one exists. Copy the designer wrote is marked "proposed copy" in the board note.
+- Each board note names the spec state it shows and the RFC section it follows.
+- When a board and its RFC disagree, the disagreement is fixed in one of them before a lane starts; the lane does not pick. `DESIGN.md` still wins over both on visual rules.
 
 The design system settled several values differently from RFC 01's proposed starting tokens: Schibsted Grotesk with Newsreader headlines in place of IBM Plex Sans, a teal accent in place of blue, an accent-filled primary button in place of ink, and a 2px maximum radius. Where RFC 01 and `DESIGN.md` disagree, `DESIGN.md` wins.
 
@@ -156,12 +226,12 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
 | [03 Local chart library](03-chart-library.md) (done 2026-11-28: every phase of `sprint-operations-library.md` merged to main; final review fixes, the structure refactor and the error-handling pass merged 2026-11-29) | Many charts, thumbnails, search, backup | M | 02 |
 | [09 Tables](09-tables.md) (planned 2026-11-29 in [sprint-tables.md](sprint-tables.md), critiqued, with the engine work it needs from 21 as its phase 2; not started; open decisions wait for the user) | Column-first table editing | S | 01, 02, 21 |
-| [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 21 |
-| [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 10 |
+| [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 11, 21 |
+| [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 05, 06, 07 |
 | [16 Local mode](16-api-and-automation.md) | One command that runs the editor on one machine, keeps charts as files, holds the assistant's key and serves an MCP endpoint | Part of 16 | 03, 20 |
 | [19 AI assistant](19-ai-assistant.md) | In-app assistant on the author's own key, through local mode or a server | L | 20, 05, 06, 07, 16 (local mode) |
 
-Order: 04, 05, 06, 07 in sequence. 03 and 09 fit alongside at any point. Then 10 and 11. Everything in this phase runs in the static build except the assistant, which needs local mode to hold its key. Local mode's shell therefore comes before the assistant, the assistant starts once 06 is in, and local mode gains its MCP endpoint after that. If time is short, the depth of the theme editor is what to trim: a desk needs its fonts, colors and logo before it can publish, and can live without the colorblind simulation and the four-chart preview.
+Order: 04, 05, 06, 07 in sequence (05's phase 1 can start before 04 finishes), with 09 alongside; 03 is done. Then 11, then 10: the technical RFCs put the shared mount module and font export in 11, and 10 builds on them. "What to work on next" above has the exact order. Everything in this phase runs in the static build except the assistant, which needs local mode to hold its key. Local mode's shell therefore comes before the assistant, the assistant starts once 06 is in, and local mode gains its MCP endpoint after that. If time is short, the depth of the theme editor is what to trim: a desk needs its fonts, colors and logo before it can publish, and can live without the colorblind simulation and the four-chart preview.
 
 ### Phase 2: a desk can run on it
 
