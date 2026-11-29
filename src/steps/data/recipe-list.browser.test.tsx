@@ -178,14 +178,34 @@ test('a step managed in Columns says so and has no Remove or Move buttons, unlik
 
   const managed = recipeStep(studio, NORTH);
   await expect.element(managed).toMatchTextContent('Managed in Columns');
-  for (const name of ['Remove', 'Move up', 'Move down'])
-    await expect
-      .element(managed.getByRole('button', { name, exact: true }))
-      .not.toBeInTheDocument();
+  await expect.element(managed.getByRole('button')).not.toBeInTheDocument();
 
   const own = recipeStep(studio, YEAR);
   await expect.element(own).not.toMatchTextContent('Managed in Columns');
-  await expect.element(own.getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
+  await expect
+    .element(own.getByRole('button', { name: `Remove “${YEAR}”`, exact: true }))
+    .toBeVisible();
+});
+
+test('each step’s buttons are named with the step they act on', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: threeFilters });
+  await expectListed(studio, [NORTH, YEAR, VALUE]);
+
+  const names = recipeSteps(studio)
+    .getByRole('button')
+    .elements()
+    .map((button) => button.getAttribute('aria-label'));
+  expect(names).toEqual([
+    `Move “${NORTH}” up`,
+    `Move “${NORTH}” down`,
+    `Remove “${NORTH}”`,
+    `Move “${YEAR}” up`,
+    `Move “${YEAR}” down`,
+    `Remove “${YEAR}”`,
+    `Move “${VALUE}” up`,
+    `Move “${VALUE}” down`,
+    `Remove “${VALUE}”`,
+  ]);
 });
 
 test('Summarize rows still works under the list and its step is listed', async () => {

@@ -3,13 +3,12 @@
  * reordering any step from the recipe list. Steps managed in Columns are never removed or moved.
  */
 
-import { fieldType } from '../document';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
-import { cellText, columnFormat } from '../reading/cells';
-import { stepLabel, type ValueText } from '../recipe/labels';
+import { stepLabel } from '../recipe/labels';
 import type { RecipeStep, SortKey } from '../recipe/types';
 import { defineOperation, readNumber, readObject, readOneOf, readString } from './define';
+import { filterValueText } from './recipe-filter';
 import {
   type AnyOperationDef,
   type OperationContext,
@@ -69,8 +68,9 @@ function sortLabel({ by }: SetSortInput): string {
 }
 
 /**
- * `recipe` with its one sort step replaced in place, or a new one added at the end; removed when
- * `by` is empty.
+ * `recipe` with its one sort step replaced in place, or a new one added before the first summary
+ * or Columns-owned stack (so it sorts the rows they read), else at the end; removed when `by` is
+ * empty.
  */
 export function withSortStep(
   recipe: readonly RecipeStep[],
@@ -86,8 +86,8 @@ export function withSortStep(
     by,
   };
   if (at < 0) {
-    const stackAt = recipe.findIndex(isColumnsStack);
-    return stackAt < 0 ? [...recipe, step] : recipe.toSpliced(stackAt, 0, step);
+    const later = recipe.findIndex((old) => old.kind === 'summarize' || isColumnsStack(old));
+    return recipe.toSpliced(later < 0 ? recipe.length : later, 0, step);
   }
   return recipe.map((old, index) => (index === at ? step : old));
 }
@@ -168,26 +168,12 @@ function moveStep(project: StudioProject, { id, to }: MoveStepInput): StudioProj
   return prepareProject(project, rest.toSpliced(to, 0, step));
 }
 
-/**
- * How a step label writes a filter's stored value: in its column's reading format, so a number
- * stored as "1234.5" in a decimal-comma column reads "1.234,5". Text stays as stored. The recipe
- * list and the undo labels both use it.
- */
-export function listedValueText(
-  project: Pick<StudioProject, 'source' | 'sourceFields' | 'columns'>,
-): ValueText {
-  return (column, value) => {
-    const type = fieldType(project.source, column, project.sourceFields);
-    if (type === 'text') return value;
-    const format = columnFormat(type, project.columns?.[column]?.format);
-    return cellText(type === 'number' ? Number(value) : value, format);
-  };
-}
-
 /** The label of the step `id` as the recipe has it now. */
 function stepName(project: StudioProject, id: string): string {
   const step = project.recipe.find((candidate) => candidate.id === id);
-  return step ? stepLabel(step, listedValueText(project)) : 'step';
+  return step
+    ? stepLabel(step, (column, value) => filterValueText(project, column, value))
+    : 'step';
 }
 
 /** The recipe list operations, in the registry through `AREA_OPERATIONS`. */

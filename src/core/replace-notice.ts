@@ -6,7 +6,7 @@ import { type BrokenStep, brokenSteps } from './recipe/broken';
 type StudioProject = StudioProjectV2;
 
 /** "Note", "Note and Source", "Note, Source and Rate". */
-function namesText(names: readonly string[]): string {
+export function namesText(names: readonly string[]): string {
   if (names.length < 2) return names.join('');
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }

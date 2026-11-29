@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { after } from '../../test/fixtures/broken-recipe';
+import { run } from '../../test/fixtures/operation-assertions';
+import { importDelimited } from '../document';
+import { tableProject } from '../new-chart';
+import type { StudioProject } from '../project';
+import { PLAIN_NUMBER } from '../reading/numbers';
+
+/** The filter operation's labels and refusals over columns read in a format. */
+
+const GERMAN = { type: 'number', number: { ...PLAIN_NUMBER, decimal: ',', group: '.' } } as const;
+
+/** A table whose `Rate` column is read as decimal-comma numbers. */
+function germanRates(): StudioProject {
+  let id = 0;
+  const pasted = tableProject(
+    importDelimited(
+      'Region;Rate;Apple;Meta\nNorth;1.234,5;1,5;2,5\nSouth;999,5;3,5;4,5\nWest;;5,5;6,5',
+      () => `r${++id}`,
+    ),
+  );
+  let project = pasted;
+  for (const column of ['Rate', 'Apple', 'Meta'])
+    project = after(project, 'data.setColumnType', { column, type: 'number', format: GERMAN });
+  return project;
+}
+
+describe('recipe.setFilter labels', () => {
+  it('writes the stored value, not the one typed, in the undo label', () => {
+    const result = run(germanRates(), 'recipe.setFilter', {
+      match: 'all',
+      conditions: [{ column: 'Rate', op: 'gte', value: '1.234,5' }],
+    });
+    expect(result).toMatchObject({ ok: true, label: 'Filter rows: Rate ≥ 1.234,5' });
+  });
+
+  it('says "is not empty" for an inequality with empty text and "is empty" for an equality', () => {
+    const notEmpty = run(germanRates(), 'recipe.setFilter', {
+      match: 'all',
+      conditions: [{ column: 'Rate', op: 'notEquals', value: '' }],
+    });
+    expect(notEmpty).toMatchObject({ ok: true, label: 'Filter rows: Rate is not empty' });
+    const empty = run(germanRates(), 'recipe.setFilter', {
+      match: 'all',
+      conditions: [{ column: 'Rate', op: 'equals', value: '' }],
+    });
+    expect(empty).toMatchObject({ ok: true, label: 'Filter rows: Rate is empty' });
+  });
+});
+
+describe('recipe.setFilter refusals', () => {
+  it('refuses a filter that keeps no rows with a sentence the author can act on', () => {
+    expect(
+      run(germanRates(), 'recipe.setFilter', {
+        match: 'all',
+        conditions: [{ column: 'Rate', op: 'gte', value: '9.999.999' }],
+      }),
+    ).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'No rows match this filter. Change a condition or match any condition.',
+    });
+  });
+
+  it('reads a value typed in the format of a column a stack wrote', () => {
+    const stacked = after(germanRates(), 'recipe.stack', {
+      columns: ['Apple', 'Meta'],
+      key: 'company',
+      value: 'revenue',
+    });
+    const result = run(stacked, 'recipe.setFilter', {
+      match: 'all',
+      conditions: [{ column: 'revenue', op: 'gte', value: '3,5' }],
+    });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.recipe.at(-1)).toMatchObject({
+      conditions: [{ column: 'revenue', op: 'gte', value: '3.5' }],
+    });
+    expect(result.project.spec.data.map((row) => [row.company, row.revenue])).toEqual([
+      ['Apple', 3.5],
+      ['Meta', 4.5],
+      ['Apple', 5.5],
+      ['Meta', 6.5],
+    ]);
+  });
+});

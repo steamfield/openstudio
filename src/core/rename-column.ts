@@ -8,7 +8,7 @@ import type { DataRow, TableSpec } from '@opendata-ai/openchart-core';
 import { prepareProject, type StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
 import type { ColumnMeta, PublishedDataPolicy } from './project-format/types';
-import type { RecipeStep } from './recipe/types';
+import type { FilterCondition, RecipeStep } from './recipe/types';
 import type { SupportedSpec } from './spec-kind';
 
 /** The old and new heading of the column being renamed. */
@@ -75,18 +75,38 @@ function renamedSpec(spec: SupportedSpec, rename: Rename): SupportedSpec {
 }
 
 /**
- * The step with every column it reads renamed. A stack's key and value name columns it writes,
- * not source columns, so only its folded `columns` change.
+ * The condition with its column renamed and, when it tests a stack key in `keys` (whose values
+ * are the folded columns' names), the renamed column inside its `value` or `values`.
  */
-function renamedStep(step: RecipeStep, rename: Rename): RecipeStep {
+function renamedCondition(
+  condition: FilterCondition,
+  rename: Rename,
+  keys: ReadonlySet<string>,
+): FilterCondition {
+  const column = renamed(condition.column, rename);
+  if (!keys.has(condition.column)) return { ...condition, column };
+  if (condition.op === 'oneOf')
+    return {
+      ...condition,
+      column,
+      values: condition.values.map((value) => renamed(value, rename)),
+    };
+  if ('value' in condition)
+    return { ...condition, column, value: renamed(condition.value, rename) };
+  return { ...condition, column };
+}
+
+/**
+ * The step with every column it reads renamed. A stack's key and value name columns it writes,
+ * not source columns, so only its folded `columns` change; a filter on a stack's key in `keys`
+ * also renames the column inside the values it tests.
+ */
+function renamedStep(step: RecipeStep, rename: Rename, keys: ReadonlySet<string>): RecipeStep {
   switch (step.kind) {
     case 'filter':
       return {
         ...step,
-        conditions: step.conditions.map((condition) => ({
-          ...condition,
-          column: renamed(condition.column, rename),
-        })),
+        conditions: step.conditions.map((condition) => renamedCondition(condition, rename, keys)),
       };
     case 'summarize':
       return {
@@ -102,6 +122,19 @@ function renamedStep(step: RecipeStep, rename: Rename): RecipeStep {
     case 'stack':
       return { ...step, columns: step.columns.map((column) => renamed(column, rename)) };
   }
+}
+
+/**
+ * The recipe with the column renamed in every step. A stack that folds the column makes its key
+ * a place the old heading appears as a value, so the filters after it are renamed there too.
+ */
+function renamedRecipe(recipe: readonly RecipeStep[], rename: Rename): RecipeStep[] {
+  const keys = new Set<string>();
+  return recipe.map((step) => {
+    const next = renamedStep(step, rename, keys);
+    if (step.kind === 'stack' && step.columns.includes(rename.from)) keys.add(step.key);
+    return next;
+  });
 }
 
 /**
@@ -149,6 +182,6 @@ export function renameColumn(project: StudioProject, from: string, to: string): 
     ...(sourceKey !== undefined && { sourceKey: renamed(sourceKey, rename) }),
     ...(published && { published: renamedPolicy(published, rename) }),
   };
-  const recipe = project.recipe.map((step) => renamedStep(step, rename));
+  const recipe = renamedRecipe(project.recipe, rename);
   return prepareProject({ ...next, recipe }, recipe);
 }
