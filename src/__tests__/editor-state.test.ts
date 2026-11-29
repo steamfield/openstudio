@@ -147,6 +147,17 @@ describe('editor state: document and history', () => {
     expect(owner).toEqual({ ...viewer, access: 'owner' });
   });
 
+  it('ignores edits, undo and redo while in viewer mode', () => {
+    const viewer = run(withHistory(titled('Before'), titled('After')), { type: 'chartLockLost' });
+    expect(
+      run(viewer, { type: 'operationApplied', project: titled('Renamed'), label: 'Rename' }),
+    ).toBe(viewer);
+    expect(run(viewer, { type: 'undone' })).toBe(viewer);
+    const undoneAsOwner = run(viewer, { type: 'chartLockGained' }, { type: 'undone' });
+    const undoneThenLost = run(undoneAsOwner, { type: 'chartLockLost' });
+    expect(run(undoneThenLost, { type: 'redone' })).toBe(undoneThenLost);
+  });
+
   it('records unsavedSince on the first edit, keeps it on later edits, and clears it on save or open', () => {
     const first = titled('First');
     const opened = run(initialEditorState(), { type: 'chartOpened', project: first, revision: 1 });

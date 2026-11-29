@@ -110,7 +110,7 @@ function ChartActions({ closeThenRun }: { closeThenRun(run: () => void): void })
 
 /** The title's menu for renaming, copying, downloading and deleting a chart. */
 export function DocumentMenu(): JSX.Element {
-  const { title, rename } = useEditor();
+  const { title, rename, state } = useEditor();
   const { isOpen, name, setName, changeOpen, markEscape, closeThenRun } = useDocumentName(
     title,
     rename,
@@ -124,7 +124,12 @@ export function DocumentMenu(): JSX.Element {
     >
       <div className="grid w-60 max-w-full gap-2" onKeyDownCapture={markEscape}>
         <Field label="Name" layout="stack">
-          <TextField label="Name" value={name} onChange={setName} />
+          <TextField
+            label="Name"
+            value={name}
+            onChange={setName}
+            isDisabled={state.access === 'viewer'}
+          />
         </Field>
         <ChartActions closeThenRun={closeThenRun} />
       </div>

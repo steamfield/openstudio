@@ -95,6 +95,25 @@ test('a chart locked by another tab opens read-only with Take over primary and i
   expect(dataRegion.closest('[inert]')).not.toBeNull();
 });
 
+test('a viewer cannot rename the chart from the document menu', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  if (!chart) throw new Error('Expected the seeded chart in the library.');
+  await holdChartLock(chart.id);
+
+  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
+  await expect.element(studio.getByText(READ_ONLY_NOTICE, { exact: true })).toBeVisible();
+
+  await documentTrigger(studio).click();
+  const name = studio.getByRole('dialog').getByRole('textbox', { name: 'Name', exact: true });
+  await expect.element(name).toHaveValue(SAMPLE_TITLE);
+  await expect.element(name).toBeDisabled();
+  await expect
+    .element(studio.getByRole('button', { name: 'Duplicate', exact: true }))
+    .toBeEnabled();
+});
+
 test('Cmd/Ctrl+Z does nothing while the chart is in viewer mode', async () => {
   const studio = await renderStudio();
   const route = parseAppRoute(location.hash);
