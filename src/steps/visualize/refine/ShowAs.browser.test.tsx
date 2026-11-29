@@ -56,12 +56,13 @@ test('Show as on the Price column lists the eight options and disables the four 
   }
 });
 
-test('choosing Colored category for Sector colors the Technology cells and leaves a named undo step', async () => {
+test('choosing Colored category for Sector colors the Technology chips and leaves a named undo step', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, tableSample);
   const technology = preview(studio)
     .getByRole('gridcell', { name: 'Technology', exact: true })
-    .first();
+    .first()
+    .getByText('Technology', { exact: true });
   await expect.element(technology).toBeVisible();
   const before = await backgroundOf(technology);
 
