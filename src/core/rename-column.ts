@@ -75,8 +75,8 @@ function renamedSpec(spec: SupportedSpec, rename: Rename): SupportedSpec {
 }
 
 /**
- * The step with every column it reads renamed. A stack step is returned as it is for now;
- * lane 4/b renames its `columns`.
+ * The step with every column it reads renamed. A stack's key and value name columns it writes,
+ * not source columns, so only its folded `columns` change.
  */
 function renamedStep(step: RecipeStep, rename: Rename): RecipeStep {
   switch (step.kind) {
@@ -100,7 +100,7 @@ function renamedStep(step: RecipeStep, rename: Rename): RecipeStep {
         by: step.by.map((key) => ({ ...key, column: renamed(key.column, rename) })),
       };
     case 'stack':
-      return step;
+      return { ...step, columns: step.columns.map((column) => renamed(column, rename)) };
   }
 }
 
