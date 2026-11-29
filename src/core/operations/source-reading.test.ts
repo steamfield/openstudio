@@ -195,3 +195,59 @@ describe('data.transpose', () => {
     });
   });
 });
+
+describe('hidden columns through the header row and the swap', () => {
+  const SECRETS = 'North,10,secret1\nSouth,20,secret2\nEast,30,secret3';
+
+  /** A bar chart on the first two columns of `SECRETS` read as headings, with `secret1` hidden. */
+  function hiddenSecrets(): StudioProject {
+    const bar = applied(pasted(SECRETS), 'chartType.compose', {
+      type: 'bar',
+      roles: { x: 'North', y: '10', series: '', end: '' },
+    }).project;
+    return applied(bar, 'data.setColumnHidden', { column: 'secret1', hidden: true }).project;
+  }
+
+  /** The prepared rows without their identity. */
+  function chartRows(project: StudioProject): Record<string, unknown>[] {
+    return project.spec.data.map(({ _rowId: _id, ...row }) => row);
+  }
+
+  it('keeps a hidden column hidden, and out of the chart rows, when the header row is turned off and on again', () => {
+    const start = hiddenSecrets();
+    expect(start.columns?.secret1).toMatchObject({ hidden: true });
+    expect(chartRows(start)).toEqual([
+      { North: 'South', '10': 20 },
+      { North: 'East', '10': 30 },
+    ]);
+
+    const off = applied(start, 'data.setHeaderRow', { on: false }).project;
+    expect(off.columns?.['Column 3']).toMatchObject({ hidden: true });
+    expect(off.columns?.['Column 1']?.hidden).toBeUndefined();
+    expect(chartRows(off).map((row) => Object.keys(row).sort())).toEqual([
+      ['Column 1', 'Column 2'],
+      ['Column 1', 'Column 2'],
+      ['Column 1', 'Column 2'],
+    ]);
+    expect(JSON.stringify(off.spec.data)).not.toContain('secret');
+
+    const back = applied(off, 'data.setHeaderRow', { on: true }).project;
+    expect(back.columns).toEqual(start.columns);
+    expect(chartRows(back)).toEqual(chartRows(start));
+  });
+
+  it('refuses a swap while a column is hidden, and swaps once it is shown', () => {
+    const bar = applied(pasted(ITEMS), 'chartType.compose', {
+      type: 'bar',
+      roles: { x: 'item', y: 'Q1', series: '', end: '' },
+    }).project;
+    const start = applied(bar, 'data.setColumnHidden', { column: 'Q3', hidden: true }).project;
+    expect(run(start, 'data.transpose', {})).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Show every hidden column before swapping rows and columns.',
+    });
+    const shown = applied(start, 'data.setColumnHidden', { column: 'Q3', hidden: false });
+    expect(run(shown.project, 'data.transpose', {}).ok).toBe(true);
+  });
+});

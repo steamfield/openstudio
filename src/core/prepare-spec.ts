@@ -6,6 +6,7 @@ import { markOf } from './chart-type';
 import { assertCompositionObservations } from './composition';
 import { fieldType } from './document';
 import { ProjectFormatError } from './errors';
+import { hiddenColumns, lastGoodRows, withoutColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
 import { brokenSteps } from './recipe/broken';
 import { runRecipe } from './recipe/run';
@@ -166,22 +167,6 @@ function checkVisualization(
   }
 }
 
-/** The columns `project.columns` marks hidden, which never reach the prepared rows. */
-function hiddenColumns(project: StudioProjectV2): ReadonlySet<string> {
-  const entries = Object.entries(project.columns ?? {});
-  return new Set(entries.filter(([, meta]) => meta.hidden === true).map(([column]) => column));
-}
-
-/**
- * The rows without `columns`. Runs after the recipe, so a step can still read a hidden column.
- */
-function withoutColumns(rows: DataRow[], columns: ReadonlySet<string>): DataRow[] {
-  if (!columns.size) return rows;
-  return rows.map((row) =>
-    Object.fromEntries(Object.entries(row).filter(([column]) => !columns.has(column))),
-  );
-}
-
 /**
  * Whether `recipe` has broken steps (columns the source lacks) and every one of them is a step
  * the project already holds unchanged. That is the state a replace, a reload or a source edit
@@ -198,13 +183,15 @@ function keepsBrokenSteps(project: StudioProjectV2, recipe: readonly RecipeStep[
  * Rebuilds the spec with prepared rows, metadata, and identity fields. Hidden columns are left out
  * of the prepared rows after the recipe runs, so a step may still read them. While a step the
  * project already holds is broken (it reads a column the source no longer has), the recipe does
- * not run and the current spec comes back as it is, with the last good rows in `spec.data`.
+ * not run and the current spec comes back with its last good rows in `spec.data`, less the
+ * columns now hidden or gone from the source.
  * @throws Error when steps, output fields, transforms, or chart observations are incompatible,
  *   including a new or edited step that reads a missing column.
  * @throws TypeError when cells cannot be converted to text or chart data cannot be serialized.
  */
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
-  if (keepsBrokenSteps(project, recipe)) return project.spec;
+  if (keepsBrokenSteps(project, recipe))
+    return { ...project.spec, data: lastGoodRows(project, recipe) };
   checkRecipeFields(project.source, recipe);
   const step = summaryOf(recipe);
   const summary = step && {

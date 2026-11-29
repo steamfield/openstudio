@@ -109,6 +109,15 @@ function refuseIfStepReads(steps: readonly RecipeStep[], column: string): void {
   );
 }
 
+/**
+ * Whether hiding a column `step` reads would not keep its values out of the prepared rows. A
+ * Columns-owned step reads the column for the chart, and a stack moves the folded values into its
+ * value column, where hidden columns are no longer looked for.
+ */
+function dropsHiddenColumnLate(step: RecipeStep): boolean {
+  return step.owner === 'columns' || step.kind === 'stack';
+}
+
 /** "Column N" with the lowest N past the data column count that no source key has. */
 function nextColumnName(project: StudioProject): string {
   const taken = new Set(sourceKeys(project.source));
@@ -227,8 +236,9 @@ export function deleteSourceColumn(
  * The project with `columns[column].hidden` set, so the column stays in the source and the grid
  * but leaves the prepared rows. Showing removes the flag. A Data step's filter may still read a
  * hidden column, since hidden columns leave after the recipe runs.
- * @throws {OperationRefusedError} When hiding a column the chart or a Columns-owned step reads,
- * with the sentences of `data.deleteColumn`.
+ * @throws {OperationRefusedError} When hiding a column the chart, a Columns-owned step or a stack
+ * step reads (the stack moves its values into the value column, past where hidden columns are
+ * dropped), with the sentences of `data.deleteColumn`.
  * @throws {ProjectFormatError} When the recipe or chart no longer prepares.
  */
 export function setColumnHidden(
@@ -238,10 +248,7 @@ export function setColumnHidden(
   checkedColumn(project, column);
   if (hidden) {
     refuseIfChartReads(project, column);
-    refuseIfStepReads(
-      project.recipe.filter((step) => step.owner === 'columns'),
-      column,
-    );
+    refuseIfStepReads(project.recipe.filter(dropsHiddenColumnLate), column);
   }
   const { hidden: _previous, ...meta }: ColumnMeta = project.columns?.[column] ?? {};
   const entry: ColumnMeta = hidden ? { ...meta, hidden: true } : meta;

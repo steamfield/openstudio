@@ -81,6 +81,16 @@ function checkSteps(project: StudioProject): void {
   );
 }
 
+/**
+ * Refuses a swap while a column is hidden, since the swap makes different columns and a hidden
+ * flag would land on one it was not set for.
+ * @throws {OperationRefusedError} "Show every hidden column before swapping rows and columns."
+ */
+function checkNoHiddenColumns(project: StudioProject): void {
+  if (Object.values(project.columns ?? {}).some((meta) => meta.hidden === true))
+    throw new OperationRefusedError('Show every hidden column before swapping rows and columns.');
+}
+
 /** The source fields of a fresh reading: each column's type, with percent columns marked. */
 function readFields(imported: ImportedData): Record<string, FieldMetadata> {
   return Object.fromEntries([
@@ -94,18 +104,33 @@ function readFields(imported: ImportedData): Record<string, FieldMetadata> {
   ]);
 }
 
+/** The data columns of `fields` in order: every field except the row identity. */
+function columnOrder(fields: Record<string, FieldMetadata> | undefined): string[] {
+  return Object.entries(fields ?? {})
+    .filter(([, field]) => field.role !== 'identity')
+    .map(([heading]) => heading);
+}
+
 /**
- * The column metadata for the new headings: each takes its fresh format, and a heading the
- * source already had keeps the rest of its entry (hidden, the heading it was imported as).
+ * The column metadata for the new headings: each takes its fresh format, and keeps the rest of
+ * the entry (hidden, the heading it was imported as) of the column it stands for. A header
+ * toggle keeps every column at its position, so an entry follows its position; a swap makes
+ * different columns, so an entry follows its heading, and only when the swap keeps that heading.
  * Entries for headings that are gone are dropped, so reading back restores the old entries.
  */
 function readColumns(
-  current: StudioProject['columns'],
-  fresh: Record<string, ColumnMeta> = {},
+  project: StudioProject,
+  imported: ImportedData,
+  reading: SourceReading,
 ): Record<string, ColumnMeta> {
+  const previous = readingOf(project);
+  const samePositions = previous.transposed === reading.transposed;
+  const oldHeadings = columnOrder(project.sourceFields);
+  const newHeadings = Object.keys(imported.fields);
   return Object.fromEntries(
-    Object.entries(fresh).map(([heading, meta]) => {
-      const { format: _previous, ...kept } = current?.[heading] ?? {};
+    Object.entries(imported.columns ?? {}).map(([heading, meta]) => {
+      const origin = samePositions ? oldHeadings[newHeadings.indexOf(heading)] : heading;
+      const { format: _previous, ...kept } = project.columns?.[origin ?? heading] ?? {};
       return [heading, { ...meta, ...kept }];
     }),
   );
@@ -126,7 +151,7 @@ function withSource(
     source: imported.rows,
     sourceKey: imported.key,
     sourceFields: readFields(imported),
-    columns: readColumns(project.columns, imported.columns),
+    columns: readColumns(project, imported, reading),
     ...(!isDefault && { sourceReading: reading }),
   };
 }
@@ -202,6 +227,7 @@ export const sourceReadingOperations: readonly AnyOperationDef[] = [
     label: () => 'Swap rows and columns',
     run: (project, _input, context) => {
       checkSwapSize(project);
+      checkNoHiddenColumns(project);
       const reading = readingOf(project);
       return reread(project, { ...reading, transposed: !reading.transposed }, context);
     },
