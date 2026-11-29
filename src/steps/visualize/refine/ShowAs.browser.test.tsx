@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { newProject } from '../../../core/project';
 import { renderStudio } from '../../../test/studio';
-import { countriesProject, countriesTable } from '../../../test/table-fixtures';
+import { BROKEN_LOGO, countriesProject, countriesTable } from '../../../test/table-fixtures';
 import { chooseSample, preview, type Studio, select } from '../../../test/visualize-step';
 
 const tableSample = 'The details matter';
@@ -79,7 +79,7 @@ test('choosing Colored category for Sector colors the Technology chips and leave
     .toHaveAccessibleDescription('Show the Sector column as colored categories');
 });
 
-test('choosing Image for Logo draws one image per Logo cell in place of the link text', async () => {
+test('choosing Image for Logo draws an image per loadable Logo link in place of the link text', async () => {
   const studio = await renderStudio({ project: countriesProject() });
   const logoText = preview(studio).getByText(/^data:image\/png;base64,/);
   await expect.element(logoText.first()).toBeVisible();
@@ -88,9 +88,11 @@ test('choosing Image for Logo draws one image per Logo cell in place of the link
   await openColumn(studio, 'Logo');
   await select(studio, showAs, 'Image');
 
+  // The one undecodable link draws OpenChart's empty placeholder rather than a broken image.
+  const loadable = countriesTable.data.filter(({ logo }) => logo !== BROKEN_LOGO);
   await expect
     .element(preview(studio).getByRole('gridcell').getByRole('img'))
-    .toHaveLength(countriesTable.data.length);
+    .toHaveLength(loadable.length);
   await expect.element(logoText).toHaveLength(0);
 });
 
