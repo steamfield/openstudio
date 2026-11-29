@@ -156,6 +156,79 @@ describe('withDataSteps', () => {
   });
 });
 
+describe('filters the Data step does not manage', () => {
+  const greater: RecipeStep = {
+    id: 'g1',
+    owner: 'data',
+    kind: 'filter',
+    match: 'all',
+    conditions: [{ column: 'year', op: 'gt', value: '2019' }],
+  };
+  const oneOf: RecipeStep = {
+    id: 'o1',
+    owner: 'data',
+    kind: 'filter',
+    match: 'all',
+    conditions: [{ column: 'company', op: 'oneOf', values: ['Apple', 'Meta'] }],
+  };
+  const anyOfTwo: RecipeStep = {
+    id: 'a1',
+    owner: 'data',
+    kind: 'filter',
+    match: 'any',
+    conditions: [
+      { column: 'company', op: 'equals', value: 'Amazon' },
+      { column: 'year', op: 'equals', value: '2024' },
+    ],
+  };
+  const stack: RecipeStep = {
+    id: 'k1',
+    owner: 'data',
+    kind: 'stack',
+    columns: ['Apple', 'Meta'],
+    key: 'company',
+    value: 'revenue',
+  };
+
+  it('does not show a single greater-than or one-of filter as the equality filter, and skips it to the one that is', () => {
+    expect(dataStepsView([greater])).toEqual({});
+    expect(dataStepsView([oneOf])).toEqual({});
+    expect(dataStepsView([anyOfTwo])).toEqual({});
+    expect(dataStepsView([greater, oneOf, filter, summary])).toEqual({
+      filter: { field: 'company', value: 'Amazon' },
+      summary: { groupby: ['year'], field: 'value', op: 'sum' },
+    });
+  });
+
+  it('adds an equality filter beside a greater-than filter instead of replacing it', () => {
+    const next = withDataSteps([greater], { filter: { field: 'company', value: 'Apple' } }, ids());
+    expect(next).toHaveLength(2);
+    expect(next).toContainEqual(greater);
+    expect(next).toContainEqual({
+      id: 'new-1',
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'company', op: 'equals', value: 'Apple' }],
+    });
+  });
+
+  it('keeps a one-of filter when the Data step clears its own filter', () => {
+    expect(withDataSteps([oneOf, filter], {}, ids())).toEqual([oneOf]);
+  });
+
+  it('sets a summary after the last step before it, not at the start', () => {
+    const preparation = { summary: { groupby: ['company'], field: 'revenue', op: 'sum' as const } };
+    const next = withDataSteps([stack], preparation, ids());
+    expect(next.map((step) => [step.id, step.kind])).toEqual([
+      ['k1', 'stack'],
+      ['new-1', 'summarize'],
+    ]);
+    const behindFilter = withDataSteps([greater, stack], preparation, ids());
+    expect(behindFilter.map((step) => step.id)).toEqual(['g1', 'k1', 'new-1']);
+  });
+});
+
 describe('dataFilterRows', () => {
   it('offers counts from a draft summary before the filter and keeps both step ids on apply', () => {
     const source = [
