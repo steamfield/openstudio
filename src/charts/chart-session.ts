@@ -6,7 +6,7 @@ import type { SupportedSpec } from '../core/spec-kind';
 import { StaleWriteError, StoreFullError } from '../store/errors';
 import { requestPersistence } from '../store/persistence';
 import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
-import { recordFor } from './chart-record';
+import { recordFor, withThumbnail } from './chart-record';
 import { announceLibraryChange } from './library-events';
 import { thumbnailFor } from './thumbnail';
 
@@ -75,13 +75,25 @@ function saveFailure(error: unknown): SaveResult {
   };
 }
 
-// The write already landed, so a failed announcement must not fail the save or stall the queue.
-function announceSave(id: string): void {
-  try {
-    announceLibraryChange(id);
-  } catch (error) {
-    console.warn('Could not announce the library change.', error);
+/**
+ * Reads what a save checks before it writes. A plain save reads only the metadata, since the
+ * revision check and `put` guard the rest; the body is read only for "Keep this tab's version"
+ * or when the stored status says the chart cannot be read.
+ */
+async function readLiveMeta(
+  store: ChartStore,
+  id: string,
+  overwrite: boolean,
+): Promise<{ meta: ChartMeta } | { failure: string }> {
+  if (!overwrite) {
+    const meta = await store.getMeta(id);
+    if (!meta || meta.deletedAt !== undefined) return { failure: DELETED_CHART };
+    if (meta.status === 'ok') return { meta };
   }
+  const record = await store.get(id);
+  if (!record || record.meta.deletedAt !== undefined) return { failure: DELETED_CHART };
+  const readable = readChart(record);
+  return readable.status === 'ready' ? { meta: record.meta } : { failure: readable.reason };
 }
 
 interface PendingSave {
@@ -118,20 +130,16 @@ export function createChartSession(
   async function write(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
     let meta: ChartMeta;
     try {
-      const previous = await store.get(id);
-      if (!previous || previous.meta.deletedAt !== undefined)
-        return { status: 'failed', message: DELETED_CHART };
-      const current = previous.meta;
-      if (current.status !== 'ok' || overwrite) {
-        const readable = readChart(previous);
-        if (readable.status !== 'ready') return { status: 'failed', message: readable.reason };
-      }
+      const live = await readLiveMeta(store, id, overwrite);
+      if ('failure' in live) return { status: 'failed', message: live.failure };
+      const current = live.meta;
       if (!overwrite && current.revision !== revision) return { status: 'conflict', current };
 
       const body = serializeProject(project);
-      const baseMeta = recordFor(project, current, deps.now());
-      const thumbnail = renderThumbnail(project.spec);
-      const nextMeta: ChartMeta = thumbnail ? { ...baseMeta, thumbnail } : baseMeta;
+      const nextMeta = withThumbnail(
+        recordFor(project, current, deps.now()),
+        renderThumbnail(project.spec),
+      );
       meta = await store.put(
         { meta: nextMeta, body },
         { expectedRevision: overwrite ? current.revision : revision },
@@ -141,7 +149,7 @@ export function createChartSession(
     }
     revision = meta.revision;
     requestChartPersistence(store);
-    announceSave(id);
+    announceLibraryChange(id);
     return { status: 'saved', meta };
   }
 

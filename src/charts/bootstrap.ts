@@ -5,7 +5,7 @@ import { revenueSpec } from '../patterns';
 import { StaleWriteError } from '../store/errors';
 import { openStore } from '../store/open-store';
 import type { ChartStore } from '../store/types';
-import { recordFor } from './chart-record';
+import { newChartMeta } from './chart-record';
 import {
   LEGACY_DRAFT_ID,
   type LegacyStorage,
@@ -51,7 +51,7 @@ function transientMarker(storage?: LegacyStorage): LegacyStorage {
 async function seedSample(store: ChartStore, now: number): Promise<void> {
   const project = newProject(structuredClone(revenueSpec));
   const body = serializeProject(project);
-  const meta = { ...recordFor(project, null, now), id: SAMPLE_ID };
+  const meta = { ...newChartMeta(project, now), id: SAMPLE_ID };
   try {
     await store.put({ meta, body }, { expectedRevision: null });
   } catch (error) {

@@ -58,6 +58,8 @@ export interface ChartStore {
   list(options?: ListOptions): Promise<ChartMeta[]>;
   /** The chart with its body, or null; deleted charts too. */
   get(id: string): Promise<ChartRecord | null>;
+  /** The chart's metadata without reading its body, or null; deleted charts too. */
+  getMeta(id: string): Promise<ChartMeta | null>;
   /**
    * Writes meta and body in one transaction and returns the stored meta.
    * The stored chart supplies the deletion state. New charts start live.

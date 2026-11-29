@@ -1,7 +1,10 @@
-/** Library rename and delete refusals while another tab owns the chart's Web Lock. */
+/**
+ * Library rename and delete refusals while another tab owns the chart's Web Lock, and the
+ * owning tab's own delete, which its lock must not block.
+ */
 
 import { expect, onTestFinished, test } from 'vitest';
-import { SAMPLE_TITLE } from '../editor/document-menu.browser';
+import { documentTrigger, SAMPLE_TITLE } from '../editor/document-menu.browser';
 import { openStore } from '../store/open-store';
 import { renderStudio } from '../test/studio';
 
@@ -102,4 +105,25 @@ test('renaming and deleting succeed after the other tab releases its lock', asyn
   await expect
     .element(studio.getByText('Deleted Renamed after unlock.', { exact: true }))
     .toBeVisible();
+});
+
+test('the tab that owns a chart deletes it from the document menu and can undo', async () => {
+  const studio = await renderStudio();
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  if (!chart) throw new Error('Expected the seeded chart in the library.');
+  // The delete must run while this tab holds the chart's lock, or it proves nothing.
+  await expect
+    .poll(async () => (await navigator.locks.query()).held?.map(({ name }) => name))
+    .toContain(`openstudio.chart.${chart.id}`);
+
+  await documentTrigger(studio).click();
+  await studio.getByRole('button', { name: 'Delete chart', exact: true }).click();
+
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect.element(studio.getByText(`Deleted ${SAMPLE_TITLE}.`, { exact: true })).toBeVisible();
+  const chartLink = studio.getByRole('link', { name: SAMPLE_TITLE, exact: true });
+  await expect.element(chartLink).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.element(chartLink).toBeVisible();
 });

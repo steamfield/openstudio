@@ -1,6 +1,7 @@
 import { strToU8, type Zippable, zipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { importProjectFiles } from '../charts/import-projects';
+import { announceLibraryChange, onLibraryChange } from '../charts/library-events';
 import { serializeProject } from '../core/project';
 import { revenueSpec } from '../patterns';
 import { createMemoryStore } from '../store/memory-store';
@@ -10,6 +11,7 @@ import { v1Fixture } from './v1-fixtures';
 const MIB = 1024 * 1024;
 const LOCAL_FILE_HEADER_SIG = 0x04034b50;
 const CENTRAL_DIR_HEADER_SIG = 0x02014b50;
+const UNSAFE_PATH = 'Archive entry path is not allowed.';
 
 /**
  * Builds a small deflate-compressed zip whose entry headers declare `declaredSize` bytes
@@ -30,6 +32,25 @@ function zipWithDeclaredSize(
     else if (sig === CENTRAL_DIR_HEADER_SIG) view.setUint32(offset + 24, declaredSize, true);
   }
   return zip;
+}
+
+/**
+ * Marks entry `name` in the zip's central directory with a compression method fflate does not
+ * know, so `unzipSync` throws when it reaches that entry, after inflating the ones before it.
+ */
+function withUnknownCompression(zip: Uint8Array, name: string): Uint8Array {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const target = strToU8(name);
+  for (let offset = 0; offset <= zip.length - 46; offset++) {
+    if (view.getUint32(offset, true) !== CENTRAL_DIR_HEADER_SIG) continue;
+    const nameLength = view.getUint16(offset + 28, true);
+    const entryName = zip.subarray(offset + 46, offset + 46 + nameLength);
+    if (entryName.every((byte, index) => byte === target[index]) && nameLength === target.length) {
+      view.setUint16(offset + 10, 99, true);
+      return zip;
+    }
+  }
+  throw new Error(`The test zip has no entry named ${name}.`);
 }
 
 function projectBytes(title: string): Uint8Array {
@@ -202,10 +223,62 @@ describe('importProjectFiles', () => {
     );
 
     expect(result.created.map((meta) => meta.title)).toEqual(['Safe chart']);
+    expect(result.failed).toEqual([
+      { name: '../escape.studio.json', reason: UNSAFE_PATH },
+      { name: '/absolute.studio.json', reason: UNSAFE_PATH },
+      { name: 'nested\\backslash.studio.json', reason: UNSAFE_PATH },
+    ]);
     const [{ id }] = result.created;
     expect(id).not.toBe('valid-chart');
     expect(id).not.toBe('valid-chart.studio.json');
     expect(id).not.toMatch(/[/\\.]|\.\./);
     expect((await store.list()).map((meta) => meta.title)).toEqual(['Safe chart']);
+  });
+
+  it('reports only the archive when a zip breaks partway through and imports the files after it', async () => {
+    const store = createMemoryStore();
+    const broken = withUnknownCompression(
+      zipSync({
+        'read-first.studio.json': projectBytes('Read before the break'),
+        '../refused.studio.json': projectBytes('Refused before the break'),
+        'breaks.studio.json': projectBytes('Unreadable entry'),
+      }),
+      'breaks.studio.json',
+    );
+    const after = zipSync({ 'after.studio.json': projectBytes('After the broken zip') });
+    const result = await importProjectFiles(
+      store,
+      [
+        { name: 'broken.zip', bytes: broken },
+        { name: 'after.zip', bytes: after },
+      ],
+      9_000,
+    );
+
+    expect(result.failed).toEqual([
+      { name: 'broken.zip', reason: 'This zip archive could not be read.' },
+    ]);
+    expect(result.created.map((meta) => meta.title)).toEqual(['After the broken zip']);
+    expect((await store.list()).map((meta) => meta.title)).toEqual(['After the broken zip']);
+  });
+
+  it('announces a whole import to other tabs once', async () => {
+    const heard: string[] = [];
+    const stop = onLibraryChange((changedId) => heard.push(changedId));
+    onTestFinished(stop);
+    const result = await importProjectFiles(
+      createMemoryStore(),
+      ['First', 'Second', 'Third'].map((title) => ({
+        name: `${title}.studio.json`,
+        bytes: projectBytes(title),
+      })),
+      10_000,
+    );
+    expect(result.created).toHaveLength(3);
+    // Announced after the import, so it arrives after anything the import posted.
+    announceLibraryChange('after-import');
+
+    await expect.poll(() => heard.at(-1)).toBe('after-import');
+    expect(heard).toEqual([result.created[0].id, 'after-import']);
   });
 });

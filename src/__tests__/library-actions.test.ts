@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import {
   createChart,
   deleteChart,
@@ -87,4 +87,49 @@ it('hides a deleted chart and brings it back intact when restored', async () => 
   await restoreChart(store, meta.id);
   expect(await store.list()).toMatchObject([{ id: meta.id, title: meta.title }]);
   expect(await store.get(meta.id)).toMatchObject({ body: record.body });
+});
+
+it('gives a new chart its drawn thumbnail and a duplicate the original’s', async () => {
+  const store = createMemoryStore();
+  const created = await createChart(store, titledChart('Drawn chart'), 200);
+  expect(created.thumbnail).toEqual(expect.stringContaining('<svg'));
+  expect((await store.get(created.id))?.meta.thumbnail).toBe(created.thumbnail);
+
+  const thumbnail = '<svg data-chart="original"></svg>';
+  const original = await store.put(chartFixture('original', { title: 'Original', thumbnail }));
+  const copy = await duplicateChart(store, original.id, 300);
+  expect(copy).toMatchObject({ title: 'Copy of Original', thumbnail });
+  expect((await store.get(copy.id))?.meta.thumbnail).toBe(thumbnail);
+});
+
+it('reports a rename and a delete as done when telling other tabs fails', async () => {
+  const blocked = new Error('BroadcastChannel is blocked here.');
+  vi.stubGlobal(
+    'BroadcastChannel',
+    class {
+      constructor() {
+        throw blocked;
+      }
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+
+  const store = createMemoryStore();
+  const meta = await store.put(chartFixture());
+  await expect(renameChart(store, meta.id, 'Renamed quietly', 200)).resolves.toMatchObject({
+    title: 'Renamed quietly',
+    revision: 2,
+  });
+  await expect(deleteChart(store, meta.id, 300)).resolves.toBeUndefined();
+  expect(await store.get(meta.id)).toMatchObject({
+    meta: { title: 'Renamed quietly', deletedAt: 300, revision: 3 },
+  });
+  expect(warn.mock.calls).toEqual([
+    ['Could not announce the library change.', blocked],
+    ['Could not announce the library change.', blocked],
+  ]);
 });

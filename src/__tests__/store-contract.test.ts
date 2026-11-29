@@ -19,6 +19,15 @@ describe.each([
     expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
   });
 
+  it('reads metadata alone, deleted charts included, and null for an unknown id', async () => {
+    const store = await createStore();
+    expect(await store.getMeta('chart-1')).toBeNull();
+    const meta = await store.put(chartFixture('chart-1'));
+    expect(await store.getMeta(meta.id)).toEqual(meta);
+    await store.delete(meta.id, 50);
+    expect(await store.getMeta(meta.id)).toEqual({ ...meta, revision: 2, deletedAt: 50 });
+  });
+
   it('advances revisions on each write', async () => {
     const store = await createStore();
     const record = chartFixture();
@@ -113,13 +122,14 @@ describe.each([
     expect(await store.purge(200)).toBe(0);
   });
 
-  it('returns copies from put, get and list', async () => {
+  it('returns copies from put, get, getMeta and list', async () => {
     const store = await createStore();
     const record = chartFixture();
     (await store.put(record)).title = 'put result changed';
     const result = (await store.get(record.meta.id))!;
     result.meta.title = 'get result changed';
     result.body = '{}';
+    (await store.getMeta(record.meta.id))!.title = 'getMeta result changed';
     (await store.list())[0].title = 'list result changed';
     expect(await store.get(record.meta.id)).toEqual({
       meta: { ...record.meta, revision: 1 },

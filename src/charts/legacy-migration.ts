@@ -5,7 +5,7 @@ import { ProjectUpgradeError } from '../core/project-format/migrate-v1';
 import { NewerProjectError } from '../core/project-format/version';
 import { StaleWriteError } from '../store/errors';
 import type { ChartRecord, ChartStore } from '../store/types';
-import { recordFor } from './chart-record';
+import { newChartMeta } from './chart-record';
 
 /** The storage key used by the old single-chart editor. */
 export const DRAFT_KEY = 'openchart.studio.draft.v1';
@@ -102,7 +102,7 @@ function draftRecord(raw: string, now: number): ChartRecord {
         : DAMAGED_REASON;
     return damagedRecord(LEGACY_DRAFT_ID, 'Saved draft', raw, now, reason);
   }
-  return { meta: { ...recordFor(project, null, now), id: LEGACY_DRAFT_ID }, body };
+  return { meta: { ...newChartMeta(project, now), id: LEGACY_DRAFT_ID }, body };
 }
 
 function recoveryRecords(storage: LegacyStorage, now: number): ChartRecord[] {

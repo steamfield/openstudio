@@ -1,30 +1,19 @@
 /** Imports loose project JSON files and backup zip archives into the chart store. */
 
-import { type UnzipFileInfo, unzipSync } from 'fflate';
-import { parseProject } from '../core/project';
+import { parseProject, type StudioProject } from '../core/project';
 import { StoreFullError, StoreUnavailableError } from '../store/errors';
 import type { ChartMeta, ChartStore } from '../store/types';
-import { createChart } from './library-actions';
+import { type ArchiveContents, isZipName, readZipArchive } from './import-archive';
+import {
+  emptyBudget,
+  FILE_COUNT_LIMIT,
+  type ImportBudget,
+  MAX_IMPORT_FILES,
+  reserveBudget,
+} from './import-limits';
+import { insertChart } from './library-actions';
 import { announceLibraryChange } from './library-events';
 
-const MIB = 1024 * 1024;
-/** Maximum number of files accepted in a single library import. */
-export const MAX_IMPORT_FILES = 500;
-/** Maximum uncompressed size of a single imported file or zip entry in bytes. */
-export const MAX_IMPORT_ENTRY_BYTES = 20 * MIB;
-/** Maximum combined uncompressed size across a single library import in bytes. */
-export const MAX_IMPORT_TOTAL_BYTES = 100 * MIB;
-
-/** Reason given when an import holds more than {@link MAX_IMPORT_FILES} files. */
-export const FILE_COUNT_LIMIT = 'Import accepts at most 500 files at once.';
-/** Reason given when one file or zip entry is larger than {@link MAX_IMPORT_ENTRY_BYTES}. */
-export const ENTRY_SIZE_LIMIT = 'File exceeds the 20 MB limit.';
-/** Reason given once an import passes {@link MAX_IMPORT_TOTAL_BYTES} in total. */
-export const TOTAL_SIZE_LIMIT = 'Import exceeds the 100 MB total limit.';
-const UNSAFE_PATH = 'Archive entry path is not allowed.';
-const DUPLICATE_ENTRY = 'Archive holds this name more than once.';
-const INVALID_ZIP = 'This zip archive could not be read.';
-const NESTED_ZIP = 'Nested zip archives are not supported.';
 const INVALID_JSON = 'Not valid JSON.';
 const INVALID_UTF8 = 'File is not valid UTF-8 text.';
 
@@ -46,30 +35,7 @@ export interface ImportProjectsResult {
   failed: ImportProjectFailure[];
 }
 
-interface ImportBudget {
-  totalBytes: number;
-  totalEntries: number;
-}
-
-function isZipName(name: string): boolean {
-  return name.toLowerCase().endsWith('.zip');
-}
-
-function isUnsafeZipPath(name: string): boolean {
-  return (
-    name.startsWith('/') ||
-    name.includes('\\') ||
-    name.includes('\0') ||
-    name.split('/').includes('..')
-  );
-}
-
-function isIgnoredZipMetadata(name: string): boolean {
-  if (name === '' || name.endsWith('/')) return true;
-  const segments = name.split('/');
-  const basename = segments[segments.length - 1] ?? '';
-  return segments.includes('__MACOSX') || basename.startsWith('._');
-}
+type StoreStop = StoreFullError | StoreUnavailableError;
 
 function formatParseError(error: unknown): string {
   if (error instanceof SyntaxError) return INVALID_JSON;
@@ -77,114 +43,60 @@ function formatParseError(error: unknown): string {
   return error instanceof Error && error.message ? error.message : String(error);
 }
 
-function reserveBudget(
-  name: string,
-  size: number,
-  budget: ImportBudget,
-  failed: ImportProjectFailure[],
-): boolean {
-  if (budget.totalEntries + 1 > MAX_IMPORT_FILES) {
-    failed.push({ name, reason: FILE_COUNT_LIMIT });
-    return false;
-  }
-  if (size > MAX_IMPORT_ENTRY_BYTES) {
-    failed.push({ name, reason: ENTRY_SIZE_LIMIT });
-    return false;
-  }
-  if (budget.totalBytes + size > MAX_IMPORT_TOTAL_BYTES) {
-    failed.push({ name, reason: TOTAL_SIZE_LIMIT });
-    return false;
-  }
-  budget.totalEntries += 1;
-  budget.totalBytes += size;
-  return true;
-}
-
-function countZipEntries(bytes: Uint8Array): number {
-  let count = 0;
-  unzipSync(bytes, {
-    filter(entry) {
-      if (!isUnsafeZipPath(entry.name) && !isIgnoredZipMetadata(entry.name)) count++;
-      return false;
-    },
-  });
-  return count;
-}
-
-function createZipFilter(
-  budget: ImportBudget,
-  failed: ImportProjectFailure[],
-): (entry: UnzipFileInfo) => boolean {
-  // unzipSync keys its result by name, so a repeated name would silently replace the first entry.
-  const seen = new Set<string>();
-  return (entry) => {
-    if (isUnsafeZipPath(entry.name)) {
-      failed.push({ name: entry.name, reason: UNSAFE_PATH });
-      return false;
-    }
-    if (isIgnoredZipMetadata(entry.name)) return false;
-    if (seen.has(entry.name)) {
-      failed.push({ name: entry.name, reason: DUPLICATE_ENTRY });
-      return false;
-    }
-    seen.add(entry.name);
-    if (isZipName(entry.name)) {
-      failed.push({ name: entry.name, reason: NESTED_ZIP });
-      return false;
-    }
-    return reserveBudget(entry.name, Math.max(entry.originalSize, entry.size), budget, failed);
-  };
-}
-
-function extractZipEntries(
-  file: ImportProjectFile,
-  budget: ImportBudget,
-  failed: ImportProjectFailure[],
-): ImportProjectFile[] {
-  if (file.bytes.byteLength > MAX_IMPORT_TOTAL_BYTES) {
-    failed.push({ name: file.name, reason: TOTAL_SIZE_LIMIT });
-    return [];
-  }
-  try {
-    if (budget.totalEntries + countZipEntries(file.bytes) > MAX_IMPORT_FILES) {
-      failed.push({ name: file.name, reason: FILE_COUNT_LIMIT });
-      return [];
-    }
-    // unzipSync inflates each entry into a buffer of its declared size and never grows it, so a
-    // header that understates the size truncates the entry instead of exceeding the budget.
-    const unzipped = unzipSync(file.bytes, { filter: createZipFilter(budget, failed) });
-    return Object.entries(unzipped).map(([name, bytes]) => ({ name, bytes }));
-  } catch {
-    failed.push({ name: file.name, reason: INVALID_ZIP });
-    return [];
-  }
-}
-
-/** Expands zips and applies the limits, returning every file that should become a chart. */
-function importCandidates(
-  files: ImportProjectFile[],
-  failed: ImportProjectFailure[],
-): ImportProjectFile[] {
-  const budget: ImportBudget = { totalBytes: 0, totalEntries: 0 };
-  const candidates: ImportProjectFile[] = [];
-  for (const file of files) {
-    if (isZipName(file.name)) candidates.push(...extractZipEntries(file, budget, failed));
-    else if (reserveBudget(file.name, file.bytes.byteLength, budget, failed)) candidates.push(file);
-  }
-  return candidates;
-}
-
-function readProject(file: ImportProjectFile): ReturnType<typeof parseProject> {
+function readProject(file: ImportProjectFile): StudioProject {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes);
   return parseProject(text);
 }
 
+/** A zip's entries, or a loose file admitted against the budget the loose files share. */
+function contentsOf(file: ImportProjectFile, looseBudget: ImportBudget): ArchiveContents {
+  if (isZipName(file.name)) return readZipArchive(file);
+  const refusal = reserveBudget(file.bytes.byteLength, looseBudget);
+  if (refusal) return { entries: [], failed: [{ name: file.name, reason: refusal }] };
+  return { entries: [file], failed: [] };
+}
+
+function untried(files: ImportProjectFile[], stop: StoreStop): ImportProjectFailure[] {
+  return files.map(({ name }) => ({ name, reason: stop.message }));
+}
+
+/**
+ * Stores each readable entry as a new chart without announcing it, adding to `result`.
+ * Returns the store failure that stopped it, after reporting every entry it did not try.
+ */
+async function storeEntries(
+  store: ChartStore,
+  entries: ImportProjectFile[],
+  now: number,
+  result: ImportProjectsResult,
+): Promise<StoreStop | null> {
+  for (const [index, entry] of entries.entries()) {
+    let project: StudioProject;
+    try {
+      project = readProject(entry);
+    } catch (error) {
+      result.failed.push({ name: entry.name, reason: formatParseError(error) });
+      continue;
+    }
+    try {
+      result.created.push(await insertChart(store, project, now));
+    } catch (error) {
+      if (!(error instanceof StoreFullError || error instanceof StoreUnavailableError)) throw error;
+      result.failed.push(...untried(entries.slice(index), error));
+      return error;
+    }
+  }
+  return null;
+}
+
 /**
  * Imports project files (`.studio.json`, `.json`) and backup `.zip` archives as new charts.
- * Upgrades version 1 files, derives chart types for plain OpenChart specs, enforces size
- * and count limits, and never overwrites existing chart ids. When the store fills up or
- * becomes unavailable, it stops and reports that file and every untried one with the
- * store's message, keeping the charts already created.
+ * Upgrades version 1 files, derives chart types for plain OpenChart specs, and never
+ * overwrites existing chart ids. The loose files share one set of size and count limits and
+ * each zip has its own, so the parts of a split backup import together; zips are read one at
+ * a time. When the store fills up or becomes unavailable, it stops and reports that file and
+ * every untried one with the store's message, keeping the charts already created. Other tabs
+ * hear about the import once, at the end.
  * @throws {StaleWriteError} In the unlikely case a generated chart id already exists.
  */
 export async function importProjectFiles(
@@ -195,32 +107,20 @@ export async function importProjectFiles(
   if (files.length > MAX_IMPORT_FILES) {
     return { created: [], failed: [{ name: `${files.length} files`, reason: FILE_COUNT_LIMIT }] };
   }
-  const created: ChartMeta[] = [];
-  const failed: ImportProjectFailure[] = [];
-  const candidates = importCandidates(files, failed);
+  const result: ImportProjectsResult = { created: [], failed: [] };
+  const looseBudget = emptyBudget();
   try {
-    for (const [index, file] of candidates.entries()) {
-      let project: ReturnType<typeof parseProject>;
-      try {
-        project = readProject(file);
-      } catch (error) {
-        failed.push({ name: file.name, reason: formatParseError(error) });
-        continue;
-      }
-      try {
-        created.push(await createChart(store, project, now));
-      } catch (error) {
-        if (!(error instanceof StoreFullError || error instanceof StoreUnavailableError))
-          throw error;
-        const untried = candidates
-          .slice(index)
-          .map(({ name }) => ({ name, reason: error.message }));
-        failed.push(...untried);
+    for (const [index, file] of files.entries()) {
+      const { entries, failed } = contentsOf(file, looseBudget);
+      result.failed.push(...failed);
+      const stop = await storeEntries(store, entries, now, result);
+      if (stop) {
+        result.failed.push(...untried(files.slice(index + 1), stop));
         break;
       }
     }
   } finally {
-    if (created.length > 0) announceLibraryChange(created[0].id);
+    if (result.created.length > 0) announceLibraryChange(result.created[0].id);
   }
-  return { created, failed };
+  return result;
 }
