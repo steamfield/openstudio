@@ -23,7 +23,7 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 
 | Order | Spec | State (2026-11-29) | Next action | Starts after |
 | --- | --- | --- | --- | --- |
-| 1 | 04 Data input and grid | Execution plan written and critiqued, not started | Get the user's answers to its open decisions, then run `sprint-data-grid.md` under `ce:deliver` | 02, 20 (done) |
+| 1 | 04 Data input and grid | Running under `ce:deliver` on `deliver/data-grid`; phase 1 of 4 tagged (`grid-phase-1`) | Finish phases 2 to 4 of `sprint-data-grid.md` | 02, 20 (done) |
 | 1a | 09 Tables | Execution plan written and critiqued, not started | Same: open decisions, then `sprint-tables.md`. Its phase 2 is RFC 21 engine work | 02, 20 (done); alongside 04 |
 | 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |

@@ -12,7 +12,7 @@ Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
 Tags: `grid-phase-N`, since this repo already has `phase-1` to `phase-4` from the editor-shell sprint and `ops-phase-1` to `ops-phase-7`.
 Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it, rather than merging the fix untested.
-Progress (updated at every landing, here and in RFC 04's row of plans/README.md): not started.
+Progress (updated at every landing, here and in RFC 04's row of plans/README.md): phase 1 tagged `grid-phase-1` (spreadsheet values read as meant); phase 2 next.
 
 Reviews, per the user's instruction on 2026-11-29 to keep review light: each lane gets the orchestrator's inline check (check-lane and a read of the diff against its brief), and a code-reviewer lane review only when that check finds a concern; phase 1 gets a phase boundary review before its tag; the run ends with a final review, at most one fix review, and a local merge to main after the user approves. Agents read this file at its absolute path in the landing worktree, `/Users/riley/Projects/openstudio/.claude/worktrees/data-grid/plans/sprint-data-grid.md`.
 
@@ -352,6 +352,7 @@ export interface DataGridProps {
 Demo: `bun run dev`, open `http://127.0.0.1:6007/#/new`, and paste this into "Or paste data": a header `Month;Rate;Change;Budget;Year` and rows such as `Mar 2020;4,4 %;(1,2);€1.234,50;2020`. "Create chart" opens the Data step, where the Type selects read Date, Number, Number, Number, Date; Download project shows `"columns": { "Rate": { "format": { "type": "number", "number": { "decimal": ",", "group": "", "prefix": "", "suffix": " %", "parensNegative": false } }, … } }`, and Rate has `representation: "percent"`. Pasting a column with `8.1*` among numbers keeps it text ("Type of Rate" reads Text). `bun run test -- src/core/reading src/core/import` passes, including the 20-file fixture suite. Useful on its own: real spreadsheet exports import correctly typed today, through the existing UI.
 
 Scaffold: 3d445f7eb63517458b627ec1409786b83b984e10
+Tag: grid-phase-1
 
 **Scaffold brief (one agent on the landing branch, one commit).**
 1. Dependencies, exact: `read-excel-file` 9.3.17 (used from phase 3; added now so `bun.lock` changes once). `bun install` in the main checkout so lane symlinks see it. Check the entry point: write a throwaway one-sheet workbook with `src/test/xlsx-fixture.ts`'s approach, read it in node and in `bun run build` output, record which entry (`read-excel-file/browser` or `/universal`) works in both, and the lazy chunk size, in the Log. Delete the throwaway.
