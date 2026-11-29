@@ -18,9 +18,11 @@ for (const [preset, px] of [
 ] as const) {
   test(`at the ${preset} preview a table exports its first page as a PNG twice the preview width`, async ({
     page,
-  }) => {
+  }, info) => {
+    // The width controls exist from `lg` up only. The phone project keeps its own viewport width for both cases.
+    const onPhone = info.project.name === 'studio-phone';
     await chooseSample(page, 'The details matter');
-    await setPreviewWidth(page, px);
+    if (!onPhone) await setPreviewWidth(page, px);
     const width = await previewWidth(page);
 
     const firstPage = await decodePng(page, await bytesOf(await exportAs(page, 'png')));

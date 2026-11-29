@@ -78,7 +78,7 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 | Publish step → **Export** with **Export format** CSV | The published columns from all prepared rows, independent of the year preview and table pagination |
 | Publish step → **Export** with SVG or PNG | Displayed chart or map, using terminal geometry even during an update |
 
-Tables export CSV, not images. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
+Tables export PNG or CSV. The PNG holds the table's first page, sorted as the spec sorts it and without any search, at the preview width and 2x. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
 
 By default, the CSV from Publish includes the columns the chart reads. Publish lists the columns and row count, along with any columns held back from the download.
 

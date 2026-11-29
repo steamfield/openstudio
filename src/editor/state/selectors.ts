@@ -111,9 +111,10 @@ export function selectSaveBadge(state: EditorState): SaveBadge {
   return SAVE_BADGES[state.unavailableReason ? 'failed' : state.saveStatus];
 }
 
-/** The format an export produces: always CSV for a table. */
+/** The format an export produces: for a table the chosen CSV, else PNG (a table has no SVG). */
 export function selectExportFormat(state: EditorState): ExportFormat {
-  return selectIsTable(selectSpec(state)) ? 'csv' : state.exportFormat;
+  if (!selectIsTable(selectSpec(state))) return state.exportFormat;
+  return state.exportFormat === 'csv' ? 'csv' : 'png';
 }
 
 /** Whether the visualization has any rows to draw. */
