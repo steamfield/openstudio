@@ -6,15 +6,121 @@
  * The dialog, as `stackColumns` in `src/test/recipe-controls.ts` drives it: a group "Columns to
  * stack" with one checkbox per source column, labelled with the column; text fields "Name column" (the
  * key, such as "company") and "Value column" (such as "revenue"); and the buttons "Stack columns"
- * and "Cancel". A refusal stays on the dialog's error line. Lane 4/b builds it.
+ * and "Cancel". A refusal stays on the dialog's error line.
  */
 
-import type { JSX } from 'react';
+import { type JSX, useState } from 'react';
+import { type StudioProject, sourceIdentityField } from '../../core/project';
+import type { RecipeStep } from '../../core/recipe/types';
+import { useEditor } from '../../editor/EditorProvider';
+import { Button, Checkbox, Dialog, Field, Notice, TextField } from '../../ui';
+import { gridColumns } from './grid';
+
+const TITLE = 'Stack columns into series';
+
+/** The source columns an author can stack: every grid column except the row identity. */
+function stackableColumns(project: StudioProject): string[] {
+  const identity = sourceIdentityField(project);
+  return gridColumns(project.source, project.sourceFields).filter((column) => column !== identity);
+}
+
+/** The first stack the Data step owns, which the dialog edits; Columns manages its own. */
+function dataStack(recipe: readonly RecipeStep[]): Extract<RecipeStep, { kind: 'stack' }> | null {
+  for (const step of recipe) if (step.kind === 'stack' && step.owner === 'data') return step;
+  return null;
+}
+
+/** The open dialog's form, mounted fresh on each open so it starts from the current stack. */
+function StackColumnsForm({ onClose }: { onClose(): void }): JSX.Element {
+  const { state, applyInDialog } = useEditor();
+  const project = state.history.present;
+  const columns = stackableColumns(project);
+  const current = dataStack(project.recipe);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set(current?.columns));
+  const [key, setKey] = useState(current?.key ?? '');
+  const [value, setValue] = useState(current?.value ?? '');
+  const [error, setError] = useState('');
+
+  const toggle = (column: string, on: boolean) => {
+    const next = new Set(ticked);
+    if (on) next.add(column);
+    else next.delete(column);
+    setTicked(next);
+  };
+  const stack = () => {
+    const input = {
+      ...(current && { id: current.id }),
+      columns: columns.filter((column) => ticked.has(column)),
+      key,
+      value,
+    };
+    const result = applyInDialog({ name: 'recipe.stack', input });
+    if (result.ok) onClose();
+    else setError(result.message);
+  };
+
+  return (
+    <Dialog
+      title={TITLE}
+      isOpen
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+      actions={
+        <>
+          <Button variant="ghost" onPress={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" onPress={stack}>
+            Stack columns
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          stack();
+        }}
+      >
+        <fieldset className="grid min-w-0 gap-1">
+          <legend className="type-label text-ink-2">Columns to stack</legend>
+          <div className="grid max-h-60 min-w-0 overflow-y-auto">
+            {columns.map((column) => (
+              <Checkbox
+                key={column}
+                label={column}
+                value={ticked.has(column)}
+                onChange={(on) => toggle(column, on)}
+              />
+            ))}
+          </div>
+        </fieldset>
+        <Field label="Name column">
+          <TextField label="Name column" value={key} onChange={setKey} />
+        </Field>
+        <Field label="Value column">
+          <TextField label="Value column" value={value} onChange={setValue} />
+        </Field>
+        {error && <Notice tone="danger" title={error} />}
+      </form>
+    </Dialog>
+  );
+}
 
 /**
- * Nothing yet; lane 4/b renders the "Stack columns into series" button and its dialog.
- * @throws Never.
+ * The "Stack columns into series" button, and its dialog while open.
+ * @throws Never: a refusal shows on the dialog's error line.
  */
-export function StackColumns(): JSX.Element | null {
-  return null;
+export function StackColumns(): JSX.Element {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="ghost" onPress={() => setOpen(true)}>
+        {TITLE}
+      </Button>
+      {isOpen && <StackColumnsForm onClose={() => setOpen(false)} />}
+    </>
+  );
 }
