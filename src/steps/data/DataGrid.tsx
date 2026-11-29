@@ -184,10 +184,12 @@ export function DataGrid(props: DataGridProps): JSX.Element {
         <GridEditContext value={context}>
           <GridSelectionContext value={selected.range}>
             <Virtualizer layout={WindowedTableLayout} layoutOptions={LAYOUT}>
+              {/* `isolate`: the Virtualizer gives the sticky header row a z-index, which would
+                  otherwise paint it over a dialog's backdrop. */}
               <Table
                 ref={grid}
                 aria-label="Data editor"
-                className="h-120 w-full overflow-auto border-t border-l border-line bg-canvas"
+                className="isolate h-120 w-full overflow-auto border-t border-l border-line bg-canvas"
               >
                 <TableHeader>
                   <Column
