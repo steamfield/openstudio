@@ -150,8 +150,25 @@ function checkVisualization(
   }
 }
 
+/** The columns `project.columns` marks hidden, which never reach the prepared rows. */
+function hiddenColumns(project: StudioProjectV2): ReadonlySet<string> {
+  const entries = Object.entries(project.columns ?? {});
+  return new Set(entries.filter(([, meta]) => meta.hidden === true).map(([column]) => column));
+}
+
 /**
- * Rebuilds the spec with prepared rows, metadata, and identity fields.
+ * The rows without `columns`. Runs after the recipe, so a step can still read a hidden column.
+ */
+function withoutColumns(rows: DataRow[], columns: ReadonlySet<string>): DataRow[] {
+  if (!columns.size) return rows;
+  return rows.map((row) =>
+    Object.fromEntries(Object.entries(row).filter(([column]) => !columns.has(column))),
+  );
+}
+
+/**
+ * Rebuilds the spec with prepared rows, metadata, and identity fields. Hidden columns are left out
+ * of the prepared rows after the recipe runs, so a step may still read them.
  * @throws Error when steps, output fields, transforms, or chart observations are incompatible.
  * @throws TypeError when cells cannot be converted to text or chart data cannot be serialized.
  */
@@ -164,9 +181,13 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     outputField: summaryField(project.source, step),
     unchanged: JSON.stringify(step) === JSON.stringify(summaryOf(project.recipe)),
   };
-  const data = runRecipe(project.source, recipe);
+  const hidden = hiddenColumns(project);
+  const data = withoutColumns(runRecipe(project.source, recipe), hidden);
   const available = new Set(
-    summary ? [...summary.step.groupby, summary.outputField] : project.source.flatMap(Object.keys),
+    (summary
+      ? [...summary.step.groupby, summary.outputField]
+      : project.source.flatMap(Object.keys)
+    ).filter((column) => !hidden.has(column)),
   );
   const spec = withPreparedRows(project, data, summary, available);
   checkVisualization(project, spec, summary, available);

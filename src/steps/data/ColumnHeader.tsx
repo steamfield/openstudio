@@ -1,19 +1,22 @@
 /**
  * One source column's header in the Data grid: the column menu button, named
  * "<column> column, <format label>. Open column menu", with the type icon and the column name,
- * then the format label and the first three non-empty values as written.
+ * then the format label, a "Hidden" marker for a column hidden from the chart and readers, and
+ * the first three non-empty values as written. It owns the column's rename dialog.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import { type JSX, useMemo } from 'react';
+import { type JSX, useMemo, useState } from 'react';
 import type { FieldType } from '../../core/document';
 import type { OperationCall } from '../../core/operations/types';
 import { cellText, columnFormat } from '../../core/reading/cells';
 import { readColumn } from '../../core/reading/detect';
 import { formatLabel } from '../../core/reading/format-label';
 import type { ColumnFormat, ColumnReading } from '../../core/reading/types';
-import { Button, Icon, type IconName } from '../../ui';
+import { useEditor } from '../../editor/EditorProvider';
+import { Badge, Button, Icon, type IconName } from '../../ui';
 import { ColumnMenu } from './ColumnMenu';
+import { RenameColumnDialog } from './RenameColumnDialog';
 
 /** Props for {@link ColumnHeader}. */
 export interface ColumnHeaderProps {
@@ -46,6 +49,12 @@ function headerLabel(type: FieldType, format: ColumnFormat, reading: ColumnReadi
   return formatLabel(format, type, nearMiss && { ...nearMiss, total: reading.total });
 }
 
+/** Whether the open project marks `column` hidden, read from the editor's current project. */
+function useColumnHidden(column: string): boolean {
+  const { state } = useEditor();
+  return state.history.present.columns?.[column]?.hidden === true;
+}
+
 /**
  * The header cell's contents for `column`, rendered inside the grid's column header cell.
  * @throws Never.
@@ -62,6 +71,8 @@ export function ColumnHeader({
     const texts = rows.map((row) => cellText(row[column], current));
     return { current, texts, reading: readColumn(column, texts) };
   }, [rows, column, type, format]);
+  const hidden = useColumnHidden(column);
+  const [renaming, setRenaming] = useState(false);
   const label = headerLabel(type, current, reading);
   const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
   const trigger = (
@@ -79,9 +90,16 @@ export function ColumnHeader({
         texts={texts}
         reading={reading}
         trigger={trigger}
+        hidden={hidden}
+        onRename={() => setRenaming(true)}
         onApply={onApply}
       />
-      <span className="type-caption px-3 text-muted">{label}</span>
+      <RenameColumnDialog column={column} isOpen={renaming} onClose={() => setRenaming(false)} />
+      {/* The marker shares the label's line, so the fixed header height still fits. */}
+      <div className="flex items-center gap-2 px-3">
+        <span className="type-caption text-muted">{label}</span>
+        {hidden && <Badge>Hidden</Badge>}
+      </div>
       <ul
         className={type === 'number' ? 'type-data grid px-3 text-right' : 'type-caption grid px-3'}
       >
