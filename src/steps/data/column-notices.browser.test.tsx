@@ -2,6 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { downloadProject, importData, type Studio } from '../../test/data-step';
+import { cell, editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const PHONE = { width: 390, height: 844 };
@@ -33,19 +34,8 @@ function notices(studio: Studio) {
   return studio.getByRole('region', { name: 'Column notices', exact: true });
 }
 
-function cell(studio: Studio, name: string) {
-  return studio
-    .getByRole('region', { name: 'Data editor' })
-    .getByRole('textbox', { name, exact: true });
-}
-
 function undoButton(studio: Studio) {
   return studio.getByRole('button', { name: 'Undo', exact: true });
-}
-
-async function editCell(studio: Studio, name: string, text: string) {
-  await cell(studio, name).fill(text);
-  await studio.userEvent.keyboard('{Enter}');
 }
 
 async function sourceValues(studio: Studio, column: string): Promise<unknown[]> {
@@ -83,10 +73,10 @@ test('“Go to row” pages to the row and focuses its cell', async () => {
       ),
     )
     .toBeVisible();
-  await expect.element(cell(studio, 'Rate, row 26')).not.toBeInTheDocument();
+  await expect.element(cell(studio, 'Rate', 26)).not.toBeInTheDocument();
   await region.getByRole('button', { name: 'Go to row 26', exact: true }).click();
-  await expect.element(cell(studio, 'Rate, row 26')).toHaveFocus();
-  await expect.element(cell(studio, 'Rate, row 26')).toHaveValue('8.1*');
+  await expect.element(cell(studio, 'Rate', 26)).toHaveFocus();
+  await expectCell(studio, 'Rate', 26, '8.1*');
 });
 
 test('reading as number with the row left empty empties only that row, and undo brings the notice back', async () => {
@@ -119,10 +109,10 @@ test('notices follow the current values: a fixed value removes it, a new bad val
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, MIXED);
   await expect.element(notices(studio).getByText(MIXED_SENTENCE, { exact: true })).toBeVisible();
-  await editCell(studio, 'Rate, row 6', '8.1');
+  await editCell(studio, 'Rate', 6, '8.1');
   await expect.element(notices(studio)).not.toBeInTheDocument();
 
-  await editCell(studio, 'Rate, row 3', 'x');
+  await editCell(studio, 'Rate', 3, 'x');
   await expect
     .element(
       notices(studio).getByText(
@@ -132,7 +122,7 @@ test('notices follow the current values: a fixed value removes it, a new bad val
     )
     .toBeVisible();
   await notices(studio).getByRole('button', { name: 'Go to row 3', exact: true }).click();
-  await expect.element(cell(studio, 'Rate, row 3')).toHaveFocus();
+  await expect.element(cell(studio, 'Rate', 3)).toHaveFocus();
 });
 
 test('an ambiguous date column offers both readings, and choosing one reads the column', async () => {
@@ -179,7 +169,7 @@ test('on a phone both notices work and the date readings fit without horizontal 
   ).toBeLessThanOrEqual(1);
 
   await region.getByRole('button', { name: 'Go to row 6', exact: true }).click();
-  await expect.element(cell(studio, 'Rate, row 6')).toHaveFocus();
+  await expect.element(cell(studio, 'Rate', 6)).toHaveFocus();
   await dayFirst.click();
   await expect.element(dayFirst).not.toBeInTheDocument();
   await expect.element(region.getByText(MIXED_SENTENCE, { exact: true })).toBeVisible();

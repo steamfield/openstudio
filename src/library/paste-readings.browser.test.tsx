@@ -2,6 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { columnButton, type Studio } from '../test/data-step';
+import { expectCell } from '../test/grid';
 import { renderStudio } from '../test/studio';
 
 /** Pastes `text` into the new-chart screen and creates the chart, which opens on Data. */
@@ -25,11 +26,7 @@ async function expectGrid(
       .toHaveAccessibleName(new RegExp(`^${column} column, ${types[column]}\\b`));
   for (const [row, values] of rows.entries())
     for (const [index, value] of values.entries())
-      await expect
-        .element(
-          grid.getByRole('textbox', { name: `${columns[index]}, row ${row + 1}`, exact: true }),
-        )
-        .toHaveValue(value);
+      await expectCell(grid, columns[index], row + 1, value);
 }
 
 test('a pasted European table reads its months, percents, negatives, euros and years', async () => {

@@ -7,6 +7,7 @@ import { holdChartLock } from '../../test/chart-lock';
 import { paste } from '../../test/clipboard';
 import { downloadProject, goToStep, type Studio, select } from '../../test/data-step';
 import { SAMPLE_TITLE } from '../../test/document-menu';
+import { cell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const PASTED = 'region,value\nNorth,5\nSouth,7';
@@ -15,15 +16,9 @@ function importDialog(studio: Studio) {
   return studio.getByRole('dialog', { name: 'Start with your data' });
 }
 
-function revenueCell(studio: Studio) {
-  return studio
-    .getByRole('region', { name: 'Data editor' })
-    .getByRole('textbox', { name: 'revenue, row 1', exact: true });
-}
-
 test('a paste outside a cell opens the import in replace mode with the text filled in', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await expect.element(revenueCell(studio)).toHaveValue('280');
+  await expectCell(studio, 'revenue', 1, '280');
   await paste(document.body, PASTED);
   const dialog = importDialog(studio);
   await expect
@@ -36,10 +31,11 @@ test('a paste outside a cell opens the import in replace mode with the text fill
 
 test('a paste into a cell editor goes into the cell and opens no dialog', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  const cell = revenueCell(studio);
-  await cell.fill('');
-  await paste(await cell.findElement(), '300');
-  await expect.element(cell).toHaveValue('300');
+  await cell(studio, 'revenue', 1).dblClick();
+  const editor = studio.getByRole('textbox', { name: 'revenue, row 1', exact: true });
+  await editor.fill('');
+  await paste(await editor.findElement(), '300');
+  await expect.element(editor).toHaveValue('300');
   await expect.element(importDialog(studio)).not.toBeInTheDocument();
 });
 

@@ -14,6 +14,7 @@ import {
   type Studio,
   showData,
 } from '../../test/data-step';
+import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const regionalData = newProject({
@@ -130,17 +131,6 @@ test('applying All rows removes only the visible filter until the author restore
   await expect.element(rows.nth(3)).toHaveAccessibleName('South 10 verified');
 });
 
-function sourceCell(studio: Studio, name: string) {
-  return studio
-    .getByRole('region', { name: 'Data editor' })
-    .getByRole('textbox', { name, exact: true });
-}
-
-async function editSourceCell(studio: Studio, name: string, text: string) {
-  await sourceCell(studio, name).fill(text);
-  await studio.userEvent.keyboard('{Enter}');
-}
-
 async function sourceValues(studio: Studio, column: string): Promise<unknown[]> {
   const project = await downloadProject(studio);
   return project.source.map((row: Record<string, unknown>) => row[column]);
@@ -149,35 +139,40 @@ async function sourceValues(studio: Studio, column: string): Promise<unknown[]> 
 test('a value typed in a decimal-comma column is read in that format and shown as written', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
-  await expect.element(sourceCell(studio, 'Rate, row 1')).toHaveValue('2.000,5');
-  await editSourceCell(studio, 'Rate, row 1', '1.234,5');
+  await expectCell(studio, 'Rate', 1, '2.000,5');
+  await editCell(studio, 'Rate', 1, '1.234,5');
   await expect
     .element(studio.getByRole('button', { name: 'Undo', exact: true }))
-    .toHaveAccessibleDescription('Edit the data');
-  await expect.element(sourceCell(studio, 'Rate, row 1')).toHaveValue('1.234,5');
+    .toHaveAccessibleDescription('Edit Rate, row 1');
+  await expectCell(studio, 'Rate', 1, '1.234,5');
   expect(await sourceValues(studio, 'Rate')).toEqual([1234.5, 3.25]);
 });
 
 test('a value that does not read in the column format is refused with the format named', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
-  await editSourceCell(studio, 'Rate, row 1', 'abc');
+  await editCell(studio, 'Rate', 1, 'abc');
   await expect
-    .element(studio.getByRole('region', { name: 'Data editor' }).getByRole('alert'))
-    .toHaveTextContent(
-      '“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text.',
-    );
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText(
+          '“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text.',
+          { exact: true },
+        ),
+    )
+    .toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
-  await expect.element(sourceCell(studio, 'Rate, row 1')).toHaveValue('2.000,5');
+  await expectCell(studio, 'Rate', 1, '2.000,5');
   expect(await sourceValues(studio, 'Rate')).toEqual([2000.5, 3.25]);
 });
 
 test('a month typed in a “Mar 2020” column is stored as that month', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Month,value\nMar 2020,1\nMay 2020,2');
-  await editSourceCell(studio, 'Month, row 1', 'Apr 2020');
-  await expect.element(sourceCell(studio, 'Month, row 1')).toHaveValue('Apr 2020');
+  await editCell(studio, 'Month', 1, 'Apr 2020');
+  await expectCell(studio, 'Month', 1, 'Apr 2020');
   expect(await sourceValues(studio, 'Month')).toEqual(['2020-04', '2020-05']);
 });

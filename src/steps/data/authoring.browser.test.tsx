@@ -13,6 +13,7 @@ import {
   select,
   summarize,
 } from '../../test/data-step';
+import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const REPLACEMENT = { region: 'area', value: 'amount' };
@@ -29,8 +30,8 @@ async function replaceData(studio: Studio) {
 test('replacement remaps columns while retaining the table and its title', async () => {
   const studio = await renderStudio();
   await replaceData(studio);
-  await expect.element(studio.getByRole('textbox', { name: 'region, row 1' })).toHaveValue('C');
-  await expect.element(studio.getByRole('textbox', { name: 'value, row 2' })).toHaveValue('90');
+  await expectCell(studio, 'region', 1, 'C');
+  await expectCell(studio, 'value', 2, '90');
   await goToStep(studio, 'Visualize');
   await expect
     .element(preview(studio).getByRole('grid', { name: `Table: ${REUSABLE_TITLE}` }))
@@ -41,9 +42,9 @@ test('Undo restores both columns after replacing data', async () => {
   const studio = await renderStudio();
   await replaceData(studio);
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect.element(studio.getByRole('textbox', { name: 'region, row 1' })).toHaveValue('A');
-  await expect.element(studio.getByRole('textbox', { name: 'value, row 1' })).toHaveValue('10');
-  await expect.element(studio.getByRole('textbox', { name: 'value, row 2' })).toHaveValue('30');
+  await expectCell(studio, 'region', 1, 'A');
+  await expectCell(studio, 'value', 1, '10');
+  await expectCell(studio, 'value', 2, '30');
 });
 
 async function openPhoneInspector(studio: Studio) {

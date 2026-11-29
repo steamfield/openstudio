@@ -17,6 +17,7 @@ import {
   showData,
   summarize,
 } from '../../test/data-step';
+import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const start = newProject({
@@ -66,19 +67,17 @@ test('grid edits and type corrections each leave a named undo step', async () =>
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'region,Year,value\nNorth,2024-01-01,10\nSouth,unknown,20');
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  const year = studio.getByRole('textbox', { name: 'Year, row 2', exact: true });
-  await year.fill('2025-01-01');
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(undo).toHaveAccessibleDescription('Edit the data');
+  await editCell(studio, 'Year', 2, '2025-01-01');
+  await expect.element(undo).toHaveAccessibleDescription('Edit Year, row 2');
 
   await readAs(studio, 'Year', 'Date');
-  await expect.element(year).toHaveValue('2025-01-01');
+  await expectCell(studio, 'Year', 2, '2025-01-01');
   await expect.element(undo).toHaveAccessibleDescription('Read Year as date');
   await undo.click();
   await expect.element(columnButton(studio, 'Year')).toHaveAccessibleName(/^Year column, Text\b/);
-  await expect.element(year).toHaveValue('2025-01-01');
+  await expectCell(studio, 'Year', 2, '2025-01-01');
   await undo.click();
-  await expect.element(year).toHaveValue('unknown');
+  await expectCell(studio, 'Year', 2, 'unknown');
 });
 
 test('the grid refuses invalid interval bounds on a filtered-out source row', async () => {
@@ -92,9 +91,7 @@ test('the grid refuses invalid interval bounds on a filtered-out source row', as
   });
   const project = prepareProject(source, [northFilter]);
   const studio = await renderStudio({ hash: '#/data', project });
-  const lower = studio.getByRole('textbox', { name: 'lower, row 2', exact: true });
-  await lower.fill('22');
-  await studio.userEvent.keyboard('{Enter}');
+  await editCell(studio, 'lower', 2, '22');
   const message =
     'Row 2 must supply finite interval bounds with lower <= upper, or missing values.';
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
@@ -102,7 +99,7 @@ test('the grid refuses invalid interval bounds on a filtered-out source row', as
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
-  await expect.element(lower).toHaveValue('19');
+  await expectCell(studio, 'lower', 2, '19');
 });
 
 test('applying a filter and summary together can be undone in one step', async () => {
@@ -204,14 +201,17 @@ test('replacing mapped data keeps the title and names the undo step', async () =
   await expect
     .element(studio.getByRole('button', { name: `${title}, document menu`, exact: true }))
     .toBeVisible();
-  const cells = ['region, row 1', 'value, row 1', 'region, row 2', 'value, row 2'].map((name) =>
-    studio.getByRole('textbox', { name, exact: true }),
-  );
+  const cells = [
+    ['region', 1],
+    ['value', 1],
+    ['region', 2],
+    ['value', 2],
+  ] as const;
   for (const [index, value] of ['West', '30', 'East', '40'].entries())
-    await expect.element(cells[index]).toHaveValue(value);
+    await expectCell(studio, cells[index][0], cells[index][1], value);
   await undo.click();
   for (const [index, value] of ['North', '10', 'South', '20'].entries())
-    await expect.element(cells[index]).toHaveValue(value);
+    await expectCell(studio, cells[index][0], cells[index][1], value);
 });
 
 test('JSON refuses changed prepared rows and lets an appearance edit be undone', async () => {
@@ -250,6 +250,6 @@ test('JSON starts a new document on Data when the rows change without a recipe',
   await expect
     .element(studio.getByRole('link', { name: 'Data', exact: true }))
     .toHaveAttribute('aria-current', 'step');
-  await expect.element(studio.getByRole('textbox', { name: 'region, row 1' })).toHaveValue('East');
-  await expect.element(studio.getByRole('textbox', { name: 'value, row 1' })).toHaveValue('30');
+  await expectCell(studio, 'region', 1, 'East');
+  await expectCell(studio, 'value', 1, '30');
 });

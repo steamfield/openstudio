@@ -11,6 +11,7 @@ import {
   type Studio,
 } from '../../test/data-step';
 import { run } from '../../test/fixtures/operation-assertions';
+import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const PHONE = { width: 390, height: 844 };
@@ -84,10 +85,8 @@ test('reading a text column as Number uses the format its values read in, in one
   await expect
     .element(columnButton(grid(studio), 'Rate'))
     .toHaveAccessibleName('Rate column, Text, 2 of 3 look like numbers. Open column menu');
-  const east = grid(studio).getByRole('textbox', { name: 'Rate, row 3', exact: true });
-  await east.fill('3,100');
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Edit the data');
+  await editCell(studio, 'Rate', 3, '3,100');
+  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Edit Rate, row 3');
   await expect
     .element(columnButton(grid(studio), 'Rate'))
     .toHaveAccessibleName('Rate column, Text. Open column menu');
@@ -101,7 +100,7 @@ test('reading a text column as Number uses the format its values read in, in one
     .toHaveAccessibleName('Rate column, Number, as 1,234.5. Open column menu');
   expect(await sourceValues(studio, 'Rate')).toEqual([1234.5, 2000.75, 3100]);
   await undoButton(studio).click();
-  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Edit the data');
+  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Edit Rate, row 3');
   expect(await sourceValues(studio, 'Rate')).toEqual(['1,234.5', '2,000.75', '3,100']);
 });
 
@@ -132,11 +131,8 @@ test('reading a decimal-comma number column as Text keeps its values as written'
   await importData(studio, 'Region;Rate\nNorth;1.234,5\nSouth;2.000');
   await readAs(studio, 'Rate', 'Text');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Read Rate as text');
-  const cells = ['Rate, row 1', 'Rate, row 2'].map((name) =>
-    grid(studio).getByRole('textbox', { name, exact: true }),
-  );
-  await expect.element(cells[0]).toHaveValue('1.234,5');
-  await expect.element(cells[1]).toHaveValue('2.000');
+  await expectCell(studio, 'Rate', 1, '1.234,5');
+  await expectCell(studio, 'Rate', 2, '2.000');
   expect(await sourceValues(studio, 'Rate')).toEqual(['1.234,5', '2.000']);
 });
 

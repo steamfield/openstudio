@@ -1,6 +1,7 @@
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { stockPerformance } from '../../samples/data';
+import { editCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -54,8 +55,7 @@ test('the Publish link and checks agree after resizing the edited chart from Des
   const widths = studio.getByRole('radiogroup', { name: 'Preview width' });
 
   await step(studio, 'Data').click();
-  await studio.getByRole('textbox', { name: 'revenue, row 1', exact: true }).clear();
-  await studio.userEvent.keyboard('{Enter}');
+  await editCell(studio, 'revenue', 1, '');
   await publish.click();
 
   const paper = await studio

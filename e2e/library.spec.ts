@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { v1Fixture } from '../src/test/fixtures/v1-fixtures';
 import { downloadProject } from './support/documentMenu';
 import { seedLegacyDraft, storedDraft } from './support/fixtures';
+import { cell, expectCell } from './support/grid';
 import {
   backdateLibraryChart,
   chooseLibraryAction,
@@ -22,10 +23,10 @@ const ROWS = [
 async function expectRows(page: Page, rows: readonly (readonly [string, string])[]) {
   await goToStep(page, 'Data');
   for (const [index, [country, value]] of rows.entries()) {
-    await expect(page.getByRole('textbox', { name: `country, row ${index + 1}`, exact: true })).toHaveValue(country);
-    await expect(page.getByRole('textbox', { name: `value, row ${index + 1}`, exact: true })).toHaveValue(value);
+    await expectCell(page, 'country', index + 1, country);
+    await expectCell(page, 'value', index + 1, value);
   }
-  await expect(page.getByRole('textbox', { name: 'country, row 3', exact: true })).toHaveCount(0);
+  await expect(cell(page, 'country', 3)).toHaveCount(0);
 }
 
 test('two new charts reopen after a real reload with independent data and fresh history', async ({ page }) => {

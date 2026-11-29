@@ -2,6 +2,7 @@
 
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { paste } from '../test/clipboard';
+import { expectCell } from '../test/grid';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
@@ -36,12 +37,8 @@ test('a dropped CSV with braces in its heading opens as a table', async () => {
     studio,
     new File(['{group},value\nJapan,84.7'], 'data.csv', { type: 'text/csv' }),
   );
-  await expect
-    .element(studio.getByRole('textbox', { name: '{group}, row 1', exact: true }))
-    .toHaveValue('Japan');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'value, row 1', exact: true }))
-    .toHaveValue('84.7');
+  await expectCell(studio, '{group}', 1, 'Japan');
+  await expectCell(studio, 'value', 1, '84.7');
 });
 
 test('a dropped JSON file containing CSV is refused as invalid JSON', async () => {
@@ -73,9 +70,7 @@ test('a held file read cannot take over a new form after leaving and returning',
   await fresh.fill('country,value\nJapan,84.7');
   read.resolve('country,value\nDiscarded,12.5');
   await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'country, row 1', exact: true }))
-    .toHaveValue('Japan');
+  await expectCell(studio, 'country', 1, 'Japan');
   location.hash = '#/';
   await expect.element(studio.getByText('2 charts', { exact: true })).toBeVisible();
   expect(
@@ -104,12 +99,8 @@ test('pasted CSV with a brace in its first heading opens as a table', async () =
     .getByRole('textbox', { name: 'Or paste data', exact: true })
     .fill('{group},value\nJapan,84.7');
   await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
-  await expect
-    .element(studio.getByRole('textbox', { name: '{group}, row 1', exact: true }))
-    .toHaveValue('Japan');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'value, row 1', exact: true }))
-    .toHaveValue('84.7');
+  await expectCell(studio, '{group}', 1, 'Japan');
+  await expectCell(studio, 'value', 1, '84.7');
   await expect
     .element(
       studio.getByRole('button', { name: 'What does your data show?, document menu', exact: true }),
@@ -158,12 +149,8 @@ test('a paste anywhere on the page creates the chart and opens Data', async () =
     .element(studio.getByRole('heading', { name: 'Paste a table or drop a file', exact: true }))
     .toBeVisible();
   await paste(document.body, 'country,value\nJapan,84.7\nBrazil,75.8');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'country, row 1', exact: true }))
-    .toHaveValue('Japan');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'value, row 2', exact: true }))
-    .toHaveValue('75.8');
+  await expectCell(studio, 'country', 1, 'Japan');
+  await expectCell(studio, 'value', 2, '75.8');
   expect(location.hash).toMatch(/\/data$/);
 });
 
