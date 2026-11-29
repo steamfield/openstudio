@@ -3,6 +3,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
 import { formatRef } from '../../../core/chart-ref';
+import type { Alignment } from '../../../core/operations/table-columns';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Segmented, type SegmentedOption } from '../../../ui';
 
@@ -13,8 +14,6 @@ export interface ColumnAlignFieldProps {
   /** The column's position in `spec.columns`. */
   index: number;
 }
-
-type Alignment = 'auto' | 'left' | 'center' | 'right';
 
 const ALIGNMENT_OPTIONS: readonly SegmentedOption<Alignment>[] = [
   { value: 'auto', label: 'Automatic' },

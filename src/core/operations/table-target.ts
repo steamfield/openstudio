@@ -68,6 +68,25 @@ export function readColumnTarget(input: unknown): ColumnTarget {
   return { ref, columnIndex };
 }
 
+/** The indexes in `spec.columns` of every column that shows `field`, in order. */
+export function shownColumnIndexes(spec: TableSpec, field: string): number[] {
+  return spec.columns.flatMap((column, index) => (column.key === field ? [index] : []));
+}
+
+function noSuchColumn(field: string): OperationRefusedError {
+  return new OperationRefusedError(`There is no ${field} column in this table.`);
+}
+
+/**
+ * The first column that shows `field`, for settings that name a field rather than one column.
+ * @throws {OperationRefusedError} When no column shows the field.
+ */
+export function requireShownField(spec: TableSpec, field: string): TableColumn {
+  const [index] = shownColumnIndexes(spec, field);
+  if (index === undefined) throw noSuchColumn(field);
+  return spec.columns[index];
+}
+
 /**
  * The index in `spec.columns` of the targeted column.
  * @throws {OperationRefusedError} When no column, or more than one with no index given, shows the field.
@@ -82,10 +101,9 @@ export function findColumnIndex(
       `Column ${columnIndex + 1} does not show ${field}. Choose a column for ${field}.`,
     );
   }
-  const matches = spec.columns.flatMap((column, index) => (column.key === field ? [index] : []));
+  const matches = shownColumnIndexes(spec, field);
   if (matches.length === 1) return matches[0];
-  if (matches.length === 0)
-    throw new OperationRefusedError(`There is no ${field} column in this table.`);
+  if (matches.length === 0) throw noSuchColumn(field);
   throw new OperationRefusedError(
     `The ${field} field is shown in ${matches.length} columns. Choose which one.`,
   );
@@ -100,7 +118,10 @@ export function columnHeading(spec: TableSpec, target: ColumnTarget): string {
   return column.label || column.key;
 }
 
-/** A table operation that reads a column target and edits that one column. */
+/**
+ * A table operation that reads a column target and edits that one column. When `edit` returns
+ * the column it was given, the spec is returned unchanged, so no undo step is recorded.
+ */
 export function columnOperation<Input>(definition: {
   name: OperationName;
   parse(input: unknown): Input;
@@ -114,8 +135,10 @@ export function columnOperation<Input>(definition: {
     label: ({ target, value }, spec) => definition.label(columnHeading(spec, target), value),
     edit(spec, { target, value }) {
       const index = findColumnIndex(spec, target);
+      const next = definition.edit(spec.columns[index], value, spec, index);
+      if (next === spec.columns[index]) return spec;
       const columns = [...spec.columns];
-      columns[index] = definition.edit(columns[index], value, spec, index);
+      columns[index] = next;
       return { ...spec, columns };
     },
   });
