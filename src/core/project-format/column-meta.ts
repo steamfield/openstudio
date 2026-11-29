@@ -1,7 +1,7 @@
 /**
  * Checks a project's per-column metadata (`columns`) when the project is parsed: each entry's
- * reading format, hidden flag and imported heading. Unknown keys are left alone. Also checks the
- * header-row and swap state (`sourceReading`).
+ * reading format, hidden flag, imported heading and hidden table column. Unknown keys are left
+ * alone. Also checks the header-row and swap state (`sourceReading`).
  */
 
 import { ProjectFormatError } from '../errors';
@@ -63,15 +63,16 @@ function isColumnMeta(value: unknown): value is ColumnMeta {
     isPlainObject(value) &&
     (value.format === undefined || isColumnFormat(value.format)) &&
     (value.hidden === undefined || typeof value.hidden === 'boolean') &&
-    (value.importedAs === undefined || typeof value.importedAs === 'string')
+    (value.importedAs === undefined || typeof value.importedAs === 'string') &&
+    (value.tableColumn === undefined || isPlainObject(value.tableColumn))
   );
 }
 
 /**
  * Checks that `value`, a project's `columns` field, maps column names to valid entries: an
- * optional `format` that is a known column format, an optional boolean `hidden` and an optional
- * text `importedAs`. Unknown keys inside an entry, and entries for columns not in the source, are
- * kept.
+ * optional `format` that is a known column format, an optional boolean `hidden`, an optional
+ * text `importedAs` and an optional plain-object `tableColumn`. Unknown keys inside an entry, and
+ * entries for columns not in the source, are kept.
  * @throws {ProjectFormatError} When `value` is not an object: "The project's "columns" field must
  * be an object." When an entry is invalid: "The column metadata for “Rate” is invalid."
  */

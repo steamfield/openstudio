@@ -148,6 +148,10 @@ describe('column metadata in the project', () => {
       },
     ],
     ['a hidden flag that is not a boolean', { hidden: 'yes' } as unknown as ColumnMeta],
+    [
+      'a hidden table column that is a list',
+      { tableColumn: [{ label: 'Rate' }] } as unknown as ColumnMeta,
+    ],
   ])('refuses %s', (_name, entry) => {
     const error = thrownBy(() => parseProject(fileWith({ Rate: entry })));
     expect(error).toBeInstanceOf(ProjectFormatError);
@@ -160,6 +164,13 @@ describe('column metadata in the project', () => {
       retired: { format: PLAIN_NUMBER, hidden: true },
     };
     expect(() => checkColumnMeta(columns)).not.toThrow();
+    expect(parseProject(fileWith(columns)).columns).toEqual(columns);
+  });
+
+  it('keeps a hidden table column’s settings as written', () => {
+    const columns: Record<string, ColumnMeta> = {
+      trend: { tableColumn: { label: 'Recent trend', sparkline: { type: 'line' }, priority: 2 } },
+    };
     expect(parseProject(fileWith(columns)).columns).toEqual(columns);
   });
 });

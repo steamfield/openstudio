@@ -16,6 +16,7 @@ export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
 export { Popover, type PopoverProps } from './Popover';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup';
+export { ReorderList, type ReorderListProps } from './ReorderList';
 export { Section, type SectionProps } from './Section';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmented';
 export { Select, type SelectOption, type SelectProps } from './Select';

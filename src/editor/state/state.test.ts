@@ -20,6 +20,7 @@ describe('editor state: document and history', () => {
       previewYear: null,
       selection: EMPTY_SELECTION,
       diagnostics: [],
+      tableColumn: null,
       renderError: null,
       dataView: 'source',
       exportFormat: 'svg',
@@ -217,6 +218,53 @@ describe('editor state: document and history', () => {
 
     const redone = runAt(4000, savedAfterUndo, { type: 'redone' });
     expect(redone.unsavedSince).toBe(4000);
+  });
+});
+
+describe('editor state: the selected table column', () => {
+  const price = { field: 'price', index: 2 };
+  const selected: EditorState = { ...initialEditorState(), tableColumn: price };
+
+  it('selects a column, switches to another and closes, changing nothing else', () => {
+    const start = initialEditorState();
+    const opened = run(start, { type: 'tableColumnSelected', selection: price });
+    expect(opened).toEqual({ ...start, tableColumn: price });
+    const ticker = { field: 'ticker', index: 0 };
+    const switched = run(opened, { type: 'tableColumnSelected', selection: ticker });
+    expect(switched).toEqual({ ...start, tableColumn: ticker });
+    const closed = run(switched, { type: 'tableColumnSelected', selection: null });
+    expect(closed).toEqual(start);
+  });
+
+  it('keeps the selection through an edit, undo and redo', () => {
+    const edited = run(selected, {
+      type: 'operationApplied',
+      project: titled('Edited'),
+      label: 'Rename to “Edited”',
+    });
+    const undone = run(edited, { type: 'undone' });
+    const redone = run(undone, { type: 'redone' });
+    expect([edited, undone, redone].map((state) => state.tableColumn)).toEqual([
+      price,
+      price,
+      price,
+    ]);
+  });
+
+  it('closes the column when another chart opens', () => {
+    const state = run(selected, { type: 'chartOpened', project: titled('Other'), revision: 3 });
+    expect(state.tableColumn).toBeNull();
+  });
+
+  it('closes the column on every kind of import', () => {
+    for (const kind of ['new', 'replace', 'project'] as const) {
+      expect(run(selected, { type: 'imported', kind }).tableColumn).toBeNull();
+    }
+  });
+
+  it('closes the column when a sample is chosen', () => {
+    const state = run(selected, { type: 'sampleChosen', id: referencePatterns[1].id });
+    expect(state.tableColumn).toBeNull();
   });
 });
 

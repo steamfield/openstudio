@@ -64,6 +64,15 @@ export interface RevealedCell {
   column: string;
 }
 
+/**
+ * The table column whose settings are open. `index` is its position in `columns`; `field` guards
+ * it, because two columns may show the same field and only the index tells them apart.
+ */
+export interface TableColumnSelection {
+  field: string;
+  index: number;
+}
+
 /** Everything the editor remembers between renders, grouped by the part of the screen that uses it. */
 export interface EditorState {
   /** The document and its undo history. */
@@ -100,6 +109,8 @@ export interface EditorState {
   selection: ReaderSelection;
   /** The checks the preview reports for the current chart. */
   diagnostics: DesignDiagnostic[];
+  /** The table column whose settings Refine shows, or null for none. */
+  tableColumn: TableColumnSelection | null;
   /** The chart engine's message when the preview could not draw the chart, else null. */
   renderError: string | null;
 
@@ -142,6 +153,7 @@ export function initialEditorState(): EditorState {
     previewYear: null,
     selection: EMPTY_SELECTION,
     diagnostics: [],
+    tableColumn: null,
     renderError: null,
     dataView: 'source',
     revealedCell: null,
@@ -175,6 +187,7 @@ export type EditorAction =
   | { type: 'previewYearChanged'; year: string }
   | { type: 'selectionChanged'; selection: ReaderSelection }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
+  | { type: 'tableColumnSelected'; selection: TableColumnSelection | null }
   | { type: 'renderFailed'; message: string }
   | { type: 'renderRecovered' }
   | { type: 'dataViewChanged'; view: DataView }
@@ -227,6 +240,7 @@ const documentReducers = {
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,
+    tableColumn: null,
     revealedCell: null,
     dialog: null,
     importDraft: null,
@@ -244,6 +258,7 @@ const documentReducers = {
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,
+    tableColumn: null,
     dialog: null,
     importDraft: null,
     visualizeTab: kind === 'new' ? 'chart-type' : state.visualizeTab,
@@ -253,10 +268,21 @@ const documentReducers = {
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,
+    tableColumn: null,
   }),
 } satisfies Partial<ActionReducers>;
 
-const reducers: ActionReducers = { ...documentReducers, ...canvasReducers, ...overlayReducers };
+/** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
+const inspectorReducers = {
+  tableColumnSelected: (state, { selection }) => ({ ...state, tableColumn: selection }),
+} satisfies Partial<ActionReducers>;
+
+const reducers: ActionReducers = {
+  ...documentReducers,
+  ...inspectorReducers,
+  ...canvasReducers,
+  ...overlayReducers,
+};
 
 /** The next state after `action`. Never mutates `state`. */
 export function editorReducer(state: EditorState, action: EditorAction): EditorState {
