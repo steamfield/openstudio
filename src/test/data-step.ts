@@ -18,7 +18,7 @@ export async function goToStep(studio: Studio, name: 'Data' | 'Visualize' | 'Pub
 
 /** Finds a Select trigger, whose accessible name ends with its label. */
 export function select(scope: Pick<Studio, 'getByRole'>, label: string) {
-  return scope.getByRole('button', { name: new RegExp(`(^|\\s)${label}$`) });
+  return scope.getByRole('button', { name: new RegExp(`(^|\\s)${literal(label)}$`) });
 }
 
 /** Chooses an exact option from a labeled Select and waits for its listbox to close. */
