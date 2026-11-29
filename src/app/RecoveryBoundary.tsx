@@ -1,7 +1,7 @@
 /** Recovers a saved chart when an unexpected failure interrupts the editor. */
 
 import { Component, type ReactNode } from 'react';
-import { messageOf } from '../core/errors';
+import { libraryFailureDetail } from '../charts/library-failure';
 import { newProject } from '../core/project';
 import { saveFile } from '../editor/commands/downloads';
 import { startDocument } from '../editor/commands/start-chart';
@@ -41,7 +41,9 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
       this.setState({ message: '' });
     } catch (error) {
       console.error('Could not download the saved chart.', error);
-      this.setState({ message: `The saved chart could not be downloaded. ${messageOf(error)}` });
+      this.setState({
+        message: `The saved chart could not be downloaded. ${libraryFailureDetail(error)}`,
+      });
     }
   };
 

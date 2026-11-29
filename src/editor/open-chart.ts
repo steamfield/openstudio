@@ -4,7 +4,7 @@ import { type Dispatch, useCallback, useEffect, useRef, useState } from 'react';
 import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
-import { messageOf } from '../core/errors';
+import { libraryFailureDetail } from '../charts/library-failure';
 import type { ChartStore } from '../store/types';
 import type { EditorAction } from './state/state';
 
@@ -60,7 +60,10 @@ export function useOpenChart(
     } catch (error) {
       if (!isCurrent()) return;
       console.error('Could not open the chart.', error);
-      openLibrary({ message: `This browser could not open the chart. ${messageOf(error)}` }, true);
+      openLibrary(
+        { message: `This browser could not open the chart. ${libraryFailureDetail(error)}` },
+        true,
+      );
     }
   }, [store, chartId, unavailableReason, dispatch]);
   useEffect(() => {

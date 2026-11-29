@@ -6,7 +6,7 @@ import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
-import { messageOf, ProjectFormatError, type Result } from '../../core/errors';
+import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
 import type { ChartStore } from '../../store/types';
@@ -106,6 +106,9 @@ export interface EditorCommands {
   saveFile(contents: string, name: string, type?: string): void;
 }
 
+const DOWNLOAD_FAILED_MESSAGE =
+  'The project could not be downloaded. Reload the page and try again.';
+
 /** Shows `message` in the notice row. */
 function showNotice(deps: CommandDeps, message: string, tone?: 'danger'): void {
   deps.dispatch(tone ? { type: 'noticeShown', message, tone } : { type: 'noticeShown', message });
@@ -155,7 +158,13 @@ function downloadProject(deps: CommandDeps): void {
   try {
     saveFile(serializeProject(present(deps)), 'openchart.studio.json');
   } catch (error) {
-    deps.dispatch({ type: 'noticeShown', message: messageOf(error), tone: 'danger' });
+    const refused = error instanceof ProjectFormatError || error instanceof ImportRefusedError;
+    if (!refused) console.error('Project download failed.', error);
+    deps.dispatch({
+      type: 'noticeShown',
+      message: refused ? error.message : DOWNLOAD_FAILED_MESSAGE,
+      tone: 'danger',
+    });
   }
 }
 

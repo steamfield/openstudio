@@ -20,7 +20,7 @@ test('a download the browser refuses shows a danger notice without the raw error
     .element(notice.getByRole('alert'))
     .toHaveTextContent('The export could not be made. Switch to preview and try again.');
   await expect.element(notice).not.toHaveTextContent('Blocked by the sandbox');
-  expect(log.mock.calls).toEqual([['Export failed.', 'Blocked by the sandbox']]);
+  expect(log.mock.calls).toEqual([['Export failed.', expect.any(DOMException)]]);
 
   click.mockRestore();
   const files = captureProjectDownload();
