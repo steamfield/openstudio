@@ -2,6 +2,7 @@
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
+import { overflowsPhone } from '../../../core/table/phone-fit';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Segmented, Select, type SelectOption } from '../../../ui';
 import { PHONE_LAYOUT_OPTIONS, ROWS_PER_PAGE_OPTIONS, rowsPerPage } from './table-map-options';
@@ -11,6 +12,10 @@ export interface TableSettingsProps {
   /** The table being refined. */
   spec: TableSpec;
 }
+
+/** The help under Phone layout when Horizontal scroll would run past a phone's width. */
+const PHONE_OVERFLOW_HINT =
+  'This table is wider than a phone. Priority columns + details keeps it readable.';
 
 const DATA_ORDER = '';
 const DIRECTION_OPTIONS = [
@@ -54,7 +59,7 @@ export function TableSettings({ spec }: TableSettingsProps): JSX.Element {
           }
         />
       </Field>
-      <Field label="Phone layout">
+      <Field label="Phone layout" help={overflowsPhone(spec) ? PHONE_OVERFLOW_HINT : undefined}>
         <Select
           label="Phone layout"
           value={spec.mobileLayout ?? 'cards'}
