@@ -24,7 +24,7 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 | Order | Spec | State (2026-11-29) | Next action | Starts after |
 | --- | --- | --- | --- | --- |
 | 1 | 04 Data input and grid | Done, merged to main 2026-11-29 (`grid-phase-4`) | Write the data best-practices page in `docs/` (see Decisions); fix column order following JS key order (sprint-data-grid.md Log) | 02, 20 (done) |
-| 1a | 09 Tables | Delivering on `deliver/tables`: phase 1 tagged (Show as, alignment, width, sort, sticky, totals); phase 2 released as OpenChart 9.3.0 (static SVG/PNG export, select mode); phase 3 (column list, settings from the list, table checks) in progress after main's RFC 04 merge | Finish `sprint-tables.md` phases 3 and 4 | 02, 20 (done); alongside 04 |
+| 1a | 09 Tables | Delivering on `deliver/tables`: phase 1 tagged (Show as, alignment, width, sort, sticky, totals); phase 2 released as OpenChart 9.3.0 (static SVG/PNG export, select mode); phase 3 tagged (column list with drag reorder and show/hide, settings from the list, phone-width hint, image link check); phase 4 (OpenChart 9.3.0 bump, header select, PNG export, date formats) next | Finish `sprint-tables.md` phase 4 | 02, 20 (done); alongside 04 |
 | 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
 | 4 | 07 Annotations and text | Technical RFC reviewed | Execution plan from the RFC. Phases 4 and 5 wait on RFC 21's placement tools | 05 (`carryOver`) |
