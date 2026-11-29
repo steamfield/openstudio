@@ -150,12 +150,12 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 
 | Spec | What it delivers | Size | Depends on |
 | --- | --- | --- | --- |
-| [04 Data input and grid](04-data-input-and-grid.md) | XLSX and paste, forgiving parsing, a real grid, reshaping | L | 02, 20 |
+| [04 Data input and grid](04-data-input-and-grid.md) (planned 2026-11-29 in [sprint-data-grid.md](sprint-data-grid.md), critiqued; not started; open decisions wait for the user) | XLSX and paste, forgiving parsing, a real grid, reshaping | L | 02, 20 |
 | [05 Chart catalog](05-chart-catalog.md) | A gallery of about 20 types with suggestions | L | 02, 04, 20 |
 | [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
 | [03 Local chart library](03-chart-library.md) (done 2026-11-28: every phase of `sprint-operations-library.md` merged to main; the final review over the sprint diff has not run) | Many charts, thumbnails, search, backup | M | 02 |
-| [09 Tables](09-tables.md) | Column-first table editing | S | 01, 02, 21 |
+| [09 Tables](09-tables.md) (planned 2026-11-29 in [sprint-tables.md](sprint-tables.md), critiqued, with the engine work it needs from 21 as its phase 2; not started; open decisions wait for the user) | Column-first table editing | S | 01, 02, 21 |
 | [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 21 |
 | [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 10 |
 | [16 Local mode](16-api-and-automation.md) | One command that runs the editor on one machine, keeps charts as files, holds the assistant's key and serves an MCP endpoint | Part of 16 | 03, 20 |

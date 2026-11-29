@@ -1,0 +1,498 @@
+# Plan: data that reads as meant, in a grid you can work in (RFC 04)
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.6/shared/scripts/plan_graph.py
+Started: not started (plan written 2026-11-28 against main at 535292a, after the operations sprint merged). Timebox: none. Landing branch: deliver/data-grid (cut from main).
+Gate: `bun run lint && bun run typecheck && bun run test && bun run test:e2e` (about 7 min at fc6e634 per sprint-operations-library.md; re-time at the phase 1 scaffold and record it in the Log). Filtered tests: `bun run test -- <file-substring>` and `STUDIO_TEST_PORT=<port> bunx playwright test <spec> --project=studio-desktop -g "<name>"`. Typecheck: `bun run typecheck`.
+Runner: plain commands. Each lane has its own `STUDIO_TEST_PORT` (column "Done when"), from 6341 up, so two e2e runs never share a port or a `test-results-<port>` folder. (The RFC 09 plan, `plans/sprint-tables.md`, uses 6361 up.)
+Worktree setup: `ln -s /Users/riley/Projects/openstudio/node_modules node_modules`.
+Suppressions: biome-ignore, @ts-expect-error, test.fixme
+Manifests: bun.lock
+Progress (updated at every landing, here and in RFC 04's row of plans/README.md): not started.
+
+Every lane gets a lane review before it merges (deliver profile); phase 1 also gets a phase boundary review before its tag; the run ends with a final review, at most one fix review, and a local merge to main after the user approves. Agents read this file at its absolute path in the main checkout, `/Users/riley/Projects/openstudio/plans/sprint-data-grid.md`.
+
+Rules every lane brief carries:
+- Styling, in this order: Tailwind token utilities; then an `@utility` or `@layer components` recipe in `src/styles/app.css`; then `style` only for values known at run time. Every value lives in `src/styles/tokens.css`; `src/__tests__/design-rules.test.ts` enforces it and must stay green. The grid follows DESIGN.md's data grid rules: cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned, a selected range in `accent-wash`, the active cell with a 2px `accent` edge, column-type icons `text-t`, `hash` and `calendar-blank`.
+- Build UI from the primitives in `src/ui/index.ts` (React Aria Components underneath) and read editor state through `useEditor()`. No native `<select>` or file input. No new primitives without a line in your choices report.
+- Every change to the project goes through an operation in `src/core/operations/` and the editor's `apply` or `applyInDialog`; `src/__tests__/one-path.test.ts` fails on any other write. A new control is a new operation, with a label test.
+- Tests first: the scaffold has written the contracts, the failing unit and browser integration tests, the few failing e2e cases, and helper stubs (`src/test/` for browser tests, `e2e/support/` for e2e). Make them pass; add cases, do not weaken any. Follow `.claude/rules/testing.md` and `docs/testing.md`; watch each new test fail once and say in the handback what you broke.
+- Vitest has two projects, both run by `bun run test`: `core` runs unit tests (`src/**/*.test.ts`) in node with no DOM; `app` runs browser integration tests (`src/**/*.browser.test.tsx`) in headless Chromium, mounting the real app with `renderStudio({ hash?, project?, viewport? })` from `src/test/studio.tsx` and driving it with the returned `userEvent`. Phone behavior uses `viewport: { width: 390, height: 844 }`. Playwright (`e2e/*.spec.ts`) runs against the built app with `STUDIO_TEST_PORT` set, only for a real reload, two tabs, a real file upload or download, deployment wiring, or layout and speed measured on the built app; each new case names its boundary.
+- No new suppressions: no `biome-ignore`, `@ts-expect-error`, `test.fixme`, and no `.skip(` beyond the existing per-project `test.skip(info.project.name ...)` filters in Playwright specs.
+- JSDoc on every export, with `@throws`. Files under about 250 lines, functions under about 40. No `utils` or `helpers` files; name a module for what it does.
+- Must survive, unless a test is named in this plan as rewritten: "Replace data · keep this design" keeps the design; the limits (5 MB import, 20,000 rows, 20 MB project) and their checks on every path (paste, file, XLSX, replace, cell paste, row insert); undo history (100 steps) with a named step for every data change; the identity and aggregation rules (`groupIdentityField`, `summaryField`, the `_rowId` key); a source column is never silently dropped or retyped without a named step; every test passing at 535292a.
+- `src/core/` imports nothing from outside `src/core/` except `@opendata-ai/openchart-core`, `@opendata-ai/openchart-engine` and `d3-dsv`, and uses no browser global; `src/__tests__/core-boundary.test.ts` enforces it. The XLSX reader lives outside `src/core/` for that reason.
+
+## Spec
+
+Authors bring real spreadsheets (copied cells, CSV and TSV in any locale, Excel workbooks) and get columns read as the numbers and dates they mean, in a grid they can edit, select, copy and paste like a spreadsheet, with every reshaping step listed in a recipe they can remove or reorder. Users are newsroom chart authors; the source rows they bring are never changed by a recipe step, and only the columns the chart uses ever ship.
+
+In scope (RFC 04 Must have, all of it):
+- Paste anywhere: on the new-chart screen a paste creates a chart; on the Data step a paste into a selected cell writes cells, and a paste elsewhere opens the import dialog in replace mode with the text filled in.
+- Upload CSV, TSV and XLSX; a workbook with more than one sheet asks which sheet.
+- Number detection: thousands separators (`,` `.` space, narrow and non-breaking space, `'`), decimal commas, currency symbols and codes before or after, percent, parenthesized and Unicode-minus negatives.
+- Date detection: year, month and year, quarter, and day formats, with an explicit choice when a column fits two readings (day first or month first).
+- A grid with virtual scrolling over 20,000 rows by 30 columns, cell editing, range selection, copy and paste with spreadsheets, add and delete rows and columns, and a column menu with read as, format, rename, sort, hide and delete.
+- First row as header, swap rows and columns, stack columns into series.
+- A multi-condition filter: equals, not equals, greater than, greater or equal, less than, less or equal, is one of, is empty, is not empty, matched all or any.
+- A recipe list with remove and reorder, steps managed by Visualize marked as such, and broken steps marked after a replace.
+- Project format v2 with migration from v1: already done by RFC 20 (`src/core/project-format/`); this sprint fills the reserved `columns` field and adds step kinds, with no version bump.
+- The RFC's error states: a mixed column, ambiguous dates, a multi-sheet workbook, a file over a limit, a broken recipe step after a replace.
+
+Out of scope:
+- RFC 04 Should haves, deferred: computed columns and a formula language; CSV URL and Google Sheet import (the mock's "Link" source segment); find and replace; ODS files.
+- RFC 04 Won't haves: merging datasets; raising the 20,000 row limit.
+- From the mocks, deferred: the Data aside's "Preview" section with "Open in Visualize" (`Data.dc.html`; it needs the thumbnail renderer wired for live specs, a separate piece of work); the source caption that names the origin ("Pasted table, 3 columns and 10 rows" needs an origin field nobody else uses yet; the toolbar keeps today's "N rows, M fields"); "Keep 14.8 in a new column" and the editable raw text on `DataError.dc.html` (the parse error message follows the mock; the repair actions wait).
+- Two-digit years, month names in languages other than English, time-of-day formats beyond today's ISO timestamps.
+- Number formats for display in the chart (RFC 06 owns axis and label formats); this sprint's formats say how a column's text is read and how the grid shows it.
+
+Assumptions (defaulted; the user can override):
+- A value like `1,234` alone reads as one thousand two hundred thirty-four (comma groups thousands); `1.234` alone reads as one point two three four. Any value in the same column that proves the other convention (`1,5`, `1.234,5`, `1.234.567`) switches the whole column. The chosen format is shown in the column header, so a wrong guess is visible and one menu choice away.
+- A column reads as a number or a date only when every non-empty value reads; otherwise it is text. A text column gets the mixed-column notice when at least half of its non-empty values read as one format.
+- Placeholders `-`, `–`, `—`, `n/a`, `N/A`, `NA`, `..` and `…` count as empty in number and date columns and are stored as null, like an empty cell today.
+- Ambiguous dates import as text and keep their text until the author picks a reading, so nothing is guessed silently.
+- Dates are stored in the source at the precision they were read, as ISO 8601: `2020`, `2020-03`, `2020-03-04`, and today's full timestamps. A quarter is stored as its first month (`2021-04` for Q2 2021) with the quarter pattern in the column format. Checked: OpenChart 9.2.2 `compileChart` reads `2015` and `2020-01` as temporal and labels the ticks "2015" and "2020, Feb 2020", so no engine change is needed.
+- Currency is kept in the column format only; it does not set `FieldMetadata.unit`, since chart formatting is RFC 06's. Percent sets `representation: 'percent'` (values stay 0 to 100, as typed).
+- First row as header and swap rows and columns apply to the current source. A later "Replace data" reads the new data fresh (first row as header, not swapped).
+- A replace keeps each column's hidden flag and takes the reading format from the new data.
+- Excel cells that are numbers or dates keep their Excel type without detection; text cells in a workbook go through the same detection as pasted text. A boolean cell reads as the text `TRUE` or `FALSE`.
+
+Error model:
+- Reading never throws per value. `readColumn` returns how a column was read with counts and the rows that did not read; the UI shows that as the mixed-column notice. Whole-table problems throw `Error` with a sentence, shown where the import was started (the import dialog's error line, or the new-chart screen's danger notice), and nothing changes.
+- Table errors, exact text: "Give every column a unique, nonempty heading."; "Rename the reserved column heading before importing."; "Add at least one data row below the headings."; "Row 7 has 4 values and the header has 3 columns." (replaces today's "Every row must have the same number of columns as the headings..." to match `DataError.dc.html`; no test asserts the old text); "Check quoted values: ..." (today's, unchanged).
+- Limit errors name size, limit and rows: "This file is 7.2 MB and has about 48,000 rows. Studio accepts up to 5 MB and 20,000 rows." (bytes from the file or text; rows counted from line breaks, or from the sheet for XLSX); pasted text that is too large reads "This text is 7.2 MB ...". A sheet within 5 MB with more than 20,000 rows reads "This sheet has 48,112 rows. Studio accepts up to 20,000 rows.". Today's project limit message is unchanged.
+- Operations refuse with a sentence through `OperationRefusedError` (RFC 20's model; the editor shows it in the notice row, or the dialog keeps it on its error line). The sentences for each operation are in Contracts.
+- A cell edit or paste that does not read in the column's format is refused as a whole, naming the first value: "“8.1*” is not a number in Rate (1,234.5). Correct the value or read Rate as text." Nothing is written.
+- A replace sorts each current column the new data lacks (after mapping) into one of three cases, in `replaceSource` (`src/core/project.ts:290-292` refuses all of them today with "Map the replacement fields: …"):
+  - used by the chart (`chartColumns(spec)`): still refused, "Map the replacement fields: value." The chart cannot draw without it.
+  - used only by recipe steps: the replace succeeds and those steps are broken. The chart keeps its last good data (the prepared rows already in `spec.data`), each step is marked "Broken: Region is missing" in the recipe, and the notice says "The new data has no Region column. 1 recipe step is broken: remap or remove it."
+  - used by nothing: dropped from the source with its `columns` entry kept, and the notice says "Note was not in the new data and was removed." (Open decision 5).
+  The chart's own field checks (`checkVisualization`, "The X axis needs numeric data...") still refuse as today.
+- Broken steps in `prepareSpec` (`src/core/prepare-spec.ts`): before `checkRecipeFields`, `brokenSteps(project.source, recipe)` runs; when any step is broken, `prepareSpec` does not run the recipe and returns the current spec with `spec.data` unchanged (the last good rows), so it never throws for a broken step. Because `parseProject` reruns `prepareSpec` on every v2 load (`src/core/project.ts:132-133`, `:228`, through `chart-session.ts`), a saved chart with a broken step reopens with its last good data and the broken marks. Source edits while a step is broken (`data.editSource`, `data.setCells` and the rest, which re-prepare through `prepareProject`) are recorded and leave `spec.data` as it was until the step is remapped or removed; the notice stays. A step that reads a column the source does have but that is the wrong type is not broken: it refuses as today.
+- XLSX: a file that is not a workbook reads "This file is not an Excel workbook. Choose an .xlsx file, or save it as one first."; a workbook with no rows reads "This workbook has no rows to import."; a failed lazy load of the reader reads "The Excel reader could not load. Check the connection and try again." with the cause logged.
+
+Decisions, each with what was checked:
+- Readers are hand-written over a fixed list of formats in `src/core/reading/`, with no parsing library. Checked: `src/core/document.ts` already reads numbers and dates with strict regexes (`inferField`, `coerceField`, `validDate`); the RFC's formats are a closed list; a date library (date-fns, dayjs) would guess formats from locale settings the browser has rather than from the column, which is the opposite of "explicit picker when ambiguous".
+- Source rows stay typed at import (numbers as numbers, dates as ISO text), and the reading format lives beside them in `project.columns[name]` (RFC 20 reserved that field for "format, hidden, detection": `src/core/project-format/types.ts`). Checked: `prepareRows`, `runRecipe`, `summarizeTransform` and `shippedData` all read typed source values; keeping them typed leaves every identity and aggregation rule in `src/core/recipe/` and `src/core/project.ts` untouched. Field type stays in `sourceFields` (`FieldMetadata.type`), so nothing that reads it changes.
+- Retyping a column, first row as header and swap rows and columns are named operations on the source, not recipe steps. Checked: chart encodings and recipe steps name columns (`checkRecipeFields` and `checkVisualization` in `src/core/prepare-spec.ts`); a header-row or transpose step would rename every column after it, so every later reference would break on a replace. They are undoable like every operation. Stack, filter and sort are recipe steps, because they keep column names stable and must survive a replace.
+- Header row and transpose state is a new optional top-level key `sourceReading: { headerRow: boolean; transposed: boolean }`, absent meaning `{ headerRow: true, transposed: false }`. Checked: `parseEnvelope` keeps unknown top-level keys verbatim (RFC 20's 2.x rule, `src/core/project-format/parse.ts`), so an older 2.x build round-trips it; RFC 20 reserved `columns` for per-column data only.
+- New recipe step kinds (`sort`, `stack`) and the wider filter extend `RecipeStep` and `isRecipeStep` in `src/core/project-format/parse.ts`. Checked: `isRecipeStep` accepts only filter (`op: 'equals'`, `match: 'all'`) and summarize today, so a file with new steps opened in a build from before this sprint is refused with the recipe message rather than the newer-version message. Accepted: RFC 20 settled "no version bump" for v2, and the library keeps the raw file for any chart it cannot open.
+- Hidden columns are dropped in `prepareSpec` (`src/core/prepare-spec.ts:163`) after `runRecipe`, so a filter or sort on a hidden column still works, and they never reach `spec.data` or the shipped rows; they stay in the source. Checked: `prepareRows` in `src/core/project.ts:93` is a v1 helper with no caller outside tests, so it is not the place; `shippedData` (`src/core/shipped-data.ts:226`) projects `spec.data` for shipped columns and lists every other prepared or source column in `withheld`, so a hidden column is correctly named in Publish's "stays in this project" clause with no change there. Hiding a column the chart reads is refused.
+- Grid: React Aria Components `Table` inside `Virtualizer` with `TableLayout`, all from the installed `react-aria-components` 1.22.1, with no new dependency. Range selection is a pure module and copy and paste are TSV through d3-dsv on native `copy` and `paste` events. Checked: RAC 1.22.1 exports `Table`, `Column`, `Row`, `Cell`, `ColumnResizer`, `Virtualizer` and `TableLayout`; DESIGN.md requires components "built on one headless library so keyboard and touch behavior is never hand-rolled", and `src/ui/` is built on RAC. The alternatives checked on npm: Glide Data Grid 6.0.3 declares React up to 18 and has shipped only alphas since 2025; AG Grid Community 36.3.0 keeps range selection and clipboard in Enterprise; TanStack Table 9.3.1 is headless with no selection or clipboard, so it adds nothing over RAC; react-datasheet-grid 4.11.6 has one maintainer; RevoGrid 4.32.1 (MIT, weekly releases) has range selection, Excel copy and paste and virtual scroll in its free core, but it is a Stencil web component with its own focus, keyboard and styling system. RevoGrid is the fallback in Open decisions, and the phase 3 scaffold measures RAC at 20,000 by 30 before any lane starts.
+- XLSX: `read-excel-file` 9.3.17 (MIT, released 2026-11-13; depends on `fflate` ^0.8.3, already installed at 0.8.3, plus `saxen`, `worker-f` and `unzipper-esm`; 2.5 MB unpacked), loaded with a dynamic `import()` from `src/import/xlsx.ts` so it is a separate chunk. Checked: SheetJS's `xlsx` on npm is frozen at 0.18.5 (2022) with two published advisories (prototype pollution CVE-2023-30533, ReDoS CVE-2024-22363), and newer SheetJS builds ship only from the SheetJS CDN, which dependabot and `bun audit` cannot track; `@e965/xlsx` 0.20.3 is a third-party repackaging last updated in 2024; `exceljs` 4.4.0 (MIT) is from 2023, 21 MB unpacked, with Node stream dependencies. read-excel-file reads `.xlsx` only, which is the RFC's ask (ODS is a Should). Newer 9.3.18 to 9.3.20 shipped on 2026-11-19, under two weeks ago, so 9.3.17 is the pin.
+- Operations names: source changes use the `data.` area (`data.setCells`, `data.renameColumn`), recipe changes the `recipe.` area (`recipe.setFilter`, `recipe.stack`). Each group gets its own module under `src/core/operations/` registered in `AREA_OPERATIONS` (`registry.ts`) by a scaffold, because `data.ts` is at 232 lines and lanes never edit the registry. Today's `data.setFilter`, `data.clearFilter`, `data.setSummary`, `data.clearSummary`, `data.setPreparation` and `data.editSource` stay registered (evaluation cases and the summarize control use them); the new filter control calls `recipe.setFilter`.
+- Cells: each cell is a `gridcell` named "<column>, row <n>" whose text is the value as written in the column's format; Enter, F2, double click or typing opens a textbox with the same name, and Enter commits. Today every cell is a textbox (`DraftTextField` in `src/steps/data/DataGrid.tsx`), and about 40 assertions in 10 files use `getByRole('textbox', { name: '<column>, row <n>' })` with `fill` or `toHaveValue`, so they break. The phase 3 scaffold rewrites them through shared helpers `cell(scope, column, row)`, `editCell(scope, column, row, text)` and `expectCell(scope, column, row, text)` in `src/test/grid.ts` and `e2e/support/grid.ts`, with the same values asserted: `e2e/studio.spec.ts` (lines 88 to 94, 183, 223), `e2e/library.spec.ts` (25 to 28), `src/steps/data/grid.browser.test.tsx`, `data-operations.browser.test.tsx`, `authoring.browser.test.tsx`, `import-dialog.browser.test.tsx`, `data-edits.browser.test.tsx`, `src/library/NewChartScreen.browser.test.tsx`, `src/steps/publish/publish.browser.test.tsx` and `src/editor/navigation.browser.test.tsx`. The per-column "Type of <column>" select moves into the column menu ("Read as"); the tests that use it are rewritten by the phase 2 scaffold.
+- Viewer mode keeps the Data section `inert` (`src/editor/Shell.tsx:48`, asserted by `src/editor/viewer-mode.browser.test.tsx:95`): a viewer cannot select, copy, edit or paste in the grid, and "Take over" is the way in. The grid therefore has no read-only mode. The Data step's paste listener (2/c) checks viewer mode itself, since `inert` does not stop a document-level `paste` event.
+- Filter values are stored canonical, not as typed: a number as `String(n)` (`1234.5`), a date as its stored ISO text (`2020-03`), text as written. The filter UI shows and reads them in the column's current format, so changing a column's format later never changes which rows a saved filter keeps.
+- Replace keeps the current column's reading when the new values read under it: for each mapped column with a current `format` (or a current `number` or `date` type with none), every new value's text (`cellText` under the new reading) is re-read with `readCell` under the current one; if all read, the column keeps its current type and format, otherwise it takes the new reading. Checked: `replaceSource` takes `imported.fields[from]` as the type (`src/core/project.ts:307-312`) and then refuses a quantitative axis whose column is not a number (319 to 329), so without this a chart from before this sprint with a numeric Year, or an author who chose Number, would be refused on a replace once the year rule reads the new Year as a date.
+- Replace keeps the design: `replaceSource` (`src/core/project.ts`) maps by current column name, falling back to `columns[name].importedAs` (the heading as first imported), so a renamed column still matches the same heading in a new file with no remapping.
+- The XLSX fixtures for tests are generated at test time by `src/test/xlsx-fixture.ts` (a minimal workbook written with `fflate`'s `zipSync`), so no binary files and no downloads are needed.
+
+Dependency direction (what may import what):
+
+    steps/data/, library/      -> import/, editor, core, ui
+    import/   (file readers)   -> read-excel-file (dynamic import only), core/import, core/reading; no React
+    editor/                    -> core, ui
+    core/operations/           -> core/reading, core/import, core/recipe, core/project
+    core/import/               -> core/reading, d3-dsv
+    core/reading/              -> nothing outside itself
+
+Risks:
+| Risk | Mitigation |
+| --- | --- |
+| RAC's Table selects rows, not cell ranges, so range selection is partly ours | Selection math is a pure, unit-tested module; RAC keeps focus, arrow keys and virtualization; the phase 3 scaffold spike checks keyboard, touch and speed before any lane starts, and stops for the user's call on RevoGrid if it falls short |
+| 20,000 by 30 cells scroll under 50 fps on the throttled phone profile | The spike measures it on studio-phone (4x CPU throttle, `e2e/support/fixtures.ts`) first; lane 3/a keeps the case in its Done when |
+| Lenient reading misreads a column silently | The format is always visible in the header ("Number, as 1.234,5"); every reading is one menu choice to change; the fixture suite asserts every column of every fixture |
+| Reading year columns as dates ripples through filters, summaries and tests | Dates are stored as `2024`, so `filterPredicate`'s `String(value)` comparison still matches "2024"; the affected tests are named and rewritten mechanically by the phase 1 scaffold; Open decision 3 can turn the rule off |
+| The XLSX reader grows the main bundle | Dynamic `import()` from `src/import/xlsx.ts` only; the phase 3 scaffold records the main and lazy chunk sizes in the Log, and the main chunk must not grow by more than 2 KB |
+| read-excel-file's browser entry needs a worker or a Node module under Vite | The phase 1 scaffold builds and runs a one-sheet read in both Vite (`bun run build`) and node before any lane depends on it, and picks the entry (`/browser`, `/universal`) that works in both |
+| Older builds refuse files with the new step kinds | Accepted (see Decisions); the library's damaged row keeps the raw file |
+| RFC 09 (`plans/sprint-tables.md`) also owns `src/core/document.ts` | Do not run both sprints at once; the second to start cuts from main after the first merges |
+| A replace with broken steps leaves the chart on stale data unnoticed | The notice names the missing columns and the count of broken steps, and the recipe marks each one until it is remapped or removed |
+
+Open decisions (each with the default taken; only these need the user):
+1. Grid: React Aria Table and Virtualizer with our own range selection (no new dependency, one interaction system, DESIGN.md's rule kept), or RevoGrid 4.32.1 (range selection, clipboard and virtual scroll already built, but a second component system with its own keyboard and styles). Default: React Aria, with RevoGrid only if the phase 3 spike fails on speed or keyboard.
+2. XLSX parser: `read-excel-file` 9.3.17 (MIT, npm, active, `.xlsx` only) or SheetJS from its CDN (reads more formats, Apache-2.0 but outside npm and dependabot). Default: read-excel-file.
+3. Year columns: a column of whole numbers from 1000 to 2999 with a year-like heading (`year`, `yr`, `fy`, `date`, `period`, `time`, case-insensitive, whole word) reads as "Date, as YYYY", as `Data.dc.html` shows and the RFC lists. The other choice keeps such columns as numbers, as today. Default: read as dates. If the user picks numbers, the phase 1 scaffold skips the test rewrites named for this rule and lane 1/b drops it.
+4. Fixture spreadsheets for the "18 of 20 newsroom spreadsheets" criterion: 20 synthesized files shaped like real newsroom exports (written by the scaffold, no licensing question), or 20 real public files the user picks (downloads need the user's approval and a license check each). Default: synthesized now; the user can drop real files into `src/__tests__/fixtures/spreadsheets/` later and add their expected readings.
+5. A replace whose new data lacks a column nothing uses (not the chart, not a recipe step): drop it and say so in the notice ("Note was not in the new data and was removed."), or keep refusing with "Map the replacement fields: Note." as today. Default: drop it, since the author already chose to replace the data and the column's `columns` entry is kept if it comes back.
+
+Mock against spec disagreements (the mock wins unless it drops a Must):
+- `Data.dc.html`'s recipe help says "Reshaping, filtering or retyping a column adds a step here". Retyping, header row and swap are source operations here (see Decisions), so the help text becomes "Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed." Retyping still leaves a named undo step.
+- `Data.dc.html` has no summarize control; the RFC 20 summary step is a Must kept from today, so "Summarize rows" stays in the recipe section below the list.
+- `Data.dc.html`'s source segment "Paste / Upload / Link / Sample" and caption: deferred (Out of scope); "Import data" stays and the toolbar keeps today's count.
+- `DataMixed.dc.html` says "9 of 10 values look like numbers"; the RFC says "42 of 60 values look like numbers". Same sentence shape; the mock's copy with real counts.
+- `NewChart.dc.html` reads "CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows." and "Copy cells from a spreadsheet and paste them anywhere on this page."; both adopted in phases 2 and 3.
+- `DataError.dc.html` shows the ragged-row message plus repair buttons; the message is adopted in phase 1, the repair buttons are deferred.
+
+## Contracts (scaffold commit)
+
+Layout after this sprint. Each phase's scaffold adds its own stubs; "(scaffold N)" marks who writes a file, "(N/x)" the lane that implements it.
+
+    src/
+      core/
+        reading/types.ts            NumberFormat, DatePattern, ColumnFormat, ColumnReading (scaffold 1)
+        reading/numbers.ts          detectNumberFormat, readNumber, numberText; strict plain numbers in scaffold 1 (1/a)
+        reading/dates.ts            detectDatePatterns, readDate, dateText; strict ISO in scaffold 1 (1/b)
+        reading/detect.ts           readColumn: one column of text to a ColumnReading (1/c)
+        reading/cells.ts            readCell and cellText: one value in a column's format, both ways (1/c)
+        reading/format-label.ts     formatLabel: "Number, as 1,234.5", "Date, as YYYY", "Text" (2/a)
+        reading/alternatives.ts     dateReadings: both readings of an ambiguous column with sample values (2/b)
+        import/delimited.ts         delimited text to cells: delimiter sniffing, quote checks (1/c)
+        import/table.ts             tableFromCells: cells to ImportedData with readings and limits (1/c)
+        import/limits.ts            limitMessage: the size, limit and row-count sentence (scaffold 1)
+        import/reading.ts           rereadSource: header row on or off, transposed, through cellText and readColumn (4/d)
+        document.ts                 ImportedData gains columns; importDelimited delegates to import/ (1/c)
+        project-format/types.ts     ColumnMeta and SourceReading replace Reserved for `columns`; `sourceReading` added (scaffold 1, scaffold 4)
+        project-format/column-meta.ts  validates `columns` and `sourceReading` on parse (1/d; 4/d adds sourceReading)
+        recipe/types.ts             FilterCondition widened; SortStep, StackStep (scaffold 4)
+        recipe/filter.ts (4/a), recipe/stack.ts (4/b), recipe/sort.ts (4/c)
+        recipe/labels.ts            stepLabel: "Filtered: year ≥ 2019", "Stacked 5 columns into company / revenue" (scaffold 4, implemented)
+        recipe/broken.ts            brokenSteps: steps whose columns the source lacks (scaffold 4, implemented)
+        rename-column.ts            renames a column everywhere a project names it (3/c)
+        operations/source-cells.ts    data.setCells (3/a)
+        operations/source-rows.ts     data.insertRows, data.deleteRows (3/b)
+        operations/source-columns.ts  data.addColumn, data.renameColumn, data.deleteColumn, data.setColumnHidden (3/c)
+        operations/source-reading.ts  data.setHeaderRow, data.transpose (4/d)
+        operations/recipe-filter.ts   recipe.setFilter, recipe.clearFilter (4/a)
+        operations/recipe-stack.ts    recipe.stack (4/b)
+        operations/recipe-steps.ts    recipe.setSort, recipe.removeStep, recipe.moveStep (4/c)
+        operations/data.ts            data.setColumnType gains format and unreadable (scaffold 2); replaceData gains columns (1/d)
+        prepare-spec.ts               drops hidden columns after the recipe (3/c); per-kind field checks and broken steps (scaffold 4); stack identity and fields (4/b)
+        recipe/data-steps.ts          which steps the Data step edits; equality filters only, summary after the last step (4/a)
+      import/xlsx.ts                the only importer of read-excel-file, by dynamic import (3/d)
+      import/read-data-file.ts      a dropped or chosen file to text or a workbook's sheets (3/d)
+      steps/data/
+        ColumnHeader.tsx            name, type icon, format summary, three samples, menu trigger (2/a)
+        ColumnMenu.tsx              Read as and format (2/a); rename, hide, delete (3/c); sort (4/c)
+        ColumnNotices.tsx           the mixed-column and ambiguous-date notices (2/b)
+        DateReadingPicker.tsx       the two readings with the first three parsed values (2/b)
+        usePasteData.ts             paste on the Data step outside a cell (2/c)
+        DataGrid.tsx                the virtualized grid; wiring of cells, headers, row menu (scaffold 3 skeleton, 3/a)
+        grid/types.ts               CellAddress, CellRange, GridColumn, DataGridProps (scaffold 3)
+        grid/selection.ts           pure range math (3/a)
+        grid/clipboard.ts           range to TSV and TSV to a setCells input (3/a)
+        grid/GridCell.tsx           one cell: view, edit, active and selected states (3/a)
+        grid/RowMenu.tsx            row header with insert and delete (3/b)
+        RenameColumnDialog.tsx (3/c), SheetPicker.tsx (3/d)
+        TableBar.tsx                the second deskbar: renders AddColumn, ReadingControls, FilterRows, StackColumns (scaffold 3, scaffold 4)
+        AddColumn.tsx (3/c), ReadingControls.tsx (4/d), FilterRows.tsx (4/a), StackColumns.tsx (4/b)
+        Recipe.tsx                  the recipe list with remove, reorder and broken marks, and Summarize rows (4/c)
+      test/clipboard.ts             dispatches real ClipboardEvent paste and copy with a DataTransfer (scaffold 2)
+      test/xlsx-fixture.ts          builds a minimal .xlsx in memory with fflate (scaffold 3)
+
+### Reading (`src/core/reading/types.ts`)
+
+```ts
+/** How a column's numbers are written. Detection picks one per column. */
+export interface NumberFormat {
+  decimal: '.' | ',';
+  /** Thousands separator; '' for none. ' ' covers U+0020, U+00A0 and U+202F. */
+  group: '' | ',' | '.' | ' ' | "'";
+  /** Text before the number as written, such as "$", "€", "USD ". */
+  prefix: string;
+  /** Text after it, such as "%", " €", " kr". A suffix of "%" means a percent, stored 0 to 100. */
+  suffix: string;
+  /** "(1,234)" reads as -1234. */
+  parensNegative: boolean;
+}
+/** The fixed list of date formats. ISO covers today's YYYY-MM-DD and timestamps with a zone. */
+export type DatePattern =
+  | 'YYYY' | 'YYYY-MM' | 'MM/YYYY' | 'MMM YYYY' | 'MMMM YYYY'
+  | 'YYYY Qq' | 'Qq YYYY' | 'YYYY-Qq'
+  | 'ISO' | 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'DD.MM.YYYY' | 'D MMM YYYY' | 'MMM D, YYYY';
+export type ColumnFormat =
+  | { type: 'text' }
+  | { type: 'number'; number: NumberFormat }
+  | { type: 'date'; date: DatePattern };
+/** What reading one column found. Rows are 0-based indexes into the data rows. */
+export interface ColumnReading {
+  format: ColumnFormat;
+  /** Non-empty values that read under `format`, and all non-empty values. */
+  matched: number;
+  total: number;
+  /** Rows whose value did not read, at most 20, in row order. Empty unless the column is text. */
+  unread: number[];
+  /** For a text column: the format at least half its values read under, with its count. */
+  nearMiss?: { format: ColumnFormat; matched: number };
+  /** Two date readings that fit every value; the column stays text until one is chosen. */
+  ambiguous?: [DatePattern, DatePattern];
+}
+```
+
+`src/core/reading/numbers.ts`: `detectNumberFormat(values: readonly string[]): { format: NumberFormat; matched: number } | null` (the format most values read under; null when none read); `readNumber(text: string, format: NumberFormat): number | null` (null when the text does not read; empty and placeholders are handled by the caller); `numberText(value: number, format: NumberFormat): string` (the grid's display and edit text, `numberText(1234.5, de)` is "1.234,5").
+
+`src/core/reading/dates.ts`: `detectDatePatterns(values: readonly string[], heading: string): { patterns: DatePattern[]; matched: number } | null` (every pattern that reads the most values; two means ambiguous); `readDate(text: string, pattern: DatePattern): string | null` (the ISO text at the pattern's precision); `dateText(iso: string, pattern: DatePattern): string`.
+
+`src/core/reading/detect.ts`: `readColumn(heading: string, values: readonly string[]): ColumnReading`. `src/core/reading/cells.ts`: `readCell(text: string, format: ColumnFormat, column: string): number | string | null` (`@throws CellReadError` with the sentence from the Error model) and `cellText(value: unknown, format: ColumnFormat | undefined): string`; `export class CellReadError extends Error {}`.
+
+### Import (`src/core/import/`, `src/core/document.ts`)
+
+```ts
+/** One cell as an import source hands it over: text from delimited data, typed values from Excel. */
+export type Cell = string | number | boolean | Date | null;
+/** Today's shape plus how each column was read. `columns` is optional so existing callers still type-check. */
+export interface ImportedData {
+  rows: DataRow[];
+  fields: Record<string, FieldType>;
+  key: string;
+  columns?: Record<string, ColumnMeta>;
+}
+/** @throws Error with a sentence from the Error model when the table cannot be read or is over a limit. */
+export function tableFromCells(cells: readonly (readonly Cell[])[], id?: () => string): ImportedData;
+/** Delimited text to cells: tab when the first line has an unquoted tab, else semicolon when it has more unquoted semicolons than commas, else comma. @throws on bad quotes. */
+export function delimitedCells(text: string): string[][];
+/** "This file is 7.2 MB and has about 48,000 rows. Studio accepts up to 5 MB and 20,000 rows." */
+export function limitMessage(what: 'file' | 'text' | 'sheet', bytes: number | null, rows: number): string;
+```
+
+`importDelimited(text, id?)` keeps its signature and returns `tableFromCells(delimitedCells(text), id)` after `checkImportSize`. `inferField` and `coerceField` stay for today's callers.
+
+### Column metadata (`src/core/project-format/types.ts`)
+
+```ts
+/** RFC 04's per-column data, in `project.columns[name]`. Every key is optional; unknown keys are kept. */
+export interface ColumnMeta {
+  [key: string]: unknown;
+  /** How the column's text is read and shown. Absent: today's strict reading. */
+  format?: ColumnFormat;
+  /** Kept out of the prepared rows, so out of the chart and of everything published. */
+  hidden?: boolean;
+  /** The heading as first imported, so a replace matches a renamed column. */
+  importedAs?: string;
+}
+/** Scaffold 4. Absent means { headerRow: true, transposed: false }. */
+export interface SourceReading { headerRow: boolean; transposed: boolean }
+// StudioProjectV2: columns?: Record<string, ColumnMeta>; sourceReading?: SourceReading;
+```
+
+Parse refusals: "The column metadata for “Rate” is invalid." and "The source reading settings are invalid.". A `columns` entry for a column not in the source is kept (a later replace may bring it back). What the import found (counts, unread rows, near misses, ambiguous dates) is not stored: row indexes would go stale after any row insert, delete or cell edit. The notices recompute it with `readColumn` over the column's current values, which in a text column are the strings as written.
+
+### Operations
+
+Every input is parsed by hand with the readers in `src/core/operations/define.ts`; a bad field gives `OperationInputError` naming it. Labels are sentence case with no final period.
+
+| Name | Input | Label | Refusals |
+| --- | --- | --- | --- |
+| `data.setColumnType` (widened, scaffold 2) | `{ column; type: FieldType; format?: ColumnFormat; unreadable?: 'refuse' \| 'empty' }` | "Read Rate as number" (no format, today's); "Read Rate as number, as 1.234,5"; with `empty`: "Read Rate as number and leave 1 value empty" | today's identity and missing-column refusals; a value that does not read with `refuse`: the cell sentence |
+| `data.replaceData` (widened, 1/d) | today's `{ imported; mapping? }`, `imported.columns` optional | "Replace data" | today's |
+| `data.setCells` | `{ start: { row: number; column: string }; cells: string[][] }` (row is a source index; cells past the last row add rows, past the last column add columns "Column N") | "Edit Rate, row 6"; "Paste 12 cells"; "Clear 4 cells" (all empty) | the cell sentence; over 20,000 rows: "Studio accepts up to 20,000 rows."; the identity column: "The row identity cannot be edited." |
+| `data.insertRows` | `{ at: number; count: number }` (1 to 1000) | "Add a row"; "Add 3 rows" | over 20,000 rows |
+| `data.deleteRows` | `{ rows: string[] }` (identity values) | "Delete row 4"; "Delete 3 rows" | all rows: "Keep at least one data row."; an unknown id: "Row … is not in the data." |
+| `data.addColumn` | `{ at?: number; name?: string }` | "Add the column “Column 4”" | a duplicate or reserved name: today's heading sentences |
+| `data.renameColumn` | `{ column; name }` | "Rename Rate to Unemployment rate" | empty, duplicate, reserved or the identity key: "Give every column a unique, nonempty heading." / "Rename the reserved column heading before importing."; unknown column |
+| `data.deleteColumn` | `{ column }` | "Delete the column Note" | used by the chart: "Rate is used by the chart. Choose another field first."; used by a step: "Rate is used by the recipe step “Filtered: Rate ≥ 5”. Remove that step first."; the last column: "Keep at least one column." |
+| `data.setColumnHidden` | `{ column; hidden: boolean }` | "Hide Note from the chart and from readers"; "Show Note" | used by the chart (same sentence as delete) |
+| `data.setHeaderRow` | `{ on: boolean }` | "Use the first row as the header"; "Read the first row as data" | on with a first row that has empty or repeated values: the heading sentence |
+| `data.transpose` | `{}` | "Swap rows and columns" | over 1,000 rows (they would become columns): "Swapping would make 4,800 columns. Studio swaps tables of up to 1,000 rows."; a first column with empty or repeated values: the heading sentence |
+| `recipe.setFilter` | `{ id?: string; match: 'all' \| 'any'; conditions: FilterCondition[] }` (1 to 10 conditions) | "Filter rows: year ≥ 2019"; "Filter rows: 3 conditions" | a missing column (today's "The filter field is missing from the source."); a value that does not read in the column's format: the cell sentence |
+| `recipe.clearFilter` | `{ id: string }` | "Remove the filter" | unknown id |
+| `recipe.stack` | `{ id?: string; columns: string[]; key: string; value: string }` | "Stack 5 columns into company / revenue" | under 2 columns: "Choose at least two columns to stack."; mixed types: "Stack columns of one type. Rate is a number and Note is text."; key or value names taken: the heading sentence |
+| `recipe.setSort` | `{ by: { column: string; direction: 'ascending' \| 'descending' }[] }` (empty clears) | "Sort by Rate, largest first"; "Sort by Rate, smallest first"; "Remove the sort" | missing column |
+| `recipe.removeStep` | `{ id }` | "Remove the step “Filtered: year ≥ 2019”" | owner `columns`: "This step is managed in Columns." |
+| `recipe.moveStep` | `{ id; to: number }` | "Move “Filtered: year ≥ 2019” up" / "down" | out of range; moving a summarize step before a step that reads a column it removes: that step's missing-column sentence |
+
+### Recipe steps (`src/core/recipe/types.ts`, scaffold 4)
+
+```ts
+export type FilterCondition = { column: string } & (
+  | { op: 'equals' | 'notEquals' | 'gt' | 'gte' | 'lt' | 'lte'; value: string }
+  | { op: 'oneOf'; values: string[] }
+  | { op: 'isEmpty' | 'isNotEmpty' }
+);
+export interface FilterStep { kind: 'filter'; match: 'all' | 'any'; conditions: FilterCondition[] }
+export interface SortStep { kind: 'sort'; by: { column: string; direction: 'ascending' | 'descending' }[] }
+/** Fold: each listed column becomes a row with `key` holding its name and `value` its value. */
+export interface StackStep { kind: 'stack'; columns: string[]; key: string; value: string }
+export type RecipeStep = { id: string; owner: StepOwner } & (FilterStep | SummarizeStep | SortStep | StackStep);
+```
+
+Today's `{ column, op: 'equals', value }` and `match: 'all'` are members, so every saved recipe still parses. Comparisons read `value` in the column's format: numbers numerically, dates by ISO text, text with `localeCompare` for order and exact text for equality (today's `String(value ?? '')`). A stack adds the identity field `_studioStack` (JSON of the source row id and the column name), as summarize adds `_studioGroup`.
+
+### Grid (`src/steps/data/grid/types.ts`, scaffold 3)
+
+```ts
+/** View indexes: row in the rows shown, column in the visible columns. */
+export interface CellAddress { row: number; column: number }
+/** Where a selection started and where it ends now; a single cell has anchor equal to focus. */
+export interface CellRange { anchor: CellAddress; focus: CellAddress }
+export interface GridColumn { key: string; label: string; type: FieldType; format?: ColumnFormat; hidden: boolean }
+export interface DataGridProps {
+  rows: readonly DataRow[];
+  rowKey: string;
+  columns: readonly GridColumn[];
+  /** One operation per edit, paste, clear, insert or delete; false when refused (the notice shows why). */
+  onApply(call: OperationCall): boolean;
+}
+```
+
+`grid/selection.ts`: `bounds(range): { top; left; bottom; right }`, `moveFocus(range, key, extend: boolean, size: { rows; columns }): CellRange`, `selectAll(size)`, `contains(range, cell)`. `grid/clipboard.ts`: `rangeText(rows, columns, range): string` (TSV of `cellText` values) and `pasteCall(text, at: CellAddress, rows, columns): OperationCall` (a `data.setCells` call).
+
+## Phases
+
+### Phase 1: spreadsheet values read as meant (MVP)
+
+Demo: `bun run dev`, open `http://127.0.0.1:6007/#/new`, and paste this into "Or paste data": a header `Month;Rate;Change;Budget;Year` and rows such as `Mar 2020;4,4 %;(1,2);€1.234,50;2020`. "Create chart" opens the Data step, where the Type selects read Date, Number, Number, Number, Date; Download project shows `"columns": { "Rate": { "format": { "type": "number", "number": { "decimal": ",", "group": "", "prefix": "", "suffix": " %", "parensNegative": false } }, … } }`, and Rate has `representation: "percent"`. Pasting a column with `8.1*` among numbers keeps it text ("Type of Rate" reads Text). `bun run test -- reading-` passes, including the 20-file fixture suite. Useful on its own: real spreadsheet exports import correctly typed today, through the existing UI.
+
+**Scaffold brief (one agent on the landing branch, one commit).**
+1. Dependencies, exact: `read-excel-file` 9.3.17 (used from phase 3; added now so `bun.lock` changes once). `bun install` in the main checkout so lane symlinks see it. Check the entry point: write a throwaway one-sheet workbook with `src/test/xlsx-fixture.ts`'s approach, read it in node and in `bun run build` output, record which entry (`read-excel-file/browser` or `/universal`) works in both, and the lazy chunk size, in the Log. Delete the throwaway.
+2. Type files, complete, with JSDoc: `core/reading/types.ts`; `ColumnMeta` in `core/project-format/types.ts` (replacing `Reserved` for `columns`); `Cell` and the widened `ImportedData` in `core/document.ts`.
+3. Implemented now, so lanes stay independent: `core/import/limits.ts` (`limitMessage`); in `core/reading/numbers.ts` and `dates.ts` the strict subset only (plain numbers as today's `inferField` regex, format `{ decimal: '.', group: '', prefix: '', suffix: '', parensNegative: false }`; ISO dates as today's `validDate`); lanes a and b extend these files.
+4. Stubs that throw "not implemented": `core/reading/detect.ts`, `core/reading/cells.ts`, `core/import/delimited.ts`, `core/import/table.ts`, `core/project-format/column-meta.ts`.
+5. Fixtures: 20 synthesized spreadsheets in `src/__tests__/fixtures/spreadsheets/` (CSV, TSV and semicolon CSV, shaped like newsroom exports: BLS-style unemployment with `Mar 2020`, a German budget with decimal commas, a UK poll with `£` and `%`, quarterly GDP with `2021 Q1`, election results with thousands commas, a US daily series `03/14/2020`, an ambiguous `03/04/2020` series, a ZIP-code column with leading zeros, footnoted values `8.1*`, `n/a` placeholders, Swiss `1'234.5`, `(1,234)` negatives, and others), with `expected.json` giving every column's expected `ColumnReading` format, matched and total. Assert all 20 (synthesized files have no excuse for misses; the RFC's 18 of 20 is the bar for real files).
+6. Rewritten for Open decision 3 (year columns as dates), mechanically: in each named test, year-column values imported from text change from numbers to strings (`2024` to `'2024'`), their field type from `number` to `date`, and nothing else: `src/__tests__/document.test.ts` (the `Year: 2024` case at line 52, and the `place,year,value,upper` table), `src/__tests__/authoring.test.ts` (the `place,year,...` fixture at line 27 and the replacements at lines 189 and 333), `src/__tests__/operations-data.test.ts` (the `place,period,amount` imports at lines 204 and 239), `src/steps/data/recipe.browser.test.tsx` (REGIONS) and `src/steps/data/data.browser.ts` (`SUMMARY_ROWS`, which feeds the summary browser tests). Run each and record which fail only because of the rule; any other failure is a scaffold bug.
+7. Failing tests, from the cases below: `src/__tests__/reading-numbers.test.ts`, `reading-dates.test.ts`, `reading-columns.test.ts`, `import-table.test.ts`, `column-meta.test.ts`, `reading-fixtures.test.ts`; browser `src/library/paste-readings.browser.test.tsx`.
+8. Lint, typecheck and every test passing at 535292a green except the step 6 and step 7 files; record the scaffold SHA, the gate time and the `dist` JS size in the Log.
+
+Test cases (node unit tests unless marked browser):
+- Numbers, one per format: `1234.5`; `1,234.5`; `1,234,567`; `1.234,5`; `1.234.567,89`; `1 234,5` with U+0020, U+00A0 and U+202F; `1'234.5`; `$1,234`; `-$5` and `$-5`; `€1.234,50`; `1.234,50 €`; `USD 12`; `12%` stores 12; `12,5 %` stores 12.5; `(1,234)` stores -1234; `−3.2` (U+2212) stores -3.2; `+3.2`; `1e6` (plain only).
+- Number near misses: `1,23` is not grouping (decimal comma, 1.23, only when no value proves comma grouping); `1,2345` does not read under comma grouping; `007` and `02134` stay text (leading zeros); `1.234` alone is 1.234; `1,234` alone is 1234; a column with `1,234` and `1,5` reads decimal comma and `1,234` as 1.234; `$1,234` and `€5` in one column is not one format (text, near miss); `12%` beside `12` reads as text with a near miss; `8.1*` does not read.
+- Dates, one per pattern: `2020` (heading "Year"); `2020-03`; `03/2020`; `Mar 2020`; `March 2020`; `2021 Q1`, `Q1 2021`, `2021-Q1` (stored `2021-01`, Q2 stored `2021-04`); ISO `2020-03-04` and a zoned timestamp (today's output); `14/03/2020` (DD/MM); `03/14/2020` (MM/DD); `14.03.2020`; `4 March 2020`, `4 Mar 2020`; `March 4, 2020`; `dateText` gives back the written form for each.
+- Date near misses: `2020` under heading "Count" stays a number; `999` and `3000` under "Year" stay numbers; `31/02/2020` does not read; `03/04/2020` and `05/06/2021` alone fit DD/MM and MM/DD, so `ambiguous` is both and the format is text; adding `14/03/2020` settles DD/MM; `Mar 20` (two-digit year) stays text; `Marzo 2020` stays text.
+- Columns: placeholders `-`, `–`, `—`, `n/a`, `N/A`, `NA`, `..`, `…` count as empty; all-empty is text with total 0; 9 of 10 readable numbers gives text, `nearMiss` number with matched 9, `unread` [5]; 4 of 10 gives no near miss; more than 20 unread rows keeps the first 20.
+- Table: delimiter sniffing (tab, semicolon, comma, a quoted comma in a semicolon file); headings trimmed; duplicate, empty and reserved headings refused with today's sentences; a ragged row refused with "Row 7 has 4 values and the header has 3 columns." (row numbers count the header as row 1); a blank line is skipped; 20,001 rows refused; the identity key is `_rowId`, or `__rowId` when a column is called `_rowId`; typed Excel cells (number, Date, boolean, null) keep their type; a column mixing number cells and text cells is read from their text; `columns[name]` holds `format` and `importedAs` for every column, and nothing else.
+- Limits: `limitMessage('file', 7_200_000, 48_000)` is "This file is 7.2 MB and has about 48,000 rows. Studio accepts up to 5 MB and 20,000 rows."; text over 5 MB pasted gives the `text` form; the old "Choose a document smaller than 5 MB." callers keep working.
+- Column metadata in the project: `tableProject` writes `columns` and percent `representation`; `data.replaceData` with `imported.columns` stores them under the project's column names through the mapping, keeps `hidden`, and without `imported.columns` behaves as today; a project with valid `columns` round-trips byte-equal; `format` with an unknown type, a number format with `decimal: ';'` and `hidden: "yes"` are refused with "The column metadata for “Rate” is invalid."; unknown keys inside an entry are kept; an entry for a column not in the source is kept.
+- Fixtures: every column of all 20 files reads as `expected.json` says.
+- Browser (`paste-readings.browser.test.tsx`): pasting the Demo table on the new-chart screen and choosing "Create chart" opens Data with the Type selects reading Date, Number, Number, Number, Date and the grid showing the numbers as read; pasting the `8.1*` column keeps "Type of Rate" at Text.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/reading/numbers.ts | contracts, src/core/document.ts | src/__tests__/reading-numbers.test.ts | sonnet | pending | | `bun run test -- reading-numbers` and `bun run typecheck` pass; port 6341 unused |
+| b | M | src/core/reading/dates.ts | contracts, src/core/document.ts | src/__tests__/reading-dates.test.ts | opus | pending | | `bun run test -- reading-dates` and `bun run typecheck` pass; port 6342 unused |
+| c | M | src/core/reading/detect.ts, src/core/reading/cells.ts, src/core/import/delimited.ts, src/core/import/table.ts, src/core/document.ts, src/__tests__/reading-columns.test.ts, src/__tests__/import-table.test.ts | contracts, src/core/reading/numbers.ts | src/__tests__/reading-columns.test.ts, src/__tests__/import-table.test.ts | opus | pending | | `bun run test -- reading-columns import-table` and `bun run typecheck` pass; `STUDIO_TEST_PORT=6343 bunx playwright test e2e/library.spec.ts --project=studio-desktop` passes |
+| d | S | src/core/project-format/column-meta.ts, src/core/project-format/fields.ts, src/core/new-chart.ts, src/core/project.ts, src/core/operations/data.ts | contracts, src/core/project-format/parse.ts | src/__tests__/column-meta.test.ts, src/__tests__/project-format.test.ts | opus | pending | | `bun run test -- column-meta project-format` and `bun run typecheck` pass; port 6344 unused |
+
+Order: a, b, c and d start from the scaffold and run in parallel. `reading-fixtures.test.ts`, `paste-readings.browser.test.tsx` and the step 6 year-column rewrites (`document.test.ts`, `authoring.test.ts`, `operations-data.test.ts`, `recipe.browser.test.tsx`, the summary cases fed by `data.browser.ts`) pass only once a, b, c and d have all merged; they are the phase gate's check, in no lane's Done when. c's own tests use plain numbers, ISO dates and `8.1*`, which the scaffold's strict readers already handle.
+
+#### Lane a brief
+
+- Goal: `numbers.ts` reads every number format in the Spec and says which format a column uses.
+- Interface: `detectNumberFormat`, `readNumber`, `numberText` as in Contracts (Reading); `NumberFormat` from `core/reading/types.ts`.
+- Behavior: every "Numbers" and "Number near misses" case. Group separators must fall every three digits from the decimal point; a format with `group: '.'` requires `decimal: ','` and the reverse; the currency list is `$ € £ ¥ ₹` and the codes `USD EUR GBP JPY CHF CAD AUD`, before or after, with or without a space, kept verbatim in `prefix` or `suffix`; a minus may sit before or after the symbol; `numberText` writes the grouping back. Input is a string already trimmed by the caller; placeholders never reach this module.
+- Decisions already made: `1,234` alone is comma grouping and `1.234` alone a decimal point (Assumptions); percent is stored 0 to 100; no exponent outside the plain format.
+- Out of scope: column-level rules (unread rows, near misses, placeholders: 1/c); dates; any UI; locale data from the browser (`Intl` must not decide a reading).
+- Done when: `bun run test -- reading-numbers` and `bun run typecheck` pass.
+
+#### Lane b brief
+
+- Goal: `dates.ts` reads every date pattern in the Spec, detects which fit a column, and writes dates back in the pattern.
+- Interface: `detectDatePatterns`, `readDate`, `dateText` as in Contracts (Reading); `DatePattern` from `core/reading/types.ts`.
+- Behavior: every "Dates" and "Date near misses" case. `readDate` returns ISO at the pattern's precision (`2020`, `2020-03`, `2020-03-04`; quarters as their first month; `ISO` returns today's `toISOString()` for timestamps and `YYYY-MM-DD` for days); invalid calendar days do not read; English month names and three-letter abbreviations, any case; separators `/`, `-`, `.` and space only where the pattern has them; `YYYY` is offered only for whole numbers 1000 to 2999 under a year-like heading (Open decision 3: `year`, `yr`, `fy`, `date`, `period`, `time`, whole word, any case). When DD/MM and MM/DD fit equally, return both, day first listed first.
+- Decisions already made: two-digit years and other languages stay text; no date library; nothing reads the browser's locale or time zone (all dates are UTC calendar values).
+- Out of scope: picking between ambiguous readings (phase 2); column-level rules (1/c); UI.
+- Done when: `bun run test -- reading-dates` and `bun run typecheck` pass.
+
+#### Lane c brief
+
+- Goal: delimited text and Excel-style cells become `ImportedData` with every column read by the rules in the Spec, and `importDelimited` uses that path.
+- Interface: `readColumn` (detect.ts), `readCell`, `cellText`, `CellReadError` (cells.ts), `delimitedCells` (delimited.ts), `tableFromCells` (table.ts), all as in Contracts; `importDelimited(text, id?)` keeps its signature.
+- Behavior: every "Columns", "Table" and "Limits" case. `readColumn` normalizes placeholders to empty, tries dates first (so `2020` under "Year" is a date), then numbers, and builds `unread` and `nearMiss` from the best candidate; `ambiguous` columns are text. `tableFromCells` keeps every check `importDelimited` has today in the same order (headings, reserved names, empty data, row limit, ragged rows with the new sentence, repeated-headings size check, `checkImportSize` on the result) and writes `columns[name] = { format, importedAs }`. Line endings: `\r\n`, `\n` and `\r` all end a row; a leading BOM is dropped. Binary input (a NUL byte in the first 1 KB) is refused with "This is not text. Choose a CSV, TSV or XLSX file."
+- Decisions already made: Assumptions on placeholders, mixed columns and Excel cells; dates stored at read precision; the ragged-row sentence.
+- Out of scope: storing the metadata in the project (1/d); the readers' formats (1/a, 1/b: extend nothing in their files); the XLSX reader (3/d); UI.
+- Done when: `bun run test -- reading-columns import-table`, `bun run typecheck`, and `STUDIO_TEST_PORT=6343 bunx playwright test e2e/library.spec.ts --project=studio-desktop` pass (the paste path on the built app is unchanged).
+
+#### Lane d brief
+
+- Goal: column metadata lives in the project, survives a round trip and a replace, and new charts get it from the import.
+- Interface: `checkColumnMeta(value: unknown): void` in `column-meta.ts`, called from `checkProjectExtensions` in `fields.ts` (`@throws` the refusal sentences in Contracts); `tableProject(imported)` writes `columns` and `representation: 'percent'` for percent columns; `replaceSource(project, imported, mapping)` carries `imported.columns` through the mapping; `data.replaceData`'s parser accepts optional `imported.columns`.
+- Behavior: every "Column metadata in the project" case. A replace keeps the current `hidden` flag per mapped column, takes `format` from the new data (2/c later keeps the current format when the new values read under it), and keeps `importedAs` from the current project when the column was renamed. `parseProject` on a file without `columns` gives no `columns` key (unchanged files stay byte-equal).
+- Decisions already made: currency does not set `unit`; `columns` is keyed by the project's column names; an entry for a column not in the source is kept.
+- Out of scope: reading values (1/a to 1/c: the tests build `ImportedData` literally); hidden columns in prepared rows (3/c); `sourceReading` (4/d).
+- Done when: `bun run test -- column-meta project-format` and `bun run typecheck` pass; the `replaceData` cases live in `column-meta.test.ts`, because `operations-data.test.ts` and `authoring.test.ts` carry the year-rule rewrites until the gate.
+
+### Phase 2: columns say how they were read, and paste works anywhere
+
+Demo: paste the `DataMixed.dc.html` table; the Rate header reads "Text, 9 of 10 look like numbers", and the notice above the grid reads "Rate is read as text. 9 of 10 values look like numbers. Row 6 holds “8.1*”. A chart cannot use this column for values until it is a number." "Go to row 6" pages to the row and focuses the cell; "Read as number, leave row 6 empty" leaves the undo step "Read Rate as number and leave 1 value empty". A `03/04/2020` column shows "Dates in Day could be read two ways" with "Day first: 3 April 2020, 5 June 2021, 7 August 2022" against "Month first: March 4, 2020, …"; choosing one reads the column. The header button for Year reads "Year column, Date, as YYYY. Open column menu", and its menu offers Read as Number, Text, Date and the format. On the new-chart screen, Cmd/Ctrl+V anywhere creates the chart; on the Data step, a paste with no cell in edit opens "Start with your data" in replace mode with the text filled in.
+Depends on: phase 1
+
+**Scaffold brief.** `data.setColumnType` gains `format` and `unreadable` (implemented, about 30 lines in `core/operations/data.ts`, because 2/a and 2/b both call it), with its cases in `operations-data.test.ts`. Editor state gains `revealedCell: { row: string; column: string } | null` with actions `dataCellRevealed` and `dataCellRevealHandled` (`src/editor/state.ts`, `overlayReducers.ts`), and `DataGrid.tsx` honors it (page to the row, focus the cell), implemented. The import dialog gains `importDraft: string | null` in its open action so a paste can prefill it (`state.ts`, implemented; the dialog reads it in 2/c). Header rendering moves from `DataGrid.tsx` into a `ColumnHeader.tsx` stub that renders today's name and "Type of" select unchanged; `DataStep.tsx` renders `ColumnNotices.tsx` (stub returning null) and calls `usePasteData()` (stub doing nothing). `src/test/clipboard.ts` implemented. The replace-keeps-reading cases go into `operations-data.test.ts` (failing until 2/c). Rewritten for the column menu, failing until 2/a: the "Type of …" cases in `src/steps/data/grid.browser.test.tsx`, `src/steps/data/data-operations.browser.test.tsx` (the Year ISO case at lines 65 to 74) and `src/editor/storage-full.browser.test.tsx`, and the "Type of value" step in `e2e/studio.spec.ts`, each through a new `readAs(studio, column, type)` helper in `src/steps/data/data.browser.ts` and `e2e/support/data.ts`; same assertions otherwise. Failing tests from the cases below.
+
+Test cases (browser integration unless marked):
+- Header: each column's button has the name "<column> column, <format label>. Open column menu" and shows the type icon (`text-t`, `hash`, `calendar-blank`), the format label and the first three non-empty values as written; numbers right-aligned in mono.
+- Format labels (unit): "Text"; "Number"; "Number, as 1,234.5"; "Number, as 1.234,5"; "Number, as $1,234"; "Number, as 12%"; "Date, as YYYY"; "Date, as Mar 2020"; "Date, as Q1 2021"; "Date, as DD/MM/YYYY"; "Text, 9 of 10 look like numbers".
+- Read as: choosing Number on a text column whose values all read in the near-miss format gives one undo step "Read Rate as number, as 1,234.5" and the grid shows numbers; choosing Date on a column that does not read refuses with the cell sentence in the notice row and changes nothing; choosing Text on a number column keeps the values as written in the format ("1.234,5").
+- Format: changing a number column's format to decimal comma re-reads from its written text and records "Read Rate as number, as 1.234,5"; changing a date column's pattern re-reads likewise; undo restores the old values and format together.
+- Mixed notice: the exact sentence from the Demo with real counts; "Go to row 6" focuses the "Rate, row 6" cell on the page that holds it (start on page 1 with row 26 to prove paging); "Read as number, leave row 6 empty" empties only that row; the notice is gone afterwards and comes back on undo; a fully numeric column shows no notice (assert the notice region's absence after it was present for another column).
+- Notices follow the current values, not the import: editing row 6 to `8.1` removes the notice (it was there before the edit); editing row 3 to `x` afterwards brings it back as "8 of 10 values look like numbers. Row 3 holds “x”." and "Go to row 3" focuses that cell.
+- Ambiguous dates: both readings with the first three values parsed under each; choosing "Day first" reads the column and the header reads "Date, as DD/MM/YYYY"; undo returns to text with the picker.
+- Phone (390 by 844): the header menu and both notices work; the picker's two options fit without horizontal scroll.
+- Paste anywhere: on `#/new`, a paste event on the page body with spreadsheet text creates the chart and opens Data (no click on the text area first); a paste of JSON text on `#/new` behaves like today's JSON import; a paste while typing in the search or title field pastes into that field only; on the Data step, a paste with focus outside a cell editor opens the import dialog in replace mode with the text in "Or paste data" and "Replace data · keep this design" selected; a paste into a cell editor stays in the cell; on a chart open read-only in a second tab (viewer mode, seeded the way `viewer-mode.browser.test.tsx` does), a paste on the Data step opens no dialog and changes nothing.
+- Replace keeps the reading (unit, `operations-data.test.ts`, and browser): a chart whose Year is a number with a quantitative x axis, replaced with text whose Year is `2023`, `2024`, keeps Year a number and is not refused (the year rule alone would read it as a date and hit "The Year axis needs numeric data"); a decimal-comma Rate column replaced with `1,5`, `2,25` keeps the decimal-comma format; a number column replaced with values that do not read as numbers takes the new reading (and is refused only if the chart needs a number, as today).
+- Cell edits in format: typing `1.234,5` into a decimal-comma column stores 1234.5 and shows "1.234,5"; typing `abc` refuses with "“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text."; typing `Apr 2020` into a "Mar 2020" column stores `2020-04`.
+- New-chart copy (unit or browser): the drop zone caption reads "Copy cells from a spreadsheet and paste them anywhere on this page." above the existing "CSV, TSV or JSON data, up to 5 MB and 20,000 rows." (XLSX is added to the caption in 3/d).
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/steps/data/ColumnHeader.tsx, src/steps/data/ColumnMenu.tsx, src/core/reading/format-label.ts, src/__tests__/format-label.test.ts, src/steps/data/column-header.browser.test.tsx | contracts, src/ui/Menu.tsx | src/__tests__/format-label.test.ts, src/steps/data/column-header.browser.test.tsx, src/steps/data/grid.browser.test.tsx, src/steps/data/data-operations.browser.test.tsx, src/editor/storage-full.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6345 bunx playwright test e2e/studio.spec.ts --project=studio-desktop` passes |
+| b | M | src/steps/data/ColumnNotices.tsx, src/steps/data/DateReadingPicker.tsx, src/core/reading/alternatives.ts, src/__tests__/reading-alternatives.test.ts, src/steps/data/column-notices.browser.test.tsx | contracts, src/ui/Notice.tsx | src/__tests__/reading-alternatives.test.ts, src/steps/data/column-notices.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; port 6346 unused |
+| c | M | src/steps/data/usePasteData.ts, src/steps/data/ImportDialog.tsx, src/library/NewChartScreen.tsx, src/steps/data/DataGrid.tsx, src/steps/data/grid.ts, src/core/project.ts, src/steps/data/paste.browser.test.tsx, src/library/NewChartScreen.browser.test.tsx | contracts, src/test/clipboard.ts | src/steps/data/paste.browser.test.tsx, src/library/NewChartScreen.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/data/import-dialog.browser.test.tsx, src/__tests__/operations-data.test.ts, src/editor/viewer-mode.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6347 bunx playwright test e2e/library.spec.ts --project=studio-desktop` passes |
+
+(Lane briefs written while phase 1 runs.)
+
+### Phase 3: the grid, and Excel files
+
+Demo: a 20,000 by 30 project scrolls smoothly on a phone; click a cell and Shift+click another to select a range, Cmd/Ctrl+C, and paste into a spreadsheet as a table; copy a block from a spreadsheet and Cmd/Ctrl+V into the grid ("Paste 12 cells", one undo step); Enter edits, Escape cancels, Delete clears; the row header menu inserts and deletes rows; the column menu renames ("Rename Rate to Unemployment rate", the chart's axis follows), hides ("Hide Note from the chart and from readers", Publish's sentence drops Note) and deletes (refused while the chart uses the column); "Add column" in the table bar adds "Column 4". Dropping `budget.xlsx` with sheets "2023" and "2024" asks "Which sheet?" and imports the chosen one with typed numbers and dates.
+Depends on: phase 2
+
+**Scaffold brief.** First a spike, on throwaway branch `deliver/data-grid-spike` that is never merged: RAC `Table` in `Virtualizer` with `TableLayout`, 20,000 rows by 30 columns, arrow-key focus, a Shift+arrow range drawn from a pure range module, touch scroll; run the speed case below on studio-phone. Record the frame rate, the keyboard result and screen reader roles (`grid`, `row`, `gridcell`, `columnheader`) in the Log. Under 50 fps or broken keyboard: stop and bring Open decision 1 back to the user before going on. Then on the landing branch: `grid/types.ts`; a `DataGrid.tsx` skeleton on RAC Virtualizer that renders today's cells, `ColumnHeader` and a `grid/RowMenu.tsx` stub showing the row number, and takes `DataGridProps`; `TableBar.tsx` rendering an `AddColumn.tsx` stub (null) under the toolbar in `DataStep.tsx`; empty `source-cells.ts`, `source-rows.ts`, `source-columns.ts` operation lists registered in `registry.ts`; stubs for `grid/selection.ts`, `grid/clipboard.ts`, `core/rename-column.ts`, `src/import/xlsx.ts`, `src/import/read-data-file.ts`; `src/test/xlsx-fixture.ts` implemented. Helpers `src/test/grid.ts` and `e2e/support/grid.ts` (`cell`, `editCell`, `expectCell`) implemented against the gridcell design in Decisions. Rewritten, failing until 3/a: the "pages through rows with Next and Previous" case in `grid.browser.test.tsx` becomes "scrolls to the last row and edits it"; every textbox-per-cell assertion in the ten files named in Decisions (Cells) moves to the helpers with the same values asserted. Record main and lazy chunk sizes in the Log. Failing tests from the cases below.
+
+Test cases (browser integration unless marked):
+- Speed (e2e `e2e/data-grid.spec.ts`, studio-phone; boundary: frame rate measured on the built app with 4x CPU throttle): a seeded 20,000 by 30 project, scripted scroll from top to bottom over 3 s, frame times from `requestAnimationFrame`, median frame rate at least 50 and no frame over 100 ms.
+- Grid roles: one `grid` named "Data editor" with `columnheader`s for visible columns and `gridcell`s with "<column>, row <n>"; only rows near the viewport are in the DOM (fewer than 200 rows rendered for 20,000).
+- Selection (unit `grid-selection.test.ts`): arrow moves, Shift+arrow extends, edges clamp, Cmd/Ctrl+A selects all, Home and End, Page Up and Page Down by the visible row count; bounds of a reversed range.
+- Selection (browser): click then Shift+click selects the block (cells carry `aria-selected`); the active cell keeps focus.
+- Copy: Cmd/Ctrl+C on a 2 by 3 range puts exactly the TSV of the shown text (as formatted: "1.234,5") in the clipboard event; a single cell copies its text; a hidden column stays in the grid (dimmed, its header marked "Hidden") and in the copy, since the grid is the author's own data.
+- Paste: a 3 by 4 TSV block at a cell writes all 12 cells in one undo step "Paste 12 cells" and the full row list matches; a block past the last row adds rows; past the last column adds "Column N" columns; a block with one unreadable value is refused whole with the cell sentence and nothing changes; a paste over 20,000 rows is refused; text copied from Excel with a trailing newline and `\r\n` lines pastes the same block.
+- Editing: Enter or typing opens the editor; Enter commits ("Edit Rate, row 6"); Escape restores; Tab moves right; Delete on a range clears it ("Clear 4 cells"); in viewer mode the Data section stays inert, as `viewer-mode.browser.test.tsx` already asserts (unchanged).
+- Rows: "Insert row above" and "Insert row below" add an empty row there ("Add a row"); "Delete row" and deleting a selected range of rows ("Delete 3 rows"); deleting all rows is refused with "Keep at least one data row."; inserted rows get new identity values; undo restores the rows with their old identities.
+- Columns: "Add column" adds "Column 4" at the end, then "Column 5"; Rename opens a dialog, renames across the chart encoding, the recipe steps, `columns`, `sourceFields` and the published policy in one step, and a replace with the old heading still maps without remapping (`importedAs`); a duplicate or empty name is refused in the dialog; Hide keeps the column in the grid, marked "Hidden", removes it from `spec.data` and the Data step's "Prepared data" view, and with a published policy that lists Note, Publish's full sentence moves Note from the shipped columns to "stays in this project" (assert the sentence before and after); a filter on a hidden column still filters (hide after filtering, then check the full prepared row list); "Show" brings it back; hiding or deleting a column the chart uses is refused with "Rate is used by the chart. Choose another field first."; deleting a column a filter uses is refused naming the step.
+- Notices after row changes: with the `8.1*` text column, "Insert row above" on row 6 makes the notice read "Row 7 holds “8.1*”" and "Go to row 7" focuses it; deleting row 7 removes the notice.
+- Phone (390 by 844): tap selects a cell, double tap edits, the row and column menus open as sheets; no horizontal page scroll outside the grid's own scroller.
+- XLSX (unit `read-xlsx.test.ts` in node with the fixture builder): one sheet reads to cells with numbers, dates and text; several sheets list their names in order; an empty sheet gives "This workbook has no rows to import."; a non-workbook gives the not-a-workbook sentence; a 21,000-row sheet gives the sheet limit sentence.
+- XLSX (browser): dropping a one-sheet workbook on `#/new` creates the chart; a two-sheet workbook shows "Which sheet?" with both names as a radio group and imports the chosen one; the same in the import dialog with "Replace data · keep this design" keeps the design; the drop zone captions read "CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.".
+- XLSX (e2e `e2e/xlsx-upload.spec.ts`, studio-desktop; boundary: a real file chooser upload on the built app under the `/openstudio/` base path, loading the lazy reader chunk): choosing a workbook through "Choose a file" opens the Data step with its rows.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/steps/data/DataGrid.tsx, src/steps/data/grid.ts, src/steps/data/grid/selection.ts, src/steps/data/grid/clipboard.ts, src/steps/data/grid/GridCell.tsx, src/core/operations/source-cells.ts, src/__tests__/grid-selection.test.ts, src/__tests__/operations-source-cells.test.ts, e2e/data-grid.spec.ts | contracts, src/steps/data/grid/types.ts | src/steps/data/grid.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/data/data-operations.browser.test.tsx, src/steps/data/authoring.browser.test.tsx, src/steps/data/import-dialog.browser.test.tsx, src/library/NewChartScreen.browser.test.tsx, src/steps/publish/publish.browser.test.tsx, src/editor/navigation.browser.test.tsx, src/__tests__/grid-selection.test.ts, src/__tests__/operations-source-cells.test.ts, e2e/data-grid.spec.ts | opus | pending | | listed unit and browser tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6348 bunx playwright test e2e/data-grid.spec.ts --project=studio-phone` and `e2e/studio.spec.ts e2e/library.spec.ts --project=studio-desktop` pass |
+| b | S | src/steps/data/grid/RowMenu.tsx, src/core/operations/source-rows.ts, src/__tests__/operations-source-rows.test.ts, src/steps/data/rows.browser.test.tsx | contracts, src/steps/data/grid/types.ts | src/__tests__/operations-source-rows.test.ts, src/steps/data/rows.browser.test.tsx | sonnet | pending | | listed tests and `bun run typecheck` pass; port 6349 unused |
+| c | M | src/steps/data/ColumnMenu.tsx, src/steps/data/RenameColumnDialog.tsx, src/steps/data/AddColumn.tsx, src/core/operations/source-columns.ts, src/core/rename-column.ts, src/core/prepare-spec.ts, src/__tests__/operations-source-columns.test.ts, src/steps/data/columns.browser.test.tsx | contracts, src/core/shipped-data.ts | src/__tests__/operations-source-columns.test.ts, src/steps/data/columns.browser.test.tsx, src/__tests__/authoring.test.ts, src/__tests__/shipped-data.test.ts | opus | pending | | listed tests and `bun run typecheck` pass; port 6350 unused |
+| d | M | src/import/xlsx.ts, src/import/read-data-file.ts, src/steps/data/SheetPicker.tsx, src/steps/data/ImportDialog.tsx, src/library/new-chart-import.ts, src/library/NewChartScreen.tsx, src/__tests__/read-xlsx.test.ts, src/steps/data/xlsx-import.browser.test.tsx, e2e/xlsx-upload.spec.ts | contracts, src/test/xlsx-fixture.ts | src/__tests__/read-xlsx.test.ts, src/steps/data/xlsx-import.browser.test.tsx, src/steps/data/import-dialog.browser.test.tsx, src/library/NewChartScreen.browser.test.tsx, e2e/xlsx-upload.spec.ts | opus | pending | | listed tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6351 bunx playwright test e2e/xlsx-upload.spec.ts e2e/library.spec.ts --project=studio-desktop` passes |
+
+(Lane briefs written while phase 2 runs.)
+
+### Phase 4: the recipe: filter, sort, stack, header row and swap
+
+Demo: paste a wide table (`year,Apple,Microsoft,Alphabet,Amazon,Meta`); "Stack columns into series" with the five companies, names "company" and "revenue", then Line chart: five lines, three actions after the paste. "Filter rows" with "year ≥ 2019" and "company is one of Apple, Meta" (match all) lists "Filtered: year ≥ 2019 and company is one of 2 values" in the recipe; sort from the column menu adds "Sorted: revenue, largest first"; drag or "Move up" reorders; "Remove" drops a step. Unticking "First row is header" turns the headings into row 1 with "Column 1" to "Column 6" headings; "Swap rows and columns" transposes. Replacing with data that has no `company` column marks the stack step "Broken: Apple is missing", keeps the chart's last good data, and says so in the notice.
+Depends on: phase 3
+
+**Scaffold brief.** Widened `recipe/types.ts` and `isRecipeStep` in `project-format/parse.ts` for the new kinds (implemented, with parse cases); `recipe/labels.ts` and `recipe/broken.ts` implemented; `recipe/run.ts` dispatches `sort` and `stack` to stubs in `recipe/sort.ts` and `recipe/stack.ts`; `SourceReading` in `project-format/types.ts`; in `src/core/prepare-spec.ts`, implemented: `checkRecipeFields` checks each step by kind (today every non-filter step is treated as summarize, lines 31 to 39), and the broken-step path from the Error model (skip the recipe and keep `spec.data` when `brokenSteps` is non-empty), with node cases for prepare, reload through `parseProject`, and a source edit while broken; empty `recipe-filter.ts`, `recipe-stack.ts`, `recipe-steps.ts`, `source-reading.ts` operation lists registered; `TableBar.tsx` renders `ReadingControls.tsx`, `FilterRows.tsx` and `StackColumns.tsx` stubs (null) before `AddColumn`. Rewritten for the new filter control, failing until 4/a: the single-filter cases in `src/steps/data/data-operations.browser.test.tsx` (lines 150 to 181) and `src/steps/data/recipe.browser.test.tsx`, through a `filterRows(studio, conditions)` helper in `data.browser.ts`; the same rows asserted. Failing tests from the cases below.
+
+Test cases (browser integration unless marked; each step kind also has node cases for `runRecipe` with the full output rows):
+- Filter: each operator once on a number, a date and a text column (equals, not equals, greater, greater or equal, less, less or equal, is one of, is empty, is not empty); match all against match any on the same two conditions gives different full row lists; a value typed in the column's format ("1.234,5") compares as the number; a filter on a hidden column still works and the column still does not ship; editing a condition updates the existing step (same id, one undo step); a saved v2 file with today's single equality filter still opens and shows it as one condition.
+- Sort: smallest first and largest first from the column menu; numbers numerically, dates by date, text alphabetically with `localeCompare`; a second sort replaces the first; empty values last in both directions.
+- Stack: five number columns into company and revenue gives 5 rows per source row in source order with `_studioStack` identities; mixed types refused with the sentence; key or value names that collide refused; the wide-to-multi-line journey in three actions after the paste, asserting five series (the RFC's success criterion, as a browser test: it crosses no boundary).
+- Recipe list: steps in order with their labels; "Remove" and "Move up" and "Move down" record named steps; a `columns`-owned step shows "Managed in Columns" with no remove; the help text from Mock disagreements when empty; "Summarize rows" still works under the list.
+- Broken steps: a replace that drops a column a step uses succeeds, keeps `spec.data` equal to the previous prepared rows, marks that step "Broken: Apple is missing", and shows the notice; remapping (editing the step) or removing it re-prepares the chart; a replace whose headers all match replays the recipe with no remapping and no broken step (the RFC's success criterion).
+- Broken steps on reload: a project saved with a broken step reopens from the library with its last good data and the broken mark (no damaged row), and editing a cell while it is broken records the edit and leaves the chart's rows unchanged. A replace missing a column the chart uses is still refused with "Map the replacement fields: …" (`operations-data.test.ts:217` and `authoring.test.ts:68` keep passing unchanged: the columns they leave out are chart columns). A replace missing an unused column drops it with the notice.
+- Data step view: a single `gt` or `oneOf` filter is not shown as the Data step's equality filter in `dataStepsView`, the toolbar summary or `preparationLabel` (assert the label before and after); setting a summary with a stack step first inserts the summary after the stack, not at index 0, and the full prepared rows match.
+- Canonical filter values: a filter "Rate ≥ 1.234,5" on a decimal-comma column stores `1234.5`; changing Rate's format to "1,234.5" afterwards keeps exactly the same prepared rows and shows the condition as "Rate ≥ 1,234.5".
+- Stack in prepare: after a stack, `prepareSpec`'s identity is `_studioStack` (not the source key, which repeats), the chart can use the key and value columns, and a line chart over them passes `checkVisualization` with five series.
+- Header row: off turns the headings into the first data row and names columns "Column 1" onward, re-reading types; on again restores the original headings; a first row with repeats refuses with the heading sentence; the state round-trips in `sourceReading`.
+- Swap: transposes a 3 by 4 table into 4 by 3 with the first column's values as headings, re-reading types; swap twice returns the original table and readings; refused when the first column has repeats or empty values, and with 1,001 rows (1,000 swaps).
+- Phone (390 by 844): the filter and stack dialogs fit; the recipe list's reorder works with buttons (no drag needed).
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/recipe/filter.ts, src/core/recipe/data-steps.ts, src/core/operations/recipe-filter.ts, src/steps/data/FilterRows.tsx, src/steps/data/FilterConditionRow.tsx, src/__tests__/recipe-filter.test.ts, src/__tests__/recipe-data-steps.test.ts, src/steps/data/filter-rows.browser.test.tsx | contracts, src/core/recipe/labels.ts | src/__tests__/recipe-filter.test.ts, src/__tests__/recipe-data-steps.test.ts, src/steps/data/filter-rows.browser.test.tsx, src/steps/data/data-operations.browser.test.tsx, src/steps/data/recipe.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; port 6352 unused |
+| b | M | src/core/recipe/stack.ts, src/core/prepare-spec.ts, src/core/operations/recipe-stack.ts, src/steps/data/StackColumns.tsx, src/__tests__/recipe-stack.test.ts, src/steps/data/stack-columns.browser.test.tsx | contracts, src/core/recipe/summarize.ts | src/__tests__/recipe-stack.test.ts, src/steps/data/stack-columns.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; port 6353 unused |
+| c | M | src/core/recipe/sort.ts, src/core/operations/recipe-steps.ts, src/steps/data/Recipe.tsx, src/steps/data/preparation.ts, src/steps/data/ColumnMenu.tsx, src/__tests__/recipe-steps.test.ts, src/steps/data/recipe-list.browser.test.tsx | contracts, src/core/recipe/broken.ts | src/__tests__/recipe-steps.test.ts, src/steps/data/recipe-list.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; port 6354 unused |
+| d | M | src/core/import/reading.ts, src/core/operations/source-reading.ts, src/core/project-format/column-meta.ts, src/core/project.ts, src/steps/data/ReadingControls.tsx, src/__tests__/source-reading.test.ts, src/steps/data/reading-controls.browser.test.tsx, src/steps/data/broken-steps.browser.test.tsx | contracts, src/core/import/table.ts | src/__tests__/source-reading.test.ts, src/steps/data/reading-controls.browser.test.tsx, src/steps/data/broken-steps.browser.test.tsx, src/__tests__/authoring.test.ts, src/__tests__/operations-data.test.ts | opus | pending | | listed tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6355 bunx playwright test e2e/project-format.spec.ts --project=studio-desktop` passes |
+
+(Lane briefs written while phase 3 runs.)
+
+## Log
+
+- 2026-11-28: plan written against main at 535292a (operations sprint merged). Not critiqued; no scaffold. Dependency check, npm metadata only: read-excel-file 9.3.17 chosen; RAC 1.22.1 already installed for the grid. Checked in node that OpenChart 9.2.2 draws `2015` and `2020-01` as temporal values.
+- 2026-11-29: plan critique applied (8 findings, all accepted after checking): broken steps get a contract for prepare, reload and source edits, plus an unused-column rule (Open decision 5); `checkRecipeFields` per kind and broken steps go to the phase 4 scaffold, `prepare-spec.ts` to 4/b for the stack identity; the grid's cells become gridcells with a textbox on edit, and the ten files of textbox assertions are rewritten through `src/test/grid.ts` and `e2e/support/grid.ts` by the phase 3 scaffold; viewer mode keeps the Data section inert, and 2/c's paste listener checks viewer mode; hidden columns drop in `prepareSpec` after the recipe (3/c owns `prepare-spec.ts`, not `project.ts`), and Publish names them as withheld; `data-steps.ts` goes to 4/a with cases, and filter values are stored canonical; replace keeps the current reading when new values read under it (2/c owns `project.ts`); `ColumnMeta.detection` is dropped and the notices recompute from current values.
