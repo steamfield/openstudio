@@ -25,7 +25,7 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 | --- | --- | --- | --- | --- |
 | 1 | 04 Data input and grid | Execution plan written and critiqued, not started | Get the user's answers to its open decisions, then run `sprint-data-grid.md` under `ce:deliver` | 02, 20 (done) |
 | 1a | 09 Tables | Execution plan written and critiqued, not started | Same: open decisions, then `sprint-tables.md`. Its phase 2 is RFC 21 engine work | 02, 20 (done); alongside 04 |
-| 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
+| 2 | 05 Chart catalog | Execution plan written and critiqued, not started | Run `sprint-chart-catalog.md` under `ce:deliver`. The RFC's phase 1 is the plan's phases 1 and 2 (registry, then the tab), so "05 phase 1" below means `catalog-phase-2`; phases 1, 2, 4 and 5 can run before 04 finishes; phase 3 (several Values) needs 04 phase 4 merged to main, with the items listed in the plan for the grid session | 04 phase 4 for its phase 3 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
 | 4 | 07 Annotations and text | Technical RFC reviewed | Execution plan from the RFC. Phases 4 and 5 wait on RFC 21's placement tools | 05 (`carryOver`) |
 | 5 | 11 Export and embed bundle | Technical RFC reviewed | Execution plan from the RFC | 05, 06, 07 |
@@ -46,7 +46,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 02 | [Editor workflow and information architecture](02-editor-workflow.md) | in the execution plan | [sprint-editor-shell.md](sprint-editor-shell.md) | `Library`, `NewChart`, `Data`, `DataError`, `NoData`, `ChartType`, `ChartTypeTags`, `Main`, `Selected`, `Annotate`, `Layout`, `Publish`, `RenderError`, `StorageFull`, `Phone`, `DocMenu` | Done |
 | 03 | [Local chart library](03-chart-library.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Library`, `NewChart`, `StorageFull`, `DocMenu` | Done |
 | 04 | [Data input and the data grid](04-data-input-and-grid.md) | in the execution plan | [sprint-data-grid.md](sprint-data-grid.md) | `NewChart`, `Data`, `DataError`, `DataMixed`, `DataRange`, `DataRecipe`, `DataDates`, `DataDialogs`, `ColumnsValues` | Planned |
-| 05 | [Chart type gallery and catalog](05-chart-catalog.md) | [RFC](technical/05-chart-catalog.md) | not written | `NoData`, `ChartType`, `ChartTypeTags`, `Phone`, `Pickers`, `DataRecipe`, `ColumnsValues`, `ColumnsRoles`, `PhoneSheets` | RFC reviewed |
+| 05 | [Chart type gallery and catalog](05-chart-catalog.md) | [RFC](technical/05-chart-catalog.md) | [sprint-chart-catalog.md](sprint-chart-catalog.md) | `NoData`, `ChartType`, `ChartTypeTags`, `Phone`, `Pickers`, `DataRecipe`, `ColumnsValues`, `ColumnsRoles`, `PhoneSheets` | Planned |
 | 06 | [Refine: axes, colors, labels and sorting](06-refine-controls.md) | [RFC](technical/06-refine-controls.md) | not written | `Main`, `Selected`, `RenderError`, `Phone`, `Pickers`, `RefineHighlight`, `RefineBars`, `RefineVariants` | RFC reviewed |
 | 07 | [Annotate: text, annotations and tooltips](07-annotations-and-text.md) | [RFC](technical/07-annotations-and-text.md) | not written | `Annotate`, `Publish`, `AnnotatePhone`, `AnnotateVariants`, `PhoneSheets` | RFC reviewed |
 | 08 | [Maps: choropleth and symbol](08-maps.md) | not written | not written | none yet | Product plan only |
