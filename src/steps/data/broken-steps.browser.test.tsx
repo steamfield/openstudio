@@ -57,6 +57,12 @@ test('a replace that drops a stacked column keeps the last good rows until the s
     .toMatchTextContent('Broken: Apple is missing');
   const replaced = await downloadProject(studio);
   expect(replaced.spec.data).toEqual(before.spec.data);
+  // The recipe's row count follows the rows the chart keeps, not the recipe run on the new data.
+  await expect
+    .element(
+      studio.getByText(`1 source rows, ${before.spec.data.length} prepared rows`, { exact: true }),
+    )
+    .toBeVisible();
   expect(replaced.source.map(({ _rowId: _id, ...row }: Record<string, unknown>) => row)).toEqual([
     { year: '2021', Microsoft: 168, Alphabet: 257 },
   ]);

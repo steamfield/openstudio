@@ -2,6 +2,7 @@
 
 import { type JSX, useEffect, useState } from 'react';
 import type { DataPreparation } from '../../core/operations/data-recipe';
+import { brokenSteps } from '../../core/recipe/broken';
 import { dataFilterRows, dataStepsView, withDataSteps } from '../../core/recipe/data-steps';
 import { runRecipe } from '../../core/recipe/run';
 import { useEditor } from '../../editor/EditorProvider';
@@ -66,10 +67,13 @@ export function Recipe(): JSX.Element {
     (option) => option.value !== NONE && option.label === filter?.value,
   );
   const numericOptions = options.filter((option) => option.icon === 'hash');
-  const preview = runRecipe(
-    source,
-    withDataSteps(recipe, previewDraft, () => 'preview'),
-  );
+  // While a held step is broken the chart keeps its last good rows, and so does this count.
+  const preview = brokenSteps(source, recipe).length
+    ? project.spec.data
+    : runRecipe(
+        source,
+        withDataSteps(recipe, previewDraft, () => 'preview'),
+      );
 
   function applyPreparation(preparation: DataPreparation) {
     if (apply({ name: 'data.setPreparation', input: preparation }) && preparation.restore)
