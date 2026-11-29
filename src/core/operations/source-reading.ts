@@ -10,7 +10,7 @@
 import type { FieldMetadata } from '@opendata-ai/openchart-core';
 import { pickedSpec } from '../chart-type';
 import { compose, isComposition } from '../composition';
-import { DEFAULT_READING, rereadSource } from '../import/reading';
+import { DEFAULT_READING, dataColumns, rereadSource } from '../import/reading';
 import type { ImportedData } from '../import/types';
 import { prepareSpec } from '../prepare-spec';
 import { prepareProject, type StudioProject, updateSpec } from '../project';
@@ -104,13 +104,6 @@ function readFields(imported: ImportedData): Record<string, FieldMetadata> {
   ]);
 }
 
-/** The data columns of `fields` in order: every field except the row identity. */
-function columnOrder(fields: Record<string, FieldMetadata> | undefined): string[] {
-  return Object.entries(fields ?? {})
-    .filter(([, field]) => field.role !== 'identity')
-    .map(([heading]) => heading);
-}
-
 /**
  * The column metadata for the new headings: each takes its fresh format, and keeps the rest of
  * the entry (hidden, the heading it was imported as) of the column it stands for. A header
@@ -125,7 +118,7 @@ function readColumns(
 ): Record<string, ColumnMeta> {
   const previous = readingOf(project);
   const samePositions = previous.transposed === reading.transposed;
-  const oldHeadings = columnOrder(project.sourceFields);
+  const oldHeadings = dataColumns(project);
   const newHeadings = Object.keys(imported.fields);
   return Object.fromEntries(
     Object.entries(imported.columns ?? {}).map(([heading, meta]) => {

@@ -55,16 +55,20 @@ export function filterInsertIndex(recipe: readonly RecipeStep[]): number {
 
 /**
  * The filter the "Filter rows" control edits: the last Data-owned filter step, whatever its
- * conditions, unless a stack comes after it. A stack changes the columns, so a filter before it
- * cannot read what the stack makes; then there is none and the control adds one at
- * {@link filterInsertIndex}, after the stack. Undefined also when there is no Data filter.
+ * conditions, unless a stack sits between it and {@link filterInsertIndex}. A stack there changes
+ * the columns, so a filter before it cannot read what the stack makes; then there is none and the
+ * control adds one at {@link filterInsertIndex}, after the stack. A Columns-owned stack after the
+ * insert index does not block, since a new filter would land before it too. Undefined also when
+ * there is no Data filter.
  * @throws Never.
  */
 export function editableFilter(recipe: readonly RecipeStep[]): FilterRecipeStep | undefined {
   const index = recipe.findLastIndex((step) => step.owner === 'data' && step.kind === 'filter');
   const step = recipe[index];
   if (step?.kind !== 'filter') return undefined;
-  const stackedAfter = recipe.slice(index + 1).some((later) => later.kind === 'stack');
+  const stackedAfter = recipe
+    .slice(index + 1, filterInsertIndex(recipe))
+    .some((later) => later.kind === 'stack');
   return stackedAfter ? undefined : step;
 }
 

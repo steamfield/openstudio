@@ -84,3 +84,47 @@ describe('recipe.setFilter refusals', () => {
     ]);
   });
 });
+
+/** "Region,year,value" sorted by Region, charted as Lines, then replaced with `year,value`. */
+function chartWithBrokenSort(): StudioProject {
+  let id = 0;
+  const newId = () => `n${++id}`;
+  const table = tableProject(importDelimited('Region,year,value\nWest,2024,4\nEast,2025,6', newId));
+  const sorted = after(table, 'recipe.setSort', {
+    by: [{ column: 'Region', direction: 'descending' }],
+  });
+  const roles = { x: 'year', y: 'value', series: '', end: '' };
+  const lines = after(sorted, 'chartType.compose', { type: 'line', roles });
+  const imported = importDelimited('year,value\n2024,7\n2025,8\n2026,0', newId);
+  return after(lines, 'data.replaceData', { imported, mapping: {} });
+}
+
+describe('recipe.setFilter while a step the project holds is broken', () => {
+  it('records a new filter beside the broken sort and keeps the last good rows', () => {
+    const broken = chartWithBrokenSort();
+    const result = run(broken, 'recipe.setFilter', {
+      match: 'all',
+      conditions: [{ column: 'value', op: 'gt', value: '5' }],
+    });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.recipe.map(({ kind }) => kind)).toEqual(['sort', 'filter']);
+    expect(result.project.recipe[1]).toMatchObject({
+      owner: 'data',
+      conditions: [{ column: 'value', op: 'gt', value: '5' }],
+    });
+    expect(result.project.spec.data).toEqual(broken.spec.data);
+  });
+
+  it('still refuses a new filter that reads a column the source lacks', () => {
+    expect(
+      run(chartWithBrokenSort(), 'recipe.setFilter', {
+        match: 'all',
+        conditions: [{ column: 'Region', op: 'equals', value: 'West' }],
+      }),
+    ).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'The filter field is missing from the source.',
+    });
+  });
+});
