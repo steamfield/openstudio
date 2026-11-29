@@ -1,16 +1,19 @@
 /**
- * One source column's header in the Data grid. Today it shows the column name and the
- * "Type of <column>" select; lane 2/a replaces that with the type icon, the format label, three
- * sample values and the column menu button, "<column> column, <format label>. Open column menu".
+ * One source column's header in the Data grid: the column menu button, named
+ * "<column> column, <format label>. Open column menu", with the type icon and the column name,
+ * then the format label and the first three non-empty values as written.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import type { JSX } from 'react';
+import { type JSX, useMemo } from 'react';
 import type { FieldType } from '../../core/document';
 import type { OperationCall } from '../../core/operations/types';
-import type { ColumnFormat } from '../../core/reading/types';
-import { Select } from '../../ui';
-import { TYPE_OPTIONS } from './grid';
+import { cellText, columnFormat } from '../../core/reading/cells';
+import { readColumn } from '../../core/reading/detect';
+import { formatLabel } from '../../core/reading/format-label';
+import type { ColumnFormat, ColumnReading } from '../../core/reading/types';
+import { Button, Icon, type IconName } from '../../ui';
+import { ColumnMenu } from './ColumnMenu';
 
 /** Props for {@link ColumnHeader}. */
 export interface ColumnHeaderProps {
@@ -29,22 +32,66 @@ export interface ColumnHeaderProps {
   onApply(call: OperationCall): boolean;
 }
 
+const TYPE_ICONS: Record<FieldType, IconName> = {
+  text: 'text-t',
+  number: 'hash',
+  date: 'calendar-blank',
+};
+
+const SAMPLE_COUNT = 3;
+
+/** The column's label, read from the current values so a text column's near miss stays current. */
+function headerLabel(type: FieldType, format: ColumnFormat, reading: ColumnReading): string {
+  const nearMiss = type === 'text' ? reading.nearMiss : undefined;
+  return formatLabel(format, type, nearMiss && { ...nearMiss, total: reading.total });
+}
+
 /**
  * The header cell's contents for `column`, rendered inside the grid's column header cell.
  * @throws Never.
  */
-export function ColumnHeader({ column, type, onApply }: ColumnHeaderProps): JSX.Element {
+export function ColumnHeader({
+  column,
+  type,
+  format,
+  rows,
+  onApply,
+}: ColumnHeaderProps): JSX.Element {
+  const { current, texts, reading } = useMemo(() => {
+    const current = columnFormat(type, format);
+    const texts = rows.map((row) => cellText(row[column], current));
+    return { current, texts, reading: readColumn(column, texts) };
+  }, [rows, column, type, format]);
+  const label = headerLabel(type, current, reading);
+  const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
+  const trigger = (
+    <Button variant="ghost" aria-label={`${column} column, ${label}. Open column menu`}>
+      <Icon name={TYPE_ICONS[type]} />
+      <span className="type-label-strong max-w-48 truncate">{column}</span>
+    </Button>
+  );
   return (
     <div className="grid gap-1">
-      <span className="type-label-strong max-w-48 truncate" title={column}>
-        {column}
-      </span>
-      <Select
-        label={`Type of ${column}`}
-        options={TYPE_OPTIONS}
-        value={type}
-        onChange={(next) => onApply({ name: 'data.setColumnType', input: { column, type: next } })}
+      <ColumnMenu
+        column={column}
+        type={type}
+        current={current}
+        texts={texts}
+        reading={reading}
+        trigger={trigger}
+        onApply={onApply}
       />
+      <span className="type-caption px-3 text-muted">{label}</span>
+      <ul
+        className={type === 'number' ? 'type-data grid px-3 text-right' : 'type-caption grid px-3'}
+      >
+        {samples.map((sample, index) => (
+          // Samples can repeat, so their place is part of the key.
+          <li key={`${index}:${sample}`} className="truncate text-ink-2">
+            {sample}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
