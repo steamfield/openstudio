@@ -2,7 +2,6 @@
 
 import { type JSX, useMemo } from 'react';
 import { sourceIdentityField } from '../../core/project';
-import { dataStepsView } from '../../core/recipe/data-steps';
 import { useEditor } from '../../editor/EditorProvider';
 import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';
@@ -40,7 +39,6 @@ function SourceGrid(): JSX.Element {
 export function DataStep(): JSX.Element {
   const { state, spec } = useEditor();
   const project = state.history.present;
-  const managedInColumns = project.recipe.some((step) => step.owner === 'columns');
   usePasteData();
 
   return (
@@ -62,10 +60,7 @@ export function DataStep(): JSX.Element {
         className="flex min-w-0 flex-col border-t border-line-strong lg:border-t-0 lg:border-l"
       >
         <div className="grow">
-          <Section
-            title="Recipe"
-            meta={recipeMeta(dataStepsView(project.recipe), managedInColumns)}
-          >
+          <Section title="Recipe" meta={recipeMeta(project.recipe)}>
             <Recipe />
           </Section>
           <Section title="Samples">

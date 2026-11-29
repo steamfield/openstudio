@@ -176,21 +176,20 @@ test('a saved file with today’s single equality filter opens showing one condi
 test('a greater-than filter is not the Data step’s filter, and a summary goes after it', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, REGIONS);
-  const recipeSection = studio.getByRole('button', { name: 'Recipe No steps', exact: true });
-  await expect.element(recipeSection).toBeVisible();
+  const recipeSection = (meta: string) =>
+    studio.getByRole('button', { name: `Recipe ${meta}`, exact: true });
+  await expect.element(recipeSection('No steps')).toBeVisible();
 
   await filterRows(studio, [{ column: 'value', op: 'gt', value: '15' }]);
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Filter rows: value > 15');
-  await expect.element(recipeSection).toBeVisible();
+  await expect.element(recipeSection('Filter')).toBeVisible();
   await expect.element(select(recipe(studio), 'Filter field')).toHaveTextContent('All rows');
 
   await summarize(studio, 'Sum', 'region', 'value');
   await expect
     .element(undoButton(studio))
     .toHaveAccessibleDescription('Summarize: sum of value by region');
-  await expect
-    .element(studio.getByRole('button', { name: 'Recipe Summary', exact: true }))
-    .toBeVisible();
+  await expect.element(recipeSection('Filter, summary')).toBeVisible();
   const saved = await downloadProject(studio);
   expect(saved.recipe.map((step: RecipeStep) => [step.kind, step.owner])).toEqual([
     ['filter', 'data'],
