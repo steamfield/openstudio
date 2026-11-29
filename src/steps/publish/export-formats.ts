@@ -8,9 +8,12 @@ const CHART_FORMATS: SegmentedOption<ExportFormat>[] = [
   { value: 'png', label: 'PNG' },
   { value: 'csv', label: 'CSV' },
 ];
-const TABLE_FORMATS: SegmentedOption<ExportFormat>[] = [{ value: 'csv', label: 'CSV' }];
+const TABLE_FORMATS: SegmentedOption<ExportFormat>[] = [
+  { value: 'png', label: 'PNG' },
+  { value: 'csv', label: 'CSV' },
+];
 
-/** The "Export format" segments: CSV alone for a table, else SVG, PNG and CSV. */
+/** The "Export format" segments: PNG and CSV for a table, else SVG, PNG and CSV. */
 export function exportFormatOptions(isTable: boolean): SegmentedOption<ExportFormat>[] {
   return isTable ? [...TABLE_FORMATS] : [...CHART_FORMATS];
 }
