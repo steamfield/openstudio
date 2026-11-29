@@ -1,15 +1,21 @@
 /**
- * The table bar's "Add column" button, which adds "Column N" at the end through
- * `data.addColumn`. Lane 3/c implements it; until then it renders nothing.
+ * The table bar's "Add column" button, which adds an empty "Column N" at the end of the source
+ * through `data.addColumn`.
  */
 
 import type { JSX } from 'react';
+import { useEditor } from '../../editor/EditorProvider';
+import { Button } from '../../ui';
 
 /**
- * Nothing yet; lane 3/c renders the "Add column" button here, reading the editor through
- * `useEditor()`.
- * @throws Never.
+ * The "Add column" button, reading the editor through `useEditor()`.
+ * @throws Never: a refusal shows in the notice row.
  */
-export function AddColumn(): JSX.Element | null {
-  return null;
+export function AddColumn(): JSX.Element {
+  const { apply } = useEditor();
+  return (
+    <Button variant="ghost" onPress={() => apply({ name: 'data.addColumn', input: {} })}>
+      Add column
+    </Button>
+  );
 }

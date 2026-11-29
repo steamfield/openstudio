@@ -1,7 +1,8 @@
 /**
- * A source column's menu in the Data grid: "Read as" Text, Number or Date, and for number and
- * date columns the formats the column could be read in. Every choice applies
- * `data.setColumnType` as one undo step.
+ * A source column's menu in the Data grid: "Read as" Text, Number or Date; for number and date
+ * columns the formats the column could be read in; then Rename, Hide or Show, and Delete. Every
+ * choice but Rename applies one operation as one undo step; Rename asks the header to open its
+ * dialog.
  */
 
 import type { JSX, ReactElement } from 'react';
@@ -27,6 +28,10 @@ export interface ColumnMenuProps {
   reading: ColumnReading;
   /** The header button that opens the menu. */
   trigger: ReactElement;
+  /** Whether the column is hidden from the chart and readers, so the menu offers Show. */
+  hidden: boolean;
+  /** Opens the rename dialog for the column. */
+  onRename(): void;
   /** Applies one operation as one undo step; false when it is refused. */
   onApply(call: OperationCall): boolean;
 }
@@ -107,8 +112,27 @@ function choiceLabel(format: ColumnFormat): string {
   return formatExample(format) ?? numberText(1234.5, PLAIN_NUMBER);
 }
 
+/** Rename, Hide or Show, and Delete: the changes to the column itself. */
+function columnSection({ column, hidden, onRename, onApply }: ColumnMenuProps): MenuSection {
+  const items: MenuItem[] = [
+    { id: 'rename', label: 'Rename', onAction: onRename },
+    {
+      id: 'visibility',
+      label: hidden ? 'Show' : 'Hide',
+      onAction: () => onApply({ name: 'data.setColumnHidden', input: { column, hidden: !hidden } }),
+    },
+    {
+      id: 'delete',
+      label: 'Delete',
+      isDanger: true,
+      onAction: () => onApply({ name: 'data.deleteColumn', input: { column } }),
+    },
+  ];
+  return { id: 'column', items };
+}
+
 /** The "Read as" and "Format" sections for the column. */
-function menuSections(props: ColumnMenuProps): MenuSection[] {
+function readingSections(props: ColumnMenuProps): MenuSection[] {
   const { column, type, current, texts, reading, onApply } = props;
   const setType = (next: FieldType, format: ColumnFormat | undefined) =>
     onApply({
@@ -132,11 +156,11 @@ function menuSections(props: ColumnMenuProps): MenuSection[] {
 }
 
 /**
- * The column menu opened from `trigger`, with "Read as" and, for number and date columns, "Format".
+ * The column menu opened from `trigger`, with "Read as", for number and date columns "Format",
+ * and the Rename, Hide or Show, and Delete items.
  * @throws Never: a refused choice is reported by `onApply` in the notice row.
  */
 export function ColumnMenu(props: ColumnMenuProps): JSX.Element {
-  return (
-    <Menu label={`${props.column} column`} trigger={props.trigger} sections={menuSections(props)} />
-  );
+  const sections = [...readingSections(props), columnSection(props)];
+  return <Menu label={`${props.column} column`} trigger={props.trigger} sections={sections} />;
 }
