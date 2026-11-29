@@ -1,7 +1,6 @@
 /** Edits and downloads a chart's portable JSON spec. */
 
 import { type JSX, useState } from 'react';
-import { messageOf } from '../core/errors';
 import { Button, Dialog, Notice, TextArea } from '../ui';
 import { useEditor } from './EditorProvider';
 
@@ -13,6 +12,7 @@ import { useEditor } from './EditorProvider';
  */
 
 const JSON_ROWS = 20;
+const APPLY_FAILED_MESSAGE = 'The document could not be applied. Reload the page and try again.';
 
 /** The open dialog's body and actions. It mounts on open, so its text starts from the current spec. */
 function JsonEditor(): JSX.Element {
@@ -23,9 +23,11 @@ function JsonEditor(): JSX.Element {
   const apply = async () => {
     setError('');
     try {
-      await applyJson(json);
+      const result = await applyJson(json);
+      if (!result.ok) setError(result.message);
     } catch (reason) {
-      setError(messageOf(reason));
+      console.error('Applying the JSON document failed.', reason);
+      setError(APPLY_FAILED_MESSAGE);
     }
   };
 

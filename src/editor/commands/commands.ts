@@ -5,7 +5,7 @@ import type { Dispatch, RefObject } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
-import { messageOf } from '../../core/errors';
+import { messageOf, ProjectFormatError, type Result } from '../../core/errors';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
 import type { ChartStore } from '../../store/types';
@@ -73,20 +73,20 @@ export interface EditorCommands {
    */
   chooseSample(id: string): Promise<StartResult>;
   /**
-   * Imports a project, a spec or delimited text and opens Data; returns or
-   * resolves true on success.
-   * @throws When `text` cannot be parsed or its document is refused, or rejects
-   *   with the reason when the new chart cannot be started; the import dialog
-   *   shows the message and nothing changes.
+   * Imports a project, a spec or delimited text and opens Data. Resolves with the
+   * reason when the text or its document is refused or the new chart cannot be
+   * started; the import dialog shows it and nothing changes.
+   * @throws When an unexpected failure occurs; the dialog reports it.
    */
-  importDocument(text: string, options: ImportOptions): boolean | Promise<boolean>;
+  importDocument(text: string, options: ImportOptions): Promise<Result>;
   /**
-   * Applies an edited JSON spec, or opens a new chart when the spec supplies new rows.
-   * @throws When the JSON is invalid, unsupported, too large, would change
-   *   prepared rows, or its document is refused, or rejects with the reason when
-   *   the new chart cannot be started; the dialog stays open.
+   * Applies an edited JSON spec, or opens a new chart when the spec supplies new
+   * rows. Resolves with the reason when the JSON is invalid, unsupported, too
+   * large, would change prepared rows, or the new chart cannot be started; the
+   * dialog stays open and shows it.
+   * @throws When an unexpected failure occurs; the dialog reports it.
    */
-  applyJson(text: string): undefined | Promise<boolean>;
+  applyJson(text: string): Promise<Result>;
   /** Sets the visualization's title, keeping the object form when the title has one. */
   rename(title: string): void;
   /** Duplicates the current chart and opens the copy. */
@@ -115,15 +115,17 @@ function present(deps: CommandDeps): StudioProject {
   return deps.getState().history.present;
 }
 
-/** Validates a new project before creating it so the dialog can show a refusal.
- * @throws {Error} When the project exceeds the size limit or its spec is invalid.
+/**
+ * Validates a new project before creating it so the dialog can show a refusal.
+ * @throws {ImportRefusedError} When the project exceeds the size limit.
+ * @throws {ProjectFormatError} When its spec is invalid.
  * @throws {TypeError} When the project cannot be serialized.
  */
 function validateNewDocument(project: StudioProject): void {
   serializeProject(project);
   const validation = validateSpec(project.spec);
   if (!validation.valid)
-    throw new Error(validation.errors.map((error) => error.message).join('\n'));
+    throw new ProjectFormatError(validation.errors.map((error) => error.message).join('\n'));
 }
 
 async function deleteOpenChart(deps: CommandDeps): Promise<void> {
@@ -162,10 +164,7 @@ function dialogCommands(deps: CommandDeps) {
     applyInDialog,
     startNew(project, delimited = false) {
       validateNewDocument(project);
-      return startEditorChart(deps, project, { name: 'data' }, delimited).then((started) => {
-        if (!started.ok) throw new Error(started.message);
-        return true as const;
-      });
+      return startEditorChart(deps, project, { name: 'data' }, delimited);
     },
   };
   return {

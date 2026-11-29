@@ -6,9 +6,8 @@
  * a failed one keeps it beside the reason.
  */
 
-import { type JSX, useEffect, useMemo, useState } from 'react';
+import { type JSX, useMemo, useState } from 'react';
 import { type ImportedData, importDelimited } from '../../core/document';
-import { messageOf } from '../../core/errors';
 import { isJsonDocument } from '../../core/new-chart';
 import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
 import type { ImportOptions } from '../../editor/commands/commands';
@@ -28,6 +27,7 @@ const ACCEPTED_FILE_TYPES = [
 const PASTE_PLACEHOLDER = 'country,value\nJapan,84.7\nBrazil,75.8';
 const TOO_LARGE_MESSAGE =
   'Choose a project smaller than 20 MB. CSV and plain JSON imports are limited to 5 MB.';
+const IMPORT_FAILED_MESSAGE = 'The import could not be completed. Reload the page and try again.';
 const UNREADABLE_MESSAGE = 'The file could not be read. Try choosing it again.';
 
 const MODE_OPTIONS: readonly SelectOption<ImportMode>[] = [
@@ -100,16 +100,9 @@ export function ImportDialog(): JSX.Element {
   const [mode, setMode] = useState<ImportMode>('new');
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [fileError, setFileError] = useState('');
-  const [importError, setImportError] = useState<string | true | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const [isImporting, setImporting] = useState(false);
   const parsedPreview = useMemo(() => previewDelimited(text), [text]);
-  const dangerMessage = state.notice?.tone === 'danger' ? state.notice.message : null;
-  const failureMessage = importError === true ? dangerMessage : importError;
-
-  useEffect(() => {
-    // The command reports a refusal through the editor. Keep its message with the form.
-    if (importError === true && dangerMessage !== null) setImportError(dangerMessage);
-  }, [importError, dangerMessage]);
 
   async function readFile(file: File) {
     if (isImporting) return;
@@ -137,11 +130,12 @@ export function ImportDialog(): JSX.Element {
     setImporting(true);
     setImportError(null);
     try {
-      const imported = await importDocument(text, { mode, mapping });
-      if (imported === true) reset();
-      if (imported === false) setImportError(true);
+      const result = await importDocument(text, { mode, mapping });
+      if (result.ok) reset();
+      else setImportError(result.message);
     } catch (error) {
-      setImportError(messageOf(error));
+      console.error('Import failed.', error);
+      setImportError(IMPORT_FAILED_MESSAGE);
     } finally {
       setImporting(false);
     }
@@ -190,7 +184,7 @@ export function ImportDialog(): JSX.Element {
           />
         )}
       </fieldset>
-      {failureMessage && <Notice tone="danger" title={failureMessage} />}
+      {importError && <Notice tone="danger" title={importError} />}
     </Dialog>
   );
 }
