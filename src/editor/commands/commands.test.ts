@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { chartHash, type EditorRoute, parseAppRoute } from '../../app/routes';
 import { recordFor } from '../../charts/chart-record';
 import { createChartSession, openChart } from '../../charts/chart-session';
 import { compose } from '../../core/composition';
-import type { OperationCall } from '../../core/operations/types';
+import { type OperationCall, OperationRefusedError } from '../../core/operations/types';
 import {
   MAX_PROJECT_BYTES,
   newProject,
@@ -103,6 +103,38 @@ describe('editor commands: operation batches', () => {
     const { commands, dispatched } = commandsOver(stateWith(untitled));
     expect(commands.applyAll([])).toBe(true);
     expect(dispatched).toEqual([]);
+  });
+});
+
+describe('editor commands: failures that are bugs', () => {
+  const motionOff: OperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
+
+  it('shows the fixed sentence and logs the operation once when the operation throws a bug', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = { ...untitled, spec: null } as unknown as typeof untitled;
+    const { commands, dispatched } = commandsOver(stateWith(broken));
+
+    expect(commands.apply(motionOff)).toBe(false);
+
+    expect(dispatched).toEqual([
+      {
+        type: 'noticeShown',
+        message: 'This change could not be applied. Reload the page and try again.',
+      },
+    ]);
+    expect(log.mock.calls).toEqual([['Operation layout.setMotion failed', expect.any(TypeError)]]);
+    log.mockRestore();
+  });
+
+  it('logs nothing when the operation refuses the change', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = newProject({ type: 'table', data: [{ Rate: 5 }], columns: [{ key: 'Rate' }] });
+    const { commands } = commandsOver(stateWith(table));
+
+    expect(commands.apply(motionOff)).toBe(false);
+
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 });
 
@@ -320,16 +352,16 @@ describe('editor commands: refused edits', () => {
     ]);
   });
 
-  it('keeps the import open and changes nothing when the imported project is refused', () => {
+  it('keeps the import open and changes nothing when the imported project is refused', async () => {
     const { commands, dispatched, navigated } = commandsOver(stateWith(titled('Revenue')));
-    expect(() =>
+    await expect(
       commands.importDocument(projectThatOpensOversize(), { mode: 'new', mapping: {} }),
-    ).toThrow(OVERSIZE_MESSAGE);
+    ).resolves.toEqual({ ok: false, message: OVERSIZE_MESSAGE, cause: expect.any(Error) });
     expect(dispatched).toEqual([]);
     expect(navigated).toEqual([]);
   });
 
-  it('keeps the JSON dialog open when the edited spec is refused', () => {
+  it('keeps the JSON dialog open when the edited spec is refused', async () => {
     const original = prepareProject(titled('Revenue'), [
       {
         id: 'filter',
@@ -342,15 +374,18 @@ describe('editor commands: refused edits', () => {
     const open: EditorState = { ...stateWith(original), dialog: 'json' };
     const { commands, dispatched } = commandsOver(open);
     const edited = { ...original.spec, data: revenueSpec.data };
-    expect(() => commands.applyJson(JSON.stringify(edited))).toThrow(
-      'This JSON changes prepared rows. Choose Import data, then Start a new chart, to replace the source. Appearance-only edits preserve your source and preparation.',
-    );
+    await expect(commands.applyJson(JSON.stringify(edited))).resolves.toEqual({
+      ok: false,
+      message:
+        'This JSON changes prepared rows. Choose Import data, then Start a new chart, to replace the source. Appearance-only edits preserve your source and preparation.',
+      cause: expect.any(OperationRefusedError),
+    });
     expect(dispatched).toEqual([]);
   });
 });
 
 describe('editor commands: JSON edits', () => {
-  it('keeps pinned evidence when applying unchanged JSON', () => {
+  it('keeps pinned evidence when applying unchanged JSON', async () => {
     const original = newProject(revenueSpec);
     const selection: EditorState['selection'] = {
       ...pinned,
@@ -365,19 +400,19 @@ describe('editor commands: JSON edits', () => {
     };
     const open: EditorState = { ...stateWith(original), dialog: 'json', selection };
     const { commands, dispatched } = commandsOver(open);
-    commands.applyJson(JSON.stringify(original.spec));
+    await commands.applyJson(JSON.stringify(original.spec));
     const edited = dispatched.reduce(editorReducer, open);
     expect(edited.history).toEqual(open.history);
     expect(edited.selection).toEqual(selection);
     expect(edited.dialog).toBeNull();
   });
 
-  it('derives the chart type from the edited spec while keeping the source', () => {
+  it('derives the chart type from the edited spec while keeping the source', async () => {
     const original = newProject(revenueSpec);
     const open: EditorState = { ...stateWith(original), dialog: 'json' };
     const { commands, dispatched } = commandsOver(open);
     const spec = { type: 'table', data: revenueSpec.data, columns: [{ key: 'company' }] };
-    commands.applyJson(JSON.stringify(spec));
+    await commands.applyJson(JSON.stringify(spec));
     const edited = dispatched.reduce(editorReducer, open);
     expect(edited.history.present).toMatchObject({
       chartType: 'table',

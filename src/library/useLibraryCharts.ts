@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { onLibraryChange } from '../charts/library-events';
 import type { ChartMeta, ChartStore } from '../store/types';
 
-/** Reads the library list and exposes the load failure and a refresh action to the screen. */
+/** Reads the library list and exposes whether the load failed and a refresh action to the screen. */
 export function useLibraryCharts(store: ChartStore) {
   const [charts, setCharts] = useState<ChartMeta[] | null>(null);
-  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
   const refresh = useCallback(() => {
     request.current?.abort();
@@ -17,10 +17,12 @@ export function useLibraryCharts(store: ChartStore) {
       (metas) => {
         if (current.signal.aborted) return;
         setCharts(metas);
-        setFailure(null);
+        setLoadFailed(false);
       },
       (cause: unknown) => {
-        if (!current.signal.aborted) setFailure({ cause });
+        if (current.signal.aborted) return;
+        console.error('Could not load the chart library.', cause);
+        setLoadFailed(true);
       },
     );
   }, [store]);
@@ -34,5 +36,5 @@ export function useLibraryCharts(store: ChartStore) {
       request.current?.abort();
     };
   }, [refresh]);
-  return { charts, failure, refresh };
+  return { charts, loadFailed, refresh };
 }

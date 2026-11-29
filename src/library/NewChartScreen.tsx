@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import { chartHash, STEP_LABELS } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
-import { messageOf } from '../core/errors';
+import { libraryFailureDetail } from '../charts/library-failure';
+import { ImportRefusedError, ProjectFormatError } from '../core/errors';
 import { newChartFromText } from '../core/new-chart';
 import { newProject, type StudioProject } from '../core/project';
 import { referencePatterns } from '../samples/patterns';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
 import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';
+import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 
 const INTAKE_TITLE = 'Paste a table or drop a file';
 
@@ -67,6 +69,15 @@ function SampleChoices({
   );
 }
 
+/** Whether `cause` is a refusal of the author's file or text, with a message written to be shown. */
+function isRefusal(cause: unknown): cause is Error {
+  return (
+    cause instanceof ProjectFormatError ||
+    cause instanceof ImportRefusedError ||
+    cause instanceof SyntaxError
+  );
+}
+
 function useStartChart() {
   const { store, unavailableReason } = useChartStore();
   const [pending, setPending] = useState(false);
@@ -93,8 +104,10 @@ function useStartChart() {
       const chart = await createChart(store, project, Date.now());
       if (isCurrent()) location.hash = chartHash(chart.id, { name: 'data' });
     } catch (cause) {
-      console.error('Could not create the chart.', cause);
-      if (isCurrent()) setFailure(messageOf(cause));
+      const refusal = isRefusal(cause);
+      // A refused file is the author's to fix; only store and unexpected failures are logged.
+      if (!refusal) console.error('Could not create the chart.', cause);
+      if (isCurrent()) setFailure(refusal ? cause.message : libraryFailureDetail(cause));
     } finally {
       saving.current = false;
       if (isCurrent()) setPending(false);
@@ -113,7 +126,7 @@ export function NewChartScreen() {
       <NewChartTopBar />
       <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-8 sm:px-6">
         <h1 className="sr-only">{INTAKE_TITLE}</h1>
-        {unavailableReason && <Notice tone="danger" title={unavailableReason} />}
+        {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         <fieldset disabled={pending} aria-busy={pending}>
           <Dropzone
             title={INTAKE_TITLE}

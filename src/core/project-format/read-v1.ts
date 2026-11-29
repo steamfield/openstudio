@@ -6,6 +6,7 @@
 import type { DataRow, FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { MAX_IMPORT_ROWS } from '../document';
+import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { checkedPreparedSpec } from '../prepare-spec';
 import { type Preparation, stepsFromPreparation } from '../recipe/legacy';
 import type { SummaryOp } from '../recipe/types';
@@ -30,10 +31,10 @@ const SUMMARY_OPS: readonly SummaryOp[] = ['sum', 'mean', 'min', 'max', 'count']
 
 /**
  * Reads the filter and summary fields of a version 1 envelope.
- * @throws Error when the saved preparation, filter or summary has the wrong shape.
+ * @throws ProjectFormatError when the saved preparation, filter or summary has the wrong shape.
  */
 function readPreparation(value: unknown): Preparation {
-  if (!isPlainObject(value)) throw new Error('The project preparation is invalid.');
+  if (!isPlainObject(value)) throw new ProjectFormatError('The project preparation is invalid.');
   const preparation: Preparation = {};
   const { filter, summary } = value;
   if (filter) {
@@ -42,7 +43,7 @@ function readPreparation(value: unknown): Preparation {
       typeof filter.field !== 'string' ||
       typeof filter.value !== 'string'
     )
-      throw new Error('The saved filter is invalid.');
+      throw new ProjectFormatError('The saved filter is invalid.');
     preparation.filter = { field: filter.field, value: filter.value };
   }
   if (summary) {
@@ -54,7 +55,7 @@ function readPreparation(value: unknown): Preparation {
       !summary.groupby.length ||
       typeof summary.field !== 'string'
     )
-      throw new Error('The saved summary is invalid.');
+      throw new ProjectFormatError('The saved summary is invalid.');
     preparation.summary = { field: summary.field, groupby: summary.groupby, op };
   }
   return preparation;
@@ -62,25 +63,25 @@ function readPreparation(value: unknown): Preparation {
 
 /**
  * Reads a version 1 envelope and reconstructs its prepared rows before migration.
- * @throws Error when the envelope, spec, source, metadata or preparation is invalid.
+ * @throws ProjectFormatError when the envelope, spec, source, metadata or preparation is invalid.
  * @throws TypeError when preparation needs to convert a cell to text and cannot.
  */
 export function parseV1Project(value: unknown): StudioProjectV1 {
   if (!isPlainObject(value) || value.format !== 'openchart-studio' || value.version !== 1)
-    throw new Error('This Studio project version is not supported.');
+    throw new ProjectFormatError('This Studio project version is not supported.');
   const result = validateProjectSpec(value.spec);
   if (!result.valid || !result.normalized || !isSupported(result.normalized))
-    throw new Error(
+    throw new ProjectFormatError(
       result.errors.map((error) => error.message).join('\n') ||
         'Choose a valid chart, map, or table document.',
     );
   if (result.normalized.data.length > MAX_IMPORT_ROWS)
-    throw new Error('Studio accepts up to 20,000 rows.');
+    throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
   const { source, sourceKey, sourceColumns, sourceFields } = value;
   if (!isPlainObjectList(source) || source.length > MAX_IMPORT_ROWS)
-    throw new Error('The project source data is invalid.');
+    throw new ProjectFormatError('The project source data is invalid.');
   if (sourceKey !== undefined && typeof sourceKey !== 'string')
-    throw new Error('The source identity field is invalid.');
+    throw new ProjectFormatError('The source identity field is invalid.');
   const preparation = readPreparation(value.preparation);
   const sourceSpec = validateSpec({
     type: 'table',
@@ -94,7 +95,7 @@ export function parseV1Project(value: unknown): StudioProjectV1 {
     !('type' in sourceSpec.normalized) ||
     sourceSpec.normalized.type !== 'table'
   )
-    throw new Error('The project field metadata is invalid.');
+    throw new ProjectFormatError('The project field metadata is invalid.');
   const sourceMetadata = {
     source,
     sourceKey,

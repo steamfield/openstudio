@@ -2,26 +2,27 @@
 
 import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
-import { messageOf } from '../core/errors';
+import { downloadBlob } from '../shared/download';
 import type { ChartMeta } from '../store/types';
 import { Button, Notice, TextField } from '../ui';
+import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
 import { LibraryTopBar } from './LibraryTopBar';
 import { countLine, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
+import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
 import { useLibraryBackup } from './useLibraryBackup';
 import { useLibraryCharts } from './useLibraryCharts';
 
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
-  const { store, unavailableReason } = useChartStore();
-  const { charts, failure, refresh } = useLibraryCharts(store);
+  const { store, unavailableReason, migrationProblem } = useChartStore();
+  const { charts, loadFailed, refresh } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
-  const loadError = failure?.cause;
   return (
     <>
       <LibraryTopBar>
@@ -39,16 +40,29 @@ export function LibraryScreen() {
           isBackingUp={backup.isBackingUp}
           isImporting={backup.isImporting}
         />
-        {unavailableReason && <Notice tone="danger" title={unavailableReason} />}
-        {backup.feedback && <Notice tone={backup.feedback.tone} title={backup.feedback.message} />}
-        {actions.notice && <Notice title={actions.notice.message} actions={undoButton(actions)} />}
-        {actions.problem && <Notice tone="danger" title={actions.problem} />}
-        {failure && (
+        {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
+        {migrationProblem && (
+          <Notice
+            tone="warning"
+            isLive={false}
+            title="Your earlier draft could not be moved into the library"
+          >
+            It is still saved. Reload to try again.
+          </Notice>
+        )}
+        {backup.feedback && <BackupNotice feedback={backup.feedback} />}
+        {actions.notice && (
+          <Notice title={actions.notice.message} actions={noticeActions(actions)} />
+        )}
+        {actions.problem && !loadFailed && <Notice tone="danger" title={actions.problem} />}
+        {loadFailed && (
           <Notice
             tone="danger"
-            title={`Could not load the chart library. ${messageOf(loadError)}`}
+            title="Could not load your charts"
             actions={<Button onPress={refresh}>Try again</Button>}
-          />
+          >
+            Try again, or reload the page.
+          </Notice>
         )}
         {charts && <ChartList charts={charts} actions={actions} />}
         {actions.renaming && (
@@ -68,13 +82,26 @@ export function LibraryScreen() {
 
 type LibraryActions = ReturnType<typeof useLibraryActions>;
 
-function undoButton(actions: LibraryActions) {
-  const id = actions.notice?.undoChartId;
-  if (!id) return undefined;
+function noticeActions(actions: LibraryActions) {
+  const { undoChartId, download } = actions.notice ?? {};
+  if (!undoChartId && !download) return undefined;
   return (
-    <Button isDisabled={actions.undoPending} onPress={() => void actions.undo(id)}>
-      Undo
-    </Button>
+    <>
+      {undoChartId && (
+        <Button isDisabled={actions.undoPending} onPress={() => void actions.undo(undoChartId)}>
+          Undo
+        </Button>
+      )}
+      {download && (
+        <Button
+          onPress={() =>
+            downloadBlob(new Blob([download.contents], { type: 'application/json' }), download.name)
+          }
+        >
+          Download project
+        </Button>
+      )}
+    </>
   );
 }
 

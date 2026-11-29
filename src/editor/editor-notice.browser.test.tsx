@@ -235,7 +235,7 @@ test('View JSON keeps edited rows and reports when the separate chart cannot be 
 
   await expect
     .element(dialog.getByRole('alert'))
-    .toMatchTextContent(/^This browser could not create the chart\./);
+    .toMatchTextContent(/^The chart was not created\./);
   await expect.element(json).toHaveValue(edited);
   expect(location.hash).toBe(original);
 });

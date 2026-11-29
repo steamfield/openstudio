@@ -4,6 +4,7 @@
  * `v1-summary` and belong to the Data step.
  */
 
+import { ProjectFormatError } from '../errors';
 import type { FilterRecipeStep } from './filter';
 import type { SummarizeRecipeStep } from './summarize';
 import type { RecipeStep, SummaryOp } from './types';
@@ -56,7 +57,7 @@ export function preparationFromSteps(steps: readonly RecipeStep[]): Preparation 
   const preparation: Preparation = {};
   for (const step of steps) {
     if (step.owner !== 'data')
-      throw new Error('A version 1 project has no steps managed in Columns.');
+      throw new ProjectFormatError('A version 1 project has no steps managed in Columns.');
     if (step.kind === 'filter') preparation.filter = filterOf(step, preparation);
     else preparation.summary = summaryOf(step, preparation);
   }
@@ -68,12 +69,13 @@ export function preparationFromSteps(steps: readonly RecipeStep[]): Preparation 
  * @throws Error when there is already a filter or a summary, or the step is not one equality condition.
  */
 function filterOf(step: FilterRecipeStep, preparation: Preparation): Preparation['filter'] {
-  if (preparation.filter) throw new Error('A version 1 project holds one filter step.');
+  if (preparation.filter)
+    throw new ProjectFormatError('A version 1 project holds one filter step.');
   if (preparation.summary)
-    throw new Error('A version 1 project filters its rows before it summarizes them.');
+    throw new ProjectFormatError('A version 1 project filters its rows before it summarizes them.');
   const [condition, ...others] = step.conditions;
   if (!condition || others.length || condition.op !== 'equals')
-    throw new Error('A version 1 filter has exactly one equality condition.');
+    throw new ProjectFormatError('A version 1 filter has exactly one equality condition.');
   return { field: condition.column, value: condition.value };
 }
 
@@ -82,6 +84,7 @@ function filterOf(step: FilterRecipeStep, preparation: Preparation): Preparation
  * @throws Error when there is already a summary.
  */
 function summaryOf(step: SummarizeRecipeStep, preparation: Preparation): Preparation['summary'] {
-  if (preparation.summary) throw new Error('A version 1 project holds one summary step.');
+  if (preparation.summary)
+    throw new ProjectFormatError('A version 1 project holds one summary step.');
   return { groupby: [...step.groupby], field: step.field, op: step.op };
 }

@@ -375,3 +375,33 @@ it('still resolves this save and the next when announcing the change throws', as
     ['Could not announce the library change.', blocked],
   ]);
 });
+
+it('shows a fixed sentence, not the raw message, when a save fails for an unexpected reason', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const { store, opened } = await readyChart();
+  const session = createChartSession(
+    {
+      ...store,
+      async put() {
+        throw new TypeError("Cannot read properties of undefined (reading 'length')");
+      },
+    },
+    opened,
+  );
+  expect(await session.save(titledChart('My edit'))).toEqual({
+    status: 'failed',
+    message: 'This browser could not save the chart.',
+  });
+  expect(log).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a format refusal’s sentence when a save is refused for size', async () => {
+  const { store, opened } = await readyChart();
+  const session = createChartSession(store, opened);
+  const oversize = { ...titledChart('Big'), source: [{ note: 'x'.repeat(20_000_001) }] };
+  expect(await session.save(oversize)).toEqual({
+    status: 'failed',
+    message: 'This project exceeds 20 MB. Reduce the source data before saving.',
+  });
+});

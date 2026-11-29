@@ -1,7 +1,7 @@
 /** Recovers a saved chart when an unexpected failure interrupts the editor. */
 
 import { Component, type ReactNode } from 'react';
-import { messageOf } from '../core/errors';
+import { libraryFailureDetail } from '../charts/library-failure';
 import { newProject } from '../core/project';
 import { saveFile } from '../editor/commands/downloads';
 import { startDocument } from '../editor/commands/start-chart';
@@ -41,7 +41,9 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
       this.setState({ message: '' });
     } catch (error) {
       console.error('Could not download the saved chart.', error);
-      this.setState({ message: `The saved chart could not be downloaded. ${messageOf(error)}` });
+      this.setState({
+        message: `The saved chart could not be downloaded. ${libraryFailureDetail(error)}`,
+      });
     }
   };
 
@@ -50,11 +52,10 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
     this.restarting = true;
     const from = location.hash;
     try {
-      await startDocument(
+      const started = await startDocument(
         {
           store: this.props.store,
           now: Date.now,
-          showError: (message) => this.setState({ message }),
           navigate(hash) {
             if (location.hash === from) location.hash = hash;
           },
@@ -62,9 +63,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
         newProject(structuredClone(revenueSpec)),
         DEFAULT_ROUTE,
       );
-    } catch (error) {
-      console.error('Could not start again with an example.', error);
-      this.setState({ message: `The example could not be opened. ${messageOf(error)}` });
+      if (!started.ok) this.setState({ message: started.message });
     } finally {
       this.restarting = false;
     }

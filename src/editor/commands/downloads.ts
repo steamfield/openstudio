@@ -1,11 +1,12 @@
 /** Writes the editor's exports to the browser and reports the outcome. */
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
-import { messageOf } from '../../core/errors';
 import { shippedData } from '../../core/shipped-data';
 import { downloadBlob } from '../../shared/download';
 import { selectExportFormat } from '../state/selectors';
 import type { CommandDeps } from './commands';
+
+const EXPORT_FAILED_MESSAGE = 'The export could not be made. Switch to preview and try again.';
 
 /** An export ready to download, and the format it is in. */
 interface ExportedFile {
@@ -49,7 +50,7 @@ export async function exportAs(deps: CommandDeps): Promise<void> {
       message: `Your ${format.toUpperCase()} export is ready.`,
     });
   } catch (error) {
-    console.error(error);
-    deps.dispatch({ type: 'exportEnded', message: messageOf(error) });
+    console.error('Export failed.', error);
+    deps.dispatch({ type: 'exportFailed', message: EXPORT_FAILED_MESSAGE });
   }
 }

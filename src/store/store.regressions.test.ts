@@ -13,6 +13,7 @@ import { chartFixture } from '../test/chart-fixtures';
 import { v1Fixture } from '../test/fixtures/v1-fixtures';
 import { indexedStore } from '../test/indexed-store';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
+import { StoreFullError } from './errors';
 import { createMemoryStore } from './memory-store';
 import { LIBRARY_DB, openStore } from './open-store';
 import type { ChartRecord, ChartStore } from './types';
@@ -120,7 +121,7 @@ describe.each([
     expect(await store.list({ includeDeleted: true })).toEqual([live, cutoff, old, draft]);
 
     await bootstrapLibrary(deps);
-    expect(warn.mock.calls).toEqual([[MARKER_PROBLEM]]);
+    expect(warn.mock.calls).toEqual([[MARKER_PROBLEM, MARKER_DENIED]]);
     expect(await store.list({ includeDeleted: true })).toEqual([live, cutoff, draft]);
     expect(await store.get(old.id)).toBeNull();
     expect(await store.get(DRAFT_ID)).toEqual({ meta: draft, body: draftRecord().body });
@@ -145,6 +146,7 @@ it('reports a changed saved draft after a failed marker write and keeps the edit
   expect(await migrateLegacyDraft(store, storage, NOW)).toEqual({
     migrated: [DRAFT_ID],
     problem: MARKER_PROBLEM,
+    cause: MARKER_DENIED,
   });
   const edited = chartFixture(DRAFT_ID, { title: 'Edited draft', updatedAt: NOW + 1 });
   const editedMeta = await store.put(edited, { expectedRevision: 1 });
@@ -173,6 +175,7 @@ it('retries an interrupted recovery copy while reporting the edited draft mismat
   expect(await migrateLegacyDraft(store, storage, NOW)).toEqual({
     migrated: [DRAFT_ID],
     problem: 'This browser could not migrate its saved drafts. This browser is out of space.',
+    cause: expect.any(StoreFullError),
   });
   expect(await store.get(RECOVERY_ID)).toBeNull();
   interrupted.mockRestore();

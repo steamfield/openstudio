@@ -2,6 +2,7 @@
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { csvParseRows, tsvParseRows } from 'd3-dsv';
+import { ImportRefusedError, ProjectFormatError } from './errors';
 import { isPlainObject } from './project-format/fields';
 
 /** The types a source field can use. */
@@ -40,11 +41,11 @@ export function sameRows(left: DataRow[], right: DataRow[]): boolean {
 
 /**
  * Applies the same limit to files, pasted text, JSON, and recovered drafts.
- * @throws {Error} When the source exceeds the import size limit.
+ * @throws {ImportRefusedError} When the source exceeds the import size limit.
  */
 export function checkImportSize(text: string): void {
   if (new Blob([text]).size > MAX_IMPORT_BYTES)
-    throw new Error('Choose a document smaller than 5 MB.');
+    throw new ImportRefusedError('Choose a document smaller than 5 MB.');
 }
 
 function validDate(value: string): boolean {
@@ -85,7 +86,7 @@ export function inferField(values: unknown[]): FieldType {
 
 /**
  * Converts a source value to its field type, with empty values represented as null.
- * @throws {Error} When the value is invalid for the field type.
+ * @throws {ProjectFormatError} When the value is invalid for the field type.
  */
 export function coerceField(value: unknown, type: FieldType): unknown {
   if (value === '' || value == null) return null;
@@ -97,11 +98,13 @@ export function coerceField(value: unknown, type: FieldType): unknown {
         ? Number(source)
         : Number.NaN;
     if (!Number.isFinite(number))
-      throw new Error(`“${String(value)}” is not a number. Correct the value or choose Text.`);
+      throw new ProjectFormatError(
+        `“${String(value)}” is not a number. Correct the value or choose Text.`,
+      );
     return number;
   }
   if (!validDate(String(value)))
-    throw new Error(
+    throw new ProjectFormatError(
       `“${String(value)}” is not a valid ISO date. Use YYYY-MM-DD or a timestamp with a time zone.`,
     );
   return new Date(String(value)).toISOString();
@@ -128,7 +131,7 @@ function validateDelimitedQuotes(text: string, delimiter: string): void {
   let fieldStart = true;
   let closedQuote = false;
   const invalid = () => {
-    throw new Error(
+    throw new ProjectFormatError(
       'Check quoted values: close every quote, escape quotes as "", and separate columns with delimiters.',
     );
   };
@@ -158,7 +161,8 @@ function validateDelimitedQuotes(text: string, delimiter: string): void {
 
 /**
  * Reads CSV or TSV into rows with inferred field types and generated identities.
- * @throws {Error} When the input is malformed, reserved headings are used, or an import limit is exceeded.
+ * @throws {ProjectFormatError} When the input is malformed or has an unusable cell.
+ * @throws {ImportRefusedError} When headings are unusable or an import limit is exceeded.
  */
 export function importDelimited(
   text: string,
@@ -175,21 +179,23 @@ export function importDelimited(
     headers.some((value) => !value) ||
     new Set(headers).size !== headers.length
   )
-    throw new Error('Give every column a unique, nonempty heading.');
+    throw new ImportRefusedError('Give every column a unique, nonempty heading.');
   const unsafe = new Set(['__proto__', 'constructor', 'prototype']);
   if (headers.some((header) => unsafe.has(header)))
-    throw new Error('Rename the reserved column heading before importing.');
+    throw new ImportRefusedError('Rename the reserved column heading before importing.');
   const populated = rows.filter((row) => row.some((value) => value !== ''));
-  if (!populated.length) throw new Error('Add at least one data row below the headings.');
-  if (populated.length > MAX_IMPORT_ROWS) throw new Error('Studio accepts up to 20,000 rows.');
+  if (!populated.length)
+    throw new ProjectFormatError('Add at least one data row below the headings.');
+  if (populated.length > MAX_IMPORT_ROWS)
+    throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
   if (populated.some((row) => row.length !== headers.length))
-    throw new Error(
+    throw new ProjectFormatError(
       'Every row must have the same number of columns as the headings. Check delimiters and quoted values.',
     );
   const expandedHeaders =
     populated.length * headers.reduce((sum, header) => sum + JSON.stringify(header).length + 3, 0);
   if (expandedHeaders + text.length > 5 * MAX_IMPORT_BYTES)
-    throw new Error(
+    throw new ImportRefusedError(
       'Column headings repeated across these rows exceed the document limit. Shorten headings or reduce the data.',
     );
   const fields = Object.fromEntries(

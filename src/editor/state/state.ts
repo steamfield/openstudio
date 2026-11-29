@@ -169,6 +169,7 @@ export type EditorAction =
   | { type: 'exportFormatChanged'; format: ExportFormat }
   | { type: 'exportStarted' }
   | { type: 'exportEnded'; message: string }
+  | { type: 'exportFailed'; message: string }
   | { type: 'dialogOpened'; dialog: 'import' | 'json' }
   | { type: 'fixPreviewed'; patch: SpecPatch }
   | { type: 'dialogClosed' }

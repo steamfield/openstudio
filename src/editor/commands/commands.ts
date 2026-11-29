@@ -5,15 +5,16 @@ import type { Dispatch, RefObject } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
-import { messageOf } from '../../core/errors';
-import type { OperationCall } from '../../core/operations/types';
+import { libraryFailureDetail } from '../../charts/library-failure';
+import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
+import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
 import type { ChartStore } from '../../store/types';
 import type { PreviewHandle } from '../canvas/Preview';
 import type { EditorAction, EditorState } from '../state/state';
 import { exportAs, saveFile } from './downloads';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
-import { runOperation, runOperations } from './run-operation';
+import { applyOperationResult, runOperation, runOperations } from './run-operation';
 import {
   chooseSample,
   duplicateOpenChart,
@@ -60,11 +61,8 @@ export interface EditorCommands {
   apply(call: OperationCall): boolean;
   /** Applies `calls` as one undo step, labeled `label` or the first call's label; false, with a notice saying why, when any call is refused. */
   applyAll(calls: OperationCall[], label?: string): boolean;
-  /**
-   * Applies the operation `call` for a dialog.
-   * @throws {Error} When the operation is refused, with the message the dialog shows.
-   */
-  applyInDialog(call: OperationCall): void;
+  /** Applies the operation `call` for a dialog or field, which shows a refusal's message itself. */
+  applyInDialog(call: OperationCall): OperationResult;
   /** Steps back one edit. */
   undo(): void;
   /** Steps forward one edit. */
@@ -76,20 +74,20 @@ export interface EditorCommands {
    */
   chooseSample(id: string): Promise<StartResult>;
   /**
-   * Imports a project, a spec or delimited text and opens Data; returns or
-   * resolves true on success.
-   * @throws When `text` cannot be parsed or its document is refused, or rejects
-   *   with the reason when the new chart cannot be started; the import dialog
-   *   shows the message and nothing changes.
+   * Imports a project, a spec or delimited text and opens Data. Resolves with the
+   * reason when the text or its document is refused or the new chart cannot be
+   * started; the import dialog shows it and nothing changes.
+   * @throws When an unexpected failure occurs; the dialog reports it.
    */
-  importDocument(text: string, options: ImportOptions): boolean | Promise<boolean>;
+  importDocument(text: string, options: ImportOptions): Promise<Result>;
   /**
-   * Applies an edited JSON spec, or opens a new chart when the spec supplies new rows.
-   * @throws When the JSON is invalid, unsupported, too large, would change
-   *   prepared rows, or its document is refused, or rejects with the reason when
-   *   the new chart cannot be started; the dialog stays open.
+   * Applies an edited JSON spec, or opens a new chart when the spec supplies new
+   * rows. Resolves with the reason when the JSON is invalid, unsupported, too
+   * large, would change prepared rows, or the new chart cannot be started; the
+   * dialog stays open and shows it.
+   * @throws When an unexpected failure occurs; the dialog reports it.
    */
-  applyJson(text: string): undefined | Promise<boolean>;
+  applyJson(text: string): Promise<Result>;
   /** Sets the visualization's title, keeping the object form when the title has one. */
   rename(title: string): void;
   /** Duplicates the current chart and opens the copy. */
@@ -108,6 +106,9 @@ export interface EditorCommands {
   saveFile(contents: string, name: string, type?: string): void;
 }
 
+const DOWNLOAD_FAILED_MESSAGE =
+  'The project could not be downloaded. Reload the page and try again.';
+
 /** Shows `message` in the notice row. */
 function showNotice(deps: CommandDeps, message: string, tone?: 'danger'): void {
   deps.dispatch(tone ? { type: 'noticeShown', message, tone } : { type: 'noticeShown', message });
@@ -118,15 +119,17 @@ function present(deps: CommandDeps): StudioProject {
   return deps.getState().history.present;
 }
 
-/** Validates a new project before creating it so the dialog can show a refusal.
- * @throws {Error} When the project exceeds the size limit or its spec is invalid.
+/**
+ * Validates a new project before creating it so the dialog can show a refusal.
+ * @throws {ImportRefusedError} When the project exceeds the size limit.
+ * @throws {ProjectFormatError} When its spec is invalid.
  * @throws {TypeError} When the project cannot be serialized.
  */
 function validateNewDocument(project: StudioProject): void {
   serializeProject(project);
   const validation = validateSpec(project.spec);
   if (!validation.valid)
-    throw new Error(validation.errors.map((error) => error.message).join('\n'));
+    throw new ProjectFormatError(validation.errors.map((error) => error.message).join('\n'));
 }
 
 async function deleteOpenChart(deps: CommandDeps): Promise<void> {
@@ -139,7 +142,7 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     await deleteChart(chart.store, chart.id, Date.now());
   } catch (error) {
     console.error('Could not delete the chart.', error);
-    showNotice(deps, `Could not delete this chart. ${messageOf(error)}`, 'danger');
+    showNotice(deps, `Could not delete this chart. ${libraryFailureDetail(error)}`, 'danger');
     return;
   }
   if (chart.currentHash() === from) {
@@ -155,24 +158,23 @@ function downloadProject(deps: CommandDeps): void {
   try {
     saveFile(serializeProject(present(deps)), 'openchart.studio.json');
   } catch (error) {
-    deps.dispatch({ type: 'noticeShown', message: messageOf(error), tone: 'danger' });
+    const refused = error instanceof ProjectFormatError || error instanceof ImportRefusedError;
+    if (!refused) console.error('Project download failed.', error);
+    deps.dispatch({
+      type: 'noticeShown',
+      message: refused ? error.message : DOWNLOAD_FAILED_MESSAGE,
+      tone: 'danger',
+    });
   }
 }
 
 function dialogCommands(deps: CommandDeps) {
-  const applyInDialog = (call: OperationCall) => {
-    runOperation(deps, call, (message) => {
-      throw new Error(message);
-    });
-  };
+  const applyInDialog = (call: OperationCall) => applyOperationResult(deps, call);
   const dialogEdits: DocumentEdits = {
     applyInDialog,
     startNew(project, delimited = false) {
       validateNewDocument(project);
-      return startEditorChart(deps, project, { name: 'data' }, delimited).then((started) => {
-        if (!started.ok) throw new Error(started.message);
-        return true as const;
-      });
+      return startEditorChart(deps, project, { name: 'data' }, delimited);
     },
   };
   return {

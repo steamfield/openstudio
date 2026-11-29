@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { messageOf } from '../../../core/errors';
+import type { OperationResult } from '../../../core/operations/types';
 import type { SupportedSpec } from '../../../editor/canvas/Preview';
 
 /**
@@ -11,7 +11,7 @@ import type { SupportedSpec } from '../../../editor/canvas/Preview';
 
 /** A failed attempt's message and its number. */
 export interface CommitFailure {
-  /** What went wrong, from the thrown error. */
+  /** What went wrong, from the refused operation. */
   message: string;
   /** Counts failed attempts; a new number re-announces the alert. */
   attempt: number;
@@ -23,21 +23,19 @@ interface RecordedFailure extends CommitFailure {
 
 /**
  * The failure to show for `spec`, or null, and `attempt`, which runs an edit
- * and records what it throws against `spec`.
+ * and records a refusal against `spec`.
  */
 export function useCommitFailure(spec: SupportedSpec): {
   failure: CommitFailure | null;
-  attempt(edit: () => void): void;
+  attempt(edit: () => OperationResult): void;
 } {
   const [recorded, setRecorded] = useState<RecordedFailure | null>(null);
 
-  const attempt = (edit: () => void) => {
-    try {
-      edit();
-    } catch (reason) {
-      const message = messageOf(reason);
-      setRecorded((previous) => ({ message, spec, attempt: (previous?.attempt ?? 0) + 1 }));
-    }
+  const attempt = (edit: () => OperationResult) => {
+    const result = edit();
+    if (result.ok) return;
+    const { message } = result;
+    setRecorded((previous) => ({ message, spec, attempt: (previous?.attempt ?? 0) + 1 }));
   };
 
   return { failure: recorded?.spec === spec ? recorded : null, attempt };

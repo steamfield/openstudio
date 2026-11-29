@@ -1,7 +1,7 @@
 /** Reducer cases for export progress, dialogs, notices and save status. */
 
 import { selectSaveIsFailing } from './selectors';
-import type { ActionReducers, EditorNotice, SaveFailureKind } from './state';
+import type { ActionReducers, EditorNotice, EditorState, SaveFailureKind } from './state';
 
 const CONFLICT_NOTICE: EditorNotice = {
   tone: 'danger',
@@ -24,19 +24,27 @@ function failedSaveNotice(
   return { tone: 'danger', message, source: 'save', kind };
 }
 
+function exportOutcome(
+  state: EditorState,
+  message: string,
+  tone: EditorNotice['tone'],
+): EditorState {
+  const keepsNotice =
+    state.notice?.source === 'conflict' ||
+    (state.notice?.source === 'save' && selectSaveIsFailing(state));
+  return {
+    ...state,
+    exporting: false,
+    notice: keepsNotice ? state.notice : { tone, message, source: 'export' },
+  };
+}
+
 /** Export progress, dialogs, notices and the save status. */
 export const overlayReducers = {
   exportFormatChanged: (state, { format }) => ({ ...state, exportFormat: format }),
   exportStarted: (state) => ({ ...state, exporting: true }),
-  exportEnded: (state, { message }) => ({
-    ...state,
-    exporting: false,
-    notice:
-      state.notice?.source === 'conflict' ||
-      (state.notice?.source === 'save' && selectSaveIsFailing(state))
-        ? state.notice
-        : { tone: 'info', message, source: 'export' },
-  }),
+  exportEnded: (state, { message }) => exportOutcome(state, message, 'info'),
+  exportFailed: (state, { message }) => exportOutcome(state, message, 'danger'),
   dialogOpened: (state, { dialog }) => ({ ...state, dialog }),
   fixPreviewed: (state, { patch }) => ({ ...state, dialog: 'fix', patch }),
   dialogClosed: (state) => ({ ...state, dialog: null, patch: null }),

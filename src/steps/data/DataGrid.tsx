@@ -2,7 +2,7 @@
 
 import { type JSX, useState } from 'react';
 import { coerceField, type FieldType, fieldType } from '../../core/document';
-import { messageOf } from '../../core/errors';
+import { ProjectFormatError } from '../../core/errors';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Select } from '../../ui';
 import { DraftTextField } from '../DraftTextField';
@@ -34,7 +34,12 @@ export function DataGrid(): JSX.Element {
     try {
       value = coerceField(text, type);
     } catch (reason) {
-      setError(messageOf(reason));
+      if (!(reason instanceof ProjectFormatError)) {
+        console.error('Could not read the edited cell.', reason);
+        setError('This cell could not be read. Reload the page and try again.');
+        return;
+      }
+      setError(reason.message);
       return;
     }
     setError('');

@@ -4,6 +4,7 @@
  */
 
 import type { Annotation, Breakpoint, ChartSpec } from '@opendata-ai/openchart-core';
+import { ProjectFormatError } from '../errors';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import { isPlainObjectList } from './fields';
 
@@ -11,7 +12,7 @@ const BREAKPOINTS: readonly Breakpoint[] = ['compact', 'medium', 'full'];
 
 /**
  * Read the base and breakpoint annotation lists, checking their shape.
- * @throws {Error} When the saved annotations or their ids are malformed.
+ * @throws {ProjectFormatError} When the saved annotations or their ids are malformed.
  */
 export function readAnnotationLists(spec: SupportedSpec): Annotation[][] {
   const chart = chartOf(spec);
@@ -25,7 +26,7 @@ export function readAnnotationLists(spec: SupportedSpec): Annotation[][] {
       !isPlainObjectList(annotations) ||
       annotations.some(({ id }) => id !== undefined && typeof id !== 'string')
     )
-      throw new Error('The chart annotations are invalid.');
+      throw new ProjectFormatError('The chart annotations are invalid.');
   }
   return lists;
 }
@@ -66,7 +67,7 @@ function repairList(annotations: Annotation[], used: Set<string>): Annotation[] 
  * old ambiguous reference cannot name a repaired note, and avoid `reservedId`,
  * which belongs to a note about to be added. Returns `spec` itself when every
  * note keeps its id.
- * @throws {Error} When the saved annotations or their ids are malformed.
+ * @throws {ProjectFormatError} When the saved annotations or their ids are malformed.
  */
 export function withAnnotationIds(spec: ChartSpec, reservedId?: string): ChartSpec;
 /** Repair note ids on a supported visualization; tables and maps come back unchanged. */

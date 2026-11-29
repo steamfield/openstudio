@@ -32,6 +32,19 @@ function annotatedLine(annotations: Annotation[]) {
 const note = (text: string, id?: string): Annotation =>
   ({ type: 'text', x: '2021-01-01', y: 300, text, ...(id ? { id } : {}) }) as Annotation;
 
+describe('migrating a version 1 file that hits a bug', () => {
+  it('rethrows the original error instead of calling it an upgrade failure', () => {
+    const value = structuredClone(v1Fixture('line').value);
+    Object.defineProperty(value, 'spec', {
+      enumerable: true,
+      get() {
+        throw new TypeError('a bug in the reader');
+      },
+    });
+    expect(() => migrateV1(value)).toThrow(TypeError);
+  });
+});
+
 describe('migrating version 1', () => {
   it.each(
     v1Fixtures.map((fixture) => [fixture.name, fixture] as const),

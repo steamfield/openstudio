@@ -1,26 +1,19 @@
 /** Delivers completed deletions to the library and saves Undo on its history entry. */
 
 import { useCallback, useEffect, useState } from 'react';
+import {
+  type AppNotice,
+  claimAppNotice,
+  readAppNotice,
+  subscribeAppNotices,
+  writeAppNotice,
+} from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import type { ChartMeta, ChartStore } from '../store/types';
 
-interface LibraryNotice {
-  message: string;
-  undoChartId?: string;
-}
-
 const DELETION_COMPLETED = 'deletion-completed';
 const deletionEvents = new EventTarget();
-const pendingDeletions = new WeakMap<ChartStore, LibraryNotice>();
-
-function readNotice(): LibraryNotice | null {
-  const state: unknown = history.state;
-  if (!state || typeof state !== 'object' || !('message' in state)) return null;
-  if (typeof state.message !== 'string') return null;
-  const undoChartId =
-    'undoChartId' in state && typeof state.undoChartId === 'string' ? state.undoChartId : undefined;
-  return { message: state.message, undoChartId };
-}
+const pendingDeletions = new WeakMap<ChartStore, AppNotice>();
 
 function isLibrary() {
   return parseAppRoute(location.hash).name === 'library';
@@ -39,11 +32,11 @@ export function useLibraryNotice(
   showProblem: (message: string) => void,
 ) {
   const [notice, setNotice] = useState(() => {
-    const previous = readNotice();
+    const previous = claimAppNotice();
     return previous?.undoChartId ? null : previous;
   });
-  const replaceNotice = useCallback((next: LibraryNotice | null) => {
-    history.replaceState(next, '');
+  const replaceNotice = useCallback((next: AppNotice | null) => {
+    writeAppNotice(next);
     setNotice(next);
   }, []);
 
@@ -59,8 +52,13 @@ export function useLibraryNotice(
     }
     deletionEvents.addEventListener(DELETION_COMPLETED, receiveDeletion);
     receiveDeletion();
+    const unsubscribeNotices = subscribeAppNotices(() => {
+      if (!isLibrary()) return;
+      validateHistory = false;
+      setNotice(claimAppNotice());
+    });
 
-    const previous = readNotice();
+    const previous = readAppNotice();
     if (validateHistory && previous?.undoChartId) {
       void store.list({ includeDeleted: true }).then(
         (charts) => {
@@ -81,11 +79,12 @@ export function useLibraryNotice(
     return () => {
       validateHistory = false;
       deletionEvents.removeEventListener(DELETION_COMPLETED, receiveDeletion);
+      unsubscribeNotices();
     };
   }, [store, refresh, replaceNotice, showProblem]);
 
   function clearUndo(id: string) {
-    if (readNotice()?.undoChartId === id) replaceNotice(null);
+    if (readAppNotice()?.undoChartId === id) replaceNotice(null);
   }
 
   return { notice, clearUndo };

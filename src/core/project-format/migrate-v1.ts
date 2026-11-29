@@ -5,6 +5,7 @@
  */
 
 import { deriveChartType } from '../chart-type';
+import { ProjectFormatError } from '../errors';
 import { stepsFromPreparation } from '../recipe/legacy';
 import { withAnnotationIds } from './annotation-ids';
 import { checkProjectExtensions, isPlainObject } from './fields';
@@ -13,7 +14,7 @@ import type { StudioProjectV2 } from './types';
 import { APP_VERSION } from './version';
 
 /** A version 1 project that fails a check on the way to version 2; `part` says which. */
-export class ProjectUpgradeError extends Error {
+export class ProjectUpgradeError extends ProjectFormatError {
   override name = 'ProjectUpgradeError';
   /** What failed, as a sentence fragment: "the saved summary is invalid". */
   readonly part: string;
@@ -36,6 +37,7 @@ function upgradeError(cause: unknown): ProjectUpgradeError {
 /**
  * Apply the v1 reader's checks before changing the envelope format.
  * @throws {ProjectUpgradeError} When the v1 reader or annotation upgrade refuses the project.
+ * @throws Anything else the checks throw, unchanged: that is a bug, not a refusal.
  */
 function upgradeSavedProject(value: Record<string, unknown>): StudioProjectV2 {
   try {
@@ -55,7 +57,8 @@ function upgradeSavedProject(value: Record<string, unknown>): StudioProjectV2 {
       recipe: stepsFromPreparation(preparation),
     };
   } catch (cause) {
-    throw upgradeError(cause);
+    if (cause instanceof ProjectFormatError) throw upgradeError(cause);
+    throw cause;
   }
 }
 

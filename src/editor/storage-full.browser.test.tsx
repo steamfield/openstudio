@@ -166,7 +166,7 @@ test('crash recovery can return to the library when it cannot save an example', 
   await recovery.getByRole('button', { name: 'Restart with an example', exact: true }).click();
   await expect
     .element(recovery.getByRole('status'))
-    .toMatchTextContent(/^This browser could not create the chart\. \S/);
+    .toMatchTextContent(/^The chart was not created\. \S/);
   expect(location.hash).toBe(chartHash);
   const library = recovery.getByRole('link', { name: 'Open library', exact: true });
   await expect.element(library).toBeVisible();

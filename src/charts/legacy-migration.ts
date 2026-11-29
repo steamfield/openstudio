@@ -162,14 +162,24 @@ async function copyLegacyRecord(
   return inserted ? 'inserted' : 'retained';
 }
 
+/** What a migration did: the ids it copied, and the problem that stopped it with the error behind it. */
+export interface LegacyMigration {
+  migrated: string[];
+  /** A sentence for the log, or null when migration finished. */
+  problem: string | null;
+  /** The error that caused `problem`, when an error did; absent for a copy that failed verification. */
+  cause?: unknown;
+}
+
 /** Copies legacy draft bytes to deterministic chart IDs before marking migration complete. */
 export async function migrateLegacyDraft(
   store: ChartStore,
   storage: LegacyStorage,
   now: number,
-): Promise<{ migrated: string[]; problem: string | null }> {
+): Promise<LegacyMigration> {
   const migrated: string[] = [];
   let problem: string | null = null;
+  let cause: unknown;
   try {
     const raw = storage.getItem(DRAFT_KEY);
     const digest = raw === null ? null : await draftDigest(raw);
@@ -193,8 +203,11 @@ export async function migrateLegacyDraft(
       storage.setItem(LIBRARY_MARKER_KEY, JSON.stringify({ ...latest, migratedDraft: digest }));
     }
   } catch (error) {
-    const detail = error instanceof Error ? ` ${error.message}` : '';
-    problem ??= `${MIGRATION_FAILED}${detail}`;
+    if (problem === null) {
+      const detail = error instanceof Error ? ` ${error.message}` : '';
+      problem = `${MIGRATION_FAILED}${detail}`;
+      cause = error;
+    }
   }
-  return { migrated, problem };
+  return cause === undefined ? { migrated, problem } : { migrated, problem, cause };
 }

@@ -1,5 +1,7 @@
 /** Shape checks for project envelope fields: plain objects, lists, and the reserved and publishing fields. */
 
+import { ProjectFormatError } from '../errors';
+
 const RESERVED_OBJECTS = ['columns', 'theme', 'geography', 'linkedSource', 'tables'];
 
 /** Whether a value is a plain object suitable for a project field. */
@@ -29,17 +31,17 @@ export function isStringList(value: unknown): value is string[] {
 
 /**
  * Check the publishing policy and reserved fields carried into version 2.
- * @throws {Error} When an extension has the wrong shape, naming the field.
+ * @throws {ProjectFormatError} When an extension has the wrong shape, naming the field.
  */
 export function checkProjectExtensions(project: Record<string, unknown>): void {
   for (const key of RESERVED_OBJECTS) {
     const field = project[key];
     if (field === undefined) continue;
     if (!isPlainObject(field) || (key === 'columns' && !Object.values(field).every(isPlainObject)))
-      throw new Error(`The project's "${key}" field must be an object.`);
+      throw new ProjectFormatError(`The project's "${key}" field must be an object.`);
   }
   if (project.story !== undefined && !isPlainObjectList(project.story))
-    throw new Error(`The project's "story" field must be a list of objects.`);
+    throw new ProjectFormatError(`The project's "story" field must be a list of objects.`);
 
   const { published } = project;
   if (
@@ -48,5 +50,7 @@ export function checkProjectExtensions(project: Record<string, unknown>): void {
       (published.columns !== 'chart' && !isStringList(published.columns)) ||
       (published.getTheData !== undefined && !isStringList(published.getTheData)))
   )
-    throw new Error(`The project's "published" field must name the columns to publish.`);
+    throw new ProjectFormatError(
+      `The project's "published" field must name the columns to publish.`,
+    );
 }

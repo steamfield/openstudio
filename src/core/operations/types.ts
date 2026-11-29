@@ -43,8 +43,8 @@ export interface OperationCall {
   input: unknown;
 }
 
-/** Why an operation did not apply: no such operation, bad input, the operation's own rule, or a project that fails validation. */
-export type OperationFailureReason = 'unknown' | 'input' | 'refused' | 'invalid';
+/** Why an operation did not apply: no such operation, bad input, the operation's own rule, a project that fails validation, or an unexpected failure. */
+export type OperationFailureReason = 'unknown' | 'input' | 'refused' | 'invalid' | 'unexpected';
 
 /** The project an operation produced with its label, or why it did not apply. */
 export type OperationResult =

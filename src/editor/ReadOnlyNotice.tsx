@@ -1,10 +1,11 @@
 /** Inline notice shown while another tab owns the open chart. */
 
 import { type JSX, useEffect, useRef, useState } from 'react';
-import { messageOf } from '../core/errors';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 
+const TAKE_OVER_FAILED =
+  'Could not take over this chart. Close it in the other tab, then try again.';
 const READ_ONLY_TITLE = 'This chart is open in another tab.';
 
 /** Announces that another tab owns this chart and offers Take over as the primary action. */
@@ -31,7 +32,7 @@ export function ReadOnlyNotice(): JSX.Element | null {
         if (mounted.current) {
           dispatch({
             type: 'noticeShown',
-            message: `Could not take over this chart. ${messageOf(error)}`,
+            message: TAKE_OVER_FAILED,
             tone: 'danger',
           });
         }

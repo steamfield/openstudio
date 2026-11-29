@@ -10,37 +10,13 @@ import {
 import {
   type ImportProjectFailure,
   type ImportProjectFile,
-  type ImportProjectsResult,
   importProjectFiles,
 } from '../charts/import-projects';
-import { messageOf } from '../core/errors';
 import type { ChartRecord, ChartStore } from '../store/types';
-import type { NoticeTone } from '../ui';
+import { type BackupFeedback, importFeedback, plainFeedback } from './backup-notice';
 import { downloadBytes } from './library-download';
 
-interface BackupFeedback {
-  tone: NoticeTone;
-  message: string;
-}
-
 const UNREADABLE_FILE = 'The file could not be read.';
-
-function formatImportNotice(result: ImportProjectsResult): BackupFeedback {
-  const imported = result.created.length;
-  const chartWord = imported === 1 ? 'chart' : 'charts';
-  if (result.failed.length === 0) {
-    const message =
-      imported > 0
-        ? `Imported ${imported} ${chartWord}.`
-        : 'No charts found in the selected files.';
-    return { tone: 'info', message };
-  }
-  const details = result.failed.map(({ name, reason }) => `${name} (${reason})`).join(', ');
-  return {
-    tone: imported === 0 ? 'danger' : 'warning',
-    message: `Imported ${imported} ${chartWord}. ${result.failed.length} could not be read: ${details}`,
-  };
-}
 
 /** Reads the chosen files, refusing the rest once the selection passes the total size cap. */
 async function readSelectedFiles(files: File[]) {
@@ -75,16 +51,17 @@ async function readLiveRecords(store: ChartStore): Promise<ChartRecord[]> {
 
 async function importSelectedFiles(store: ChartStore, files: File[]): Promise<BackupFeedback> {
   if (files.length > MAX_IMPORT_FILES) {
-    return {
-      tone: 'danger',
-      message: `Import accepts at most ${MAX_IMPORT_FILES} files at once; ${files.length} were selected.`,
-    };
+    return plainFeedback(
+      'danger',
+      `Import accepts at most ${MAX_IMPORT_FILES} files at once; ${files.length} were selected.`,
+      'Choose fewer files and try again.',
+    );
   }
   const { payloads, readFailures } = await readSelectedFiles(files);
   const imported = payloads.length
     ? await importProjectFiles(store, payloads, Date.now())
     : { created: [], failed: [] };
-  return formatImportNotice({
+  return importFeedback({
     created: imported.created,
     failed: [...readFailures, ...imported.failed],
   });
@@ -110,10 +87,9 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
       }
     } catch (cause) {
       console.error('Could not back up the charts.', cause);
-      setFeedback({
-        tone: 'danger',
-        message: `Could not back up the charts. ${messageOf(cause)}`,
-      });
+      setFeedback(
+        plainFeedback('danger', 'Could not back up the charts', 'Try again, or reload the page.'),
+      );
     } finally {
       setBackingUp(false);
     }
@@ -127,7 +103,9 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
       setFeedback(await importSelectedFiles(store, files));
     } catch (cause) {
       console.error('Could not import projects.', cause);
-      setFeedback({ tone: 'danger', message: `Could not import projects. ${messageOf(cause)}` });
+      setFeedback(
+        plainFeedback('danger', 'Could not import projects', 'Try again, or reload the page.'),
+      );
     } finally {
       setImporting(false);
       refresh();

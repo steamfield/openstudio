@@ -96,6 +96,20 @@ describe('applying an operation', () => {
   });
 });
 
+describe('applying an operation that throws a bug', () => {
+  it('gives unexpected with a fixed sentence and keeps the TypeError as the cause', () => {
+    // A project with no spec makes the operation's own code throw a TypeError.
+    const broken = { ...frozenProject(), spec: null } as unknown as StudioProject;
+    const result = applyOperation(broken, motionOff, context);
+    expect(result).toEqual({
+      ok: false,
+      reason: 'unexpected',
+      message: 'This change could not be applied. Reload the page and try again.',
+    });
+    expect(result.ok === false && result.cause).toBeInstanceOf(TypeError);
+  });
+});
+
 describe('applying a list of operations', () => {
   it('applies every call as one change with the first call’s label', () => {
     const project = frozenProject();

@@ -4,7 +4,6 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useEffect, useMemo, useState } from 'react';
 import { formatRef } from '../../../core/chart-ref';
 import { encodingFields, encodingRows } from '../../../core/composition';
-import { messageOf } from '../../../core/errors';
 import type { StudioProject } from '../../../core/project';
 import { seriesColors, seriesNames } from '../../../core/series-style';
 import { useEditor } from '../../../editor/EditorProvider';
@@ -51,12 +50,11 @@ export function ColorsSection({ chart }: ColorsSectionProps): JSX.Element {
   const series = seriesNames(chart, rows);
 
   function setColorField(value: string) {
-    try {
-      applyInDialog({ name: 'colors.setField', input: { field: fromOption(value) ?? '' } });
-      setFieldError(null);
-    } catch (cause) {
-      setFieldError({ project, message: messageOf(cause) });
-    }
+    const result = applyInDialog({
+      name: 'colors.setField',
+      input: { field: fromOption(value) ?? '' },
+    });
+    setFieldError(result.ok ? null : { project, message: result.message });
   }
 
   function setColor(name: string, color: string) {

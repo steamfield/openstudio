@@ -2,6 +2,7 @@
 
 import type { VizSpec } from '@opendata-ai/openchart-core';
 import { deriveChartType } from '../chart-type';
+import { ProjectFormatError } from '../errors';
 import { isSupported } from '../spec-kind';
 import { withAnnotationIds } from './annotation-ids';
 import type { StudioProjectV2 } from './types';
@@ -9,10 +10,10 @@ import { APP_VERSION } from './version';
 
 /**
  * Starts a project from an authored spec, using its data as the source.
- * @throws Error when the spec is unsupported or has malformed annotation lists.
+ * @throws ProjectFormatError when the spec is unsupported or has malformed annotation lists.
  */
 export function newProject(spec: VizSpec): StudioProjectV2 {
-  if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
+  if (!isSupported(spec)) throw new ProjectFormatError('Choose a chart, map, or table.');
   return {
     format: 'openchart-studio',
     version: 2,

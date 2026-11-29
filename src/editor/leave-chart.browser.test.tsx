@@ -2,16 +2,26 @@
 
 import { expect, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
+import { openStore } from '../store/open-store';
+import { titledChart } from '../test/chart-fixtures';
 import { storedTitle } from '../test/chart-lock';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
+import {
+  captureProjectDownload,
+  documentTrigger,
+  renameDocument,
+  SAMPLE_TITLE,
+} from '../test/document-menu';
 import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 /** Opens the seeded chart, then renames it while the browser refuses chart writes. */
-async function renameWithFailedSave(title: string): Promise<{ studio: Studio; id: string }> {
-  const studio = await renderStudio();
+async function renameWithFailedSave(
+  title: string,
+  charts: Parameters<typeof renderStudio>[0] = {},
+): Promise<{ studio: Studio; id: string }> {
+  const studio = await renderStudio(charts);
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected the seeded chart to be open.');
   const status = studio.getByRole('banner').getByRole('status');
@@ -53,4 +63,41 @@ test('the library says so when the last write on the way back fails', async () =
     )
     .toBeVisible();
   expect(await storedTitle(id)).toBe(SAMPLE_TITLE);
+});
+
+test('the library offers the unsaved project for download when the last write fails', async () => {
+  const { studio } = await renameWithFailedSave('Lost on the way back');
+  const files = captureProjectDownload();
+
+  await backToAllCharts(studio);
+  await studio.getByRole('button', { name: 'Download project', exact: true }).click();
+
+  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.studio.json']);
+  expect(JSON.parse(await files[0].text).spec.chrome.title).toBe('Lost on the way back');
+});
+
+test('leaving for another chart with a failed last write tells the next library screen', async () => {
+  const { studio } = await renameWithFailedSave('Lost on the way across', {
+    charts: [titledChart('Other chart')],
+  });
+  const { store } = await openStore();
+  const other = (await store.list()).find(({ title }) => title === 'Other chart');
+  if (!other) throw new Error('Expected the other chart in the library.');
+
+  location.hash = `#/chart/${other.id}/visualize/refine`;
+  await expect
+    .element(studio.getByRole('button', { name: 'Other chart, document menu' }))
+    .toBeVisible();
+  await backToAllCharts(studio);
+
+  await expect
+    .element(
+      studio.getByText('Your latest edits to Lost on the way across were not saved.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Download project', exact: true }))
+    .toBeVisible();
 });
