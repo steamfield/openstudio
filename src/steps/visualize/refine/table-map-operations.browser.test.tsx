@@ -8,6 +8,7 @@ import {
   chooseSample,
   preview,
   readDocument,
+  type Studio,
   sectionHead,
   select,
 } from '../../../test/visualize-step';
@@ -17,16 +18,35 @@ const repeatedRateTable = {
   columns: [...ratesTable.columns, { key: 'Rate', label: 'Change rate' }],
 };
 
+/** The Columns list row for `heading`. */
+function listRow(studio: Studio, heading: string) {
+  return studio
+    .getByRole('grid', { name: 'Columns', exact: true })
+    .getByRole('row', { name: heading, exact: true });
+}
+
+/** Opens a column's settings by pressing its heading in the Columns list. */
+async function openColumn(studio: Studio, heading: string) {
+  await listRow(studio, heading).getByRole('button', { name: heading, exact: true }).click();
+}
+
+/** Drags `heading`'s row by its handle onto the top edge of `above`'s row. */
+async function dragAbove(studio: Studio, heading: string, above: string) {
+  await studio.userEvent.dragAndDrop(listRow(studio, heading), listRow(studio, above), {
+    sourcePosition: { x: 20, y: 12 },
+    targetPosition: { x: 20, y: 2 },
+  });
+}
+
 test('moving Rate before Year leaves a named undo step', async () => {
   const studio = await renderStudio({ project: newProject(ratesTable) });
   const headings = preview(studio).getByRole('columnheader');
   await expect.element(headings.nth(0)).toHaveAccessibleName(/^Year\b/);
-  await sectionHead(studio, 'Rate Column').click();
-  await studio.getByRole('button', { name: 'Move column earlier', exact: true }).click();
+  await dragAbove(studio, 'Rate', 'Year');
   await expect.element(headings.nth(0)).toHaveAccessibleName(/^Rate\b/);
 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  await expect.element(undo).toHaveAccessibleDescription('Move the Rate column earlier');
+  await expect.element(undo).toHaveAccessibleDescription('Move the Rate column to position 1');
   await undo.click();
   await expect.element(headings.nth(0)).toHaveAccessibleName(/^Year\b/);
 });
@@ -37,7 +57,7 @@ test('renaming a second column for Rate leaves the first heading alone', async (
   await expect.element(headings.nth(1)).toHaveAccessibleName(/^Rate\b/);
   await expect.element(headings.nth(2)).toHaveAccessibleName(/^Change rate\b/);
 
-  await sectionHead(studio, 'Change rate Column').click();
+  await openColumn(studio, 'Change rate');
   await studio.getByRole('textbox', { name: 'Column heading', exact: true }).fill('Rate change');
   await studio.userEvent.tab();
 
@@ -48,21 +68,22 @@ test('renaming a second column for Rate leaves the first heading alone', async (
 test('an open column keeps its controls open when moved ahead of a column for the same field', async () => {
   const studio = await renderStudio({ project: newProject(repeatedRateTable) });
   const headings = preview(studio).getByRole('columnheader');
-  const rate = sectionHead(studio, 'Rate Column');
-  const changeRate = sectionHead(studio, 'Change rate Column');
   const headingInput = studio.getByRole('textbox', { name: 'Column heading', exact: true });
   await expect.element(headings.nth(1)).toHaveAccessibleName(/^Rate$/);
   await expect.element(headings.nth(2)).toHaveAccessibleName(/^Change rate\b/);
-  await changeRate.click();
+  await openColumn(studio, 'Change rate');
   await expect.element(headingInput).toHaveValue('Change rate');
-  await expect.element(rate).toHaveAttribute('aria-expanded', 'false');
+  await expect.element(listRow(studio, 'Rate')).toHaveAttribute('aria-selected', 'false');
 
-  await studio.getByRole('button', { name: 'Move column earlier', exact: true }).click();
+  await dragAbove(studio, 'Change rate', 'Rate');
 
   await expect.element(headings.nth(1)).toHaveAccessibleName(/^Change rate\b/);
   await expect.element(headings.nth(2)).toHaveAccessibleName(/^Rate$/);
-  await expect.element(changeRate).toHaveAttribute('aria-expanded', 'true');
-  await expect.element(rate).toHaveAttribute('aria-expanded', 'false');
+  await expect
+    .element(sectionHead(studio, 'Change rate Column'))
+    .toHaveAttribute('aria-expanded', 'true');
+  await expect.element(listRow(studio, 'Change rate')).toHaveAttribute('aria-selected', 'true');
+  await expect.element(listRow(studio, 'Rate')).toHaveAttribute('aria-selected', 'false');
   await expect.element(headingInput).toHaveValue('Change rate');
 
   await headingInput.fill('Rate change');
