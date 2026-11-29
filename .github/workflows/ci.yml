@@ -16,7 +16,7 @@ permissions: {}
 jobs:
   verify:
     name: Check and test production demo
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -70,7 +70,7 @@ jobs:
     name: Deploy GitHub Pages
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Allow the Pages action to finish its own 10-minute deployment timeout.
     timeout-minutes: 15
     concurrency:
