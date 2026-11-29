@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+import { counter } from '../../test/fixtures/broken-recipe';
+import { run } from '../../test/fixtures/operation-assertions';
+import { importDelimited } from '../document';
+import { tableProject } from '../new-chart';
+import { parseProject, prepareProject, type StudioProject, serializeProject } from '../project';
+import type { SourceReading } from '../project-format/types';
+import type { RecipeStep } from '../recipe/types';
+import type { OperationName } from './types';
+
+/** Header row and swap: what they do to the source, the readings and the state they record. */
+
+const HEADING_SENTENCE = 'Give every column a unique, nonempty heading.';
+const DEFAULT_READING: SourceReading = { headerRow: true, transposed: false };
+
+/** A pasted table read as an author's paste is, with row identities r1, r2 and on. */
+function pasted(text: string): StudioProject {
+  return tableProject(importDelimited(text, counter('r')));
+}
+
+/** The project after an operation, failing with the operation's own sentence when it is refused. */
+function applied(project: StudioProject, name: OperationName, input: unknown) {
+  const result = run(project, name, input);
+  if (!result.ok) throw new Error(`${name} was refused: ${result.message}`);
+  return result;
+}
+
+/** The source rows without their identity, so a table compares by what it holds. */
+function cells(project: StudioProject): Record<string, unknown>[] {
+  return project.source.map(({ _rowId: _id, ...row }) => row);
+}
+
+/** Each source column's heading and how it was read, in column order. */
+function readings(project: StudioProject): [string, string | undefined][] {
+  return Object.entries(project.sourceFields ?? {})
+    .filter(([, field]) => field.role !== 'identity')
+    .map(([name, field]) => [name, field.type]);
+}
+
+/** The reading state a project records, with an absent state meaning the default. */
+function readingOf(project: StudioProject): SourceReading {
+  return project.sourceReading ?? DEFAULT_READING;
+}
+
+const YEARS = 'year,value\n2019,1\n2020,2';
+const ITEMS = 'item,Q1,Q2,Q3\nApples,10,20,30\nPears,40,50,60';
+
+describe('data.setHeaderRow', () => {
+  it('turns the headings into the first data row, names columns from "Column 1" and reads types again', () => {
+    const start = pasted(YEARS);
+    expect(readings(start)).toEqual([
+      ['year', 'date'],
+      ['value', 'number'],
+    ]);
+
+    const result = applied(start, 'data.setHeaderRow', { on: false });
+    expect(result.label).toBe('Read the first row as data');
+    expect(cells(result.project)).toEqual([
+      { 'Column 1': 'year', 'Column 2': 'value' },
+      { 'Column 1': '2019', 'Column 2': '1' },
+      { 'Column 1': '2020', 'Column 2': '2' },
+    ]);
+    expect(readings(result.project)).toEqual([
+      ['Column 1', 'text'],
+      ['Column 2', 'text'],
+    ]);
+    expect(result.project.source).toHaveLength(3);
+  });
+
+  it('restores the original headings and readings when turned on again', () => {
+    const start = pasted(YEARS);
+    const off = applied(start, 'data.setHeaderRow', { on: false }).project;
+    const back = applied(off, 'data.setHeaderRow', { on: true });
+    expect(back.label).toBe('Use the first row as the header');
+    expect(cells(back.project)).toEqual(cells(start));
+    expect(readings(back.project)).toEqual(readings(start));
+    expect(back.project.columns).toEqual(start.columns);
+  });
+
+  it('records the state in sourceReading, and it survives saving and opening the file', () => {
+    const start = pasted(YEARS);
+    expect(readingOf(start)).toEqual(DEFAULT_READING);
+
+    const off = applied(start, 'data.setHeaderRow', { on: false }).project;
+    expect(off.sourceReading).toEqual({ headerRow: false, transposed: false });
+    const reopened = parseProject(serializeProject(off));
+    expect(reopened.sourceReading).toEqual({ headerRow: false, transposed: false });
+    expect(cells(reopened)).toEqual(cells(off));
+
+    const on = applied(off, 'data.setHeaderRow', { on: true }).project;
+    expect(readingOf(on)).toEqual(DEFAULT_READING);
+  });
+
+  it('refuses turning the header on when the first row repeats a value, with the heading sentence', () => {
+    const off = applied(pasted(YEARS), 'data.setHeaderRow', { on: false }).project;
+    const repeated = applied(off, 'data.setCells', {
+      start: { row: 0, column: 'Column 2' },
+      cells: [['year']],
+    }).project;
+    expect(run(repeated, 'data.setHeaderRow', { on: true })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: HEADING_SENTENCE,
+    });
+  });
+
+  it('refuses when a recipe step reads a column the new headings lack, with that step’s sentence', () => {
+    const step = {
+      id: 'in-2019',
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'year', op: 'equals', value: '2019' }],
+    } satisfies RecipeStep;
+    const filtered = prepareProject(pasted(YEARS), [step]);
+    expect(run(filtered, 'data.setHeaderRow', { on: false })).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'year is used by the recipe step “Filtered: year = 2019”. Remove that step first.',
+    });
+  });
+});
+
+describe('data.transpose', () => {
+  it('turns a 3 by 4 table into 4 by 3 with the first column’s values as headings', () => {
+    const result = applied(pasted(ITEMS), 'data.transpose', {});
+    expect(result.label).toBe('Swap rows and columns');
+    expect(cells(result.project)).toEqual([
+      { item: 'Q1', Apples: 10, Pears: 40 },
+      { item: 'Q2', Apples: 20, Pears: 50 },
+      { item: 'Q3', Apples: 30, Pears: 60 },
+    ]);
+    expect(readings(result.project)).toEqual([
+      ['item', 'text'],
+      ['Apples', 'number'],
+      ['Pears', 'number'],
+    ]);
+    expect(result.project.sourceReading).toEqual({ headerRow: true, transposed: true });
+  });
+
+  it('returns the original table and readings when swapped twice', () => {
+    const start = pasted(ITEMS);
+    const once = applied(start, 'data.transpose', {}).project;
+    const twice = applied(once, 'data.transpose', {}).project;
+    expect(cells(twice)).toEqual(cells(start));
+    expect(readings(twice)).toEqual(readings(start));
+    expect(twice.columns).toEqual(start.columns);
+    expect(readingOf(twice)).toEqual(DEFAULT_READING);
+  });
+
+  it.each([
+    ['repeats', 'item,Q1\nApples,1\nApples,2'],
+    ['an empty value', 'item,Q1\nApples,1\n,2'],
+  ])('refuses a first column with %s, with the heading sentence', (_name, text) => {
+    expect(run(pasted(text), 'data.transpose', {})).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: HEADING_SENTENCE,
+    });
+  });
+
+  /** A table of `count` rows keyed by 1 to `count`. */
+  function tallRows(count: number): StudioProject {
+    const rows = Array.from({ length: count }, (_, index) => `${index + 1},${index}`);
+    return pasted(['key,amount', ...rows].join('\n'));
+  }
+
+  it('swaps a table of 1,000 rows', () => {
+    const result = applied(tallRows(1000), 'data.transpose', {});
+    expect(result.project.source).toHaveLength(1);
+    expect(Object.keys(result.project.source[0])).toHaveLength(1002);
+  });
+
+  it('refuses 1,001 rows, which would become that many columns', () => {
+    expect(run(tallRows(1001), 'data.transpose', {})).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Swapping would make 1,001 columns. Studio swaps tables of up to 1,000 rows.',
+    });
+  });
+
+  it('refuses when a recipe step reads a column the new headings lack, with that step’s sentence', () => {
+    const step = {
+      id: 'q1',
+      owner: 'data',
+      kind: 'filter',
+      match: 'all',
+      conditions: [{ column: 'Q1', op: 'equals', value: '10' }],
+    } satisfies RecipeStep;
+    const filtered = prepareProject(pasted(ITEMS), [step]);
+    expect(run(filtered, 'data.transpose', {})).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Q1 is used by the recipe step “Filtered: Q1 = 10”. Remove that step first.',
+    });
+  });
+});
