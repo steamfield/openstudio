@@ -97,6 +97,8 @@ const FILTER_LABEL = 'Filtered: Region = West';
 
 test('a chart saved with a broken step reopens with its last good rows, and a cell edit leaves them', async () => {
   const project = brokenFilterChart();
+  // The source no longer has Region, so the kept rows leave it out.
+  const kept = project.spec.data.map(({ Region: _gone, ...row }: Record<string, unknown>) => row);
   const studio = await renderStudio({ hash: '#/', project });
   const link = studio.getByRole('link', { name: 'Western sales', exact: true });
   await expect.element(link).toBeVisible();
@@ -108,7 +110,7 @@ test('a chart saved with a broken step reopens with its last good rows, and a ce
   await expect
     .element(recipeStep(studio, FILTER_LABEL))
     .toMatchTextContent('Broken: Region is missing');
-  expect((await downloadProject(studio)).spec.data).toEqual(project.spec.data);
+  expect((await downloadProject(studio)).spec.data).toEqual(kept);
 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await editCell(studio, 'value', 1, '9');
@@ -119,7 +121,7 @@ test('a chart saved with a broken step reopens with its last good rows, and a ce
     ['2025', 8],
     ['2026', 9],
   ]);
-  expect(edited.spec.data).toEqual(project.spec.data);
+  expect(edited.spec.data).toEqual(kept);
 
   await removeStep(studio, FILTER_LABEL);
   await expect.element(undo).toHaveAccessibleDescription(`Remove the step “${FILTER_LABEL}”`);
