@@ -93,7 +93,7 @@ test('a refused chart import keeps the pasted data and shows the reason for retr
   await expect
     .element(dialog.getByRole('alert'))
     .toHaveTextContent(
-      'This browser could not create the chart. This browser is out of space. Download a project or delete charts to free space.',
+      'The chart was not created. This browser is out of space; download a project or delete charts.',
     );
   await expect
     .element(studio.getByRole('region', { name: 'Notification' }))
@@ -106,7 +106,7 @@ test('a refused chart import keeps the pasted data and shows the reason for retr
   await expect
     .element(dialog.getByRole('alert'))
     .toHaveTextContent(
-      'This browser could not create the chart. This browser is out of space. Download a project or delete charts to free space.',
+      'The chart was not created. This browser is out of space; download a project or delete charts.',
     );
 
   restoreChartWrites();

@@ -121,7 +121,7 @@ test('a failed rename keeps the typed name so the author can retry', async () =>
   await expect
     .element(dialog.getByRole('alert'))
     .toMatchTextContent(
-      /^Could not rename the chart\. This browser is out of space\. Download a project or delete charts to free space\.$/,
+      /^Could not rename the chart\. This browser is out of space; download a project or delete charts\.$/,
     );
   await expect.element(name).toHaveValue(newTitle);
   restoreChartWrites();

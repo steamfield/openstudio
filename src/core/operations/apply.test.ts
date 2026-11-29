@@ -104,7 +104,7 @@ describe('applying an operation that throws a bug', () => {
     expect(result).toEqual({
       ok: false,
       reason: 'unexpected',
-      message: 'This change could not be applied. Undo and try again.',
+      message: 'This change could not be applied. Reload the page and try again.',
     });
     expect(result.ok === false && result.cause).toBeInstanceOf(TypeError);
   });

@@ -6,7 +6,7 @@ import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 const FULL_MESSAGE =
-  'This browser could not create the chart. This browser is out of space. Download a project or delete charts to free space.';
+  'The chart was not created. This browser is out of space; download a project or delete charts.';
 
 test('a sample that cannot be created shows one notice with the next step', async () => {
   const studio = await renderStudio({ hash: '#/data' });

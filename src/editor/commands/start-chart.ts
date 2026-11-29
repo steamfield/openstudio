@@ -32,10 +32,9 @@ export interface StartDocumentDeps {
 
 /** The sentence for a chart the store could not create, with the next step for a full store. */
 function creationFailureMessage(error: unknown): string {
-  const base = 'This browser could not create the chart.';
   return error instanceof StoreFullError
-    ? `${base} This browser is out of space. Download a project or delete charts to free space.`
-    : `${base} Reload the page and try again.`;
+    ? 'The chart was not created. This browser is out of space; download a project or delete charts.'
+    : 'The chart was not created. Reload the page and try again.';
 }
 
 /**

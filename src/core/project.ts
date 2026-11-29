@@ -28,7 +28,7 @@ export const MAX_PROJECT_BYTES = 20_000_000;
 
 /**
  * Serializes a Studio project as JSON.
- * @throws ProjectFormatError when the serialized project exceeds the project size limit.
+ * @throws ImportRefusedError when the serialized project exceeds the project size limit.
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
 export function serializeProject(project: StudioProject): string {
@@ -63,7 +63,8 @@ export function prepareProject(project: StudioProject, recipe: RecipeStep[]): St
  * @throws SyntaxError when the text contains invalid JSON.
  * @throws NewerProjectError when the envelope was saved in a newer format.
  * @throws ProjectUpgradeError when version 1 cannot be upgraded.
- * @throws ProjectFormatError when the project exceeds a limit or fails validation.
+ * @throws ImportRefusedError when the project exceeds a size or row limit.
+ * @throws ProjectFormatError when the project fails validation.
  * @throws TypeError when recipe cells cannot be converted to text or serialized.
  */
 export function parseProject(text: string): StudioProject {

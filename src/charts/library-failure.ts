@@ -21,7 +21,7 @@ const GENERIC_NEXT_STEP = 'Reload the page and try again.';
  */
 export function libraryFailureDetail(cause: unknown): string {
   if (cause instanceof StoreFullError)
-    return 'This browser is out of space. Download a project or delete charts to free space.';
+    return 'This browser is out of space; download a project or delete charts.';
   if (cause instanceof StoreUnavailableError)
     return 'This browser could not use its chart storage. Reload the page and try again.';
   if (cause instanceof StaleWriteError)

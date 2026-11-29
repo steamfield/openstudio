@@ -25,7 +25,8 @@ const UNSUPPORTED_SPEC =
 type OperationFailure = Extract<OperationResult, { ok: false }>;
 
 /** The sentence shown for a failure that is a bug rather than a refusal. */
-export const UNEXPECTED_FAILURE_MESSAGE = 'This change could not be applied. Undo and try again.';
+export const UNEXPECTED_FAILURE_MESSAGE =
+  'This change could not be applied. Reload the page and try again.';
 
 /** Whether `cause` is a refusal whose message is written for the author to read. */
 function isExpectedRefusal(cause: unknown): cause is Error {

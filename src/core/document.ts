@@ -41,7 +41,7 @@ export function sameRows(left: DataRow[], right: DataRow[]): boolean {
 
 /**
  * Applies the same limit to files, pasted text, JSON, and recovered drafts.
- * @throws {ProjectFormatError} When the source exceeds the import size limit.
+ * @throws {ImportRefusedError} When the source exceeds the import size limit.
  */
 export function checkImportSize(text: string): void {
   if (new Blob([text]).size > MAX_IMPORT_BYTES)
@@ -161,7 +161,8 @@ function validateDelimitedQuotes(text: string, delimiter: string): void {
 
 /**
  * Reads CSV or TSV into rows with inferred field types and generated identities.
- * @throws {ProjectFormatError} When the input is malformed, reserved headings are used, or an import limit is exceeded.
+ * @throws {ProjectFormatError} When the input is malformed or has an unusable cell.
+ * @throws {ImportRefusedError} When headings are unusable or an import limit is exceeded.
  */
 export function importDelimited(
   text: string,

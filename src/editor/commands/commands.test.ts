@@ -117,7 +117,10 @@ describe('editor commands: failures that are bugs', () => {
     expect(commands.apply(motionOff)).toBe(false);
 
     expect(dispatched).toEqual([
-      { type: 'noticeShown', message: 'This change could not be applied. Undo and try again.' },
+      {
+        type: 'noticeShown',
+        message: 'This change could not be applied. Reload the page and try again.',
+      },
     ]);
     expect(log.mock.calls).toEqual([['Operation layout.setMotion failed', expect.any(TypeError)]]);
     log.mockRestore();

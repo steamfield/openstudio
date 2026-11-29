@@ -146,7 +146,7 @@ test('a refused paste is not logged, but a store that cannot save is, once, with
   await expect
     .element(studio.getByRole('alert'))
     .toHaveTextContent(
-      'Could not create the chartThis browser is out of space. Download a project or delete charts to free space.',
+      'Could not create the chartThis browser is out of space; download a project or delete charts.',
     );
   expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);
 });
