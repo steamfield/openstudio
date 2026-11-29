@@ -9,6 +9,7 @@ import { Button, Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { ColumnAlignField } from './ColumnAlignField';
 import { ColumnWidthField } from './ColumnWidthField';
+import { DateFormatSelect } from './DateFormatSelect';
 import { NumberFormatSelect } from './NumberFormatSelect';
 import { ShowAsField } from './ShowAsField';
 import { columnPriority, PRIORITY_OPTIONS } from './table-map-options';
@@ -21,13 +22,15 @@ export interface TableColumnSectionProps {
   index: number;
 }
 
-/** Heading, Show as, alignment, width, priority and sorting for the selected column, with a number format for numeric fields. */
+/** Heading, Show as, alignment, width, priority and sorting for the selected column, with a number format for numeric fields and a date format for date fields. */
 export function TableColumnSection({ spec, index }: TableColumnSectionProps): JSX.Element {
   const { apply, dispatch } = useEditor();
   const column = spec.columns[index];
   const target = { ref: formatRef({ kind: 'column', field: column.key }), columnIndex: index };
   const heading = column.label ?? column.key;
-  const numeric = fieldType(spec.data, column.key, spec.fields) === 'number';
+  const valueType = fieldType(spec.data, column.key, spec.fields);
+  const setFormat = (format: string | undefined) =>
+    apply({ name: 'tableColumn.setFormat', input: { ...target, format } });
 
   return (
     <Section title={heading} meta="Column">
@@ -51,14 +54,14 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
       <ShowAsField spec={spec} index={index} />
       <ColumnAlignField spec={spec} index={index} />
       <ColumnWidthField spec={spec} index={index} />
-      {numeric && (
+      {valueType === 'number' && (
         <Field label="Number format">
-          <NumberFormatSelect
-            value={column.format}
-            onChange={(format) =>
-              apply({ name: 'tableColumn.setFormat', input: { ...target, format } })
-            }
-          />
+          <NumberFormatSelect value={column.format} onChange={setFormat} />
+        </Field>
+      )}
+      {valueType === 'date' && (
+        <Field label="Date format">
+          <DateFormatSelect value={column.format} onChange={setFormat} />
         </Field>
       )}
       <Field label="Mobile priority">

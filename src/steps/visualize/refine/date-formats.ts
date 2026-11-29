@@ -20,6 +20,9 @@ export const DATE_FORMAT_PRESETS: readonly SelectOption<string>[] = [
  * The date presets, led by "Custom · <format>" when `current` is a format no preset has, so an
  * authored format stays visible and selectable.
  */
-export function dateFormatOptions(_current?: string): SelectOption<string>[] {
-  throw new Error('not implemented');
+export function dateFormatOptions(current?: string): SelectOption<string>[] {
+  const isCustom = !!current && !DATE_FORMAT_PRESETS.some((preset) => preset.value === current);
+  return isCustom
+    ? [{ value: current, label: `Custom · ${current}` }, ...DATE_FORMAT_PRESETS]
+    : [...DATE_FORMAT_PRESETS];
 }

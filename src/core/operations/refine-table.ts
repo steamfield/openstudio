@@ -85,11 +85,7 @@ export function moveColumnEarlier(spec: TableSpec, index: number): TableSpec {
 }
 
 function readColumnFormat(input: unknown): string | undefined {
-  const format = readOptional(input, 'format', readString);
-  if (format === undefined || resolveNumberFormatter(format)) return format;
-  throw new OperationInputError(
-    `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
-  );
+  return readOptional(input, 'format', readString);
 }
 
 function readPageSize(input: unknown): number {
@@ -108,9 +104,51 @@ function readPriority(input: unknown): 1 | 2 | 3 {
   );
 }
 
-function requireNumericColumn(spec: TableSpec, { key }: TableColumn): void {
-  if (fieldType(spec.data, key, spec.fields) !== 'number')
-    throw new OperationRefusedError(`The ${key} column must contain numbers to use this setting.`);
+/** The kinds of column that take a format. */
+type FormattableKind = 'number' | 'date';
+
+/** One date directive of d3-time-format, such as `%Y`, `%b` or `%-d`. */
+const DATE_DIRECTIVE = /%[-_0]?[A-Za-z]/;
+
+/**
+ * The kind of values the column holds, when a format applies to them.
+ * @throws {OperationRefusedError} When the column holds neither numbers nor dates.
+ */
+function requireFormattableColumn(spec: TableSpec, { key }: TableColumn): FormattableKind {
+  const type = fieldType(spec.data, key, spec.fields);
+  if (type === 'number' || type === 'date') return type;
+  throw new OperationRefusedError(
+    `The ${key} column must contain numbers or dates to use this setting.`,
+  );
+}
+
+/**
+ * Checks that `format` suits the column's kind.
+ * @throws {OperationInputError} When a number column's format is not one the number renderer can use, or a date column's has no date directive.
+ */
+function requireFormatFor(kind: FormattableKind, format: string): void {
+  if (kind === 'date') {
+    if (DATE_DIRECTIVE.test(format)) return;
+    throw new OperationInputError(
+      `“format” cannot use “${format}” for dates. Choose a date format or use Automatic.`,
+    );
+  }
+  if (resolveNumberFormatter(format)) return;
+  throw new OperationInputError(
+    `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
+  );
+}
+
+/** The column with a number format, or none when `format` is undefined. */
+function withNumberFormat(column: TableColumn, format: string | undefined): TableColumn {
+  const { format: _format, ...kept } = column;
+  return format === undefined ? kept : { ...kept, format };
+}
+
+/** The column with a date format and the temporal type that applies it, or neither when `format` is undefined. */
+function withDateFormat(column: TableColumn, format: string | undefined): TableColumn {
+  const { format: _format, type: _type, ...kept } = column;
+  return format === undefined ? kept : { ...kept, format, type: 'temporal' };
 }
 
 /**
@@ -169,8 +207,9 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
         ? `Use the automatic format for the ${heading} column`
         : `Set the ${heading} column format to “${format}”`,
     edit(column, format, spec) {
-      requireNumericColumn(spec, column);
-      return { ...column, format };
+      const kind = requireFormattableColumn(spec, column);
+      if (format !== undefined) requireFormatFor(kind, format);
+      return kind === 'date' ? withDateFormat(column, format) : withNumberFormat(column, format);
     },
   }),
   columnOperation({
