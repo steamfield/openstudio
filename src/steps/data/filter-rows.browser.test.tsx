@@ -4,7 +4,10 @@
  * view of filters it does not manage, a format change after a filter, and the phone layout.
  */
 
+import type { TableSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
+import { importDelimited } from '../../core/document';
+import { tableProject } from '../../core/new-chart';
 import { newProject, prepareProject, serializeProject } from '../../core/project';
 import type { RecipeStep } from '../../core/recipe/types';
 import {
@@ -86,8 +89,16 @@ test('a value typed in the column’s format compares as the number it reads as'
 });
 
 test('a filter on a hidden column still works and the column still does not ship', async () => {
-  const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, 'Region,Rate,Note\nNorth,1,a\nSouth,2,b\nWest,3,a');
+  // A column the table shows cannot be hidden, so the table leaves Note out, as it would first.
+  const imported = tableProject(
+    importDelimited('Region,Rate,Note\nNorth,1,a\nSouth,2,b\nWest,3,a'),
+  );
+  const spec = imported.spec as TableSpec;
+  const project = {
+    ...imported,
+    spec: { ...spec, columns: spec.columns.filter(({ key }) => key !== 'Note') },
+  };
+  const studio = await renderStudio({ hash: '#/data', project });
   await hideColumn(studio, 'Note');
   await filterRows(studio, [{ column: 'Note', op: 'equals', value: 'a' }]);
 
