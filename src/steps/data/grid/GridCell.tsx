@@ -1,8 +1,9 @@
 /**
- * One Data grid cell's contents: the value as written in its column's format, or, while the cell
- * is being edited, a text field with the cell's name. Which cell is being edited comes from
- * {@link GridEditContext}, so React Aria's cached cells never rebuild when editing starts or
- * ends. Lane 3/a adds the active and selected states.
+ * One Data grid cell's contents and states: the value as written in its column's format, or,
+ * while the cell is being edited, a text field with the cell's name; and whether the cell is in
+ * the selected range or is the active cell. Editing and selection come from
+ * {@link GridEditContext} and {@link GridSelectionContext}, so React Aria's cached cells never
+ * rebuild when either changes; each cell marks its own `gridcell` element.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
@@ -15,9 +16,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { cellText } from '../../../core/reading/cells';
 import { TextField } from '../../../ui';
-import type { GridColumn } from './types';
+import { cellName, shownText } from '../grid';
+import { contains } from './selection';
+import type { CellRange, GridColumn } from './types';
 
 /** The cell being edited and how its editor ends. */
 export interface GridEditing {
@@ -29,6 +31,9 @@ export interface GridEditing {
   cancel(): void;
 }
 
+/** The selected range, provided by `DataGrid`; null before anything is selected. */
+export const GridSelectionContext = createContext<CellRange | null>(null);
+
 /** The grid's editing state, provided by `DataGrid`. */
 export const GridEditContext = createContext<GridEditing>({
   editing: null,
@@ -38,22 +43,6 @@ export const GridEditContext = createContext<GridEditing>({
 
 /** Finds the editor's wrapper, so the grid can keep arrow keys inside the text field. */
 export const CELL_EDITOR_SELECTOR = '[data-cell-editor]';
-
-/** The cell's accessible name, which its editor shares: "Rate, row 6". */
-export function cellName(column: GridColumn, row: number): string {
-  return `${column.label}, row ${row + 1}`;
-}
-
-/** The text a cell shows and starts its editor with; a list value shows as JSON and is not editable. */
-export function shownText(row: DataRow, column: GridColumn): string {
-  const value = row[column.key];
-  return Array.isArray(value) ? JSON.stringify(value) : cellText(value, column.format);
-}
-
-/** Whether the value in `row` can be edited as text in the grid. */
-export function isEditable(row: DataRow, column: GridColumn): boolean {
-  return !Array.isArray(row[column.key]);
-}
 
 interface CellEditorProps {
   label: string;
@@ -110,6 +99,19 @@ function CellEditor({ label, initial, isMono, onCommit, onCancel }: CellEditorPr
   );
 }
 
+/**
+ * Marks the `gridcell` holding `element`: `aria-selected` and `data-in-range` while it is in the
+ * selected range, `data-active` while it is the range's focus. React Aria's `Cell` takes these
+ * from the cached collection, so the cell's own contents set them.
+ */
+function markCell(element: Element | null, selected: boolean, active: boolean): void {
+  const cell = element?.closest('[role="gridcell"]');
+  if (!cell) return;
+  cell.setAttribute('aria-selected', String(selected));
+  cell.toggleAttribute('data-in-range', selected);
+  cell.toggleAttribute('data-active', active);
+}
+
 /** Props for {@link CellContent}. */
 export interface CellContentProps {
   /** The source row, whose object changes only when the row does. */
@@ -117,29 +119,42 @@ export interface CellContentProps {
   /** The row's view index. */
   index: number;
   column: GridColumn;
+  /** The column's view index, for the selected range. */
+  columnIndex: number;
 }
 
 /**
- * The value a cell shows, or its editor while it is the cell being edited. Memoized on its row
- * object, index and column, so scrolling and edits elsewhere do not render it again.
+ * The value a cell shows, or its editor while it is the cell being edited, with the cell marked
+ * selected or active. Memoized on its row object, index and column, so scrolling and edits
+ * elsewhere do not render it again.
  * @throws Never.
  */
 export const CellContent = memo(function CellContent({
   row,
   index,
   column,
+  columnIndex,
 }: CellContentProps): JSX.Element {
   const { editing, commit, cancel } = useContext(GridEditContext);
-  if (editing && editing.row === index && editing.column === column.key) {
-    return (
-      <CellEditor
-        label={cellName(column, index)}
-        initial={editing.text}
-        isMono={column.type === 'number'}
-        onCommit={(text) => commit(index, column, text)}
-        onCancel={cancel}
-      />
-    );
-  }
-  return <span className="truncate">{shownText(row, column)}</span>;
+  const range = useContext(GridSelectionContext);
+  const marker = useRef<HTMLDivElement>(null);
+  const selected = range !== null && contains(range, { row: index, column: columnIndex });
+  const active = range?.focus.row === index && range.focus.column === columnIndex;
+  useLayoutEffect(() => markCell(marker.current, selected, active));
+  const isEditing = editing?.row === index && editing.column === column.key;
+  return (
+    <div ref={marker} className="contents">
+      {isEditing ? (
+        <CellEditor
+          label={cellName(column, index)}
+          initial={editing.text}
+          isMono={column.type === 'number'}
+          onCommit={(text) => commit(index, column, text)}
+          onCancel={cancel}
+        />
+      ) : (
+        <span className="truncate">{shownText(row, column)}</span>
+      )}
+    </div>
+  );
 });
