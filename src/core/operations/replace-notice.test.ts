@@ -37,6 +37,21 @@ describe('the notice on a successful operation', () => {
     ]);
   });
 
+  it('keeps the dropped column’s settings but removes it from the source fields and columns', () => {
+    const imported = importDelimited('year,value\n2021,3\n2022,4', counter());
+    const before = lineOfValues();
+    const replaced = run(before, 'data.replaceData', { imported, mapping: {} });
+    if (!replaced.ok) throw new Error(replaced.message);
+    expect(replaced.project.columns?.Note).toEqual(before.columns?.Note);
+    expect(replaced.project.columns?.Note).toBeDefined();
+    expect(Object.keys(replaced.project.sourceFields ?? {}).sort()).toEqual([
+      '_rowId',
+      'value',
+      'year',
+    ]);
+    expect(replaced.project.sourceColumns?.map(({ key }) => key)).toEqual(['year', 'value']);
+  });
+
   it('gives no notice for a replace whose headers all match', () => {
     const imported = importDelimited('year,value,Note\n2021,3,c', counter());
     const replaced = run(lineOfValues(), 'data.replaceData', { imported, mapping: {} });

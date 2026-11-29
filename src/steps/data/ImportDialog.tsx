@@ -3,7 +3,8 @@
  * replacing rows, which new column feeds each existing field. The editor's
  * `importDocument` command parses and applies it; this file only gathers input.
  * A chosen workbook skips the text: after "Which sheet?" when it has several,
- * the sheet goes straight to the editor's `importTable` command.
+ * the sheet goes to the editor's `importTable` command. When replacing, the sheet's table is
+ * held first so its columns can be matched to the existing fields.
  * A successful import clears what was gathered, so the next open starts empty;
  * a failed one keeps it beside the reason.
  */
@@ -20,6 +21,7 @@ import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
 import { useSheetChoice } from '../../shared/SheetPicker';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
+import { ReplacementColumns } from './ReplacementColumns';
 
 type ImportMode = ImportOptions['mode'];
 
@@ -67,47 +69,6 @@ function replaceableFields(project: StudioProject): string[] {
   );
 }
 
-/** Props for {@link ReplacementColumns}. */
-interface ReplacementColumnsProps {
-  /** The existing fields that need a replacement column. */
-  fields: string[];
-  /** The columns the pasted text offers. */
-  columns: string[];
-  /** The author's choices so far, existing field to replacement column. */
-  mapping: Record<string, string>;
-  /** Called with the mapping after one field's choice changes. */
-  onMappingChange: (mapping: Record<string, string>) => void;
-}
-
-/** One Select per existing field, defaulting to the imported column with the same name. */
-function ReplacementColumns({
-  fields,
-  columns,
-  mapping,
-  onMappingChange,
-}: ReplacementColumnsProps): JSX.Element {
-  const options = columns.map((column) => ({ value: column, label: column }));
-  return (
-    <fieldset className="grid gap-2">
-      <legend className="type-label-strong text-ink">Match replacement columns</legend>
-      <p className="type-body ">
-        Existing field names and preparation are retained. New observations receive new row
-        identities.
-      </p>
-      {fields.map((field) => (
-        <Select
-          key={field}
-          label={field}
-          options={options}
-          value={mapping[field] ?? (columns.includes(field) ? field : null)}
-          placeholder="Choose replacement column"
-          onChange={(column) => onMappingChange({ ...mapping, [field]: column })}
-        />
-      ))}
-    </fieldset>
-  );
-}
-
 /**
  * Dialog "Start with your data", open while the editor's dialog is `import`. When it opens with
  * an `importDraft` (a paste on the Data step), the draft fills "Or paste data" and the action is
@@ -123,7 +84,9 @@ export function ImportDialog(): JSX.Element {
   const [importError, setImportError] = useState<string | null>(null);
   const [isImporting, setImporting] = useState(false);
   const [adoptedDraft, setAdoptedDraft] = useState<string | null>(null);
+  const [heldTable, setHeldTable] = useState<ImportedData | null>(null);
   const parsedPreview = useMemo(() => previewDelimited(text), [text]);
+  const replacementSource = heldTable ?? parsedPreview;
 
   // Adjusting state during render, so the draft is in place on the dialog's first frame.
   if (state.importDraft !== adoptedDraft) {
@@ -132,9 +95,20 @@ export function ImportDialog(): JSX.Element {
       setText(state.importDraft);
       setMode('replace');
       setMapping({});
+      setHeldTable(null);
       setFileError('');
       setImportError(null);
     }
+  }
+
+  function changeText(next: string) {
+    setText(next);
+    setHeldTable(null);
+  }
+
+  function changeMode(next: ImportMode) {
+    setMode(next);
+    setHeldTable(null);
   }
 
   async function readFile(file: File) {
@@ -146,7 +120,7 @@ export function ImportDialog(): JSX.Element {
     try {
       const contents = await readDataFile(file);
       setFileError('');
-      if (contents.kind === 'text') setText(contents.text);
+      if (contents.kind === 'text') changeText(contents.text);
       else await importChosenSheet(contents.sheets);
     } catch (error) {
       if (isRefusal(error)) {
@@ -161,12 +135,18 @@ export function ImportDialog(): JSX.Element {
   /** Asks which sheet when there are several, then imports it; a dismissal imports nothing. */
   async function importChosenSheet(sheets: readonly WorkbookSheet[]) {
     const sheet = await chooseSheet(sheets);
-    if (sheet) await runImport(() => importTable(tableFromCells(sheet.cells), { mode, mapping }));
+    if (!sheet) return;
+    const table = tableFromCells(sheet.cells);
+    if (mode === 'replace') {
+      setText('');
+      setHeldTable(table);
+    } else await runImport(() => importTable(table, { mode, mapping }));
   }
 
   function reset() {
     setText('');
     setMode('new');
+    setHeldTable(null);
     setMapping({});
     setFileError('');
   }
@@ -192,6 +172,7 @@ export function ImportDialog(): JSX.Element {
   }
 
   function submit() {
+    if (heldTable) return runImport(() => importTable(heldTable, { mode, mapping }));
     return runImport(() => importDocument(text, { mode, mapping }));
   }
 
@@ -203,7 +184,11 @@ export function ImportDialog(): JSX.Element {
         if (!isOpen && !isImporting) dispatch({ type: 'dialogClosed' });
       }}
       actions={
-        <Button variant="primary" isDisabled={!text.trim() || isImporting} onPress={submit}>
+        <Button
+          variant="primary"
+          isDisabled={(!text.trim() && !heldTable) || isImporting}
+          onPress={submit}
+        >
           Preview your data
         </Button>
       }
@@ -227,14 +212,14 @@ export function ImportDialog(): JSX.Element {
           rows={12}
           isMono
           value={text}
-          onChange={setText}
+          onChange={changeText}
           placeholder={PASTE_PLACEHOLDER}
         />
-        <Select label="Import action" options={MODE_OPTIONS} value={mode} onChange={setMode} />
-        {mode === 'replace' && parsedPreview && (
+        <Select label="Import action" options={MODE_OPTIONS} value={mode} onChange={changeMode} />
+        {mode === 'replace' && replacementSource && (
           <ReplacementColumns
             fields={replaceableFields(state.history.present)}
-            columns={Object.keys(parsedPreview.fields)}
+            columns={Object.keys(replacementSource.fields)}
             mapping={mapping}
             onMappingChange={setMapping}
           />
