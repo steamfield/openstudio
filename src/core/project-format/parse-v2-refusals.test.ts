@@ -58,7 +58,7 @@ describe('project format: version 2 field refusals', () => {
     ['a recipe holding text', { recipe: ['filter'] }, RECIPE],
     ['a step with an unknown owner', { recipe: [{ ...filterStep, owner: 'grid' }] }, RECIPE],
     ['a step without an id', { recipe: [{ ...filterStep, id: 7 }] }, RECIPE],
-    ['a filter matching any', { recipe: [{ ...filterStep, match: 'any' }] }, RECIPE],
+    ['a filter with an unknown match', { recipe: [{ ...filterStep, match: 'some' }] }, RECIPE],
     [
       'a filter with a numeric condition value',
       { recipe: [{ ...filterStep, conditions: [{ column: 'year', op: 'equals', value: 2021 }] }] },
@@ -73,7 +73,7 @@ describe('project format: version 2 field refusals', () => {
     ],
     ['a summary with no groupby', { recipe: [{ ...summarizeStep, groupby: [] }] }, RECIPE],
     ['a summary with an unknown op', { recipe: [{ ...summarizeStep, op: 'median' }] }, RECIPE],
-    ['a step of an unknown kind', { recipe: [{ ...summarizeStep, kind: 'sort' }] }, RECIPE],
+    ['a step of an unknown kind', { recipe: [{ ...summarizeStep, kind: 'pivot' }] }, RECIPE],
     [
       'two summarize steps',
       { recipe: [summarizeStep, { ...summarizeStep, id: 'step-3' }] },

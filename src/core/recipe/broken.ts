@@ -2,8 +2,7 @@
  * Which source columns each recipe step reads, and the steps a source no longer has the columns
  * for. A step is broken when a column it reads is neither in the source nor written by an
  * earlier step; a column that is there but of the wrong type is not broken (the recipe checks
- * refuse it as before). Equality filters and summaries for now; the phase 4 scaffold adds sort
- * and stack.
+ * refuse it as before). Steps owned by Columns are checked like any other.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
@@ -17,19 +16,33 @@ export interface BrokenStep {
   missing: string[];
 }
 
+/** The columns `step` names, in order, before removing repeats. */
+function namedColumns(step: RecipeStep): string[] {
+  switch (step.kind) {
+    case 'filter':
+      return step.conditions.map(({ column }) => column);
+    case 'summarize':
+      return step.op === 'count' ? step.groupby : [...step.groupby, step.field];
+    case 'sort':
+      return step.by.map(({ column }) => column);
+    case 'stack':
+      return step.columns;
+  }
+}
+
 /**
  * The columns `step` reads, each once, in the order the step names them: a filter's condition
- * columns; a summary's grouping columns and then its summarized field (none for a count).
+ * columns; a summary's grouping columns and then its summarized field (none for a count); a
+ * sort's key columns; a stack's folded columns.
  * @throws Never.
  */
 export function stepColumns(step: RecipeStep): string[] {
-  if (step.kind === 'filter') return [...new Set(step.conditions.map(({ column }) => column))];
-  const read = step.op === 'count' ? step.groupby : [...step.groupby, step.field];
-  return [...new Set(read)];
+  return [...new Set(namedColumns(step))];
 }
 
-/** The columns `step` adds for the steps after it: a count's "Row count" column, or none. */
+/** The columns `step` adds for the steps after it: a count's "Row count", a stack's key and value. */
 function stepOutputs(step: RecipeStep, source: DataRow[]): string[] {
+  if (step.kind === 'stack') return [step.key, step.value];
   return step.kind === 'summarize' && step.op === 'count' ? [summaryField(source, step)] : [];
 }
 

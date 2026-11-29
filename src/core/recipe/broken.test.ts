@@ -34,11 +34,32 @@ const countByRegion: RecipeStep = {
   groupby: ['Region'],
 };
 
+const byRevenue: RecipeStep = {
+  id: 'sort',
+  owner: 'data',
+  kind: 'sort',
+  by: [
+    { column: 'value', direction: 'descending' },
+    { column: 'Region', direction: 'ascending' },
+    { column: 'value', direction: 'ascending' },
+  ],
+};
+const stackYears: RecipeStep = {
+  id: 'stack',
+  owner: 'columns',
+  kind: 'stack',
+  columns: ['year', 'value'],
+  key: 'measure',
+  value: 'amount',
+};
+
 describe('stepColumns', () => {
   it.each<[string, RecipeStep, string[]]>([
     ['lists a filter’s columns once each', westOnly, ['Region']],
     ['lists a summary’s grouping columns and then its field', sumByYear, ['year', 'value']],
     ['leaves out the field a count ignores', countByRegion, ['Region']],
+    ['lists a sort’s key columns once each', byRevenue, ['value', 'Region']],
+    ['lists a stack’s folded columns', stackYears, ['year', 'value']],
   ])('%s', (_, step, columns) => {
     expect(stepColumns(step)).toEqual(columns);
   });
@@ -69,6 +90,25 @@ describe('brokenSteps', () => {
     expect(brokenSteps(SOURCE, [countByRegion, onCount])).toEqual([]);
     expect(brokenSteps(SOURCE, [onCount, countByRegion])).toEqual([
       { step: onCount, missing: ['Row count'] },
+    ]);
+  });
+
+  it('marks a sort and a Columns stack that read missing columns', () => {
+    const source = SOURCE.map(({ _rowId, Region }) => ({ _rowId, Region }));
+    expect(brokenSteps(source, [byRevenue, stackYears])).toEqual([
+      { step: byRevenue, missing: ['value'] },
+      { step: stackYears, missing: ['year', 'value'] },
+    ]);
+  });
+
+  it('does not mark a step that reads the key or value an earlier stack wrote', () => {
+    const onAmount: RecipeStep = {
+      ...byRevenue,
+      by: [{ column: 'amount', direction: 'ascending' }],
+    };
+    expect(brokenSteps(SOURCE, [stackYears, onAmount])).toEqual([]);
+    expect(brokenSteps(SOURCE, [onAmount, stackYears])).toEqual([
+      { step: onAmount, missing: ['amount'] },
     ]);
   });
 });
