@@ -19,11 +19,12 @@ function grid(studio: Studio) {
   return studio.getByRole('region', { name: 'Data editor' });
 }
 
-/** The header cell that holds `column`'s menu button. */
+/**
+ * The header cell that holds `column`'s menu button, found by its name, which starts with the
+ * button's. (A `filter({ has })` locator matched no header cell in Vitest's browser mode.)
+ */
 function header(studio: Studio, column: string) {
-  return grid(studio)
-    .getByRole('columnheader')
-    .filter({ has: columnButton(grid(studio), column) });
+  return grid(studio).getByRole('columnheader', { name: new RegExp(`^${column} column, `) });
 }
 
 function undoButton(studio: Studio) {
@@ -80,10 +81,16 @@ test('each header names its reading and shows its type icon, label and first thr
 test('reading a text column as Number uses the format its values read in, in one undo step', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Region,Rate\nNorth,"1,234.5"\nSouth,"2,000.75"\nEast,"3,100*"');
+  await expect
+    .element(columnButton(grid(studio), 'Rate'))
+    .toHaveAccessibleName('Rate column, Text, 2 of 3 look like numbers. Open column menu');
   const east = grid(studio).getByRole('textbox', { name: 'Rate, row 3', exact: true });
   await east.fill('3,100');
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Edit the data');
+  await expect
+    .element(columnButton(grid(studio), 'Rate'))
+    .toHaveAccessibleName('Rate column, Text. Open column menu');
 
   await readAs(studio, 'Rate', 'Number');
   await expect
