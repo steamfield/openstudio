@@ -114,18 +114,18 @@ Controls expose a supported subset of OpenChart. Existing settings can be retain
 | `src/core` | Project files, recipes, chart composition, operations and evaluations |
 | `src/library`, `src/charts`, `src/store` | Library screens, chart sessions and browser persistence |
 
-Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, then a rule in `@layer components` in `src/styles/app.css` where a utility cannot express it, and a `style` prop only for a value computed at runtime. `src/__tests__/design-rules.test.ts` fails the unit tests when a file in `src` breaks one of DESIGN.md's checkable rules.
+Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, then a rule in `@layer components` in `src/styles/app.css` where a utility cannot express it, and a `style` prop only for a value computed at runtime. `src/styles/design-rules.test.ts` fails the unit tests when a file in `src` breaks one of DESIGN.md's checkable rules.
 
 ## Add an operation
 
 1. Use `defineOperation` in the matching `src/core/operations/` area module. Give it an `area.verb` name and add it to the area's exported operation list, which feeds the registry. See `layout.setMotion` in `src/core/operations/layout.ts`.
 2. Parse the input, then write a label that names the edit in sentence case with no final period. In `run`, return the updated project without mutating the input. Use the supplied context for IDs and time. Throw `OperationInputError` for invalid input and `OperationRefusedError` for an edit the project cannot accept.
 3. From an editor control, call `apply({ name, input })` from `useEditor()`. Use `applyInDialog` for a dialog that displays its own error.
-4. Use `expectEdit`, `expectBadInput` and `run` from `src/__tests__/fixtures/operation-assertions.ts` in the area's `operations-*.test.ts` file. Assert the project change and the exact undo label with real input. `one-path.test.ts` fails when a registered operation's name appears in no `operations-*.test.ts` file.
+4. Use `expectEdit`, `expectBadInput` and `run` from `src/test/fixtures/operation-assertions.ts` in the operation's test file beside it in `src/core/operations/`. Assert the project change and the exact undo label with real input. `src/editor/commands/one-path.test.ts` fails when a registered operation's name appears in no `*.test.ts` file in `src/core/operations/`.
 
 ## Add an evaluation case
 
-Save a project under `src/core/evaluation/fixtures/`, or use a `v1/` path to an existing render fixture under `src/__tests__/fixtures/`. In `src/core/evaluation/cases/`, add a JSON file with a non-empty `name`, a `project` filename string and an `operations` array of `{ name, input }` calls. Use exactly one `expect` form.
+Save a project under `src/core/evaluation/fixtures/`, or use a `v1/` path to an existing render fixture under `src/test/fixtures/`. In `src/core/evaluation/cases/`, add a JSON file with a non-empty `name`, a `project` filename string and an `operations` array of `{ name, input }` calls. Use exactly one `expect` form.
 
 - `{ "pointers": { "/spec/mark": "bar" } }` checks one or more values by JSON pointer. Use `/shippedData/columns` or `/shippedData/rows` to check what Publish exports.
 - `{ "project": "expected.studio.json" }` compares the complete project with a second fixture. Both fixtures are read as version 2 projects, upgrading version 1 on load.
