@@ -7,7 +7,7 @@ import { decodePng, previewWidth, showAllRows } from './support/table-export';
 
 // Boundary: a real file download, decoded by the browser's own image decoder.
 
-const PHONE_PROJECT = 'studio-phone';
+const LG = 1024;
 const DESKTOP_PRESETS = [320, 1280] as const;
 
 test.beforeEach(async ({ page }, info) => {
@@ -35,10 +35,8 @@ async function expectFirstPageAtTwiceWidth(page: Page, px: number | null): Promi
 }
 
 test('a table exports its first page as a PNG twice the preview width', async ({ page }, info) => {
-  test.skip(
-    ![PHONE_PROJECT, 'studio-desktop'].includes(info.project.name),
-    'Runs on studio-desktop and studio-phone',
-  );
-  const widths = info.project.name === PHONE_PROJECT ? [null] : DESKTOP_PRESETS;
+  // studio-webkit runs the same phone-width path in the browser whose canvas and download differ.
+  test.skip(info.project.name === 'studio-phone', 'studio-webkit covers the phone width');
+  const widths = page.viewportSize()!.width < LG ? [null] : DESKTOP_PRESETS;
   for (const px of widths) await expectFirstPageAtTwiceWidth(page, px);
 });
