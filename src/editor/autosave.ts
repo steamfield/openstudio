@@ -1,4 +1,7 @@
-/** Saves the open chart's edits after a short delay, and on demand when the editor flushes. */
+/**
+ * Saves the open chart's edits after a short delay, on demand when the editor
+ * flushes, and once more when the author leaves the chart.
+ */
 
 import {
   type Dispatch,
@@ -8,8 +11,10 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
+import { chartTitle } from '../charts/chart-record';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
 import type { StudioProject } from '../core/project';
+import { openLibrary } from './open-chart';
 import { parseAppRoute } from './routes';
 import type { ChartAccess, EditorAction, EditorState } from './state';
 
@@ -21,6 +26,20 @@ function reportSave(dispatch: Dispatch<EditorAction>, saved: SaveResult): void {
   else if (saved.status === 'conflict')
     dispatch({ type: 'saveConflicted', current: saved.current });
   else dispatch({ type: 'saveFailed', kind: saved.status, message: saved.message });
+}
+
+/**
+ * Tells the author on the library that the edits they left with were lost. A
+ * notice already on the library's entry wins: the editor left with it, as Delete
+ * does, and it already says what was kept. Anywhere else, such as another chart,
+ * nothing on screen can say so, so it is logged.
+ */
+function reportUnsavedLeave(project: StudioProject): void {
+  const message = `Your latest edits to ${chartTitle(project.spec)} were not saved.`;
+  const onLibrary = parseAppRoute(location.hash).name === 'library';
+  const hasNotice = typeof history.state?.message === 'string';
+  if (onLibrary && !hasNotice) openLibrary({ message }, true);
+  else console.error(message);
 }
 
 interface SaveAttempt {
@@ -74,14 +93,42 @@ function useChartSave(
     },
     [session, latestState, dispatch],
   );
+  // Reads the session this render opened, not currentSession, which is already null when
+  // the leave save asks during unmount.
   const hasUnsavedEdits = useCallback(
     () =>
-      currentSession.current !== null &&
+      session !== null &&
       (writing.current !== null || savedProject.current !== latestState.current.history.present),
-    [latestState],
+    [session, latestState],
   );
   const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
   return { write, hasUnsavedEdits, pendingWrite };
+}
+
+/**
+ * Writes any unsaved edit when the editor leaves the chart, even one whose
+ * save already failed, and reports a failed final write on the library.
+ * Its cleanup runs before useChartLock's, so the lock waits for this write.
+ */
+function useLeaveSave(
+  session: ChartSession | null,
+  latestState: RefObject<EditorState>,
+  write: () => Promise<boolean>,
+  hasUnsavedEdits: () => boolean,
+): void {
+  useEffect(() => {
+    if (!session) return;
+    return () => {
+      const next = parseAppRoute(location.hash);
+      if (next.name === 'chart' && next.id === session.id) return;
+      // A viewer's dropped edits were reported when the lock was lost.
+      if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
+      const project = latestState.current.history.present;
+      void write().then((saved) => {
+        if (!saved) reportUnsavedLeave(project);
+      });
+    };
+  }, [session, latestState, write, hasUnsavedEdits]);
 }
 
 /** What {@link useAutosave} returns. */
@@ -105,6 +152,7 @@ export function useAutosave(
   access: ChartAccess,
 ): AutosaveHandle {
   const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
+  useLeaveSave(session, latestState, write, hasUnsavedEdits);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -137,8 +185,6 @@ export function useAutosave(
     window.addEventListener('pagehide', saveUnsaved);
     document.addEventListener('visibilitychange', whenHidden);
     return () => {
-      const next = parseAppRoute(location.hash);
-      if (next.name !== 'chart' || next.id !== session.id) flush();
       if (timer.current === scheduled) timer.current = null;
       clearTimeout(scheduled);
       window.removeEventListener('pagehide', saveUnsaved);
