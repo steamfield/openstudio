@@ -54,7 +54,7 @@ test('a replace that drops a stacked column keeps the last good rows until the s
     .toBeVisible();
   await expect
     .element(recipeStep(studio, STACK_LABEL))
-    .toHaveTextContent('Broken: Apple is missing');
+    .toMatchTextContent('Broken: Apple is missing');
   const replaced = await downloadProject(studio);
   expect(replaced.spec.data).toEqual(before.spec.data);
   expect(replaced.source.map(({ _rowId: _id, ...row }: Record<string, unknown>) => row)).toEqual([
@@ -64,7 +64,7 @@ test('a replace that drops a stacked column keeps the last good rows until the s
   await stackColumns(studio, ['Microsoft', 'Alphabet'], 'company', 'revenue');
   const remapped = recipeStep(studio, 'Stacked 2 columns into company / revenue');
   await expect.element(remapped).toBeVisible();
-  await expect.element(remapped).not.toHaveTextContent('Broken');
+  await expect.element(remapped).not.toMatchTextContent('Broken');
   expect(series(await downloadProject(studio))).toEqual([
     ['2021', 'Microsoft', 168],
     ['2021', 'Alphabet', 257],
@@ -79,7 +79,7 @@ test('a replace whose headers all match replays the recipe with no broken step',
     .toHaveAccessibleDescription('Replace data');
   const step = recipeStep(studio, STACK_LABEL);
   await expect.element(step).toBeVisible();
-  await expect.element(step).not.toHaveTextContent('Broken');
+  await expect.element(step).not.toMatchTextContent('Broken');
   expect(series(await downloadProject(studio))).toEqual([
     ['2021', 'Apple', 365],
     ['2021', 'Microsoft', 168],
@@ -101,7 +101,7 @@ test('a chart saved with a broken step reopens with its last good rows, and a ce
   await goToStep(studio, 'Data');
   await expect
     .element(recipeStep(studio, FILTER_LABEL))
-    .toHaveTextContent('Broken: Region is missing');
+    .toMatchTextContent('Broken: Region is missing');
   expect((await downloadProject(studio)).spec.data).toEqual(project.spec.data);
 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });

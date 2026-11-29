@@ -19,10 +19,12 @@ function yearSelect(studio: Studio) {
 
 async function pinObservation(studio: Studio) {
   const pinned = details(studio).getByRole('heading', { name: 'Pinned evidence' });
-  // The keyboard reader is the next focus stop after the preview controls. The chart can miss
-  // keys while it is still drawing in, so the press repeats until the evidence is pinned.
+  // The keyboard reader is the next focus stop after the preview controls. Keys go to the frame
+  // that has focus, and parallel test files take it in turn, so each try takes focus back first
+  // and the press repeats until the evidence is pinned.
   await vi.waitFor(
     async () => {
+      window.focus();
       (await yearSelect(studio).findElement()).focus();
       await studio.userEvent.tab();
       await studio.userEvent.keyboard('{ArrowRight}{Enter}');
