@@ -328,6 +328,7 @@ Placeholder, live and in SVG: a box the image's size in the theme's neutral surf
 ### Phase 1: every "Show as", with column alignment and width and the table-wide sort, sticky and totals (MVP)
 
 Scaffold: 1933ea8
+Tag: tables-phase-1
 
 Demo: `bun run dev`, open `http://127.0.0.1:6007/`, New chart, "Try a sample", "The details matter" (the stock table), then Visualize, Refine. Open the Sector column: Show as lists Text, Bar (disabled, "Needs numbers"), Heatmap, Change, Sparkline, Image, Flag (disabled with their hints) and Colored category; choose Colored category and the sector cells take palette chips; Undo reads "Undo: show the sector column as colored categories". Open Price: Show as Bar, Alignment Center, Width 120; in Table, Default sort Price, Descending; tick Totals row. `bun run test -- src/core/table/cell-fit` passes.
 
