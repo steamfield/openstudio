@@ -48,4 +48,42 @@ describe('thumbnailFor', () => {
     const logged = calls.flat().map(String).join(' ');
     expect(logged).toMatch(/\b(?:chart|line)\b/i);
   });
+
+  it('leaves the spec it is given unchanged', () => {
+    const spec = structuredClone(revenueSpec);
+    const untouched = structuredClone(spec);
+    expect(thumbnailFor(spec)).not.toBeNull();
+    expect(spec).toEqual(untouched);
+  });
+
+  it('returns null for a map project so the row falls back to the map drawing', () => {
+    expect(thumbnailFor(newProject(patternSpec('map')).spec)).toBeNull();
+  });
+
+  it('renders a chart at the 2,000-row cap and skips one row over it', () => {
+    const atCap = revenueRows(2000);
+    const svg = thumbnailFor(atCap);
+    expect(svg?.trim().startsWith('<svg')).toBe(true);
+    expect(new TextEncoder().encode(svg!).length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
+
+    expect(thumbnailFor(revenueRows(2001))).toBeNull();
+  });
 });
+
+function patternSpec(id: string) {
+  const pattern = referencePatterns.find((item) => item.id === id);
+  if (!pattern || !isSupported(pattern.spec)) {
+    throw new Error(`Expected a supported ${id} pattern.`);
+  }
+  return structuredClone(pattern.spec);
+}
+
+/** The revenue sample with its rows repeated to `count`, which still draws well under 16 KB. */
+function revenueRows(count: number) {
+  const rows = revenueSpec.data;
+  const data = Array.from({ length: count }, (_, index) => ({
+    ...rows[index % rows.length],
+    id: `row-${index}`,
+  }));
+  return { ...structuredClone(revenueSpec), data };
+}

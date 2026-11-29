@@ -1,7 +1,31 @@
 /** Renders a chart row's generated SVG thumbnail or its chart-type sketch fallback. */
 
 import type { JSX } from 'react';
+import { CHART_TYPE_LABELS } from '../core/chart-type';
+import { ChartThumbnail, type ThumbnailKind } from '../steps/ChartThumbnail';
 import type { ChartMeta } from '../store/types';
+
+function sketchFor(typeLabel: string): ThumbnailKind {
+  const kind = Object.entries(CHART_TYPE_LABELS).find(([, label]) => label === typeLabel)?.[0];
+  switch (kind) {
+    case 'bar':
+    case 'line':
+    case 'area':
+    case 'point':
+    case 'lollipop':
+    case 'range':
+    case 'histogram':
+    case 'table':
+    case 'map':
+      return kind;
+    default:
+      return 'arc';
+  }
+}
+
+function svgDataUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 /** Props for {@link ChartThumb}. */
 export interface ChartThumbProps {
@@ -10,6 +34,15 @@ export interface ChartThumbProps {
 }
 
 /** Shows the stored SVG thumbnail as an empty-alt image, or falls back to the chart-type drawing. */
-export function ChartThumb(_props: ChartThumbProps): JSX.Element | null {
-  return null;
+export function ChartThumb({ meta }: ChartThumbProps): JSX.Element {
+  if (meta.thumbnail?.trim().startsWith('<svg')) {
+    return (
+      <img
+        src={svgDataUrl(meta.thumbnail)}
+        alt=""
+        className="block h-full min-h-0 w-full min-w-0 object-contain"
+      />
+    );
+  }
+  return <ChartThumbnail kind={sketchFor(meta.typeLabel)} />;
 }

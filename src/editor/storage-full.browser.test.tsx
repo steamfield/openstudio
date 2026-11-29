@@ -196,7 +196,10 @@ test('the full-storage notice names the first unsaved edit time in the browser l
 
   const notice = studio.getByRole('region', { name: 'Notification' });
   await expect.element(notice.getByText(FULL_TITLE, { exact: true })).toBeVisible();
-  await expect.element(notice).toHaveTextContent(`Edits since ${firstTime}`);
+  await expect
+    .element(notice.getByText(`Edits since ${firstTime} are only in this tab.`, { exact: true }))
+    .toBeVisible();
+  await expect.element(notice).toMatchTextContent(`Edits since ${firstTime}`);
 
   clock = laterEditAt;
   await renameDocument(studio, 'Second unsaved edit');
@@ -204,6 +207,19 @@ test('the full-storage notice names the first unsaved edit time in the browser l
     .element(studio.getByRole('button', { name: 'Second unsaved edit, document menu' }))
     .toBeVisible();
   await expect.element(status).toMatchTextContent(/^Not saved$/);
-  await expect.element(notice).toHaveTextContent(`Edits since ${firstTime}`);
-  await expect.element(notice).not.toHaveTextContent(laterTime);
+  await expect.element(notice).toMatchTextContent(`Edits since ${firstTime}`);
+  await expect.element(notice).not.toMatchTextContent(laterTime);
+
+  restoreChartWrites();
+  await notice.getByRole('button', { name: 'Try saving again', exact: true }).click();
+  await expect.element(status).toMatchTextContent(/^Saved$/);
+
+  const thirdEditAt = new Date(2026, 10, 28, 15, 7, 0).getTime();
+  const thirdTime = formatLocaleTime(thirdEditAt);
+  clock = thirdEditAt;
+  failChartWrites();
+  await renameDocument(studio, 'Third unsaved edit');
+  await expect.element(status).toMatchTextContent(/^Not saved$/);
+  await expect.element(notice).toMatchTextContent(`Edits since ${thirdTime}`);
+  await expect.element(notice).not.toMatchTextContent(firstTime);
 });

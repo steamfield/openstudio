@@ -190,6 +190,13 @@ export type ActionReducers = {
   ) => EditorState;
 };
 
+function applyHistory(state: EditorState, history: NamedHistory): EditorState {
+  if (history === state.history) return state;
+  // The edit actions carry no time and their dispatchers live outside this module, so the
+  // first unsaved edit is stamped here. Later edits keep the earlier time.
+  return { ...state, history, autosaveArmed: true, unsavedSince: state.unsavedSince ?? Date.now() };
+}
+
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
   chartOpened: (state, { project, unavailableReason = null }) => ({
@@ -198,6 +205,7 @@ const documentReducers = {
     autosaveArmed: false,
     saveStatus: 'saved',
     saveFailureKind: null,
+    unsavedSince: null,
     unavailableReason,
     roles: {},
     previewYear: null,
@@ -208,12 +216,10 @@ const documentReducers = {
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
       : null,
   }),
-  operationApplied: (state, { project, label }) => {
-    const history = recordOperation(state.history, project, label);
-    return history === state.history ? state : { ...state, history, autosaveArmed: true };
-  },
-  undone: (state) => ({ ...state, history: undoHistory(state.history), autosaveArmed: true }),
-  redone: (state) => ({ ...state, history: redoHistory(state.history), autosaveArmed: true }),
+  operationApplied: (state, { project, label }) =>
+    applyHistory(state, recordOperation(state.history, project, label)),
+  undone: (state) => applyHistory(state, undoHistory(state.history)),
+  redone: (state) => applyHistory(state, redoHistory(state.history)),
   imported: (state, { kind }) => ({
     ...state,
     roles: {},

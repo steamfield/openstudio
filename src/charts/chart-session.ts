@@ -7,6 +7,8 @@ import { StaleWriteError, StoreFullError } from '../store/errors';
 import { requestPersistence } from '../store/persistence';
 import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
 import { recordFor } from './chart-record';
+import { announceLibraryChange } from './library-events';
+import { thumbnailFor } from './thumbnail';
 
 const UNREADABLE_CHART = "This chart's file is damaged and cannot be opened here.";
 const DELETED_CHART = 'This chart was deleted in another tab.';
@@ -73,6 +75,15 @@ function saveFailure(error: unknown): SaveResult {
   };
 }
 
+// The write already landed, so a failed announcement must not fail the save or stall the queue.
+function announceSave(id: string): void {
+  try {
+    announceLibraryChange(id);
+  } catch (error) {
+    console.warn('Could not announce the library change.', error);
+  }
+}
+
 interface PendingSave {
   project: StudioProject;
   overwrite: boolean;
@@ -89,18 +100,23 @@ function requestChartPersistence(store: ChartStore): void {
   });
 }
 
-/** Opens a writer for a readable chart. */
+/**
+ * Opens a writer for a readable chart. Each save that reaches the store carries a thumbnail
+ * from `deps.thumbnail`, or `thumbnailFor` when none is given, and is announced to other tabs.
+ */
 export function createChartSession(
   store: ChartStore,
   opened: Extract<OpenedChart, { status: 'ready' }>,
   deps: { now(): number; thumbnail?(spec: SupportedSpec): string | null } = { now: Date.now },
 ): ChartSession {
   const { id } = opened;
+  const renderThumbnail = deps.thumbnail ?? thumbnailFor;
   let revision = opened.revision;
   let inFlight = false;
   let pending: PendingSave | undefined;
 
   async function write(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
+    let meta: ChartMeta;
     try {
       const previous = await store.get(id);
       if (!previous || previous.meta.deletedAt !== undefined)
@@ -110,17 +126,23 @@ export function createChartSession(
         const readable = readChart(previous);
         if (readable.status !== 'ready') return { status: 'failed', message: readable.reason };
       }
+      if (!overwrite && current.revision !== revision) return { status: 'conflict', current };
 
-      const meta = await store.put(
-        { meta: recordFor(project, current, deps.now()), body: serializeProject(project) },
+      const body = serializeProject(project);
+      const baseMeta = recordFor(project, current, deps.now());
+      const thumbnail = renderThumbnail(project.spec);
+      const nextMeta: ChartMeta = thumbnail ? { ...baseMeta, thumbnail } : baseMeta;
+      meta = await store.put(
+        { meta: nextMeta, body },
         { expectedRevision: overwrite ? current.revision : revision },
       );
-      revision = meta.revision;
-      requestChartPersistence(store);
-      return { status: 'saved', meta };
     } catch (error) {
       return saveFailure(error);
     }
+    revision = meta.revision;
+    requestChartPersistence(store);
+    announceSave(id);
+    return { status: 'saved', meta };
   }
 
   async function drain() {
