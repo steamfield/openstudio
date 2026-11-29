@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
-import { prepareProject } from '../project';
+import { prepareProject, type StudioProject } from '../project';
+import { applyOperation } from './apply';
+import type { OperationContext } from './types';
 
 /** Row identities 1, 2 and on, so whole projects can be compared. */
 function counter(): () => string {
@@ -51,5 +53,123 @@ describe('data.setCells for one cell', () => {
     ['a negative row', { start: { row: -1, column: 'value' }, cells: [['1']] }, 'start.row'],
   ])('refuses %s as input naming the field', (_, input, field) => {
     expectBadInput(original, 'data.setCells', input, field);
+  });
+});
+
+/** Identities new1, new2 and on, so rows a call adds can be compared whole. */
+function newIds(): OperationContext {
+  let id = 0;
+  return { now: () => 0, newId: () => `new${++id}` };
+}
+
+function setCells(
+  project: StudioProject,
+  start: { row: number; column: string },
+  cells: string[][],
+) {
+  return applyOperation(project, { name: 'data.setCells', input: { start, cells } }, newIds());
+}
+
+const people = tableProject(
+  importDelimited('name,age,city\nAda,36,Lyon\nBo,41,Oslo\nCy,29,Rome\nDi,52,Kyiv', counter()),
+);
+
+describe('data.setCells for a block', () => {
+  it('writes every cell of a block inside the table in one step, each read in its column', () => {
+    const result = setCells(people, { row: 1, column: 'age' }, [
+      ['40', 'Bergen'],
+      ['30', 'Milan'],
+    ]);
+    const source = [
+      people.source[0],
+      { ...people.source[1], age: 40, city: 'Bergen' },
+      { ...people.source[2], age: 30, city: 'Milan' },
+      people.source[3],
+    ];
+    expect(result).toEqual({
+      ok: true,
+      project: prepareProject({ ...people, source }, people.recipe),
+      label: 'Paste 4 cells',
+    });
+  });
+
+  it('labels a block of empty text "Clear 4 cells" and stores each cell as empty', () => {
+    const result = setCells(people, { row: 0, column: 'age' }, [
+      ['', ''],
+      ['', ''],
+    ]);
+    const source = [
+      { ...people.source[0], age: null, city: null },
+      { ...people.source[1], age: null, city: null },
+      people.source[2],
+      people.source[3],
+    ];
+    expect(result).toEqual({
+      ok: true,
+      project: prepareProject({ ...people, source }, people.recipe),
+      label: 'Clear 4 cells',
+    });
+  });
+
+  it('adds rows with new identity values for cells past the last row, empty where the block has no cell', () => {
+    const result = setCells(people, { row: 3, column: 'name' }, [
+      ['Di2', '53'],
+      ['Ed'],
+      ['Flo', '', 'Rio'],
+    ]);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.label).toBe('Paste 6 cells');
+    expect(result.project.source.slice(3)).toEqual([
+      { ...people.source[3], name: 'Di2', age: 53 },
+      { _rowId: 'new1', name: 'Ed', age: null, city: null },
+      { _rowId: 'new2', name: 'Flo', age: null, city: 'Rio' },
+    ]);
+  });
+
+  it('adds columns named "Column N" for cells past the last column, empty in the rows the block does not reach', () => {
+    const result = setCells(people, { row: 1, column: 'city' }, [
+      ['Bergen', 'x', 'y'],
+      ['Milan', 'z', 'w'],
+    ]);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.source).toEqual([
+      { ...people.source[0], 'Column 4': null, 'Column 5': null },
+      { ...people.source[1], city: 'Bergen', 'Column 4': 'x', 'Column 5': 'y' },
+      { ...people.source[2], city: 'Milan', 'Column 4': 'z', 'Column 5': 'w' },
+      { ...people.source[3], 'Column 4': null, 'Column 5': null },
+    ]);
+  });
+
+  it('refuses the whole block when one value does not read, naming that value', () => {
+    const result = setCells(people, { row: 0, column: 'age' }, [
+      ['37', 'Paris'],
+      ['41x', 'Oslo2'],
+      ['also bad', 'Rome2'],
+    ]);
+    expect(result).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: '“41x” is not a number in age. Correct the value or read age as text.',
+    });
+  });
+
+  it('refuses a block whose rows would pass 20,000, and accepts one that ends exactly at 20,000', () => {
+    const rows = (count: number) => Array.from({ length: count }, (_, i) => [`n${i}`]);
+    expect(setCells(people, { row: 3, column: 'name' }, rows(20_000))).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Studio accepts up to 20,000 rows.',
+    });
+    const exact = setCells(people, { row: 3, column: 'name' }, rows(19_997));
+    if (!exact.ok) throw new Error(exact.message);
+    expect(exact.project.source).toHaveLength(20_000);
+  });
+
+  it('refuses a block that starts in the row identity column', () => {
+    expect(setCells(people, { row: 0, column: '_rowId' }, [['9', '8']])).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'The row identity cannot be edited.',
+    });
   });
 });
