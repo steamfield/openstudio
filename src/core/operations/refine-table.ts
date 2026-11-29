@@ -117,9 +117,8 @@ function requireNumericColumn(spec: TableSpec, { key }: TableColumn): void {
  * Refuses a "Show as" option the column's values cannot support.
  * @throws {OperationRefusedError} With the fit's reason when `value` does not fit.
  */
-function requireFit(spec: TableSpec, column: TableColumn, value: CellVisualization): void {
-  // The fit reads only the column's field, so any index holding this column gives the same answer.
-  const fit = cellVisualizationFit(spec, spec.columns.indexOf(column))[value];
+function requireFit(spec: TableSpec, index: number, value: CellVisualization): void {
+  const fit = cellVisualizationFit(spec, index)[value];
   if (!fit.fits) throw new OperationRefusedError(fit.reason);
 }
 
@@ -178,8 +177,8 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
     name: 'tableColumn.setCellVisualization',
     parse: (input) => readOneOf(input, 'visualization', CELL_VISUALIZATIONS),
     label: (heading, value) => `Show the ${heading} column as ${CELL_LABELS[value]}`,
-    edit(column, value, spec) {
-      requireFit(spec, column, value);
+    edit(column, value, spec, index) {
+      requireFit(spec, index, value);
       return withCellVisualization(column, value);
     },
   }),

@@ -105,7 +105,8 @@ export function columnOperation<Input>(definition: {
   name: OperationName;
   parse(input: unknown): Input;
   label(heading: string, input: Input): string;
-  edit(column: TableColumn, input: Input, spec: TableSpec): TableColumn;
+  /** `index` is the column's resolved position in `spec.columns`. */
+  edit(column: TableColumn, input: Input, spec: TableSpec, index: number): TableColumn;
 }) {
   return tableOperation({
     name: definition.name,
@@ -114,7 +115,7 @@ export function columnOperation<Input>(definition: {
     edit(spec, { target, value }) {
       const index = findColumnIndex(spec, target);
       const columns = [...spec.columns];
-      columns[index] = definition.edit(columns[index], value, spec);
+      columns[index] = definition.edit(columns[index], value, spec, index);
       return { ...spec, columns };
     },
   });

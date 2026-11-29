@@ -78,6 +78,11 @@ function fitOf(id: CellVisualization, values: ColumnValues, limit: number): Cell
   return FIT_RULES[id](values, limit);
 }
 
+function outOfRangeMessage(columnIndex: number, columnCount: number): string {
+  if (columnCount === 0) return `Column ${columnIndex} is not in this table, which has no columns.`;
+  return `Column ${columnIndex} is not in this table, which has columns 0 to ${columnCount - 1}.`;
+}
+
 /**
  * A fit or a reason for every option, in CELL_VISUALIZATIONS order, for the column at `columnIndex`.
  * @throws {RangeError} When `columnIndex` is not an index of `spec.columns`.
@@ -87,10 +92,7 @@ export function cellVisualizationFit(
   columnIndex: number,
 ): Record<CellVisualization, CellFit> {
   const column = Number.isInteger(columnIndex) ? spec.columns[columnIndex] : undefined;
-  if (!column)
-    throw new RangeError(
-      `Column ${columnIndex} is not in this table, which has columns 0 to ${spec.columns.length - 1}.`,
-    );
+  if (!column) throw new RangeError(outOfRangeMessage(columnIndex, spec.columns.length));
   const values = columnValues(spec, column.key);
   const limit = categoryLimit(spec);
   return Object.fromEntries(
