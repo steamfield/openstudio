@@ -93,7 +93,11 @@ function ReplacementColumns({
   );
 }
 
-/** Dialog "Start with your data", open while the editor's dialog is `import`. */
+/**
+ * Dialog "Start with your data", open while the editor's dialog is `import`. When it opens with
+ * an `importDraft` (a paste on the Data step), the draft fills "Or paste data" and the action is
+ * "Replace data · keep this design".
+ */
 export function ImportDialog(): JSX.Element {
   const { state, dispatch, importDocument } = useEditor();
   const [text, setText] = useState('');
@@ -102,7 +106,20 @@ export function ImportDialog(): JSX.Element {
   const [fileError, setFileError] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [isImporting, setImporting] = useState(false);
+  const [adoptedDraft, setAdoptedDraft] = useState<string | null>(null);
   const parsedPreview = useMemo(() => previewDelimited(text), [text]);
+
+  // Adjusting state during render, so the draft is in place on the dialog's first frame.
+  if (state.importDraft !== adoptedDraft) {
+    setAdoptedDraft(state.importDraft);
+    if (state.importDraft !== null) {
+      setText(state.importDraft);
+      setMode('replace');
+      setMapping({});
+      setFileError('');
+      setImportError(null);
+    }
+  }
 
   async function readFile(file: File) {
     if (isImporting) return;

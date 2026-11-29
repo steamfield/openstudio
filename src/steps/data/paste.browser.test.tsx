@@ -64,8 +64,9 @@ test('a chart open read-only in another tab ignores a paste on the Data step', a
 });
 
 test('a pasted replacement keeps a numeric Year a number on a quantitative axis', async () => {
-  const line = newProject({
-    mark: 'line',
+  // A scatter, since OpenChart refuses a quantitative x on a line chart.
+  const scatter = newProject({
+    mark: 'point',
     data: [
       { Year: 2020, value: 1 },
       { Year: 2021, value: 2 },
@@ -75,7 +76,7 @@ test('a pasted replacement keeps a numeric Year a number on a quantitative axis'
       y: { field: 'value', type: 'quantitative' },
     },
   });
-  const studio = await renderStudio({ hash: '#/data', project: line });
+  const studio = await renderStudio({ hash: '#/data', project: scatter });
   await goToStep(studio, 'Data');
   await paste(document.body, 'Year,value\n2023,5\n2024,6');
   const dialog = importDialog(studio);

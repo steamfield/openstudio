@@ -1,15 +1,16 @@
-/** Edits source cells and column types through the Data operations. */
+/** Edits source cells, read and shown in each column's format, and column types through the Data operations. */
 
 import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
-import { coerceField, type FieldType, fieldType } from '../../core/document';
-import { ProjectFormatError } from '../../core/errors';
+import { fieldType } from '../../core/document';
+import { CellReadError } from '../../core/errors';
 import type { OperationCall } from '../../core/operations/types';
 import type { StudioProject } from '../../core/project';
+import { cellText } from '../../core/reading/cells';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button } from '../../ui';
 import { DraftTextField } from '../DraftTextField';
 import { ColumnHeader } from './ColumnHeader';
-import { gridColumns, pageLabel, pageStart } from './grid';
+import { type EditedColumn, editedCell, gridColumns, pageLabel, pageStart } from './grid';
 
 const PAGE_SIZE = 20;
 
@@ -66,9 +67,10 @@ export function DataGrid(): JSX.Element {
   const section = useRef<HTMLElement>(null);
   useRevealedCell(section, page, setPage);
   const key = identityField(project);
-  const columns = gridColumns(source, sourceFields).map((name) => ({
+  const columns: EditedColumn[] = gridColumns(source, sourceFields).map((name) => ({
     name,
     type: fieldType(source, name, sourceFields),
+    format: project.columns?.[name]?.format,
   }));
   const start = pageStart(page, source.length, PAGE_SIZE);
 
@@ -77,14 +79,13 @@ export function DataGrid(): JSX.Element {
     return apply(call);
   }
 
-  function editCell(index: number, name: string, type: FieldType, text: string) {
+  function editCell(index: number, column: EditedColumn, text: string) {
     const row = source[index];
-    if (text === String(row[name] ?? '')) return;
-    let value: unknown;
+    let edit: ReturnType<typeof editedCell>;
     try {
-      value = coerceField(text, type);
+      edit = editedCell(row[column.name], text, column);
     } catch (reason) {
-      if (!(reason instanceof ProjectFormatError)) {
+      if (!(reason instanceof CellReadError)) {
         console.error('Could not read the edited cell.', reason);
         setError('This cell could not be read. Reload the page and try again.');
         return;
@@ -93,9 +94,9 @@ export function DataGrid(): JSX.Element {
       return;
     }
     setError('');
-    if (Object.is(value, row[name])) return;
+    if (!edit.changed) return;
     const nextSource = [...source];
-    nextSource[index] = { ...row, [name]: value };
+    nextSource[index] = { ...row, [column.name]: edit.value };
     apply({ name: 'data.editSource', input: { source: nextSource, sourceFields } });
   }
 
@@ -145,15 +146,15 @@ export function DataGrid(): JSX.Element {
                     >
                       {index + 1}
                     </th>
-                    {columns.map(({ name, type }) => (
+                    {columns.map((column) => (
                       <td
-                        key={name}
+                        key={column.name}
                         data-row={key === undefined ? undefined : String(row[key])}
-                        data-column={name}
+                        data-column={column.name}
                         className="border-r border-b border-line"
                       >
-                        {Array.isArray(row[name]) ? (
-                          <span className="block px-2">{JSON.stringify(row[name])}</span>
+                        {Array.isArray(row[column.name]) ? (
+                          <span className="block px-2">{JSON.stringify(row[column.name])}</span>
                         ) : (
                           <form
                             className="[&_input]:rounded-none [&_input:not([data-hovered],[data-focus-visible])]:border-transparent"
@@ -161,14 +162,14 @@ export function DataGrid(): JSX.Element {
                               event.preventDefault();
                               const input = event.currentTarget.elements.item(0);
                               if (input instanceof HTMLInputElement)
-                                editCell(index, name, type, input.value);
+                                editCell(index, column, input.value);
                             }}
                           >
                             <DraftTextField
-                              label={`${name}, row ${index + 1}`}
-                              value={String(row[name] ?? '')}
-                              isMono={type === 'number'}
-                              onCommit={(text) => editCell(index, name, type, text)}
+                              label={`${column.name}, row ${index + 1}`}
+                              value={cellText(row[column.name], column.format)}
+                              isMono={column.type === 'number'}
+                              onCommit={(text) => editCell(index, column, text)}
                             />
                           </form>
                         )}
