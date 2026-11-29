@@ -307,7 +307,7 @@ const GERMAN: NumberFormat = { ...PLAIN_NUMBER, decimal: ',', group: '.' };
 describe('A replace keeps the current reading when the new values read under it', () => {
   it('keeps a numeric Year a number on a quantitative axis instead of reading it as dates', () => {
     const line = newProject({
-      mark: 'line',
+      mark: 'point',
       data: [
         { Year: 2020, value: 1 },
         { Year: 2021, value: 2 },

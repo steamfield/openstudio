@@ -4,7 +4,7 @@ import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
 import { fieldType } from '../../core/document';
 import { CellReadError } from '../../core/errors';
 import type { OperationCall } from '../../core/operations/types';
-import type { StudioProject } from '../../core/project';
+import { sourceIdentityField } from '../../core/project';
 import { cellText } from '../../core/reading/cells';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button } from '../../ui';
@@ -13,14 +13,6 @@ import { ColumnHeader } from './ColumnHeader';
 import { type EditedColumn, editedCell, gridColumns, pageLabel, pageStart } from './grid';
 
 const PAGE_SIZE = 20;
-
-/** The source field holding each row's identity value, if the source has one. */
-function identityField({ sourceKey, sourceFields }: StudioProject): string | undefined {
-  return (
-    sourceKey ??
-    Object.keys(sourceFields ?? {}).find((field) => sourceFields?.[field]?.role === 'identity')
-  );
-}
 
 /**
  * Honors the editor's `revealedCell`: turns to the page that holds the row, focuses the cell's
@@ -37,7 +29,7 @@ function useRevealedCell(
   const revealed = state.revealedCell;
   useEffect(() => {
     if (!revealed) return;
-    const key = identityField(project);
+    const key = sourceIdentityField(project);
     const index = key ? project.source.findIndex((row) => String(row[key]) === revealed.row) : -1;
     const target = Math.floor(index / PAGE_SIZE);
     if (index >= 0 && pageStart(page, project.source.length, PAGE_SIZE) !== target * PAGE_SIZE) {
@@ -66,7 +58,7 @@ export function DataGrid(): JSX.Element {
   const [page, setPage] = useState(0);
   const section = useRef<HTMLElement>(null);
   useRevealedCell(section, page, setPage);
-  const key = identityField(project);
+  const key = sourceIdentityField(project);
   const columns: EditedColumn[] = gridColumns(source, sourceFields).map((name) => ({
     name,
     type: fieldType(source, name, sourceFields),
