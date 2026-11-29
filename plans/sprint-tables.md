@@ -271,7 +271,7 @@ export function selectionAfterHide(selection: TableColumnSelection | null, index
 // and elementRef.column(key, index, path?).
 
 // packages/vanilla/src/table-mount.ts
-export type TableInteractionMode = 'read' | 'select';
+export type TableInteractionMode = InteractionMode; // 'edit' acts as 'select'
 export interface TableMountOptions {
   /* existing fields unchanged */
   /** `select`: a header's label is a button that selects its column; the sort button still sorts. Defaults to `read`. */
@@ -536,3 +536,4 @@ Test cases:
 - 2026-11-29: 2/a lane review (opus), all four accepted: non-image responses and a failing blob conversion now draw the placeholder; columns that total less than the width are spread to fill it, as the live `width: 100%` table does (to be confirmed in Chromium by a parity case); `table-svg-cells.ts` (459 lines) splits into cells, chips, sparkline and image modules, added to 2/a's Owns; the text x lookup becomes an explicit function. Shared `formatSparklineValue` and `DELTA_GLYPH` with `table-cells.ts` are left for the final review, since no phase 2 lane owns that file.
 - 2026-11-29: 2/a merged at 0fca16c2 after review fixes (53800c43). Chromium spreads under-width fixed columns (three 100 px columns at 640 measure 213.33 each), so the static table now does too through `fitColumnsToWidth`; parity worst offset 0.67 px. `renderCellSVG` and `cellContentHeight` moved into `table-svg-renderer.ts` (306 lines) to avoid an import cycle with the split cell modules.
 - 2026-11-29: phase 2 gate first failed `check:tree-shaking`: `exportTable` went through `renderStaticParts`, pulling every chart compiler into `createTable` (879 KB). Phase fix 38c4fd0d moves the table path to `static-table.ts` with shared pieces in `static-common.ts` and loads `table-export` with a dynamic import, as GIF export does; `createTable` 161.5 KB, `DataTable` 164.4 KB. Gate green (554 files, 10785 tests, 202 Playwright). Demo checked in Ladle: header label selects (outline, 10 cells marked), sort keeps the selection, Export PNG gives 1374x1484 with 9 inlined logos and Fabrikam's placeholder, Joined reads "Mar 2024". Tagged `tables-phase-2` in OpenChart. Phase 3 held: main is still at b41259a without data-grid phase 1.
+- 2026-11-29: release prep. OpenChart PR tryopendata/openchart#149 (deliver/tables to main) with the 9.3.0 changelog. Its CI failed the site's `astro check`: the site passes one `InteractionMode` to every mount, and `TableInteractionMode` was narrower. Fixed in 6354a967: `TableInteractionMode` is now `InteractionMode`, with `'edit'` acting as `'select'` (contract updated above; phase 3 passes `'select'`, unaffected).
