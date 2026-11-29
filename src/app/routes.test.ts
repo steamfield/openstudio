@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type AppRoute,
+  chartHash,
+  DEFAULT_ROUTE,
+  type EditorRoute,
+  formatAppRoute,
+  formatRoute,
+  nextRoute,
+  parseAppRoute,
+  previousRoute,
+  ROUTE_ORDER,
+  STEP_LABELS,
+  STEPS,
+  stepFooter,
+  stepRoute,
+  TAB_LABELS,
+  VISUALIZE_TABS,
+} from './routes';
+
+const routes: [string, AppRoute][] = [
+  ['#/', { name: 'library' }],
+  ['#/new', { name: 'new' }],
+  ['#/specimen', { name: 'specimen' }],
+  ['#/data', { name: 'legacy', route: { name: 'data' } }],
+  ['#/publish', { name: 'legacy', route: { name: 'publish' } }],
+  ['#/chart/annual-01/data', { name: 'chart', id: 'annual-01', route: { name: 'data' } }],
+  ['#/chart/A/publish', { name: 'chart', id: 'A', route: { name: 'publish' } }],
+  ...VISUALIZE_TABS.flatMap((tab): [string, AppRoute][] => [
+    [`#/visualize/${tab}`, { name: 'legacy', route: { name: 'visualize', tab } }],
+    [`#/chart/A/visualize/${tab}`, { name: 'chart', id: 'A', route: { name: 'visualize', tab } }],
+  ]),
+];
+
+describe('routes', () => {
+  it.each(routes)('%s round-trips', (hash, route) => {
+    expect(parseAppRoute(hash)).toEqual(route);
+    expect(formatAppRoute(route)).toBe(hash);
+  });
+
+  it('links to Visualize, Refine when first opening a chart', () => {
+    expect(chartHash('annual-01', DEFAULT_ROUTE)).toBe('#/chart/annual-01/visualize/refine');
+  });
+
+  it('accepts chart ids up to 64 characters', () => {
+    const id = 'x'.repeat(64);
+    expect(parseAppRoute(`#/chart/${id}/data`)).toEqual({
+      name: 'chart',
+      id,
+      route: { name: 'data' },
+    });
+  });
+
+  it.each([
+    '',
+    '#',
+    '#/library',
+    '#specimen',
+    '#/data/',
+    '#/visualize/refine/',
+    '#/data?step=1',
+    '#/vis%E0%A4%A',
+    '#/visualize/review',
+    '#/data/refine',
+    '#/visualize',
+    '#/Data',
+    '/data',
+    '#/chart//data',
+    '#/chart/bad_id/data',
+    '#/chart/bad%2Fid/data',
+    '#/chart/id/data/extra',
+    '#/chart/id/visualize',
+    `#/chart/${'x'.repeat(65)}/data`,
+  ])('opens the library for "%s"', (hash) => {
+    expect(parseAppRoute(hash)).toEqual({ name: 'library' });
+  });
+
+  it('opens Visualize on the last tab and the other steps without one', () => {
+    expect(stepRoute('visualize', 'layout')).toEqual({ name: 'visualize', tab: 'layout' });
+    expect(stepRoute('visualize', 'chart-type')).toEqual({ name: 'visualize', tab: 'chart-type' });
+    expect(stepRoute('data', 'layout')).toEqual({ name: 'data' });
+    expect(stepRoute('publish', 'annotate')).toEqual({ name: 'publish' });
+  });
+
+  it('names the steps and tabs in display order', () => {
+    expect(STEPS.map((step) => STEP_LABELS[step])).toEqual(['Data', 'Visualize', 'Publish']);
+    expect(VISUALIZE_TABS.map((tab) => TAB_LABELS[tab])).toEqual([
+      'Chart type',
+      'Refine',
+      'Annotate',
+      'Layout',
+    ]);
+  });
+
+  it('links every step to a route that parses back to it', () => {
+    for (const step of STEPS) {
+      const route = stepRoute(step, 'annotate');
+      expect(parseAppRoute(chartHash('sample', route))).toEqual({
+        name: 'chart',
+        id: 'sample',
+        route,
+      });
+    }
+  });
+
+  it('orders the routes Data, the four Visualize tabs, then Publish', () => {
+    expect(ROUTE_ORDER.map(formatRoute)).toEqual([
+      '#/data',
+      '#/visualize/chart-type',
+      '#/visualize/refine',
+      '#/visualize/annotate',
+      '#/visualize/layout',
+      '#/publish',
+    ]);
+  });
+
+  it('steps forward and back through the order, with nothing past either end', () => {
+    expect(nextRoute({ name: 'data' })).toEqual({ name: 'visualize', tab: 'chart-type' });
+    expect(nextRoute({ name: 'visualize', tab: 'layout' })).toEqual({ name: 'publish' });
+    expect(nextRoute({ name: 'publish' })).toBeNull();
+    expect(previousRoute({ name: 'visualize', tab: 'chart-type' })).toEqual({ name: 'data' });
+    expect(previousRoute({ name: 'publish' })).toEqual({ name: 'visualize', tab: 'layout' });
+    expect(previousRoute({ name: 'data' })).toBeNull();
+  });
+
+  it('offers Back and the next route in the step footer', () => {
+    const refine: EditorRoute = { name: 'visualize', tab: 'refine' };
+    expect(stepFooter(refine, true)).toEqual({
+      back: { name: 'visualize', tab: 'chart-type' },
+      proceed: { name: 'visualize', tab: 'annotate' },
+    });
+    expect(stepFooter({ name: 'publish' }, true)).toEqual({
+      back: { name: 'visualize', tab: 'layout' },
+      proceed: null,
+    });
+  });
+
+  it('only lets Data proceed while the document has no data', () => {
+    expect(stepFooter({ name: 'data' }, false)).toEqual({
+      back: null,
+      proceed: { name: 'visualize', tab: 'chart-type' },
+    });
+    expect(stepFooter({ name: 'visualize', tab: 'refine' }, false).proceed).toBeNull();
+  });
+});

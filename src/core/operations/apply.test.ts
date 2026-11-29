@@ -1,0 +1,128 @@
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { validateSpec } from '@opendata-ai/openchart-engine';
+import { describe, expect, it } from 'vitest';
+import { referencePatterns, revenueSpec } from '../../samples/patterns';
+import { newProject, type StudioProject, updateSpec } from '../project';
+import { applyOperation, applyOperations } from './apply';
+import type { OperationCall, OperationContext } from './types';
+
+/** Running operations: lookup, input, the operation's own rule, validation, all or nothing. */
+
+const context: OperationContext = { now: () => 1_795_874_875_000, newId: () => 'id-1' };
+const motionOff: OperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
+const renameJobs: OperationCall = { name: 'document.rename', input: { title: 'Jobs' } };
+
+/** `value` and everything inside it frozen, so any mutation throws. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+}
+
+function frozenProject(spec: ChartSpec | StudioProject['spec'] = revenueSpec): StudioProject {
+  return deepFreeze(newProject(structuredClone(spec)));
+}
+
+function tableSpec(): StudioProject['spec'] {
+  const spec = referencePatterns.find((pattern) => pattern.id === 'table')?.spec;
+  if (!spec || !('type' in spec) || spec.type !== 'table') throw new Error('No table sample.');
+  return spec;
+}
+
+describe('applying an operation', () => {
+  it('returns the changed project and the label', () => {
+    const project = frozenProject();
+    expect(applyOperation(project, motionOff, context)).toEqual({
+      ok: true,
+      project: updateSpec(project, { ...revenueSpec, animation: false }),
+      label: 'Set motion to off',
+    });
+  });
+
+  it('gives unknown for a name no operation has', () => {
+    const result = applyOperation(frozenProject(), { name: 'layout.wobble', input: {} }, context);
+    expect(result).toMatchObject({ ok: false, reason: 'unknown' });
+    expect(result.ok === false && result.message).toContain('layout.wobble');
+  });
+
+  it.each([
+    ['a value outside the choices', { choice: 'wobbly' }],
+    ['a missing field', {}],
+    ['no input object', null],
+  ])('gives input naming the field for %s', (_name, input) => {
+    const result = applyOperation(frozenProject(), { name: 'layout.setMotion', input }, context);
+    expect(result).toMatchObject({ ok: false, reason: 'input' });
+    expect(result.ok === false && result.message).toContain('choice');
+  });
+
+  it('gives refused with the operation’s sentence when its own rule refuses', () => {
+    expect(applyOperation(frozenProject(tableSpec()), motionOff, context)).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Motion applies to charts. Choose a chart type first.',
+    });
+  });
+
+  it('gives invalid with the engine’s messages when the result does not validate', () => {
+    const broken = {
+      ...revenueSpec,
+      encoding: {
+        ...revenueSpec.encoding,
+        x: { field: 'missingYear', type: 'temporal' },
+        y: { field: 'missingRevenue', type: 'quantitative' },
+      },
+    } as ChartSpec;
+    const expected = validateSpec({ ...broken, chrome: { ...broken.chrome, title: 'Jobs' } });
+    expect(expected.errors.length).toBeGreaterThan(1);
+    expect(applyOperation(frozenProject(broken), renameJobs, context)).toEqual({
+      ok: false,
+      reason: 'invalid',
+      message: expected.errors.map((error) => error.message).join('\n'),
+    });
+  });
+
+  it('gives invalid with the size message for a project over 20 MB', () => {
+    const project = deepFreeze({
+      ...newProject(structuredClone(revenueSpec)),
+      source: [{ note: 'x'.repeat(20_000_001) }],
+    });
+    expect(applyOperation(project, renameJobs, context)).toEqual({
+      ok: false,
+      reason: 'invalid',
+      message: 'This project exceeds 20 MB. Reduce the source data before saving.',
+    });
+  });
+});
+
+describe('applying a list of operations', () => {
+  it('applies every call as one change with the first call’s label', () => {
+    const project = frozenProject();
+    const expected = updateSpec(project, {
+      ...revenueSpec,
+      animation: false,
+      chrome: { ...revenueSpec.chrome, title: 'Jobs' },
+    });
+    expect(applyOperations(project, [motionOff, renameJobs], context)).toEqual({
+      ok: true,
+      project: expected,
+      label: 'Set motion to off',
+    });
+  });
+
+  it('uses the given label for the whole change', () => {
+    const result = applyOperations(frozenProject(), [motionOff, renameJobs], context, 'Tidy up');
+    expect(result).toMatchObject({ ok: true, label: 'Tidy up' });
+  });
+
+  it('returns the first failure and no partial project', () => {
+    const result = applyOperations(
+      frozenProject(),
+      [motionOff, { name: 'layout.wobble', input: {} }, renameJobs],
+      context,
+    );
+    expect(result).toMatchObject({ ok: false, reason: 'unknown' });
+    expect(result).not.toHaveProperty('project');
+  });
+});
