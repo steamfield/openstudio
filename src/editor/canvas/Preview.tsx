@@ -21,21 +21,14 @@ import {
   type GeoMapInstance,
   type ReaderController,
   type TableInstance,
-  type TableMountOptions,
+  type TableUpdateOptions,
 } from '@opendata-ai/openchart-vanilla';
-import {
-  forwardRef,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
 import { exportPreview } from './preview-export';
+import { type PreviewColumnSelection, useTableColumnSelect } from './useTableColumnSelect';
 
 /** The supported spec guard and type used by preview callers. */
 export { isSupported, type SupportedSpec } from '../../core/spec-kind';
@@ -71,73 +64,6 @@ interface PreviewProps {
   onColumnSelect?: (selection: PreviewColumnSelection | null) => void;
 }
 
-/** A table column the preview marks selected: its data field and its position in the spec's `columns`. */
-export interface PreviewColumnSelection {
-  field: string;
-  index: number;
-}
-
-/** OpenChart's reference to the column `selection` names; null when none is selected. */
-function columnElement(selection: PreviewColumnSelection | null): ElementRef | null {
-  return selection ? { type: 'column', key: selection.field, index: selection.index } : null;
-}
-
-/** A selection's identity, compared to skip drawing a selection the table already shows. */
-function selectionKey(selection: PreviewColumnSelection | null): string | null {
-  return selection ? `${selection.index}:${selection.field}` : null;
-}
-
-interface ColumnSelectionInput {
-  instance: RefObject<ChartInstance | TableInstance | GeoMapInstance | null>;
-  drawnSpec: RefObject<SupportedSpec | null>;
-  /** Whether the preview is a table in select mode. */
-  enabled: boolean;
-  selected: PreviewColumnSelection | null;
-  onSelect: ((selection: PreviewColumnSelection | null) => void) | undefined;
-  onFailure: (message: string) => void;
-}
-
-/**
- * A table's select mode: returns the mount options that forward header presses, and draws each
- * later selection through `update` on the drawn table, so selecting never remounts it.
- */
-function useColumnSelection(input: ColumnSelectionInput): () => Partial<TableMountOptions> {
-  const { instance, drawnSpec, enabled, onFailure } = input;
-  const latest = useRef(input);
-  latest.current = input;
-  // The selection the table draws now, whether set at mount, by a header press or by an update.
-  const drawn = useRef<string | null>(null);
-  const key = enabled ? selectionKey(input.selected) : null;
-  useEffect(() => {
-    const spec = drawnSpec.current;
-    if (!enabled || !instance.current || !spec || drawn.current === key) return;
-    if (!('type' in spec) || spec.type !== 'table') return;
-    try {
-      const selectedElement = columnElement(latest.current.selected);
-      (instance.current as TableInstance).update(structuredClone(spec), { selectedElement });
-      drawn.current = key;
-    } catch (reason) {
-      onFailure(messageOf(reason));
-    }
-  }, [enabled, key, instance, drawnSpec, onFailure]);
-  return useCallback(() => {
-    if (!enabled) return {};
-    drawn.current = selectionKey(latest.current.selected);
-    const forward = (selection: PreviewColumnSelection | null) => {
-      drawn.current = selectionKey(selection);
-      latest.current.onSelect?.(selection);
-    };
-    return {
-      interaction: 'select',
-      selectedElement: columnElement(latest.current.selected),
-      onSelect: (element) => {
-        if (element.type === 'column') forward({ field: element.key, index: element.index });
-      },
-      onDeselect: () => forward(null),
-    };
-  }, [enabled]);
-}
-
 function tableSortOf(spec: SupportedSpec): TableSpec['sort'] {
   return 'type' in spec && spec.type === 'table' ? spec.sort : undefined;
 }
@@ -147,8 +73,9 @@ function updateTable(
   table: TableInstance,
   spec: TableSpec,
   applied: { current: TableSpec['sort'] },
+  options: TableUpdateOptions,
 ): void {
-  table.update(spec);
+  table.update(spec, options);
   const previous = applied.current;
   if (spec.sort?.column !== previous?.column || spec.sort?.direction !== previous?.direction)
     table.setState({ sort: spec.sort ?? null });
@@ -185,9 +112,10 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   const retryMount = useRef<(() => void) | null>(null);
   // Only a table has columns to select, so a chart or map never remounts when this changes.
   const selectsColumns = selectColumns && kind === 'table';
-  const columnSelectOptions = useColumnSelection({
+  const columnSelect = useTableColumnSelect({
     instance,
     drawnSpec: mountedSpec,
+    spec,
     enabled: selectsColumns,
     selected: selectedColumn,
     onSelect: onColumnSelect,
@@ -265,7 +193,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           instance.current = createTable(container.current, current, {
             onRowClick: inspectRow,
             darkMode: 'off',
-            ...columnSelectOptions(),
+            ...columnSelect.mountOptions(),
           });
         else if ('type' in current && current.type === 'map')
           instance.current = createGeoMap(container.current, current, {
@@ -322,7 +250,12 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     try {
       const current = structuredClone(spec);
       if ('type' in current && current.type === 'table')
-        updateTable(instance.current as TableInstance, current, appliedSort);
+        updateTable(
+          instance.current as TableInstance,
+          current,
+          appliedSort,
+          columnSelect.updateOptions(),
+        );
       else if ('type' in current && current.type === 'map')
         (instance.current as GeoMapInstance).update(current);
       else {
@@ -349,7 +282,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       mountedSpec.current = null;
       setError(messageOf(reason));
     }
-  }, [spec, review]);
+  }, [spec, review, columnSelect]);
   return (
     <>
       {error && !onError && (

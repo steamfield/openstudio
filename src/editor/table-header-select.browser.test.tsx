@@ -1,4 +1,4 @@
-/** Selecting a table column by pressing its header label on the canvas, with the stock sample at the Desktop preview. */
+/** Selecting a table column by pressing its header label on the canvas, with the stock sample at the Desktop and Phone previews. */
 
 import { expect, test } from 'vitest';
 import { renderStudio } from '../test/studio';
@@ -6,6 +6,8 @@ import { chooseSample, goToStep, preview, type Studio, sectionHead } from '../te
 
 const TABLE_SAMPLE = 'The details matter';
 const STOCK_HEADINGS = ['Ticker', 'Company', 'Price', 'YTD change (%)', 'Sector', 'Recent trend'];
+/** The headings the Phone preview's priority layout keeps in its header. */
+const PRIORITY_HEADINGS = ['Ticker', 'Price', 'YTD change (%)'];
 /** The first page's tickers in the sample's order, and sorted by price from lowest. */
 const FIRST_PAGE_TICKERS = [
   'AAPL',
@@ -32,13 +34,13 @@ const FIRST_PAGE_BY_PRICE = [
   'AAPL',
 ];
 
-/** Opens the stock table sample on Visualize, Refine at the Desktop preview. */
-async function openStockTable(): Promise<Studio> {
+/** Opens the stock table sample on Visualize, Refine at the `width` preview. */
+async function openStockTable(width: 'Desktop' | 'Phone' = 'Desktop'): Promise<Studio> {
   const studio = await renderStudio();
   await chooseSample(studio, TABLE_SAMPLE);
   const widths = studio.getByRole('radiogroup', { name: 'Preview width', exact: true });
-  await widths.getByText('Desktop', { exact: true }).click();
-  await expect.element(widths.getByRole('radio', { name: 'Desktop', exact: true })).toBeChecked();
+  await widths.getByText(width, { exact: true }).click();
+  await expect.element(widths.getByRole('radio', { name: width, exact: true })).toBeChecked();
   return studio;
 }
 
@@ -144,4 +146,42 @@ test('in Publish the header has no select button but keeps its sort button', asy
   await goToStep(studio, 'Publish');
   await expect.element(sortButton(studio, 'Price')).toBeInTheDocument();
   await expect.element(headerButton(studio, 'Price')).not.toBeInTheDocument();
+});
+
+test('moving the selected Price column, and undoing the move, keeps its header pressed', async () => {
+  const studio = await openStockTable();
+  await headerButton(studio, 'Price').click();
+  await expectHeaderPressed(studio, 'Price');
+  const handle = listRow(studio, 'Price').getByRole('button', { name: /^Drag\b/ });
+  (await handle.findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  // The drag starts on the gap after Price; the gap above it is where Price already is.
+  await studio.userEvent.keyboard('{ArrowUp}{ArrowUp}');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .element(preview(studio).getByRole('columnheader').nth(1))
+    .toHaveAccessibleName('Price Sort by Price');
+  await expectHeaderPressed(studio, 'Price');
+  await expectSettingsOn(studio, 'Price');
+
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .element(preview(studio).getByRole('columnheader').nth(2))
+    .toHaveAccessibleName('Price Sort by Price');
+  await expectHeaderPressed(studio, 'Price');
+  await expectSettingsOn(studio, 'Price');
+});
+
+test('at the Phone preview only priority columns have header buttons and the list still opens settings', async () => {
+  const studio = await openStockTable('Phone');
+  // The stock sample gives Ticker, Price and YTD change priority 1; the rest fold into details.
+  for (const heading of STOCK_HEADINGS) {
+    const button = expect.element(headerButton(studio, heading));
+    if (PRIORITY_HEADINGS.includes(heading)) await button.toBeInTheDocument();
+    else await button.not.toBeInTheDocument();
+  }
+  await listRow(studio, 'Sector').getByRole('button', { name: 'Sector', exact: true }).click();
+  await expectSettingsOn(studio, 'Sector');
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(headerButton(studio, 'Ticker')).toHaveAttribute('aria-pressed', 'false');
 });

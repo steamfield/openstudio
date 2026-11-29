@@ -8,9 +8,10 @@ import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
 import { NoDataScreen } from './canvas/NoDataScreen';
 import { ObservationDetails } from './canvas/ObservationDetails';
-import { Preview, type PreviewColumnSelection } from './canvas/Preview';
+import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { useRevealInView } from './canvas/useRevealInView';
+import type { PreviewColumnSelection } from './canvas/useTableColumnSelect';
 import { useEditor } from './EditorProvider';
 import { selectedColumnIndex } from './state/table-column-selection';
 
