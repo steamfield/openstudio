@@ -124,6 +124,7 @@ test('in the import dialog, Replace data keeps the design and takes the chosen s
   await drop(studio, 'Choose a local file', workbookFile(SHEETS));
 
   await importSheet(studio, '2024');
+  await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
 
   await expect.element(dialog).not.toBeInTheDocument();
   await expectCell(studio, 'Sales', 1, '40');
