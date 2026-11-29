@@ -12,6 +12,8 @@ import type { ColumnFormat } from '../reading/types';
 import { filterInsertIndex } from '../recipe/data-steps';
 import type { FilterRecipeStep } from '../recipe/filter';
 import { conditionText } from '../recipe/labels';
+import { runRecipe } from '../recipe/run';
+import { checkRecipeFields } from '../recipe/step-fields';
 import type { FilterCondition, FilterOp, RecipeStep } from '../recipe/types';
 import { defineOperation, readColumnNames, readOneOf, readOptional, readString } from './define';
 import {
@@ -57,6 +59,9 @@ const FILTER_OPS: readonly FilterOp[] = [
 /** The refusal for a step that RFC 05's Columns control manages. */
 const COLUMNS_SENTENCE = 'This step is managed in Columns.';
 
+/** The refusal for a filter whose conditions keep no row. */
+const NO_ROWS_SENTENCE = 'No rows match this filter. Change a condition or match any condition.';
+
 /**
  * One condition as the input gives it, before its values are read.
  * @throws {OperationInputError} Naming the condition and its field that does not parse.
@@ -93,16 +98,21 @@ function readSetFilter(input: unknown): SetFilterInput {
 
 /**
  * The format a filter reads `column`'s values in: the source column's stored format, else
- * today's strict one for its type; undefined, which reads as text, for a column a step wrote.
+ * today's strict one for its type. A stack's value column takes the format of the columns it
+ * folds (the stack requires one type); any other column a step wrote reads as text, which is
+ * undefined.
  * @throws Never.
  */
 export function filterColumnFormat(
   project: StudioProject,
   column: string,
 ): ColumnFormat | undefined {
-  const { source, sourceFields, columns } = project;
-  if (!source.some((row) => Object.hasOwn(row, column))) return undefined;
-  return columnFormat(fieldType(source, column, sourceFields), columns?.[column]?.format);
+  const { source, sourceFields, columns, recipe } = project;
+  if (source.some((row) => Object.hasOwn(row, column)))
+    return columnFormat(fieldType(source, column, sourceFields), columns?.[column]?.format);
+  const stack = recipe.find((step) => step.kind === 'stack' && step.value === column);
+  const [folded] = stack?.kind === 'stack' ? stack.columns : [];
+  return folded === undefined ? undefined : filterColumnFormat(project, folded);
 }
 
 /**
@@ -151,14 +161,17 @@ function canonicalCondition(project: StudioProject, condition: FilterCondition):
 }
 
 /**
- * The undo label: "Filter rows: Rate ≥ 1234.5" for one condition, with its value as stored, and
- * "Filter rows: 3 conditions" for more.
+ * The undo label: "Filter rows: Rate ≥ 1.234,5" for one condition, with its value written in the
+ * column's format as the recipe list writes it, and "Filter rows: 3 conditions" for more.
  * @throws {CellReadError} When a value does not read, which `run` has refused first.
  */
 function setFilterLabel({ conditions }: SetFilterInput, project: StudioProject): string {
   const [only] = conditions;
   if (conditions.length > 1 || !only) return `Filter rows: ${conditions.length} conditions`;
-  return `Filter rows: ${conditionText(canonicalCondition(project, only))}`;
+  const written = conditionText(canonicalCondition(project, only), (column, value) =>
+    filterValueText(project, column, value),
+  );
+  return `Filter rows: ${written}`;
 }
 
 /**
@@ -176,7 +189,8 @@ function filterStepById(recipe: readonly RecipeStep[], id: string): FilterRecipe
 /**
  * The project with the filter set: the step with `input.id` replaced in place, or a new Data
  * step at `filterInsertIndex`, then prepared.
- * @throws {OperationRefusedError} For an unknown or Columns-managed id, or a missing value.
+ * @throws {OperationRefusedError} For an unknown or Columns-managed id, a missing value, or
+ *   conditions that keep no row.
  * @throws {CellReadError} With the cell sentence for a value that does not read.
  * @throws {ProjectFormatError} When a condition's column is missing: "The filter field is
  *   missing from the source."
@@ -199,6 +213,9 @@ function runSetFilter(
   const next = [...recipe];
   if (existing) next.splice(recipe.indexOf(existing), 1, step);
   else next.splice(filterInsertIndex(recipe), 0, step);
+  checkRecipeFields(project.source, next);
+  if (!runRecipe(project.source, next, project.sourceKey).length)
+    throw new OperationRefusedError(NO_ROWS_SENTENCE);
   return prepareProject(project, next);
 }
 

@@ -71,3 +71,42 @@ describe('renameColumn', () => {
     );
   });
 });
+
+describe('renameColumn with a filter on the stack’s key', () => {
+  const pick: RecipeStep = {
+    id: 'pick',
+    owner: 'data',
+    kind: 'filter',
+    match: 'any',
+    conditions: [
+      { column: 'company', op: 'oneOf', values: ['Apple', 'Meta'] },
+      { column: 'company', op: 'equals', value: 'Apple' },
+    ],
+  };
+  const project = { ...stackedTable('data'), recipe: [companies('data'), pick] };
+
+  it('renames the folded column in the filter values so its series is kept', () => {
+    const renamed = renameColumn(project, 'Apple', 'Apple Inc');
+    expect(renamed.recipe).toEqual([
+      { ...companies('data'), columns: ['Apple Inc', 'Meta'] },
+      {
+        ...pick,
+        conditions: [
+          { column: 'company', op: 'oneOf', values: ['Apple Inc', 'Meta'] },
+          { column: 'company', op: 'equals', value: 'Apple Inc' },
+        ],
+      },
+    ]);
+    expect(renamed.spec.data.map(({ company, revenue }) => [company, revenue])).toEqual([
+      ['Apple Inc', 10],
+      ['Meta', 5],
+      ['Apple Inc', 12],
+      ['Meta', 6],
+    ]);
+  });
+
+  it('leaves filter values alone when the renamed column is not one the stack folds', () => {
+    const renamed = renameColumn(project, 'year', 'Year');
+    expect(renamed.recipe[1]).toEqual(pick);
+  });
+});

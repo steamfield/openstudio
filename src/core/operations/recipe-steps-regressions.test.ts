@@ -3,7 +3,7 @@ import { counter } from '../../test/fixtures/broken-recipe';
 import { run } from '../../test/fixtures/operation-assertions';
 import { importDelimited } from '../document';
 import { tableProject } from '../new-chart';
-import type { StudioProject } from '../project';
+import { prepareProject, type StudioProject } from '../project';
 import type { RecipeStep } from '../recipe/types';
 import { moveRefusal, withSortStep } from './recipe-steps';
 
@@ -94,5 +94,35 @@ describe('a new sort with a stack managed in Columns', () => {
   it('goes last when nothing is managed in Columns', () => {
     const ids = withSortStep([northOnly], by, () => 'sort').map((step) => step.id);
     expect(ids).toEqual(['north', 'sort']);
+  });
+});
+
+describe('sorting from the column menu once a summary exists', () => {
+  const summary = {
+    id: 'total',
+    owner: 'data',
+    kind: 'summarize',
+    groupby: ['region'],
+    field: 'value',
+    op: 'sum',
+  } satisfies RecipeStep;
+
+  it('puts the new sort before the summary so it can sort by a column the summary drops', () => {
+    const table = tableProject(
+      importDelimited('region,year,value\nNorth,2025,10\nSouth,2024,5\nNorth,2024,7', counter('r')),
+    );
+    const summarized = prepareProject(table, [summary]);
+    const result = run(summarized, 'recipe.setSort', {
+      by: [{ column: 'year', direction: 'ascending' }],
+    });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.recipe.map(({ id, kind }) => [id, kind])).toEqual([
+      ['phase-3-id', 'sort'],
+      ['total', 'summarize'],
+    ]);
+    expect(result.project.spec.data.map(({ region, value }) => [region, value])).toEqual([
+      ['South', 5],
+      ['North', 17],
+    ]);
   });
 });

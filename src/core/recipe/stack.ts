@@ -30,8 +30,9 @@ function keptColumns(row: DataRow, folded: ReadonlySet<string>): DataRow {
  * The rows with `step.columns` folded, without mutating them: for each row in order, one row per
  * listed column in the step's order, with `step.key` holding the column's name, `step.value` its
  * value and every other column carried over. Each row gets the identity field `_studioStack`
- * (prefixed with "_" until it names no column of `rows`), holding the JSON of the row's `key`
- * value and the column name.
+ * (prefixed with "_" until it names no column of `rows`), holding the JSON of the row's identity
+ * and the column name. The identity is the previous stack's identity field when the rows came
+ * from one, else the `key` value, so a second stack's rows stay distinct.
  * @param key - The source identity field, such as `_rowId`, whose value each identity carries;
  *   undefined when the source has none, and then the row's position in `rows` is used.
  * @throws Never.
@@ -43,9 +44,12 @@ export function stackRows(
 ): DataRow[] {
   const identity = stackIdentityField(rows.flatMap(Object.keys));
   const folded = new Set(step.columns);
+  // Each earlier stack wrote its identity under one fewer "_", and its rows repeat the source key.
+  const previous = identity === STACK_IDENTITY ? undefined : identity.slice(1);
   return rows.flatMap((row, index) => {
     const kept = keptColumns(row, folded);
-    const rowId = key === undefined ? index : row[key];
+    const sourceId = key === undefined ? index : row[key];
+    const rowId = previous === undefined ? sourceId : (row[previous] ?? sourceId);
     return step.columns.map((column) => ({
       ...kept,
       [step.key]: column,

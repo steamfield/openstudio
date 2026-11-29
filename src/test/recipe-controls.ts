@@ -17,8 +17,9 @@ export function notification(studio: Studio): Locator {
 /**
  * The recipe list, a `list` named "Recipe steps" in the Recipe section, with one `listitem` per
  * step in recipe order. Each item shows the step's label (`stepLabel`), "Managed in Columns" for a
- * step owned by Columns, "Broken: <column> is missing" (columns joined with ", ") for a broken
- * step, and the buttons "Move up", "Move down" and "Remove" (none of them for a Columns step).
+ * step owned by Columns, "Broken: Apple and Meta are missing" for a broken step, and the buttons
+ * "Move up", "Move down" and "Remove" (none of them for a Columns step), each named with the
+ * step's label: `Remove “Filtered: year ≥ 2019”`, `Move “Filtered: year ≥ 2019” up`.
  */
 export function recipeSteps(studio: Studio): Locator {
   return recipe(studio).getByRole('list', { name: 'Recipe steps', exact: true });
@@ -30,21 +31,21 @@ export function recipeStep(studio: Studio, label: string): Locator {
 }
 
 /**
- * Removes the step labelled `label` with its "Remove" button and waits for it to leave the list.
+ * Removes the step labelled `label` with its `Remove “<label>”` button and waits for it to leave the list.
  * @throws When the step or its button is not there.
  */
 export async function removeStep(studio: Studio, label: string): Promise<void> {
   const step = recipeStep(studio, label);
-  await step.getByRole('button', { name: 'Remove', exact: true }).click();
+  await step.getByRole('button', { name: `Remove “${label}”`, exact: true }).click();
   await expect.element(step).not.toBeInTheDocument();
 }
 
 /**
- * Moves the step labelled `label` one place with its "Move up" or "Move down" button.
+ * Moves the step labelled `label` one place with its `Move “<label>” up` or `down` button.
  * @throws When the step or its button is not there.
  */
 export async function moveStep(studio: Studio, label: string, way: 'up' | 'down'): Promise<void> {
-  const name = way === 'up' ? 'Move up' : 'Move down';
+  const name = `Move “${label}” ${way}`;
   await recipeStep(studio, label).getByRole('button', { name, exact: true }).click();
 }
 

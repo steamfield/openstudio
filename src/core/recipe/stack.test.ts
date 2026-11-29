@@ -94,6 +94,39 @@ describe('running a stack step', () => {
     runRecipe(source, [{ ...stackStep, columns: ['Apple', 'Meta'] }], '_rowId');
     expect(source).toEqual(copy);
   });
+
+  it('gives every row of a second stack its own identity and leaves a single stack’s keys as they were', () => {
+    const source: DataRow[] = [
+      { _rowId: 'r1', A: 1, B: 2, C: 3, D: 4 },
+      { _rowId: 'r2', A: 5, B: 6, C: 7, D: 8 },
+    ];
+    const first: RecipeStep = {
+      ...stackStep,
+      id: 'ab',
+      columns: ['A', 'B'],
+      key: 'k1',
+      value: 'v1',
+    };
+    const second: RecipeStep = {
+      ...stackStep,
+      id: 'cd',
+      owner: 'columns',
+      columns: ['C', 'D'],
+      key: 'k2',
+      value: 'v2',
+    };
+    const single = runRecipe(source, [first], '_rowId');
+    const firstIdentities = ['r1', 'r2'].flatMap((id) =>
+      ['A', 'B'].map((column) => JSON.stringify([id, column])),
+    );
+    expect(single.map((row) => row._studioStack)).toEqual(firstIdentities);
+
+    const both = runRecipe(source, [first, second], '_rowId');
+    expect(both.map((row) => row.__studioStack)).toEqual(
+      firstIdentities.flatMap((identity) => ['C', 'D'].map((c) => JSON.stringify([identity, c]))),
+    );
+    expect(new Set(both.map((row) => row.__studioStack)).size).toBe(8);
+  });
 });
 
 describe('recipe.stack', () => {

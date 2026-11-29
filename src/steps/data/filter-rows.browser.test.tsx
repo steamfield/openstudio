@@ -85,7 +85,7 @@ test('a value typed in the column’s format compares as the number it reads as'
   ]);
   await expect
     .element(undoButton(studio))
-    .toHaveAccessibleDescription('Filter rows: Rate ≥ 1234.5');
+    .toHaveAccessibleDescription('Filter rows: Rate ≥ 1.234,5');
 });
 
 test('a filter on a hidden column still works and the column still does not ship', async () => {
