@@ -63,11 +63,11 @@ Use `git mv` for every move so history follows the file. Then fix imports.
 | `src/steps/ChartThumbnail.tsx` | `src/shared/ChartThumbnail.tsx` |
 | `src/editor/{state,canvasReducers,overlayReducers,selection,selectors}.ts` | `src/editor/state/` |
 | `src/editor/{commands,run-operation,importing,start-chart,downloads}.ts` | `src/editor/commands/` |
-| `src/editor/document-menu.browser.ts`, `src/steps/data/data.browser.ts`, `src/steps/visualize/visualize.browser.ts`, `src/ui/specimen.browser.ts` | `src/test/` (names: `document-menu.ts`, `data-step.ts`, `visualize-step.ts`, `specimen.ts`) |
+| `src/editor/document-menu.browser.ts`, `src/steps/data/data.browser.ts`, `src/steps/visualize/visualize.browser.ts`, `src/ui/specimen.browser.ts`, `src/editor/chart-lock.browser.ts` | `src/test/` (names: `document-menu.ts`, `chart-lock.ts`, `data-step.ts`, `visualize-step.ts`, `specimen.ts`) |
 | `src/__tests__/fixtures/` and `src/__tests__/editor-state-fixtures.ts` | `src/test/fixtures/` |
 | each `src/__tests__/<name>.test.ts` | next to the module it tests, named for that module (for example `operations-data.test.ts` to `src/core/operations/data.test.ts`, `chart-session.test.ts` to `src/charts/chart-session.test.ts`, `editor-state*.test.ts` to `src/editor/state/`). A `-regressions` file goes beside its module's test as `<module>.regressions.test.ts`. A test that covers several modules goes beside the entry it calls. `core-boundary.test.ts` goes to `src/core/`, `design-rules.test.ts` to `src/styles/`. When unsure, put it where someone changing that module would look first, and list it in your report. |
 
-If a file listed above has moved or been split by the time you start (three review-fix lanes merge just before you), apply the same rule to its new name and say so.
+Three review-fix lanes merged just before this brief went out. `src/editor/effects.ts` no longer exists: it is now `open-chart.ts`, `autosave.ts` and `shortcuts.ts`, which stay at `src/editor/` root, and `useRouteMemory` now lives in `routes.ts` (so it moves to `src/app/routes.ts` with it). New node tests from those lanes are in `src/__tests__/` and move like the rest. If any other listed file has moved or been split, apply the same rule to its new name and say so.
 
 After the moves, `src/__tests__/`, `src/data/`, and `src/editor/errors.ts` no longer exist, and no file sits at `src/` root except `main.tsx` and `vite-env.d.ts`.
 
@@ -94,7 +94,7 @@ bun run lint
 bun run typecheck
 bun run test            # same pass count as main before you started, nothing skipped that wasn't
 STUDIO_TEST_PORT=6371 bun run test:e2e
-git grep -n "__tests__\|src/patterns\|src/Preview\|editor/routes\|editor/errors\|steps/ChartThumbnail" -- src docs AGENTS.md plans/sprint-data-grid.md plans/sprint-tables.md   # no hits
+git grep -n "__tests__\|src/patterns\|src/Preview\|editor/routes\|editor/errors\|editor/effects\|steps/ChartThumbnail" -- src docs AGENTS.md plans/sprint-data-grid.md plans/sprint-tables.md   # no hits
 ```
 
 Delete any `test-results-6371` or `playwright-report-6371` folders. Report: the commits, the test counts before and after, every test file whose placement you were unsure of, what you broke to check the two rule tests, and anything you could not do.
