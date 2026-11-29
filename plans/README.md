@@ -110,6 +110,7 @@ OpenStudio should be the chart tool an organization can run itself in place of D
 | Treemap and hierarchy charts | In scope | Treemap joins RFC 18, with the layout built in OpenChart |
 | Where the assistant's key lives | On a server, never in the browser | The assistant needs local mode or a self-hosted install; the static build has no assistant |
 | The current app | A prototype. A rewrite is acceptable | The interface is rebuilt fresh; the domain logic and its tests carry over (see below) |
+| What OpenStudio does with data | It visualizes data; it does not clean or process it. Authors clean, join and reshape their data before it lands, and the Data step only reads it correctly, fixes the odd cell, and applies light non-destructive shaping (filter, summarize, read as, hide) | No cleaning, joining or pipeline features in any spec. The 20,000-row import limit stays as a ceiling, not a target. A data best-practices page in `docs/` (prepare and trim your data before importing, one row per observation, what the Data step will and won't fix) is owed and no spec owns it yet; write it once RFC 04 lands |
 
 ## Where it stands
 
