@@ -7,13 +7,13 @@ import type {
   SpecPatch,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
+import type { EditorRoute, VisualizeTab } from '../app/routes';
 import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../core/history';
 import { newProject, type StudioProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import type { ChartMeta } from '../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
-import type { EditorRoute, VisualizeTab } from './routes';
 import { EMPTY_SELECTION } from './selection';
 
 /** Where an import came from: a saved project, a new document, or new rows for this design. */

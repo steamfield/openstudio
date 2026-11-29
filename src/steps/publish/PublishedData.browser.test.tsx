@@ -7,8 +7,8 @@ import { filteredPublication } from '../../__tests__/fixtures/phase-3-projects';
 import { applyOperation } from '../../core/operations/apply';
 import { parseProject, prepareProject } from '../../core/project';
 import { shippedData } from '../../core/shipped-data';
-import { populationByCountry } from '../../data';
 import { captureProjectDownload } from '../../editor/document-menu.browser';
+import { populationByCountry } from '../../samples/data';
 import { renderStudio } from '../../test/studio';
 
 test('Checks says exactly which columns and filtered rows leave with the chart', async () => {

@@ -3,9 +3,9 @@
 import { openDB, unwrap } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
-import { App } from '../App';
+import { App } from '../app/App';
 import { newProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { LIBRARY_DB } from '../store/open-store';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';

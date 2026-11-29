@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { newProject } from '../../../core/project';
 import { chartOf } from '../../../core/spec-kind';
 import { SAMPLE_TITLE } from '../../../editor/document-menu.browser';
-import { revenueSpec } from '../../../patterns';
+import { revenueSpec } from '../../../samples/patterns';
 import { renderStudio } from '../../../test/studio';
 import { documentAction, goToTab, importData } from '../../data/data.browser';
 import { preview, readDocument, type Studio } from '../visualize.browser';

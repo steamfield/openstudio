@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import type { SupportedSpec } from '../../Preview';
+import type { SupportedSpec } from '../../editor/canvas/Preview';
 import type { renderStudio } from '../../test/studio';
 
 /** The rendered editor and its browser controls. */

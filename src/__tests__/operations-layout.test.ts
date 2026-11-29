@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyOperation } from '../core/operations/apply';
 import type { OperationContext } from '../core/operations/types';
 import { newProject, updateSpec } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 
 /** The Layout tab's operations give today's spec, with labels that say what changed. */
 

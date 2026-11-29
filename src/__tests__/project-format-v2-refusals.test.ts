@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newProject, serializeProject } from '../core/project';
 import { parseEnvelope } from '../core/project-format/parse';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 
 /** Each rule a version 2 envelope's own fields must meet, with the sentence that names it. */
 

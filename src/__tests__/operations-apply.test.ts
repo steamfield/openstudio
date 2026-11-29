@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { applyOperation, applyOperations } from '../core/operations/apply';
 import type { OperationCall, OperationContext } from '../core/operations/types';
 import { newProject, type StudioProject, updateSpec } from '../core/project';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 /** Running operations: lookup, input, the operation's own rule, validation, all or nothing. */
 

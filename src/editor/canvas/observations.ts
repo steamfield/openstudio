@@ -1,7 +1,7 @@
 import type { ChartSpec, ReaderObservation, ReaderSelection } from '@opendata-ai/openchart-core';
 import { compareObservations, type ObservationComparison } from '@opendata-ai/openchart-engine';
 import { chartOf } from '../../core/spec-kind';
-import type { SupportedSpec } from '../../Preview';
+import type { SupportedSpec } from './Preview';
 
 /**
  * What the observation details show, worked out from the reader's

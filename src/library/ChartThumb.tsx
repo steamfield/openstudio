@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 import { CHART_TYPE_LABELS } from '../core/chart-type';
-import { ChartThumbnail, type ThumbnailKind } from '../steps/ChartThumbnail';
+import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
 import type { ChartMeta } from '../store/types';
 
 function sketchFor(typeLabel: string): ThumbnailKind {

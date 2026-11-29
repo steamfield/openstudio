@@ -7,8 +7,8 @@ import type {
 import { describe, expect, it } from 'vitest';
 import { type Composition, compositionNames, encodingFields } from '../core/composition';
 import { newProject } from '../core/project';
-import type { SupportedSpec } from '../Preview';
-import { referencePatterns, revenueSpec } from '../patterns';
+import type { SupportedSpec } from '../editor/canvas/Preview';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 import {
   COMPOSITION_GROUPS,
   compositionFit,

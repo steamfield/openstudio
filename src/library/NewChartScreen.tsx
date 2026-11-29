@@ -1,12 +1,12 @@
 /** Intake for a new chart from pasted data, a file or a sample. */
 
 import { useEffect, useRef, useState } from 'react';
+import { chartHash, STEP_LABELS } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
 import { newChartFromText } from '../core/new-chart';
 import { newProject, type StudioProject } from '../core/project';
-import { chartHash, STEP_LABELS } from '../editor/routes';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
 import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';

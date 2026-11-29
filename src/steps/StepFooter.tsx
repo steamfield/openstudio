@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
+import { stepFooter } from '../app/routes';
 import { useEditor } from '../editor/EditorProvider';
-import { stepFooter } from '../editor/routes';
 import { selectActionVariant } from '../editor/selectors';
 import { Button } from '../ui';
 

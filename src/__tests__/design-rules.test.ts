@@ -32,7 +32,7 @@ const rules: Rule[] = [
     // normalizes chart colors, and its specimen shows one.
     allow: [
       'src/styles/tokens.css',
-      'src/patterns.ts',
+      'src/samples/patterns.ts',
       'src/ui/ColorField.tsx',
       'src/specimen/InputSpecimens.tsx',
     ],
@@ -81,7 +81,7 @@ const rules: Rule[] = [
     name: 'the chart font outside the chart',
     pattern: /\bfont-chart\b/,
     // Defined in the tokens, mapped in the theme, and set only on the element OpenChart renders into.
-    allow: ['src/styles/tokens.css', 'src/styles/app.css', 'src/Preview.tsx'],
+    allow: ['src/styles/tokens.css', 'src/styles/app.css', 'src/editor/canvas/Preview.tsx'],
   },
   {
     name: 'a style prop',

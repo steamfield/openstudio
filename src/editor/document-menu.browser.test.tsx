@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 import { newProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { renderStudio } from '../test/studio';
 import {
   captureProjectDownload,

@@ -1,9 +1,9 @@
 /** Writes the editor's exports to the browser and reports the outcome. */
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
+import { messageOf } from '../core/errors';
 import { shippedData } from '../core/shipped-data';
 import type { CommandDeps } from './commands';
-import { messageOf } from './errors';
 import { selectExportFormat } from './selectors';
 
 /** How long a download's object URL lives before it is revoked. */

@@ -1,9 +1,9 @@
 /** Inline notice shown while another tab owns the open chart. */
 
 import { type JSX, useEffect, useRef, useState } from 'react';
+import { messageOf } from '../core/errors';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
-import { messageOf } from './errors';
 
 const READ_ONLY_TITLE = 'This chart is open in another tab.';
 

@@ -1,6 +1,6 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import {
   CELL_VISUALIZATION_OPTIONS,
   cellVisualization,

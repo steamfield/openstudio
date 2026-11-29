@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { StoreProvider, useChartStore } from './app/StoreProvider';
-import { EditorProvider } from './editor/EditorProvider';
-import { useLibraryNoticeCount } from './editor/open-chart';
-import { type AppRoute, chartHash, type EditorRoute, parseAppRoute } from './editor/routes';
-import { Shell } from './editor/Shell';
-import { LibraryScreen } from './library/LibraryScreen';
-import { NewChartScreen } from './library/NewChartScreen';
+import { EditorProvider } from '../editor/EditorProvider';
+import { useLibraryNoticeCount } from '../editor/open-chart';
+import { Shell } from '../editor/Shell';
+import { LibraryScreen } from '../library/LibraryScreen';
+import { NewChartScreen } from '../library/NewChartScreen';
+import { Specimen } from '../specimen/Specimen';
 import { RecoveryBoundary } from './RecoveryBoundary';
-import { Specimen } from './specimen/Specimen';
+import { type AppRoute, chartHash, type EditorRoute, parseAppRoute } from './routes';
+import { StoreProvider, useChartStore } from './StoreProvider';
 
 function useRoute(): AppRoute {
   const [route, setRoute] = useState(() => parseAppRoute(window.location.hash));

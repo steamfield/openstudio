@@ -1,11 +1,11 @@
 /** What the JSON dialog says when this tab cannot apply its edit because another tab owns the chart. */
 
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
 import { renderStudio } from '../test/studio';
 import { holdChartLock, storedTitle } from './chart-lock.browser';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
-import { parseAppRoute } from './routes';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

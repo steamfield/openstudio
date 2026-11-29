@@ -2,7 +2,7 @@ import type { ReaderObservation } from '@opendata-ai/openchart-core';
 import { compareObservations } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { comparisonOf, datumRows, observationsOf } from '../editor/canvas/observations';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 function observation(
   observationId: string,

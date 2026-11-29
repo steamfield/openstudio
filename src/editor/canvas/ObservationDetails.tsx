@@ -1,10 +1,10 @@
 import type { ReaderObservation, ReaderSelection } from '@opendata-ai/openchart-core';
 import type { ObservationComparison } from '@opendata-ai/openchart-engine';
 import type { JSX } from 'react';
-import type { SupportedSpec } from '../../Preview';
 import { Button } from '../../ui';
 import { useEditor } from '../EditorProvider';
 import { comparisonOf, datumRows, observationsOf } from './observations';
+import type { SupportedSpec } from './Preview';
 
 /**
  * The observation details under the paper: what the reader previewed or

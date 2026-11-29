@@ -1,8 +1,8 @@
 /** Runs library row actions and retains the latest deletion's Undo across reloads. */
 
 import { useEffect, useRef, useState } from 'react';
+import { chartHash, DEFAULT_ROUTE } from '../app/routes';
 import { deleteChart, duplicateChart, restoreChart } from '../charts/library-actions';
-import { chartHash, DEFAULT_ROUTE } from '../editor/routes';
 import { ChartNotFoundError } from '../store/errors';
 import type { ChartMeta, ChartStore } from '../store/types';
 import { downloadChartFile } from './library-download';

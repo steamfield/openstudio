@@ -1,14 +1,14 @@
 /** Opens separate charts from imported projects, samples and copies. */
 
+import { chartHash, type EditorRoute } from '../app/routes';
 import { chartTitle } from '../charts/chart-record';
 import { createChart } from '../charts/library-actions';
+import { messageOf } from '../core/errors';
 import { applyOperation } from '../core/operations/apply';
 import { newProject, type StudioProject } from '../core/project';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import type { ChartMeta, ChartStore } from '../store/types';
 import type { CommandDeps } from './commands';
-import { messageOf } from './errors';
-import { chartHash, type EditorRoute } from './routes';
 
 /** Whether a new chart opened, or the reason it did not, for a dialog to show beside its input. */
 export type StartResult = { ok: true } | { ok: false; message: string };

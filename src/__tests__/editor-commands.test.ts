@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { chartHash, type EditorRoute, parseAppRoute } from '../app/routes';
 import { recordFor } from '../charts/chart-record';
 import { createChartSession, openChart } from '../charts/chart-session';
 import { compose } from '../core/composition';
 import type { OperationCall } from '../core/operations/types';
 import { MAX_PROJECT_BYTES, newProject, prepareProject, serializeProject } from '../core/project';
 import { createCommands } from '../editor/commands';
-import { chartHash, type EditorRoute, parseAppRoute } from '../editor/routes';
 import {
   type EditorAction,
   type EditorState,
   editorReducer,
   initialEditorState,
 } from '../editor/state';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { pinned, titled } from './editor-state-fixtures';
 

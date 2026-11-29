@@ -3,7 +3,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 import { importProjectFiles } from '../charts/import-projects';
 import { announceLibraryChange, onLibraryChange } from '../charts/library-events';
 import { serializeProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { chartFixture, titledChart } from '../test/chart-fixtures';
 import { v1Fixture } from './v1-fixtures';

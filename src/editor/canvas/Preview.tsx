@@ -20,11 +20,11 @@ import {
   type TableInstance,
 } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { elementFromEdit } from './core/edit';
-import type { SupportedSpec } from './core/spec-kind';
+import { elementFromEdit } from '../../core/edit';
+import type { SupportedSpec } from '../../core/spec-kind';
 
 /** The supported spec guard and type used by preview callers. */
-export { isSupported, type SupportedSpec } from './core/spec-kind';
+export { isSupported, type SupportedSpec } from '../../core/spec-kind';
 /** Controls for the rendered preview. */
 export interface PreviewHandle {
   /**

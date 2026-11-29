@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { newProject } from '../core/project';
 import { migrateV1 } from '../core/project-format/migrate-v1';
 import { chartOf, isSupported } from '../core/spec-kind';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import { type V1ProjectFile, v1Fixtures } from './v1-fixtures';
 
 const RENDER = { idPrefix: 'fixture', width: 640, height: 400 } as const;

@@ -6,7 +6,7 @@ import { stepsFromPreparation } from '../core/recipe/legacy';
 import { runRecipe } from '../core/recipe/run';
 import { summarizeTransform } from '../core/recipe/summarize';
 import type { RecipeStep, SummaryOp } from '../core/recipe/types';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 
 /** The recipe runner gives exactly the rows version 1's preparation gave. */
 

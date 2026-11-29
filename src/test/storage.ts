@@ -2,7 +2,7 @@ import { openDB } from 'idb';
 import { onTestFinished } from 'vitest';
 import { recordFor } from '../charts/chart-record';
 import { newProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 
 const originalPut = IDBObjectStore.prototype.put;

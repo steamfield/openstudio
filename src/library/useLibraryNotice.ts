@@ -1,7 +1,7 @@
 /** Delivers completed deletions to the library and saves Undo on its history entry. */
 
 import { useCallback, useEffect, useState } from 'react';
-import { parseAppRoute } from '../editor/routes';
+import { parseAppRoute } from '../app/routes';
 import type { ChartMeta, ChartStore } from '../store/types';
 
 interface LibraryNotice {

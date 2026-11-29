@@ -8,7 +8,7 @@ import { bootstrapLibrary } from '../charts/bootstrap';
 import { recordFor } from '../charts/chart-record';
 import { migrateLegacyDraft } from '../charts/legacy-migration';
 import { newProject, parseProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import type { ChartRecord, ChartStore } from '../store/types';

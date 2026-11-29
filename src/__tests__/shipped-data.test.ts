@@ -2,7 +2,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { chartColumns, publishedSentence, shippedData } from '../core/shipped-data';
 import { isSupported } from '../core/spec-kind';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import { filteredPublication, rates } from './fixtures/phase-3-projects';
 
 const columnsBySample: Record<string, string[]> = {

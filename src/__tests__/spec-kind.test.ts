@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newProject } from '../core/project';
 import { chartOf, mapOf, tableOf } from '../core/spec-kind';
-import type { SupportedSpec } from '../Preview';
-import { referencePatterns, revenueSpec } from '../patterns';
+import type { SupportedSpec } from '../editor/canvas/Preview';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../steps/field-options';
 
 function pattern(id: string): SupportedSpec {

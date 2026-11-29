@@ -1,6 +1,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import {
   MOTION_OPTIONS,
   type MotionChoice,

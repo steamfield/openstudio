@@ -3,10 +3,10 @@
  */
 
 import type { JSX } from 'react';
+import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
 import { Badge } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
-import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from './routes';
 import { selectCheckCount, selectPublishLabel } from './selectors';
 
 const BAR_CLASSES =

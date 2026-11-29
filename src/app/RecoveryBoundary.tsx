@@ -1,15 +1,15 @@
 /** Recovers a saved chart when an unexpected failure interrupts the editor. */
 
 import { Component, type ReactNode } from 'react';
-import { useChartStore } from './app/StoreProvider';
-import { newProject } from './core/project';
-import { saveFile } from './editor/downloads';
-import { messageOf } from './editor/errors';
-import { RecoveryScreen } from './editor/RecoveryScreen';
-import { DEFAULT_ROUTE, parseAppRoute } from './editor/routes';
-import { startDocument } from './editor/start-chart';
-import { revenueSpec } from './patterns';
-import type { ChartStore } from './store/types';
+import { messageOf } from '../core/errors';
+import { newProject } from '../core/project';
+import { saveFile } from '../editor/downloads';
+import { RecoveryScreen } from '../editor/RecoveryScreen';
+import { startDocument } from '../editor/start-chart';
+import { revenueSpec } from '../samples/patterns';
+import type { ChartStore } from '../store/types';
+import { DEFAULT_ROUTE, parseAppRoute } from './routes';
+import { useChartStore } from './StoreProvider';
 
 interface RecoveryProps {
   /** The editor this boundary recovers. */

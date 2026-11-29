@@ -1,6 +1,6 @@
 import type { Annotation } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import {
   ANNOTATION_KIND_OPTIONS,
   type AnnotationDraft,

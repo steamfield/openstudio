@@ -21,7 +21,7 @@ import {
   updateSpec,
 } from '../core/project';
 import { stepsFromPreparation } from '../core/recipe/legacy';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 
 const rows = importDelimited(
   'place,year,value,upper\nA,2024,10,15\nA,2025,,18\nB,2024,30,32\nB,2025,50,53',

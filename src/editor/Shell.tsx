@@ -1,4 +1,5 @@
 import { type JSX, useState } from 'react';
+import { STEP_LABELS, TAB_LABELS } from '../app/routes';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
@@ -9,7 +10,6 @@ import { useEditor } from './EditorProvider';
 import { JsonDialog } from './JsonDialog';
 import { PhoneSheet } from './PhoneSheet';
 import { ReadOnlyNotice } from './ReadOnlyNotice';
-import { STEP_LABELS, TAB_LABELS } from './routes';
 import { TopBar } from './TopBar';
 
 /**

@@ -2,7 +2,7 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { CHART_TYPE_LABELS, deriveChartType } from '../core/chart-type';
 import { isSupported, type SupportedSpec } from '../core/spec-kind';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 function sample(id: string): SupportedSpec {
   const spec = referencePatterns.find((pattern) => pattern.id === id)?.spec;

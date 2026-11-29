@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { changeSeriesColor, seriesColors } from '../core/series-style';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 
 describe('series color editing', () => {
   it('shows compiled colors and preserves unedited colors across data reorder', () => {

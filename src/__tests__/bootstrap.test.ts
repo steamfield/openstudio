@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { newProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { chartFixture } from '../test/chart-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';

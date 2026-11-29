@@ -85,7 +85,7 @@ describe('core boundary', () => {
 
   it('catches each kind of violation', () => {
     const file = path.join(CORE, 'example.ts');
-    expect(crossing(file, '../Preview')).toBe('imports ../Preview, outside src/core');
+    expect(crossing(file, '../editor/canvas/Preview')).toBe('imports ../Preview, outside src/core');
     expect(crossing(file, 'react')).toBe('imports package react');
     expect(crossing(file, './recipe/types')).toBeNull();
     expect(crossing(file, '@opendata-ai/openchart-engine')).toBeNull();

@@ -8,7 +8,7 @@ import {
 } from '../charts/library-actions';
 import { applyOperation } from '../core/operations/apply';
 import { newProject, parseProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { chartFixture, titledChart } from '../test/chart-fixtures';
 

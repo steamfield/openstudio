@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { chartTitle, recordFor } from '../charts/chart-record';
 import { CHART_TYPE_LABELS } from '../core/chart-type';
 import { newProject, serializeProject } from '../core/project';
-import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../editor/routes';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 describe('chart titles', () => {
   it('reads text and object titles and has a fallback for missing or blank titles', () => {

@@ -1,6 +1,6 @@
 import { recordFor } from '../charts/chart-record';
 import { newProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import type { ChartMeta, ChartRecord } from '../store/types';
 
 /** A revenue project with a specified title. */

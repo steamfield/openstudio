@@ -6,7 +6,7 @@ import {
   EMPTY_SELECTION,
   initialEditorState,
 } from '../editor/state';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 import { pinned, run, titled, withHistory } from './editor-state-fixtures';
 
 describe('editor state: document and history', () => {

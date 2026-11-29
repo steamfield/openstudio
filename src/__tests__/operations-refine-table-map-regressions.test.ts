@@ -2,7 +2,7 @@
 
 import { expect, it } from 'vitest';
 import { newProject, updateSpec } from '../core/project';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
 import { ratesTable } from './fixtures/phase-3-projects';
 

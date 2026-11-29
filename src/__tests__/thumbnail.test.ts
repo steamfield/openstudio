@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { thumbnailFor } from '../charts/thumbnail';
 import { newProject } from '../core/project';
 import { isSupported } from '../core/spec-kind';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 const MAX_THUMBNAIL_BYTES = 16 * 1024;
 

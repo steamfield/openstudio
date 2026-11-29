@@ -16,7 +16,7 @@ import {
   stepRoute,
   TAB_LABELS,
   VISUALIZE_TABS,
-} from '../editor/routes';
+} from '../app/routes';
 
 const routes: [string, AppRoute][] = [
   ['#/', { name: 'library' }],

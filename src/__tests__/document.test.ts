@@ -14,7 +14,7 @@ import {
 } from '../core/project';
 import { stepsFromPreparation } from '../core/recipe/legacy';
 import type { RecipeStep } from '../core/recipe/types';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 describe('workbench document', () => {
   it('imports quoted CSV and preserves identifiers, missing values and persistent row keys', () => {

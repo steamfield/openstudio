@@ -10,7 +10,7 @@ import {
   updateSpec,
 } from '../core/project';
 import { stepsFromPreparation } from '../core/recipe/legacy';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 
 function summarizedTable(): StudioProject {
   const spec = referencePatterns.find((pattern) => pattern.id === 'table')!.spec;

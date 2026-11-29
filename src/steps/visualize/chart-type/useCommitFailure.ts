@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { SupportedSpec } from '../../../Preview';
+import type { SupportedSpec } from '../../../editor/canvas/Preview';
 
 /**
  * The error a failed re-composition shows. It belongs to the spec it

@@ -7,7 +7,7 @@ import {
   editorReducer,
   initialEditorState,
 } from '../editor/state';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 
 /** Values and builders shared by the editor reducer's tests. */
 

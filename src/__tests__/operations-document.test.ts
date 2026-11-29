@@ -3,7 +3,7 @@ import { type NamedHistory, recordOperation } from '../core/history';
 import { applyOperation } from '../core/operations/apply';
 import type { OperationContext } from '../core/operations/types';
 import { newProject, type StudioProject, updateSpec } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 
 /** document.rename gives today's rename, and an unchanged title is no history step. */
 

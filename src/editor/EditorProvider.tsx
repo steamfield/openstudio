@@ -13,14 +13,14 @@ import {
   useReducer,
   useRef,
 } from 'react';
-import { AuthoringDrafts } from '../AuthoringDrafts';
+import { chartHash, type EditorRoute, useRouteMemory } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
-import type { PreviewHandle, SupportedSpec } from '../Preview';
+import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
+import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
 import { createCommands, type EditorCommands } from './commands';
 import { openLibrary, useOpenChart } from './open-chart';
-import { chartHash, type EditorRoute, useRouteMemory } from './routes';
 import {
   type PrimaryAction,
   type SaveBadge,

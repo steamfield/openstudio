@@ -2,7 +2,7 @@ import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { newProject, parseProject, serializeProject, updateSpec } from '../core/project';
 import { chartOf, type SupportedSpec } from '../core/spec-kind';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { v1Fixture } from './v1-fixtures';
 
 /**

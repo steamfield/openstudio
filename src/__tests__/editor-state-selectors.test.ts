@@ -1,7 +1,8 @@
 import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { type EditorRoute, stepFooter } from '../app/routes';
 import { newProject } from '../core/project';
-import { type EditorRoute, stepFooter } from '../editor/routes';
+import type { SupportedSpec } from '../editor/canvas/Preview';
 import {
   type PrimaryAction,
   selectActionVariant,
@@ -27,8 +28,7 @@ import {
   initialEditorState,
   type SaveStatus,
 } from '../editor/state';
-import type { SupportedSpec } from '../Preview';
-import { referencePatterns, revenueSpec } from '../patterns';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 function pattern(id: string): SupportedSpec {
   const found = referencePatterns.find((item) => item.id === id);

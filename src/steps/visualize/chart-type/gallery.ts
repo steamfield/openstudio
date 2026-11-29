@@ -10,8 +10,8 @@ import {
 } from '../../../core/composition';
 import { fieldType } from '../../../core/document';
 import { chartOf, mapOf, type SupportedSpec } from '../../../core/spec-kind';
+import type { ThumbnailKind } from '../../../shared/ChartThumbnail';
 import type { SelectOption } from '../../../ui';
-import type { ThumbnailKind } from '../../ChartThumbnail';
 
 /** A titled row of the gallery. */
 export interface CompositionGroup {

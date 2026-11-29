@@ -7,7 +7,7 @@ import {
   editorReducer,
   initialEditorState,
 } from '../editor/state';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { diagnostic, patch, pinned, run, titled, withHistory } from './editor-state-fixtures';
 
 function deepFreeze<T>(value: T): T {

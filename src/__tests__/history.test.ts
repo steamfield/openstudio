@@ -8,7 +8,7 @@ import {
   undoLabel,
 } from '../core/history';
 import { newProject, type StudioProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 
 /** Named undo history: each step carries the label of the change that made it. */
 

@@ -4,7 +4,7 @@ import { fieldChannel } from '../core/composition';
 import type { OperationName } from '../core/operations/types';
 import { newProject, updateSpec } from '../core/project';
 import type { SupportedSpec } from '../core/spec-kind';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import {
   moveColumnEarlier,
   withCellVisualization,

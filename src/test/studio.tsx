@@ -4,11 +4,11 @@ import { deleteDB } from 'idb';
 import { expect, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { App } from '../App';
+import { App } from '../app/App';
+import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { recordFor } from '../charts/chart-record';
 import { newProject, type StudioProject, serializeProject } from '../core/project';
-import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../editor/routes';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 
 interface StudioOptions {

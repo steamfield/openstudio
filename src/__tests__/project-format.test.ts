@@ -8,7 +8,7 @@ import { parseEnvelope } from '../core/project-format/parse';
 import type { StudioProjectV2 } from '../core/project-format/types';
 import { APP_VERSION, NewerProjectError } from '../core/project-format/version';
 import { stepsFromPreparation } from '../core/recipe/legacy';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { v1Fixture, v1Fixtures } from './v1-fixtures';
 
 /** Reading any version of the envelope into version 2, and refusing what cannot be read. */
