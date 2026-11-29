@@ -17,9 +17,10 @@ import { AuthoringDrafts } from '../AuthoringDrafts';
 import { useChartStore } from '../app/StoreProvider';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
 import type { PreviewHandle, SupportedSpec } from '../Preview';
+import { useAutosave } from './autosave';
 import { createCommands, type EditorCommands } from './commands';
-import { openLibrary, useAutosave, useOpenChart, useRouteMemory, useUndoKeys } from './effects';
-import { chartHash, type EditorRoute } from './routes';
+import { openLibrary, useOpenChart } from './open-chart';
+import { chartHash, type EditorRoute, useRouteMemory } from './routes';
 import {
   type PrimaryAction,
   type SaveBadge,
@@ -36,6 +37,7 @@ import {
   selectTitle,
   selectYears,
 } from './selectors';
+import { useUndoKeys } from './shortcuts';
 import {
   type EditorAction,
   type EditorState,

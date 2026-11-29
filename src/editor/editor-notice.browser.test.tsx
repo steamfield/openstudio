@@ -9,8 +9,8 @@ import { revenueSpec } from '../patterns';
 import { LIBRARY_DB } from '../store/open-store';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { AUTOSAVE_DELAY_MS } from './autosave';
 import { captureProjectDownload, renameDocument } from './document-menu.browser';
-import { AUTOSAVE_DELAY_MS } from './effects';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

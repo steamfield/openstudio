@@ -6,8 +6,8 @@ import { LIBRARY_CHANNEL } from '../charts/library-events';
 import { parseProject, serializeProject } from '../core/project';
 import { openStore } from '../store/open-store';
 import { renderStudio } from '../test/studio';
+import { AUTOSAVE_DELAY_MS } from './autosave';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
-import { AUTOSAVE_DELAY_MS } from './effects';
 import { parseAppRoute } from './routes';
 
 const READ_ONLY_NOTICE = 'This chart is open in another tab.';
