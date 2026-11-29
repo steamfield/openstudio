@@ -6,39 +6,14 @@ import { LIBRARY_CHANNEL } from '../charts/library-events';
 import { parseProject, serializeProject } from '../core/project';
 import { openStore } from '../store/open-store';
 import { renderStudio } from '../test/studio';
+import { AUTOSAVE_DELAY_MS } from './autosave';
+import { holdChartLock, storedTitle } from './chart-lock.browser';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
-import { AUTOSAVE_DELAY_MS } from './effects';
 import { parseAppRoute } from './routes';
 
 const READ_ONLY_NOTICE = 'This chart is open in another tab.';
 const LOCKED_REASON = 'This chart is open in another tab. Close it there first.';
 const DROPPED_EDIT = 'This edit was not saved because another tab took over the chart.';
-
-async function holdChartLock(id: string, steal = false): Promise<() => Promise<void>> {
-  const acquired = Promise.withResolvers<void>();
-  const hold = Promise.withResolvers<void>();
-  const done = navigator.locks
-    .request(`openstudio.chart.${id}`, steal ? { steal: true } : {}, () => {
-      acquired.resolve();
-      return hold.promise;
-    })
-    .catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      throw error;
-    });
-  await acquired.promise;
-  const release = async () => {
-    hold.resolve();
-    await done;
-  };
-  onTestFinished(release);
-  return release;
-}
-
-async function storedTitle(id: string): Promise<string | undefined> {
-  const { store } = await openStore();
-  return (await store.get(id))?.meta.title;
-}
 
 async function saveTitleInStore(id: string, title: string): Promise<void> {
   const { store } = await openStore();

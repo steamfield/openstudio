@@ -10,10 +10,12 @@ import type { CommandDeps, ImportOptions } from './commands';
 /** The actions an import or JSON edit can take. */
 export interface DocumentEdits {
   /**
-   * Starts a separate chart with `next`.
-   * @throws {Error} When `next` does not serialize or validate.
+   * Starts a separate chart with `next`, resolving true once it opens.
+   * @throws {Error} When `next` does not serialize or validate; the promise
+   *   rejects with the reason when the open chart cannot be saved first or the
+   *   new chart cannot be created.
    */
-  startNew(next: StudioProject, delimited?: boolean): Promise<boolean>;
+  startNew(next: StudioProject, delimited?: boolean): Promise<true>;
   /**
    * Applies a named operation to the open chart.
    * @throws {Error} When the operation is refused, with the message the dialog shows.
@@ -39,8 +41,10 @@ function parseJsonSpec(text: string): SupportedSpec {
 
 /**
  * Starts a chart for JSON and new data, or replaces the current chart's rows.
+ * Returns or resolves true on success.
  * @throws {SyntaxError} When an imported document is malformed JSON.
- * @throws {Error} When the import is refused. The dialog stays open with its input.
+ * @throws {Error} When the import is refused, or rejects when the new chart
+ *   cannot be started. The dialog stays open with its input and the reason.
  */
 export function importDocument(
   deps: CommandDeps,
@@ -58,10 +62,12 @@ export function importDocument(
 }
 
 /**
- * Applies an edited design or starts a new document on Data when there are new rows.
+ * Applies an edited design, or starts a new document on Data when there are new
+ * rows and resolves true once it opens.
  * @throws {SyntaxError} When the text is malformed JSON.
  * @throws {Error} When the JSON is invalid, unsupported, too large, would change
- *   prepared rows, or `edits` refuses it; the dialog stays open.
+ *   prepared rows, or `edits` refuses it, or rejects when the new chart cannot
+ *   be started; the dialog stays open with the reason.
  */
 export function applyJson(
   deps: CommandDeps,

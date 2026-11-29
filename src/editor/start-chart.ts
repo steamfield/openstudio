@@ -10,6 +10,13 @@ import type { CommandDeps } from './commands';
 import { messageOf } from './errors';
 import { chartHash, type EditorRoute } from './routes';
 
+/** Whether a new chart opened, or the reason it did not, for a dialog to show beside its input. */
+export type StartResult = { ok: true } | { ok: false; message: string };
+
+/** Why a new chart was not started: the open chart's edits had to be saved first. */
+const UNSAVED_BEFORE_START =
+  'The new chart was not opened because this chart has edits that are not saved. Save or download them first.';
+
 /** Storage and navigation for starting a document. */
 export interface StartDocumentDeps {
   store: ChartStore;
@@ -18,22 +25,23 @@ export interface StartDocumentDeps {
   navigate(hash: string): void;
 }
 
-/** Creates and opens a new chart, or reports a creation failure and resolves false. */
+/** Creates and opens a new chart, or shows the creation failure and resolves with its reason. */
 export async function startDocument(
   deps: StartDocumentDeps,
   project: StudioProject,
   route: EditorRoute,
-): Promise<boolean> {
+): Promise<StartResult> {
   let chart: ChartMeta;
   try {
     chart = await createChart(deps.store, project, deps.now());
   } catch (error) {
     console.error('Could not create the chart.', error);
-    deps.showError(`This browser could not create the chart. ${messageOf(error)}`);
-    return false;
+    const message = `This browser could not create the chart. ${messageOf(error)}`;
+    deps.showError(message);
+    return { ok: false, message };
   }
   deps.navigate(chartHash(chart.id, route));
-  return true;
+  return { ok: true };
 }
 
 function chartDestination(
@@ -54,6 +62,8 @@ function chartDestination(
 
 /**
  * Saves any pending edit and opens a separate chart for the new document.
+ * Resolves with the reason when that save or the creation fails; the save's
+ * own notice already shows, so only a failed creation adds one.
  * @throws {Error} When there is no library store for the editor.
  */
 export async function startEditorChart(
@@ -61,11 +71,11 @@ export async function startEditorChart(
   project: StudioProject,
   route: EditorRoute,
   showChartType = false,
-): Promise<boolean> {
+): Promise<StartResult> {
   const { chart } = deps;
   if (!chart) throw new Error('Starting a chart requires a library store.');
   const destination = chartDestination(deps, chart, showChartType);
-  if (!(await chart.flush())) return false;
+  if (!(await chart.flush())) return { ok: false, message: UNSAVED_BEFORE_START };
   return startDocument(destination, project, route);
 }
 
@@ -73,7 +83,7 @@ export async function startEditorChart(
  * Opens a sample as a separate chart on the current Visualize tab.
  * @throws {Error} When the sample or the library store is missing.
  */
-export function chooseSample(deps: CommandDeps, id: string): Promise<boolean> {
+export function chooseSample(deps: CommandDeps, id: string): Promise<StartResult> {
   const sample = referencePatterns.find((pattern) => pattern.id === id);
   if (!sample) throw new Error(`There is no sample called "${id}".`);
   return startEditorChart(deps, newProject(structuredClone(sample.spec)), {

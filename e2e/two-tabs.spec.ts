@@ -1,13 +1,16 @@
 /** Two-tab Web Locks and BroadcastChannel coordination across desktop and WebKit. */
 
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { libraryChart, openLibrary } from './support/library';
 import {
+  applyJsonTitle,
   commitRenameWithoutSaveWait,
   expectChartOwner,
   expectChartTitle,
   expectChartViewer,
   openChartInNewTab,
+  pauseTimers,
+  storedChart,
   takeOverChart,
 } from './support/tabs';
 
@@ -47,16 +50,26 @@ test('Take over flushes a pending edit from the owner, loads it in the taker, an
   const viewerTab = await openChartInNewTab(context, ownerTab.url());
   await expectChartViewer(viewerTab);
 
-  // Commit a rename inside the 350 ms autosave debounce window, then take over right away.
+  // With the owner's timers paused its autosave never fires, so only the flush can save the rename.
+  await pauseTimers(ownerTab);
   await commitRenameWithoutSaveWait(ownerTab, 'Flushed before take over');
+  expect(await storedChart(ownerTab)).toMatchObject({ title: SAMPLE_TITLE });
   await takeOverChart(viewerTab);
 
   await expectChartOwner(viewerTab);
   await expectChartTitle(viewerTab, 'Flushed before take over');
   await expectChartViewer(ownerTab);
+  const flushed = await storedChart(viewerTab);
+  expect(flushed.title).toBe('Flushed before take over');
 
-  // Confirm the old owner stopped autosaving and the taker's reload keeps the flushed title.
+  // The old owner's edit is refused, and nothing it had scheduled writes once its timers run.
+  const dialog = await applyJsonTitle(ownerTab, 'Written by the old owner');
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'This chart is open in another tab. Take over to edit here.',
+  );
+  await ownerTab.clock.runFor(1_000);
   await viewerTab.reload();
   await expectChartOwner(viewerTab);
   await expectChartTitle(viewerTab, 'Flushed before take over');
+  expect(await storedChart(viewerTab)).toEqual(flushed);
 });

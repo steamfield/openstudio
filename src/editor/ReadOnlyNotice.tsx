@@ -7,14 +7,8 @@ import { messageOf } from './errors';
 
 const READ_ONLY_TITLE = 'This chart is open in another tab.';
 
-/** Props for {@link ReadOnlyNotice}. */
-export interface ReadOnlyNoticeProps {
-  /** Called when the author presses Take over. */
-  onTakeOver?: () => void;
-}
-
 /** Announces that another tab owns this chart and offers Take over as the primary action. */
-export function ReadOnlyNotice({ onTakeOver }: ReadOnlyNoticeProps): JSX.Element | null {
+export function ReadOnlyNotice(): JSX.Element | null {
   const { state, dispatch, takeOver } = useEditor();
   const [isTakingOver, setTakingOver] = useState(false);
   const mounted = useRef(true);
@@ -30,9 +24,8 @@ export function ReadOnlyNotice({ onTakeOver }: ReadOnlyNoticeProps): JSX.Element
   const handleTakeOver = (): void => {
     if (isTakingOver) return;
     setTakingOver(true);
-    const run = onTakeOver ?? takeOver;
     void Promise.resolve()
-      .then(() => run())
+      .then(() => takeOver())
       .catch((error: unknown) => {
         console.error('Could not take over the chart.', error);
         if (mounted.current) {

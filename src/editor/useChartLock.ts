@@ -2,7 +2,6 @@
 
 import { type Dispatch, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { type ChartClaim, claimChart } from '../charts/chart-lock';
-import type { ChartSession } from '../charts/chart-session';
 import type { EditorAction } from './state';
 
 /** How long a closing editor waits for its last save before it frees the lock. */
@@ -15,16 +14,16 @@ export interface ChartLockHandle {
   takeOver(): Promise<void>;
 }
 
-/** Optional editor callbacks coordinated with chart lock transitions. */
+/** The editor callbacks a lock transition runs; each one is needed for a safe take-over. */
 export interface ChartLockOptions {
-  /** Saves pending local edits before another tab steals ownership. */
-  flush?: () => Promise<boolean>;
+  /** Saves pending local edits before another tab steals ownership; a no-op before the chart opens. */
+  flush(): Promise<boolean>;
   /** Re-opens the chart from storage after gaining ownership. */
-  reload?: () => Promise<void>;
+  reload(): Promise<void>;
   /** Stops the pending autosave when ownership is lost and reports whether edits were left unsaved. */
-  stopAutosave?: () => boolean;
+  stopAutosave(): boolean;
   /** The save still being written, if any, which must land before the lock is freed. */
-  pendingWrite?: () => Promise<unknown> | null;
+  pendingWrite(): Promise<unknown> | null;
 }
 
 /**
@@ -56,24 +55,15 @@ function releaseAfter(claim: ChartClaim, pending: Promise<unknown> | null): void
  */
 export function useChartLock(
   chartId: string,
-  session: ChartSession | null,
   dispatch: Dispatch<EditorAction>,
-  options?: ChartLockOptions,
+  options: ChartLockOptions,
 ): ChartLockHandle {
   const claimRef = useRef<ChartClaim | null>(null);
-  const sessionRef = useRef(session);
-  const flushRef = useRef(options?.flush);
-  const reloadRef = useRef(options?.reload);
-  const stopAutosaveRef = useRef(options?.stopAutosave);
-  const pendingWriteRef = useRef(options?.pendingWrite);
-
+  // The lock outlives any one render, so its listeners read the latest callbacks.
+  const latestOptions = useRef(options);
   useLayoutEffect(() => {
-    sessionRef.current = session;
-    flushRef.current = options?.flush;
-    reloadRef.current = options?.reload;
-    stopAutosaveRef.current = options?.stopAutosave;
-    pendingWriteRef.current = options?.pendingWrite;
-  }, [session, options?.flush, options?.reload, options?.stopAutosave, options?.pendingWrite]);
+    latestOptions.current = options;
+  });
 
   useEffect(() => {
     let active = true;
@@ -82,7 +72,7 @@ export function useChartLock(
 
     const promoteFromStorage = async () => {
       try {
-        await reloadRef.current?.();
+        await latestOptions.current.reload();
       } catch (error) {
         console.error(`Could not reload chart ${chartId} after gaining ownership.`, error);
       }
@@ -98,12 +88,11 @@ export function useChartLock(
         activeClaim = claim;
         claimRef.current = claim;
         claim.onFlushRequest(async () => {
-          if (!sessionRef.current) return;
-          await flushRef.current?.();
+          await latestOptions.current.flush();
         });
         claim.onLost(() => {
           if (!active) return;
-          const dropped = stopAutosaveRef.current?.() ?? false;
+          const dropped = latestOptions.current.stopAutosave();
           dispatch({ type: 'chartLockLost' });
           if (dropped)
             dispatch({ type: 'saveFailed', kind: 'failed', message: DROPPED_EDIT_MESSAGE });
@@ -123,7 +112,7 @@ export function useChartLock(
       active = false;
       if (claimRef.current === activeClaim) claimRef.current = null;
       // The autosave cleanup, declared before this hook, has already started the last save.
-      if (activeClaim) releaseAfter(activeClaim, pendingWriteRef.current?.() ?? null);
+      if (activeClaim) releaseAfter(activeClaim, latestOptions.current.pendingWrite());
     };
   }, [chartId, dispatch]);
 
@@ -132,7 +121,7 @@ export function useChartLock(
     if (!claim) return;
     await claim.takeOver();
     if (claimRef.current !== claim || claim.role !== 'owner') return;
-    await reloadRef.current?.();
+    await latestOptions.current.reload();
     if (claimRef.current === claim && claim.role === 'owner') {
       dispatch({ type: 'chartLockGained' });
     }

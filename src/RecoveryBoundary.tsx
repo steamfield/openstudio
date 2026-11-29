@@ -12,7 +12,8 @@ import { revenueSpec } from './patterns';
 import type { ChartStore } from './store/types';
 
 interface RecoveryProps {
-  children: (restoreDraft: boolean) => ReactNode;
+  /** The editor this boundary recovers. */
+  children: ReactNode;
 }
 
 interface ChartRecoveryProps extends RecoveryProps {
@@ -70,7 +71,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
   };
 
   render() {
-    if (!this.state.failed) return this.props.children(true);
+    if (!this.state.failed) return this.props.children;
     return (
       <RecoveryScreen
         message={this.state.message}
