@@ -3,26 +3,14 @@
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { messageOf } from '../../core/errors';
 import { shippedData } from '../../core/shipped-data';
+import { downloadBlob } from '../../shared/download';
 import { selectExportFormat } from '../state/selectors';
 import type { CommandDeps } from './commands';
-
-/** How long a download's object URL lives before it is revoked. */
-const OBJECT_URL_LIFETIME_MS = 1000;
 
 /** An export ready to download, and the format it is in. */
 interface ExportedFile {
   blob: Blob;
   format: string;
-}
-
-/** Starts a browser download of `blob` as `name`. */
-function downloadBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
 }
 
 /**

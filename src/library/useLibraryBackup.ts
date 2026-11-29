@@ -13,6 +13,7 @@ import {
   type ImportProjectsResult,
   importProjectFiles,
 } from '../charts/import-projects';
+import { messageOf } from '../core/errors';
 import type { ChartRecord, ChartStore } from '../store/types';
 import type { NoticeTone } from '../ui';
 import { downloadBytes } from './library-download';
@@ -23,10 +24,6 @@ interface BackupFeedback {
 }
 
 const UNREADABLE_FILE = 'The file could not be read.';
-
-function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 function formatImportNotice(result: ImportProjectsResult): BackupFeedback {
   const imported = result.created.length;
@@ -115,7 +112,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
       console.error('Could not back up the charts.', cause);
       setFeedback({
         tone: 'danger',
-        message: `Could not back up the charts. ${errorMessage(cause)}`,
+        message: `Could not back up the charts. ${messageOf(cause)}`,
       });
     } finally {
       setBackingUp(false);
@@ -130,7 +127,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
       setFeedback(await importSelectedFiles(store, files));
     } catch (cause) {
       console.error('Could not import projects.', cause);
-      setFeedback({ tone: 'danger', message: `Could not import projects. ${errorMessage(cause)}` });
+      setFeedback({ tone: 'danger', message: `Could not import projects. ${messageOf(cause)}` });
     } finally {
       setImporting(false);
       refresh();

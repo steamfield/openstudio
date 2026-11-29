@@ -2,6 +2,7 @@
 
 import { type GeoMapSpec, SEQUENTIAL_PALETTES, type TableSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
+import { messageOf } from '../../../core/errors';
 import {
   type CellVisualization,
   withRowsPerPage as paginate,
@@ -95,6 +96,6 @@ export function joinReport(spec: GeoMapSpec): JoinReport {
       .map((warning) => warning.message);
     return { rows: spec.data.length, features: layout.features.length, warnings };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+    return { error: messageOf(error) };
   }
 }

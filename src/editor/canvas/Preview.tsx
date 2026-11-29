@@ -21,6 +21,7 @@ import {
 } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { elementFromEdit } from '../../core/edit';
+import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
 
 /** The supported spec guard and type used by preview callers. */
@@ -166,7 +167,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         setError('');
         review();
       } catch (reason) {
-        setError(reason instanceof Error ? reason.message : String(reason));
+        setError(messageOf(reason));
       }
     };
     retryMount.current = mount;
@@ -221,7 +222,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       instance.current?.destroy();
       instance.current = null;
       mountedSpec.current = null;
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(messageOf(reason));
     }
   }, [spec, review]);
   return (
