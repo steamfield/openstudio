@@ -1,10 +1,19 @@
 /**
  * `recipe.setSort`, `recipe.removeStep` and `recipe.moveStep`: the sort step, and removing and
- * reordering any step from the recipe list. Lane 4/c defines them; the list is registered already.
+ * reordering any step from the recipe list. Steps managed in Columns are never removed or moved.
  */
 
-import type { SortKey } from '../recipe/types';
-import type { AnyOperationDef } from './types';
+import { prepareProject, type StudioProject } from '../project';
+import { isPlainObjectList } from '../project-format/fields';
+import { stepLabel } from '../recipe/labels';
+import type { RecipeStep, SortKey } from '../recipe/types';
+import { defineOperation, readNumber, readObject, readOneOf, readString } from './define';
+import {
+  type AnyOperationDef,
+  type OperationContext,
+  OperationInputError,
+  OperationRefusedError,
+} from './types';
 
 /**
  * A `recipe.setSort` input; an empty `by` removes the sort. Labels: "Sort by Rate, largest
@@ -33,5 +42,127 @@ export interface MoveStepInput {
   to: number;
 }
 
+const MANAGED_IN_COLUMNS = 'This step is managed in Columns.';
+
+/** @throws {OperationInputError} When `by` is not a list of `{ column, direction }` keys. */
+function readSetSort(input: unknown): SetSortInput {
+  const { by } = readObject(input, []);
+  if (!isPlainObjectList(by)) throw new OperationInputError('“by” must be a list of sort keys.');
+  return {
+    by: by.map((key) => ({
+      column: readString(key, 'column'),
+      direction: readOneOf(key, 'direction', ['ascending', 'descending']),
+    })),
+  };
+}
+
+/** "Sort by value, largest first", joining several keys with "then"; "Remove the sort" for none. */
+function sortLabel({ by }: SetSortInput): string {
+  if (!by.length) return 'Remove the sort';
+  const keys = by.map(
+    ({ column, direction }) =>
+      `${column}, ${direction === 'descending' ? 'largest first' : 'smallest first'}`,
+  );
+  return `Sort by ${keys.join(', then ')}`;
+}
+
+/**
+ * The project with its one sort step replaced in place, added at the end of the recipe, or
+ * removed when `by` is empty.
+ * @throws {ProjectFormatError} With the sort sentence when a key's column is not in the data there.
+ */
+function setSort(
+  project: StudioProject,
+  { by }: SetSortInput,
+  context: OperationContext,
+): StudioProject {
+  const at = project.recipe.findIndex((step) => step.kind === 'sort');
+  if (!by.length)
+    return at < 0
+      ? project
+      : prepareProject(
+          project,
+          project.recipe.filter((_step, index) => index !== at),
+        );
+  const step: RecipeStep = {
+    id: at < 0 ? context.newId() : project.recipe[at].id,
+    owner: 'data',
+    kind: 'sort',
+    by,
+  };
+  return prepareProject(
+    project,
+    at < 0
+      ? [...project.recipe, step]
+      : project.recipe.map((old, index) => (index === at ? step : old)),
+  );
+}
+
+/**
+ * The step called `id` with its place in the recipe.
+ * @throws {OperationRefusedError} When no step has the id, or it is managed in Columns.
+ */
+function findStep(project: StudioProject, id: string): { step: RecipeStep; index: number } {
+  const index = project.recipe.findIndex((step) => step.id === id);
+  if (index < 0) throw new OperationRefusedError('That step is no longer in the recipe.');
+  const step = project.recipe[index];
+  if (step.owner === 'columns') throw new OperationRefusedError(MANAGED_IN_COLUMNS);
+  return { step, index };
+}
+
+/** @throws {OperationRefusedError} As `findStep`. */
+function removeStep(project: StudioProject, { id }: RemoveStepInput): StudioProject {
+  const { index } = findStep(project, id);
+  return prepareProject(
+    project,
+    project.recipe.filter((_step, at) => at !== index),
+  );
+}
+
+/**
+ * @throws {OperationRefusedError} As `findStep`, or when `to` is not a place in the recipe.
+ * @throws {ProjectFormatError} With the missing-column sentence of a step the new order breaks.
+ */
+function moveStep(project: StudioProject, { id, to }: MoveStepInput): StudioProject {
+  const { step, index } = findStep(project, id);
+  if (!Number.isInteger(to) || to < 0 || to >= project.recipe.length)
+    throw new OperationRefusedError(
+      `There is no place ${to + 1} in a recipe of ${project.recipe.length} steps.`,
+    );
+  const rest = project.recipe.filter((_step, at) => at !== index);
+  return prepareProject(project, rest.toSpliced(to, 0, step));
+}
+
+/** The label of the step `id` as the recipe has it now. */
+function stepName(project: StudioProject, id: string): string {
+  const step = project.recipe.find((candidate) => candidate.id === id);
+  return step ? stepLabel(step) : 'step';
+}
+
 /** The recipe list operations, in the registry through `AREA_OPERATIONS`. */
-export const recipeStepOperations: readonly AnyOperationDef[] = [];
+export const recipeStepOperations: readonly AnyOperationDef[] = [
+  defineOperation({
+    name: 'recipe.setSort',
+    parse: readSetSort,
+    label: sortLabel,
+    run: setSort,
+  }),
+  defineOperation({
+    name: 'recipe.removeStep',
+    parse: (input): RemoveStepInput => ({ id: readString(input, 'id') }),
+    label: ({ id }, project) => `Remove the step “${stepName(project, id)}”`,
+    run: removeStep,
+  }),
+  defineOperation({
+    name: 'recipe.moveStep',
+    parse: (input): MoveStepInput => ({
+      id: readString(input, 'id'),
+      to: readNumber(input, 'to'),
+    }),
+    label: ({ id, to }, project) => {
+      const index = project.recipe.findIndex((step) => step.id === id);
+      return `Move “${stepName(project, id)}” ${to < index ? 'up' : 'down'}`;
+    },
+    run: moveStep,
+  }),
+];

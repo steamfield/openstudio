@@ -1,6 +1,7 @@
 /**
  * A source column's menu in the Data grid: "Read as" Text, Number or Date; for number and date
- * columns the formats the column could be read in; then Rename, Hide or Show, and Delete. Every
+ * columns the formats the column could be read in; "Sort" smallest or largest first; then Rename,
+ * Hide or Show, and Delete. Every
  * choice but Rename applies one operation as one undo step; Rename asks the header to open its
  * dialog.
  */
@@ -112,6 +113,20 @@ function choiceLabel(format: ColumnFormat): string {
   return formatExample(format) ?? numberText(1234.5, PLAIN_NUMBER);
 }
 
+/** "Smallest first" and "Largest first": each replaces the recipe's one sort with a sort on this column. */
+function sortSection({ column, onApply }: ColumnMenuProps): MenuSection {
+  const sortBy = (direction: 'ascending' | 'descending') =>
+    onApply({ name: 'recipe.setSort', input: { by: [{ column, direction }] } });
+  return {
+    id: 'sort',
+    title: 'Sort',
+    items: [
+      { id: 'sort-ascending', label: 'Smallest first', onAction: () => sortBy('ascending') },
+      { id: 'sort-descending', label: 'Largest first', onAction: () => sortBy('descending') },
+    ],
+  };
+}
+
 /** Rename, Hide or Show, and Delete: the changes to the column itself. */
 function columnSection({ column, hidden, onRename, onApply }: ColumnMenuProps): MenuSection {
   const items: MenuItem[] = [
@@ -161,6 +176,6 @@ function readingSections(props: ColumnMenuProps): MenuSection[] {
  * @throws Never: a refused choice is reported by `onApply` in the notice row.
  */
 export function ColumnMenu(props: ColumnMenuProps): JSX.Element {
-  const sections = [...readingSections(props), columnSection(props)];
+  const sections = [...readingSections(props), sortSection(props), columnSection(props)];
   return <Menu label={`${props.column} column`} trigger={props.trigger} sections={sections} />;
 }

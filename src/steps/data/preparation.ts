@@ -1,7 +1,10 @@
 /** Choices and labels for the Data step's draft filter and summary. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import type { Preparation } from '../../core/project';
+import { fieldType } from '../../core/document';
+import type { Preparation, StudioProject } from '../../core/project';
+import { cellText, columnFormat } from '../../core/reading/cells';
+import type { ValueText } from '../../core/recipe/labels';
 import type { SelectOption } from '../../ui';
 import { fieldOptions, NONE, withNone } from '../field-options';
 import { gridColumns } from './grid';
@@ -123,4 +126,19 @@ export function recipeMeta(preparation: Preparation, managedInColumns = false): 
       : undefined;
   if (managedInColumns) return data ? `${data}, Columns` : 'Managed in Columns';
   return data ?? 'No steps';
+}
+
+/**
+ * How the recipe list writes a filter's stored value: in its column's reading format, so a
+ * number stored as "1234.5" in a decimal-comma column reads "1.234,5". Text stays as stored.
+ */
+export function listedValueText(
+  project: Pick<StudioProject, 'source' | 'sourceFields' | 'columns'>,
+): ValueText {
+  return (column, value) => {
+    const type = fieldType(project.source, column, project.sourceFields);
+    if (type === 'text') return value;
+    const format = columnFormat(type, project.columns?.[column]?.format);
+    return cellText(type === 'number' ? Number(value) : value, format);
+  };
 }
