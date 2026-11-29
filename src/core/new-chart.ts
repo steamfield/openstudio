@@ -1,8 +1,9 @@
 /** Builds the project a new chart starts from, shared by the library and the editor's import. */
 
-import { clarity } from '@opendata-ai/openchart-core';
+import { clarity, type FieldMetadata } from '@opendata-ai/openchart-core';
 import { type ImportedData, importDelimited } from './document';
 import { newProject, parseProject, type StudioProject } from './project';
+import type { ColumnMeta } from './project-format/types';
 
 /**
  * Whether pasted text is a JSON document rather than delimited rows. A leading brace alone is
@@ -21,17 +22,35 @@ export function isJsonDocument(text: string): boolean {
   }
 }
 
-/** A new table document that shows every imported column. */
+/** Whether a column was read as numbers written with a percent sign after them. */
+function isPercent(meta: ColumnMeta | undefined): boolean {
+  return meta?.format?.type === 'number' && meta.format.number.suffix.trim() === '%';
+}
+
+/** The field metadata for each imported column, marking percent columns as percents. */
+function importedFields(imported: ImportedData): Record<string, FieldMetadata> {
+  return Object.fromEntries(
+    Object.entries(imported.fields).map(([key, type]) => [
+      key,
+      isPercent(imported.columns?.[key]) ? { type, representation: 'percent' } : { type },
+    ]),
+  );
+}
+
+/**
+ * A new table document that shows every imported column, keeping how each column was read in
+ * `columns` when the import says.
+ * @throws {ProjectFormatError} When the imported rows do not make a supported table.
+ */
 export function tableProject(imported: ImportedData): StudioProject {
-  const fieldTypes = Object.entries(imported.fields).map(([key, type]) => [key, { type }]);
-  return newProject({
+  const project = newProject({
     type: 'table',
     theme: clarity,
     watermark: false,
     mobileLayout: 'priority',
     rowKey: imported.key,
     fields: {
-      ...Object.fromEntries(fieldTypes),
+      ...importedFields(imported),
       [imported.key]: { type: 'text', role: 'identity' },
     },
     data: imported.rows,
@@ -42,6 +61,7 @@ export function tableProject(imported: ImportedData): StudioProject {
       subtitle: 'Choose a question to explore a composition.',
     },
   });
+  return imported.columns ? { ...project, columns: imported.columns } : project;
 }
 
 /**

@@ -7,9 +7,10 @@ import { checkImportSize, fieldType } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
+import { checkColumnMeta } from './project-format/column-meta';
 import { isPlainObject } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
-import type { StudioProjectV2 } from './project-format/types';
+import type { ColumnMeta, StudioProjectV2 } from './project-format/types';
 import { APP_VERSION } from './project-format/version';
 import { type Preparation, stepsFromPreparation } from './recipe/legacy';
 import { runRecipe } from './recipe/run';
@@ -74,6 +75,7 @@ export function parseProject(text: string): StudioProject {
   const envelope = isPlainObject(value) && value.format === 'openchart-studio';
   if (!envelope) checkImportSize(text);
   const project = parseEnvelope(value);
+  if (project.columns !== undefined) checkColumnMeta(project.columns);
   if (!envelope || value.version !== 2) return project;
   return { ...project, spec: checkedPreparedSpec(project, project.recipe) };
 }
@@ -117,6 +119,24 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
 }
 
 /**
+ * The project's column metadata after a replace: each mapped column takes the new data's reading
+ * format and keeps its own `hidden` flag, `importedAs` and other keys. Entries for columns the
+ * replace does not map are kept as they were.
+ */
+function replacedColumns(
+  current: StudioProject['columns'],
+  readings: Record<string, ColumnMeta>,
+  resolved: readonly (readonly [to: string, from: string])[],
+): Record<string, ColumnMeta> {
+  const replaced = resolved.map(([to, from]): [string, ColumnMeta] => {
+    const { format: _previous, ...kept } = { ...readings[from], ...current?.[to] };
+    const reading = readings[from]?.format;
+    return [to, reading ? { ...kept, format: reading } : kept];
+  });
+  return { ...current, ...Object.fromEntries(replaced) };
+}
+
+/**
  * Replaces source values while retaining the document and explicit preparation.
  * @throws ProjectFormatError when a mapping is incomplete or reuses a replacement column, an axis loses numeric
  * data, or the preparation cannot be applied to the new source.
@@ -130,7 +150,7 @@ export function replaceSource(
   const expected = [...new Set(project.source.flatMap(Object.keys))].filter(
     (key) => project.sourceFields?.[key]?.role !== 'identity',
   );
-  const resolved = expected.map((field) => [
+  const resolved = expected.map((field): [string, string] => [
     field,
     mapping[field] ?? (field in imported.fields ? field : ''),
   ]);
@@ -160,7 +180,16 @@ export function replaceSource(
       { ...project.sourceFields?.[to], type: imported.fields[from] },
     ]),
   ]);
-  const next = prepareProject({ ...project, source, sourceFields, sourceKey: key }, project.recipe);
+  const replaced: StudioProject = {
+    ...project,
+    source,
+    sourceFields,
+    sourceKey: key,
+    ...(imported.columns && {
+      columns: replacedColumns(project.columns, imported.columns, resolved),
+    }),
+  };
+  const next = prepareProject(replaced, project.recipe);
   if (!('type' in next.spec)) {
     const observations = next.spec.transform
       ? runTransforms(next.spec.data, next.spec.transform)

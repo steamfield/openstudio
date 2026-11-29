@@ -2,7 +2,10 @@
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { coerceField, type FieldType, type ImportedData } from '../document';
+import { ProjectFormatError } from '../errors';
 import { type Preparation, prepareProject, replaceSource, type StudioProject } from '../project';
+import { checkColumnMeta } from '../project-format/column-meta';
+import type { ColumnMeta } from '../project-format/types';
 import {
   type DataPreparation,
   filterLabel,
@@ -44,6 +47,21 @@ function readSourceEdit(input: unknown) {
   };
 }
 
+/**
+ * How each imported column was read, checked as a saved project's `columns` would be.
+ * @throws {OperationInputError} Naming `field` when an entry is not valid column metadata.
+ */
+function readColumnReadings(input: unknown, field: FieldPath): Record<string, ColumnMeta> {
+  const readings = readObject(input, field);
+  try {
+    checkColumnMeta(readings);
+  } catch (cause) {
+    if (!(cause instanceof ProjectFormatError)) throw cause;
+    throw new OperationInputError(`“imported.columns” is invalid. ${cause.message}`, { cause });
+  }
+  return readings;
+}
+
 function readReplacement(input: unknown) {
   readObject(input, 'imported');
   const types = readObject(input, ['imported', 'fields']);
@@ -58,6 +76,8 @@ function readReplacement(input: unknown) {
       ]),
     ),
   };
+  const columns = readOptional(input, ['imported', 'columns'], readColumnReadings);
+  if (columns) replacement.columns = columns;
   return {
     imported: replacement,
     mapping: Object.fromEntries(
