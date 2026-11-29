@@ -6,12 +6,12 @@
  */
 
 import type { JSX } from 'react';
+import { listedValueText, moveRefusal } from '../../core/operations/recipe-steps';
 import { brokenSteps } from '../../core/recipe/broken';
 import { stepLabel } from '../../core/recipe/labels';
 import type { RecipeStep } from '../../core/recipe/types';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button } from '../../ui';
-import { listedValueText } from './preparation';
 
 const EMPTY_HELP =
   'Nothing has been changed. Stacking, filtering or sorting adds a step here that you can remove. The source rows are never changed.';
@@ -34,6 +34,8 @@ export function RecipeList(): JSX.Element {
   const missingByStep = new Map(
     brokenSteps(project.source, recipe).map(({ step, missing }) => [step.id, missing]),
   );
+  const canMove = (id: string, to: number) =>
+    to >= 0 && to < recipe.length && !moveRefusal(recipe, id, to);
   const move = (id: string, to: number) => apply({ name: 'recipe.moveStep', input: { id, to } });
 
   return (
@@ -54,14 +56,14 @@ export function RecipeList(): JSX.Element {
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="ghost"
-                  isDisabled={index === 0}
+                  isDisabled={!canMove(step.id, index - 1)}
                   onPress={() => move(step.id, index - 1)}
                 >
                   Move up
                 </Button>
                 <Button
                   variant="ghost"
-                  isDisabled={index === recipe.length - 1}
+                  isDisabled={!canMove(step.id, index + 1)}
                   onPress={() => move(step.id, index + 1)}
                 >
                   Move down

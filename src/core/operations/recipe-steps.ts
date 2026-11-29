@@ -3,9 +3,11 @@
  * reordering any step from the recipe list. Steps managed in Columns are never removed or moved.
  */
 
+import { fieldType } from '../document';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
-import { stepLabel } from '../recipe/labels';
+import { cellText, columnFormat } from '../reading/cells';
+import { stepLabel, type ValueText } from '../recipe/labels';
 import type { RecipeStep, SortKey } from '../recipe/types';
 import { defineOperation, readNumber, readObject, readOneOf, readString } from './define';
 import {
@@ -67,8 +69,31 @@ function sortLabel({ by }: SetSortInput): string {
 }
 
 /**
- * The project with its one sort step replaced in place, added at the end of the recipe, or
- * removed when `by` is empty.
+ * `recipe` with its one sort step replaced in place, or a new one added at the end; removed when
+ * `by` is empty.
+ */
+export function withSortStep(
+  recipe: readonly RecipeStep[],
+  by: SortKey[],
+  newId: () => string,
+): RecipeStep[] {
+  const at = recipe.findIndex((step) => step.kind === 'sort');
+  if (!by.length) return recipe.filter((_step, index) => index !== at);
+  const step: RecipeStep = {
+    id: at < 0 ? newId() : recipe[at].id,
+    owner: 'data',
+    kind: 'sort',
+    by,
+  };
+  if (at < 0) {
+    const stackAt = recipe.findIndex(isColumnsStack);
+    return stackAt < 0 ? [...recipe, step] : recipe.toSpliced(stackAt, 0, step);
+  }
+  return recipe.map((old, index) => (index === at ? step : old));
+}
+
+/**
+ * The project with its one sort step set, or removed when `by` is empty.
  * @throws {ProjectFormatError} With the sort sentence when a key's column is not in the data there.
  */
 function setSort(
@@ -76,25 +101,10 @@ function setSort(
   { by }: SetSortInput,
   context: OperationContext,
 ): StudioProject {
-  const at = project.recipe.findIndex((step) => step.kind === 'sort');
-  if (!by.length)
-    return at < 0
-      ? project
-      : prepareProject(
-          project,
-          project.recipe.filter((_step, index) => index !== at),
-        );
-  const step: RecipeStep = {
-    id: at < 0 ? context.newId() : project.recipe[at].id,
-    owner: 'data',
-    kind: 'sort',
-    by,
-  };
+  if (!by.length && !project.recipe.some((step) => step.kind === 'sort')) return project;
   return prepareProject(
     project,
-    at < 0
-      ? [...project.recipe, step]
-      : project.recipe.map((old, index) => (index === at ? step : old)),
+    withSortStep(project.recipe, by, () => context.newId()),
   );
 }
 
@@ -119,6 +129,29 @@ function removeStep(project: StudioProject, { id }: RemoveStepInput): StudioProj
   );
 }
 
+function isColumnsStack(step: RecipeStep): boolean {
+  return step.kind === 'stack' && step.owner === 'columns';
+}
+
+/**
+ * The sentence refusing to move step `id` to index `to`, or undefined when the move is fine.
+ */
+export function moveRefusal(
+  recipe: readonly RecipeStep[],
+  id: string,
+  to: number,
+): string | undefined {
+  const from = recipe.findIndex((step) => step.id === id);
+  if (from < 0 || to < 0 || to >= recipe.length) return undefined;
+  const moved = recipe.toSpliced(from, 1).toSpliced(to, 0, recipe[from]);
+  const stackAt = moved.findIndex(isColumnsStack);
+  if (stackAt < 0) return undefined;
+  const misplaced = moved.some(
+    (step, index) => (step.kind === 'summarize') !== index > stackAt && index !== stackAt,
+  );
+  return misplaced ? MANAGED_IN_COLUMNS : undefined;
+}
+
 /**
  * @throws {OperationRefusedError} As `findStep`, or when `to` is not a place in the recipe.
  * @throws {ProjectFormatError} With the missing-column sentence of a step the new order breaks.
@@ -129,14 +162,32 @@ function moveStep(project: StudioProject, { id, to }: MoveStepInput): StudioProj
     throw new OperationRefusedError(
       `There is no place ${to + 1} in a recipe of ${project.recipe.length} steps.`,
     );
+  const refusal = moveRefusal(project.recipe, id, to);
+  if (refusal) throw new OperationRefusedError(refusal);
   const rest = project.recipe.filter((_step, at) => at !== index);
   return prepareProject(project, rest.toSpliced(to, 0, step));
+}
+
+/**
+ * How a step label writes a filter's stored value: in its column's reading format, so a number
+ * stored as "1234.5" in a decimal-comma column reads "1.234,5". Text stays as stored. The recipe
+ * list and the undo labels both use it.
+ */
+export function listedValueText(
+  project: Pick<StudioProject, 'source' | 'sourceFields' | 'columns'>,
+): ValueText {
+  return (column, value) => {
+    const type = fieldType(project.source, column, project.sourceFields);
+    if (type === 'text') return value;
+    const format = columnFormat(type, project.columns?.[column]?.format);
+    return cellText(type === 'number' ? Number(value) : value, format);
+  };
 }
 
 /** The label of the step `id` as the recipe has it now. */
 function stepName(project: StudioProject, id: string): string {
   const step = project.recipe.find((candidate) => candidate.id === id);
-  return step ? stepLabel(step) : 'step';
+  return step ? stepLabel(step, listedValueText(project)) : 'step';
 }
 
 /** The recipe list operations, in the registry through `AREA_OPERATIONS`. */
