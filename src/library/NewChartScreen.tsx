@@ -1,6 +1,9 @@
-/** Intake for a new chart from pasted data, a file or a sample. */
+/**
+ * Intake for a new chart from pasted data, a file or a sample. A paste anywhere on the page
+ * outside a text field creates the chart from the pasted text.
+ */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { chartHash, STEP_LABELS } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
@@ -117,10 +120,38 @@ function useStartChart() {
   return { unavailableReason, start, pending, failure };
 }
 
+/** Whether the browser pastes into `target` itself: a text field, a text area or editable content. */
+function isTextEntry(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  );
+}
+
+/**
+ * Calls `onText` with the plain text of a paste anywhere on the page, while mounted. A paste into
+ * a text field, such as "Or paste data" or the search field, is left to the browser.
+ */
+function usePagePaste(onText: (text: string) => void) {
+  const onPaste = useEffectEvent((event: ClipboardEvent) => {
+    if (isTextEntry(event.target)) return;
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    if (!text.trim()) return;
+    event.preventDefault();
+    onText(text);
+  });
+  useEffect(() => {
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
+}
+
 /** Starts a new chart from the library and opens it on Data after it is saved. */
 export function NewChartScreen() {
   const [text, setText] = useState('');
   const { unavailableReason, start, pending, failure } = useStartChart();
+  usePagePaste((pasted) => void start(() => newChartFromText(pasted)));
   return (
     <>
       <NewChartTopBar />
@@ -133,6 +164,9 @@ export function NewChartScreen() {
             accept={CHART_IMPORT_TYPES}
             onFile={(file) => void start(() => readChartImportFile(file))}
           >
+            <p className="type-caption text-muted">
+              Copy cells from a spreadsheet and paste them anywhere on this page.
+            </p>
             <p className="type-caption text-muted">
               CSV, TSV or JSON data, up to 5 MB and 20,000 rows.
             </p>

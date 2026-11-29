@@ -1,5 +1,9 @@
+/** Pure helpers for the Data grid: its columns, paging, and reading an edited cell in its column's format. */
+
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import type { FieldType } from '../../core/document';
+import { cellText, columnFormat, readCell } from '../../core/reading/cells';
+import type { ColumnFormat } from '../../core/reading/types';
 import type { SelectOption } from '../../ui';
 
 const PAGE_SIZE = 20;
@@ -26,4 +30,29 @@ export function pageStart(page: number, length: number, size = PAGE_SIZE): numbe
 /** The page's range, such as "21–30 of 30", or "0–0 of 0" with no rows. */
 export function pageLabel(start: number, length: number, size = PAGE_SIZE): string {
   return `${length ? start + 1 : 0}–${Math.min(start + size, length)} of ${length}`;
+}
+
+/** A grid column as a cell edit reads it: its name, field type and stored reading format. */
+export interface EditedColumn {
+  name: string;
+  type: FieldType;
+  /** The format stored in `project.columns`; absent means today's strict reading. */
+  format?: ColumnFormat;
+}
+
+/**
+ * The value to store for `text` typed into a cell that holds `value`, read in the column's
+ * format. Gives `{ changed: false }` when the text is what the cell already shows
+ * (`cellText(value, column.format)`) or reads as the value it already holds.
+ * @throws CellReadError when the text does not read in the column's format, with the cell
+ * sentence such as "“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text."
+ */
+export function editedCell(
+  value: unknown,
+  text: string,
+  column: EditedColumn,
+): { changed: false } | { changed: true; value: number | string | null } {
+  if (text === cellText(value, column.format)) return { changed: false };
+  const next = readCell(text, columnFormat(column.type, column.format), column.name);
+  return Object.is(next, value) ? { changed: false } : { changed: true, value: next };
 }
