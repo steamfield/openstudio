@@ -1,8 +1,7 @@
 /** The column's width in pixels, empty for automatic. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { type JSX, useContext } from 'react';
-import { DisclosureStateContext } from 'react-aria-components';
+import type { JSX } from 'react';
 import { formatRef } from '../../../core/chart-ref';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, NumberField } from '../../../ui';
@@ -30,12 +29,10 @@ export function ColumnWidthField({ spec, index }: ColumnWidthFieldProps): JSX.El
   const ref = formatRef({ kind: 'column', field: column.key });
   const pixels = pixelsOf(column.width);
   const notInPixels = column.width !== undefined && pixels === null;
-  // Collapsed sections stay mounted, so their help is withheld until the section opens.
-  const expanded = useContext(DisclosureStateContext)?.isExpanded ?? true;
   const help = notInPixels ? `Set as ${column.width}.` : 'Leave empty for automatic.';
 
   return (
-    <Field label="Width" help={expanded ? help : undefined}>
+    <Field label="Width" help={help}>
       <NumberField
         label="Width"
         unit="px"
