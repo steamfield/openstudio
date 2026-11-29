@@ -12,10 +12,9 @@ import type { ColumnFormat } from '../reading/types';
 import { filterInsertIndex } from '../recipe/data-steps';
 import type { FilterRecipeStep } from '../recipe/filter';
 import { conditionText } from '../recipe/labels';
-import { runRecipe } from '../recipe/run';
-import { checkRecipeFields } from '../recipe/step-fields';
 import type { FilterCondition, FilterOp, RecipeStep } from '../recipe/types';
 import { defineOperation, readColumnNames, readOneOf, readOptional, readString } from './define';
+import { checkNewFilter } from './recipe-filter-check';
 import {
   type AnyOperationDef,
   type OperationContext,
@@ -58,9 +57,6 @@ const FILTER_OPS: readonly FilterOp[] = [
 
 /** The refusal for a step that RFC 05's Columns control manages. */
 const COLUMNS_SENTENCE = 'This step is managed in Columns.';
-
-/** The refusal for a filter whose conditions keep no row. */
-const NO_ROWS_SENTENCE = 'No rows match this filter. Change a condition or match any condition.';
 
 /**
  * One condition as the input gives it, before its values are read.
@@ -213,9 +209,7 @@ function runSetFilter(
   const next = [...recipe];
   if (existing) next.splice(recipe.indexOf(existing), 1, step);
   else next.splice(filterInsertIndex(recipe), 0, step);
-  checkRecipeFields(project.source, next);
-  if (!runRecipe(project.source, next, project.sourceKey).length)
-    throw new OperationRefusedError(NO_ROWS_SENTENCE);
+  checkNewFilter(project, next, step);
   return prepareProject(project, next);
 }
 

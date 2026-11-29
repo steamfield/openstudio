@@ -4,7 +4,8 @@
  * `importDocument` command parses and applies it; this file only gathers input.
  * A chosen workbook skips the text: after "Which sheet?" when it has several,
  * the sheet goes to the editor's `importTable` command. When replacing, the sheet's table is
- * held first so its columns can be matched to the existing fields.
+ * held first so its columns can be matched to the existing fields; a caption names it, and typing,
+ * switching the action, "Clear" or closing the dialog drops it.
  * A successful import clears what was gathered, so the next open starts empty;
  * a failed one keeps it beside the reason.
  */
@@ -21,6 +22,7 @@ import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
 import { useSheetChoice } from '../../shared/SheetPicker';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
+import { type HeldSheet, HeldSheetCaption, heldSheetLabel } from './HeldSheet';
 import { ReplacementColumns } from './ReplacementColumns';
 
 type ImportMode = ImportOptions['mode'];
@@ -84,9 +86,9 @@ export function ImportDialog(): JSX.Element {
   const [importError, setImportError] = useState<string | null>(null);
   const [isImporting, setImporting] = useState(false);
   const [adoptedDraft, setAdoptedDraft] = useState<string | null>(null);
-  const [heldTable, setHeldTable] = useState<ImportedData | null>(null);
+  const [held, setHeld] = useState<HeldSheet | null>(null);
   const parsedPreview = useMemo(() => previewDelimited(text), [text]);
-  const replacementSource = heldTable ?? parsedPreview;
+  const replacementSource = held?.table ?? parsedPreview;
 
   // Adjusting state during render, so the draft is in place on the dialog's first frame.
   if (state.importDraft !== adoptedDraft) {
@@ -95,7 +97,7 @@ export function ImportDialog(): JSX.Element {
       setText(state.importDraft);
       setMode('replace');
       setMapping({});
-      setHeldTable(null);
+      setHeld(null);
       setFileError('');
       setImportError(null);
     }
@@ -103,12 +105,12 @@ export function ImportDialog(): JSX.Element {
 
   function changeText(next: string) {
     setText(next);
-    setHeldTable(null);
+    setHeld(null);
   }
 
   function changeMode(next: ImportMode) {
     setMode(next);
-    setHeldTable(null);
+    setHeld(null);
   }
 
   async function readFile(file: File) {
@@ -121,7 +123,7 @@ export function ImportDialog(): JSX.Element {
       const contents = await readDataFile(file);
       setFileError('');
       if (contents.kind === 'text') changeText(contents.text);
-      else await importChosenSheet(contents.sheets);
+      else await importChosenSheet(file.name, contents.sheets);
     } catch (error) {
       if (isRefusal(error)) {
         setFileError(error.message);
@@ -133,20 +135,20 @@ export function ImportDialog(): JSX.Element {
   }
 
   /** Asks which sheet when there are several, then imports it; a dismissal imports nothing. */
-  async function importChosenSheet(sheets: readonly WorkbookSheet[]) {
+  async function importChosenSheet(fileName: string, sheets: readonly WorkbookSheet[]) {
     const sheet = await chooseSheet(sheets);
     if (!sheet) return;
     const table = tableFromCells(sheet.cells);
     if (mode === 'replace') {
       setText('');
-      setHeldTable(table);
+      setHeld({ table, label: heldSheetLabel(fileName, sheet.name, sheets.length) });
     } else await runImport(() => importTable(table, { mode, mapping }));
   }
 
   function reset() {
     setText('');
     setMode('new');
-    setHeldTable(null);
+    setHeld(null);
     setMapping({});
     setFileError('');
   }
@@ -172,7 +174,7 @@ export function ImportDialog(): JSX.Element {
   }
 
   function submit() {
-    if (heldTable) return runImport(() => importTable(heldTable, { mode, mapping }));
+    if (held) return runImport(() => importTable(held.table, { mode, mapping }));
     return runImport(() => importDocument(text, { mode, mapping }));
   }
 
@@ -181,12 +183,14 @@ export function ImportDialog(): JSX.Element {
       title="Start with your data"
       isOpen={state.dialog === 'import'}
       onOpenChange={(isOpen) => {
-        if (!isOpen && !isImporting) dispatch({ type: 'dialogClosed' });
+        if (isOpen || isImporting) return;
+        setHeld(null);
+        dispatch({ type: 'dialogClosed' });
       }}
       actions={
         <Button
           variant="primary"
-          isDisabled={(!text.trim() && !heldTable) || isImporting}
+          isDisabled={(!text.trim() && !held) || isImporting}
           onPress={submit}
         >
           Preview your data
@@ -215,6 +219,7 @@ export function ImportDialog(): JSX.Element {
           onChange={changeText}
           placeholder={PASTE_PLACEHOLDER}
         />
+        {held && <HeldSheetCaption held={held} onClear={() => setHeld(null)} />}
         <Select label="Import action" options={MODE_OPTIONS} value={mode} onChange={changeMode} />
         {mode === 'replace' && replacementSource && (
           <ReplacementColumns

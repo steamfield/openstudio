@@ -125,4 +125,23 @@ describe('sorting from the column menu once a summary exists', () => {
       ['North', 17],
     ]);
   });
+
+  it('puts the sort after the summary when it sorts the summarized measure', () => {
+    const table = tableProject(
+      importDelimited('region,value\nWest,5\nWest,5\nEast,8', counter('r')),
+    );
+    const summarized = prepareProject(table, [summary]);
+    const result = run(summarized, 'recipe.setSort', {
+      by: [{ column: 'value', direction: 'descending' }],
+    });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.recipe.map(({ id, kind }) => [id, kind])).toEqual([
+      ['total', 'summarize'],
+      ['phase-3-id', 'sort'],
+    ]);
+    expect(result.project.spec.data.map(({ region, value }) => [region, value])).toEqual([
+      ['West', 10],
+      ['East', 8],
+    ]);
+  });
 });

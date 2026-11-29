@@ -3,9 +3,11 @@
  * reordering any step from the recipe list. Steps managed in Columns are never removed or moved.
  */
 
+import type { DataRow } from '@opendata-ai/openchart-core';
 import { prepareProject, type StudioProject } from '../project';
 import { isPlainObjectList } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
+import { summaryField } from '../recipe/summarize';
 import type { RecipeStep, SortKey } from '../recipe/types';
 import { defineOperation, readNumber, readObject, readOneOf, readString } from './define';
 import { filterValueText } from './recipe-filter';
@@ -68,14 +70,32 @@ function sortLabel({ by }: SetSortInput): string {
 }
 
 /**
- * `recipe` with its one sort step replaced in place, or a new one added before the first summary
- * or Columns-owned stack (so it sorts the rows they read), else at the end; removed when `by` is
- * empty.
+ * Whether a new sort belongs after the first summary: there is one, no Columns-owned stack pins
+ * the order (RFC 05 keeps every non-summary step before it), and every key is a column the
+ * summary writes, so a key the summary drops still sorts the rows it reads.
+ */
+function sortsSummaryOutput(
+  recipe: readonly RecipeStep[],
+  by: readonly SortKey[],
+  source: DataRow[],
+): boolean {
+  const summary = recipe.find((step) => step.kind === 'summarize');
+  if (summary?.kind !== 'summarize' || recipe.some(isColumnsStack)) return false;
+  const written = [...summary.groupby, summaryField(source, summary)];
+  return by.every(({ column }) => written.includes(column));
+}
+
+/**
+ * `recipe` with its one sort step replaced in place, or a new one added: after the summary when
+ * every key is in its output, else before the first summary or Columns-owned stack (so it sorts
+ * the rows they read), else at the end; removed when `by` is empty.
+ * @param source - The source rows, which name a count summary's measure.
  */
 export function withSortStep(
   recipe: readonly RecipeStep[],
   by: SortKey[],
   newId: () => string,
+  source: DataRow[] = [],
 ): RecipeStep[] {
   const at = recipe.findIndex((step) => step.kind === 'sort');
   if (!by.length) return recipe.filter((_step, index) => index !== at);
@@ -86,6 +106,7 @@ export function withSortStep(
     by,
   };
   if (at < 0) {
+    if (sortsSummaryOutput(recipe, by, source)) return [...recipe, step];
     const later = recipe.findIndex((old) => old.kind === 'summarize' || isColumnsStack(old));
     return recipe.toSpliced(later < 0 ? recipe.length : later, 0, step);
   }
@@ -104,7 +125,7 @@ function setSort(
   if (!by.length && !project.recipe.some((step) => step.kind === 'sort')) return project;
   return prepareProject(
     project,
-    withSortStep(project.recipe, by, () => context.newId()),
+    withSortStep(project.recipe, by, () => context.newId(), project.source),
   );
 }
 

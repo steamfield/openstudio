@@ -6,6 +6,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { StudioProjectV2 } from './project-format/types';
+import { brokenSteps } from './recipe/broken';
 import { summaryField } from './recipe/summarize';
 import type { RecipeStep } from './recipe/types';
 import { chartColumns } from './shipped-data';
@@ -67,4 +68,16 @@ function columnsGoneFromSource(project: StudioProjectV2, recipe: readonly Recipe
 export function lastGoodRows(project: StudioProjectV2, recipe: readonly RecipeStep[]): DataRow[] {
   const dropped = new Set([...hiddenColumns(project), ...columnsGoneFromSource(project, recipe)]);
   return withoutColumns(project.spec.data, dropped);
+}
+
+/**
+ * Whether `recipe` has broken steps (columns the source lacks) and every one of them is a step
+ * the project already holds unchanged. That is the state a replace, a reload or a source edit
+ * leaves; a new or edited step that reads a missing column is refused instead.
+ */
+export function keepsBrokenSteps(project: StudioProjectV2, recipe: readonly RecipeStep[]): boolean {
+  const broken = brokenSteps(project.source, recipe);
+  if (!broken.length) return false;
+  const held = new Set(project.recipe.map((step) => JSON.stringify(step)));
+  return broken.every(({ step }) => held.has(JSON.stringify(step)));
 }

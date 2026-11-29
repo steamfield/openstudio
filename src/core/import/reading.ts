@@ -18,7 +18,7 @@ export const DEFAULT_READING: SourceReading = { headerRow: true, transposed: fal
 type Grid = string[][];
 
 /** The source columns the grid shows, in order: every key except the row identity. */
-function dataColumns(project: StudioProjectV2): string[] {
+export function dataColumns(project: StudioProjectV2): string[] {
   const keys = [...new Set(project.source.flatMap(Object.keys))];
   return keys.filter(
     (key) => key !== project.sourceKey && project.sourceFields?.[key]?.role !== 'identity',

@@ -6,9 +6,8 @@ import { markOf } from './chart-type';
 import { assertCompositionObservations } from './composition';
 import { fieldType } from './document';
 import { ProjectFormatError } from './errors';
-import { hiddenColumns, lastGoodRows, withoutColumns } from './last-good-rows';
+import { hiddenColumns, keepsBrokenSteps, lastGoodRows, withoutColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
-import { brokenSteps } from './recipe/broken';
 import { runRecipe } from './recipe/run';
 import { stackedColumns, stackedFields } from './recipe/stack';
 import { checkRecipeFields } from './recipe/step-fields';
@@ -165,18 +164,6 @@ function checkVisualization(
   ) {
     assertCompositionObservations(markOf(spec), spec.encoding, spec.data);
   }
-}
-
-/**
- * Whether `recipe` has broken steps (columns the source lacks) and every one of them is a step
- * the project already holds unchanged. That is the state a replace, a reload or a source edit
- * leaves; a new or edited step that reads a missing column is refused instead.
- */
-function keepsBrokenSteps(project: StudioProjectV2, recipe: readonly RecipeStep[]): boolean {
-  const broken = brokenSteps(project.source, recipe);
-  if (!broken.length) return false;
-  const held = new Set(project.recipe.map((step) => JSON.stringify(step)));
-  return broken.every(({ step }) => held.has(JSON.stringify(step)));
 }
 
 /**
