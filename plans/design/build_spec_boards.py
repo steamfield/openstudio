@@ -7,7 +7,7 @@ new boards share the exact top bar, desk, tabs, sections and fields of the exist
 Chart data is real: BLS Local Area Unemployment Statistics (annual averages of monthly
 rates) and company annual reports (revenue in billions of US dollars).
 """
-import os, sys
+import os, sys, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _src = open(os.path.join(HERE, 'build_boards.py')).read()
@@ -681,7 +681,7 @@ thumbs = {
 }
 TILE_SEL = '; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink)'
 def tile(name, key, cls='m', pressed=False, hint='', disabled=False, extra=''):
-    tid = f'why-{key}-{abs(hash(name + hint)) % 10000}'
+    tid = f'why-{key}-{zlib.crc32((name + hint).encode()) % 10000}'
     desc = f' aria-describedby="{tid}"' if hint else ''
     return f'''              <div class="os-tile" role="row" aria-selected="{"true" if pressed else "false"}" aria-disabled="{"true" if disabled else "false"}" tabindex="{"0" if pressed else "-1"}"{desc} style="width: auto{TILE_SEL if pressed else ""}{extra}">
                 <div role="gridcell" style="display: contents">
