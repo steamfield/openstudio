@@ -88,6 +88,12 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
         return entry ? { meta, body: entry.body } : null;
       });
     },
+    async getMeta(id) {
+      return runTransaction(db, ['meta'], 'readonly', async (tx) => {
+        const meta: ChartMeta | undefined = await tx.objectStore('meta').get(id);
+        return meta ?? null;
+      });
+    },
     async put(record, { expectedRevision } = {}) {
       const incoming = { ...record.meta };
       const { id } = incoming;

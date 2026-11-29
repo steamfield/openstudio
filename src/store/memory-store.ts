@@ -18,6 +18,10 @@ export function createMemoryStore(): ChartStore {
       const record = records.get(id);
       return record ? { meta: { ...record.meta }, body: record.body } : null;
     },
+    async getMeta(id) {
+      const meta = records.get(id)?.meta;
+      return meta ? { ...meta } : null;
+    },
     async put(record, { expectedRevision } = {}) {
       const current = records.get(record.meta.id)?.meta;
       if (

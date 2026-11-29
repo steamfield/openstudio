@@ -1,7 +1,10 @@
+/** Builds the stored metadata of readable charts: titles, sizes and thumbnails. */
+
 import { CHART_TYPE_LABELS } from '../core/chart-type';
 import { type StudioProject, serializeProject } from '../core/project';
 import type { SupportedSpec } from '../core/spec-kind';
 import type { ChartMeta } from '../store/types';
+import { thumbnailFor } from './thumbnail';
 
 /** The chart's title text, with a fallback for empty titles. */
 export function chartTitle(spec: SupportedSpec): string {
@@ -27,4 +30,17 @@ export function recordFor(
     formatVersion: project.version,
     status: 'ok',
   };
+}
+
+/** Returns `meta` carrying `thumbnail`, or `meta` unchanged when there is no thumbnail. */
+export function withThumbnail(meta: ChartMeta, thumbnail: string | null): ChartMeta {
+  return thumbnail ? { ...meta, thumbnail } : meta;
+}
+
+/**
+ * Builds metadata for a chart about to be stored for the first time, under a fresh id,
+ * with its generated thumbnail when the chart has one.
+ */
+export function newChartMeta(project: StudioProject, now: number): ChartMeta {
+  return withThumbnail(recordFor(project, null, now), thumbnailFor(project.spec));
 }

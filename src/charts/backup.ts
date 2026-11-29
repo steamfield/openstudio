@@ -1,7 +1,8 @@
-/** Packages stored library charts into a backup zip archive. */
+/** Packages stored library charts into backup zip archives that Import projects accepts. */
 
 import { strToU8, type Zippable, zipSync } from 'fflate';
 import type { ChartRecord } from '../store/types';
+import { MAX_IMPORT_FILES, MAX_IMPORT_TOTAL_BYTES } from './import-limits';
 
 const MAX_SLUG_LENGTH = 60;
 const ID_PREFIX_LENGTH = 8;
@@ -35,33 +36,62 @@ function uniqueEntryName(used: Set<string>, stem: string, extension: string): st
   return candidate;
 }
 
+interface BackupPart {
+  entries: Zippable;
+  count: number;
+  bytes: number;
+}
+
+function emptyPart(): BackupPart {
+  return { entries: {}, count: 0, bytes: 0 };
+}
+
+function fitsImport(part: BackupPart, size: number): boolean {
+  return part.count + 1 <= MAX_IMPORT_FILES && part.bytes + size <= MAX_IMPORT_TOTAL_BYTES;
+}
+
 /**
- * Serializes all non-deleted `records` into a zip archive.
- * Writes `.studio.json` for readable charts and `.raw.json` for damaged or newer ones.
+ * Serializes all non-deleted `records` into one or more zip archives, starting a new one
+ * whenever the next chart would take an archive past what Import projects accepts from one
+ * zip (500 files, 100 MB uncompressed). Writes `.studio.json` for readable charts and
+ * `.raw.json` for damaged or newer ones, with entry names unique across every archive.
+ * Returns one archive, empty, when there are no live charts.
  */
-export function backupZip(records: ChartRecord[]): Uint8Array {
-  const entries: Zippable = {};
+export function backupZips(records: ChartRecord[]): Uint8Array[] {
+  const parts = [emptyPart()];
   const used = new Set<string>();
   for (const record of records) {
     if (record.meta.deletedAt !== undefined) continue;
     const extension = record.meta.status === 'ok' ? '.studio.json' : '.raw.json';
     const stem = `${slugFor(record.meta.title)}-${idPrefixFor(record.meta.id)}`;
     const name = uniqueEntryName(used, stem, extension);
-    entries[name] = strToU8(record.body);
+    const bytes = strToU8(record.body);
+    let part = parts[parts.length - 1];
+    if (part.count > 0 && !fitsImport(part, bytes.byteLength)) {
+      part = emptyPart();
+      parts.push(part);
+    }
+    part.entries[name] = bytes;
+    part.count += 1;
+    part.bytes += bytes.byteLength;
   }
-  return zipSync(entries);
+  return parts.map((part) => zipSync(part.entries));
 }
 
 /**
- * Formats the backup archive filename as `openstudio-backup-YYYY-MM-DD.zip` in local time,
- * so the date matches the author's calendar.
- * @throws {RangeError} When `now` is not a finite timestamp.
+ * Formats a backup archive filename in local time, so the date matches the author's
+ * calendar: `openstudio-backup-YYYY-MM-DD.zip` for the first archive and
+ * `openstudio-backup-YYYY-MM-DD-part-N.zip` for archive N after it.
+ * @throws {RangeError} When `now` is not a finite timestamp or `part` is not a whole number from 1.
  */
-export function backupName(now: number): string {
+export function backupName(now: number, part = 1): string {
   if (!Number.isFinite(now)) throw new RangeError('Backup timestamp must be a finite number.');
+  if (!Number.isInteger(part) || part < 1)
+    throw new RangeError(`Backup part must be a whole number from 1, not ${part}.`);
   const date = new Date(now);
   const year = String(date.getFullYear()).padStart(4, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return `openstudio-backup-${year}-${month}-${day}.zip`;
+  const suffix = part === 1 ? '' : `-part-${part}`;
+  return `openstudio-backup-${year}-${month}-${day}${suffix}.zip`;
 }

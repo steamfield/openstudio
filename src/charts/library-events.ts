@@ -5,14 +5,22 @@ export const LIBRARY_CHANNEL = 'openstudio.library';
 
 function noop(): void {}
 
-/** Announces that chart `id` changed in the library so other open tabs can refresh. */
+/**
+ * Announces that chart `id` changed in the library so other open tabs can refresh.
+ * Never throws: callers announce after a write has landed, so a channel the browser refuses
+ * is logged as a warning instead of turning that write into a reported failure.
+ */
 export function announceLibraryChange(id: string): void {
   if (typeof BroadcastChannel === 'undefined') return;
-  const channel = new BroadcastChannel(LIBRARY_CHANNEL);
   try {
-    channel.postMessage({ type: 'changed', id });
-  } finally {
-    channel.close();
+    const channel = new BroadcastChannel(LIBRARY_CHANNEL);
+    try {
+      channel.postMessage({ type: 'changed', id });
+    } finally {
+      channel.close();
+    }
+  } catch (error) {
+    console.warn('Could not announce the library change.', error);
   }
 }
 

@@ -86,6 +86,30 @@ it('saves the serialized project at the next revision and leaves a damaged neigh
   expect(await store.get('broken')).toEqual({ meta: damaged, body: raw });
 });
 
+it('autosaves a readable chart without reading its stored body', async () => {
+  const { store, opened } = await readyChart();
+  const session = createChartSession(
+    {
+      ...store,
+      async get() {
+        throw new Error('Reading a chart body is refused in this test.');
+      },
+    },
+    opened,
+    { now: () => 200, thumbnail: () => null },
+  );
+  const latest = titledChart('Second save');
+  expect(await session.save(titledChart('First save'))).toMatchObject({
+    status: 'saved',
+    meta: { revision: opened.revision + 1 },
+  });
+  expect(await session.save(latest)).toMatchObject({
+    status: 'saved',
+    meta: { revision: opened.revision + 2, title: 'Second save' },
+  });
+  expect((await store.get(id))?.body).toBe(serializeProject(latest));
+});
+
 it('reports a concurrent save as conflict and leaves the other tab’s record intact', async () => {
   const { store, opened } = await readyChart();
   const session = createChartSession(store, opened);

@@ -1,15 +1,17 @@
 /** Runs the library's Back up all download and Import projects upload and words their notices. */
 
 import { useState } from 'react';
-import { backupName, backupZip } from '../charts/backup';
+import { backupName, backupZips } from '../charts/backup';
+import {
+  MAX_IMPORT_FILES,
+  MAX_IMPORT_TOTAL_BYTES,
+  TOTAL_SIZE_LIMIT,
+} from '../charts/import-limits';
 import {
   type ImportProjectFailure,
   type ImportProjectFile,
   type ImportProjectsResult,
   importProjectFiles,
-  MAX_IMPORT_FILES,
-  MAX_IMPORT_TOTAL_BYTES,
-  TOTAL_SIZE_LIMIT,
 } from '../charts/import-projects';
 import type { ChartRecord, ChartStore } from '../store/types';
 import type { NoticeTone } from '../ui';
@@ -91,7 +93,10 @@ async function importSelectedFiles(store: ChartStore, files: File[]): Promise<Ba
   });
 }
 
-/** Backs up every live chart as a zip download and imports chosen files, keeping one notice. */
+/**
+ * Backs up every live chart as zip downloads, as many as Import projects needs to accept them
+ * all, and imports chosen files, keeping one notice.
+ */
 export function useLibraryBackup(store: ChartStore, refresh: () => void) {
   const [feedback, setFeedback] = useState<BackupFeedback | null>(null);
   const [isBackingUp, setBackingUp] = useState(false);
@@ -102,7 +107,10 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     setFeedback(null);
     try {
       const records = await readLiveRecords(store);
-      downloadBytes(backupZip(records), backupName(Date.now()), 'application/zip');
+      const now = Date.now();
+      for (const [index, archive] of backupZips(records).entries()) {
+        downloadBytes(archive, backupName(now, index + 1), 'application/zip');
+      }
     } catch (cause) {
       console.error('Could not back up the charts.', cause);
       setFeedback({

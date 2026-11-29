@@ -260,7 +260,12 @@ it('seeds the memory fallback when the localStorage getter is denied', async () 
   vi.stubGlobal('indexedDB', undefined);
   const { store } = await bootstrapLibrary({ now: () => NOW });
   const project = newProject(revenueSpec);
-  const meta = { ...recordFor(project, null, NOW), id: 'revenue-sample', revision: 1 };
+  const meta = {
+    ...recordFor(project, null, NOW),
+    id: 'revenue-sample',
+    revision: 1,
+    thumbnail: expect.stringContaining('<svg'),
+  };
   expect(store.kind).toBe('memory');
   expect(await store.list({ includeDeleted: true })).toEqual([meta]);
   expect(await store.get(meta.id)).toEqual({ meta, body: serializeProject(project) });
@@ -272,7 +277,13 @@ it('migrates and repairs a malformed library marker on startup', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   await bootstrapLibrary(bootstrapDeps(store, storage));
   const draft = draftRecord();
-  const meta = { ...draft.meta, revision: 1, updatedAt: NOW, createdAt: NOW };
+  const meta = {
+    ...draft.meta,
+    revision: 1,
+    updatedAt: NOW,
+    createdAt: NOW,
+    thumbnail: expect.stringContaining('<svg'),
+  };
   expect(await store.list({ includeDeleted: true })).toEqual([meta]);
   expect(await store.get(DRAFT_ID)).toEqual({ meta, body: draft.body });
   expect(JSON.parse(storage.getItem(LIBRARY_MARKER_KEY) ?? 'null')).toEqual(await expectedMarker());

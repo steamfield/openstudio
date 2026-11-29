@@ -5,7 +5,7 @@ import { parseProject, type StudioProject, serializeProject } from '../core/proj
 import { ChartNotFoundError } from '../store/errors';
 import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
 import { isChartOwnedElsewhere } from './chart-lock';
-import { recordFor } from './chart-record';
+import { newChartMeta, recordFor, withThumbnail } from './chart-record';
 import { announceLibraryChange } from './library-events';
 
 const LOCKED_CHART_MESSAGE = 'This chart is open in another tab. Close it there first.';
@@ -42,8 +42,27 @@ function withTitle(project: StudioProject, title: string, now: number): StudioPr
   return renamed.project;
 }
 
+function putNewChart(store: ChartStore, project: StudioProject, meta: ChartMeta) {
+  return store.put({ meta, body: serializeProject(project) }, { expectedRevision: null });
+}
+
 /**
- * Creates a chart from a project.
+ * Stores a project as a new chart with its thumbnail, without telling other tabs, for callers
+ * that create many charts and announce once at the end.
+ * @throws Error or TypeError when the project cannot be serialized within the size limit.
+ * @throws StaleWriteError if the generated id already exists.
+ * @throws StoreFullError or StoreUnavailableError if the store cannot save the chart.
+ */
+export function insertChart(
+  store: ChartStore,
+  project: StudioProject,
+  now: number,
+): Promise<ChartMeta> {
+  return putNewChart(store, project, newChartMeta(project, now));
+}
+
+/**
+ * Creates a chart from a project, with its thumbnail, and announces it to other tabs.
  * @throws Error or TypeError when the project cannot be serialized within the size limit.
  * @throws StaleWriteError if the generated id already exists.
  * @throws StoreFullError or StoreUnavailableError if the store cannot save the chart.
@@ -53,11 +72,7 @@ export async function createChart(
   project: StudioProject,
   now: number,
 ): Promise<ChartMeta> {
-  const meta = recordFor(project, null, now);
-  const created = await store.put(
-    { meta, body: serializeProject(project) },
-    { expectedRevision: null },
-  );
+  const created = await insertChart(store, project, now);
   announceLibraryChange(created.id);
   return created;
 }
@@ -77,7 +92,11 @@ export async function duplicateChart(
 ): Promise<ChartMeta> {
   const record = await readLiveChart(store, id);
   const copy = withTitle(readProject(record), `Copy of ${record.meta.title}`, now);
-  return createChart(store, copy, now);
+  // Thumbnails leave out the title, so the original's drawing fits the copy as it is.
+  const meta = withThumbnail(recordFor(copy, null, now), record.meta.thumbnail ?? null);
+  const created = await putNewChart(store, copy, meta);
+  announceLibraryChange(created.id);
+  return created;
 }
 
 /**
