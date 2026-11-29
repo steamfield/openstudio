@@ -127,6 +127,7 @@ Authors expect the controls to be grouped by what they change on the chart, with
 - [ ] Color by numeric value with a sequential palette
 - [ ] Bar thickness and gap; line interpolation and symbols
 - [ ] Contrast notes on custom colors
+- [ ] A note when a chart draws more marks than its type shows legibly (for example over about 300 bars or a few dozen lines), with the thresholds set per chart type and encoding. Datawrapper warns the same way. Added 2026-11-29 from the RFC 04 grid discussion; it may sit better in Publish checks or in OpenChart, which the RFC decides
 
 ### Won't have (this version)
 

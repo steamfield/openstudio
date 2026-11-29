@@ -58,6 +58,12 @@ export interface EditorNotice {
 /** The canvas selection when nothing is previewed or pinned. */
 export { EMPTY_SELECTION } from './selection';
 
+/** A source cell the Data grid should bring into view and focus: the row's identity value and the column. */
+export interface RevealedCell {
+  row: string;
+  column: string;
+}
+
 /** Everything the editor remembers between renders, grouped by the part of the screen that uses it. */
 export interface EditorState {
   /** The document and its undo history. */
@@ -99,6 +105,8 @@ export interface EditorState {
 
   /** The rows the Data step shows. */
   dataView: DataView;
+  /** The cell the Data grid pages to and focuses next, until the grid reports it handled. */
+  revealedCell: RevealedCell | null;
 
   /** The format the Publish step exports, unless the document is a table. */
   exportFormat: ExportFormat;
@@ -107,6 +115,8 @@ export interface EditorState {
 
   /** The open dialog, if any. */
   dialog: EditorDialog | null;
+  /** Text the import dialog starts with, such as a paste on the Data step, or null for none. */
+  importDraft: string | null;
   /** The improvement the fix dialog previews, while it is open. */
   patch: SpecPatch | null;
   /** The notice row's message, if any. */
@@ -134,9 +144,11 @@ export function initialEditorState(): EditorState {
     diagnostics: [],
     renderError: null,
     dataView: 'source',
+    revealedCell: null,
     exportFormat: 'svg',
     exporting: false,
     dialog: null,
+    importDraft: null,
     patch: null,
     notice: null,
   };
@@ -166,11 +178,13 @@ export type EditorAction =
   | { type: 'renderFailed'; message: string }
   | { type: 'renderRecovered' }
   | { type: 'dataViewChanged'; view: DataView }
+  | { type: 'dataCellRevealed'; cell: RevealedCell }
+  | { type: 'dataCellRevealHandled' }
   | { type: 'exportFormatChanged'; format: ExportFormat }
   | { type: 'exportStarted' }
   | { type: 'exportEnded'; message: string }
   | { type: 'exportFailed'; message: string }
-  | { type: 'dialogOpened'; dialog: 'import' | 'json' }
+  | { type: 'dialogOpened'; dialog: 'import' | 'json'; importDraft?: string | null }
   | { type: 'fixPreviewed'; patch: SpecPatch }
   | { type: 'dialogClosed' }
   | { type: 'noticeShown'; message: string; tone?: EditorNotice['tone'] }
@@ -213,7 +227,9 @@ const documentReducers = {
     roles: {},
     previewYear: null,
     selection: EMPTY_SELECTION,
+    revealedCell: null,
     dialog: null,
+    importDraft: null,
     patch: null,
     notice: unavailableReason
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
@@ -229,6 +245,7 @@ const documentReducers = {
     previewYear: null,
     selection: EMPTY_SELECTION,
     dialog: null,
+    importDraft: null,
     visualizeTab: kind === 'new' ? 'chart-type' : state.visualizeTab,
   }),
   sampleChosen: (state) => ({

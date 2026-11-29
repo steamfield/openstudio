@@ -28,10 +28,18 @@ export interface OperationDef<I> {
   /** Sentence case, no final period, names what changed: "Change chart type to Lines", "Rename to “Jobs”". */
   label(input: I, project: StudioProject): string;
   /**
-   * The project after the change. Never mutates `project`.
+   * The project after the change, or the project with a sentence for the author to read once
+   * (a replace that dropped a column, fields chosen again). Never mutates `project`.
    * @throws {OperationRefusedError} With a sentence when the change cannot apply.
    */
-  run(project: StudioProject, input: I, context: OperationContext): StudioProject;
+  run(project: StudioProject, input: I, context: OperationContext): StudioProject | NoticedProject;
+}
+
+/** A changed project with the sentence the editor shows once after the change applies. */
+export interface NoticedProject {
+  project: StudioProject;
+  /** One or two sentences: "Note was not in the new data and was removed." */
+  notice: string;
 }
 
 /** An operation of any input type, as the registry holds it. */
@@ -46,9 +54,12 @@ export interface OperationCall {
 /** Why an operation did not apply: no such operation, bad input, the operation's own rule, a project that fails validation, or an unexpected failure. */
 export type OperationFailureReason = 'unknown' | 'input' | 'refused' | 'invalid' | 'unexpected';
 
-/** The project an operation produced with its label, or why it did not apply. */
+/**
+ * The project an operation produced with its label, and the notice its run gave if any; or why
+ * it did not apply.
+ */
 export type OperationResult =
-  | { ok: true; project: StudioProject; label: string }
+  | { ok: true; project: StudioProject; label: string; notice?: string }
   | {
       ok: false;
       reason: OperationFailureReason;

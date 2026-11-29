@@ -8,7 +8,7 @@ import { StoreProvider } from '../app/StoreProvider';
 import { serializeProject } from '../core/project';
 import { openStore } from '../store/open-store';
 import { titledChart } from '../test/chart-fixtures';
-import { choose } from '../test/data-step';
+import { readAs } from '../test/data-step';
 import { captureProjectDownload, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
@@ -87,7 +87,7 @@ test('a refused edit leaves the full-storage recovery actions available', async 
   await expect.element(retry).toBeVisible();
   await expect.element(library).toBeVisible();
 
-  await choose(studio, 'Type of company', 'Number');
+  await readAs(studio, 'company', 'Number');
 
   await expect.element(notice.getByText(/is not a number/)).toBeVisible();
   await expect.element(status).toHaveTextContent('Not saved');
@@ -122,7 +122,7 @@ test('another editor message leaves both save conflict actions available', async
   const notice = studio.getByRole('region', { name: 'Notification' });
   await expect.element(notice.getByText(CONFLICT_TITLE, { exact: true })).toBeVisible();
 
-  await choose(studio, 'Type of company', 'Number');
+  await readAs(studio, 'company', 'Number');
   await expect.element(notice.getByText(/is not a number/)).toBeVisible();
   await expect.element(notice.getByText(CONFLICT_TITLE, { exact: true })).toBeVisible();
   await expect

@@ -1,6 +1,6 @@
 # 04. Data input and the data grid
 
-> **Status:** PLANNED (2026-11-28): execution plan `plans/sprint-data-grid.md`, critiqued; not started. Its open decisions wait for the user
+> **Status:** DONE (2026-11-29): shipped through `plans/sprint-data-grid.md`, phases tagged `grid-phase-1` to `grid-phase-4`, merged to main
 > **Technical RFC:** none; the technical design is in the execution plan
 > **Execution plan:** [sprint-data-grid.md](sprint-data-grid.md) (critiqued, not started)
 > **Author:** Riley Hilliard

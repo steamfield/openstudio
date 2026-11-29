@@ -1,0 +1,848 @@
+{
+  "bls-unemployment.csv": {
+    "Month": {
+      "format": {
+        "type": "date",
+        "date": "MMM YYYY"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Unemployment rate": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Labor force": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "german-budget.csv": {
+    "Ressort": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Ansatz 2023": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ",",
+          "group": ".",
+          "prefix": "",
+          "suffix": " €",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Ansatz 2024": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ",",
+          "group": ".",
+          "prefix": "",
+          "suffix": " €",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Veränderung": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ",",
+          "group": "",
+          "prefix": "",
+          "suffix": " %",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    }
+  },
+  "uk-poll.csv": {
+    "Party": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Vote share": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "%",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Change": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "%",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Campaign spend": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "£",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    }
+  },
+  "quarterly-gdp.csv": {
+    "Quarter": {
+      "format": {
+        "type": "date",
+        "date": "YYYY Qq"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "GDP growth": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "GDP (billions)": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "election-results.csv": {
+    "County": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Candidate": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Votes": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Share": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "us-daily-cases.csv": {
+    "Date": {
+      "format": {
+        "type": "date",
+        "date": "MM/DD/YYYY"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "New cases": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "7-day average": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "ambiguous-dates.csv": {
+    "Day": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5,
+      "ambiguous": [
+        "DD/MM/YYYY",
+        "MM/DD/YYYY"
+      ]
+    },
+    "Visitors": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    }
+  },
+  "zip-codes.csv": {
+    "ZIP": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 6,
+      "total": 6,
+      "nearMiss": {
+        "format": {
+          "type": "number",
+          "number": {
+            "decimal": ".",
+            "group": "",
+            "prefix": "",
+            "suffix": "",
+            "parensNegative": false
+          }
+        },
+        "matched": 3
+      }
+    },
+    "City": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Households": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "footnoted-rates.csv": {
+    "State": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 10,
+      "total": 10
+    },
+    "Rate": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 10,
+      "total": 10,
+      "nearMiss": {
+        "format": {
+          "type": "number",
+          "number": {
+            "decimal": ".",
+            "group": "",
+            "prefix": "",
+            "suffix": "",
+            "parensNegative": false
+          }
+        },
+        "matched": 9
+      }
+    },
+    "Note": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 1,
+      "total": 1
+    }
+  },
+  "placeholders.csv": {
+    "Country": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Inflation": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 4,
+      "total": 4
+    },
+    "Debt to GDP": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 4,
+      "total": 4
+    },
+    "Report date": {
+      "format": {
+        "type": "date",
+        "date": "ISO"
+      },
+      "matched": 5,
+      "total": 5
+    }
+  },
+  "swiss-rents.csv": {
+    "Monat": {
+      "format": {
+        "type": "date",
+        "date": "YYYY-MM"
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Kanton": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Mietpreis": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "'",
+          "prefix": "CHF ",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    }
+  },
+  "budget-variance.csv": {
+    "Department": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Budget": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "USD ",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Actual": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "USD ",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Variance": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": true
+        }
+      },
+      "matched": 5,
+      "total": 5
+    }
+  },
+  "french-housing.csv": {
+    "Période": {
+      "format": {
+        "type": "date",
+        "date": "MM/YYYY"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Département": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Logements autorisés": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Prix au m²": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ",",
+          "group": " ",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "japan-trade.tsv": {
+    "Month": {
+      "format": {
+        "type": "date",
+        "date": "MMMM YYYY"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Exports (¥ billion)": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "¥",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Imports (¥ billion)": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "¥",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Balance": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "eurostat-quarterly.tsv": {
+    "TIME_PERIOD": {
+      "format": {
+        "type": "date",
+        "date": "YYYY-Qq"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "geo": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "OBS_VALUE": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "fiscal-years.csv": {
+    "Fiscal year": {
+      "format": {
+        "type": "date",
+        "date": "YYYY"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Revenue": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "$",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Spending": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "$",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Deficit": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": ",",
+          "prefix": "$",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "ecb-rates.csv": {
+    "Datum": {
+      "format": {
+        "type": "date",
+        "date": "DD.MM.YYYY"
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Hauptrefinanzierungssatz": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ",",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    },
+    "Einlagesatz": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ",",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 6,
+      "total": 6
+    }
+  },
+  "uk-daily-deaths.csv": {
+    "Date": {
+      "format": {
+        "type": "date",
+        "date": "DD/MM/YYYY"
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Deaths": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Region": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5
+    }
+  },
+  "release-calendar.csv": {
+    "Release": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 4,
+      "total": 4
+    },
+    "Reference period": {
+      "format": {
+        "type": "date",
+        "date": "Qq YYYY"
+      },
+      "matched": 4,
+      "total": 4
+    },
+    "Published": {
+      "format": {
+        "type": "date",
+        "date": "MMM D, YYYY"
+      },
+      "matched": 4,
+      "total": 4
+    },
+    "Next release": {
+      "format": {
+        "type": "date",
+        "date": "D MMM YYYY"
+      },
+      "matched": 4,
+      "total": 4
+    },
+    "Revision": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "",
+          "parensNegative": false
+        }
+      },
+      "matched": 4,
+      "total": 4
+    }
+  },
+  "survey-answers.csv": {
+    "Question": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Yes": {
+      "format": {
+        "type": "text"
+      },
+      "matched": 5,
+      "total": 5,
+      "nearMiss": {
+        "format": {
+          "type": "number",
+          "number": {
+            "decimal": ".",
+            "group": "",
+            "prefix": "",
+            "suffix": "%",
+            "parensNegative": false
+          }
+        },
+        "matched": 4
+      }
+    },
+    "No": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "%",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    },
+    "Don't know": {
+      "format": {
+        "type": "number",
+        "number": {
+          "decimal": ".",
+          "group": "",
+          "prefix": "",
+          "suffix": "%",
+          "parensNegative": false
+        }
+      },
+      "matched": 5,
+      "total": 5
+    }
+  }
+}

@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { expectBadInput } from '../../test/fixtures/operation-assertions';
+import { importDelimited } from '../document';
+import { tableProject } from '../new-chart';
+import { prepareProject, type StudioProject } from '../project';
+import { applyOperation } from './apply';
+import type { OperationCall, OperationContext } from './types';
+
+/** Row identities 1, 2 and on, as an import allocates them. */
+function counter(): () => string {
+  let id = 0;
+  return () => String(++id);
+}
+
+/** Identities new1, new2 and on for the rows an operation adds. */
+function newIds(): OperationContext {
+  let id = 0;
+  return { now: () => 0, newId: () => `new${++id}` };
+}
+
+function apply(project: StudioProject, call: OperationCall) {
+  return applyOperation(project, call, newIds());
+}
+
+function insert(project: StudioProject, at: number, count: number) {
+  return apply(project, { name: 'data.insertRows', input: { at, count } });
+}
+
+function remove(project: StudioProject, rows: string[]) {
+  return apply(project, { name: 'data.deleteRows', input: { rows } });
+}
+
+const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Delaware'];
+const RATES = ['3.1', '6.4', '4.0', '3.3', '5.2', '8.1*', '4.4'];
+/** Seven states whose sixth rate is footnoted, so Rate is a text column with its odd value in row 6. */
+const mixed = tableProject(
+  importDelimited(
+    ['State,Rate', ...STATES.map((state, i) => `${state},${RATES[i]}`)].join('\n'),
+    counter(),
+  ),
+);
+const ids = mixed.source.map((row) => String(row._rowId));
+
+/** The row `insertRows` adds: empty in every column, with `id`. */
+function emptyRow(id: string) {
+  return { _rowId: id, State: null, Rate: null };
+}
+
+describe('data.insertRows', () => {
+  it('adds one empty row at the index with a new identity and shifts the rows below it', () => {
+    const source = [...mixed.source.slice(0, 5), emptyRow('new1'), ...mixed.source.slice(5)];
+    expect(insert(mixed, 5, 1)).toEqual({
+      ok: true,
+      project: prepareProject({ ...mixed, source }, mixed.recipe),
+      label: 'Add a row',
+    });
+  });
+
+  it('keeps every row below an insert under its own identity, so the odd value moves from row 6 to row 7', () => {
+    const result = insert(mixed, 5, 1);
+    if (!result.ok) throw new Error(result.message);
+    const { source } = result.project;
+    expect(source.map((row) => row._rowId)).toEqual([...ids.slice(0, 5), 'new1', ...ids.slice(5)]);
+    expect(source.findIndex((row) => row.Rate === '8.1*')).toBe(6);
+    expect(source[6]).toEqual(mixed.source[5]);
+  });
+
+  it('adds several rows in order, each with its own identity, and labels the count', () => {
+    const source = [...mixed.source, emptyRow('new1'), emptyRow('new2'), emptyRow('new3')];
+    expect(insert(mixed, mixed.source.length, 3)).toEqual({
+      ok: true,
+      project: prepareProject({ ...mixed, source }, mixed.recipe),
+      label: 'Add 3 rows',
+    });
+  });
+
+  it('refuses rows that would pass 20,000 and accepts the one that reaches it', () => {
+    const rows = Array.from({ length: 19_999 }, (_, i) => `r${i},${i}`);
+    const nearlyFull = tableProject(importDelimited(['name,n', ...rows].join('\n'), counter()));
+    expect(insert(nearlyFull, 0, 2)).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Studio accepts up to 20,000 rows.',
+    });
+    const exact = insert(nearlyFull, 0, 1);
+    if (!exact.ok) throw new Error(exact.message);
+    expect(exact.project.source).toHaveLength(20_000);
+  });
+
+  it.each([
+    ['no rows', 0],
+    ['more than 1,000 rows', 1001],
+  ])('refuses %s as input naming the count', (_, count) => {
+    expectBadInput(mixed, 'data.insertRows', { at: 0, count }, 'count');
+  });
+});
+
+describe('data.deleteRows', () => {
+  it('removes the row with that identity and names it by its row number', () => {
+    const source = mixed.source.filter((row) => row._rowId !== ids[3]);
+    expect(remove(mixed, [ids[3]])).toEqual({
+      ok: true,
+      project: prepareProject({ ...mixed, source }, mixed.recipe),
+      label: 'Delete row 4',
+    });
+  });
+
+  it('removes several rows at once and labels the count', () => {
+    const gone = new Set([ids[1], ids[2], ids[5]]);
+    const source = mixed.source.filter((row) => !gone.has(String(row._rowId)));
+    expect(remove(mixed, [ids[1], ids[2], ids[5]])).toEqual({
+      ok: true,
+      project: prepareProject({ ...mixed, source }, mixed.recipe),
+      label: 'Delete 3 rows',
+    });
+  });
+
+  it('removes the odd value with its row, so a column that was mixed has no unread value left', () => {
+    const result = remove(mixed, [ids[5]]);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.source.some((row) => row.Rate === '8.1*')).toBe(false);
+  });
+
+  it('refuses to delete every row', () => {
+    expect(remove(mixed, ids)).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Keep at least one data row.',
+    });
+  });
+
+  it('refuses an identity that is not in the data, naming it, and changes nothing', () => {
+    expect(remove(mixed, [ids[0], 'missing'])).toMatchObject({
+      ok: false,
+      reason: 'refused',
+      message: 'Row missing is not in the data.',
+    });
+  });
+
+  it('refuses an empty list of rows as input naming the field', () => {
+    expectBadInput(mixed, 'data.deleteRows', { rows: [] }, 'rows');
+  });
+});
+
+describe('inserting and deleting together', () => {
+  it('deleting the rows an insert added gives back the original source', () => {
+    const inserted = insert(mixed, 2, 2);
+    if (!inserted.ok) throw new Error(inserted.message);
+    const removed = remove(inserted.project, ['new1', 'new2']);
+    if (!removed.ok) throw new Error(removed.message);
+    expect(removed.project).toEqual(mixed);
+  });
+});

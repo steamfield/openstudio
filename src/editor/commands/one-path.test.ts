@@ -135,15 +135,18 @@ it.each([
 });
 
 it('names every registered operation in an operation test', () => {
+  // Recipe operations are tested beside their step runners in src/core/recipe.
   const names = new Set(
-    readdirSync(path.join(ROOT, 'src/core/operations'))
-      .filter((file) => /\.test\.ts$/.test(file))
-      .flatMap((file) =>
-        Array.from(
-          readSource(`src/core/operations/${file}`).text.matchAll(/(['"`])([\w.]+)\1/g),
-          ([, , name]) => name,
+    ['src/core/operations', 'src/core/recipe'].flatMap((directory) =>
+      readdirSync(path.join(ROOT, directory))
+        .filter((file) => /\.test\.ts$/.test(file))
+        .flatMap((file) =>
+          Array.from(
+            readSource(`${directory}/${file}`).text.matchAll(/(['"`])([\w.]+)\1/g),
+            ([, , name]) => name,
+          ),
         ),
-      ),
+    ),
   );
   const registry = readSource(REGISTRY);
   const offenders = Object.keys(operations)

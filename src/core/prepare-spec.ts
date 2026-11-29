@@ -4,9 +4,13 @@ import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { markOf } from './chart-type';
 import { assertCompositionObservations } from './composition';
+import { fieldType } from './document';
 import { ProjectFormatError } from './errors';
+import { hiddenColumns, keepsBrokenSteps, lastGoodRows, withoutColumns } from './last-good-rows';
 import type { StudioProjectV2 } from './project-format/types';
 import { runRecipe } from './recipe/run';
+import { stackedColumns, stackedFields } from './recipe/stack';
+import { checkRecipeFields } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
 import type { SupportedSpec } from './spec-kind';
@@ -18,32 +22,6 @@ interface PreparedSummary {
   unchanged: boolean;
 }
 
-/**
- * Checks that each step reads columns available at that point in the recipe.
- * @throws Error when a step reads missing fields or uses invalid summary groupings.
- */
-function checkRecipeFields(source: DataRow[], recipe: RecipeStep[]): void {
-  let available = new Set(source.flatMap(Object.keys));
-  for (const step of recipe) {
-    if (step.kind === 'filter') {
-      if (step.conditions.some(({ column }) => !available.has(column)))
-        throw new ProjectFormatError('The filter field is missing from the source.');
-      continue;
-    }
-    const { groupby, field, op } = step;
-    if (
-      !groupby.length ||
-      new Set(groupby).size !== groupby.length ||
-      (op !== 'count' && (groupby.includes(field) || !available.has(field))) ||
-      groupby.some((key) => !available.has(key))
-    )
-      throw new ProjectFormatError(
-        'Choose distinct, available grouping fields and a separate summary field.',
-      );
-    available = new Set([...groupby, summaryField(source, step), groupIdentityField(source)]);
-  }
-}
-
 function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
   const step = recipe.find((step) => step.kind === 'summarize');
   if (!step) return undefined;
@@ -51,20 +29,52 @@ function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
   return { kind, groupby, field, op };
 }
 
+/**
+ * The columns, field metadata and row identity the recipe's stacks leave for its summary and the
+ * chart. Without a stack these are the source's columns and fields, and no identity.
+ */
+interface StackedShape {
+  columns: Set<string>;
+  fields: Record<string, FieldMetadata> | undefined;
+  /** The last stack's identity field, which replaces the source key as each row's identity. */
+  identity?: string;
+  /** The key and value columns the stacks write, in recipe order. */
+  written: string[];
+}
+
+/** What the stacks before the summary leave, walking them in recipe order. */
+function stackedShape(project: StudioProjectV2, recipe: readonly RecipeStep[]): StackedShape {
+  let shape: StackedShape = {
+    columns: new Set(project.source.flatMap(Object.keys)),
+    fields: project.sourceFields,
+    written: [],
+  };
+  for (const step of recipe) {
+    if (step.kind === 'summarize') break;
+    if (step.kind !== 'stack') continue;
+    const { columns, identity } = stackedColumns(shape.columns, step);
+    const valueType = fieldType(project.source, step.columns[0] ?? '', shape.fields);
+    const fields = stackedFields(shape.fields ?? {}, step, identity, valueType);
+    shape = { columns, fields, identity, written: [...shape.written, step.key, step.value] };
+  }
+  return shape;
+}
+
 function preparedFields(
   project: StudioProjectV2,
   summary: PreparedSummary | undefined,
+  stacked: StackedShape,
 ): Record<string, FieldMetadata> | undefined {
-  if (!summary) return project.sourceFields;
+  if (!summary) return stacked.fields;
   // Deliberate edits keep their meaning until the author changes the aggregation.
   if (summary.unchanged) return project.spec.fields;
   const { step, outputField, groupKey } = summary;
   const measure: FieldMetadata =
     step.op === 'count'
       ? { type: 'number', unit: 'rows', measure: 'row-count' }
-      : { ...project.sourceFields?.[step.field], type: 'number' };
+      : { ...stacked.fields?.[step.field], type: 'number' };
   return Object.fromEntries([
-    ...step.groupby.map((key) => [key, project.sourceFields?.[key] ?? {}]),
+    ...step.groupby.map((key) => [key, stacked.fields?.[key] ?? {}]),
     [outputField, measure],
     [groupKey, { type: 'text', role: 'identity' }],
   ]);
@@ -73,8 +83,10 @@ function preparedFields(
 function preparedIdentity(
   { spec, sourceKey }: StudioProjectV2,
   summary: PreparedSummary | undefined,
+  stacked: StackedShape,
 ): string | undefined {
-  if (!summary) return sourceKey;
+  // A stack repeats the source key once per folded column, so its own identity takes over.
+  if (!summary) return stacked.identity ?? sourceKey;
   if (!summary.unchanged) return summary.groupKey;
   if (!('type' in spec)) return spec.encoding.key?.field;
   return spec.type === 'table' ? spec.rowKey : undefined;
@@ -85,9 +97,10 @@ function withPreparedRows(
   data: DataRow[],
   summary: PreparedSummary | undefined,
   available: ReadonlySet<string>,
+  stacked: StackedShape,
 ): SupportedSpec {
-  const spec = { ...project.spec, data, fields: preparedFields(project, summary) };
-  const identity = preparedIdentity(project, summary);
+  const spec = { ...project.spec, data, fields: preparedFields(project, summary, stacked) };
+  const identity = preparedIdentity(project, summary, stacked);
   if (!('type' in spec)) {
     spec.encoding = { ...spec.encoding };
     if (identity) spec.encoding.key = { field: identity, type: 'nominal' };
@@ -96,6 +109,9 @@ function withPreparedRows(
   }
   if (spec.type !== 'table') return spec;
   const columns = (project.sourceColumns ?? spec.columns).filter(({ key }) => available.has(key));
+  for (const key of stacked.written)
+    if (available.has(key) && !columns.some((column) => column.key === key))
+      columns.push({ key, label: key, sortable: true });
   if (summary && !columns.some(({ key }) => key === summary.outputField)) {
     const key = summary.outputField;
     columns.push({ key, label: key, sortable: true });
@@ -151,11 +167,18 @@ function checkVisualization(
 }
 
 /**
- * Rebuilds the spec with prepared rows, metadata, and identity fields.
- * @throws Error when steps, output fields, transforms, or chart observations are incompatible.
+ * Rebuilds the spec with prepared rows, metadata, and identity fields. Hidden columns are left out
+ * of the prepared rows after the recipe runs, so a step may still read them. While a step the
+ * project already holds is broken (it reads a column the source no longer has), the recipe does
+ * not run and the current spec comes back with its last good rows in `spec.data`, less the
+ * columns now hidden or gone from the source.
+ * @throws Error when steps, output fields, transforms, or chart observations are incompatible,
+ *   including a new or edited step that reads a missing column.
  * @throws TypeError when cells cannot be converted to text or chart data cannot be serialized.
  */
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
+  if (keepsBrokenSteps(project, recipe))
+    return { ...project.spec, data: lastGoodRows(project, recipe) };
   checkRecipeFields(project.source, recipe);
   const step = summaryOf(recipe);
   const summary = step && {
@@ -164,11 +187,15 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     outputField: summaryField(project.source, step),
     unchanged: JSON.stringify(step) === JSON.stringify(summaryOf(project.recipe)),
   };
-  const data = runRecipe(project.source, recipe);
+  const hidden = hiddenColumns(project);
+  const data = withoutColumns(runRecipe(project.source, recipe, project.sourceKey), hidden);
+  const stacked = stackedShape(project, recipe);
   const available = new Set(
-    summary ? [...summary.step.groupby, summary.outputField] : project.source.flatMap(Object.keys),
+    (summary ? [...summary.step.groupby, summary.outputField] : [...stacked.columns]).filter(
+      (column) => !hidden.has(column),
+    ),
   );
-  const spec = withPreparedRows(project, data, summary, available);
+  const spec = withPreparedRows(project, data, summary, available, stacked);
   checkVisualization(project, spec, summary, available);
   return spec;
 }

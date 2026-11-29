@@ -2,6 +2,7 @@
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import type { Preparation } from '../../core/project';
+import type { RecipeStep } from '../../core/recipe/types';
 import type { SelectOption } from '../../ui';
 import { fieldOptions, NONE, withNone } from '../field-options';
 import { gridColumns } from './grid';
@@ -112,15 +113,24 @@ export function preparationLine(
     : `${rows}, ${summary.op} of ${summary.field}`;
 }
 
-/** The Recipe section's meta for its Data and Columns steps. */
-export function recipeMeta(preparation: Preparation, managedInColumns = false): string {
-  const data = preparation.filter
-    ? preparation.summary
-      ? 'Filter, summary'
-      : 'Filter'
-    : preparation.summary
-      ? 'Summary'
-      : undefined;
-  if (managedInColumns) return data ? `${data}, Columns` : 'Managed in Columns';
-  return data ?? 'No steps';
+const KIND_NAMES: Record<RecipeStep['kind'], string> = {
+  filter: 'Filter',
+  sort: 'Sort',
+  stack: 'Stack',
+  summarize: 'Summary',
+};
+
+/**
+ * The Recipe section's meta: the kinds of its Data steps in recipe order, each once, such as
+ * "Filter, summary"; then "Columns" when Columns manages a step, or "Managed in Columns" when
+ * every step is managed there; "No steps" for an empty recipe.
+ */
+export function recipeMeta(recipe: readonly RecipeStep[]): string {
+  const kinds = [
+    ...new Set(recipe.filter((step) => step.owner === 'data').map((step) => KIND_NAMES[step.kind])),
+  ];
+  const data = kinds.map((kind, index) => (index ? kind.toLowerCase() : kind)).join(', ');
+  if (recipe.some((step) => step.owner === 'columns'))
+    return data ? `${data}, Columns` : 'Managed in Columns';
+  return data || 'No steps';
 }

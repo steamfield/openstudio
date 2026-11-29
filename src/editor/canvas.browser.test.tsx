@@ -18,13 +18,21 @@ function yearSelect(studio: Studio) {
 }
 
 async function pinObservation(studio: Studio) {
-  // The keyboard reader is the next focus stop after the preview controls.
-  (await yearSelect(studio).findElement()).focus();
-  await studio.userEvent.tab();
-  await studio.userEvent.keyboard('{ArrowRight}{Enter}');
-  await expect
-    .element(details(studio).getByRole('heading', { name: 'Pinned evidence' }))
-    .toBeVisible();
+  const pinned = details(studio).getByRole('heading', { name: 'Pinned evidence' });
+  // The keyboard reader is the next focus stop after the preview controls. Keys go to the frame
+  // that has focus, and parallel test files take it in turn, so each try takes focus back first
+  // and the press repeats until the evidence is pinned.
+  await vi.waitFor(
+    async () => {
+      window.focus();
+      (await yearSelect(studio).findElement()).focus();
+      await studio.userEvent.tab();
+      await studio.userEvent.keyboard('{ArrowRight}{Enter}');
+      expect(pinned.query()).not.toBeNull();
+    },
+    { timeout: 10_000, interval: 200 },
+  );
+  await expect.element(pinned).toBeVisible();
 }
 
 test('the chart SVG and pinned evidence survive a trip through Data, Publish and Visualize', async () => {

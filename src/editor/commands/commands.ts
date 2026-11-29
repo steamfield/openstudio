@@ -6,6 +6,7 @@ import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
+import type { ImportedData } from '../../core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
@@ -13,7 +14,7 @@ import type { ChartStore } from '../../store/types';
 import type { PreviewHandle } from '../canvas/Preview';
 import type { EditorAction, EditorState } from '../state/state';
 import { exportAs, saveFile } from './downloads';
-import { applyJson, type DocumentEdits, importDocument } from './importing';
+import { applyJson, type DocumentEdits, importDocument, importTable } from './importing';
 import { applyOperationResult, runOperation, runOperations } from './run-operation';
 import {
   chooseSample,
@@ -80,6 +81,14 @@ export interface EditorCommands {
    * @throws When an unexpected failure occurs; the dialog reports it.
    */
   importDocument(text: string, options: ImportOptions): Promise<Result>;
+  /**
+   * Imports a table that is already read, such as a workbook sheet through `tableFromCells`: a
+   * new chart, or a replace that keeps the design, then opens Data. Resolves with the reason
+   * when the replace is refused or the new chart cannot be started; the dialog shows it and
+   * nothing changes.
+   * @throws When an unexpected failure occurs; the dialog reports it.
+   */
+  importTable(imported: ImportedData, options: ImportOptions): Promise<Result>;
   /**
    * Applies an edited JSON spec, or opens a new chart when the spec supplies new
    * rows. Resolves with the reason when the JSON is invalid, unsupported, too
@@ -181,6 +190,8 @@ function dialogCommands(deps: CommandDeps) {
     applyInDialog,
     importDocument: (text: string, options: ImportOptions) =>
       importDocument(deps, text, options, dialogEdits),
+    importTable: (imported: ImportedData, options: ImportOptions) =>
+      importTable(deps, imported, options, dialogEdits),
     applyJson: (text: string) => applyJson(deps, dialogEdits, text),
   };
 }

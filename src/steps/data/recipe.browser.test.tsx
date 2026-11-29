@@ -5,6 +5,7 @@ import {
   documentAction,
   downloadProject,
   downloadText,
+  filterRows,
   goToTab,
   groupBy,
   importData,
@@ -47,9 +48,7 @@ async function expectPrepared(studio: Studio, ...rows: string[]) {
 }
 
 async function filterTo(studio: Studio, value: string) {
-  await choose(studio, 'Filter field', 'region', recipe(studio));
-  await choose(studio, 'Keep value', value, recipe(studio));
-  await applyButton(studio).click();
+  await filterRows(studio, [{ column: 'region', op: 'equals', value }]);
 }
 
 test('preparation applies the filter before the summary', async () => {

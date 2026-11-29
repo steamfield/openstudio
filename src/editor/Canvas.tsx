@@ -1,6 +1,6 @@
 /** The chart canvas, preview controls and observation details. */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
-import { type JSX, type RefObject, useRef } from 'react';
+import { type JSX, type RefObject, useRef, useState } from 'react';
 import { type ChartRef, formatRef, refFromElement } from '../core/chart-ref';
 import { ANNOTATION_APPEND_PATH } from '../core/edit';
 import type { SupportedSpec } from '../core/spec-kind';
@@ -20,8 +20,12 @@ import { useEditor } from './EditorProvider';
  * width but takes no height, no pointer and no focus, and gives up the `main`
  * role, so the chart keeps its element and geometry. Revealed by a step change,
  * it scrolls back into view if the page was left scrolled past it.
- * The Preview is never unmounted: with no data it is hidden under the no-data
- * screen, and when it cannot draw, the render-error notice sits above it.
+ * While hidden the chart does no work: a chart opened on the Data step mounts
+ * its Preview only when the canvas is first shown, and a shown chart keeps the
+ * spec it last drew until the canvas is shown again, so editing or scrolling
+ * the Data grid never waits on the chart. Once mounted, the Preview is never
+ * unmounted: with no data it is hidden under the no-data screen, and when it
+ * cannot draw, the render-error notice sits above it.
  * Closing the observation details clears the pins and moves focus to the paper,
  * since the Close button that held it unmounts.
  */
@@ -74,9 +78,35 @@ function useCanvasEdit(
   };
 }
 
+/**
+ * `value` while the canvas is shown; while it is hidden, the value it had when last shown, or
+ * undefined when it has not been shown yet.
+ */
+function useShownValue<T>(value: T, isHidden: boolean): T | undefined {
+  const [shown, setShown] = useState<{ value: T } | undefined>(isHidden ? undefined : { value });
+  if (!isHidden && shown?.value !== value) setShown({ value });
+  return isHidden ? shown?.value : value;
+}
+
+interface PaperProps {
+  paperRef: RefObject<HTMLElement | null>;
+  isHidden: boolean;
+}
+
 /** The paper: the chart at the preview width, as the reader will see it. */
-function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.Element {
-  const { state, dispatch, spec, previewSpec, previewRef, hasData } = useEditor();
+function Paper({ paperRef, isHidden }: PaperProps): JSX.Element {
+  const {
+    state,
+    dispatch,
+    spec: currentSpec,
+    previewSpec: currentPreview,
+    previewRef,
+    hasData,
+  } = useEditor();
+  const shownSpec = useShownValue(currentSpec, isHidden);
+  const shownPreview = useShownValue(currentPreview, isHidden);
+  const spec = shownSpec ?? currentSpec;
+  const previewSpec = shownPreview ?? currentPreview;
   const editing = state.editing && previewSpec === spec;
   const edit = useCanvasEdit(spec);
   return (
@@ -89,19 +119,21 @@ function Paper({ paperRef }: { paperRef: RefObject<HTMLElement | null> }): JSX.E
     >
       <PaperState />
       <div inert={!hasData} className={hasData ? undefined : NO_DATA_PREVIEW_CLASSES}>
-        <Preview
-          ref={previewRef}
-          editing={editing}
-          onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
-          spec={previewSpec}
-          editSource={spec}
-          replay={state.replay}
-          onEdit={edit}
-          onInspect={(selection) => dispatch({ type: 'selectionChanged', selection })}
-          onError={(message) =>
-            dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
-          }
-        />
+        {shownPreview && (
+          <Preview
+            ref={previewRef}
+            editing={editing}
+            onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
+            spec={previewSpec}
+            editSource={spec}
+            replay={state.replay}
+            onEdit={edit}
+            onInspect={(selection) => dispatch({ type: 'selectionChanged', selection })}
+            onError={(message) =>
+              dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
+            }
+          />
+        )}
       </div>
     </section>
   );
@@ -138,7 +170,7 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
     >
       <CanvasToolbar />
       <div className={DESK_CLASSES}>
-        <Paper paperRef={paperRef} />
+        <Paper paperRef={paperRef} isHidden={isHidden} />
         {isChart && hasData && <EditHint />}
         <ObservationDetails
           selection={state.selection}

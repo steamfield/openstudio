@@ -1,7 +1,13 @@
-/** Reads a file dropped or chosen on the new-chart screen into a chart project. */
+/**
+ * Reads a file dropped or chosen on the new-chart screen into a chart project, or into the sheets
+ * of a workbook when the author has to say which one to import.
+ */
 
+import { isWorkbookFile, readDataFile, XLSX_MEDIA_TYPE } from '../charts/read-data-file';
+import type { WorkbookSheet } from '../charts/xlsx';
 import { importDelimited } from '../core/document';
 import { ImportRefusedError, ProjectFormatError } from '../core/errors';
+import { tableFromCells } from '../core/import/table';
 import { tableProject } from '../core/new-chart';
 import { MAX_PROJECT_BYTES, parseProject, type StudioProject } from '../core/project';
 
@@ -12,23 +18,35 @@ const DELIMITED_MEDIA_TYPES = ['text/csv', 'text/tab-separated-values'];
 export const CHART_IMPORT_TYPES = [
   '.csv',
   '.tsv',
+  '.xlsx',
   '.json',
   ...DELIMITED_MEDIA_TYPES,
+  XLSX_MEDIA_TYPE,
   JSON_MEDIA_TYPE,
 ];
 
-function importFormat(file: File): 'json' | 'delimited' {
+/** What a chosen file opens: a project, or a workbook's sheets to choose from. */
+export type ChartImport =
+  | { kind: 'project'; project: StudioProject }
+  | { kind: 'workbook'; sheets: WorkbookSheet[] };
+
+/**
+ * The format of `file` by its extension, else its media type.
+ * @throws {ImportRefusedError} When it is none of the accepted formats.
+ */
+function importFormat(file: File): 'json' | 'delimited' | 'workbook' {
   const name = file.name.toLowerCase();
   if (name.endsWith('.json')) return 'json';
   if (name.endsWith('.csv') || name.endsWith('.tsv')) return 'delimited';
+  if (isWorkbookFile(file)) return 'workbook';
   if (file.type === JSON_MEDIA_TYPE) return 'json';
   if (DELIMITED_MEDIA_TYPES.includes(file.type)) return 'delimited';
-  throw new ImportRefusedError('Choose a CSV, TSV or JSON file.');
+  throw new ImportRefusedError('Choose a CSV, TSV, XLSX or JSON file.');
 }
 
 function parseJson(text: string): StudioProject {
   try {
-    return parseProject(text.replace(/^\uFEFF/, ''));
+    return parseProject(text.replace(/^﻿/, ''));
   } catch (cause) {
     if (cause instanceof SyntaxError) {
       throw new ProjectFormatError('This file is not valid JSON. Check the file and try again.', {
@@ -40,22 +58,28 @@ function parseJson(text: string): StudioProject {
 }
 
 /**
+ * A new table chart from one workbook sheet, with its cells read as Excel typed them.
+ * @throws {ImportRefusedError} or {ProjectFormatError} When the sheet's cells do not make a table.
+ */
+export function sheetProject(sheet: WorkbookSheet): StudioProject {
+  return tableProject(tableFromCells(sheet.cells));
+}
+
+/**
  * Reads a dropped or chosen file using its extension or media type.
  * @throws ImportRefusedError, ProjectFormatError, NewerProjectError or ProjectUpgradeError when the file is unsupported,
  * exceeds an import limit, cannot be read or does not contain a supported dataset or project.
  */
-export async function readChartImportFile(file: File): Promise<StudioProject> {
+export async function readChartImportFile(file: File): Promise<ChartImport> {
   const format = importFormat(file);
   if (file.size > MAX_PROJECT_BYTES) {
     throw new ImportRefusedError(
       'Choose a project smaller than 20 MB. CSV, TSV and plain JSON are limited to 5 MB.',
     );
   }
-  let text: string;
-  try {
-    text = await file.text();
-  } catch (cause) {
-    throw new ImportRefusedError('The file could not be read. Try choosing it again.', { cause });
-  }
-  return format === 'json' ? parseJson(text) : tableProject(importDelimited(text));
+  const contents = await readDataFile(file);
+  if (contents.kind === 'workbook') return { kind: 'workbook', sheets: contents.sheets };
+  const project =
+    format === 'json' ? parseJson(contents.text) : tableProject(importDelimited(contents.text));
+  return { kind: 'project', project };
 }

@@ -7,6 +7,7 @@ import { newProject, serializeProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
 import { openStore } from '../store/open-store';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
+import { expectCell } from '../test/grid';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
@@ -226,9 +227,7 @@ test('Duplicate copies the displayed chart after another tab saves a newer versi
       }),
     )
     .toBeVisible();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'revenue, row 1', exact: true }))
-    .toHaveValue('280');
+  await expectCell(studio, 'revenue', 1, '280');
   expect(chartPrefix()).not.toBe(`#/chart/${route.id}`);
   expect(await store.get(route.id)).toEqual({ meta: otherMeta, body: otherBody });
 });

@@ -1,12 +1,12 @@
 /** Reads and writes Studio projects and applies their recipes to the authored visualization. */
 
-import type { DataRow, FieldMetadata, VizSpec } from '@opendata-ai/openchart-core';
-import { runTransforms } from '@opendata-ai/openchart-engine';
+import type { DataRow, VizSpec } from '@opendata-ai/openchart-core';
 import { deriveChartType } from './chart-type';
-import { checkImportSize, fieldType } from './document';
+import { checkImportSize } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
+import { checkColumnMeta, checkSourceReading } from './project-format/column-meta';
 import { isPlainObject } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
 import type { StudioProjectV2 } from './project-format/types';
@@ -19,6 +19,7 @@ import { isSupported } from './spec-kind';
 export { newProject } from './project-format/new-project';
 export { validateProjectSpec } from './project-format/validate-spec';
 export type { Preparation } from './recipe/legacy';
+export { type ReplacedSource, replacedSource, replaceSource } from './replace-source';
 
 /** The current Studio project envelope. */
 export type StudioProject = StudioProjectV2;
@@ -58,6 +59,7 @@ export function prepareRows(source: DataRow[], preparation: Preparation): DataRo
 export function prepareProject(project: StudioProject, recipe: RecipeStep[]): StudioProject {
   return { ...project, recipe, spec: prepareSpec(project, recipe) };
 }
+
 /**
  * Recovers a Studio project from its envelope or a legacy plain spec.
  * @throws SyntaxError when the text contains invalid JSON.
@@ -74,6 +76,8 @@ export function parseProject(text: string): StudioProject {
   const envelope = isPlainObject(value) && value.format === 'openchart-studio';
   if (!envelope) checkImportSize(text);
   const project = parseEnvelope(value);
+  if (project.columns !== undefined) checkColumnMeta(project.columns);
+  if (project.sourceReading !== undefined) checkSourceReading(project.sourceReading);
   if (!envelope || value.version !== 2) return project;
   return { ...project, spec: checkedPreparedSpec(project, project.recipe) };
 }
@@ -84,7 +88,11 @@ export function parseProject(text: string): StudioProject {
  */
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
   if (!isSupported(spec)) throw new ProjectFormatError('Choose a chart, map, or table.');
-  const hasSummary = project.recipe.some((step) => step.kind === 'summarize');
+  // A summary or a stack gives the spec rows of another shape, so its fields and key are not the
+  // source's and must not replace them.
+  const reshapesRows = project.recipe.some(
+    (step) => step.kind === 'summarize' || step.kind === 'stack',
+  );
   const available = new Set(project.spec.data.flatMap(Object.keys));
   const sourceKeys = new Set(project.source.flatMap(Object.keys));
   const sourceColumns =
@@ -92,14 +100,14 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
       ? [
           // Summary-derived columns such as "Row count" exist only in the prepared rows.
           ...spec.columns.filter((column) => sourceKeys.has(column.key)),
-          ...(hasSummary ? (project.sourceColumns ?? []) : []).filter(
+          ...(reshapesRows ? (project.sourceColumns ?? []) : []).filter(
             (column) =>
               !available.has(column.key) && !spec.columns.some((next) => next.key === column.key),
           ),
         ]
       : project.sourceColumns;
-  const sourceFields = hasSummary ? project.sourceFields : spec.fields;
-  const sourceKey = hasSummary
+  const sourceFields = reshapesRows ? project.sourceFields : spec.fields;
+  const sourceKey = reshapesRows
     ? project.sourceKey
     : 'type' in spec
       ? spec.type === 'table'
@@ -116,66 +124,13 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
   };
 }
 
-/**
- * Replaces source values while retaining the document and explicit preparation.
- * @throws ProjectFormatError when a mapping is incomplete or reuses a replacement column, an axis loses numeric
- * data, or the preparation cannot be applied to the new source.
- * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
- */
-export function replaceSource(
-  project: StudioProject,
-  imported: import('./document').ImportedData,
-  mapping: Record<string, string>,
-): StudioProject {
-  const expected = [...new Set(project.source.flatMap(Object.keys))].filter(
-    (key) => project.sourceFields?.[key]?.role !== 'identity',
+/** The source field holding each row's identity value, if the source has one. */
+export function sourceIdentityField({
+  sourceKey,
+  sourceFields,
+}: StudioProject): string | undefined {
+  return (
+    sourceKey ??
+    Object.keys(sourceFields ?? {}).find((field) => sourceFields?.[field]?.role === 'identity')
   );
-  const resolved = expected.map((field) => [
-    field,
-    mapping[field] ?? (field in imported.fields ? field : ''),
-  ]);
-  const missing = resolved.filter(([, from]) => !from || !(from in imported.fields));
-  if (missing.length)
-    throw new ProjectFormatError(
-      `Map the replacement fields: ${missing.map(([field]) => field).join(', ')}.`,
-    );
-  if (new Set(resolved.map(([, from]) => from)).size !== resolved.length)
-    throw new ProjectFormatError('Map each existing field to a different replacement column.');
-  const key =
-    project.sourceKey ??
-    Object.keys(project.sourceFields ?? {}).find(
-      (field) => project.sourceFields?.[field]?.role === 'identity',
-    ) ??
-    imported.key;
-  const source = imported.rows.map((row) =>
-    Object.fromEntries([
-      [key, row[imported.key]],
-      ...resolved.map(([to, from]) => [to, row[from]]),
-    ]),
-  );
-  const sourceFields: Record<string, FieldMetadata> = Object.fromEntries([
-    [key, { type: 'text', role: 'identity' }],
-    ...resolved.map(([to, from]) => [
-      to,
-      { ...project.sourceFields?.[to], type: imported.fields[from] },
-    ]),
-  ]);
-  const next = prepareProject({ ...project, source, sourceFields, sourceKey: key }, project.recipe);
-  if (!('type' in next.spec)) {
-    const observations = next.spec.transform
-      ? runTransforms(next.spec.data, next.spec.transform)
-      : next.spec.data;
-    for (const axis of ['x', 'y'] as const) {
-      const channel = next.spec.encoding[axis];
-      if (
-        channel?.type === 'quantitative' &&
-        (sourceFields[channel.field]?.type ??
-          fieldType(observations, channel.field, next.spec.fields)) !== 'number'
-      )
-        throw new ProjectFormatError(
-          `The ${channel.field} axis needs numeric data. Correct the replacement column before importing.`,
-        );
-    }
-  }
-  return next;
 }
