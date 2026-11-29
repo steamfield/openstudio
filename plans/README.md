@@ -141,7 +141,7 @@ Nothing else starts until 01, 02 and 20 land. Every later spec adds interface an
 | --- | --- | --- | --- |
 | [01 Design system and DESIGN.md](01-design-system.md) (done 2026-11-28, merged to main in 0b86e9d) | A design system artifact, `DESIGN.md`, tokens and primitives; mocks for the new editor | M | None |
 | [02 Editor workflow](02-editor-workflow.md) (done 2026-11-28, merged to main in 0b86e9d; click-to-select waits for 21) | Data, Visualize, Publish; click any chart element to select it | L | 01, 21 |
-| [20 Project format and operations](20-project-format-and-operations.md) (done 2026-11-28: every phase of [the sprint plan](sprint-operations-library.md) merged to main; the final review over the sprint diff has not run) | One file format and one kind of change under every control, the assistant and the API | M | None |
+| [20 Project format and operations](20-project-format-and-operations.md) (done 2026-11-28: every phase of [the sprint plan](sprint-operations-library.md) merged to main; final review fixes, the structure refactor and the error-handling pass merged 2026-11-29) | One file format and one kind of change under every control, the assistant and the API | M | None |
 | [21 OpenChart engine work](21-openchart-engine-work.md) | Selection, locale, logo, table rendering and the rest, landed in the engine | L, ongoing | None |
 
 Also in phase 0, and not a spec: recruit five to eight newsroom design partners. About twenty success criteria in these specs are moderated tests or pilot reviews, and several phase 2 decisions say "ask the first teams". No interviews were done for this plan.
@@ -154,7 +154,7 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 | [05 Chart catalog](05-chart-catalog.md) | A gallery of about 20 types with suggestions | L | 02, 04, 20 |
 | [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
-| [03 Local chart library](03-chart-library.md) (done 2026-11-28: every phase of `sprint-operations-library.md` merged to main; the final review over the sprint diff has not run) | Many charts, thumbnails, search, backup | M | 02 |
+| [03 Local chart library](03-chart-library.md) (done 2026-11-28: every phase of `sprint-operations-library.md` merged to main; final review fixes, the structure refactor and the error-handling pass merged 2026-11-29) | Many charts, thumbnails, search, backup | M | 02 |
 | [09 Tables](09-tables.md) (planned 2026-11-29 in [sprint-tables.md](sprint-tables.md), critiqued, with the engine work it needs from 21 as its phase 2; not started; open decisions wait for the user) | Column-first table editing | S | 01, 02, 21 |
 | [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 21 |
 | [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 10 |
