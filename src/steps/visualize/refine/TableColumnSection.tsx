@@ -1,4 +1,4 @@
-/** The Refine controls for one table column. */
+/** The selected table column's settings panel in Refine, opened from the Columns list. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
@@ -21,16 +21,24 @@ export interface TableColumnSectionProps {
   index: number;
 }
 
-/** Heading, Show as, alignment, width, priority, sorting and position for one column, with a number format for numeric fields. */
+/** Heading, Show as, alignment, width, priority and sorting for the selected column, with a number format for numeric fields. */
 export function TableColumnSection({ spec, index }: TableColumnSectionProps): JSX.Element {
-  const { apply } = useEditor();
+  const { apply, dispatch } = useEditor();
   const column = spec.columns[index];
   const target = { ref: formatRef({ kind: 'column', field: column.key }), columnIndex: index };
   const heading = column.label ?? column.key;
   const numeric = fieldType(spec.data, column.key, spec.fields) === 'number';
 
   return (
-    <Section title={heading} meta="Column" defaultExpanded={false}>
+    <Section title={heading} meta="Column">
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          icon="close"
+          aria-label="Close column settings"
+          onPress={() => dispatch({ type: 'tableColumnSelected', selection: null })}
+        />
+      </div>
       <Field label="Column heading">
         <DraftTextField
           label="Column heading"
@@ -73,14 +81,6 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
           apply({ name: 'tableColumn.setSortable', input: { ...target, sortable } })
         }
       />
-      <div>
-        <Button
-          isDisabled={index === 0}
-          onPress={() => apply({ name: 'tableColumn.moveEarlier', input: target })}
-        >
-          Move column earlier
-        </Button>
-      </div>
     </Section>
   );
 }

@@ -4,6 +4,7 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { visibleFields } from '../composition';
 import type { ColumnMeta, StoredTableColumn } from '../project-format/types';
 
 /** One row of the column list: a column the table shows, or a data field it does not. */
@@ -16,16 +17,49 @@ export interface TableField {
   index: number | null;
 }
 
+/** One column of a table spec. */
+type TableColumn = TableSpec['columns'][number];
+
+/** The priority `composeTable` gives every column after the first two. */
+const APPENDED_PRIORITY = 2;
+
+/** A hidden field's heading: the label kept from its column, else its field label, else the field. */
+function hiddenHeading(spec: TableSpec, field: string, stored?: StoredTableColumn): string {
+  return stored?.label || spec.fields?.[field]?.label || field;
+}
+
 /**
  * The shown columns in order, then the data fields no column shows, in data order (first
- * appearance across `spec.data`).
+ * appearance across `spec.data`). Row identity fields are left out, as `composeTable` leaves them
+ * out of a new table.
  * @param columns The project's `columns`, whose `tableColumn` gives a hidden field its heading.
  */
 export function tableFields(
-  _spec: TableSpec,
-  _columns?: Readonly<Record<string, ColumnMeta>>,
+  spec: TableSpec,
+  columns?: Readonly<Record<string, ColumnMeta>>,
 ): TableField[] {
-  throw new Error('not implemented');
+  const shown = spec.columns.map((column, index) => ({
+    field: column.key,
+    heading: column.label || column.key,
+    index,
+  }));
+  const shownFields = new Set(spec.columns.map((column) => column.key));
+  const hidden = visibleFields(spec)
+    .filter((field) => !shownFields.has(field))
+    .map((field) => ({
+      field,
+      heading: hiddenHeading(spec, field, columns?.[field]?.tableColumn),
+      index: null,
+    }));
+  return [...shown, ...hidden];
+}
+
+/** @throws {RangeError} When `index` is not an index in `spec.columns`. */
+function requireColumnIndex(spec: TableSpec, index: number): void {
+  if (Number.isSafeInteger(index) && index >= 0 && index < spec.columns.length) return;
+  throw new RangeError(
+    `Column index ${index} is out of range: the table has columns 0 to ${spec.columns.length - 1}.`,
+  );
 }
 
 /**
@@ -33,8 +67,24 @@ export function tableFields(
  * when `from === to`.
  * @throws {RangeError} When `from` or `to` is not an index in `spec.columns`.
  */
-export function moveColumn(_spec: TableSpec, _from: number, _to: number): TableSpec {
-  throw new Error('not implemented');
+export function moveColumn(spec: TableSpec, from: number, to: number): TableSpec {
+  requireColumnIndex(spec, from);
+  requireColumnIndex(spec, to);
+  if (from === to) return spec;
+  const columns = [...spec.columns];
+  const [moved] = columns.splice(from, 1);
+  columns.splice(to, 0, moved);
+  return { ...spec, columns };
+}
+
+/** The column `composeTable` would give `field`, headed by its field label or the field. */
+function defaultColumn(spec: TableSpec, field: string): TableColumn {
+  return {
+    key: field,
+    label: spec.fields?.[field]?.label || field,
+    sortable: true,
+    priority: APPENDED_PRIORITY,
+  };
 }
 
 /**
@@ -43,11 +93,12 @@ export function moveColumn(_spec: TableSpec, _from: number, _to: number): TableS
  * or the field.
  */
 export function withColumnShown(
-  _spec: TableSpec,
-  _field: string,
-  _stored?: StoredTableColumn,
+  spec: TableSpec,
+  field: string,
+  stored?: StoredTableColumn,
 ): TableSpec {
-  throw new Error('not implemented');
+  const column = stored ? { key: field, ...stored } : defaultColumn(spec, field);
+  return { ...spec, columns: [...spec.columns, column] };
 }
 
 /**
@@ -56,8 +107,11 @@ export function withColumnShown(
  * @throws {RangeError} When `index` is not an index in `spec.columns`.
  */
 export function withColumnHidden(
-  _spec: TableSpec,
-  _index: number,
+  spec: TableSpec,
+  index: number,
 ): { spec: TableSpec; stored: StoredTableColumn } {
-  throw new Error('not implemented');
+  requireColumnIndex(spec, index);
+  const { key: _key, ...stored } = spec.columns[index];
+  const columns = spec.columns.filter((_column, position) => position !== index);
+  return { spec: { ...spec, columns }, stored };
 }

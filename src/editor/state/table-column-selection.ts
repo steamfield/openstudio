@@ -1,9 +1,10 @@
 /**
  * Resolves the selected table column against the current spec, and follows it through a move or a
- * hide. Reads the spec only. Pure.
+ * hide, an undo or a redo. Reads the spec only. Pure.
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { type SupportedSpec, tableOf } from '../../core/spec-kind';
 import type { TableColumnSelection } from './state';
 
 /**
@@ -12,26 +13,57 @@ import type { TableColumnSelection } from './state';
  * which closes the settings.
  */
 export function selectedColumnIndex(
-  _spec: TableSpec,
-  _selection: TableColumnSelection | null,
+  spec: TableSpec,
+  selection: TableColumnSelection | null,
 ): number | null {
-  // Scaffold: no column opens until 3/a lands, so Refine keeps working for 3/b's tests.
-  return null;
+  if (!selection) return null;
+  if (spec.columns[selection.index]?.key === selection.field) return selection.index;
+  const showing = spec.columns.flatMap((column, index) =>
+    column.key === selection.field ? [index] : [],
+  );
+  return showing.length === 1 ? showing[0] : null;
+}
+
+/** The index a column at `index` ends at after the column at `from` moves to `to`. */
+function indexAfterMove(index: number, from: number, to: number): number {
+  if (index === from) return to;
+  if (from < index && to >= index) return index - 1;
+  if (from > index && to <= index) return index + 1;
+  return index;
 }
 
 /** The selection after moving the column at `from` to `to`; follows the selected column wherever it lands. */
 export function selectionAfterMove(
-  _selection: TableColumnSelection | null,
-  _from: number,
-  _to: number,
+  selection: TableColumnSelection | null,
+  from: number,
+  to: number,
 ): TableColumnSelection | null {
-  throw new Error('not implemented');
+  if (!selection) return null;
+  const index = indexAfterMove(selection.index, from, to);
+  return index === selection.index ? selection : { ...selection, index };
 }
 
 /** The selection after hiding the column at `index`: null when it was the selected one, else the shifted index. */
 export function selectionAfterHide(
-  _selection: TableColumnSelection | null,
-  _index: number,
+  selection: TableColumnSelection | null,
+  index: number,
 ): TableColumnSelection | null {
-  throw new Error('not implemented');
+  if (!selection || selection.index === index) return null;
+  return selection.index > index ? { ...selection, index: selection.index - 1 } : selection;
+}
+
+/**
+ * The selection after an undo or redo restores `spec`. Kept only when one column shows its field,
+ * since then `selectedColumnIndex` finds that column whatever its index; with two columns for the
+ * field the restored index may name the other one, so the settings close. A chart or map keeps it,
+ * as no column is open there.
+ */
+export function selectionAfterHistory(
+  selection: TableColumnSelection | null,
+  spec: SupportedSpec,
+): TableColumnSelection | null {
+  const table = tableOf(spec);
+  if (!selection || !table) return selection;
+  const showing = table.columns.filter((column) => column.key === selection.field);
+  return showing.length === 1 ? selection : null;
 }

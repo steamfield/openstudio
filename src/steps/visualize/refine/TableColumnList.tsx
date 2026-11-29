@@ -1,12 +1,22 @@
 /**
- * The table's columns in Refine. Scaffold: one section per column, as Refine showed them before
- * the reorderable list; 3/a replaces it with the list.
+ * The table's Columns list in Refine: every shown column in order, then the data fields the table
+ * does not show. Rows reorder by drag, show or hide by their checkbox, and open a column's settings
+ * from its heading. Keeps the selected column with it through a move or a hide.
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { type JSX, useState } from 'react';
-import { TableColumnSection } from './TableColumnSection';
-import type { TableColumn } from './table-map-options';
+import type { JSX } from 'react';
+import { formatRef } from '../../../core/chart-ref';
+import { type TableField, tableFields } from '../../../core/table/columns';
+import { useEditor } from '../../../editor/EditorProvider';
+import type { TableColumnSelection } from '../../../editor/state/state';
+import {
+  selectedColumnIndex,
+  selectionAfterHide,
+  selectionAfterMove,
+} from '../../../editor/state/table-column-selection';
+import { Button, Checkbox, ReorderList } from '../../../ui';
+import { CELL_VISUALIZATION_OPTIONS, cellVisualization } from './table-map-options';
 
 /** Props for {@link TableColumnList}. */
 export interface TableColumnListProps {
@@ -14,59 +24,106 @@ export interface TableColumnListProps {
   spec: TableSpec;
 }
 
-interface ColumnSectionKey {
-  column: TableColumn;
-  key: number;
+/** A row's key: shown columns by position, since two may show one field; hidden fields by name. */
+function rowKey({ field, index }: TableField): string {
+  return index === null ? `field:${field}` : `column:${index}`;
 }
 
-interface ColumnSections {
-  columns: TableSpec['columns'];
-  sections: ColumnSectionKey[];
-  nextKey: number;
+/** The "Show as" label of the column at `index`, such as "Bar". */
+function showAsLabel(spec: TableSpec, index: number): string {
+  const current = cellVisualization(spec.columns[index]);
+  return CELL_VISUALIZATION_OPTIONS.find((option) => option.value === current)?.label ?? '';
 }
 
-function groupSections<Key>(
-  sections: ColumnSectionKey[],
-  groupBy: (column: TableColumn) => Key,
-): Map<Key, ColumnSectionKey[]> {
-  const groups = new Map<Key, ColumnSectionKey[]>();
-  for (const section of sections) {
-    const key = groupBy(section.column);
-    const group = groups.get(key);
-    if (group) group.push(section);
-    else groups.set(key, [section]);
-  }
-  return groups;
+/** The column target operations take for the shown column at `index`. */
+function columnTarget(spec: TableSpec, index: number) {
+  return { ref: formatRef({ kind: 'column', field: spec.columns[index].key }), columnIndex: index };
 }
 
-function columnSections(columns: TableSpec['columns'], previous?: ColumnSections): ColumnSections {
-  const prior = previous?.sections ?? [];
-  // A move keeps the column objects. An edit replaces one object, so reuse its remaining key by field.
-  const byColumn = groupSections(prior, (column) => column);
-  const retained = columns.map((column) => byColumn.get(column)?.shift());
-  const used = new Set(retained);
-  const byField = groupSections(
-    prior.filter((section) => !used.has(section)),
-    (column) => column.key,
-  );
-  let nextKey = previous?.nextKey ?? 0;
-  const sections = columns.map((column, index) => ({
-    column,
-    key: retained[index]?.key ?? byField.get(column.key)?.shift()?.key ?? nextKey++,
-  }));
-  return { columns, sections, nextKey };
+/** Props for {@link ColumnRow}. */
+interface ColumnRowProps {
+  spec: TableSpec;
+  row: TableField;
+  onShownChange: (row: TableField, shown: boolean) => void;
+  onOpen: (selection: TableColumnSelection) => void;
 }
 
-/** One section for each table column, keyed so an open section stays open through a move. */
-export function TableColumnList({ spec }: TableColumnListProps): JSX.Element {
-  const [prior, setPrior] = useState(() => columnSections(spec.columns));
-  const current = prior.columns === spec.columns ? prior : columnSections(spec.columns, prior);
-  if (current !== prior) setPrior(current);
+/**
+ * The heading takes the row's spare width and truncates, with the full text on hover; the
+ * button inside it may shrink below its text so the Show as meta stays in view.
+ */
+const HEADING_CLASSES = 'flex min-w-0 flex-1 [&>*]:min-w-0';
+const HIDDEN_HEADING_CLASSES = 'type-body min-w-0 flex-1 truncate text-muted';
+const META_CLASSES = 'type-caption shrink-0 text-muted';
+
+/** One row's content: the Show checkbox, the heading (a button for a shown column) and its Show as. */
+function ColumnRow({ spec, row, onShownChange, onOpen }: ColumnRowProps): JSX.Element {
+  const { field, heading, index } = row;
   return (
     <>
-      {current.sections.map(({ key }, index) => (
-        <TableColumnSection key={key} spec={spec} index={index} />
-      ))}
+      <Checkbox
+        label={`Show ${heading}`}
+        hideLabel
+        value={index !== null}
+        onChange={(shown) => onShownChange(row, shown)}
+      />
+      {index === null ? (
+        <span className={HIDDEN_HEADING_CLASSES} title={heading}>
+          {heading}
+        </span>
+      ) : (
+        <span className={HEADING_CLASSES} title={heading}>
+          <Button variant="text" onPress={() => onOpen({ field, index })}>
+            <span className="truncate">{heading}</span>
+          </Button>
+        </span>
+      )}
+      {index !== null && <span className={META_CLASSES}>{showAsLabel(spec, index)}</span>}
     </>
+  );
+}
+
+/** The reorderable column list with show and hide, which opens the settings of the column pressed. */
+export function TableColumnList({ spec }: TableColumnListProps): JSX.Element {
+  const { apply, dispatch, state } = useEditor();
+  const rows = tableFields(spec, state.history.present.columns);
+  const index = selectedColumnIndex(spec, state.tableColumn);
+  const selection = index === null || !state.tableColumn ? null : { ...state.tableColumn, index };
+  const select = (next: TableColumnSelection | null) =>
+    dispatch({ type: 'tableColumnSelected', selection: next });
+
+  const move = (from: number, to: number) => {
+    const input = { ...columnTarget(spec, from), to };
+    if (apply({ name: 'tableColumn.move', input })) select(selectionAfterMove(selection, from, to));
+  };
+  const setShown = ({ field, index: at }: TableField, shown: boolean) => {
+    if (shown) {
+      apply({ name: 'table.showColumn', input: { field } });
+      return;
+    }
+    if (at === null) return;
+    if (apply({ name: 'tableColumn.hide', input: columnTarget(spec, at) }))
+      select(selectionAfterHide(selection, at));
+  };
+
+  const open = ({ field, index: at }: TableField) => {
+    if (at !== null) select({ field, index: at });
+  };
+
+  return (
+    <div className="border-t border-line px-3 pt-2 pb-3">
+      <ReorderList
+        label="Columns"
+        items={rows}
+        getKey={rowKey}
+        getTextValue={(row) => row.heading}
+        isDraggable={(row) => row.index !== null}
+        selectedKey={index === null ? null : `column:${index}`}
+        onSelect={open}
+        onReorder={move}
+      >
+        {(row) => <ColumnRow spec={spec} row={row} onShownChange={setShown} onOpen={select} />}
+      </ReorderList>
+    </div>
   );
 }
