@@ -1,3 +1,4 @@
+import type { TableSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
 import { importDelimited } from '../../core/document';
 import { tableProject } from '../../core/new-chart';
@@ -286,8 +287,11 @@ test('copying one cell puts its text alone on the clipboard', async () => {
 
 test('a hidden column stays in the grid and in a copy of the range across it', async () => {
   const shown = tableProject(importDelimited(AMOUNTS));
+  // A column the table shows cannot be hidden, so the table leaves Note out, as it would first.
+  const spec = shown.spec as TableSpec;
   const project = {
     ...shown,
+    spec: { ...spec, columns: spec.columns.filter(({ key }) => key !== 'Note') },
     columns: { ...shown.columns, Note: { ...shown.columns?.Note, hidden: true } },
   };
   const studio = await renderStudio({ hash: '#/data', project });

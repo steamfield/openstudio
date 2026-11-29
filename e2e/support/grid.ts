@@ -25,20 +25,42 @@ export function cell(scope: Scope, column: string, row: number): Locator {
 }
 
 /**
- * Scrolls the grid so row `row` is rendered, when it is not already, from the height of a
- * rendered cell.
- * @throws When the grid has no rendered cell to measure or the row never renders.
+ * Scrolls the grid so the cell for `column` in row `row` is in view and takes a pointer press:
+ * down to the row from the height of a rendered cell, then right a half view at a time until the
+ * cell renders (the grid renders only the rows and columns in view), then the cell into full
+ * view. It then waits for the scroll to settle, since React Aria ignores presses while the grid
+ * scrolls and a press on a half-shown cell would make Playwright scroll it again.
+ * @throws When the grid has no rendered cell to measure or the cell never renders.
  */
 async function showRow(scope: Scope, column: string, row: number): Promise<void> {
   const grid = dataGrid(scope);
+  const target = cell(scope, column, row);
   await expect(grid).toBeVisible();
-  if ((await cell(scope, column, row).count()) > 0) return;
-  await grid.evaluate((element, index) => {
-    const rendered = element.querySelector<HTMLElement>('[role="gridcell"]');
-    if (!rendered) throw new Error('The Data editor grid has no rows to scroll through.');
-    element.scrollTop = index * rendered.getBoundingClientRect().height;
-  }, row - 1);
-  await expect(cell(scope, column, row)).toBeVisible();
+  if ((await target.count()) === 0) {
+    await grid.evaluate((element, index) => {
+      const rendered = element.querySelector<HTMLElement>('[role="gridcell"]');
+      if (!rendered) throw new Error('The Data editor grid has no rows to scroll through.');
+      element.scrollTop = index * rendered.getBoundingClientRect().height;
+      element.scrollLeft = 0;
+    }, row - 1);
+    await expect(async () => {
+      if ((await target.count()) > 0) return;
+      await grid.evaluate((element) => {
+        element.scrollLeft += element.clientWidth / 2;
+      });
+      throw new Error(`${column}, row ${row} is not rendered yet.`);
+    }).toPass({ intervals: [100], timeout: 10_000 });
+  }
+  await target.evaluate((element) => element.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  await expect
+    .poll(() =>
+      target.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return hit !== null && element.contains(hit);
+      }),
+    )
+    .toBe(true);
 }
 
 /**

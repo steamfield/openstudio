@@ -1,3 +1,4 @@
+import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../test/fixtures/operation-assertions';
 import type { ImportedData } from '../document';
@@ -56,8 +57,15 @@ const mapping = { region: 'place', value: 'amount', note: 'remark' };
 /** The first table with its note column hidden. */
 function withHiddenNote(): StudioProject {
   const project = tableProject(first);
-  const columns = project.columns ?? {};
-  return { ...project, columns: { ...columns, note: { ...columns.note, hidden: true } } };
+  // A column the table shows cannot be hidden, so the table leaves Note out first.
+  const spec = project.spec as TableSpec;
+  const withoutNote = {
+    ...project,
+    spec: { ...spec, columns: spec.columns.filter(({ key }) => key !== 'note') },
+  };
+  const result = run(withoutNote, 'data.setColumnHidden', { column: 'note', hidden: true });
+  if (!result.ok) throw new Error(`Hiding note was refused: ${result.message}`);
+  return result.project;
 }
 
 /** The error `run` throws; fails the test when it returns. */
