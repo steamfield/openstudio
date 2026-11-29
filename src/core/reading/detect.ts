@@ -5,12 +5,11 @@
  * half its values read under one format.
  */
 
-import { detectDatePatterns, readDate } from './dates';
-import { detectNumberFormat, readNumber } from './numbers';
+import { isEmptyValue, readValue } from './cells';
+import { detectDatePatterns } from './dates';
+import { detectNumberFormat } from './numbers';
 import type { ColumnFormat, ColumnReading } from './types';
 
-/** Values that mean "no value" in number and date columns, so they count as empty. */
-const PLACEHOLDERS: ReadonlySet<string> = new Set(['-', '–', '—', 'n/a', 'N/A', 'NA', '..', '…']);
 /** How many unread rows a reading lists. */
 const MAX_UNREAD_ROWS = 20;
 const TEXT_FORMAT: ColumnFormat = { type: 'text' };
@@ -19,25 +18,6 @@ const TEXT_FORMAT: ColumnFormat = { type: 'text' };
 interface Candidate {
   format: ColumnFormat;
   matched: number;
-}
-
-/**
- * Whether trimmed `text` is empty for reading: blank, or one of the placeholders such as `n/a`.
- * @throws Never.
- */
-export function isEmptyValue(text: string): boolean {
-  return text === '' || PLACEHOLDERS.has(text);
-}
-
-/**
- * Whether trimmed, non-empty `text` reads under the number or date `format`. Text formats read
- * everything.
- * @throws Never.
- */
-export function readsUnder(text: string, format: ColumnFormat): boolean {
-  if (format.type === 'number') return readNumber(text, format.number) !== null;
-  if (format.type === 'date') return readDate(text, format.date) !== null;
-  return true;
 }
 
 /**
@@ -92,7 +72,7 @@ function unreadRows(trimmed: readonly string[], format: ColumnFormat): number[] 
   const rows: number[] = [];
   for (const [row, value] of trimmed.entries()) {
     if (rows.length === MAX_UNREAD_ROWS) break;
-    if (!isEmptyValue(value) && !readsUnder(value, format)) rows.push(row);
+    if (!isEmptyValue(value) && readValue(value, format) === undefined) rows.push(row);
   }
   return rows;
 }

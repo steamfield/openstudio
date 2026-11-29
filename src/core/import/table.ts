@@ -5,22 +5,19 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import type { Cell, FieldType, ImportedData } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import type { ColumnMeta } from '../project-format/types';
-import { readCell } from '../reading/cells';
+import { columnFormat, readValue } from '../reading/cells';
 import { readColumn } from '../reading/detect';
-import { PLAIN_NUMBER } from '../reading/numbers';
 import type { ColumnFormat } from '../reading/types';
 import { checkImportSize, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from './limits';
+import type { Cell, FieldType, ImportedData } from './types';
 
 /** Headings that would reach an object's prototype if used as row keys. */
 const RESERVED_HEADINGS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 /** How many times the size limit the rows may grow to once every row repeats every heading. */
 const EXPANSION_ALLOWANCE = 5;
 const IDENTITY_KEY = '_rowId';
-// The limits come from the module that imports this one, so they are read only inside
-// functions: at load time that module has not finished evaluating.
 
 /** One data row and its row number in the table, counting the header as row 1. */
 interface NumberedRow {
@@ -139,8 +136,8 @@ function checkRepeatedHeadings(headings: readonly string[], data: readonly Numbe
 /**
  * Reads one column: all-number or all-date Excel cells keep their type, and anything else,
  * including a mix of typed and text cells, is read from its text.
- * @throws {CellReadError} Only if a value that `readColumn` read fails to read again, which
- * would be a bug in the readers.
+ * @throws {Error} Only if a value that `readColumn` read fails to read again, which would be
+ * a bug in the readers.
  */
 function readTableColumn(heading: string, cells: readonly Cell[]): TableColumn {
   const present = cells.filter((cell) => !isEmptyCell(cell));
@@ -149,18 +146,29 @@ function readTableColumn(heading: string, cells: readonly Cell[]): TableColumn {
   if (present.length && present.every((cell) => typeof cell === 'number'))
     return {
       type: 'number',
-      format: { type: 'number', number: PLAIN_NUMBER },
+      format: columnFormat('number'),
       values: stored(Number),
     };
   if (present.length && present.every((cell) => cell instanceof Date))
-    return { type: 'date', format: { type: 'date', date: 'ISO' }, values: stored(cellAsText) };
+    return { type: 'date', format: columnFormat('date'), values: stored(cellAsText) };
   const texts = cells.map(cellAsText);
   const { format } = readColumn(heading, texts);
   return {
     type: format.type,
     format,
-    values: texts.map((text) => readCell(text, format, heading)),
+    values: texts.map((text) => readChosen(text, format, heading)),
   };
+}
+
+/**
+ * The value of `text` under the format `readColumn` chose for `heading`.
+ * @throws {Error} When it does not read, which is a reader bug and not the author's mistake.
+ */
+function readChosen(text: string, format: ColumnFormat, heading: string): number | string | null {
+  const value = readValue(text, format);
+  if (value === undefined)
+    throw new Error(`Column ${heading} was read as ${format.type} but “${text}” does not read.`);
+  return value;
 }
 
 function isEmptyCell(cell: Cell | undefined): boolean {

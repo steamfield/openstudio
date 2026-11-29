@@ -3,7 +3,7 @@
 import type { DataRow, FieldMetadata, VizSpec } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { deriveChartType } from './chart-type';
-import { checkImportSize, fieldType } from './document';
+import { checkImportSize, type FieldType, fieldType } from './document';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
@@ -12,6 +12,7 @@ import { isPlainObject } from './project-format/fields';
 import { parseEnvelope } from './project-format/parse';
 import type { ColumnMeta, StudioProjectV2 } from './project-format/types';
 import { APP_VERSION } from './project-format/version';
+import { isPercentFormat } from './reading/numbers';
 import { type Preparation, stepsFromPreparation } from './recipe/legacy';
 import { runRecipe } from './recipe/run';
 import type { RecipeStep } from './recipe/types';
@@ -137,6 +138,23 @@ function replacedColumns(
 }
 
 /**
+ * A source field after a replace: the new type, and `representation: 'percent'` set or removed
+ * to follow the new reading format. Without `meta` (the import says nothing of formats) the
+ * field keeps its representation.
+ */
+function replacedField(
+  current: FieldMetadata | undefined,
+  type: FieldType,
+  meta: ColumnMeta | undefined,
+): FieldMetadata {
+  const field = { ...current, type };
+  if (!meta) return field;
+  if (isPercentFormat(meta.format)) return { ...field, representation: 'percent' };
+  const { representation, ...rest } = field;
+  return representation === 'percent' ? rest : field;
+}
+
+/**
  * Replaces source values while retaining the document and explicit preparation.
  * @throws ProjectFormatError when a mapping is incomplete or reuses a replacement column, an axis loses numeric
  * data, or the preparation cannot be applied to the new source.
@@ -177,7 +195,7 @@ export function replaceSource(
     [key, { type: 'text', role: 'identity' }],
     ...resolved.map(([to, from]) => [
       to,
-      { ...project.sourceFields?.[to], type: imported.fields[from] },
+      replacedField(project.sourceFields?.[to], imported.fields[from], imported.columns?.[from]),
     ]),
   ]);
   const replaced: StudioProject = {
