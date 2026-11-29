@@ -67,8 +67,11 @@ async function inPreviewOptions(page: Page, act: () => Promise<void>): Promise<v
   const panel = page.getByRole('dialog', { name: 'Preview options', exact: true });
   await expect(panel).toBeVisible();
   await act();
-  await panel.press('Escape');
-  await expect(panel).toBeHidden();
+  // A Select inside `act` can still be closing; its overlay then takes the first Escape.
+  await expect(async () => {
+    if (await panel.isVisible()) await panel.press('Escape');
+    await expect(panel).toBeHidden({ timeout: 1_000 });
+  }).toPass({ intervals: [200], timeout: 10_000 });
 }
 
 /** Sets the paper width: the Phone, Tablet or Desktop preset for 320, 768 or 1280, else "Width in pixels". */
