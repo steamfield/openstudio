@@ -50,11 +50,10 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
     this.restarting = true;
     const from = location.hash;
     try {
-      await startDocument(
+      const started = await startDocument(
         {
           store: this.props.store,
           now: Date.now,
-          showError: (message) => this.setState({ message }),
           navigate(hash) {
             if (location.hash === from) location.hash = hash;
           },
@@ -62,6 +61,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
         newProject(structuredClone(revenueSpec)),
         DEFAULT_ROUTE,
       );
+      if (!started.ok) this.setState({ message: started.message });
     } catch (error) {
       console.error('Could not start again with an example.', error);
       this.setState({ message: `The example could not be opened. ${messageOf(error)}` });
