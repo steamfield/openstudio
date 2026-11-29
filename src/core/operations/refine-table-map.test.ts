@@ -8,6 +8,7 @@ import {
 } from '../../steps/visualize/refine/table-map-options';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { ratesTable } from '../../test/fixtures/phase-3-projects';
+import { countriesProject } from '../../test/table-fixtures';
 import { fieldChannel } from '../composition';
 import { newProject, updateSpec } from '../project';
 import type { SupportedSpec } from '../spec-kind';
@@ -195,6 +196,16 @@ describe('table and map Refine operations', () => {
     expect(run(project, 'tableColumn.moveEarlier', { ref: 'column:Year' })).toMatchObject({
       ok: true,
       project,
+    });
+  });
+
+  it('refuses a number format on a date column as input, naming the format', () => {
+    expect(
+      run(countriesProject(), 'tableColumn.setFormat', { ref: 'column:joined', format: ',.0f' }),
+    ).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“format” cannot use “,.0f” for dates. Choose a date format or use Automatic.',
     });
   });
 

@@ -23,7 +23,13 @@ import {
   selectTitle,
   selectYears,
 } from './selectors';
-import { type EditorState, editorReducer, initialEditorState, type SaveStatus } from './state';
+import {
+  type EditorState,
+  type ExportFormat,
+  editorReducer,
+  initialEditorState,
+  type SaveStatus,
+} from './state';
 
 function pattern(id: string): SupportedSpec {
   const found = referencePatterns.find((item) => item.id === id);
@@ -122,9 +128,17 @@ describe('editor selectors', () => {
     expect(selectSaveBadge(stateOf(revenueSpec, { saveStatus }))).toEqual({ label, tone });
   });
 
-  it('exports a table as CSV whatever format is chosen', () => {
-    expect(selectExportFormat(stateOf(pattern('table'), { exportFormat: 'svg' }))).toBe('csv');
-    expect(selectExportFormat(stateOf(revenueSpec, { exportFormat: 'png' }))).toBe('png');
+  it.each<[ExportFormat, ExportFormat]>([
+    ['png', 'png'],
+    ['csv', 'csv'],
+    // SVG stays chosen from a chart; a table has no SVG export and falls back to PNG.
+    ['svg', 'png'],
+  ])('exports a table with %s chosen as %s', (exportFormat, expected) => {
+    expect(selectExportFormat(stateOf(pattern('table'), { exportFormat }))).toBe(expected);
+  });
+
+  it.each<ExportFormat>(['svg', 'png', 'csv'])('exports a chart as the chosen %s', (format) => {
+    expect(selectExportFormat(stateOf(revenueSpec, { exportFormat: format }))).toBe(format);
   });
 
   it('names the Publish link with its failed-check count', () => {

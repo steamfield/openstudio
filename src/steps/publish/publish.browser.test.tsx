@@ -90,7 +90,9 @@ test.each(
   await expect.element(item.getByText(/^Needs context · default · At \d+ px$/)).toBeVisible();
 });
 
-test.each(LAYOUTS)('on $name, charts offer SVG, PNG and CSV while tables only offer CSV', async ({
+test.each(
+  LAYOUTS,
+)('on $name, charts offer SVG, PNG and CSV while tables offer PNG and CSV', async ({
   viewport,
 }) => {
   const studio = await renderStudio({ hash: '#/publish', viewport });
@@ -103,9 +105,12 @@ test.each(LAYOUTS)('on $name, charts offer SVG, PNG and CSV while tables only of
   // The sample opens as its own chart, so the phone sheet starts closed again.
   await publishTable(studio);
   if (viewport) await openPublishSheet(studio);
-  await expect.element(radios).toHaveLength(1);
+  // The chart had SVG chosen, which a table cannot export, so PNG is chosen.
+  await expect.element(radios).toHaveLength(2);
+  await expect.element(radios.nth(0)).toHaveAccessibleName('PNG');
+  await expect.element(radios.nth(1)).toHaveAccessibleName('CSV');
   await expect
-    .element(formats(studio).getByRole('radio', { name: 'CSV', exact: true }))
+    .element(formats(studio).getByRole('radio', { name: 'PNG', exact: true }))
     .toBeChecked();
 });
 
@@ -124,6 +129,10 @@ test.each(LAYOUTS)('table CSV export on $name hands every column and row to the 
   onTestFinished(() => {
     click.mockRestore();
   });
+  await formats(studio).getByText('CSV', { exact: true }).click();
+  await expect
+    .element(formats(studio).getByRole('radio', { name: 'CSV', exact: true }))
+    .toBeChecked();
   const exportButton = studio
     .getByRole('group', { name: 'Export', exact: true })
     .getByRole('button', { name: 'Export', exact: true });

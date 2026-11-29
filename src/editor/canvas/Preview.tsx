@@ -15,7 +15,6 @@ import {
   createGeoMap,
   createReader,
   createTable,
-  exportCSV,
   type GeoMapInstance,
   type ReaderController,
   type TableInstance,
@@ -24,6 +23,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
+import { exportPreview } from './preview-export';
 
 /** The supported spec guard and type used by preview callers. */
 export { isSupported, type SupportedSpec } from '../../core/spec-kind';
@@ -114,11 +114,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       export(format) {
         if (!instance.current || error)
           throw new Error(error || 'The visualization has not rendered yet.');
-        if (kind === 'table' && format !== 'csv') throw new Error('Tables support CSV export.');
-        if (format === 'csv') return exportCSV(latest.current.spec.data);
-        if (kind === 'map') return (instance.current as GeoMapInstance).export(format);
-        if (format === 'svg') return (instance.current as ChartInstance).export('svg');
-        return (instance.current as ChartInstance).export('png');
+        return exportPreview(kind, instance.current, latest.current.spec, format);
       },
       clearSelection() {
         reader.current?.clear();

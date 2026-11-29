@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { referencePatterns } from '../samples/patterns';
 import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
 import {
   type ChartRef,
@@ -53,6 +54,18 @@ it('gives no reference to a note whose id another note repeats', () => {
     annotations: withNotes.annotations.map((note) => ({ ...note, id: 'note' })),
   };
   expect(refFromElement({ type: 'annotation', index: 1 }, repeated)).toBeNull();
+});
+
+const stockSpec = referencePatterns.find(({ id }) => id === 'table')?.spec;
+if (!stockSpec || !('type' in stockSpec) || stockSpec.type !== 'table')
+  throw new Error('Expected the stock table sample.');
+
+it('refers to a table header the canvas selects by its data field, not its heading', () => {
+  // The third column shows the price field under the heading "Price".
+  expect(refFromElement({ type: 'column', key: 'price', index: 2 }, stockSpec)).toEqual({
+    kind: 'column',
+    field: 'price',
+  });
 });
 
 it('preserves the observation id and series from the reader', () => {
