@@ -6,6 +6,7 @@ import type {
   EditTransaction,
   ElementRef,
   ReaderSelection,
+  TableSpec,
 } from '@opendata-ai/openchart-core';
 import { diagnoseChart } from '@opendata-ai/openchart-engine';
 import {
@@ -52,6 +53,23 @@ interface PreviewProps {
   onError?: (message: string | null) => void;
 }
 
+function tableSortOf(spec: SupportedSpec): TableSpec['sort'] {
+  return 'type' in spec && spec.type === 'table' ? spec.sort : undefined;
+}
+
+/** Updates the table, and resets its sort state when the default sort changed so a reader's header sort cannot hide it. */
+function updateTable(
+  table: TableInstance,
+  spec: TableSpec,
+  applied: { current: TableSpec['sort'] },
+): void {
+  table.update(spec);
+  const previous = applied.current;
+  if (spec.sort?.column !== previous?.column || spec.sort?.direction !== previous?.direction)
+    table.setState({ sort: spec.sort ?? null });
+  applied.current = spec.sort;
+}
+
 /** Renders the visualization and makes its export available through a ref. */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   { spec, editSource = spec, replay, editing = false, onReview, onEdit, onInspect, onError },
@@ -66,6 +84,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mountedSpec = useRef<SupportedSpec | null>(spec);
+  const appliedSort = useRef(tableSortOf(spec));
   const retryMount = useRef<(() => void) | null>(null);
   const review = useCallback(() => {
     const current = latest.current.editSource;
@@ -164,6 +183,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
             );
         }
         mountedSpec.current = authored;
+        appliedSort.current = tableSortOf(authored);
         setError('');
         review();
       } catch (reason) {
@@ -197,7 +217,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     try {
       const current = structuredClone(spec);
       if ('type' in current && current.type === 'table')
-        (instance.current as TableInstance).update(current);
+        updateTable(instance.current as TableInstance, current, appliedSort);
       else if ('type' in current && current.type === 'map')
         (instance.current as GeoMapInstance).update(current);
       else {
