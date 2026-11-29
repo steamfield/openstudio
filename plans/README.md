@@ -23,7 +23,7 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 
 | Order | Spec | State (2026-11-29) | Next action | Starts after |
 | --- | --- | --- | --- | --- |
-| 1 | 04 Data input and grid | Running under `ce:deliver` on `deliver/data-grid`; all 4 phases tagged (`grid-phase-4`) | Final review fixes, then merge to main | 02, 20 (done) |
+| 1 | 04 Data input and grid | Done, merged to main 2026-11-29 (`grid-phase-4`) | Write the data best-practices page in `docs/` (see Decisions); fix column order following JS key order (sprint-data-grid.md Log) | 02, 20 (done) |
 | 1a | 09 Tables | Execution plan written and critiqued, not started | Same: open decisions, then `sprint-tables.md`. Its phase 2 is RFC 21 engine work | 02, 20 (done); alongside 04 |
 | 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
@@ -45,7 +45,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 01 | [Design system and DESIGN.md](01-design-system.md) | none; `DESIGN.md` is its output | [sprint-editor-shell.md](sprint-editor-shell.md) | `Pickers` | Done |
 | 02 | [Editor workflow and information architecture](02-editor-workflow.md) | in the execution plan | [sprint-editor-shell.md](sprint-editor-shell.md) | `Library`, `NewChart`, `Data`, `DataError`, `NoData`, `ChartType`, `ChartTypeTags`, `Main`, `Selected`, `Annotate`, `Layout`, `Publish`, `RenderError`, `StorageFull`, `Phone`, `DocMenu` | Done |
 | 03 | [Local chart library](03-chart-library.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Library`, `NewChart`, `StorageFull`, `DocMenu` | Done |
-| 04 | [Data input and the data grid](04-data-input-and-grid.md) | in the execution plan | [sprint-data-grid.md](sprint-data-grid.md) | `NewChart`, `Data`, `DataError`, `DataMixed`, `DataRange`, `DataRecipe`, `DataDates`, `DataDialogs`, `ColumnsValues` | Planned |
+| 04 | [Data input and the data grid](04-data-input-and-grid.md) | in the execution plan | [sprint-data-grid.md](sprint-data-grid.md) | `NewChart`, `Data`, `DataError`, `DataMixed`, `DataRange`, `DataRecipe`, `DataDates`, `DataDialogs`, `ColumnsValues` | Done |
 | 05 | [Chart type gallery and catalog](05-chart-catalog.md) | [RFC](technical/05-chart-catalog.md) | not written | `NoData`, `ChartType`, `ChartTypeTags`, `Phone`, `Pickers`, `DataRecipe`, `ColumnsValues`, `ColumnsRoles`, `PhoneSheets` | RFC reviewed |
 | 06 | [Refine: axes, colors, labels and sorting](06-refine-controls.md) | [RFC](technical/06-refine-controls.md) | not written | `Main`, `Selected`, `RenderError`, `Phone`, `Pickers`, `RefineHighlight`, `RefineBars`, `RefineVariants` | RFC reviewed |
 | 07 | [Annotate: text, annotations and tooltips](07-annotations-and-text.md) | [RFC](technical/07-annotations-and-text.md) | not written | `Annotate`, `Publish`, `AnnotatePhone`, `AnnotateVariants`, `PhoneSheets` | RFC reviewed |
@@ -221,7 +221,7 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 
 | Spec | What it delivers | Size | Depends on |
 | --- | --- | --- | --- |
-| [04 Data input and grid](04-data-input-and-grid.md) (planned 2026-11-29 in [sprint-data-grid.md](sprint-data-grid.md), critiqued; not started; open decisions wait for the user) | XLSX and paste, forgiving parsing, a real grid, reshaping | L | 02, 20 |
+| [04 Data input and grid](04-data-input-and-grid.md) (done 2026-11-29 through [sprint-data-grid.md](sprint-data-grid.md)) | XLSX and paste, forgiving parsing, a real grid, reshaping | L | 02, 20 |
 | [05 Chart catalog](05-chart-catalog.md) | A gallery of about 20 types with suggestions | L | 02, 04, 20 |
 | [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
