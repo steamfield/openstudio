@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { openStore } from '../../store/open-store';
 import { goToStep, importData, preview, readAs, type Studio } from '../../test/data-step';
 import { SAMPLE_TITLE } from '../../test/document-menu';
+import { editCell as editGridCell, expectCell, cell as gridCell } from '../../test/grid';
 import { holdChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
 
@@ -49,28 +50,34 @@ test('reading a code column as Number refuses its leading zeros and keeps the co
 test('an invalid number is announced and keeps both committed values', async () => {
   const studio = await renderStudio();
   await importData(studio, OBSERVATIONS);
-  await editCell(studio, 'value, row 1', '90.5');
-  await editCell(studio, 'value, row 2', 'not a number');
+  await editGridCell(grid(studio), 'value', 1, '90.5');
+  await editGridCell(grid(studio), 'value', 2, 'not a number');
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
-    .element(grid(studio).getByRole('alert'))
-    .toHaveTextContent(
-      '“not a number” is not a number in value. Correct the value or read value as text.',
-    );
+    .element(
+      notice.getByText(
+        '“not a number” is not a number in value. Correct the value or read value as text.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
-  await expect.element(cell(studio, 'value, row 1')).toHaveValue('90.5');
-  await expect.element(cell(studio, 'value, row 2')).toHaveValue('75.8');
+  await expectCell(grid(studio), 'value', 1, '90.5');
+  await expectCell(grid(studio), 'value', 2, '75.8');
 });
 
-test('the grid pages through rows with Next and Previous', async () => {
+test('the grid scrolls to the last row and edits it', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const editor = grid(studio);
-  const range = editor.getByRole('status');
-  await expect.element(range).toMatchTextContent(/^1–20 of 30$/);
-  await editor.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect.element(range).toMatchTextContent(/^21–30 of 30$/);
-  await editor.getByRole('button', { name: 'Previous', exact: true }).click();
-  await expect.element(range).toMatchTextContent(/^1–20 of 30$/);
+  await expectCell(editor, 'revenue', 1, '280');
+  await expect.element(gridCell(editor, 'revenue', 30)).not.toBeInTheDocument();
+  await editGridCell(editor, 'revenue', 30, '901');
+  await expectCell(editor, 'revenue', 30, '901');
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Edit revenue, row 30');
+  await expectCell(editor, 'revenue', 1, '280');
 });
 
 test('choosing a sample starts a new chart and keeps the original', async () => {

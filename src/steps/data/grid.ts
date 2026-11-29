@@ -1,9 +1,11 @@
 /** Pure helpers for the Data grid: its columns, paging, and reading an edited cell in its column's format. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import type { FieldType } from '../../core/document';
+import { type FieldType, fieldType } from '../../core/document';
+import type { StudioProject } from '../../core/project';
 import { cellText, columnFormat, readCell } from '../../core/reading/cells';
 import type { ColumnFormat } from '../../core/reading/types';
+import type { GridColumn } from './grid/types';
 
 const PAGE_SIZE = 20;
 
@@ -12,6 +14,28 @@ export function gridColumns(data: DataRow[], fields?: Record<string, FieldMetada
   return [...new Set(data.flatMap(Object.keys))].filter(
     (key) => fields?.[key]?.role !== 'identity',
   );
+}
+
+/**
+ * The columns the Data grid shows for a project's source, in first-seen order without identity
+ * fields, each with its type, stored reading format and hidden flag from the project's `columns`.
+ * @throws Never.
+ */
+export function sourceGridColumns({
+  source,
+  sourceFields,
+  columns,
+}: Pick<StudioProject, 'source' | 'sourceFields' | 'columns'>): GridColumn[] {
+  return gridColumns(source, sourceFields).map((key) => {
+    const meta = columns?.[key];
+    const column: GridColumn = {
+      key,
+      label: key,
+      type: fieldType(source, key, sourceFields),
+      hidden: meta?.hidden === true,
+    };
+    return meta?.format ? { ...column, format: meta.format } : column;
+  });
 }
 
 /** The first row index of `page` with pages of `size` (20), clamped to the available pages. */

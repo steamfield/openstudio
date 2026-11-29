@@ -1,8 +1,14 @@
 /** Parses import and JSON dialog inputs and applies their edits. */
 
-import { checkImportSize, importDelimited, MAX_IMPORT_ROWS, sameRows } from '../../core/document';
+import {
+  checkImportSize,
+  type ImportedData,
+  importDelimited,
+  MAX_IMPORT_ROWS,
+  sameRows,
+} from '../../core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
-import { isJsonDocument, newChartFromText } from '../../core/new-chart';
+import { isJsonDocument, newChartFromText, tableProject } from '../../core/new-chart';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { newProject, type StudioProject, validateProjectSpec } from '../../core/project';
 import { isSupported, type SupportedSpec } from '../../core/spec-kind';
@@ -85,9 +91,35 @@ function parseJsonSpec(text: string): SupportedSpec {
 }
 
 /**
- * Starts a chart for JSON and new data, or replaces the current chart's rows.
- * Resolves with the reason when the import is refused or the new chart cannot be
- * started; the dialog stays open with its input and shows the reason.
+ * Imports a table that is already read, from delimited text or a workbook sheet: starts a new
+ * table chart from it, or replaces the current chart's rows with `options.mapping` and opens
+ * Data. Resolves with the reason when the replace is refused or the new chart cannot be
+ * started; the dialog stays open and shows the reason, and nothing changes.
+ * @throws Whatever an unexpected failure throws, for the dialog to report.
+ */
+export function importTable(
+  deps: CommandDeps,
+  imported: ImportedData,
+  options: ImportOptions,
+  edits: DocumentEdits,
+): Promise<Result> {
+  return refusing(async () => {
+    if (options.mode === 'new') return edits.startNew(tableProject(imported), true);
+    const replaced = edits.applyInDialog({
+      name: 'data.replaceData',
+      input: { imported, mapping: options.mapping },
+    });
+    if (!replaced.ok) return failedResult(replaced);
+    deps.dispatch({ type: 'imported', kind: 'replace' });
+    deps.navigate({ name: 'data' });
+    return DONE;
+  });
+}
+
+/**
+ * Starts a chart for JSON, or imports delimited text through {@link importTable}: a new chart
+ * or a replace of the current chart's rows. Resolves with the reason when the import is refused
+ * or the new chart cannot be started; the dialog stays open with its input and shows the reason.
  * @throws Whatever an unexpected failure throws, for the dialog to report.
  */
 export function importDocument(
@@ -98,16 +130,7 @@ export function importDocument(
 ): Promise<Result> {
   return refusing(async () => {
     if (isJsonDocument(text)) return edits.startNew(newChartFromText(text));
-    if (options.mode === 'new') return edits.startNew(newChartFromText(text), true);
-    const imported = importDelimited(text);
-    const replaced = edits.applyInDialog({
-      name: 'data.replaceData',
-      input: { imported, mapping: options.mapping },
-    });
-    if (!replaced.ok) return failedResult(replaced);
-    deps.dispatch({ type: 'imported', kind: 'replace' });
-    deps.navigate({ name: 'data' });
-    return DONE;
+    return importTable(deps, importDelimited(text), options, edits);
   });
 }
 

@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { chartHash, type EditorRoute } from '../../app/routes';
+import { ProjectFormatError } from '../../core/errors';
+import { tableFromCells } from '../../core/import/table';
+import { tableProject } from '../../core/new-chart';
+import { newProject, replaceSource } from '../../core/project';
+import { revenueSpec } from '../../samples/patterns';
+import { createMemoryStore } from '../../store/memory-store';
+import { type EditorAction, type EditorState, initialEditorState } from '../state/state';
+import { createCommands } from './commands';
+
+/** `importTable`: the import command for a table that is already read, such as a workbook sheet. */
+
+/** Row identities 1, 2 and on, so whole projects can be compared. */
+function counter(): () => string {
+  let id = 0;
+  return () => String(++id);
+}
+
+/** The commands over `project`, with a memory store, recording actions, navigation and opened hashes. */
+function commandsOver(project: EditorState['history']['present']) {
+  const state: EditorState = {
+    ...initialEditorState(),
+    history: { past: [], present: project, future: [] },
+  };
+  const dispatched: EditorAction[] = [];
+  const navigated: EditorRoute[] = [];
+  const opened: [string, boolean][] = [];
+  const store = createMemoryStore();
+  const route: EditorRoute = { name: 'data' };
+  const commands = createCommands({
+    getState: () => state,
+    dispatch: (action) => dispatched.push(action),
+    navigate: (next) => navigated.push(next),
+    preview: { current: null },
+    chart: {
+      store,
+      id: 'open',
+      route,
+      isOpen: true,
+      currentHash: () => chartHash('open', route),
+      openHash: (hash, showChartType) => opened.push([hash, showChartType]),
+      openLibrary: () => {},
+      reload: async () => {},
+      save: async () => true,
+      flush: async () => true,
+    },
+  });
+  return { commands, dispatched, navigated, opened, store };
+}
+
+const revenue = newProject(structuredClone(revenueSpec));
+const sheet = [
+  ['company', 'year', 'revenue'],
+  ['Acme', new Date(Date.UTC(2024, 0, 1)), 12],
+  ['Initech', new Date(Date.UTC(2024, 0, 1)), 7],
+];
+
+describe('importTable', () => {
+  it('replaces the rows, keeping the design, and opens Data', async () => {
+    const imported = tableFromCells(sheet, counter());
+    const { commands, dispatched, navigated } = commandsOver(revenue);
+    const mapping = { company: 'company', year: 'year', revenue: 'revenue' };
+    await expect(commands.importTable(imported, { mode: 'replace', mapping })).resolves.toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(dispatched).toEqual([
+      {
+        type: 'operationApplied',
+        project: replaceSource(revenue, imported, mapping),
+        label: 'Replace data',
+      },
+      { type: 'imported', kind: 'replace' },
+    ]);
+    expect(navigated).toEqual([{ name: 'data' }]);
+  });
+
+  it('keeps the dialog open with the reason when the replace is refused, and changes nothing', async () => {
+    const imported = tableFromCells([['company'], ['Acme']], counter());
+    const { commands, dispatched, navigated } = commandsOver(revenue);
+    await expect(commands.importTable(imported, { mode: 'replace', mapping: {} })).resolves.toEqual(
+      {
+        ok: false,
+        message: 'Map the replacement fields: year, revenue.',
+        cause: expect.any(ProjectFormatError),
+      },
+    );
+    expect(dispatched).toEqual([]);
+    expect(navigated).toEqual([]);
+  });
+
+  it('starts a new table chart from the rows and opens its Chart type', async () => {
+    const imported = tableFromCells(sheet, counter());
+    const { commands, dispatched, opened, store } = commandsOver(revenue);
+    await expect(commands.importTable(imported, { mode: 'new', mapping: {} })).resolves.toEqual({
+      ok: true,
+      value: undefined,
+    });
+    const [chart] = await store.list();
+    const body = (await store.get(chart.id))?.body ?? '';
+    expect(JSON.parse(body)).toEqual(JSON.parse(JSON.stringify(tableProject(imported))));
+    expect(opened).toEqual([[chartHash(chart.id, { name: 'data' }), true]]);
+    expect(dispatched).toEqual([]);
+  });
+});
