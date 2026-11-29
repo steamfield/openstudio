@@ -1,7 +1,13 @@
 /** Delivers completed deletions to the library and saves Undo on its history entry. */
 
 import { useCallback, useEffect, useState } from 'react';
-import { type AppNotice, readAppNotice, subscribeAppNotices } from '../app/notices';
+import {
+  type AppNotice,
+  claimAppNotice,
+  readAppNotice,
+  subscribeAppNotices,
+  writeAppNotice,
+} from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import type { ChartMeta, ChartStore } from '../store/types';
 
@@ -26,11 +32,11 @@ export function useLibraryNotice(
   showProblem: (message: string) => void,
 ) {
   const [notice, setNotice] = useState(() => {
-    const previous = readAppNotice();
+    const previous = claimAppNotice();
     return previous?.undoChartId ? null : previous;
   });
   const replaceNotice = useCallback((next: AppNotice | null) => {
-    history.replaceState(next, '');
+    writeAppNotice(next);
     setNotice(next);
   }, []);
 
@@ -49,7 +55,7 @@ export function useLibraryNotice(
     const unsubscribeNotices = subscribeAppNotices(() => {
       if (!isLibrary()) return;
       validateHistory = false;
-      setNotice(readAppNotice());
+      setNotice(claimAppNotice());
     });
 
     const previous = readAppNotice();

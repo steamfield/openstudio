@@ -11,10 +11,11 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
+import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { chartTitle } from '../charts/chart-record';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
-import type { StudioProject } from '../core/project';
+import { type StudioProject, serializeProject } from '../core/project';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
 
@@ -28,18 +29,38 @@ function reportSave(dispatch: Dispatch<EditorAction>, saved: SaveResult): void {
   else dispatch({ type: 'saveFailed', kind: saved.status, message: saved.message });
 }
 
+/** The project as a download offer, or undefined when it cannot be serialized. */
+function heldDownload(project: StudioProject): AppDownload | undefined {
+  try {
+    return { name: 'openchart.studio.json', contents: serializeProject(project) };
+  } catch (cause) {
+    console.error('Could not hold the unsaved project for download.', cause);
+    return undefined;
+  }
+}
+
 /**
- * Tells the author on the library that the edits they left with were lost. A
- * notice already on the library's entry wins: the editor left with it, as Delete
- * does, and it already says what was kept. Anywhere else, such as another chart,
- * nothing on screen can say so, so it is logged.
+ * Tells the author that the edits they left with were lost. On the library with
+ * no notice yet, the library opens with it. On the library with a notice, such
+ * as Delete's, that notice already says what was kept, so this one is added
+ * only when it does not. Anywhere else, such as another chart, the notice waits
+ * for the next library screen. The notice offers the project to download.
  */
 function reportUnsavedLeave(project: StudioProject): void {
-  const message = `Your latest edits to ${chartTitle(project.spec)} were not saved.`;
+  const notice: AppNotice = {
+    message: `Your latest edits to ${chartTitle(project.spec)} were not saved.`,
+    download: heldDownload(project),
+  };
   const onLibrary = parseAppRoute(location.hash).name === 'library';
-  const hasNotice = typeof history.state?.message === 'string';
-  if (onLibrary && !hasNotice) openLibrary({ message }, true);
-  else console.error(message);
+  const existing = readAppNotice();
+  if (onLibrary && !existing) openLibrary(notice, true);
+  else if (!onLibrary) showAppNotice(notice);
+  else if (existing && !existing.message.includes('not saved'))
+    showAppNotice({
+      ...existing,
+      message: `${existing.message} ${notice.message}`,
+      download: notice.download,
+    });
 }
 
 interface SaveAttempt {

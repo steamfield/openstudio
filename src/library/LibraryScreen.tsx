@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
+import { downloadBlob } from '../shared/download';
 import type { ChartMeta } from '../store/types';
 import { Button, Notice, TextField } from '../ui';
 import { BackupNotice } from './BackupNotice';
@@ -47,7 +48,9 @@ export function LibraryScreen() {
           />
         )}
         {backup.feedback && <BackupNotice feedback={backup.feedback} />}
-        {actions.notice && <Notice title={actions.notice.message} actions={undoButton(actions)} />}
+        {actions.notice && (
+          <Notice title={actions.notice.message} actions={noticeActions(actions)} />
+        )}
         {actions.problem && !loadFailed && <Notice tone="danger" title={actions.problem} />}
         {loadFailed && (
           <Notice
@@ -76,13 +79,26 @@ export function LibraryScreen() {
 
 type LibraryActions = ReturnType<typeof useLibraryActions>;
 
-function undoButton(actions: LibraryActions) {
-  const id = actions.notice?.undoChartId;
-  if (!id) return undefined;
+function noticeActions(actions: LibraryActions) {
+  const { undoChartId, download } = actions.notice ?? {};
+  if (!undoChartId && !download) return undefined;
   return (
-    <Button isDisabled={actions.undoPending} onPress={() => void actions.undo(id)}>
-      Undo
-    </Button>
+    <>
+      {undoChartId && (
+        <Button isDisabled={actions.undoPending} onPress={() => void actions.undo(undoChartId)}>
+          Undo
+        </Button>
+      )}
+      {download && (
+        <Button
+          onPress={() =>
+            downloadBlob(new Blob([download.contents], { type: 'application/json' }), download.name)
+          }
+        >
+          Download project
+        </Button>
+      )}
+    </>
   );
 }
 
