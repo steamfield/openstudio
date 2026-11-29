@@ -105,7 +105,7 @@ describe('authoring with public package artifacts', () => {
   });
   it('compiles data format, refline and table visualization settings', () => {
     const chart = compose(
-      { ...table, data: table.data.filter((row) => row.year === 2024) },
+      { ...table, data: table.data.filter((row) => row.year === '2024') },
       'bar',
       {
         x: 'value',
@@ -170,7 +170,7 @@ describe('authoring with public package artifacts', () => {
 describe('project fidelity at authoring boundaries', () => {
   it('rejects replacement or edited source rows that introduce implicit category aggregation', () => {
     const chart = compose(
-      { ...table, data: table.data.filter((row) => row.year === 2024) },
+      { ...table, data: table.data.filter((row) => row.year === '2024') },
       'bar',
       {
         x: 'value',
@@ -215,7 +215,7 @@ describe('project fidelity at authoring boundaries', () => {
     ).toThrow('filter or summarize');
   });
   it('rejects unsupported lollipop axes and keeps one observation per category and series', () => {
-    const input = { ...table, data: table.data.filter((row) => row.year === 2024) };
+    const input = { ...table, data: table.data.filter((row) => row.year === '2024') };
     expect(() =>
       compose(input, 'lollipop', {
         x: 'place',

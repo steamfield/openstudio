@@ -4,14 +4,25 @@ import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { csvParseRows, tsvParseRows } from 'd3-dsv';
 import { ImportRefusedError, ProjectFormatError } from './errors';
 import { isPlainObject } from './project-format/fields';
+import type { ColumnMeta } from './project-format/types';
 
 /** The types a source field can use. */
 export type FieldType = 'text' | 'number' | 'date';
-/** Imported rows, their inferred field types and the generated identity field. */
+/** One cell as an import source hands it over: text from delimited data, typed values from Excel. */
+export type Cell = string | number | boolean | Date | null;
+/**
+ * Imported rows, their field types, the generated identity field, and how each column was read.
+ * `columns` is optional so existing callers still type-check.
+ */
 export interface ImportedData {
+  /** The data rows, each with the identity field `key`. */
   rows: DataRow[];
+  /** The type of every imported column, by heading. */
   fields: Record<string, FieldType>;
+  /** The generated identity field: `_rowId`, or more underscores when a heading takes it. */
   key: string;
+  /** Each column's reading format and imported heading, by heading. */
+  columns?: Record<string, ColumnMeta>;
 }
 
 /** The size limit on imported text in bytes. */

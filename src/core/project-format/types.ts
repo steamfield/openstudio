@@ -1,5 +1,6 @@
 import type { DataRow, FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
 import type { ChartTypeId } from '../chart-type';
+import type { ColumnFormat } from '../reading/types';
 import type { RecipeStep } from '../recipe/types';
 import type { SupportedSpec } from '../spec-kind';
 
@@ -12,6 +13,17 @@ import type { SupportedSpec } from '../spec-kind';
 
 /** Room reserved for a later spec: any plain object, preserved verbatim, never written by this sprint. */
 export type Reserved = { readonly [key: string]: unknown };
+
+/** RFC 04's per-column data, in `project.columns[name]`. Every key is optional; unknown keys are kept. */
+export interface ColumnMeta {
+  [key: string]: unknown;
+  /** How the column's text is read and shown. Absent: today's strict reading. */
+  format?: ColumnFormat;
+  /** Kept out of the prepared rows, so out of the chart and of everything published. */
+  hidden?: boolean;
+  /** The heading as first imported, so a replace matches a renamed column. */
+  importedAs?: string;
+}
 
 /** RFC 20: what ships with a published chart or embed. Absent means `{ columns: 'chart' }`. */
 export interface PublishedDataPolicy {
@@ -43,8 +55,8 @@ export interface StudioProjectV2 {
   recipe: RecipeStep[];
   /** Which columns and rows leave with the chart. */
   published?: PublishedDataPolicy;
-  /** RFC 04 column metadata (format, hidden, detection), by column name. */
-  columns?: Record<string, Reserved>;
+  /** RFC 04 column metadata (format, hidden, the heading as imported), by column name. */
+  columns?: Record<string, ColumnMeta>;
   /** RFC 10 theme reference with snapshot. */
   theme?: Reserved;
   /** RFC 08 geography reference. */
