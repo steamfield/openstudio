@@ -13,9 +13,10 @@ import { newChartFromText } from '../core/new-chart';
 import { newProject, type StudioProject } from '../core/project';
 import { referencePatterns } from '../samples/patterns';
 import { isTextEntry } from '../shared/text-entry';
+import { type SheetChoice, useSheetChoice } from '../steps/data/SheetPicker';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
-import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';
+import { CHART_IMPORT_TYPES, readChartImportFile, sheetProject } from './new-chart-import';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 
 const INTAKE_TITLE = 'Paste a table or drop a file';
@@ -95,7 +96,8 @@ function useStartChart() {
     };
   }, []);
 
-  async function start(buildProject: () => StudioProject | Promise<StudioProject>) {
+  /** Creates and opens the chart `buildProject` resolves with; null means the author backed out. */
+  async function start(buildProject: () => StudioProject | Promise<StudioProject | null>) {
     if (saving.current) return;
     saving.current = true;
     setPending(true);
@@ -104,7 +106,7 @@ function useStartChart() {
     const isCurrent = () => active.current && location.hash === startingHash;
     try {
       const project = await buildProject();
-      if (!isCurrent()) return;
+      if (!project || !isCurrent()) return;
       const chart = await createChart(store, project, Date.now());
       if (isCurrent()) location.hash = chartHash(chart.id, { name: 'data' });
     } catch (cause) {
@@ -119,6 +121,21 @@ function useStartChart() {
   }
 
   return { unavailableReason, start, pending, failure };
+}
+
+/**
+ * The project a dropped or chosen file opens. A workbook with several sheets asks which one
+ * first, and resolves with null when the author dismisses the question.
+ * @throws Whatever reading the file or building the project throws.
+ */
+async function fileProject(
+  file: File,
+  chooseSheet: SheetChoice['chooseSheet'],
+): Promise<StudioProject | null> {
+  const opened = await readChartImportFile(file);
+  if (opened.kind === 'project') return opened.project;
+  const sheet = await chooseSheet(opened.sheets);
+  return sheet && sheetProject(sheet);
 }
 
 /**
@@ -143,6 +160,7 @@ function usePagePaste(onText: (text: string) => void) {
 export function NewChartScreen() {
   const [text, setText] = useState('');
   const { unavailableReason, start, pending, failure } = useStartChart();
+  const { chooseSheet, sheetPicker } = useSheetChoice();
   usePagePaste((pasted) => void start(() => newChartFromText(pasted)));
   return (
     <>
@@ -154,13 +172,13 @@ export function NewChartScreen() {
           <Dropzone
             title={INTAKE_TITLE}
             accept={CHART_IMPORT_TYPES}
-            onFile={(file) => void start(() => readChartImportFile(file))}
+            onFile={(file) => void start(() => fileProject(file, chooseSheet))}
           >
             <p className="type-caption text-muted">
               Copy cells from a spreadsheet and paste them anywhere on this page.
             </p>
             <p className="type-caption text-muted">
-              CSV, TSV or JSON data, up to 5 MB and 20,000 rows.
+              CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.
             </p>
           </Dropzone>
         </fieldset>
@@ -192,6 +210,7 @@ export function NewChartScreen() {
         )}
         <SampleChoices pending={pending} onChoose={(project) => void start(project)} />
       </main>
+      {sheetPicker}
     </>
   );
 }

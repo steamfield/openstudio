@@ -2,28 +2,38 @@
  * The import dialog: collects pasted or chosen text, the import mode and, when
  * replacing rows, which new column feeds each existing field. The editor's
  * `importDocument` command parses and applies it; this file only gathers input.
+ * A chosen workbook skips the text: after "Which sheet?" when it has several,
+ * the sheet goes straight to the editor's `importTable` command.
  * A successful import clears what was gathered, so the next open starts empty;
  * a failed one keeps it beside the reason.
  */
 
 import { type JSX, useMemo, useState } from 'react';
+import { readDataFile, XLSX_MEDIA_TYPE } from '../../charts/read-data-file';
+import type { WorkbookSheet } from '../../charts/xlsx';
 import { type ImportedData, importDelimited } from '../../core/document';
+import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
+import { tableFromCells } from '../../core/import/table';
 import { isJsonDocument } from '../../core/new-chart';
 import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
 import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
+import { useSheetChoice } from './SheetPicker';
 
 type ImportMode = ImportOptions['mode'];
 
 const ACCEPTED_FILE_TYPES = [
   '.csv',
   '.tsv',
+  '.xlsx',
   '.json',
   'text/csv',
   'text/tab-separated-values',
+  XLSX_MEDIA_TYPE,
   'application/json',
 ] as const;
+const FORMATS_CAPTION = 'CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.';
 const PASTE_PLACEHOLDER = 'country,value\nJapan,84.7\nBrazil,75.8';
 const TOO_LARGE_MESSAGE =
   'Choose a project smaller than 20 MB. CSV and plain JSON imports are limited to 5 MB.';
@@ -43,6 +53,11 @@ function previewDelimited(text: string): ImportedData | null {
   } catch {
     return null;
   }
+}
+
+/** Whether `error` refuses the author's file or data, with a message written to be shown. */
+function isRefusal(error: unknown): error is Error {
+  return error instanceof ImportRefusedError || error instanceof ProjectFormatError;
 }
 
 /** The document's fields a replacement has to supply, without the row identity. */
@@ -99,7 +114,8 @@ function ReplacementColumns({
  * "Replace data · keep this design".
  */
 export function ImportDialog(): JSX.Element {
-  const { state, dispatch, importDocument } = useEditor();
+  const { state, dispatch, importDocument, importTable } = useEditor();
+  const { chooseSheet, sheetPicker } = useSheetChoice();
   const [text, setText] = useState('');
   const [mode, setMode] = useState<ImportMode>('new');
   const [mapping, setMapping] = useState<Record<string, string>>({});
@@ -128,12 +144,24 @@ export function ImportDialog(): JSX.Element {
       return;
     }
     try {
-      setText(await file.text());
+      const contents = await readDataFile(file);
       setFileError('');
+      if (contents.kind === 'text') setText(contents.text);
+      else await importChosenSheet(contents.sheets);
     } catch (error) {
+      if (isRefusal(error)) {
+        setFileError(error.message);
+        return;
+      }
       console.error('Could not read the selected import file.', error);
       setFileError(UNREADABLE_MESSAGE);
     }
+  }
+
+  /** Asks which sheet when there are several, then imports it; a dismissal imports nothing. */
+  async function importChosenSheet(sheets: readonly WorkbookSheet[]) {
+    const sheet = await chooseSheet(sheets);
+    if (sheet) await runImport(() => importTable(tableFromCells(sheet.cells), { mode, mapping }));
   }
 
   function reset() {
@@ -143,19 +171,28 @@ export function ImportDialog(): JSX.Element {
     setFileError('');
   }
 
-  async function submit() {
+  /** Runs an import command, clearing the dialog on success and showing why on failure. */
+  async function runImport(importing: () => Promise<Result>) {
     setImporting(true);
     setImportError(null);
     try {
-      const result = await importDocument(text, { mode, mapping });
+      const result = await importing();
       if (result.ok) reset();
       else setImportError(result.message);
     } catch (error) {
+      if (isRefusal(error)) {
+        setImportError(error.message);
+        return;
+      }
       console.error('Import failed.', error);
       setImportError(IMPORT_FAILED_MESSAGE);
     } finally {
       setImporting(false);
     }
+  }
+
+  function submit() {
+    return runImport(() => importDocument(text, { mode, mapping }));
   }
 
   return (
@@ -182,7 +219,9 @@ export function ImportDialog(): JSX.Element {
           accept={ACCEPTED_FILE_TYPES}
           onFile={readFile}
           error={fileError || undefined}
-        />
+        >
+          <p className="type-caption text-muted">{FORMATS_CAPTION}</p>
+        </Dropzone>
         <TextArea
           label="Or paste data"
           rows={12}
@@ -202,6 +241,7 @@ export function ImportDialog(): JSX.Element {
         )}
       </fieldset>
       {importError && <Notice tone="danger" title={importError} />}
+      {sheetPicker}
     </Dialog>
   );
 }
