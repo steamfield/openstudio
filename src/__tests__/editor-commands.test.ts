@@ -235,7 +235,7 @@ describe('editor commands: rename', () => {
     const [action] = dispatched;
     if (action.type !== 'operationApplied') throw new Error('Expected an operationApplied action.');
     expect(action.project.spec.chrome?.title).toBe('');
-    expect(action.label).toBe('Rename to “”');
+    expect(action.label).toBe('Clear the title');
   });
 
   it('leaves a titled document alone when the title is unchanged', () => {
