@@ -14,7 +14,11 @@ import { checkImportSize, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from './limits';
 import type { Cell, FieldType, ImportedData } from './types';
 
 /** Headings that would reach an object's prototype if used as row keys. */
-const RESERVED_HEADINGS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+export const RESERVED_HEADINGS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
 /** How many times the size limit the rows may grow to once every row repeats every heading. */
 const EXPANSION_ALLOWANCE = 5;
 const IDENTITY_KEY = '_rowId';

@@ -5,6 +5,7 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
+import { RESERVED_HEADINGS } from '../import/table';
 import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
 import type { ColumnMeta, PublishedDataPolicy } from '../project-format/types';
 import { stepColumns } from '../recipe/broken';
@@ -47,8 +48,6 @@ export interface SetColumnHiddenInput {
   hidden: boolean;
 }
 
-/** The same headings `tableFromCells` refuses on import, since they would break row objects. */
-const RESERVED_HEADINGS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 const HEADING_SENTENCE = 'Give every column a unique, nonempty heading.';
 const RESERVED_SENTENCE = 'Rename the reserved column heading before importing.';
 
