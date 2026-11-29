@@ -50,8 +50,8 @@ export function stepsFromPreparation(preparation: Preparation): RecipeStep[] {
 /**
  * The version 1 preparation `steps` describe, the inverse of {@link stepsFromPreparation}.
  * @throws Error when the steps hold something version 1 cannot express: a step
- *   managed in Columns, more than one filter or summary, a summary before a
- *   filter, or a filter that is not one equality condition.
+ *   managed in Columns, a sort or stack step, more than one filter or summary, a
+ *   summary before a filter, or a filter that is not one equality condition.
  */
 export function preparationFromSteps(steps: readonly RecipeStep[]): Preparation {
   const preparation: Preparation = {};
@@ -59,7 +59,8 @@ export function preparationFromSteps(steps: readonly RecipeStep[]): Preparation 
     if (step.owner !== 'data')
       throw new ProjectFormatError('A version 1 project has no steps managed in Columns.');
     if (step.kind === 'filter') preparation.filter = filterOf(step, preparation);
-    else preparation.summary = summaryOf(step, preparation);
+    else if (step.kind === 'summarize') preparation.summary = summaryOf(step, preparation);
+    else throw new ProjectFormatError('A version 1 project has no sort or stack steps.');
   }
   return preparation;
 }
@@ -74,7 +75,7 @@ function filterOf(step: FilterRecipeStep, preparation: Preparation): Preparation
   if (preparation.summary)
     throw new ProjectFormatError('A version 1 project filters its rows before it summarizes them.');
   const [condition, ...others] = step.conditions;
-  if (!condition || others.length || condition.op !== 'equals')
+  if (!condition || others.length || step.match !== 'all' || condition.op !== 'equals')
     throw new ProjectFormatError('A version 1 filter has exactly one equality condition.');
   return { field: condition.column, value: condition.value };
 }

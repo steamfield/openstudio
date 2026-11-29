@@ -4,10 +4,14 @@ import { dataOperations } from './data';
 import { documentOperations } from './document';
 import { layoutOperations } from './layout';
 import { publishOperations } from './publish';
+import { recipeFilterOperations } from './recipe-filter';
+import { recipeStackOperations } from './recipe-stack';
+import { recipeStepOperations } from './recipe-steps';
 import { refineChartOperations } from './refine-chart';
 import { refineTableMapOperations } from './refine-table-map';
 import { sourceCellOperations } from './source-cells';
 import { sourceColumnOperations } from './source-columns';
+import { sourceReadingOperations } from './source-reading';
 import { sourceRowOperations } from './source-rows';
 import type { AnyOperationDef, OperationName } from './types';
 
@@ -23,6 +27,10 @@ const AREA_OPERATIONS: readonly (readonly AnyOperationDef[])[] = [
   sourceCellOperations,
   sourceRowOperations,
   sourceColumnOperations,
+  sourceReadingOperations,
+  recipeFilterOperations,
+  recipeStackOperations,
+  recipeStepOperations,
   chartTypeOperations,
   refineChartOperations,
   refineTableMapOperations,

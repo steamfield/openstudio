@@ -74,21 +74,34 @@ function renamedSpec(spec: SupportedSpec, rename: Rename): SupportedSpec {
   };
 }
 
-/** The step with every column it reads renamed. */
+/**
+ * The step with every column it reads renamed. A stack step is returned as it is for now;
+ * lane 4/b renames its `columns`.
+ */
 function renamedStep(step: RecipeStep, rename: Rename): RecipeStep {
-  if (step.kind === 'filter')
-    return {
-      ...step,
-      conditions: step.conditions.map((condition) => ({
-        ...condition,
-        column: renamed(condition.column, rename),
-      })),
-    };
-  return {
-    ...step,
-    groupby: step.groupby.map((column) => renamed(column, rename)),
-    field: renamed(step.field, rename),
-  };
+  switch (step.kind) {
+    case 'filter':
+      return {
+        ...step,
+        conditions: step.conditions.map((condition) => ({
+          ...condition,
+          column: renamed(condition.column, rename),
+        })),
+      };
+    case 'summarize':
+      return {
+        ...step,
+        groupby: step.groupby.map((column) => renamed(column, rename)),
+        field: renamed(step.field, rename),
+      };
+    case 'sort':
+      return {
+        ...step,
+        by: step.by.map((key) => ({ ...key, column: renamed(key.column, rename) })),
+      };
+    case 'stack':
+      return step;
+  }
 }
 
 /**

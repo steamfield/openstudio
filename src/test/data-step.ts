@@ -1,4 +1,6 @@
 import { expect, vi } from 'vitest';
+import type { Locator } from 'vitest/browser';
+import type { FilterCondition, FilterOp } from '../core/recipe/types';
 import type { renderStudio } from './studio';
 
 /** The mounted editor and browser controls. */
@@ -182,4 +184,69 @@ export async function summarize(studio: Studio, op: string, group: string, field
   if (field) await choose(studio, 'Summarize field', field, recipe(studio));
   await groupBy(studio, group);
   await applyButton(studio).click();
+}
+
+/** Each comparison as the filter dialog's "Comparison" select names it. */
+const COMPARISONS: Record<FilterOp, string> = {
+  equals: 'is',
+  notEquals: 'is not',
+  gt: 'is greater than',
+  gte: 'is at least',
+  lt: 'is less than',
+  lte: 'is at most',
+  oneOf: 'is one of',
+  isEmpty: 'is empty',
+  isNotEmpty: 'is not empty',
+};
+
+/** The most conditions one filter holds, which bounds the clean-up of prefilled ones. */
+const MAX_CONDITIONS = 10;
+
+/** Fills the group "Condition N" of the filter dialog with `condition`, values as typed. */
+async function fillCondition(studio: Studio, group: Locator, condition: FilterCondition) {
+  await choose(studio, 'Column', condition.column, group);
+  await choose(studio, 'Comparison', COMPARISONS[condition.op], group);
+  if ('value' in condition)
+    await group.getByRole('textbox', { name: 'Value', exact: true }).fill(condition.value);
+  if (condition.op === 'oneOf')
+    await group
+      .getByRole('textbox', { name: 'Values', exact: true })
+      .fill(condition.values.join('\n'));
+}
+
+/**
+ * Filters the rows through the table bar's "Filter rows" dialog: fills "Condition 1" onward with
+ * `conditions` (adding groups with "Add condition" and removing prefilled extras with "Remove
+ * condition"), picks "All conditions" or "Any condition" when there are two or more, and presses
+ * "Apply filter". Values are typed as given, so pass them in the column's format ("1.234,5").
+ * @throws When the dialog does not close, as after a refusal it shows on its error line.
+ */
+export async function filterRows(
+  studio: Studio,
+  conditions: readonly FilterCondition[],
+  match: 'all' | 'any' = 'all',
+) {
+  await goToStep(studio, 'Data');
+  await studio.getByRole('button', { name: 'Filter rows', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Filter rows' });
+  const condition = (n: number) =>
+    dialog.getByRole('group', { name: `Condition ${n}`, exact: true });
+  await expect.element(condition(1)).toBeVisible();
+  for (const [index, wanted] of conditions.entries()) {
+    if (!condition(index + 1).query())
+      await dialog.getByRole('button', { name: 'Add condition', exact: true }).click();
+    await fillCondition(studio, condition(index + 1), wanted);
+  }
+  const extra = condition(conditions.length + 1);
+  for (let removed = 0; extra.query() && removed < MAX_CONDITIONS; removed++)
+    await extra.getByRole('button', { name: 'Remove condition', exact: true }).click();
+  await expect.element(extra).not.toBeInTheDocument();
+  if (conditions.length > 1) {
+    const option = match === 'all' ? 'All conditions' : 'Any condition';
+    const group = dialog.getByRole('radiogroup', { name: 'Match' });
+    await group.getByText(option, { exact: true }).click();
+    await expect.element(group.getByRole('radio', { name: option })).toBeChecked();
+  }
+  await dialog.getByRole('button', { name: 'Apply filter', exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
 }

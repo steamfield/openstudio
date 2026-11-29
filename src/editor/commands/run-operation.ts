@@ -5,7 +5,8 @@ import type { CommandDeps } from './commands';
 
 /**
  * The editor's one writer: applies an operation to the present project and
- * either dispatches `operationApplied` with its label or reports why not.
+ * either dispatches `operationApplied` with its label (and shows the
+ * operation's notice, when it gave one) or reports why not.
  */
 
 /** Where a refused operation's message goes: the notice row, or a dialog's own field. */
@@ -29,11 +30,14 @@ function logUnexpected(names: string, result: OperationResult): void {
   }
 }
 
-/** Dispatches a successful result's project when it differs from `project`. */
+/**
+ * Dispatches a successful result's project when it differs from `project`, then shows its
+ * notice in the notice row, which the next notice replaces and a reload clears.
+ */
 function commit(deps: CommandDeps, result: OperationResult, before: StudioProject): void {
-  if (result.ok && result.project !== before) {
-    deps.dispatch({ type: 'operationApplied', project: result.project, label: result.label });
-  }
+  if (!result.ok || result.project === before) return;
+  deps.dispatch({ type: 'operationApplied', project: result.project, label: result.label });
+  if (result.notice) deps.dispatch({ type: 'noticeShown', message: result.notice });
 }
 
 /**

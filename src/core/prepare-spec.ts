@@ -6,7 +6,9 @@ import { markOf } from './chart-type';
 import { assertCompositionObservations } from './composition';
 import { ProjectFormatError } from './errors';
 import type { StudioProjectV2 } from './project-format/types';
+import { brokenSteps } from './recipe/broken';
 import { runRecipe } from './recipe/run';
+import { checkRecipeFields } from './recipe/step-fields';
 import { groupIdentityField, summaryField } from './recipe/summarize';
 import type { RecipeStep, SummarizeStep } from './recipe/types';
 import type { SupportedSpec } from './spec-kind';
@@ -16,32 +18,6 @@ interface PreparedSummary {
   groupKey: string;
   outputField: string;
   unchanged: boolean;
-}
-
-/**
- * Checks that each step reads columns available at that point in the recipe.
- * @throws Error when a step reads missing fields or uses invalid summary groupings.
- */
-function checkRecipeFields(source: DataRow[], recipe: RecipeStep[]): void {
-  let available = new Set(source.flatMap(Object.keys));
-  for (const step of recipe) {
-    if (step.kind === 'filter') {
-      if (step.conditions.some(({ column }) => !available.has(column)))
-        throw new ProjectFormatError('The filter field is missing from the source.');
-      continue;
-    }
-    const { groupby, field, op } = step;
-    if (
-      !groupby.length ||
-      new Set(groupby).size !== groupby.length ||
-      (op !== 'count' && (groupby.includes(field) || !available.has(field))) ||
-      groupby.some((key) => !available.has(key))
-    )
-      throw new ProjectFormatError(
-        'Choose distinct, available grouping fields and a separate summary field.',
-      );
-    available = new Set([...groupby, summaryField(source, step), groupIdentityField(source)]);
-  }
 }
 
 function summaryOf(recipe: RecipeStep[]): SummarizeStep | undefined {
@@ -167,12 +143,28 @@ function withoutColumns(rows: DataRow[], columns: ReadonlySet<string>): DataRow[
 }
 
 /**
+ * Whether `recipe` has broken steps (columns the source lacks) and every one of them is a step
+ * the project already holds unchanged. That is the state a replace, a reload or a source edit
+ * leaves; a new or edited step that reads a missing column is refused instead.
+ */
+function keepsBrokenSteps(project: StudioProjectV2, recipe: readonly RecipeStep[]): boolean {
+  const broken = brokenSteps(project.source, recipe);
+  if (!broken.length) return false;
+  const held = new Set(project.recipe.map((step) => JSON.stringify(step)));
+  return broken.every(({ step }) => held.has(JSON.stringify(step)));
+}
+
+/**
  * Rebuilds the spec with prepared rows, metadata, and identity fields. Hidden columns are left out
- * of the prepared rows after the recipe runs, so a step may still read them.
- * @throws Error when steps, output fields, transforms, or chart observations are incompatible.
+ * of the prepared rows after the recipe runs, so a step may still read them. While a step the
+ * project already holds is broken (it reads a column the source no longer has), the recipe does
+ * not run and the current spec comes back as it is, with the last good rows in `spec.data`.
+ * @throws Error when steps, output fields, transforms, or chart observations are incompatible,
+ *   including a new or edited step that reads a missing column.
  * @throws TypeError when cells cannot be converted to text or chart data cannot be serialized.
  */
 export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
+  if (keepsBrokenSteps(project, recipe)) return project.spec;
   checkRecipeFields(project.source, recipe);
   const step = summaryOf(recipe);
   const summary = step && {
@@ -182,7 +174,7 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
     unchanged: JSON.stringify(step) === JSON.stringify(summaryOf(project.recipe)),
   };
   const hidden = hiddenColumns(project);
-  const data = withoutColumns(runRecipe(project.source, recipe), hidden);
+  const data = withoutColumns(runRecipe(project.source, recipe, project.sourceKey), hidden);
   const available = new Set(
     (summary
       ? [...summary.step.groupby, summary.outputField]

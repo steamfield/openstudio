@@ -1,0 +1,49 @@
+/**
+ * A replace's success notice through the editor's notice row: said once, replaced by the next
+ * notice, and gone when the chart is opened again. Needs 4/d's replace that drops unused columns.
+ */
+
+import { expect, test } from 'vitest';
+import { importDelimited } from '../../core/document';
+import { tableProject } from '../../core/new-chart';
+import type { StudioProject } from '../../core/project';
+import { goToStep, importData } from '../../test/data-step';
+import { run } from '../../test/fixtures/operation-assertions';
+import { notification } from '../../test/recipe-controls';
+import { renderStudio } from '../../test/studio';
+
+/** A pasted table drawn as Lines of value by year, so Note and Source are read by nothing. */
+function linesWithNotes(): StudioProject {
+  let id = 0;
+  const table = tableProject(
+    importDelimited('year,value,Note,Source\n2019,1,a,x\n2020,2,b,y', () => String(++id)),
+  );
+  const roles = { x: 'year', y: 'value', series: '', end: '' };
+  const charted = run(table, 'chartType.compose', { type: 'line', roles });
+  if (!charted.ok) throw new Error(charted.message);
+  const titled = run(charted.project, 'document.rename', { title: 'Notes chart' });
+  if (!titled.ok) throw new Error(titled.message);
+  return titled.project;
+}
+
+test('a replace notice is said once: the next notice replaces it and reopening clears it', async () => {
+  const studio = await renderStudio({ hash: '#/data', project: linesWithNotes() });
+  const first = notification(studio).getByText('Note was not in the new data and was removed.', {
+    exact: true,
+  });
+  const second = 'Source was not in the new data and was removed.';
+
+  await importData(studio, 'year,value,Source\n2021,3,z', {});
+  await expect.element(first).toBeVisible();
+  await importData(studio, 'year,value\n2022,4', {});
+  await expect.element(notification(studio).getByText(second, { exact: true })).toBeVisible();
+  await expect.element(first).not.toBeInTheDocument();
+
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'Notes chart', exact: true }).click();
+  await goToStep(studio, 'Data');
+  await expect
+    .element(studio.getByRole('button', { name: 'Import data', exact: true }))
+    .toBeVisible();
+  await expect.element(studio.getByText(second, { exact: true })).not.toBeInTheDocument();
+});

@@ -25,6 +25,18 @@ export interface ColumnMeta {
   importedAs?: string;
 }
 
+/**
+ * How the source was read from the cells as written: whether the first row is the header, and
+ * whether rows and columns are swapped. Absent means `{ headerRow: true, transposed: false }`.
+ * A later "Replace data" reads the new data fresh, with both back to that default.
+ */
+export interface SourceReading {
+  /** The first row gives the column headings; off, the headings are "Column 1" onward. */
+  headerRow: boolean;
+  /** Rows and columns are swapped, so the first column's values are the headings. */
+  transposed: boolean;
+}
+
 /** RFC 20: what ships with a published chart or embed. Absent means `{ columns: 'chart' }`. */
 export interface PublishedDataPolicy {
   /** 'chart': the columns the chart reads. Or an explicit list of prepared-row columns. */
@@ -57,6 +69,8 @@ export interface StudioProjectV2 {
   published?: PublishedDataPolicy;
   /** RFC 04 column metadata (format, hidden, the heading as imported), by column name. */
   columns?: Record<string, ColumnMeta>;
+  /** RFC 04 header-row and swap state; absent means the default reading. */
+  sourceReading?: SourceReading;
   /** RFC 10 theme reference with snapshot. */
   theme?: Reserved;
   /** RFC 08 geography reference. */

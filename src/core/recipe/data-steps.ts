@@ -16,6 +16,12 @@ function isDataFilter(step: RecipeStep): step is FilterRecipeStep {
   return step.owner === 'data' && step.kind === 'filter' && step.conditions.length === 1;
 }
 
+/** The one equality condition of a Data filter, as `{ column, value }`, or undefined for any other filter. */
+function equalityOf(step: RecipeStep | undefined): { column: string; value: string } | undefined {
+  const condition = step?.kind === 'filter' ? step.conditions[0] : undefined;
+  return condition?.op === 'equals' ? condition : undefined;
+}
+
 /**
  * Supplies choices for the Data filter from the source or from the drafted recipe through the preceding summary.
  * @throws Error when the preceding steps contain more than one summary.
@@ -46,7 +52,7 @@ export function dataFilterRows(
  */
 export function dataStepsView(recipe: readonly RecipeStep[]): Preparation {
   const preparation: Preparation = {};
-  const filter = recipe.find(isDataFilter)?.conditions[0];
+  const filter = equalityOf(recipe.find(isDataFilter));
   if (filter) preparation.filter = { field: filter.column, value: filter.value };
   const summary = recipe.find((step) => step.kind === 'summarize' && step.owner === 'data');
   if (summary?.kind === 'summarize') {
@@ -82,7 +88,7 @@ export function withDataSteps(
   const next = [...recipe];
   if (filter) {
     const existingFilter = recipe[filterIndex];
-    const condition = existingFilter?.kind === 'filter' ? existingFilter.conditions[0] : undefined;
+    const condition = equalityOf(existingFilter);
     if (condition?.column !== filter.field || condition.value !== filter.value) {
       next.splice(Math.max(0, filterIndex), Number(filterIndex >= 0), {
         id: existingFilter?.id ?? newId(),

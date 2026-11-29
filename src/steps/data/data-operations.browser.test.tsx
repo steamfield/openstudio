@@ -8,6 +8,8 @@ import {
   choose,
   columnButton,
   documentAction,
+  downloadProject,
+  filterRows,
   goToStep,
   groupBy,
   importData,
@@ -38,17 +40,14 @@ const northFilter = {
 
 test('applying a filter leaves a named undo step', async () => {
   const studio = await renderStudio({ hash: '#/data', project: start });
-  const panel = recipe(studio);
-  await choose(studio, 'Filter field', 'region', panel);
-  await choose(studio, 'Keep value', 'North', panel);
-  await applyButton(studio).click();
+  await filterRows(studio, [{ column: 'region', op: 'equals', value: 'North' }]);
 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  await expect.element(undo).toHaveAccessibleDescription('Filter to region North');
+  await expect.element(undo).toHaveAccessibleDescription('Filter rows: region = North');
   await undo.click();
   await expect
     .element(studio.getByRole('button', { name: 'Redo', exact: true }))
-    .toHaveAccessibleDescription('Filter to region North');
+    .toHaveAccessibleDescription('Filter rows: region = North');
 });
 
 test('a recipe managed entirely in Columns has no removal control in Data', async () => {
@@ -144,20 +143,19 @@ test('changing one preparation step names that step in Undo', async () => {
   await expect.element(undo).toHaveAccessibleDescription('Remove the summary');
 });
 
-test('a summary and its downstream filter can change together', async () => {
+test('a summary and then its downstream filter can change', async () => {
   const source = [
     { region: 'North', year: '2024', value: 10 },
     { region: 'North', year: '2025', value: 20 },
     { region: 'South', year: '2024', value: 30 },
     { region: 'South', year: '2025', value: 40 },
   ];
+  // A table, since a bar of value by region refuses the in-between rows (two years per region)
+  // that changing the summary before its filter now passes through.
   const chart = newProject({
-    mark: 'bar',
+    type: 'table',
     data: source,
-    encoding: {
-      x: { field: 'region', type: 'nominal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
+    columns: [{ key: 'region' }, { key: 'year' }, { key: 'value' }],
   });
   const project = prepareProject(chart, [
     {
@@ -171,21 +169,26 @@ test('a summary and its downstream filter can change together', async () => {
     northFilter,
   ]);
   const studio = await renderStudio({ hash: '#/data', project });
-  const panel = recipe(studio);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await showData(studio, 'Prepared data');
   const rows = studio.getByRole('table').getByRole('row');
   await expect.element(rows.last()).toHaveAccessibleName('North 30');
 
   await groupBy(studio, 'year');
-  await choose(studio, 'Filter field', 'year', panel);
-  await choose(studio, 'Keep value', '2024', panel);
   await applyButton(studio).click();
-  await expect
-    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
-    .toHaveAccessibleDescription('Apply preparation');
+  await expect.element(undo).toHaveAccessibleDescription('Summarize: sum of value by region, year');
   await expect.poll(() => rows.elements().length).toBe(3);
   await expect.element(rows.nth(1)).toHaveAccessibleName('North 2024 10');
+  await expect.element(rows.nth(2)).toHaveAccessibleName('North 2025 20');
+
+  await filterRows(studio, [{ column: 'year', op: 'equals', value: '2024' }]);
+  await expect.element(undo).toHaveAccessibleDescription('Filter rows: year = 2024');
+  await showData(studio, 'Prepared data');
+  await expect.element(rows.nth(1)).toHaveAccessibleName('North 2024 10');
   await expect.element(rows.nth(2)).toHaveAccessibleName('South 2024 30');
+  await expect.poll(() => rows.elements().length).toBe(3);
+  const saved = await downloadProject(studio);
+  expect(saved.recipe.map(({ id }: RecipeStep) => id)).toEqual(['total', 'north']);
 });
 
 test('replacing mapped data keeps the title and names the undo step', async () => {
