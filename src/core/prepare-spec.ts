@@ -4,6 +4,7 @@ import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { markOf } from './chart-type';
 import { assertCompositionObservations } from './composition';
+import { ProjectFormatError } from './errors';
 import type { StudioProjectV2 } from './project-format/types';
 import { runRecipe } from './recipe/run';
 import { groupIdentityField, summaryField } from './recipe/summarize';
@@ -26,7 +27,7 @@ function checkRecipeFields(source: DataRow[], recipe: RecipeStep[]): void {
   for (const step of recipe) {
     if (step.kind === 'filter') {
       if (step.conditions.some(({ column }) => !available.has(column)))
-        throw new Error('The filter field is missing from the source.');
+        throw new ProjectFormatError('The filter field is missing from the source.');
       continue;
     }
     const { groupby, field, op } = step;
@@ -36,7 +37,9 @@ function checkRecipeFields(source: DataRow[], recipe: RecipeStep[]): void {
       (op !== 'count' && (groupby.includes(field) || !available.has(field))) ||
       groupby.some((key) => !available.has(key))
     )
-      throw new Error('Choose distinct, available grouping fields and a separate summary field.');
+      throw new ProjectFormatError(
+        'Choose distinct, available grouping fields and a separate summary field.',
+      );
     available = new Set([...groupby, summaryField(source, step), groupIdentityField(source)]);
   }
 }
@@ -123,7 +126,7 @@ function checkVisualization(
   }
   // A second grouping ahead of an authored transform would change its meaning.
   if (summary && !('type' in spec) && spec.transform?.length)
-    throw new Error(
+    throw new ProjectFormatError(
       'This chart already has an authored transform pipeline. Start from its source table to create a new summary.',
     );
   // Authored transform outputs need not exist in source rows.
@@ -134,7 +137,7 @@ function checkVisualization(
       (field) => !available.has(field) && field !== summary?.groupKey,
     );
     if (missing.length)
-      throw new Error(
+      throw new ProjectFormatError(
         `Preparation removes fields used by this visualization: ${missing.join(', ')}. Include them in Group by, or change to a table first.`,
       );
   }
@@ -178,6 +181,7 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
 export function checkedPreparedSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
   const spec = { ...project.spec, data: prepareSpec(project, recipe).data };
   const checked = validateSpec(spec);
-  if (!checked.valid) throw new Error(checked.errors.map((error) => error.message).join('\n'));
+  if (!checked.valid)
+    throw new ProjectFormatError(checked.errors.map((error) => error.message).join('\n'));
   return spec;
 }

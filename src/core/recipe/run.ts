@@ -2,6 +2,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { runTransforms } from '@opendata-ai/openchart-engine';
+import { ProjectFormatError } from '../errors';
 import { filterPredicate } from './filter';
 import { groupIdentityField, type SummarizeRecipeStep, summarizeTransform } from './summarize';
 import type { RecipeStep } from './types';
@@ -20,7 +21,7 @@ export function runRecipe(source: DataRow[], steps: readonly RecipeStep[]): Data
       rows = rows.filter(filterPredicate(step));
       continue;
     }
-    if (summarized) throw new Error('A recipe can have only one summarize step.');
+    if (summarized) throw new ProjectFormatError('A recipe can have only one summarize step.');
     rows = summarizeRows(rows, step, source);
     summarized = true;
   }

@@ -6,6 +6,7 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
+import { ProjectFormatError } from '../errors';
 import type { FilterRecipeStep } from './filter';
 import type { Preparation } from './legacy';
 import { runRecipe } from './run';
@@ -75,7 +76,7 @@ export function withDataSteps(
 
   const existingSummary = recipe.find((step) => step.kind === 'summarize');
   if (summary && existingSummary?.owner === 'columns')
-    throw new Error('A recipe holds one summary step.');
+    throw new ProjectFormatError('A recipe holds one summary step.');
 
   const filterIndex = recipe.findIndex(isDataFilter);
   const next = [...recipe];

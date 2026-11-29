@@ -4,6 +4,7 @@ import type { DataRow, FieldMetadata, VizSpec } from '@opendata-ai/openchart-cor
 import { runTransforms } from '@opendata-ai/openchart-engine';
 import { deriveChartType } from './chart-type';
 import { checkImportSize, fieldType } from './document';
+import { ImportRefusedError, ProjectFormatError } from './errors';
 import { checkedPreparedSpec, prepareSpec } from './prepare-spec';
 import { withAnnotationIds } from './project-format/annotation-ids';
 import { isPlainObject } from './project-format/fields';
@@ -27,13 +28,15 @@ export const MAX_PROJECT_BYTES = 20_000_000;
 
 /**
  * Serializes a Studio project as JSON.
- * @throws Error when the serialized project exceeds the project size limit.
+ * @throws ProjectFormatError when the serialized project exceeds the project size limit.
  * @throws TypeError when a project value cannot be serialized as JSON.
  */
 export function serializeProject(project: StudioProject): string {
   const text = JSON.stringify({ ...project, writtenBy: APP_VERSION });
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
-    throw new Error('This project exceeds 20 MB. Reduce the source data before saving.');
+    throw new ImportRefusedError(
+      'This project exceeds 20 MB. Reduce the source data before saving.',
+    );
   return text;
 }
 
@@ -48,7 +51,7 @@ export function prepareRows(source: DataRow[], preparation: Preparation): DataRo
 
 /**
  * Applies a recipe and updates the visualization's rows and field metadata.
- * @throws Error when the recipe uses unavailable or incompatible fields, changes an
+ * @throws ProjectFormatError when the recipe uses unavailable or incompatible fields, changes an
  * authored transform pipeline, or creates overlapping observations.
  * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
  */
@@ -60,12 +63,12 @@ export function prepareProject(project: StudioProject, recipe: RecipeStep[]): St
  * @throws SyntaxError when the text contains invalid JSON.
  * @throws NewerProjectError when the envelope was saved in a newer format.
  * @throws ProjectUpgradeError when version 1 cannot be upgraded.
- * @throws Error when the project exceeds a limit or fails validation.
+ * @throws ProjectFormatError when the project exceeds a limit or fails validation.
  * @throws TypeError when recipe cells cannot be converted to text or serialized.
  */
 export function parseProject(text: string): StudioProject {
   if (new Blob([text]).size > MAX_PROJECT_BYTES)
-    throw new Error('Choose a Studio project smaller than 20 MB.');
+    throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
   const value: unknown = JSON.parse(text);
   const envelope = isPlainObject(value) && value.format === 'openchart-studio';
   if (!envelope) checkImportSize(text);
@@ -76,10 +79,10 @@ export function parseProject(text: string): StudioProject {
 
 /**
  * Updates the visualization and its chart type while retaining the source and recipe.
- * @throws Error when the spec is unsupported or has malformed annotation lists.
+ * @throws ProjectFormatError when the spec is unsupported or has malformed annotation lists.
  */
 export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject {
-  if (!isSupported(spec)) throw new Error('Choose a chart, map, or table.');
+  if (!isSupported(spec)) throw new ProjectFormatError('Choose a chart, map, or table.');
   const hasSummary = project.recipe.some((step) => step.kind === 'summarize');
   const available = new Set(project.spec.data.flatMap(Object.keys));
   const sourceKeys = new Set(project.source.flatMap(Object.keys));
@@ -114,7 +117,7 @@ export function updateSpec(project: StudioProject, spec: VizSpec): StudioProject
 
 /**
  * Replaces source values while retaining the document and explicit preparation.
- * @throws Error when a mapping is incomplete or reuses a replacement column, an axis loses numeric
+ * @throws ProjectFormatError when a mapping is incomplete or reuses a replacement column, an axis loses numeric
  * data, or the preparation cannot be applied to the new source.
  * @throws TypeError when a cell cannot be converted to text or chart data cannot be serialized.
  */
@@ -132,9 +135,11 @@ export function replaceSource(
   ]);
   const missing = resolved.filter(([, from]) => !from || !(from in imported.fields));
   if (missing.length)
-    throw new Error(`Map the replacement fields: ${missing.map(([field]) => field).join(', ')}.`);
+    throw new ProjectFormatError(
+      `Map the replacement fields: ${missing.map(([field]) => field).join(', ')}.`,
+    );
   if (new Set(resolved.map(([, from]) => from)).size !== resolved.length)
-    throw new Error('Map each existing field to a different replacement column.');
+    throw new ProjectFormatError('Map each existing field to a different replacement column.');
   const key =
     project.sourceKey ??
     Object.keys(project.sourceFields ?? {}).find(
@@ -166,7 +171,7 @@ export function replaceSource(
         (sourceFields[channel.field]?.type ??
           fieldType(observations, channel.field, next.spec.fields)) !== 'number'
       )
-        throw new Error(
+        throw new ProjectFormatError(
           `The ${channel.field} axis needs numeric data. Correct the replacement column before importing.`,
         );
     }
