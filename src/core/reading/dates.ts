@@ -132,11 +132,11 @@ const READERS: Record<DatePattern, (text: string) => string | null> = {
   'YYYY-Qq': (text) => readMatch(text, /^(\d{4})-Q(\d)$/, ([y, q]) => quarterStart(y, q)),
   ISO: readIso,
   'DD/MM/YYYY': (text) =>
-    readMatch(text, /^(\d{2})\/(\d{2})\/(\d{4})$/, ([d, m, y]) => isoDay(y, Number(m), Number(d))),
+    readMatch(text, /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, ([d, m, y]) => isoDay(y, Number(m), Number(d))),
   'MM/DD/YYYY': (text) =>
-    readMatch(text, /^(\d{2})\/(\d{2})\/(\d{4})$/, ([m, d, y]) => isoDay(y, Number(m), Number(d))),
+    readMatch(text, /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, ([m, d, y]) => isoDay(y, Number(m), Number(d))),
   'DD.MM.YYYY': (text) =>
-    readMatch(text, /^(\d{2})\.(\d{2})\.(\d{4})$/, ([d, m, y]) => isoDay(y, Number(m), Number(d))),
+    readMatch(text, /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/, ([d, m, y]) => isoDay(y, Number(m), Number(d))),
   'D MMM YYYY': (text) =>
     readMatch(text, /^([1-9]\d?) ([A-Za-z]{3,9}) (\d{4})$/, ([d, name, y]) =>
       isoDay(y, dayPatternMonth(name), Number(d)),
