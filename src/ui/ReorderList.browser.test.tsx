@@ -66,3 +66,31 @@ test('nothing drops below a row marked not draggable', async () => {
   });
   await expectReadouts(block, startOrder, 'none');
 });
+
+test('a keyboard drag moves Ticker to the last draggable place, above the fixed row', async () => {
+  const { studio, block, handle } = await openList();
+  (await handle('Ticker').findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  // From the gap after Ticker: the gap between Company and Price, then the one above Region.
+  await studio.userEvent.keyboard('{ArrowDown}{ArrowDown}');
+  await studio.userEvent.keyboard('{Enter}');
+  await expectReadouts(block, 'Company, Price, Ticker, Region', '0 to 2');
+});
+
+test('Enter on a focused draggable row chooses it, and a fixed row cannot be chosen', async () => {
+  const { studio, block, row } = await openList();
+  const chosen = echo(block, 'Chosen');
+  await expect.element(chosen).toHaveTextContent('Price');
+  await expect.element(row('Price')).toHaveAttribute('aria-selected', 'true');
+
+  (await row('Ticker').findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(chosen).toHaveTextContent('Ticker');
+  await expect.element(row('Ticker')).toHaveAttribute('aria-selected', 'true');
+  await expect.element(row('Price')).toHaveAttribute('aria-selected', 'false');
+
+  (await row('Region').findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(row('Region')).not.toHaveAttribute('aria-selected', 'true');
+  await expect.element(chosen).toHaveTextContent('Ticker');
+});

@@ -53,6 +53,7 @@ export function InputSpecimens() {
   const [color, setColor] = useState('#8a8f98');
   const [columns, setColumns] = useState(specimenColumns);
   const [moves, setMoves] = useState<string[]>([]);
+  const [chosen, setChosen] = useState('Price');
   const reorder = (from: number, to: number) => {
     setColumns((current) => moved(current, from, to));
     setMoves((current) => [...current, `${from} to ${to}`]);
@@ -130,7 +131,8 @@ export function InputSpecimens() {
           items={columns}
           getKey={(column) => column.name}
           isDraggable={(column) => !column.hidden}
-          selectedKey="Price"
+          selectedKey={chosen}
+          onSelect={(column) => setChosen(column.name)}
           onReorder={reorder}
         >
           {(column) => (
@@ -139,6 +141,7 @@ export function InputSpecimens() {
         </ReorderList>
         <Echo name="Column order" value={columns.map((column) => column.name).join(', ')} />
         <Echo name="Moves" value={moves.join('; ') || 'none'} />
+        <Echo name="Chosen" value={chosen} />
       </SpecimenSection>
     </>
   );

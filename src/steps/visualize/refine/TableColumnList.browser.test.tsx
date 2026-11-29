@@ -30,9 +30,10 @@ function showBox(studio: Studio, heading: string) {
   return listRow(studio, heading).getByRole('checkbox', { name: `Show ${heading}`, exact: true });
 }
 
-/** Presses the "Show <heading>" checkbox's label, which is the press target around its hidden input. */
+/** Toggles the "Show <heading>" checkbox the way a keyboard user does. */
 async function toggleShown(studio: Studio, heading: string) {
-  await listRow(studio, heading).getByText(`Show ${heading}`, { exact: true }).click();
+  (await showBox(studio, heading).findElement()).focus();
+  await studio.userEvent.keyboard(' ');
 }
 
 /** Opens a column's settings by pressing its heading in the list. */
@@ -297,4 +298,36 @@ test('hiding a column before the first of two Rate columns keeps the settings on
   await expectHeaders(studio, ['Rate', 'Change rate']);
   await expectOpenOn(studio, 'Rate');
   await expect.element(listRow(studio, 'Change rate')).toHaveAttribute('aria-selected', 'false');
+});
+
+test('Enter on a focused column row opens its settings', async () => {
+  const studio = await renderStudio();
+  await chooseSample(studio, tableSample);
+  await expect.element(headingField(studio)).not.toBeInTheDocument();
+  (await listRow(studio, 'Price').findElement()).focus();
+  await studio.userEvent.keyboard('{Enter}');
+  await expectOpenOn(studio, 'Price');
+});
+
+test('undoing a move of the second of two Rate columns closes its settings and leaves the first Rate alone', async () => {
+  const studio = await renderStudio({
+    project: newProject({
+      ...ratesTable,
+      columns: [...ratesTable.columns, { key: 'Rate', label: 'Change rate' }],
+    }),
+  });
+  await pressColumn(studio, 'Change rate');
+  await expectOpenOn(studio, 'Change rate');
+  await dragAbove(studio, 'Change rate', 'Rate');
+  await expectHeaders(studio, ['Year', 'Change rate', 'Rate']);
+  await expectOpenOn(studio, 'Change rate');
+
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expectHeaders(studio, ['Year', 'Rate', 'Change rate']);
+  await expect.element(headingField(studio)).not.toBeInTheDocument();
+  await expect.element(listRow(studio, 'Rate')).toHaveAttribute('aria-selected', 'false');
+  await expect.element(listRow(studio, 'Change rate')).toHaveAttribute('aria-selected', 'false');
+  await expect
+    .element(preview(studio).getByRole('columnheader').nth(1))
+    .toHaveAccessibleName(/^Rate$/);
 });

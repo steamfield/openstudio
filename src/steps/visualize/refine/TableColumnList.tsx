@@ -48,6 +48,14 @@ interface ColumnRowProps {
   onOpen: (selection: TableColumnSelection) => void;
 }
 
+/**
+ * The heading takes the row's spare width and truncates, with the full text on hover; the
+ * button inside it may shrink below its text so the Show as meta stays in view.
+ */
+const HEADING_CLASSES = 'flex min-w-0 flex-1 [&>*]:min-w-0';
+const HIDDEN_HEADING_CLASSES = 'type-body min-w-0 flex-1 truncate text-muted';
+const META_CLASSES = 'type-caption shrink-0 text-muted';
+
 /** One row's content: the Show checkbox, the heading (a button for a shown column) and its Show as. */
 function ColumnRow({ spec, row, onShownChange, onOpen }: ColumnRowProps): JSX.Element {
   const { field, heading, index } = row;
@@ -55,19 +63,22 @@ function ColumnRow({ spec, row, onShownChange, onOpen }: ColumnRowProps): JSX.El
     <>
       <Checkbox
         label={`Show ${heading}`}
+        hideLabel
         value={index !== null}
         onChange={(shown) => onShownChange(row, shown)}
       />
       {index === null ? (
-        <span className="type-body min-w-0 truncate text-muted">{heading}</span>
-      ) : (
-        <Button variant="text" onPress={() => onOpen({ field, index })}>
+        <span className={HIDDEN_HEADING_CLASSES} title={heading}>
           {heading}
-        </Button>
+        </span>
+      ) : (
+        <span className={HEADING_CLASSES} title={heading}>
+          <Button variant="text" onPress={() => onOpen({ field, index })}>
+            <span className="truncate">{heading}</span>
+          </Button>
+        </span>
       )}
-      {index !== null && (
-        <span className="type-caption ml-auto text-muted">{showAsLabel(spec, index)}</span>
-      )}
+      {index !== null && <span className={META_CLASSES}>{showAsLabel(spec, index)}</span>}
     </>
   );
 }
@@ -95,17 +106,24 @@ export function TableColumnList({ spec }: TableColumnListProps): JSX.Element {
       select(selectionAfterHide(selection, at));
   };
 
+  const open = ({ field, index: at }: TableField) => {
+    if (at !== null) select({ field, index: at });
+  };
+
   return (
-    <ReorderList
-      label="Columns"
-      items={rows}
-      getKey={rowKey}
-      getTextValue={(row) => row.heading}
-      isDraggable={(row) => row.index !== null}
-      selectedKey={index === null ? null : `column:${index}`}
-      onReorder={move}
-    >
-      {(row) => <ColumnRow spec={spec} row={row} onShownChange={setShown} onOpen={select} />}
-    </ReorderList>
+    <div className="border-t border-line px-3 pt-2 pb-3">
+      <ReorderList
+        label="Columns"
+        items={rows}
+        getKey={rowKey}
+        getTextValue={(row) => row.heading}
+        isDraggable={(row) => row.index !== null}
+        selectedKey={index === null ? null : `column:${index}`}
+        onSelect={open}
+        onReorder={move}
+      >
+        {(row) => <ColumnRow spec={spec} row={row} onShownChange={setShown} onOpen={select} />}
+      </ReorderList>
+    </div>
   );
 }

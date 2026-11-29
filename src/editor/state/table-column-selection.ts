@@ -1,9 +1,10 @@
 /**
  * Resolves the selected table column against the current spec, and follows it through a move or a
- * hide. Reads the spec only. Pure.
+ * hide, an undo or a redo. Reads the spec only. Pure.
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { type SupportedSpec, tableOf } from '../../core/spec-kind';
 import type { TableColumnSelection } from './state';
 
 /**
@@ -49,4 +50,20 @@ export function selectionAfterHide(
 ): TableColumnSelection | null {
   if (!selection || selection.index === index) return null;
   return selection.index > index ? { ...selection, index: selection.index - 1 } : selection;
+}
+
+/**
+ * The selection after an undo or redo restores `spec`. Kept only when one column shows its field,
+ * since then `selectedColumnIndex` finds that column whatever its index; with two columns for the
+ * field the restored index may name the other one, so the settings close. A chart or map keeps it,
+ * as no column is open there.
+ */
+export function selectionAfterHistory(
+  selection: TableColumnSelection | null,
+  spec: SupportedSpec,
+): TableColumnSelection | null {
+  const table = tableOf(spec);
+  if (!selection || !table) return selection;
+  const showing = table.columns.filter((column) => column.key === selection.field);
+  return showing.length === 1 ? selection : null;
 }

@@ -5,7 +5,7 @@
  * Knows nothing about what the rows hold.
  */
 
-import type { JSX, ReactNode } from 'react';
+import { type JSX, type ReactNode, useId } from 'react';
 import {
   Button as AriaButton,
   type DragAndDropHooks,
@@ -20,7 +20,7 @@ import { Icon } from './Icon';
 
 /** Props for {@link ReorderList}. */
 export interface ReorderListProps<T> {
-  /** The list's accessible name, such as "Columns". */
+  /** The list's visible label above it and its accessible name, such as "Columns". */
   label: string;
   /** The rows, in order. */
   items: readonly T[];
@@ -32,6 +32,11 @@ export interface ReorderListProps<T> {
   isDraggable?: (item: T) => boolean;
   /** The key of the row marked as chosen, such as the column whose settings are open. */
   selectedKey?: string | null;
+  /**
+   * Called when the reader chooses a draggable row by pressing it or with Enter or Space; rows
+   * that cannot be dragged cannot be chosen. Without it no row can be chosen.
+   */
+  onSelect?: (item: T) => void;
   /** Called once per completed move with the row's old and new index in `items`. */
   onReorder: (from: number, to: number) => void;
   /** A row's content, after the drag handle. */
@@ -40,7 +45,7 @@ export interface ReorderListProps<T> {
 
 /** The chosen row keeps the `panel` fill and accent rule a focused option row takes. */
 const ROW_CLASSES =
-  'option-row border-t border-t-line first:border-t-0 transition-chrome ' +
+  'option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome ' +
   'data-selected:border-l-accent data-selected:bg-panel ' +
   'data-dragging:bg-panel data-focus-visible:focus-ring-inset';
 
@@ -50,6 +55,7 @@ const HANDLE_CLASSES =
   'data-disabled:cursor-not-allowed data-disabled:opacity-40';
 
 const DROP_INDICATOR_CLASSES = 'h-0.5 bg-accent outline-none';
+const LABEL_CLASSES = 'type-label text-ink-2';
 
 /** The index `onReorder` reports for a row at `from` dropped next to the row at `target`. */
 function reorderedIndex(from: number, target: number, position: 'before' | 'after'): number {
@@ -94,20 +100,34 @@ export function ReorderList<T>({
   getTextValue = getKey,
   isDraggable = () => true,
   selectedKey,
+  onSelect,
   onReorder,
   children,
 }: ReorderListProps<T>): JSX.Element {
+  const labelId = useId();
   const keys = items.map(getKey);
   const indexOf = (key: Key) => keys.indexOf(String(key));
   const isFixed = (key: Key) => {
     const index = indexOf(key);
     return index === -1 || !isDraggable(items[index]);
   };
+  // The gap above the first fixed row is the last place a draggable row can go, and keyboard
+  // navigation offers it as "before" that row rather than "after" the one above.
+  const acceptsDrop = (target: DropTarget) => {
+    if (target.type !== 'item') return false;
+    if (!isFixed(target.key)) return true;
+    const above = indexOf(target.key) - 1;
+    return target.dropPosition === 'before' && above >= 0 && !isFixed(keys[above]);
+  };
+  const choose = (selection: 'all' | Set<Key>) => {
+    if (selection === 'all') return;
+    const [key] = selection;
+    if (key !== undefined && !isFixed(key)) onSelect?.(items[indexOf(key)]);
+  };
 
   const { dragAndDropHooks } = useDragAndDrop<T>({
     getItems: (dragged) => [...dragged].map((key) => ({ 'text/plain': String(key) })),
-    getDropOperation: (target: DropTarget) =>
-      target.type === 'item' && !isFixed(target.key) ? 'move' : 'cancel',
+    getDropOperation: (target: DropTarget) => (acceptsDrop(target) ? 'move' : 'cancel'),
     renderDropIndicator: (target) => (
       <DropIndicator target={target} className={DROP_INDICATOR_CLASSES} />
     ),
@@ -121,20 +141,30 @@ export function ReorderList<T>({
   });
 
   return (
-    <GridList
-      aria-label={label}
-      items={items.map((item, index) => ({ item, key: keys[index] }))}
-      dragAndDropHooks={withFixedRows(dragAndDropHooks, isFixed)}
-      selectionMode={selectedKey === undefined ? 'none' : 'single'}
-      selectedKeys={selectedKey ? [selectedKey] : []}
-      className="grid border-y border-line outline-none"
-    >
-      {({ item, key }) => (
-        <GridListItem id={key} textValue={getTextValue(item)} className={ROW_CLASSES}>
-          <DragHandle isDisabled={isFixed(key)} />
-          {children(item)}
-        </GridListItem>
-      )}
-    </GridList>
+    <div className="grid min-w-0 gap-1">
+      <span id={labelId} className={LABEL_CLASSES}>
+        {label}
+      </span>
+      <GridList
+        aria-labelledby={labelId}
+        items={items.map((item, index) => ({ item, key: keys[index] }))}
+        dragAndDropHooks={withFixedRows(dragAndDropHooks, isFixed)}
+        selectionMode={onSelect ? 'single' : 'none'}
+        selectionBehavior="replace"
+        disallowEmptySelection
+        selectedKeys={selectedKey ? [selectedKey] : []}
+        onSelectionChange={choose}
+        disabledKeys={keys.filter(isFixed)}
+        disabledBehavior="selection"
+        className="grid min-w-0 border-y border-line outline-none"
+      >
+        {({ item, key }) => (
+          <GridListItem id={key} textValue={getTextValue(item)} className={ROW_CLASSES}>
+            <DragHandle isDisabled={isFixed(key)} />
+            {children(item)}
+          </GridListItem>
+        )}
+      </GridList>
+    </div>
   );
 }

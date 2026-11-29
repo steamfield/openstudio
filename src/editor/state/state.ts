@@ -15,6 +15,7 @@ import type { ChartMeta } from '../../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { EMPTY_SELECTION } from './selection';
+import { selectionAfterHistory } from './table-column-selection';
 
 /** Where an import came from: a saved project, a new document, or new rows for this design. */
 export type ImportKind = 'project' | 'new' | 'replace';
@@ -227,6 +228,13 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
   return { ...state, history, autosaveArmed: true, unsavedSince: state.unsavedSince ?? Date.now() };
 }
 
+/** An undo or redo: the history step, with the open table column checked against the restored spec. */
+function restoreHistory(state: EditorState, history: NamedHistory): EditorState {
+  const next = applyHistory(state, history);
+  if (next === state) return state;
+  return { ...next, tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec) };
+}
+
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
   chartOpened: (state, { project, unavailableReason = null }) => ({
@@ -251,8 +259,8 @@ const documentReducers = {
   }),
   operationApplied: (state, { project, label }) =>
     applyHistory(state, recordOperation(state.history, project, label)),
-  undone: (state) => applyHistory(state, undoHistory(state.history)),
-  redone: (state) => applyHistory(state, redoHistory(state.history)),
+  undone: (state) => restoreHistory(state, undoHistory(state.history)),
+  redone: (state) => restoreHistory(state, redoHistory(state.history)),
   imported: (state, { kind }) => ({
     ...state,
     roles: {},
