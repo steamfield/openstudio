@@ -32,6 +32,32 @@ export async function choose(
   await expect.element(listbox).not.toBeInTheDocument();
 }
 
+/** `text` with every regular-expression metacharacter escaped, to match it literally. */
+function literal(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The column's header button, "<column> column, <format label>. Open column menu". */
+export function columnButton(scope: Pick<Studio, 'getByRole'>, column: string) {
+  return scope.getByRole('button', {
+    name: new RegExp(`^${literal(column)} column, .+\\. Open column menu$`),
+  });
+}
+
+/**
+ * Reads `column` as `type` from its column menu: the header button, then `type` in the menu's
+ * "Read as" group. Waits for the menu to close.
+ */
+export async function readAs(studio: Studio, column: string, type: 'Text' | 'Number' | 'Date') {
+  await columnButton(studio.getByRole('region', { name: 'Data editor' }), column).click();
+  const menu = studio.getByRole('menu');
+  await menu
+    .getByRole('group', { name: 'Read as', exact: true })
+    .getByRole('menuitem', { name: type, exact: true })
+    .click();
+  await expect.element(menu).not.toBeInTheDocument();
+}
+
 /** Opens the Data import dialog through its toolbar button. */
 export async function openImport(studio: Studio) {
   await goToStep(studio, 'Data');

@@ -1,11 +1,17 @@
 /** Operations that edit source rows and Data preparation. */
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
-import { coerceField, type FieldType, type ImportedData } from '../document';
+import type { ImportedData } from '../document';
 import { ProjectFormatError } from '../errors';
 import { type Preparation, prepareProject, replaceSource, type StudioProject } from '../project';
 import { checkColumnMeta } from '../project-format/column-meta';
 import type { ColumnMeta } from '../project-format/types';
+import {
+  type ColumnTypeChange,
+  columnTypeEdit,
+  columnTypeLabel,
+  readColumnTypeChange,
+} from './column-type';
 import {
   type DataPreparation,
   filterLabel,
@@ -139,26 +145,23 @@ function editSource(
 }
 
 /**
- * Changes the explicit column type and converts its cells.
+ * Reads a column as a type in a format, re-reading every value from its written text, and sets
+ * or drops the percent representation to follow the format. No format means today's strict one.
  * @throws {OperationRefusedError} When the column is missing or is an identity field.
- * @throws {Error} When a cell cannot be converted or the recipe or chart no longer fits.
+ * @throws {CellReadError} When a value does not read and `unreadable` is `refuse`.
+ * @throws {Error} When the recipe or chart no longer fits.
  * @throws {TypeError} When values cannot be converted to text or serialized.
  */
-function setColumnType(
-  project: StudioProject,
-  { column, type }: { column: string; type: FieldType },
-): StudioProject {
-  const { source, sourceFields } = project;
+function setColumnType(project: StudioProject, change: ColumnTypeChange): StudioProject {
+  const { column } = change;
   if (
-    sourceFields?.[column]?.role === 'identity' ||
-    !source.some((row) => Object.hasOwn(row, column))
+    project.sourceFields?.[column]?.role === 'identity' ||
+    !project.source.some((row) => Object.hasOwn(row, column))
   ) {
     throw new OperationRefusedError(`“${column}” is not an editable source column.`);
   }
-  return editSource(project, {
-    source: source.map((row) => ({ ...row, [column]: coerceField(row[column], type) })),
-    sourceFields: { ...sourceFields, [column]: { ...sourceFields?.[column], type } },
-  });
+  const { columns, ...edit } = columnTypeEdit(project, change);
+  return editSource(columns ? { ...project, columns } : project, edit);
 }
 
 /** Every operation in this area, in the order the registry lists them. */
@@ -171,11 +174,8 @@ export const dataOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'data.setColumnType',
-    parse: (input) => ({
-      column: readString(input, 'column'),
-      type: readOneOf(input, 'type', FIELD_TYPES),
-    }),
-    label: ({ column, type }) => `Read ${column} as ${type}`,
+    parse: readColumnTypeChange,
+    label: columnTypeLabel,
     run: setColumnType,
   }),
   defineOperation({

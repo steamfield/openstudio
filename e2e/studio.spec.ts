@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { pickSuggestion } from './support/chart-type';
-import { chooseSample, importData, startImport, submitImport } from './support/data';
+import {
+  chooseSample,
+  columnButton,
+  importData,
+  readAs,
+  startImport,
+  submitImport,
+} from './support/data';
 import {
   bytesOf,
   choose,
@@ -86,9 +93,9 @@ test('imports, corrects data, recommends a chart, edits, undoes, reloads, and ex
 }) => {
   await importData(page, 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002');
   await expect(page.getByLabel('code, row 1')).toHaveValue('001');
-  await choose(page, 'Type of value', 'Text');
-  await expect.poll(() => chosen(page, 'Type of value')).toBe('Text');
-  await choose(page, 'Type of value', 'Number');
+  await readAs(page, 'value', 'Text');
+  await expect(columnButton(page, 'value')).toHaveAccessibleName(/^value column, Text\b/);
+  await readAs(page, 'value', 'Number');
   await page.getByLabel('value, row 1').fill('85.1');
   await page.getByLabel('value, row 1').press('Tab');
   await expect(page.getByLabel('value, row 1')).toHaveValue('85.1');

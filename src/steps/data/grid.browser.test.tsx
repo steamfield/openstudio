@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { openStore } from '../../store/open-store';
-import { choose, goToStep, importData, preview, type Studio } from '../../test/data-step';
+import { goToStep, importData, preview, readAs, type Studio } from '../../test/data-step';
 import { SAMPLE_TITLE } from '../../test/document-menu';
 import { holdChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
@@ -30,11 +30,20 @@ test('editing a source cell updates the chart preview', async () => {
     .toBeVisible();
 });
 
-test('changing a source field to Number coerces its cells', async () => {
+test('reading a code column as Number refuses its leading zeros and keeps the codes', async () => {
   const studio = await renderStudio();
   await importData(studio, OBSERVATIONS);
-  await choose(studio, 'Type of code', 'Number', grid(studio));
-  await expect.element(cell(studio, 'code, row 1')).toHaveValue('1');
+  await readAs(studio, 'code', 'Number');
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await expect
+    .element(
+      notice.getByText('“001” is not a number in code. Correct the value or read code as text.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(cell(studio, 'code, row 1')).toHaveValue('001');
+  await expect.element(cell(studio, 'code, row 2')).toHaveValue('002');
 });
 
 test('an invalid number is announced and keeps both committed values', async () => {
@@ -44,7 +53,9 @@ test('an invalid number is announced and keeps both committed values', async () 
   await editCell(studio, 'value, row 2', 'not a number');
   await expect
     .element(grid(studio).getByRole('alert'))
-    .toHaveTextContent('“not a number” is not a number. Correct the value or choose Text.');
+    .toHaveTextContent(
+      '“not a number” is not a number in value. Correct the value or read value as text.',
+    );
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
   await expect.element(cell(studio, 'value, row 1')).toHaveValue('90.5');

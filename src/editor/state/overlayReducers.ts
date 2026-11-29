@@ -1,4 +1,4 @@
-/** Reducer cases for export progress, dialogs, notices and save status. */
+/** Reducer cases for export progress, dialogs, the cell the Data grid reveals, notices and save status. */
 
 import { selectSaveIsFailing } from './selectors';
 import type { ActionReducers, EditorNotice, EditorState, SaveFailureKind } from './state';
@@ -39,15 +39,21 @@ function exportOutcome(
   };
 }
 
-/** Export progress, dialogs, notices and the save status. */
+/** Export progress, dialogs, the revealed Data cell, notices and the save status. */
 export const overlayReducers = {
   exportFormatChanged: (state, { format }) => ({ ...state, exportFormat: format }),
   exportStarted: (state) => ({ ...state, exporting: true }),
   exportEnded: (state, { message }) => exportOutcome(state, message, 'info'),
   exportFailed: (state, { message }) => exportOutcome(state, message, 'danger'),
-  dialogOpened: (state, { dialog }) => ({ ...state, dialog }),
+  dialogOpened: (state, { dialog, importDraft = null }) => ({
+    ...state,
+    dialog,
+    importDraft: dialog === 'import' ? importDraft : null,
+  }),
   fixPreviewed: (state, { patch }) => ({ ...state, dialog: 'fix', patch }),
-  dialogClosed: (state) => ({ ...state, dialog: null, patch: null }),
+  dialogClosed: (state) => ({ ...state, dialog: null, importDraft: null, patch: null }),
+  dataCellRevealed: (state, { cell }) => ({ ...state, revealedCell: cell }),
+  dataCellRevealHandled: (state) => ({ ...state, revealedCell: null }),
   noticeShown: (state, { message, tone = 'info' }) => ({
     ...state,
     notice: { tone, message, source: 'command' },

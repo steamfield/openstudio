@@ -6,10 +6,12 @@ import type { RecipeStep } from '../../core/recipe/types';
 import {
   applyButton,
   choose,
+  columnButton,
   documentAction,
   goToStep,
   groupBy,
   importData,
+  readAs,
   recipe,
   select,
   showData,
@@ -69,11 +71,11 @@ test('grid edits and type corrections each leave a named undo step', async () =>
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(undo).toHaveAccessibleDescription('Edit the data');
 
-  await choose(studio, 'Type of Year', 'Date');
-  await expect.element(year).toHaveValue('2025-01-01T00:00:00.000Z');
+  await readAs(studio, 'Year', 'Date');
+  await expect.element(year).toHaveValue('2025-01-01');
   await expect.element(undo).toHaveAccessibleDescription('Read Year as date');
   await undo.click();
-  await expect.element(select(studio, 'Type of Year')).toHaveTextContent('Text');
+  await expect.element(columnButton(studio, 'Year')).toHaveAccessibleName(/^Year column, Text\b/);
   await expect.element(year).toHaveValue('2025-01-01');
   await undo.click();
   await expect.element(year).toHaveValue('unknown');

@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { coerceField, importDelimited } from '../document';
+import { tableProject } from '../new-chart';
 import {
   newProject,
   type Preparation,
   prepareProject,
   replaceSource,
+  type StudioProject,
   updateSpec,
 } from '../project';
+import { PLAIN_NUMBER } from '../reading/numbers';
+import type { NumberFormat } from '../reading/types';
 import { withDataSteps } from '../recipe/data-steps';
 import type { RecipeStep } from '../recipe/types';
 import type { OperationName } from './types';
@@ -72,26 +76,22 @@ describe('Data operations', () => {
     );
   });
 
-  it('reads the Year column as dates and preserves the recipe', () => {
-    const source = project.source.map((row) => ({
-      ...row,
-      Year: coerceField(row.Year, 'date'),
-    }));
+  it('reads the Year column as dates at the precision written and preserves the recipe', () => {
     const sourceFields = { ...project.sourceFields, Year: { type: 'date' as const } };
     expectEdit(
       project,
       { name: 'data.setColumnType', input: { column: 'Year', type: 'date' } },
-      prepareProject({ ...project, source, sourceFields }, project.recipe),
+      prepareProject({ ...project, sourceFields }, project.recipe),
       'Read Year as date',
     );
   });
 
-  it('refuses a type change when a cell cannot be read as a date', () => {
+  it('refuses a type change with the cell sentence when a cell cannot be read as a date', () => {
     const start = newProject({ ...spec, data: [{ ...spec.data[0], Year: '2024' }] });
     expect(run(start, 'data.setColumnType', { column: 'Year', type: 'date' })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: '“2024” is not a valid ISO date. Use YYYY-MM-DD or a timestamp with a time zone.',
+      message: '“2024” is not a date in Year. Correct the value or read Year as text.',
     });
   });
 
@@ -288,5 +288,85 @@ describe('Data operations', () => {
     ['document.replaceSpec', { spec: 12 }, 'spec'],
   ])('%s rejects malformed input', (name, input, field) => {
     expectBadInput(project, name, input, field);
+  });
+});
+
+/** Deterministic row identities, so expected rows can be written out in full. */
+function rowIds() {
+  let next = 0;
+  return () => `row-${++next}`;
+}
+
+/** A new table chart from pasted text, as the new-chart screen makes it. */
+function pasted(text: string) {
+  return tableProject(importDelimited(text, rowIds()));
+}
+
+const GERMAN: NumberFormat = { ...PLAIN_NUMBER, decimal: ',', group: '.' };
+
+describe('A replace keeps the current reading when the new values read under it', () => {
+  it('keeps a numeric Year a number on a quantitative axis instead of reading it as dates', () => {
+    const line = newProject({
+      mark: 'line',
+      data: [
+        { Year: 2020, value: 1 },
+        { Year: 2021, value: 2 },
+      ],
+      encoding: {
+        x: { field: 'Year', type: 'quantitative' },
+        y: { field: 'value', type: 'quantitative' },
+      },
+    });
+    const imported = importDelimited('Year,value\n2023,5\n2024,6', rowIds());
+    const result = run(line, 'data.replaceData', { imported, mapping: {} });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.source).toEqual([
+      { _rowId: 'row-1', Year: 2023, value: 5 },
+      { _rowId: 'row-2', Year: 2024, value: 6 },
+    ]);
+    expect(result.project.sourceFields?.Year).toEqual({ type: 'number' });
+  });
+
+  it('keeps a grouped decimal-comma format when the new values read under it', () => {
+    const start = pasted('region;Rate\nNorth;1.234,5\nSouth;2.000,25');
+    const imported = importDelimited('region;Rate\nNorth;1,5\nSouth;2,25', rowIds());
+    const result = run(start, 'data.replaceData', { imported, mapping: {} });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.source.map(({ Rate }) => Rate)).toEqual([1.5, 2.25]);
+    expect(result.project.columns?.Rate).toEqual({
+      importedAs: 'Rate',
+      format: { type: 'number', number: GERMAN },
+    });
+  });
+
+  it('takes the new reading when the new values do not read under the current one', () => {
+    const start = pasted('region,value\nNorth,10\nSouth,20');
+    const imported = importDelimited('region,value\nNorth,about ten\nSouth,twenty', rowIds());
+    const result = run(start, 'data.replaceData', { imported, mapping: {} });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.source.map(({ value }) => value)).toEqual(['about ten', 'twenty']);
+    expect(result.project.sourceFields?.value).toEqual({ type: 'text' });
+    expect(result.project.columns?.value).toEqual({
+      importedAs: 'value',
+      format: { type: 'text' },
+    });
+  });
+
+  it('matches a renamed column to the new heading it was first imported as', () => {
+    const start = pasted('region,Unemployment rate\nNorth,4.1\nSouth,3.9');
+    const renamed: StudioProject = {
+      ...start,
+      columns: {
+        ...start.columns,
+        'Unemployment rate': { ...start.columns?.['Unemployment rate'], importedAs: 'Rate' },
+      },
+    };
+    const replacement = importDelimited('region,Rate\nNorth,5.2\nSouth,6.1', rowIds());
+    expectEdit(
+      renamed,
+      { name: 'data.replaceData', input: { imported: replacement, mapping: {} } },
+      replaceSource(renamed, replacement, { 'Unemployment rate': 'Rate' }),
+      'Replace data',
+    );
   });
 });

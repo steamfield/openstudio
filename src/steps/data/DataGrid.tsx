@@ -1,30 +1,80 @@
 /** Edits source cells and column types through the Data operations. */
 
-import { type JSX, useState } from 'react';
+import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
 import { coerceField, type FieldType, fieldType } from '../../core/document';
 import { ProjectFormatError } from '../../core/errors';
+import type { OperationCall } from '../../core/operations/types';
+import type { StudioProject } from '../../core/project';
 import { useEditor } from '../../editor/EditorProvider';
-import { Button, Select } from '../../ui';
+import { Button } from '../../ui';
 import { DraftTextField } from '../DraftTextField';
-import { gridColumns, pageLabel, pageStart, TYPE_OPTIONS } from './grid';
+import { ColumnHeader } from './ColumnHeader';
+import { gridColumns, pageLabel, pageStart } from './grid';
 
 const PAGE_SIZE = 20;
 
-/** The editable source rows, with one type selector per column and 20 rows per page. */
+/** The source field holding each row's identity value, if the source has one. */
+function identityField({ sourceKey, sourceFields }: StudioProject): string | undefined {
+  return (
+    sourceKey ??
+    Object.keys(sourceFields ?? {}).find((field) => sourceFields?.[field]?.role === 'identity')
+  );
+}
+
+/**
+ * Honors the editor's `revealedCell`: turns to the page that holds the row, focuses the cell's
+ * text field once that page is shown, then reports the request handled. A row that is no longer
+ * in the source is handled without moving.
+ */
+function useRevealedCell(
+  grid: RefObject<HTMLElement | null>,
+  page: number,
+  setPage: (page: number) => void,
+) {
+  const { state, dispatch } = useEditor();
+  const project = state.history.present;
+  const revealed = state.revealedCell;
+  useEffect(() => {
+    if (!revealed) return;
+    const key = identityField(project);
+    const index = key ? project.source.findIndex((row) => String(row[key]) === revealed.row) : -1;
+    const target = Math.floor(index / PAGE_SIZE);
+    if (index >= 0 && pageStart(page, project.source.length, PAGE_SIZE) !== target * PAGE_SIZE) {
+      setPage(target);
+      return;
+    }
+    if (index >= 0) cellField(grid.current, revealed.row, revealed.column)?.focus();
+    dispatch({ type: 'dataCellRevealHandled' });
+  }, [revealed, project, page, setPage, grid, dispatch]);
+}
+
+/** The text field of the cell in `row` (an identity value) and `column`, when it is on the page shown. */
+function cellField(grid: HTMLElement | null, row: string, column: string): HTMLInputElement | null {
+  const cell = [...(grid?.querySelectorAll<HTMLElement>('td[data-column]') ?? [])].find(
+    (candidate) => candidate.dataset.row === row && candidate.dataset.column === column,
+  );
+  return cell?.querySelector('input') ?? null;
+}
+
+/** The editable source rows, with one header per column and 20 rows per page. */
 export function DataGrid(): JSX.Element {
   const { state, apply } = useEditor();
-  const { source, sourceFields } = state.history.present;
+  const project = state.history.present;
+  const { source, sourceFields } = project;
   const [error, setError] = useState('');
   const [page, setPage] = useState(0);
+  const section = useRef<HTMLElement>(null);
+  useRevealedCell(section, page, setPage);
+  const key = identityField(project);
   const columns = gridColumns(source, sourceFields).map((name) => ({
     name,
     type: fieldType(source, name, sourceFields),
   }));
   const start = pageStart(page, source.length, PAGE_SIZE);
 
-  function changeType(column: string, type: FieldType) {
+  function applyFromHeader(call: OperationCall): boolean {
     setError('');
-    apply({ name: 'data.setColumnType', input: { column, type } });
+    return apply(call);
   }
 
   function editCell(index: number, name: string, type: FieldType, text: string) {
@@ -50,7 +100,7 @@ export function DataGrid(): JSX.Element {
   }
 
   return (
-    <section aria-label="Data editor" className="grid min-w-0 gap-2 p-4">
+    <section ref={section} aria-label="Data editor" className="grid min-w-0 gap-2 p-4">
       <p className="type-caption text-muted">
         Edit a value or correct a field type. Blank cells remain missing observations.
       </p>
@@ -73,17 +123,13 @@ export function DataGrid(): JSX.Element {
                     scope="col"
                     className="min-w-36 border-r border-b border-line border-b-line-strong p-2"
                   >
-                    <div className="grid gap-1">
-                      <span className="type-label-strong max-w-48 truncate" title={name}>
-                        {name}
-                      </span>
-                      <Select
-                        label={`Type of ${name}`}
-                        options={TYPE_OPTIONS}
-                        value={type}
-                        onChange={(next) => changeType(name, next)}
-                      />
-                    </div>
+                    <ColumnHeader
+                      column={name}
+                      type={type}
+                      format={project.columns?.[name]?.format}
+                      rows={source}
+                      onApply={applyFromHeader}
+                    />
                   </th>
                 ))}
               </tr>
@@ -100,7 +146,12 @@ export function DataGrid(): JSX.Element {
                       {index + 1}
                     </th>
                     {columns.map(({ name, type }) => (
-                      <td key={name} className="border-r border-b border-line">
+                      <td
+                        key={name}
+                        data-row={key === undefined ? undefined : String(row[key])}
+                        data-column={name}
+                        className="border-r border-b border-line"
+                      >
                         {Array.isArray(row[name]) ? (
                           <span className="block px-2">{JSON.stringify(row[name])}</span>
                         ) : (

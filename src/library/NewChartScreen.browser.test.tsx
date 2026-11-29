@@ -1,6 +1,7 @@
 /** Exercises the new-chart route and data intake against the real browser store. */
 
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { paste } from '../test/clipboard';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
@@ -149,4 +150,55 @@ test('a refused paste is not logged, but a store that cannot save is, once, with
       'Could not create the chartThis browser is out of space; download a project or delete charts.',
     );
   expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);
+});
+
+test('a paste anywhere on the page creates the chart and opens Data', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await expect
+    .element(studio.getByRole('heading', { name: 'Paste a table or drop a file', exact: true }))
+    .toBeVisible();
+  await paste(document.body, 'country,value\nJapan,84.7\nBrazil,75.8');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'country, row 1', exact: true }))
+    .toHaveValue('Japan');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'value, row 2', exact: true }))
+    .toHaveValue('75.8');
+  expect(location.hash).toMatch(/\/data$/);
+});
+
+test('pasted JSON on the page goes through the JSON import, refusals included', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await paste(document.body, '{\n  "mark": "bar",\n}');
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('Could not create the chartThis is not valid JSON. Check it and try again.');
+  expect(location.hash).toBe('#/new');
+});
+
+test('a paste while typing in the paste field goes into the field only', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const field = studio.getByRole('textbox', { name: 'Or paste data', exact: true });
+  await field.click();
+  await paste(await field.findElement(), 'country,value\nJapan,84.7');
+  await expect.element(field).toHaveValue('country,value\nJapan,84.7');
+  expect(location.hash).toBe('#/new');
+  await expect
+    .element(studio.getByRole('button', { name: 'Create chart', exact: true }))
+    .toBeEnabled();
+});
+
+test('the drop zone says a paste works anywhere, above the accepted formats', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  const anywhere = studio.getByText(
+    'Copy cells from a spreadsheet and paste them anywhere on this page.',
+    { exact: true },
+  );
+  const formats = studio.getByText('CSV, TSV or JSON data, up to 5 MB and 20,000 rows.', {
+    exact: true,
+  });
+  await expect.element(anywhere).toBeVisible();
+  await expect.element(formats).toBeVisible();
+  const order = (await anywhere.findElement()).compareDocumentPosition(await formats.findElement());
+  expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
