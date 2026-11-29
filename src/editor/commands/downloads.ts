@@ -7,6 +7,8 @@ import { downloadBlob } from '../../shared/download';
 import { selectExportFormat } from '../state/selectors';
 import type { CommandDeps } from './commands';
 
+const EXPORT_FAILED_MESSAGE = 'The export could not be made. Switch to preview and try again.';
+
 /** An export ready to download, and the format it is in. */
 interface ExportedFile {
   blob: Blob;
@@ -49,7 +51,7 @@ export async function exportAs(deps: CommandDeps): Promise<void> {
       message: `Your ${format.toUpperCase()} export is ready.`,
     });
   } catch (error) {
-    console.error(error);
-    deps.dispatch({ type: 'exportEnded', message: messageOf(error) });
+    console.error('Export failed.', messageOf(error));
+    deps.dispatch({ type: 'exportFailed', message: EXPORT_FAILED_MESSAGE });
   }
 }
