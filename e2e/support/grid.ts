@@ -64,6 +64,19 @@ async function showRow(scope: Scope, column: string, row: number): Promise<void>
 }
 
 /**
+ * Presses the shown cell `clickCount` times at its center with the mouse. `showRow` has already
+ * checked that a press there reaches the cell; a locator click would scroll the half-settled grid
+ * again before pressing, and React Aria ignores presses while the grid scrolls.
+ * @throws When the cell is not rendered.
+ */
+async function pressCell(scope: Scope, column: string, row: number, clickCount: number) {
+  const box = await cell(scope, column, row).boundingBox();
+  if (!box) throw new Error(`${column}, row ${row} is not rendered.`);
+  const page = 'mouse' in scope ? scope : scope.page();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount });
+}
+
+/**
  * Edits the cell: double click, replace its text with `text`, Enter. Waits for the editor to
  * close, whether the edit was applied or refused.
  * @throws When the cell or its editor does not appear.
@@ -75,7 +88,7 @@ export async function editCell(
   text: string,
 ): Promise<void> {
   await showRow(scope, column, row);
-  await cell(scope, column, row).dblclick();
+  await pressCell(scope, column, row, 2);
   const editor = dataGrid(scope).getByRole('textbox', {
     name: `${column}, row ${row}`,
     exact: true,
