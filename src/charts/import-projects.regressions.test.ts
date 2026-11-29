@@ -23,6 +23,24 @@ function renameEntries(zip: Uint8Array, from: string, to: string): Uint8Array {
 }
 
 describe('importProjectFiles regressions', () => {
+  it('reports bytes that are not UTF-8 text and imports the file after it', async () => {
+    const store = createMemoryStore();
+
+    const result = await importProjectFiles(
+      store,
+      [
+        { name: 'binary.studio.json', bytes: new Uint8Array([0xff, 0xfe, 0x00]) },
+        { name: 'good.studio.json', bytes: projectBytes('Good') },
+      ],
+      1_000,
+    );
+
+    expect(result.failed).toEqual([
+      { name: 'binary.studio.json', reason: 'File is not valid UTF-8 text.' },
+    ]);
+    expect(result.created.map((meta) => meta.title)).toEqual(['Good']);
+  });
+
   it('reports a zip entry name that appears twice instead of dropping a chart silently', async () => {
     const store = createMemoryStore();
     const distinct = zipSync({

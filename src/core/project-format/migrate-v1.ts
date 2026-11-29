@@ -37,6 +37,7 @@ function upgradeError(cause: unknown): ProjectUpgradeError {
 /**
  * Apply the v1 reader's checks before changing the envelope format.
  * @throws {ProjectUpgradeError} When the v1 reader or annotation upgrade refuses the project.
+ * @throws Anything else the checks throw, unchanged: that is a bug, not a refusal.
  */
 function upgradeSavedProject(value: Record<string, unknown>): StudioProjectV2 {
   try {
@@ -56,7 +57,8 @@ function upgradeSavedProject(value: Record<string, unknown>): StudioProjectV2 {
       recipe: stepsFromPreparation(preparation),
     };
   } catch (cause) {
-    throw upgradeError(cause);
+    if (cause instanceof ProjectFormatError) throw upgradeError(cause);
+    throw cause;
   }
 }
 

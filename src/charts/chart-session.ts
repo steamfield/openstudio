@@ -1,9 +1,10 @@
 /** Opens stored charts and serializes the writes from one editor. */
 
+import { ImportRefusedError, ProjectFormatError } from '../core/errors';
 import { parseProject, type StudioProject, serializeProject } from '../core/project';
 import { NewerProjectError } from '../core/project-format/version';
 import type { SupportedSpec } from '../core/spec-kind';
-import { StaleWriteError, StoreFullError } from '../store/errors';
+import { StaleWriteError, StoreFullError, StoreUnavailableError } from '../store/errors';
 import { requestPersistence } from '../store/persistence';
 import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
 import { recordFor, withThumbnail } from './chart-record';
@@ -29,6 +30,14 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
   return readChart(record);
 }
 
+/** Why a chart cannot be read: a format refusal's own sentence, else the fixed one, logging a bug. */
+function damagedReason(error: unknown): string {
+  if (error instanceof ProjectFormatError || error instanceof ImportRefusedError)
+    return error.message;
+  if (!(error instanceof SyntaxError)) console.error('Could not read the chart.', error);
+  return UNREADABLE_CHART;
+}
+
 function readChart(record: ChartRecord): Exclude<OpenedChart, { status: 'missing' }> {
   const { meta, body: raw } = record;
   const { id } = meta;
@@ -39,9 +48,7 @@ function readChart(record: ChartRecord): Exclude<OpenedChart, { status: 'missing
   } catch (error) {
     if (error instanceof NewerProjectError)
       return { status: 'newer', id, raw, reason: error.message };
-    const reason =
-      error instanceof Error && !(error instanceof SyntaxError) ? error.message : UNREADABLE_CHART;
-    return { status: 'damaged', id, raw, reason: meta.statusReason ?? reason };
+    return { status: 'damaged', id, raw, reason: meta.statusReason ?? damagedReason(error) };
   }
 }
 
@@ -60,6 +67,15 @@ export interface ChartSession {
   overwrite(project: StudioProject): Promise<SaveResult>;
 }
 
+/** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
+function saveFailureMessage(error: unknown): string {
+  return error instanceof ProjectFormatError ||
+    error instanceof ImportRefusedError ||
+    error instanceof StoreUnavailableError
+    ? error.message
+    : 'This browser could not save the chart.';
+}
+
 function saveFailure(error: unknown): SaveResult {
   if (error instanceof StaleWriteError) {
     if (!error.current || error.current.deletedAt !== undefined)
@@ -69,10 +85,7 @@ function saveFailure(error: unknown): SaveResult {
   if (error instanceof StoreFullError)
     return { status: 'full', message: 'This browser is out of space' };
   console.error('Could not save the chart.', error);
-  return {
-    status: 'failed',
-    message: error instanceof Error ? error.message : 'This browser could not save the chart.',
-  };
+  return { status: 'failed', message: saveFailureMessage(error) };
 }
 
 /**

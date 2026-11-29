@@ -1,5 +1,6 @@
 /** Imports loose project JSON files and backup zip archives into the chart store. */
 
+import { ImportRefusedError, ProjectFormatError } from '../core/errors';
 import { parseProject, type StudioProject } from '../core/project';
 import { StoreFullError, StoreUnavailableError } from '../store/errors';
 import type { ChartMeta, ChartStore } from '../store/types';
@@ -37,14 +38,30 @@ export interface ImportProjectsResult {
 
 type StoreStop = StoreFullError | StoreUnavailableError;
 
+/** The reason shown for a file that failed in a way that is a bug, not a refusal. */
+const UNREADABLE_FILE = 'This file could not be imported.';
+
 function formatParseError(error: unknown): string {
   if (error instanceof SyntaxError) return INVALID_JSON;
-  if (error instanceof TypeError && /utf-8|decode/i.test(error.message)) return INVALID_UTF8;
-  return error instanceof Error && error.message ? error.message : String(error);
+  if (error instanceof ProjectFormatError || error instanceof ImportRefusedError)
+    return error.message;
+  console.error('Could not import a project file.', error);
+  return UNREADABLE_FILE;
 }
 
+/**
+ * Decodes and parses one file.
+ * @throws {ImportRefusedError} When the bytes are not valid UTF-8 text.
+ * @throws {SyntaxError} When the text is not JSON.
+ * @throws {ProjectFormatError} When the project is not valid.
+ */
 function readProject(file: ImportProjectFile): StudioProject {
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes);
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(file.bytes);
+  } catch (cause) {
+    throw new ImportRefusedError(INVALID_UTF8, { cause });
+  }
   return parseProject(text);
 }
 
