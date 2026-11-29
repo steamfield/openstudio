@@ -152,6 +152,14 @@ describe('column metadata in the project', () => {
       'a hidden table column that is a list',
       { tableColumn: [{ label: 'Rate' }] } as unknown as ColumnMeta,
     ],
+    [
+      'a hidden table column that carries a key',
+      { tableColumn: { key: 'Other', label: 'Rate' } } as unknown as ColumnMeta,
+    ],
+    [
+      'a hidden table column with a label that is not text',
+      { tableColumn: { label: 7 } } as unknown as ColumnMeta,
+    ],
   ])('refuses %s', (_name, entry) => {
     const error = thrownBy(() => parseProject(fileWith({ Rate: entry })));
     expect(error).toBeInstanceOf(ProjectFormatError);

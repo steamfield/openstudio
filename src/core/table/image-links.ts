@@ -107,7 +107,9 @@ function columnMessages(result: ImageColumnResult): string[] {
     (link, index) => result.statuses[index] === 'blocked' && drawn.has(link),
   ).length;
   return [
-    ...(failed > 0 ? [countSentence(result, failed, result.links.length, 'did not load. Fix the links in Data.')] : []),
+    ...(failed > 0
+      ? [countSentence(result, failed, result.links.length, 'did not load. Fix the links in Data.')]
+      : []),
     ...(blocked > 0
       ? [
           countSentence(
