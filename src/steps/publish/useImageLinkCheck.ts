@@ -64,15 +64,21 @@ export async function loadForExport(url: string): Promise<LinkStatus> {
   return (await loadsAsImage(url)) ? 'blocked' : 'failed';
 }
 
-/** Every column's links with how `load` says each one loaded. */
+/** Every column's links with how `load` says each one loaded; a link in several columns loads once. */
 async function checkColumns(
   columns: ImageColumnLinks[],
   load: LoadImageLink,
 ): Promise<ImageColumnResult[]> {
+  const loading = new Map<string, Promise<LinkStatus>>();
+  const loadOnce = (url: string): Promise<LinkStatus> => {
+    const started = loading.get(url) ?? load(url);
+    loading.set(url, started);
+    return started;
+  };
   return Promise.all(
     columns.map(async (column) => ({
       ...column,
-      statuses: await Promise.all(column.links.map(load)),
+      statuses: await Promise.all(column.links.map(loadOnce)),
     })),
   );
 }

@@ -49,14 +49,17 @@ const PLACEHOLDERS =
 describe('imageLinks', () => {
   it('collects the links of the column shown as Image, in row order', () => {
     const spec = withLogoImages();
-    expect(imageLinks(spec)).toEqual([{ column: 'logo', heading: 'Logo', links: logosOf(spec) }]);
+    const links = logosOf(spec);
+    expect(imageLinks(spec)).toEqual([
+      { column: 'logo', heading: 'Logo', links, exportLinks: links },
+    ]);
   });
 
   it('collects each link once and skips empty cells', () => {
     const spec = withLogoImages({ 1: countriesTable.data[0].logo as string, 2: null });
     const [france, , , ...rest] = logosOf(countriesTable);
     expect(imageLinks(spec)).toEqual([
-      { column: 'logo', heading: 'Logo', links: [france, ...rest] },
+      { column: 'logo', heading: 'Logo', links: [france, ...rest], exportLinks: [france, ...rest] },
     ]);
   });
 
@@ -67,10 +70,19 @@ describe('imageLinks', () => {
     );
     const spec: TableSpec = {
       ...withLogoImages(),
-      data: links.map((logo, index) => ({ country: `Country ${index + 1}`, logo })),
+      data: links.map((logo, index) => ({
+        ...countriesTable.data[0],
+        country: `Country ${index + 1}`,
+        logo,
+      })),
     };
     expect(imageLinks(spec)).toEqual([
-      { column: 'logo', heading: 'Logo', links: links.slice(0, MAX_IMAGE_LINKS) },
+      {
+        column: 'logo',
+        heading: 'Logo',
+        links: links.slice(0, MAX_IMAGE_LINKS),
+        exportLinks: links.slice(0, 10),
+      },
     ]);
   });
 
@@ -112,5 +124,38 @@ describe('imageCheckMessages', () => {
   it('gives no message when every link loads', () => {
     const spec = withLogoImages({ 7: 'https://flags.example.org/in.png' });
     expect(imageCheckMessages(checked(spec))).toEqual([]);
+  });
+});
+
+describe('the PNG export draws only the first page', () => {
+  const twoPerPage: TableSpec = { ...withLogoImages(), pagination: { pageSize: 2 } };
+  const brokenRow = countriesTable.data.findIndex((row) => row.logo === BROKEN_LOGO);
+  const blockedOn = (row: number): TableSpec => ({
+    ...twoPerPage,
+    data: twoPerPage.data.map((each, index) =>
+      index === row ? { ...each, logo: BLOCKED_LOGOS[0] } : each,
+    ),
+  });
+
+  it('gives no placeholder message for a blocked link only past page 1', () => {
+    const messages = imageCheckMessages(checked(blockedOn(5)));
+    expect(messages).toEqual([NOT_LOADED]);
+  });
+
+  it('still says a link past page 1 did not load, out of every link in the column', () => {
+    expect(brokenRow).toBeGreaterThanOrEqual(2);
+    expect(imageCheckMessages(checked(twoPerPage))).toEqual([NOT_LOADED]);
+  });
+
+  it('counts a blocked link on page 1 out of the links the page draws', () => {
+    expect(imageCheckMessages(checked(blockedOn(1)))).toEqual([
+      NOT_LOADED,
+      '1 of 2 images in the Logo column will be placeholders in the PNG export, because their site does not allow it. The published table still shows them.',
+    ]);
+  });
+
+  it('takes page 1 in the spec sort, not the data order', () => {
+    const sorted: TableSpec = { ...blockedOn(1), sort: { column: 'country', direction: 'asc' } };
+    expect(imageCheckMessages(checked(sorted))).toEqual([NOT_LOADED]);
   });
 });

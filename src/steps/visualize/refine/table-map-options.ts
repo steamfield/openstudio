@@ -18,6 +18,7 @@ export {
   type TableColumn,
   withCellVisualization,
 } from '../../../core/operations/refine-table';
+export { cellVisualization } from '../../../core/table/cell-fit';
 
 /** What the join report says: the counts and the key warnings, or why the map did not compile. */
 export type JoinReport =
@@ -76,21 +77,6 @@ export function rowsPerPage(spec: TableSpec): string {
 /** `spec` paginated by `value`: '0' writes `pagination: false`, else `{ pageSize }`. */
 export function withRowsPerPage(spec: TableSpec, value: string): TableSpec {
   return paginate(spec, Number(value));
-}
-
-/**
- * The column's cell visualization in the engine's precedence, the one it draws when several are
- * set: sparkline, bar, delta, heatmap, image, flag, categoryColors, else plain.
- */
-export function cellVisualization(column: TableColumn): CellVisualization {
-  if (column.sparkline) return 'sparkline';
-  if (column.bar) return 'bar';
-  if (column.delta) return 'delta';
-  if (column.heatmap) return 'heatmap';
-  if (column.image) return 'image';
-  if (column.flag) return 'flag';
-  if (column.categoryColors) return 'category';
-  return 'plain';
 }
 
 /** The column's "Mobile priority": its own, else 1 for the first column and 2 for the rest. */
