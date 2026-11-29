@@ -1,5 +1,6 @@
 import type { ChromeKey, ElementRef, ObservationIdentity } from '@opendata-ai/openchart-core';
 import type { StudioProject } from './project';
+import { isPlainObject } from './project-format/fields';
 import type { SupportedSpec } from './spec-kind';
 
 /**
@@ -18,7 +19,14 @@ export type ChartRef =
   | { kind: 'column'; field: string }
   | { kind: 'observation'; id: string; series?: string };
 
-const CHROME_KEYS: readonly ChromeKey[] = ['title', 'subtitle', 'source', 'byline', 'footer'];
+/** The chart's chrome texts, in the order they read from top to bottom. */
+export const CHROME_KEYS: readonly ChromeKey[] = [
+  'title',
+  'subtitle',
+  'source',
+  'byline',
+  'footer',
+];
 
 const CHROME_NAMES: Record<ChromeKey, string> = {
   title: 'the title',
@@ -97,6 +105,33 @@ export function parseRef(text: string): ChartRef {
     }
   }
   throw new Error(`“${text}” is not a reference to a part of the chart.`);
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+/** Whether `value` is a reference in object form, as an operation input may give it. */
+export function isChartRef(value: unknown): value is ChartRef {
+  if (!isPlainObject(value)) return false;
+  switch (value.kind) {
+    case 'chrome':
+      return CHROME_KEYS.some((key) => key === value.key);
+    case 'axis':
+      return value.axis === 'x' || value.axis === 'y';
+    case 'series':
+      return isText(value.name);
+    case 'annotation':
+      return isText(value.id);
+    case 'legend':
+      return true;
+    case 'column':
+      return isText(value.field);
+    case 'observation':
+      return isText(value.id) && (value.series === undefined || isText(value.series));
+    default:
+      return false;
+  }
 }
 
 function annotationsOf(

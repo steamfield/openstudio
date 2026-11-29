@@ -1,6 +1,7 @@
 /** Rebuilds the visualization from an ordered recipe and its source rows. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
+import { validateSpec } from '@opendata-ai/openchart-engine';
 import { markOf } from './chart-type';
 import { assertCompositionObservations } from './composition';
 import type { StudioProjectV2 } from './project-format/types';
@@ -166,5 +167,17 @@ export function prepareSpec(project: StudioProjectV2, recipe: RecipeStep[]): Sup
   );
   const spec = withPreparedRows(project, data, summary, available);
   checkVisualization(project, spec, summary, available);
+  return spec;
+}
+
+/**
+ * Rebuilds the saved rows and keeps the rest of the authored spec, as a saved project is read.
+ * @throws Error when the recipe cannot run or the resulting spec is invalid.
+ * @throws TypeError when recipe cells cannot be converted to text or serialized.
+ */
+export function checkedPreparedSpec(project: StudioProjectV2, recipe: RecipeStep[]): SupportedSpec {
+  const spec = { ...project.spec, data: prepareSpec(project, recipe).data };
+  const checked = validateSpec(spec);
+  if (!checked.valid) throw new Error(checked.errors.map((error) => error.message).join('\n'));
   return spec;
 }

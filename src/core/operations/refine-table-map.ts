@@ -10,7 +10,7 @@ import {
 import { fieldChannel, visibleFields } from '../composition';
 import { updateSpec } from '../project';
 import { mapOf } from '../spec-kind';
-import { defineOperation, readBoolean, readString } from './define';
+import { defineOperation, readBoolean, readOptional, readString } from './define';
 import { tableRefineOperations } from './refine-table';
 import {
   type AnyOperationDef,
@@ -36,15 +36,8 @@ function mapOperation<Input>({
   });
 }
 
-function readOptionalString(input: unknown, field: string): string | undefined {
-  if (typeof input === 'object' && input !== null && !Array.isArray(input)) {
-    if (!Object.hasOwn(input, field) || Reflect.get(input, field) === undefined) return undefined;
-  }
-  return readString(input, field);
-}
-
 function readMapFormat(input: unknown): string | undefined {
-  const format = readOptionalString(input, 'format');
+  const format = readOptional(input, 'format', readString);
   if (format === undefined || resolveNumberFormatter(format)) return format;
   throw new OperationInputError(
     `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
@@ -52,7 +45,7 @@ function readMapFormat(input: unknown): string | undefined {
 }
 
 function readMapPalette(input: unknown): string | undefined {
-  const scheme = readOptionalString(input, 'scheme');
+  const scheme = readOptional(input, 'scheme', readString);
   if (
     scheme === undefined ||
     Object.hasOwn(SEQUENTIAL_PALETTES, scheme) ||

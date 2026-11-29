@@ -7,55 +7,16 @@ import {
   type EditTransaction,
   type ElementRef,
 } from '@opendata-ai/openchart-core';
-import type { ChartRef } from './chart-ref';
+import { CHROME_KEYS, type ChartRef } from './chart-ref';
 import { OperationInputError, OperationRefusedError } from './operations/types';
-import { readAnnotationLists } from './project-format/annotation-ids';
-import { chartOf, type SupportedSpec } from './spec-kind';
+import { isPlainObject } from './project-format/fields';
 
 /** The pointer OpenChart emits when the author adds a note on the canvas. */
 export const ANNOTATION_APPEND_PATH = '/annotations/-';
 
-/**
- * Give old notes with missing, empty or repeated ids a stable address for editing.
- * A reserved id is already allocated to a note about to be added.
- * @throws {Error} When saved annotation lists have an invalid shape.
- */
-export function withEditableAnnotationIds(spec: ChartSpec, reservedId?: string): ChartSpec;
-/** Repair note ids on a supported visualization before exposing it to the editor. */
-export function withEditableAnnotationIds(spec: SupportedSpec, reservedId?: string): SupportedSpec;
-export function withEditableAnnotationIds(spec: SupportedSpec, reservedId?: string): SupportedSpec {
-  const chart = chartOf(spec);
-  if (!chart?.annotations?.length) return spec;
-  const current = chart.annotations;
-  const counts = new Map<string, number>();
-  for (const { id } of current) {
-    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
-  }
-  const hasUniqueId = ({ id }: Annotation) => Boolean(id && counts.get(id) === 1);
-  if (current.every(hasUniqueId)) return chart;
-
-  // Reserve old ids so a previously ambiguous reference cannot name a repaired note.
-  const used = new Set(readAnnotationLists(chart).flatMap((notes) => notes.map(({ id }) => id)));
-  if (reservedId !== undefined) used.add(reservedId);
-  let nextNumber = 1;
-  const annotations = current.map((note, index) => {
-    if (hasUniqueId(note)) return note;
-    nextNumber = Math.max(nextNumber, index + 1);
-    while (used.has(`annotation-${nextNumber}`)) nextNumber += 1;
-    const id = `annotation-${nextNumber}`;
-    nextNumber += 1;
-    return { ...note, id };
-  });
-  return { ...chart, annotations };
-}
-
-function isRecord(input: unknown): input is Record<string, unknown> {
-  return typeof input === 'object' && input !== null && !Array.isArray(input);
-}
-
 function isExpectation(input: unknown): boolean {
   return (
-    isRecord(input) &&
+    isPlainObject(input) &&
     ['id', 'type', 'text'].every(
       (key) => !Object.hasOwn(input, key) || typeof input[key] === 'string',
     )
@@ -63,7 +24,7 @@ function isExpectation(input: unknown): boolean {
 }
 
 function isEditOp(input: unknown): input is EditOp {
-  if (!isRecord(input) || typeof input.path !== 'string') return false;
+  if (!isPlainObject(input) || typeof input.path !== 'string') return false;
   const { op, expect } = input;
   if (expect !== undefined && !isExpectation(expect)) return false;
   return op === 'remove' || ((op === 'add' || op === 'set') && Object.hasOwn(input, 'value'));
@@ -74,7 +35,7 @@ function isEditOp(input: unknown): input is EditOp {
  * @throws {OperationInputError} When the transaction, an edit, or its precondition is malformed.
  */
 export function readEditTransaction(input: unknown): EditTransaction {
-  if (isRecord(input)) {
+  if (isPlainObject(input)) {
     const { ops: entries, revision } = input;
     const ops: unknown[] | null = Array.isArray(entries) ? Array.from(entries) : null;
     if (
@@ -106,17 +67,9 @@ export function elementFromEdit(chart: ChartSpec, edit: EditOp): ElementRef | nu
     };
   }
   if (path === '/legend' || path.startsWith('/legend/')) return { type: 'legend', path: '/legend' };
-  const [, root, key] = /^(\/(?:chrome\/)?([^/]+))(?:\/|$)/.exec(path) ?? [];
-  switch (key) {
-    case 'title':
-    case 'subtitle':
-    case 'source':
-    case 'byline':
-    case 'footer':
-      return { type: 'chrome', key, path: root };
-    default:
-      return null;
-  }
+  const [, root, name] = /^(\/(?:chrome\/)?([^/]+))(?:\/|$)/.exec(path) ?? [];
+  const key = CHROME_KEYS.find((chromeKey) => chromeKey === name);
+  return key ? { type: 'chrome', key, path: root } : null;
 }
 
 function canvasAnchor(chart: ChartSpec, axis: 'x' | 'y', value: unknown): unknown {
@@ -136,7 +89,7 @@ function canvasAnchor(chart: ChartSpec, axis: 'x' | 'y', value: unknown): unknow
 function annotationEdit(chart: ChartSpec, edit: EditOp, id: string): EditOp {
   if (edit.op === 'add' && edit.path === ANNOTATION_APPEND_PATH) {
     const { value } = edit;
-    if (!isRecord(value) || value.type !== 'text' || typeof value.text !== 'string')
+    if (!isPlainObject(value) || value.type !== 'text' || typeof value.text !== 'string')
       throw new OperationRefusedError('Enter text to add a note on the canvas.');
     return {
       ...edit,

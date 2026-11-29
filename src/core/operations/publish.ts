@@ -4,8 +4,9 @@ import type { EditOp, SpecPatch } from '@opendata-ai/openchart-core';
 import { applySpecPatch } from '@opendata-ai/openchart-engine';
 import { updateSpec } from '../project';
 import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
+import { columnPhrase } from '../shipped-data';
 import { isSupported, type SupportedSpec } from '../spec-kind';
-import { defineOperation } from './define';
+import { defineOperation, readColumnNames } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const STALE_FIX_MESSAGE = 'The document changed. Close this preview and run the review again.';
@@ -68,6 +69,11 @@ export function applyPublishFix(spec: SupportedSpec, patch: SpecPatch): Supporte
   return next;
 }
 
+/** "the Year and Rate columns", or "no columns", for labels. */
+function namedColumns(columns: readonly string[]): string {
+  return columns.length ? `the ${columnPhrase(columns)}` : 'no columns';
+}
+
 /** Every operation in this area, in the order the registry lists them. */
 export const publishOperations: readonly AnyOperationDef[] = [
   defineOperation({
@@ -84,7 +90,10 @@ export const publishOperations: readonly AnyOperationDef[] = [
       if (isStringList(columns)) return [...columns];
       throw new OperationInputError('“columns” must be “chart” or a list of column names.');
     },
-    label: () => 'Set published columns',
+    label: (columns) =>
+      columns === 'chart'
+        ? 'Publish the columns the chart reads'
+        : `Publish ${namedColumns(columns)}`,
     run: (project, columns) => ({
       ...project,
       published: { ...project.published, columns },
@@ -92,12 +101,8 @@ export const publishOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'published.setGetTheData',
-    parse(input) {
-      const columns = isPlainObject(input) ? input.columns : undefined;
-      if (isStringList(columns)) return [...columns];
-      throw new OperationInputError('“columns” must be a list of column names.');
-    },
-    label: () => 'Set Get the data columns',
+    parse: (input) => readColumnNames(input, 'columns'),
+    label: (columns) => `Offer ${namedColumns(columns)} in Get the data`,
     run: (project, getTheData) => ({
       ...project,
       published: { columns: 'chart', ...project.published, getTheData },

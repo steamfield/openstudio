@@ -1,21 +1,16 @@
 /** Operations for chart text, annotations and direct canvas edits. */
-import type {
-  Annotation,
-  ChartSpec,
-  ChromeKey,
-  EditTransaction,
-} from '@opendata-ai/openchart-core';
-import { type ChartRef, refLabel } from '../chart-ref';
+import type { Annotation, ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
+import { CHROME_KEYS, type ChartRef, refLabel } from '../chart-ref';
 import {
   ANNOTATION_APPEND_PATH,
   applyCanvasEdit,
   elementFromEdit,
   readEditTransaction,
-  withEditableAnnotationIds,
 } from '../edit';
 import { type StudioProject, updateSpec } from '../project';
+import { withAnnotationIds } from '../project-format/annotation-ids';
 import { chartOf } from '../spec-kind';
-import { defineOperation, readOneOf, readRef, readString } from './define';
+import { defineOperation, readObject, readOneOf, readRef, readString } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 /** The typed values for a reference line or text callout. */
@@ -26,8 +21,6 @@ export interface AnnotationDraft {
   y: string;
   text: string;
 }
-
-const CHROME_KEYS: readonly ChromeKey[] = ['title', 'subtitle', 'footer', 'source', 'byline'];
 
 function anchorOf(chart: ChartSpec, axis: 'x' | 'y', typed: string): string | number {
   if (!typed.trim()) throw new OperationRefusedError('Enter an anchor value.');
@@ -64,17 +57,13 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
 }
 
 function readDraft(input: unknown): AnnotationDraft {
-  if (typeof input !== 'object' || input === null || !('draft' in input))
-    throw new OperationInputError('“draft” must describe an annotation.');
-  const { draft } = input;
-  if (typeof draft !== 'object' || draft === null || Array.isArray(draft))
-    throw new OperationInputError('“draft” must describe an annotation.');
+  readObject(input, 'draft');
   return {
-    kind: readOneOf(draft, 'kind', ['text', 'refline']),
-    axis: readOneOf(draft, 'axis', ['x', 'y']),
-    x: readString(draft, 'x'),
-    y: readString(draft, 'y'),
-    text: readString(draft, 'text'),
+    kind: readOneOf(input, ['draft', 'kind'], ['text', 'refline']),
+    axis: readOneOf(input, ['draft', 'axis'], ['x', 'y']),
+    x: readString(input, ['draft', 'x']),
+    y: readString(input, ['draft', 'y']),
+    text: readString(input, ['draft', 'text']),
   };
 }
 
@@ -145,7 +134,7 @@ export const annotateOperations: readonly AnyOperationDef[] = [
       if (!draft.text.trim()) throw new OperationRefusedError('Enter text for the annotation.');
       const id = context.newId();
       const annotation = annotationFrom(chart, draft, id);
-      const repaired = withEditableAnnotationIds(chart, id);
+      const repaired = withAnnotationIds(chart, id);
       return updateSpec(project, {
         ...repaired,
         annotations: [...(repaired.annotations ?? []), annotation],
@@ -173,11 +162,7 @@ export const annotateOperations: readonly AnyOperationDef[] = [
       const target = readRef(input, 'target');
       if (target.kind === 'annotation' && target.id === '')
         throw new OperationInputError('“target” must name an annotation by id.');
-      const transaction = readEditTransaction(
-        typeof input === 'object' && input && 'transaction' in input
-          ? input.transaction
-          : undefined,
-      );
+      const transaction = readEditTransaction(readObject(input, 'transaction'));
       return { target, transaction };
     },
     label: ({ target, transaction }, project) => canvasLabel(target, transaction, project),
