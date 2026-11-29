@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import { goToStep, preview, readDocument, type Studio, select } from '../visualize.browser';
+import { goToStep, preview, readDocument, type Studio, select } from '../../../test/visualize-step';
 
 const chartType = '#/visualize/chart-type';
 const groups = [

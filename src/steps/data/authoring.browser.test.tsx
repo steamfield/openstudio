@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { renderStudio } from '../../test/studio';
 import {
   choose,
   downloadProject,
@@ -13,7 +12,8 @@ import {
   SUMMARY_ROWS,
   select,
   summarize,
-} from './data.browser';
+} from '../../test/data-step';
+import { renderStudio } from '../../test/studio';
 
 const REPLACEMENT = { region: 'area', value: 'amount' };
 const REUSABLE_TITLE = 'A reusable comparison';

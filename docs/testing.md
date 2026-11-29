@@ -2,7 +2,7 @@
 
 | Test | Where it goes | What it covers |
 | --- | --- | --- |
-| Unit | `src/**/*.test.ts`, for example `src/__tests__/history.test.ts` | Pure logic and edge cases in Node. |
+| Unit | `src/**/*.test.ts`, for example `src/core/history.test.ts`, beside the module it tests | Pure logic and edge cases in Node. |
 | Browser integration | `src/**/*.browser.test.tsx`, for example `src/editor/history.browser.test.tsx` | App behavior in Chromium. Use this for new UI cases by default. |
 | End to end | `e2e/*.spec.ts`, for example `e2e/studio.spec.ts` | Journeys and browser boundaries against the built app. |
 

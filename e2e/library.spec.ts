@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { v1Fixture } from '../src/__tests__/v1-fixtures';
+import { v1Fixture } from '../src/test/fixtures/v1-fixtures';
 import { downloadProject } from './support/documentMenu';
 import { seedLegacyDraft, storedDraft } from './support/fixtures';
 import {

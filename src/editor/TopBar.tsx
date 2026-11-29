@@ -3,11 +3,11 @@
  */
 
 import type { JSX } from 'react';
+import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
 import { Badge } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
-import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from './routes';
-import { selectCheckCount, selectPublishLabel } from './selectors';
+import { selectCheckCount, selectPublishLabel } from './state/selectors';
 
 const BAR_CLASSES =
   'flex min-h-topbar min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-strong px-4 ' +

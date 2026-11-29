@@ -3,7 +3,7 @@
   "files": {
     "includes": [
       "src/**",
-      "!src/__tests__/fixtures"
+      "!src/test/fixtures"
     ]
   },
   "formatter": {

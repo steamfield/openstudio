@@ -1,20 +1,11 @@
 /** Sends stored projects, recovery text and backup archives to the browser's download link. */
 
+import { downloadBlob } from '../shared/download';
 import type { ChartRecord } from '../store/types';
-
-const OBJECT_URL_LIFETIME_MS = 1000;
 
 /** Triggers a browser file download for `bytes` with the given filename and MIME type. */
 export function downloadBytes(bytes: Uint8Array, name: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  try {
-    link.click();
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
-  }
+  downloadBlob(new Blob([new Uint8Array(bytes)], { type }), name);
 }
 
 /** Downloads a chart's stored text unchanged as UTF-8, including unreadable and newer files. */

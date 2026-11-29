@@ -2,8 +2,8 @@
 
 import { type JSX, useState } from 'react';
 import { coerceField, type FieldType, fieldType } from '../../core/document';
+import { messageOf } from '../../core/errors';
 import { useEditor } from '../../editor/EditorProvider';
-import { messageOf } from '../../editor/errors';
 import { Button, Select } from '../../ui';
 import { DraftTextField } from '../DraftTextField';
 import { gridColumns, pageLabel, pageStart, TYPE_OPTIONS } from './grid';

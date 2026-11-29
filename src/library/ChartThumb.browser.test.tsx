@@ -3,9 +3,9 @@
 import { expect, test } from 'vitest';
 import { newProject } from '../core/project';
 import { isSupported } from '../core/spec-kind';
-import { renameDocument } from '../editor/document-menu.browser';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import { openStore } from '../store/open-store';
+import { renameDocument } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
 function patternProject(id: string) {

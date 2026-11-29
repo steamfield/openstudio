@@ -1,5 +1,6 @@
 /** Runs fixture-based evaluations against the project reader and operation registry. */
 
+import { messageOf } from '../errors';
 import { applyOperations } from '../operations/apply';
 import type { OperationCall } from '../operations/types';
 import { parseProject, type StudioProject } from '../project';
@@ -60,7 +61,7 @@ function readFixture(
   try {
     return { project: parseProject(load(file)) };
   } catch (cause) {
-    const detail = cause instanceof Error ? cause.message : String(cause);
+    const detail = messageOf(cause);
     return {
       failure: evaluationFailure(`${caseName}: Could not read fixture "${file}". ${detail}`, cause),
     };

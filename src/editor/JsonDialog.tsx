@@ -1,9 +1,9 @@
 /** Edits and downloads a chart's portable JSON spec. */
 
 import { type JSX, useState } from 'react';
+import { messageOf } from '../core/errors';
 import { Button, Dialog, Notice, TextArea } from '../ui';
 import { useEditor } from './EditorProvider';
-import { messageOf } from './errors';
 
 /**
  * The JSON dialog: the current spec as editable JSON, which can be downloaded

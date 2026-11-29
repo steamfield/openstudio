@@ -1,8 +1,8 @@
 /** The gallery tiles for switching compositions. */
 import { type JSX, useId, useMemo } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
+import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { Tile } from '../../../ui';
-import { ChartThumbnail } from '../../ChartThumbnail';
 import { COMPOSITION_GROUPS, compositionFits, TILE_NAMES } from './gallery';
 import { useCommitFailure } from './useCommitFailure';
 import { useCompositionRoles } from './useCompositionRoles';

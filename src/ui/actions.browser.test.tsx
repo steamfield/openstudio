@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { echo, renderSpecimen } from './specimen.browser';
+import { echo, renderSpecimen } from '../test/specimen';
 
 test('Button shows the word buttons and the library link', async () => {
   const { block } = await renderSpecimen('Button');

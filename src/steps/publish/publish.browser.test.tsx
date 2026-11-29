@@ -1,6 +1,6 @@
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { stockPerformance } from '../../data';
+import { stockPerformance } from '../../samples/data';
 import { renderStudio } from '../../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;

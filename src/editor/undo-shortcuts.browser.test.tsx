@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
+import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
 
 test('Shift+Cmd/Ctrl+Z redoes a change undone outside a text field', async () => {
   const studio = await renderStudio();

@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
+import { TAB_LABELS, VISUALIZE_TABS, type VisualizeTab } from '../../app/routes';
 import { useEditor } from '../../editor/EditorProvider';
-import { TAB_LABELS, VISUALIZE_TABS, type VisualizeTab } from '../../editor/routes';
 import { Tab, TabList, TabPanel, Tabs } from '../../ui';
 import { StepFooter } from '../StepFooter';
 import { AnnotateTab } from './annotate/AnnotateTab';

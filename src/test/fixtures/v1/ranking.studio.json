@@ -1,0 +1,58 @@
+{
+  "format": "openchart-studio",
+  "version": 1,
+  "spec": {
+    "theme": {
+      "colors": {
+        "background": { "light": "#ffffff", "dark": "#09090b" },
+        "axis": { "light": "#52525b", "dark": "#a1a1aa" }
+      },
+      "chrome": { "eyebrow": { "color": { "light": "#0f766e", "dark": "#5eead4" } } }
+    },
+    "watermark": false,
+    "animation": "fluid",
+    "mark": { "type": "bar", "fill": "#0f766e" },
+    "data": [
+      { "country": "India", "population": 1463000000 },
+      { "country": "China", "population": 1410000000 },
+      { "country": "United States", "population": 347000000 },
+      { "country": "Indonesia", "population": 285000000 },
+      { "country": "Pakistan", "population": 255000000 },
+      { "country": "Nigeria", "population": 240000000 },
+      { "country": "Brazil", "population": 217000000 },
+      { "country": "Bangladesh", "population": 175000000 },
+      { "country": "Russia", "population": 144000000 },
+      { "country": "Ethiopia", "population": 135000000 }
+    ],
+    "encoding": {
+      "key": { "field": "country", "type": "nominal", "sort": null },
+      "x": {
+        "field": "population",
+        "type": "quantitative",
+        "format": ".3~s",
+        "axis": { "title": "Population", "format": ".2~s" }
+      },
+      "y": { "field": "country", "type": "nominal", "sort": null }
+    },
+    "labels": { "density": "all", "format": ".3~s" },
+    "chrome": {
+      "title": "Two countries, more than a billion people each",
+      "subtitle": "Population estimates · 2025",
+      "source": "Source: UN Population Division, World Population Prospects 2024"
+    }
+  },
+  "source": [
+    { "country": "India", "population": 1463000000 },
+    { "country": "China", "population": 1410000000 },
+    { "country": "United States", "population": 347000000 },
+    { "country": "Indonesia", "population": 285000000 },
+    { "country": "Pakistan", "population": 255000000 },
+    { "country": "Nigeria", "population": 240000000 },
+    { "country": "Brazil", "population": 217000000 },
+    { "country": "Bangladesh", "population": 175000000 },
+    { "country": "Russia", "population": 144000000 },
+    { "country": "Ethiopia", "population": 135000000 }
+  ],
+  "sourceKey": "country",
+  "preparation": {}
+}

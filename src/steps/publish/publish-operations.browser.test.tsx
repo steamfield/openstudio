@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { rates } from '../../__tests__/fixtures/phase-3-projects';
 import { newProject } from '../../core/project';
+import { rates } from '../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../test/studio';
 
 test('applying the axis label improvement leaves the engine’s named undo step', async () => {

@@ -4,10 +4,10 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useEffect, useMemo, useState } from 'react';
 import { formatRef } from '../../../core/chart-ref';
 import { encodingFields, encodingRows } from '../../../core/composition';
+import { messageOf } from '../../../core/errors';
 import type { StudioProject } from '../../../core/project';
 import { seriesColors, seriesNames } from '../../../core/series-style';
 import { useEditor } from '../../../editor/EditorProvider';
-import { messageOf } from '../../../editor/errors';
 import { ColorField, Field, Section, Select } from '../../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../../field-options';
 

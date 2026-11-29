@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { echo, renderSpecimen } from './specimen.browser';
+import { echo, renderSpecimen } from '../test/specimen';
 
 test('TextField shows a placeholder for the title', async () => {
   const { block } = await renderSpecimen('TextField');

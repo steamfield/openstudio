@@ -2,9 +2,9 @@
 
 import { type JSX, useRef } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-import { referencePatterns } from '../../patterns';
+import { referencePatterns } from '../../samples/patterns';
+import { ChartThumbnail, type ThumbnailKind } from '../../shared/ChartThumbnail';
 import { Tile } from '../../ui';
-import { ChartThumbnail, type ThumbnailKind } from '../ChartThumbnail';
 
 const SAMPLE_THUMBNAILS: Record<string, ThumbnailKind> = {
   line: 'line',

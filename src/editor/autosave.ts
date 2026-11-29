@@ -11,12 +11,12 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
+import { parseAppRoute } from '../app/routes';
 import { chartTitle } from '../charts/chart-record';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
 import type { StudioProject } from '../core/project';
 import { openLibrary } from './open-chart';
-import { parseAppRoute } from './routes';
-import type { ChartAccess, EditorAction, EditorState } from './state';
+import type { ChartAccess, EditorAction, EditorState } from './state/state';
 
 /** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;

@@ -2,12 +2,12 @@
 
 import type { SpecPatch } from '@opendata-ai/openchart-core';
 import { type JSX, useMemo, useState } from 'react';
+import { messageOf } from '../../core/errors';
 import { applyPublishFix } from '../../core/operations/publish';
 import { OperationRefusedError } from '../../core/operations/types';
 import { staticPreviewSpec } from '../../core/preview-spec';
+import { Preview, type SupportedSpec } from '../../editor/canvas/Preview';
 import { useEditor } from '../../editor/EditorProvider';
-import { messageOf } from '../../editor/errors';
-import { Preview, type SupportedSpec } from '../../Preview';
 import { Button, Dialog, Notice } from '../../ui';
 
 function ignoreChange(): void {}

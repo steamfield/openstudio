@@ -1,4 +1,4 @@
-import type { ExportFormat } from '../../editor/state';
+import type { ExportFormat } from '../../editor/state/state';
 import type { SegmentedOption } from '../../ui';
 
 /** The formats the Publish step exports, by kind of document. Pure. */

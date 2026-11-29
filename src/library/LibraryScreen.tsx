@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
+import { messageOf } from '../core/errors';
 import type { ChartMeta } from '../store/types';
 import { Button, Notice, TextField } from '../ui';
 import { BackupStrip } from './BackupStrip';
@@ -13,10 +14,6 @@ import { RenameDialog, RenameDialogStatus } from './RenameDialog';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
 import { useLibraryBackup } from './useLibraryBackup';
 import { useLibraryCharts } from './useLibraryCharts';
-
-function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
@@ -49,7 +46,7 @@ export function LibraryScreen() {
         {failure && (
           <Notice
             tone="danger"
-            title={`Could not load the chart library. ${errorMessage(loadError)}`}
+            title={`Could not load the chart library. ${messageOf(loadError)}`}
             actions={<Button onPress={refresh}>Try again</Button>}
           />
         )}

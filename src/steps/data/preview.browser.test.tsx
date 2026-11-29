@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
+import { choose, goToTab, preview, type Studio } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
-import { choose, goToTab, preview, type Studio } from './data.browser';
 
 async function openMap(studio: Studio, phone = false) {
   await studio.getByRole('button', { name: 'A geographic lens', exact: true }).click();

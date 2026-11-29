@@ -1,12 +1,13 @@
 /** Intake for a new chart from pasted data, a file or a sample. */
 
 import { useEffect, useRef, useState } from 'react';
+import { chartHash, STEP_LABELS } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
+import { messageOf } from '../core/errors';
 import { newChartFromText } from '../core/new-chart';
 import { newProject, type StudioProject } from '../core/project';
-import { chartHash, STEP_LABELS } from '../editor/routes';
-import { referencePatterns } from '../patterns';
+import { referencePatterns } from '../samples/patterns';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
 import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';
@@ -93,7 +94,7 @@ function useStartChart() {
       if (isCurrent()) location.hash = chartHash(chart.id, { name: 'data' });
     } catch (cause) {
       console.error('Could not create the chart.', cause);
-      if (isCurrent()) setFailure(cause instanceof Error ? cause.message : String(cause));
+      if (isCurrent()) setFailure(messageOf(cause));
     } finally {
       saving.current = false;
       if (isCurrent()) setPending(false);

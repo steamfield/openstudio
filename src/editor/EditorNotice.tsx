@@ -3,8 +3,8 @@
 import { type JSX, useState } from 'react';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
-import { selectActionVariant, selectNoticeOffersDownload } from './selectors';
-import type { EditorNotice as EditorNoticeState } from './state';
+import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
+import type { EditorNotice as EditorNoticeState } from './state/state';
 
 const FAILED_SAVE_TITLE = 'Your changes are not saved in this browser';
 const STORAGE_FULL_TITLE = 'This browser is out of space';

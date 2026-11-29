@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { echo, renderSpecimen } from './specimen.browser';
+import { echo, renderSpecimen } from '../test/specimen';
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');

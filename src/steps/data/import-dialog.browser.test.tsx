@@ -1,10 +1,10 @@
 /** Importing a separate chart on the Data step, including refused writes. */
 
 import { expect, test } from 'vitest';
-import { SAMPLE_TITLE } from '../../editor/document-menu.browser';
+import { choose, openImport } from '../../test/data-step';
+import { SAMPLE_TITLE } from '../../test/document-menu';
 import { failChartWrites, holdChartWrites, restoreChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
-import { choose, openImport } from './data.browser';
 
 test('Start a new chart imports both rows into a new chart and keeps the original', async () => {
   const studio = await renderStudio({ hash: '#/data' });

@@ -1,14 +1,14 @@
 /** Browser navigation across the library and the editor steps. */
 
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { parseAppRoute } from '../app/routes';
 import { recordFor } from '../charts/chart-record';
 import { newProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../patterns';
+import { revenueSpec } from '../samples/patterns';
 import { openStore } from '../store/open-store';
+import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
-import { parseAppRoute } from './routes';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

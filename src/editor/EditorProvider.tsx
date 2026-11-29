@@ -13,14 +13,15 @@ import {
   useReducer,
   useRef,
 } from 'react';
-import { AuthoringDrafts } from '../AuthoringDrafts';
+import { chartHash, type EditorRoute, useRouteMemory } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
-import type { PreviewHandle, SupportedSpec } from '../Preview';
+import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
-import { createCommands, type EditorCommands } from './commands';
+import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
+import { createCommands, type EditorCommands } from './commands/commands';
 import { openLibrary, useOpenChart } from './open-chart';
-import { chartHash, type EditorRoute, useRouteMemory } from './routes';
+import { useUndoKeys } from './shortcuts';
 import {
   type PrimaryAction,
   type SaveBadge,
@@ -36,15 +37,14 @@ import {
   selectSpec,
   selectTitle,
   selectYears,
-} from './selectors';
-import { useUndoKeys } from './shortcuts';
+} from './state/selectors';
 import {
   type EditorAction,
   type EditorState,
   type ExportFormat,
   editorReducer,
   initialEditorState,
-} from './state';
+} from './state/state';
 import { useChartLock } from './useChartLock';
 
 /** Props for {@link EditorProvider}. */

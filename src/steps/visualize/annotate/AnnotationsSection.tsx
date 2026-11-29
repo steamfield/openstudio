@@ -1,10 +1,10 @@
 /** Lists chart annotations and holds the draft for a new annotation. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
-import { useAuthoringDraft } from '../../../AuthoringDrafts';
 import { formatRef } from '../../../core/chart-ref';
+import { messageOf } from '../../../core/errors';
+import { useAuthoringDraft } from '../../../editor/AuthoringDrafts';
 import { useEditor } from '../../../editor/EditorProvider';
-import { messageOf } from '../../../editor/errors';
 import { Button, Field, Section, Segmented, Select, TextField } from '../../../ui';
 import {
   ANNOTATION_KIND_OPTIONS,

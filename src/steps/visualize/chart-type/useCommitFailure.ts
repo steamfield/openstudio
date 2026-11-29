@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { SupportedSpec } from '../../../Preview';
+import { messageOf } from '../../../core/errors';
+import type { SupportedSpec } from '../../../editor/canvas/Preview';
 
 /**
  * The error a failed re-composition shows. It belongs to the spec it
@@ -34,7 +35,7 @@ export function useCommitFailure(spec: SupportedSpec): {
     try {
       edit();
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : String(reason);
+      const message = messageOf(reason);
       setRecorded((previous) => ({ message, spec, attempt: (previous?.attempt ?? 0) + 1 }));
     }
   };

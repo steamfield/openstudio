@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { Button } from '../../ui';
 import { useEditor } from '../EditorProvider';
-import { selectActionVariant } from '../selectors';
+import { selectActionVariant } from '../state/selectors';
 
 /**
  * The paper while the document has no rows.

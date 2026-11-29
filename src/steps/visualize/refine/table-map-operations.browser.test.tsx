@@ -1,10 +1,16 @@
 /** Named undo for table and map Refine controls in the rendered editor. */
 
 import { expect, test } from 'vitest';
-import { ratesTable } from '../../../__tests__/fixtures/phase-3-projects';
 import { newProject } from '../../../core/project';
+import { ratesTable } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
-import { chooseSample, preview, readDocument, sectionHead, select } from '../visualize.browser';
+import {
+  chooseSample,
+  preview,
+  readDocument,
+  sectionHead,
+  select,
+} from '../../../test/visualize-step';
 
 const repeatedRateTable = {
   ...ratesTable,
