@@ -4,7 +4,7 @@ import { resolveNumberFormatter } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
 import { stockPerformance } from '../../../samples/data';
 import { renderStudio } from '../../../test/studio';
-import { chooseSample, preview, sectionHead, select } from '../../../test/visualize-step';
+import { chooseSample, preview, select } from '../../../test/visualize-step';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
@@ -69,7 +69,11 @@ function totalsRow(studio: Studio) {
 
 /** Opens the Ticker column's controls. */
 async function openTickerColumn(studio: Studio) {
-  await sectionHead(studio, 'Ticker Column').click();
+  await studio
+    .getByRole('grid', { name: 'Columns', exact: true })
+    .getByRole('row', { name: 'Ticker', exact: true })
+    .getByRole('button', { name: 'Ticker', exact: true })
+    .click();
 }
 
 /** Picks one segment of a Segmented control the way a keyboard user does. */

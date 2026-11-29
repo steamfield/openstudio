@@ -2,16 +2,19 @@ import { expect, test } from 'vitest';
 import { newProject } from '../../../core/project';
 import { renderStudio } from '../../../test/studio';
 import { countriesProject, countriesTable } from '../../../test/table-fixtures';
-import {
-  chooseSample,
-  preview,
-  type Studio,
-  sectionHead,
-  select,
-} from '../../../test/visualize-step';
+import { chooseSample, preview, type Studio, select } from '../../../test/visualize-step';
 
 const tableSample = 'The details matter';
 const showAs = /Show as$/;
+
+/** Opens a column's settings by pressing its heading in the Columns list. */
+async function openColumn(studio: Studio, heading: string) {
+  await studio
+    .getByRole('grid', { name: 'Columns', exact: true })
+    .getByRole('row', { name: heading, exact: true })
+    .getByRole('button', { name: heading, exact: true })
+    .click();
+}
 
 /** The "Show as" trigger of the column section that is open. */
 function showAsControl(studio: Studio) {
@@ -26,7 +29,7 @@ async function backgroundOf(cell: { findElement(): Promise<Element> }): Promise<
 test('Show as on the Price column lists the eight options and disables the four its numbers cannot support', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, tableSample);
-  await sectionHead(studio, 'Price Column').click();
+  await openColumn(studio, 'Price');
   await showAsControl(studio).click();
 
   const options = studio.getByRole('listbox').getByRole('option');
@@ -66,7 +69,7 @@ test('choosing Colored category for Sector colors the Technology chips and leave
   await expect.element(technology).toBeVisible();
   const before = await backgroundOf(technology);
 
-  await sectionHead(studio, 'Sector Column').click();
+  await openColumn(studio, 'Sector');
   await select(studio, showAs, 'Colored category');
 
   await expect.poll(() => backgroundOf(technology)).not.toBe(before);
@@ -82,7 +85,7 @@ test('choosing Image for Logo draws one image per Logo cell in place of the link
   await expect.element(logoText.first()).toBeVisible();
   await expect.element(preview(studio).getByRole('gridcell').getByRole('img')).toHaveLength(0);
 
-  await sectionHead(studio, 'Logo Column').click();
+  await openColumn(studio, 'Logo');
   await select(studio, showAs, 'Image');
 
   await expect
@@ -96,7 +99,7 @@ test('choosing Flag for Code shows the flag emoji in place of the code', async (
   const code = preview(studio).getByText('FR', { exact: true });
   await expect.element(code).toBeVisible();
 
-  await sectionHead(studio, 'Code Column').click();
+  await openColumn(studio, 'Code');
   await select(studio, showAs, 'Flag');
 
   await expect.element(preview(studio).getByText('🇫🇷', { exact: true })).toBeVisible();
@@ -106,7 +109,7 @@ test('choosing Flag for Code shows the flag emoji in place of the code', async (
 test('the Recent trend column reads Sparkline as chosen', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, tableSample);
-  await sectionHead(studio, 'Recent trend Column').click();
+  await openColumn(studio, 'Recent trend');
   await expect.element(showAsControl(studio)).toHaveTextContent('Sparkline');
 });
 
@@ -118,7 +121,7 @@ test('a Bar column over text shows Bar chosen with its reason, and choosing Text
     ),
   });
   const studio = await renderStudio({ project: seeded });
-  await sectionHead(studio, 'Country Column').click();
+  await openColumn(studio, 'Country');
   const reason = studio.getByText('Bar needs a column of numbers.', { exact: true });
 
   await expect.element(showAsControl(studio)).toHaveTextContent('Bar');
