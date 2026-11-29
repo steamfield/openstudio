@@ -1,6 +1,16 @@
-/** One cell value in its column's format, both ways: text to a stored value, and back. */
+/**
+ * One cell value in its column's format, both ways: text to a stored value, and a stored
+ * value back to the text the grid shows, edits and copies.
+ */
 
-import type { ColumnFormat } from './types';
+import { CellReadError } from '../errors';
+import { dateText, readDate } from './dates';
+import { isEmptyValue } from './detect';
+import { numberText, PLAIN_NUMBER, readNumber } from './numbers';
+import type { ColumnFormat, NumberFormat } from './types';
+
+/** The value whose written form shows a number format in the refusal sentence. */
+const SAMPLE_NUMBER = 1234.5;
 
 /**
  * The value to store for `text` typed or pasted into `column`: a number, ISO date text, the
@@ -13,11 +23,17 @@ import type { ColumnFormat } from './types';
  * "“8.1*” is not a number in Rate. Correct the value or read Rate as text."
  */
 export function readCell(
-  _text: string,
-  _format: ColumnFormat | undefined,
-  _column: string,
+  text: string,
+  format: ColumnFormat | undefined,
+  column: string,
 ): number | string | null {
-  throw new Error('not implemented: readCell');
+  if (!format || format.type === 'text') return text === '' ? null : text;
+  const trimmed = text.trim();
+  if (isEmptyValue(trimmed)) return null;
+  const value =
+    format.type === 'number' ? readNumber(trimmed, format.number) : readDate(trimmed, format.date);
+  if (value === null) throw new CellReadError(unreadSentence(text, format, column));
+  return value;
 }
 
 /**
@@ -25,6 +41,32 @@ export function readCell(
  * edits, and what copying the cell gives. Null and undefined give empty text.
  * @throws Never.
  */
-export function cellText(_value: unknown, _format: ColumnFormat | undefined): string {
-  throw new Error('not implemented: cellText');
+export function cellText(value: unknown, format: ColumnFormat | undefined): string {
+  if (value == null) return '';
+  if (format?.type === 'number' && typeof value === 'number')
+    return numberText(value, format.number);
+  if (format?.type === 'date' && typeof value === 'string') return dateText(value, format.date);
+  return String(value);
+}
+
+/** The refusal for `text` that does not read in the number or date `format` of `column`. */
+function unreadSentence(
+  text: string,
+  format: Exclude<ColumnFormat, { type: 'text' }>,
+  column: string,
+): string {
+  const example = formatExample(format);
+  const where = example ? `${column} (${example})` : column;
+  return `“${text}” is not a ${format.type} in ${where}. Correct the value or read ${column} as text.`;
+}
+
+/** How the format writes values, such as "1,234.5" or "DD/MM/YYYY"; null for today's strict formats. */
+function formatExample(format: Exclude<ColumnFormat, { type: 'text' }>): string | null {
+  if (format.type === 'date') return format.date === 'ISO' ? null : format.date;
+  return isPlainNumber(format.number) ? null : numberText(SAMPLE_NUMBER, format.number);
+}
+
+function isPlainNumber(format: NumberFormat): boolean {
+  const keys = Object.keys(PLAIN_NUMBER) as (keyof NumberFormat)[];
+  return keys.every((key) => format[key] === PLAIN_NUMBER[key]);
 }
