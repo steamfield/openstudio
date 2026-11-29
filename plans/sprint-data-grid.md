@@ -445,7 +445,32 @@ Test cases (browser integration unless marked):
 | b | M | src/steps/data/ColumnNotices.tsx, src/steps/data/DateReadingPicker.tsx, src/core/reading/alternatives.ts, src/core/reading/alternatives.test.ts, src/steps/data/column-notices.browser.test.tsx | contracts, src/ui/Notice.tsx | src/core/reading/alternatives.test.ts, src/steps/data/column-notices.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; port 6346 unused |
 | c | M | src/steps/data/usePasteData.ts, src/steps/data/ImportDialog.tsx, src/library/NewChartScreen.tsx, src/steps/data/DataGrid.tsx, src/steps/data/grid.ts, src/core/project.ts, src/steps/data/paste.browser.test.tsx, src/library/NewChartScreen.browser.test.tsx | contracts, src/test/clipboard.ts | src/steps/data/paste.browser.test.tsx, src/library/NewChartScreen.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/data/import-dialog.browser.test.tsx, src/core/operations/data.test.ts, src/editor/viewer-mode.browser.test.tsx | opus | pending | | listed tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6347 bunx playwright test e2e/library.spec.ts --project=studio-desktop` passes |
 
-(Lane briefs written while phase 1 runs.)
+#### Lane 2a brief
+
+- Goal: each column header says how the column is read, and its menu changes the reading.
+- Interface: `formatLabel(format: ColumnFormat | undefined, type: FieldType, nearMiss?: { format: ColumnFormat; matched: number; total: number }): string` in `src/core/reading/format-label.ts`; `ColumnHeader` (props from the scaffold stub) and `ColumnMenu` in `src/steps/data/`, built from `src/ui/` Menu primitives; the menu's "Read as" and format choices call `data.setColumnType` (scaffold 2) through `onApply`.
+- Behavior: every "Header", "Format labels", "Read as" and "Format" case, and the phone case for the header menu. The button's accessible name is "<column> column, <format label>. Open column menu". Format choices offered: for numbers, the detected format plus plain, "1,234.5" and "1.234,5"; for dates, every `DatePattern` whose `readDate` reads the column's written text. Re-reading uses `cellText` under the old format, then `readCell` under the new one.
+- Decisions already made: the "Type of <column>" select is gone; the rewritten tests use `readAs` from `src/test/data-step.ts` and `e2e/support/data.ts`; percent stays 0 to 100.
+- Out of scope: notices and the date picker (2/b); rename, hide, delete (3/c) and sort (4/c) menu items; paste (2/c).
+- Done when: the lane table's row.
+
+#### Lane 2b brief
+
+- Goal: the mixed-column notice and the ambiguous-date picker, computed from the current values.
+- Interface: `dateReadings(heading: string, values: readonly string[]): { pattern: DatePattern; samples: string[] }[]` in `src/core/reading/alternatives.ts` (two entries, day first first, three samples each formatted as in the Demo); `ColumnNotices` (rendered by `DataStep.tsx`, scaffold 2) reads the source through `useEditor()`, runs `readColumn` per text column over current values, and dispatches `dataCellRevealed` for "Go to row N"; `DateReadingPicker` applies `data.setColumnType` with the chosen pattern.
+- Behavior: every "Mixed notice", "Notices follow the current values", "Ambiguous dates" and phone-notices case, with the exact sentences from the Demo. "Read as number, leave row 6 empty" calls `data.setColumnType` with `unreadable: 'empty'`. Notices use `src/ui/Notice.tsx`.
+- Decisions already made: nothing about detection is stored (Contracts, Column metadata); a column with no text values shows no notice.
+- Out of scope: the header (2/a); paste (2/c); row insert interplay (phase 3).
+- Done when: the lane table's row.
+
+#### Lane 2c brief
+
+- Goal: paste works anywhere, cell edits read in the column's format, and a replace keeps the current reading when the new values fit it.
+- Interface: `usePasteData()` in `src/steps/data/usePasteData.ts` (document-level `paste` listener on the Data step); `ImportDialog` reads `importDraft` from editor state; `NewChartScreen` listens for page-level paste; `replaceSource` in `src/core/project.ts` gets the keep-reading rule from Decisions.
+- Behavior: every "Paste anywhere", "Replace keeps the reading", "Cell edits in format" and "New-chart copy" case, and the rewritten invalid-number grid test. A paste whose target is an input, textarea or contenteditable is left to the browser; a viewer-mode chart ignores the paste. Cell edits in `DataGrid.tsx`/`grid.ts` show and accept text through `cellText` and `readCell`; a `CellReadError` shows its message in the grid's alert, as today, and nothing is written.
+- Decisions already made: Decisions (Replace keeps the column's reading); viewer mode check in the listener; JSON pastes on `#/new` go through today's JSON import.
+- Out of scope: the virtualized grid and range paste into cells (phase 3); XLSX (3/d).
+- Done when: the lane table's row.
 
 ### Phase 3: the grid, and Excel files
 
