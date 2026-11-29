@@ -1,40 +1,32 @@
 /** Refine operations for table reading settings and individual columns. */
 
 import { resolveNumberFormatter, type TableSpec } from '@opendata-ai/openchart-core';
-import type { ChartRef } from '../chart-ref';
 import { fieldType } from '../document';
-import { type StudioProject, updateSpec } from '../project';
-import { tableOf } from '../spec-kind';
+import { CELL_VISUALIZATIONS, type CellVisualization } from '../table/cell-fit';
+import { readBoolean, readNumber, readOneOf, readOptional, readString } from './define';
 import {
-  defineOperation,
-  readBoolean,
-  readNumber,
-  readOneOf,
-  readOptional,
-  readRef,
-  readString,
-} from './define';
-import {
-  type AnyOperationDef,
-  type OperationDef,
-  OperationInputError,
-  type OperationName,
-  OperationRefusedError,
-} from './types';
+  columnHeading,
+  columnOperation,
+  findColumnIndex,
+  readColumnTarget,
+  type TableColumn,
+  tableOperation,
+} from './table-target';
+import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
-/** One column of a table spec. */
-export type TableColumn = TableSpec['columns'][number];
-
-const CELL_VISUALIZATIONS = ['plain', 'bar', 'heatmap', 'delta'] as const;
-
-/** How a numeric column's cells are drawn. */
-export type CellVisualization = (typeof CELL_VISUALIZATIONS)[number];
+/** One column of a table spec, and the ways its cells can be drawn. */
+export type { CellVisualization } from '../table/cell-fit';
+export type { TableColumn } from './table-target';
 
 const CELL_LABELS = {
   plain: 'text',
   bar: 'inline bars',
   heatmap: 'a heatmap',
   delta: 'change chips',
+  sparkline: 'sparklines',
+  image: 'images',
+  flag: 'flags',
+  category: 'colored categories',
 };
 const PHONE_LAYOUTS = ['priority', 'cards', 'scroll'] as const;
 const PHONE_LAYOUT_LABELS = {
@@ -70,88 +62,6 @@ export function moveColumnEarlier(spec: TableSpec, index: number): TableSpec {
   const columns = [...spec.columns];
   [columns[index - 1], columns[index]] = [columns[index], columns[index - 1]];
   return { ...spec, columns };
-}
-
-function requireTable(project: StudioProject): TableSpec {
-  const spec = tableOf(project.spec);
-  if (spec) return spec;
-  throw new OperationRefusedError('This setting applies to tables.');
-}
-
-function tableOperation<Input>(
-  definition: Pick<OperationDef<Input>, 'name' | 'parse'> & {
-    label(input: Input, spec: TableSpec): string;
-    edit(spec: TableSpec, input: Input): TableSpec;
-  },
-): OperationDef<Input> {
-  return defineOperation({
-    name: definition.name,
-    parse: definition.parse,
-    label: (input, project) => definition.label(input, requireTable(project)),
-    run(project, input) {
-      const spec = requireTable(project);
-      const next = definition.edit(spec, input);
-      return next === spec ? project : updateSpec(project, next);
-    },
-  });
-}
-
-type ColumnRef = Extract<ChartRef, { kind: 'column' }>;
-
-interface ColumnTarget {
-  ref: ColumnRef;
-  columnIndex?: number;
-}
-
-function readColumnTarget(input: unknown): ColumnTarget {
-  const ref = readRef(input, 'ref');
-  if (ref.kind !== 'column' || ref.field === '')
-    throw new OperationInputError('“ref” must name a table column, such as “column:Rate”.');
-  const columnIndex = readOptional(input, 'columnIndex', readNumber);
-  if (columnIndex === undefined) return { ref };
-  if (!Number.isSafeInteger(columnIndex) || columnIndex < 0)
-    throw new OperationInputError('“columnIndex” must be a whole number starting at 0.');
-  return { ref, columnIndex };
-}
-
-function findColumnIndex(spec: TableSpec, { ref: { field }, columnIndex }: ColumnTarget): number {
-  if (columnIndex !== undefined) {
-    if (spec.columns[columnIndex]?.key === field) return columnIndex;
-    throw new OperationRefusedError(
-      `Column ${columnIndex + 1} does not show ${field}. Choose a column for ${field}.`,
-    );
-  }
-  const matches = spec.columns.flatMap((column, index) => (column.key === field ? [index] : []));
-  if (matches.length === 1) return matches[0];
-  if (matches.length === 0)
-    throw new OperationRefusedError(`There is no ${field} column in this table.`);
-  throw new OperationRefusedError(
-    `The ${field} field is shown in ${matches.length} columns. Choose which one.`,
-  );
-}
-
-function columnHeading(spec: TableSpec, target: ColumnTarget): string {
-  const column = spec.columns[findColumnIndex(spec, target)];
-  return column.label || column.key;
-}
-
-function columnOperation<Input>(definition: {
-  name: OperationName;
-  parse(input: unknown): Input;
-  label(heading: string, input: Input): string;
-  edit(column: TableColumn, input: Input, spec: TableSpec): TableColumn;
-}) {
-  return tableOperation({
-    name: definition.name,
-    parse: (input) => ({ target: readColumnTarget(input), value: definition.parse(input) }),
-    label: ({ target, value }, spec) => definition.label(columnHeading(spec, target), value),
-    edit(spec, { target, value }) {
-      const index = findColumnIndex(spec, target);
-      const columns = [...spec.columns];
-      columns[index] = definition.edit(columns[index], value, spec);
-      return { ...spec, columns };
-    },
-  });
 }
 
 function readColumnFormat(input: unknown): string | undefined {

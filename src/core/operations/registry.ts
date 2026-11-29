@@ -6,6 +6,8 @@ import { layoutOperations } from './layout';
 import { publishOperations } from './publish';
 import { refineChartOperations } from './refine-chart';
 import { refineTableMapOperations } from './refine-table-map';
+import { tableColumnLayoutOperations } from './table-columns';
+import { tableSettingsOperations } from './table-settings';
 import type { AnyOperationDef, OperationName } from './types';
 
 /**
@@ -20,6 +22,8 @@ const AREA_OPERATIONS: readonly (readonly AnyOperationDef[])[] = [
   chartTypeOperations,
   refineChartOperations,
   refineTableMapOperations,
+  tableColumnLayoutOperations,
+  tableSettingsOperations,
   annotateOperations,
   layoutOperations,
   publishOperations,

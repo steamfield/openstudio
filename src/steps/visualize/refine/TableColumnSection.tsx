@@ -7,13 +7,11 @@ import { fieldType } from '../../../core/document';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
+import { ColumnAlignField } from './ColumnAlignField';
+import { ColumnWidthField } from './ColumnWidthField';
 import { NumberFormatSelect } from './NumberFormatSelect';
-import {
-  CELL_VISUALIZATION_OPTIONS,
-  cellVisualization,
-  columnPriority,
-  PRIORITY_OPTIONS,
-} from './table-map-options';
+import { ShowAsField } from './ShowAsField';
+import { columnPriority, PRIORITY_OPTIONS } from './table-map-options';
 
 /** Props for {@link TableColumnSection}. */
 export interface TableColumnSectionProps {
@@ -23,7 +21,7 @@ export interface TableColumnSectionProps {
   index: number;
 }
 
-/** Heading, priority, sorting and position for one column, with formatting for numeric fields. */
+/** Heading, Show as, alignment, width, priority, sorting and position for one column, with a number format for numeric fields. */
 export function TableColumnSection({ spec, index }: TableColumnSectionProps): JSX.Element {
   const { apply } = useEditor();
   const column = spec.columns[index];
@@ -42,6 +40,19 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
           }
         />
       </Field>
+      <ShowAsField spec={spec} index={index} />
+      <ColumnAlignField spec={spec} index={index} />
+      <ColumnWidthField spec={spec} index={index} />
+      {numeric && (
+        <Field label="Number format">
+          <NumberFormatSelect
+            value={column.format}
+            onChange={(format) =>
+              apply({ name: 'tableColumn.setFormat', input: { ...target, format } })
+            }
+          />
+        </Field>
+      )}
       <Field label="Mobile priority">
         <Select
           label="Mobile priority"
@@ -62,31 +73,6 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
           apply({ name: 'tableColumn.setSortable', input: { ...target, sortable } })
         }
       />
-      {numeric && (
-        <>
-          <Field label="Number format">
-            <NumberFormatSelect
-              value={column.format}
-              onChange={(format) =>
-                apply({ name: 'tableColumn.setFormat', input: { ...target, format } })
-              }
-            />
-          </Field>
-          <Field label="Cell visualization">
-            <Select
-              label="Cell visualization"
-              options={CELL_VISUALIZATION_OPTIONS}
-              value={cellVisualization(column)}
-              onChange={(visualization) =>
-                apply({
-                  name: 'tableColumn.setCellVisualization',
-                  input: { ...target, visualization },
-                })
-              }
-            />
-          </Field>
-        </>
-      )}
       <div>
         <Button
           isDisabled={index === 0}
