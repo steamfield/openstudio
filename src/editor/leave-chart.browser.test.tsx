@@ -1,18 +1,13 @@
 /** Leaving a chart for the library saves what is still unsaved, or says on the library that it could not. */
 
 import { expect, test } from 'vitest';
-import { openStore } from '../store/open-store';
 import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { storedTitle } from './chart-lock.browser';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
 import { parseAppRoute } from './routes';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
-
-async function storedTitle(id: string): Promise<string | undefined> {
-  const { store } = await openStore();
-  return (await store.get(id))?.meta.title;
-}
 
 /** Opens the seeded chart, then renames it while the browser refuses chart writes. */
 async function renameWithFailedSave(title: string): Promise<{ studio: Studio; id: string }> {

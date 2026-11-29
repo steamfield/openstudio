@@ -13,7 +13,12 @@ import { messageOf } from './errors';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
 import type { EditorRoute } from './routes';
 import { runOperation, runOperations } from './run-operation';
-import { chooseSample, duplicateOpenChart, startEditorChart } from './start-chart';
+import {
+  chooseSample,
+  duplicateOpenChart,
+  type StartResult,
+  startEditorChart,
+} from './start-chart';
 import type { EditorAction, EditorState } from './state';
 
 /** How an import of delimited text treats the current document. */
@@ -66,21 +71,23 @@ export interface EditorCommands {
   redo(): void;
   /**
    * Starts a new document from the sample `id` and opens Visualize on its last
-   * tab. A failed creation shows its notice.
+   * tab, resolving with the reason when it cannot. A failed creation shows its notice.
    * @throws When no sample has that id.
    */
-  chooseSample(id: string): Promise<boolean>;
+  chooseSample(id: string): Promise<StartResult>;
   /**
-   * Imports a project, a spec or delimited text and opens Data on success.
-   * Resolves false after showing a danger notice when a new chart cannot be saved.
-   * @throws When `text` cannot be parsed or its document is refused; the import
-   *   dialog shows the message and nothing changes.
+   * Imports a project, a spec or delimited text and opens Data; returns or
+   * resolves true on success.
+   * @throws When `text` cannot be parsed or its document is refused, or rejects
+   *   with the reason when the new chart cannot be started; the import dialog
+   *   shows the message and nothing changes.
    */
   importDocument(text: string, options: ImportOptions): boolean | Promise<boolean>;
   /**
    * Applies an edited JSON spec, or opens a new chart when the spec supplies new rows.
    * @throws When the JSON is invalid, unsupported, too large, would change
-   *   prepared rows, or its document is refused; the dialog stays open.
+   *   prepared rows, or its document is refused, or rejects with the reason when
+   *   the new chart cannot be started; the dialog stays open.
    */
   applyJson(text: string): undefined | Promise<boolean>;
   /** Sets the visualization's title, keeping the object form when the title has one. */
@@ -162,7 +169,10 @@ function dialogCommands(deps: CommandDeps) {
     applyInDialog,
     startNew(project, delimited = false) {
       validateNewDocument(project);
-      return startEditorChart(deps, project, { name: 'data' }, delimited);
+      return startEditorChart(deps, project, { name: 'data' }, delimited).then((started) => {
+        if (!started.ok) throw new Error(started.message);
+        return true as const;
+      });
     },
   };
   return {

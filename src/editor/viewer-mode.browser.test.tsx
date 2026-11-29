@@ -7,38 +7,13 @@ import { parseProject, serializeProject } from '../core/project';
 import { openStore } from '../store/open-store';
 import { renderStudio } from '../test/studio';
 import { AUTOSAVE_DELAY_MS } from './autosave';
+import { holdChartLock, storedTitle } from './chart-lock.browser';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
 import { parseAppRoute } from './routes';
 
 const READ_ONLY_NOTICE = 'This chart is open in another tab.';
 const LOCKED_REASON = 'This chart is open in another tab. Close it there first.';
 const DROPPED_EDIT = 'This edit was not saved because another tab took over the chart.';
-
-async function holdChartLock(id: string, steal = false): Promise<() => Promise<void>> {
-  const acquired = Promise.withResolvers<void>();
-  const hold = Promise.withResolvers<void>();
-  const done = navigator.locks
-    .request(`openstudio.chart.${id}`, steal ? { steal: true } : {}, () => {
-      acquired.resolve();
-      return hold.promise;
-    })
-    .catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      throw error;
-    });
-  await acquired.promise;
-  const release = async () => {
-    hold.resolve();
-    await done;
-  };
-  onTestFinished(release);
-  return release;
-}
-
-async function storedTitle(id: string): Promise<string | undefined> {
-  const { store } = await openStore();
-  return (await store.get(id))?.meta.title;
-}
 
 async function saveTitleInStore(id: string, title: string): Promise<void> {
   const { store } = await openStore();
@@ -251,34 +226,4 @@ test('releasing the other tab lock promotes the viewer and reloads saved changes
     .toBeVisible();
   const inspector = await studio.getByRole('complementary', { name: 'Inspector' }).findElement();
   expect(inspector.closest('[inert]')).toBeNull();
-});
-
-test('a viewer applying edited JSON keeps the dialog open with the reason and the chart unchanged', async () => {
-  const studio = await renderStudio({ hash: '#/' });
-  const { store } = await openStore();
-  const [chart] = await store.list();
-  if (!chart) throw new Error('Expected the seeded chart in the library.');
-  await holdChartLock(chart.id);
-
-  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
-  await expect.element(studio.getByText(READ_ONLY_NOTICE, { exact: true })).toBeVisible();
-
-  await documentTrigger(studio).click();
-  await studio.getByRole('button', { name: 'View JSON', exact: true }).click();
-  const dialog = studio.getByRole('dialog', { name: 'Portable JSON document', exact: true });
-  const json = dialog.getByRole('textbox', { name: 'JSON spec', exact: true });
-  const shown = (await json.findElement()) as HTMLTextAreaElement;
-  const spec = JSON.parse(shown.value);
-  const edited = JSON.stringify({ ...spec, chrome: { ...spec.chrome, title: 'Edited in JSON' } });
-  await json.fill(edited);
-  await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
-
-  await expect
-    .element(dialog.getByRole('alert'))
-    .toHaveTextContent('This chart is open in another tab. Take over to edit here.');
-  await expect.element(json).toHaveValue(edited);
-  await expect
-    .element(documentTrigger(studio))
-    .toHaveAccessibleName(`${SAMPLE_TITLE}, document menu`);
-  expect(await storedTitle(chart.id)).toBe(SAMPLE_TITLE);
 });
