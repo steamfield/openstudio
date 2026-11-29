@@ -31,8 +31,8 @@ describe('publish checks', () => {
     expect(checkContext(check({ severity: 'error' }))).toMatch(/^error · /);
   });
 
-  it('exports a table as CSV only and a chart as SVG, PNG or CSV', () => {
-    expect(exportFormatOptions(true).map((option) => option.value)).toEqual(['csv']);
+  it('exports a table as PNG or CSV and a chart as SVG, PNG or CSV', () => {
+    expect(exportFormatOptions(true).map((option) => option.value)).toEqual(['png', 'csv']);
     expect(exportFormatOptions(false).map((option) => option.value)).toEqual(['svg', 'png', 'csv']);
     expect(exportFormatOptions(false).map((option) => option.label)).toEqual(['SVG', 'PNG', 'CSV']);
   });
