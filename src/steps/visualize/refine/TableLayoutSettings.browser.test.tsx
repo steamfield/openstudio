@@ -113,7 +113,7 @@ test('Width 120 sizes the Ticker header and an empty field returns it to automat
   const studio = await openSample();
   await openTickerColumn(studio);
   const width = studio.getByRole('textbox', { name: 'Width', exact: true });
-  await expect.element(studio.getByText('Leave empty for automatic.')).toBeVisible();
+  await expect.element(width).toHaveAccessibleDescription('Leave empty for automatic.');
 
   await width.fill('120');
   await studio.userEvent.tab();
