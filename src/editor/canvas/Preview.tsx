@@ -234,7 +234,8 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     }),
     [kind, error],
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: kind, replay and selectsColumns intentionally recreate the imperative renderer.
+  // Select mode is a mount option, so turning it on or off also recreates the table.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: kind and replay intentionally recreate the imperative renderer.
   useEffect(() => {
     if (!container.current) return;
     const mount = () => {
