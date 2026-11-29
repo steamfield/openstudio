@@ -12,8 +12,8 @@ import {
   withEndpointLabels,
   withZeroBaseline,
 } from '../steps/visualize/refine/chart-options';
-import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
-import { rates } from './fixtures/phase-3-projects';
+import { expectBadInput, expectEdit, run } from '../test/fixtures/operation-assertions';
+import { rates } from '../test/fixtures/phase-3-projects';
 
 const line = {
   ...rates,

@@ -6,12 +6,12 @@ import { RecoveryBoundary } from '../app/RecoveryBoundary';
 import { parseAppRoute } from '../app/routes';
 import { StoreProvider } from '../app/StoreProvider';
 import { serializeProject } from '../core/project';
-import { choose } from '../steps/data/data.browser';
 import { openStore } from '../store/open-store';
 import { titledChart } from '../test/chart-fixtures';
+import { choose } from '../test/data-step';
+import { captureProjectDownload, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
-import { captureProjectDownload, renameDocument } from './document-menu.browser';
 
 const FULL_TITLE = 'This browser is out of space';
 const FULL_BODY =

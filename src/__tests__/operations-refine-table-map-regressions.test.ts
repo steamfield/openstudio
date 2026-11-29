@@ -3,8 +3,8 @@
 import { expect, it } from 'vitest';
 import { newProject, updateSpec } from '../core/project';
 import { referencePatterns } from '../samples/patterns';
-import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
-import { ratesTable } from './fixtures/phase-3-projects';
+import { expectBadInput, expectEdit, run } from '../test/fixtures/operation-assertions';
+import { ratesTable } from '../test/fixtures/phase-3-projects';
 
 const table = newProject(ratesTable);
 const changeRate = { key: 'Rate', label: 'Change rate', sortable: false };

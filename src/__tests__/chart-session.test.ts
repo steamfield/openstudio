@@ -6,7 +6,7 @@ import { StaleWriteError, StoreFullError } from '../store/errors';
 import { createMemoryStore } from '../store/memory-store';
 import type { ChartStore } from '../store/types';
 import { chartFixture, titledChart } from '../test/chart-fixtures';
-import { v1Fixture } from './v1-fixtures';
+import { v1Fixture } from '../test/fixtures/v1-fixtures';
 
 const id = 'chart-1';
 const deletedMessage = 'This chart was deleted in another tab.';

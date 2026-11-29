@@ -21,13 +21,13 @@ import {
   selectSelectedYear,
   selectTitle,
   selectYears,
-} from '../editor/selectors';
+} from '../editor/state/selectors';
 import {
   type EditorState,
   editorReducer,
   initialEditorState,
   type SaveStatus,
-} from '../editor/state';
+} from '../editor/state/state';
 import { referencePatterns, revenueSpec } from '../samples/patterns';
 
 function pattern(id: string): SupportedSpec {

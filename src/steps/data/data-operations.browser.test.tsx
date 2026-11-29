@@ -3,7 +3,6 @@
 import { expect, test } from 'vitest';
 import { newProject, prepareProject } from '../../core/project';
 import type { RecipeStep } from '../../core/recipe/types';
-import { renderStudio } from '../../test/studio';
 import {
   applyButton,
   choose,
@@ -15,7 +14,8 @@ import {
   select,
   showData,
   summarize,
-} from './data.browser';
+} from '../../test/data-step';
+import { renderStudio } from '../../test/studio';
 
 const start = newProject({
   type: 'table',

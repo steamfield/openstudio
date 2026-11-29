@@ -8,7 +8,7 @@ import {
   refLabel,
 } from '../core/chart-ref';
 import { newProject } from '../core/project';
-import { rates, ratesTable } from './fixtures/phase-3-projects';
+import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
 
 it.each<[string, ChartRef]>([
   ['chrome:title', { kind: 'chrome', key: 'title' }],

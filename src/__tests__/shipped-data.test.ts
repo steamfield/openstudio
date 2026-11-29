@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { chartColumns, publishedSentence, shippedData } from '../core/shipped-data';
 import { isSupported } from '../core/spec-kind';
 import { referencePatterns } from '../samples/patterns';
-import { filteredPublication, rates } from './fixtures/phase-3-projects';
+import { filteredPublication, rates } from '../test/fixtures/phase-3-projects';
 
 const columnsBySample: Record<string, string[]> = {
   line: ['year', 'revenue', 'company'],

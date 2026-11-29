@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { SAMPLE_TITLE } from '../../editor/document-menu.browser';
 import { openStore } from '../../store/open-store';
+import { choose, goToStep, importData, preview, type Studio } from '../../test/data-step';
+import { SAMPLE_TITLE } from '../../test/document-menu';
 import { holdChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
-import { choose, goToStep, importData, preview, type Studio } from './data.browser';
 
 const OBSERVATIONS = 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002';
 

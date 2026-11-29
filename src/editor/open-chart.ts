@@ -5,7 +5,7 @@ import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { messageOf } from '../core/errors';
 import type { ChartStore } from '../store/types';
-import type { EditorAction } from './state';
+import type { EditorAction } from './state/state';
 
 const LIBRARY_NOTICE_EVENT = 'openstudio:library-notice';
 

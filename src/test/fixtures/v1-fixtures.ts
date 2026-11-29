@@ -1,15 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { DataRow, FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
-import type { Preparation } from '../core/project';
-import type { SupportedSpec } from '../core/spec-kind';
+import type { Preparation } from '../../core/project';
+import type { SupportedSpec } from '../../core/spec-kind';
 
 /**
  * The version 1 project files in fixtures/v1, written by `serializeProject` at
  * cd70c7e: the eight samples, a filtered project and a summarized one.
  */
 
-const FIXTURES = path.join(import.meta.dirname, 'fixtures', 'v1');
+const FIXTURES = path.join(import.meta.dirname, 'v1');
 
 /** A version 1 project file as cd70c7e wrote it. */
 export interface V1ProjectFile {

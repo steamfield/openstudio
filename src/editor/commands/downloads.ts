@@ -1,10 +1,10 @@
 /** Writes the editor's exports to the browser and reports the outcome. */
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
-import { messageOf } from '../core/errors';
-import { shippedData } from '../core/shipped-data';
+import { messageOf } from '../../core/errors';
+import { shippedData } from '../../core/shipped-data';
+import { selectExportFormat } from '../state/selectors';
 import type { CommandDeps } from './commands';
-import { selectExportFormat } from './selectors';
 
 /** How long a download's object URL lives before it is revoked. */
 const OBJECT_URL_LIFETIME_MS = 1000;

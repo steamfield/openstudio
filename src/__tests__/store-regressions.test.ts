@@ -13,9 +13,9 @@ import { createMemoryStore } from '../store/memory-store';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import type { ChartRecord, ChartStore } from '../store/types';
 import { chartFixture } from '../test/chart-fixtures';
+import { v1Fixture } from '../test/fixtures/v1-fixtures';
 import { indexedStore } from '../test/indexed-store';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
-import { v1Fixture } from './v1-fixtures';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 45 * DAY;

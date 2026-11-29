@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import { preview, readDocument, type Studio, select } from '../visualize.browser';
+import { preview, readDocument, type Studio, select } from '../../../test/visualize-step';
 
 const annotate = '#/visualize/annotate';
 

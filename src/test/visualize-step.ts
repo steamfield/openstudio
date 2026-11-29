@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
-import type { SupportedSpec } from '../../editor/canvas/Preview';
-import type { renderStudio } from '../../test/studio';
+import type { SupportedSpec } from '../editor/canvas/Preview';
+import type { renderStudio } from './studio';
 
 /** The rendered editor and its browser controls. */
 export type Studio = Awaited<ReturnType<typeof renderStudio>>;

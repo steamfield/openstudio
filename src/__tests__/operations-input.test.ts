@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { OperationName } from '../core/operations/types';
 import { newProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
-import { run } from './fixtures/operation-assertions';
+import { run } from '../test/fixtures/operation-assertions';
 
 /**
  * Every area reads input the same way: an object is a plain object, an

@@ -4,8 +4,8 @@ import { applyElementEdit } from '../core/edit';
 import type { OperationName } from '../core/operations/types';
 import { newProject, updateSpec } from '../core/project';
 import { type AnnotationDraft, annotationFrom } from '../steps/visualize/annotate/annotations';
-import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
-import { rates } from './fixtures/phase-3-projects';
+import { expectBadInput, expectEdit, run } from '../test/fixtures/operation-assertions';
+import { rates } from '../test/fixtures/phase-3-projects';
 
 const draft: AnnotationDraft = { kind: 'text', axis: 'y', x: '2024-01-01', y: '0.3', text: 'Peak' };
 const peak = annotationFrom(rates, draft, 'peak');

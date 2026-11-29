@@ -6,7 +6,7 @@ import { migrateV1 } from '../core/project-format/migrate-v1';
 import { APP_VERSION } from '../core/project-format/version';
 import { stepsFromPreparation } from '../core/recipe/legacy';
 import { chartOf } from '../core/spec-kind';
-import { v1Fixture, v1Fixtures } from './v1-fixtures';
+import { v1Fixture, v1Fixtures } from '../test/fixtures/v1-fixtures';
 
 /** Every version 1 file cd70c7e wrote migrates to version 2 and draws the same chart. */
 

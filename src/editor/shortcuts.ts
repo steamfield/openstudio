@@ -1,7 +1,7 @@
 /** The editor's keyboard shortcuts: Cmd/Ctrl+Z undo and Shift+Cmd/Ctrl+Z redo. */
 
 import { type Dispatch, type RefObject, useEffect } from 'react';
-import type { EditorAction, EditorState } from './state';
+import type { EditorAction, EditorState } from './state/state';
 
 /** The elements where Cmd/Ctrl+Z edits text rather than the document. */
 export const TEXT_ENTRY_SELECTOR = 'input, textarea, select, [contenteditable=true]';

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, expectTypeOf, it } from 'vitest';
 import { operations } from '../core/operations/registry';
-import type { EditorCommands } from '../editor/commands';
+import type { EditorCommands } from '../editor/commands/commands';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const RUN_OPERATION = 'src/editor/run-operation.ts';

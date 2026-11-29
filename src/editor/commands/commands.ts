@@ -2,14 +2,15 @@
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { Dispatch, RefObject } from 'react';
-import type { EditorRoute } from '../app/routes';
-import { chartTitle } from '../charts/chart-record';
-import { deleteChart } from '../charts/library-actions';
-import { messageOf } from '../core/errors';
-import type { OperationCall } from '../core/operations/types';
-import { type StudioProject, serializeProject } from '../core/project';
-import type { ChartStore } from '../store/types';
-import type { PreviewHandle } from './canvas/Preview';
+import type { EditorRoute } from '../../app/routes';
+import { chartTitle } from '../../charts/chart-record';
+import { deleteChart } from '../../charts/library-actions';
+import { messageOf } from '../../core/errors';
+import type { OperationCall } from '../../core/operations/types';
+import { type StudioProject, serializeProject } from '../../core/project';
+import type { ChartStore } from '../../store/types';
+import type { PreviewHandle } from '../canvas/Preview';
+import type { EditorAction, EditorState } from '../state/state';
 import { exportAs, saveFile } from './downloads';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
 import { runOperation, runOperations } from './run-operation';
@@ -19,7 +20,6 @@ import {
   type StartResult,
   startEditorChart,
 } from './start-chart';
-import type { EditorAction, EditorState } from './state';
 
 /** How an import of delimited text treats the current document. */
 export interface ImportOptions {

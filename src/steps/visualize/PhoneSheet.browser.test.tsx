@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../test/studio';
-import { goToStep, type Studio, sectionHead } from './visualize.browser';
+import { goToStep, type Studio, sectionHead } from '../../test/visualize-step';
 
 const viewport = { width: 390, height: 844 };
 const annotate = '#/visualize/annotate';

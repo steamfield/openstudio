@@ -2,7 +2,7 @@
 
 import { type Dispatch, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { type ChartClaim, claimChart } from '../charts/chart-lock';
-import type { EditorAction } from './state';
+import type { EditorAction } from './state/state';
 
 /** How long a closing editor waits for its last save before it frees the lock. */
 const RELEASE_WAIT_MS = 1_000;

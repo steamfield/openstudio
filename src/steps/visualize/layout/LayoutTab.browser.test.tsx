@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import { readDocument, select } from '../visualize.browser';
+import { readDocument, select } from '../../../test/visualize-step';
 
 test('turning Motion off disables document animation', async () => {
   const studio = await renderStudio({ hash: '#/visualize/layout' });

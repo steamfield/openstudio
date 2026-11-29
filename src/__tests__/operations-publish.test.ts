@@ -3,8 +3,8 @@ import { applySpecPatch, compileChart, diagnoseChart } from '@opendata-ai/opench
 import { describe, expect, it } from 'vitest';
 import type { OperationName } from '../core/operations/types';
 import { newProject, updateSpec } from '../core/project';
-import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
-import { rates } from './fixtures/phase-3-projects';
+import { expectBadInput, expectEdit, run } from '../test/fixtures/operation-assertions';
+import { rates } from '../test/fixtures/phase-3-projects';
 
 const spec: ChartSpec = { ...rates, theme: { fonts: { sizes: { axisTick: 8 } } } };
 const project = newProject(spec);

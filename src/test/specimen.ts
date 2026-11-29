@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import type { Locator } from 'vitest/browser';
-import { renderStudio } from '../test/studio';
+import { renderStudio } from './studio';
 
 /** Opens the specimen route and returns a component's named region. */
 export async function renderSpecimen(name: string) {

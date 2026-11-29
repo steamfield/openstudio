@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-import { selectActionVariant } from '../../editor/selectors';
+import { selectActionVariant } from '../../editor/state/selectors';
 import { Button, Section, Segmented } from '../../ui';
 import { exportFormatOptions } from './export-formats';
 

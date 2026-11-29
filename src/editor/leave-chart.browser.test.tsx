@@ -2,10 +2,10 @@
 
 import { expect, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
+import { storedTitle } from '../test/chart-lock';
+import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
-import { storedTitle } from './chart-lock.browser';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

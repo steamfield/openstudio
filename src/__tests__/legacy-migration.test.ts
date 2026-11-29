@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import { migrateLegacyDraft } from '../charts/legacy-migration';
 import { parseProject, serializeProject } from '../core/project';
 import { createMemoryStore } from '../store/memory-store';
+import { v1Fixture } from '../test/fixtures/v1-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
-import { v1Fixture } from './v1-fixtures';
 
 const now = 1000;
 const draft = v1Fixture('line').text;

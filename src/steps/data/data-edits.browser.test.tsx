@@ -3,8 +3,8 @@
 import { expect, test } from 'vitest';
 import { newProject, prepareProject } from '../../core/project';
 import type { RecipeStep } from '../../core/recipe/types';
+import { applyButton, choose, documentAction, recipe, showData } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
-import { applyButton, choose, documentAction, recipe, showData } from './data.browser';
 
 const regionalData = newProject({
   type: 'table',

@@ -1,17 +1,17 @@
 import { expect, test, vi } from 'vitest';
 import { version } from '../../../package.json';
-import change from '../../__tests__/fixtures/v1/change.studio.json?raw';
-import composition from '../../__tests__/fixtures/v1/composition.studio.json?raw';
-import distribution from '../../__tests__/fixtures/v1/distribution.studio.json?raw';
-import filtered from '../../__tests__/fixtures/v1/filtered.studio.json?raw';
-import line from '../../__tests__/fixtures/v1/line.studio.json?raw';
-import map from '../../__tests__/fixtures/v1/map.studio.json?raw';
-import narrative from '../../__tests__/fixtures/v1/narrative.studio.json?raw';
-import ranking from '../../__tests__/fixtures/v1/ranking.studio.json?raw';
-import summarized from '../../__tests__/fixtures/v1/summarized.studio.json?raw';
-import table from '../../__tests__/fixtures/v1/table.studio.json?raw';
+import { downloadProject, openImport, type Studio } from '../../test/data-step';
+import change from '../../test/fixtures/v1/change.studio.json?raw';
+import composition from '../../test/fixtures/v1/composition.studio.json?raw';
+import distribution from '../../test/fixtures/v1/distribution.studio.json?raw';
+import filtered from '../../test/fixtures/v1/filtered.studio.json?raw';
+import line from '../../test/fixtures/v1/line.studio.json?raw';
+import map from '../../test/fixtures/v1/map.studio.json?raw';
+import narrative from '../../test/fixtures/v1/narrative.studio.json?raw';
+import ranking from '../../test/fixtures/v1/ranking.studio.json?raw';
+import summarized from '../../test/fixtures/v1/summarized.studio.json?raw';
+import table from '../../test/fixtures/v1/table.studio.json?raw';
 import { renderStudio } from '../../test/studio';
-import { downloadProject, openImport, type Studio } from './data.browser';
 
 const fixtures = [
   { name: 'line', contents: line, chartType: 'line', recipe: [] },

@@ -6,9 +6,9 @@ import { recordFor } from '../charts/chart-record';
 import { newProject, serializeProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
 import { openStore } from '../store/open-store';
+import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

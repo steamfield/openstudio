@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { applyButton, choose, goToStep, recipe, showData } from '../steps/data/data.browser';
+import { applyButton, choose, goToStep, recipe, showData } from '../test/data-step';
+import { documentTrigger, SAMPLE_TITLE, typeDocumentName } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
-import { documentTrigger, SAMPLE_TITLE, typeDocumentName } from './document-menu.browser';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

@@ -1,13 +1,13 @@
 import type { DesignDiagnostic, SpecPatch } from '@opendata-ai/openchart-core';
-import { newProject, type StudioProject } from '../core/project';
+import { newProject, type StudioProject } from '../../core/project';
 import {
   type EditorAction,
   type EditorState,
   EMPTY_SELECTION,
   editorReducer,
   initialEditorState,
-} from '../editor/state';
-import { revenueSpec } from '../samples/patterns';
+} from '../../editor/state/state';
+import { revenueSpec } from '../../samples/patterns';
 
 /** Values and builders shared by the editor reducer's tests. */
 

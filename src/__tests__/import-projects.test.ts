@@ -6,7 +6,7 @@ import { serializeProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { chartFixture, titledChart } from '../test/chart-fixtures';
-import { v1Fixture } from './v1-fixtures';
+import { v1Fixture } from '../test/fixtures/v1-fixtures';
 
 const MIB = 1024 * 1024;
 const LOCAL_FILE_HEADER_SIG = 0x04034b50;

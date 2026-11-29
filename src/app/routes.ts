@@ -1,5 +1,5 @@
 import { type Dispatch, useEffect } from 'react';
-import type { EditorAction } from '../editor/state';
+import type { EditorAction } from '../editor/state/state';
 
 /** The four tabs of the Visualize step, in the order the inspector shows them. */
 export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as const;

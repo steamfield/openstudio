@@ -1,9 +1,9 @@
 /** The undo history for changes made in the Chart type tab. */
 import { expect, test } from 'vitest';
-import { rates } from '../../../__tests__/fixtures/phase-3-projects';
 import { newProject } from '../../../core/project';
+import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
-import { readDocument, select } from '../visualize.browser';
+import { readDocument, select } from '../../../test/visualize-step';
 
 test('choosing Lines from the gallery leaves a named undo step', async () => {
   const studio = await renderStudio({

@@ -19,8 +19,9 @@ import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
-import { createCommands, type EditorCommands } from './commands';
+import { createCommands, type EditorCommands } from './commands/commands';
 import { openLibrary, useOpenChart } from './open-chart';
+import { useUndoKeys } from './shortcuts';
 import {
   type PrimaryAction,
   type SaveBadge,
@@ -36,15 +37,14 @@ import {
   selectSpec,
   selectTitle,
   selectYears,
-} from './selectors';
-import { useUndoKeys } from './shortcuts';
+} from './state/selectors';
 import {
   type EditorAction,
   type EditorState,
   type ExportFormat,
   editorReducer,
   initialEditorState,
-} from './state';
+} from './state/state';
 import { useChartLock } from './useChartLock';
 
 /** Props for {@link EditorProvider}. */

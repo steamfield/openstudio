@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import { chooseSample, preview, readDocument, select } from '../visualize.browser';
+import { chooseSample, preview, readDocument, select } from '../../../test/visualize-step';
 
 const chartSections = ['Horizontal axis', 'Vertical axis', 'Colors', 'Labels'];
 

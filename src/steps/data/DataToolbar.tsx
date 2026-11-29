@@ -4,7 +4,7 @@ import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import type { JSX } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { HistoryButtons } from '../../editor/HistoryButtons';
-import type { DataView as DataViewName } from '../../editor/state';
+import type { DataView as DataViewName } from '../../editor/state/state';
 import { Button, Segmented, type SegmentedOption } from '../../ui';
 import { gridColumns } from './grid';
 

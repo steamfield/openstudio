@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import type { renderStudio } from '../../test/studio';
+import type { renderStudio } from './studio';
 
 /** The mounted editor and browser controls. */
 export type Studio = Awaited<ReturnType<typeof renderStudio>>;

@@ -1,5 +1,5 @@
-import { applyOperation, applyOperations } from '../core/operations/apply';
-import type { OperationCall } from '../core/operations/types';
+import { applyOperation, applyOperations } from '../../core/operations/apply';
+import type { OperationCall } from '../../core/operations/types';
 import type { CommandDeps } from './commands';
 
 /**

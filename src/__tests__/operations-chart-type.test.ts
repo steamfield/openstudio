@@ -4,8 +4,8 @@ import { compose, encodingRows } from '../core/composition';
 import type { OperationName } from '../core/operations/types';
 import { newProject, updateSpec } from '../core/project';
 import { defaultRoles, suggestionSpec } from '../steps/visualize/chart-type/gallery';
-import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
-import { rates } from './fixtures/phase-3-projects';
+import { expectBadInput, expectEdit, run } from '../test/fixtures/operation-assertions';
+import { rates } from '../test/fixtures/phase-3-projects';
 
 const project = newProject({ ...rates, mark: 'point' });
 const roles = { ...defaultRoles(rates), y: 'Revenue' };

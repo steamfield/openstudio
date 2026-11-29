@@ -2,8 +2,8 @@
 
 import { expect, it } from 'vitest';
 import { newProject } from '../core/project';
-import { run } from './fixtures/operation-assertions';
-import { rates } from './fixtures/phase-3-projects';
+import { run } from '../test/fixtures/operation-assertions';
+import { rates } from '../test/fixtures/phase-3-projects';
 
 it('refuses category sorting on a quantitative vertical axis', () => {
   const project = newProject(rates);

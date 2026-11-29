@@ -5,9 +5,9 @@ import {
   type EditorState,
   EMPTY_SELECTION,
   initialEditorState,
-} from '../editor/state';
+} from '../editor/state/state';
 import { referencePatterns, revenueSpec } from '../samples/patterns';
-import { pinned, run, titled, withHistory } from './editor-state-fixtures';
+import { pinned, run, titled, withHistory } from '../test/fixtures/editor-state-fixtures';
 
 describe('editor state: document and history', () => {
   it('starts on the revenue sample with the documented defaults', () => {

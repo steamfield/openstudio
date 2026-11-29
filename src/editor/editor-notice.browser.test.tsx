@@ -7,10 +7,10 @@ import { App } from '../app/App';
 import { newProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
 import { LIBRARY_DB } from '../store/open-store';
+import { captureProjectDownload, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { AUTOSAVE_DELAY_MS } from './autosave';
-import { captureProjectDownload, renameDocument } from './document-menu.browser';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

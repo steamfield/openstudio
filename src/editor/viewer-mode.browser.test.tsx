@@ -6,10 +6,10 @@ import { recordFor } from '../charts/chart-record';
 import { LIBRARY_CHANNEL } from '../charts/library-events';
 import { parseProject, serializeProject } from '../core/project';
 import { openStore } from '../store/open-store';
+import { holdChartLock, storedTitle } from '../test/chart-lock';
+import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 import { AUTOSAVE_DELAY_MS } from './autosave';
-import { holdChartLock, storedTitle } from './chart-lock.browser';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
 
 const READ_ONLY_NOTICE = 'This chart is open in another tab.';
 const LOCKED_REASON = 'This chart is open in another tab. Close it there first.';

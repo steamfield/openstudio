@@ -3,9 +3,9 @@
 import { Component, type ReactNode } from 'react';
 import { messageOf } from '../core/errors';
 import { newProject } from '../core/project';
-import { saveFile } from '../editor/downloads';
+import { saveFile } from '../editor/commands/downloads';
+import { startDocument } from '../editor/commands/start-chart';
 import { RecoveryScreen } from '../editor/RecoveryScreen';
-import { startDocument } from '../editor/start-chart';
 import { revenueSpec } from '../samples/patterns';
 import type { ChartStore } from '../store/types';
 import { DEFAULT_ROUTE, parseAppRoute } from './routes';

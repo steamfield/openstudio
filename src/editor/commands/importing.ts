@@ -1,10 +1,10 @@
 /** Parses import and JSON dialog inputs and applies their edits. */
 
-import { checkImportSize, importDelimited, MAX_IMPORT_ROWS, sameRows } from '../core/document';
-import { isJsonDocument, newChartFromText } from '../core/new-chart';
-import type { OperationCall } from '../core/operations/types';
-import { newProject, type StudioProject, validateProjectSpec } from '../core/project';
-import { isSupported, type SupportedSpec } from '../core/spec-kind';
+import { checkImportSize, importDelimited, MAX_IMPORT_ROWS, sameRows } from '../../core/document';
+import { isJsonDocument, newChartFromText } from '../../core/new-chart';
+import type { OperationCall } from '../../core/operations/types';
+import { newProject, type StudioProject, validateProjectSpec } from '../../core/project';
+import { isSupported, type SupportedSpec } from '../../core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
 
 /** The actions an import or JSON edit can take. */

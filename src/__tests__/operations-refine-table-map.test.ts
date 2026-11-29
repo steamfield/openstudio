@@ -10,8 +10,8 @@ import {
   withCellVisualization,
   withRowsPerPage,
 } from '../steps/visualize/refine/table-map-options';
-import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
-import { ratesTable } from './fixtures/phase-3-projects';
+import { expectBadInput, expectEdit, run } from '../test/fixtures/operation-assertions';
+import { ratesTable } from '../test/fixtures/phase-3-projects';
 
 const mapSample = referencePatterns.find(({ id }) => id === 'map')?.spec;
 if (!mapSample || !('type' in mapSample) || mapSample.type !== 'map')

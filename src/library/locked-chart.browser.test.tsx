@@ -4,8 +4,8 @@
  */
 
 import { expect, onTestFinished, test } from 'vitest';
-import { documentTrigger, SAMPLE_TITLE } from '../editor/document-menu.browser';
 import { openStore } from '../store/open-store';
+import { documentTrigger, SAMPLE_TITLE } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
 const LOCKED_REASON = 'This chart is open in another tab. Close it there first.';

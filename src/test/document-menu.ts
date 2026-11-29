@@ -1,5 +1,5 @@
 import { expect, onTestFinished, vi } from 'vitest';
-import type { renderStudio } from '../test/studio';
+import type { renderStudio } from './studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

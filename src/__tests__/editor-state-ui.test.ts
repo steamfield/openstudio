@@ -6,9 +6,16 @@ import {
   EMPTY_SELECTION,
   editorReducer,
   initialEditorState,
-} from '../editor/state';
+} from '../editor/state/state';
 import { revenueSpec } from '../samples/patterns';
-import { diagnostic, patch, pinned, run, titled, withHistory } from './editor-state-fixtures';
+import {
+  diagnostic,
+  patch,
+  pinned,
+  run,
+  titled,
+  withHistory,
+} from '../test/fixtures/editor-state-fixtures';
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {

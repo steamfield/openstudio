@@ -5,16 +5,16 @@ import { createChartSession, openChart } from '../charts/chart-session';
 import { compose } from '../core/composition';
 import type { OperationCall } from '../core/operations/types';
 import { MAX_PROJECT_BYTES, newProject, prepareProject, serializeProject } from '../core/project';
-import { createCommands } from '../editor/commands';
+import { createCommands } from '../editor/commands/commands';
 import {
   type EditorAction,
   type EditorState,
   editorReducer,
   initialEditorState,
-} from '../editor/state';
+} from '../editor/state/state';
 import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
-import { pinned, titled } from './editor-state-fixtures';
+import { pinned, titled } from '../test/fixtures/editor-state-fixtures';
 
 /** The editor's commands, run against a real state with the actions they send recorded. */
 

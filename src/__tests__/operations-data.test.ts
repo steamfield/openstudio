@@ -10,7 +10,7 @@ import {
 } from '../core/project';
 import { withDataSteps } from '../core/recipe/data-steps';
 import type { RecipeStep } from '../core/recipe/types';
-import { expectBadInput, expectEdit, run } from './fixtures/operation-assertions';
+import { expectBadInput, expectEdit, run } from '../test/fixtures/operation-assertions';
 
 const spec = {
   type: 'table' as const,

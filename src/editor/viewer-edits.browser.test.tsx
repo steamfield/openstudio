@@ -3,9 +3,9 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
+import { holdChartLock, storedTitle } from '../test/chart-lock';
+import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
-import { holdChartLock, storedTitle } from './chart-lock.browser';
-import { documentTrigger, renameDocument, SAMPLE_TITLE } from './document-menu.browser';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

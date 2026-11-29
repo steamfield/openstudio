@@ -3,14 +3,14 @@
 import { expect, test } from 'vitest';
 import { newProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
-import { renderStudio } from '../test/studio';
 import {
   captureProjectDownload,
   documentTrigger,
   renameDocument,
   SAMPLE_TITLE,
   typeDocumentName,
-} from './document-menu.browser';
+} from '../test/document-menu';
+import { renderStudio } from '../test/studio';
 
 test('closing the menu with its trigger renames the chart and Undo restores it', async () => {
   const studio = await renderStudio();

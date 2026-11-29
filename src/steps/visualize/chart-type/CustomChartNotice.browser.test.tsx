@@ -1,8 +1,8 @@
 /** The custom chart notice and recorded chart type in the rendered editor. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
-import { rates } from '../../../__tests__/fixtures/phase-3-projects';
 import { newProject, parseProject } from '../../../core/project';
+import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 
 const donut: ChartSpec = {

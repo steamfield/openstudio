@@ -4,8 +4,8 @@ import { newProject, serializeProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { chartFixture } from '../test/chart-fixtures';
+import { v1Fixture } from '../test/fixtures/v1-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
-import { v1Fixture } from './v1-fixtures';
 
 const day = 24 * 60 * 60 * 1000;
 const now = 45 * day;

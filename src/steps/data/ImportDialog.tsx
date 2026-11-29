@@ -11,7 +11,7 @@ import { type ImportedData, importDelimited } from '../../core/document';
 import { messageOf } from '../../core/errors';
 import { isJsonDocument } from '../../core/new-chart';
 import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
-import type { ImportOptions } from '../../editor/commands';
+import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
 

@@ -2,11 +2,11 @@
 import { expect, test } from 'vitest';
 import { newProject } from '../../../core/project';
 import { chartOf } from '../../../core/spec-kind';
-import { SAMPLE_TITLE } from '../../../editor/document-menu.browser';
 import { revenueSpec } from '../../../samples/patterns';
+import { documentAction, goToTab, importData } from '../../../test/data-step';
+import { SAMPLE_TITLE } from '../../../test/document-menu';
 import { renderStudio } from '../../../test/studio';
-import { documentAction, goToTab, importData } from '../../data/data.browser';
-import { preview, readDocument, type Studio } from '../visualize.browser';
+import { preview, readDocument, type Studio } from '../../../test/visualize-step';
 
 async function enableCanvasEditing(studio: Studio): Promise<void> {
   const editing = studio.getByRole('switch', { name: 'Edit chart elements', exact: true });

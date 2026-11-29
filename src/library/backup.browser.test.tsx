@@ -4,9 +4,9 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { announceLibraryChange } from '../charts/library-events';
 import { serializeProject } from '../core/project';
-import { SAMPLE_TITLE } from '../editor/document-menu.browser';
 import { openStore } from '../store/open-store';
 import { titledChart } from '../test/chart-fixtures';
+import { SAMPLE_TITLE } from '../test/document-menu';
 import { failChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 

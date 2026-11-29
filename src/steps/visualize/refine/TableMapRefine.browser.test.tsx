@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import { chooseSample, preview, readDocument, sectionHead, select } from '../visualize.browser';
+import {
+  chooseSample,
+  preview,
+  readDocument,
+  sectionHead,
+  select,
+} from '../../../test/visualize-step';
 
 const tableSample = 'The details matter';
 const mapSample = 'A geographic lens';

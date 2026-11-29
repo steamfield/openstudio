@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { renderStudio } from '../../test/studio';
 import {
   applyButton,
   choose,
@@ -16,7 +15,8 @@ import {
   select,
   showData,
   summarize,
-} from './data.browser';
+} from '../../test/data-step';
+import { renderStudio } from '../../test/studio';
 
 const REGIONS = 'region,year,value\nNorth,2024,10\nNorth,2025,30\nSouth,2024,20';
 const SPARSE_TABLE = JSON.stringify({

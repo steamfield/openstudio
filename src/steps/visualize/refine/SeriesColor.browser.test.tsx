@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { renderStudio } from '../../../test/studio';
-import type { Studio } from '../visualize.browser';
+import type { Studio } from '../../../test/visualize-step';
 
 function hex(studio: Studio) {
   return studio.getByRole('textbox', { name: 'Color for Amazon', exact: true });
