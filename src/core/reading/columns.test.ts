@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CellReadError } from '../errors';
+import { cellText, readCell } from './cells';
 import { readColumn } from './detect';
 import type { ColumnFormat } from './types';
 
@@ -64,5 +66,34 @@ describe('reading a column', () => {
       unread: Array.from({ length: 20 }, (_, index) => 30 + index),
       nearMiss: { format: PLAIN_NUMBER, matched: 30 },
     });
+  });
+});
+
+describe('reading one cell', () => {
+  it('stores placeholders as empty in number and date columns and as written in text columns', () => {
+    expect(['n/a', ' 4.5 ', ''].map((text) => readCell(text, PLAIN_NUMBER, 'Rate'))).toEqual([
+      null,
+      4.5,
+      null,
+    ]);
+    expect(readCell('…', { type: 'date', date: 'ISO' }, 'Day')).toBeNull();
+    expect(['n/a', '', 'North'].map((text) => readCell(text, TEXT, 'Region'))).toEqual([
+      'n/a',
+      null,
+      'North',
+    ]);
+    expect(readCell('8.1*', undefined, 'Rate')).toBe('8.1*');
+  });
+
+  it('refuses a value that is not a date with the date sentence', () => {
+    expect(() => readCell('soon', { type: 'date', date: 'ISO' }, 'Day')).toThrow(
+      new CellReadError('“soon” is not a date in Day. Correct the value or read Day as text.'),
+    );
+  });
+
+  it('writes stored values back as text, with empty values as empty text', () => {
+    expect(
+      [null, undefined, 4.5, '2020-03-04'].map((value) => cellText(value, PLAIN_NUMBER)),
+    ).toEqual(['', '', '4.5', '2020-03-04']);
   });
 });

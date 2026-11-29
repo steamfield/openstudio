@@ -121,6 +121,13 @@ describe('cells to imported data', () => {
     });
   });
 
+  it('stores placeholders as empty in a number column and as written in a text column', () => {
+    expect(importDelimited('Region,Rate\nNorth,n/a\n-,4.5', counter()).rows).toEqual([
+      { _rowId: '1', Region: 'North', Rate: null },
+      { _rowId: '2', Region: '-', Rate: 4.5 },
+    ]);
+  });
+
   it('trims headings', () => {
     const imported = tableFromCells(
       [
@@ -268,6 +275,14 @@ describe('table refusals are typed and say what to do', () => {
     const message = 'Row 7 has 4 values and the header has 3 columns.';
     expectRefusal(() => tableFromCells(delimitedCells(text)), ProjectFormatError, message);
     expectRefusal(() => importDelimited(text), ProjectFormatError, message);
+  });
+
+  it('numbers a ragged row as it sits in the table, counting skipped blank lines', () => {
+    expectRefusal(
+      () => importDelimited('a,b\n1,2\n\n1,2,3'),
+      ProjectFormatError,
+      'Row 4 has 3 values and the header has 2 columns.',
+    );
   });
 
   it('refuses unclosed quotes', () => {

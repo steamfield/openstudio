@@ -1,8 +1,9 @@
-/** Delimited data imports, field types, import limits, and JSON row values. */
+/** Delimited data imports, field types, import limits, and JSON row values. The reading itself lives in `import/` and `reading/`. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import { csvParseRows, tsvParseRows } from 'd3-dsv';
 import { ImportRefusedError, ProjectFormatError } from './errors';
+import { delimitedCells } from './import/delimited';
+import { tableFromCells } from './import/table';
 import { isPlainObject } from './project-format/fields';
 import type { ColumnMeta } from './project-format/types';
 
@@ -121,109 +122,17 @@ export function coerceField(value: unknown, type: FieldType): unknown {
   return new Date(String(value)).toISOString();
 }
 
-function importDelimiter(text: string): ',' | '\t' {
-  let quoted = false;
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index];
-    if (char === '"') {
-      if (quoted && text[index + 1] === '"') index++;
-      else quoted = !quoted;
-    } else if (!quoted) {
-      if (char === '\t') return '\t';
-      if (char === '\n' || char === '\r') break;
-    }
-  }
-  return ',';
-}
-
-/** d3-dsv deliberately tolerates malformed quotes, which can silently lose data. */
-function validateDelimitedQuotes(text: string, delimiter: string): void {
-  let quoted = false;
-  let fieldStart = true;
-  let closedQuote = false;
-  const invalid = () => {
-    throw new ProjectFormatError(
-      'Check quoted values: close every quote, escape quotes as "", and separate columns with delimiters.',
-    );
-  };
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index];
-    if (quoted) {
-      if (char === '"') {
-        if (text[index + 1] === '"') index++;
-        else {
-          quoted = false;
-          closedQuote = true;
-        }
-      }
-    } else if (char === delimiter || char === '\n' || char === '\r') {
-      fieldStart = true;
-      closedQuote = false;
-    } else if (char === '"' && fieldStart) {
-      quoted = true;
-      fieldStart = false;
-    } else {
-      if (char === '"' || closedQuote) invalid();
-      fieldStart = false;
-    }
-  }
-  if (quoted) invalid();
-}
-
 /**
- * Reads CSV or TSV into rows with inferred field types and generated identities.
- * @throws {ProjectFormatError} When the input is malformed or has an unusable cell.
- * @throws {ImportRefusedError} When headings are unusable or an import limit is exceeded.
+ * Reads CSV, TSV or semicolon CSV into rows with each column read as meant, and generated
+ * identities.
+ * @throws {ProjectFormatError} When the input is malformed or has a ragged row.
+ * @throws {ImportRefusedError} When the input is binary, headings are unusable, or an import
+ * limit is exceeded.
  */
 export function importDelimited(
   text: string,
   id: () => string = () => crypto.randomUUID(),
 ): ImportedData {
   checkImportSize(text);
-  const source = text.replace(/^\uFEFF/, '');
-  const delimiter = importDelimiter(source);
-  validateDelimitedQuotes(source, delimiter);
-  const rows = (delimiter === '\t' ? tsvParseRows : csvParseRows)(source);
-  const headers = rows.shift()?.map((value) => value.trim());
-  if (
-    !headers?.length ||
-    headers.some((value) => !value) ||
-    new Set(headers).size !== headers.length
-  )
-    throw new ImportRefusedError('Give every column a unique, nonempty heading.');
-  const unsafe = new Set(['__proto__', 'constructor', 'prototype']);
-  if (headers.some((header) => unsafe.has(header)))
-    throw new ImportRefusedError('Rename the reserved column heading before importing.');
-  const populated = rows.filter((row) => row.some((value) => value !== ''));
-  if (!populated.length)
-    throw new ProjectFormatError('Add at least one data row below the headings.');
-  if (populated.length > MAX_IMPORT_ROWS)
-    throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
-  if (populated.some((row) => row.length !== headers.length))
-    throw new ProjectFormatError(
-      'Every row must have the same number of columns as the headings. Check delimiters and quoted values.',
-    );
-  const expandedHeaders =
-    populated.length * headers.reduce((sum, header) => sum + JSON.stringify(header).length + 3, 0);
-  if (expandedHeaders + text.length > 5 * MAX_IMPORT_BYTES)
-    throw new ImportRefusedError(
-      'Column headings repeated across these rows exceed the document limit. Shorten headings or reduce the data.',
-    );
-  const fields = Object.fromEntries(
-    headers.map((header, index) => [header, inferField(populated.map((row) => row[index]))]),
-  );
-  let key = '_rowId';
-  while (headers.includes(key)) key = `_${key}`;
-  const imported = {
-    key,
-    fields,
-    rows: populated.map((row) =>
-      Object.fromEntries([
-        [key, id()],
-        ...headers.map((header, index) => [header, coerceField(row[index], fields[header])]),
-      ]),
-    ),
-  };
-  checkImportSize(JSON.stringify(imported.rows));
-  return imported;
+  return tableFromCells(delimitedCells(text), id);
 }
