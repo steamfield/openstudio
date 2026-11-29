@@ -177,14 +177,14 @@ test('a step managed in Columns says so and has no Remove or Move buttons, unlik
   await expectListed(studio, [NORTH, YEAR]);
 
   const managed = recipeStep(studio, NORTH);
-  await expect.element(managed).toHaveTextContent('Managed in Columns');
+  await expect.element(managed).toMatchTextContent('Managed in Columns');
   for (const name of ['Remove', 'Move up', 'Move down'])
     await expect
       .element(managed.getByRole('button', { name, exact: true }))
       .not.toBeInTheDocument();
 
   const own = recipeStep(studio, YEAR);
-  await expect.element(own).not.toHaveTextContent('Managed in Columns');
+  await expect.element(own).not.toMatchTextContent('Managed in Columns');
   await expect.element(own.getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
 });
 
