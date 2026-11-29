@@ -8,7 +8,7 @@ import {
   imageCheckMessages,
   imageLinks,
   type LinkStatus,
-} from './image-links';
+} from '../../core/table/image-links';
 
 /** Loads one link and reports how it loaded. */
 export type LoadImageLink = (url: string) => Promise<LinkStatus>;
