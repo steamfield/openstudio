@@ -1,0 +1,37 @@
+/** The library's backup and project import notice strip. */
+
+import type { JSX } from 'react';
+import { Button } from '../ui';
+import { ImportProjects } from './ImportProjects';
+
+/** Props for {@link BackupStrip}. */
+export interface BackupStripProps {
+  /** Starts downloading a backup zip of all charts in the library. */
+  onBackupAll: () => void;
+  /** Receives selected project files and backup zip archives to import. */
+  onImportFiles: (files: File[]) => void;
+  /** Disables Back up all while a backup archive is being built. */
+  isBackingUp?: boolean;
+  /** Disables Import projects while an import is running. */
+  isImporting?: boolean;
+}
+
+/** Shows the browser-storage reminder with Back up all and Import projects actions. */
+export function BackupStrip({
+  onBackupAll,
+  onImportFiles,
+  isBackingUp,
+  isImporting,
+}: BackupStripProps): JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-t-line-strong border-b border-b-line py-3">
+      <p className="type-body-strong grow text-ink">
+        Stored in this browser. Back up to keep them safe.
+      </p>
+      <Button isDisabled={isBackingUp} onPress={onBackupAll}>
+        Back up all
+      </Button>
+      <ImportProjects isDisabled={isImporting} onFiles={onImportFiles} />
+    </div>
+  );
+}

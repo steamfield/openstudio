@@ -2,6 +2,9 @@
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
+const LIBRARY_DB = 'openstudio';
+const HOUR_MS = 60 * 60 * 1000;
+
 /** Opens the library through its canonical hash. */
 export async function openLibrary(page: Page): Promise<void> {
   await page.goto('./#/');
@@ -32,4 +35,118 @@ export async function createLibraryChart(page: Page, title: string, text: string
 export async function chooseLibraryAction(page: Page, title: string, action: string): Promise<void> {
   await page.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
   await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
+/** Backdates a stored chart's `updatedAt` in IndexedDB by `hours` so an edit visibly changes its label. */
+export async function backdateLibraryChart(
+  page: Page,
+  title: string,
+  hours: number,
+): Promise<void> {
+  await page.evaluate(
+    async ({ dbName, targetTitle, offsetMs }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(dbName, 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error('Could not open library database.'));
+      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction('meta', 'readwrite');
+          const store = tx.objectStore('meta');
+          const getAll = store.getAll();
+          getAll.onsuccess = () => {
+            const metas = Array.isArray(getAll.result) ? getAll.result : [];
+            const match = metas.find(
+              (item) =>
+                typeof item === 'object' &&
+                item !== null &&
+                'title' in item &&
+                item.title === targetTitle &&
+                (!('deletedAt' in item) || item.deletedAt === undefined),
+            );
+            if (!match) {
+              tx.abort();
+              reject(new Error(`Could not find stored chart "${targetTitle}".`));
+              return;
+            }
+            store.put({ ...match, updatedAt: Date.now() - offsetMs });
+          };
+          getAll.onerror = () => reject(getAll.error ?? new Error('Could not read chart metadata.'));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error ?? new Error('Could not update chart timestamp.'));
+          tx.onabort = () => reject(tx.error ?? new Error('Chart timestamp update aborted.'));
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { dbName: LIBRARY_DB, targetTitle: title, offsetMs: Math.round(hours * HOUR_MS) },
+  );
+}
+
+/** Returns the edited-time text shown on the library row for `title`. */
+export async function libraryEditedTime(page: Page, title: string): Promise<string> {
+  const row = page
+    .getByRole('list', { name: 'Charts', exact: true })
+    .getByRole('listitem')
+    .filter({ has: libraryChart(page, title) });
+  return (await row.getByText(/^Edited /).last().innerText()).trim();
+}
+
+async function hasStoredChartTitle(page: Page, title: string): Promise<boolean> {
+  return page.evaluate(
+    async ({ dbName, targetTitle }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(dbName, 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error('Could not open library database.'));
+      });
+      try {
+        return await new Promise<boolean>((resolve, reject) => {
+          const tx = db.transaction('meta', 'readonly');
+          const getAll = tx.objectStore('meta').getAll();
+          getAll.onsuccess = () => {
+            const metas = Array.isArray(getAll.result) ? getAll.result : [];
+            resolve(
+              metas.some(
+                (item) =>
+                  typeof item === 'object' &&
+                  item !== null &&
+                  'title' in item &&
+                  item.title === targetTitle &&
+                  (!('deletedAt' in item) || item.deletedAt === undefined),
+              ),
+            );
+          };
+          getAll.onerror = () => reject(getAll.error ?? new Error('Could not read chart metadata.'));
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { dbName: LIBRARY_DB, targetTitle: title },
+  );
+}
+
+/** Renames the chart open in `page` through the document menu and waits for the save to complete. */
+export async function renameOpenChart(page: Page, title: string): Promise<void> {
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('status')).toHaveText('Saved');
+
+  const trigger = banner.getByRole('button', { name: /, document menu$/ });
+  await trigger.click();
+  const menu = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('textbox', { name: 'Name', exact: true }) });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('textbox', { name: 'Name', exact: true }).fill(title);
+  await trigger.click({ force: true });
+  await expect(menu).toHaveCount(0);
+
+  await expect(
+    banner.getByRole('button', { name: `${title}, document menu`, exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => hasStoredChartTitle(page, title)).toBe(true);
+  await expect(banner.getByRole('status')).toHaveText('Saved');
 }

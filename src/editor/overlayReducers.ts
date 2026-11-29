@@ -51,6 +51,7 @@ export const overlayReducers = {
     ...state,
     saveStatus: 'saved',
     saveFailureKind: null,
+    unsavedSince: null,
     notice: state.notice?.source === 'conflict' ? null : state.notice,
   }),
   saveConflicted: (state) => ({
@@ -65,4 +66,6 @@ export const overlayReducers = {
     saveFailureKind: kind,
     notice: failedSaveNotice(state.notice, message, kind),
   }),
+  chartLockLost: (state) => ({ ...state, access: 'viewer' }),
+  chartLockGained: (state) => ({ ...state, access: 'owner' }),
 } satisfies Partial<ActionReducers>;

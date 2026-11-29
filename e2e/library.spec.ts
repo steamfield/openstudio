@@ -2,7 +2,15 @@ import { expect, type Page, test } from '@playwright/test';
 import { v1Fixture } from '../src/__tests__/v1-fixtures';
 import { downloadProject } from './support/documentMenu';
 import { seedLegacyDraft, storedDraft } from './support/fixtures';
-import { chooseLibraryAction, createLibraryChart, libraryChart, openLibrary } from './support/library';
+import {
+  backdateLibraryChart,
+  chooseLibraryAction,
+  createLibraryChart,
+  libraryChart,
+  libraryEditedTime,
+  openLibrary,
+  renameOpenChart,
+} from './support/library';
 import { goToStep } from './support/shell';
 
 const SAMPLE_TITLE = 'Amazon pulls away from its peers';
@@ -87,4 +95,25 @@ test('the built library does not overflow horizontally at 320px', async ({ page 
   await expect.poll(() => page.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )).toBeLessThanOrEqual(1);
+});
+
+test('a save in another tab updates the title and edited time in an open library', async ({ context }) => {
+  const libraryPage = await context.newPage();
+  await openLibrary(libraryPage);
+  await expect(libraryChart(libraryPage, SAMPLE_TITLE)).toBeVisible();
+  await backdateLibraryChart(libraryPage, SAMPLE_TITLE, 2);
+  await libraryPage.reload();
+  await expect(libraryChart(libraryPage, SAMPLE_TITLE)).toBeVisible();
+  expect(await libraryEditedTime(libraryPage, SAMPLE_TITLE)).toBe('Edited 2 hours ago');
+
+  const href = await libraryChart(libraryPage, SAMPLE_TITLE).getAttribute('href');
+  if (!href) throw new Error('Expected the chart link to carry a chart hash.');
+
+  const editorPage = await context.newPage();
+  await editorPage.goto(`./${href}`);
+  await renameOpenChart(editorPage, 'Updated from second tab');
+
+  await expect(libraryChart(libraryPage, 'Updated from second tab')).toBeVisible();
+  await expect(libraryChart(libraryPage, SAMPLE_TITLE)).toHaveCount(0);
+  await expect.poll(() => libraryEditedTime(libraryPage, 'Updated from second tab')).toBe('Edited just now');
 });

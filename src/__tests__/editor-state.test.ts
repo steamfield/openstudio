@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { newProject, updateSpec } from '../core/project';
-import { type EditorState, EMPTY_SELECTION, initialEditorState } from '../editor/state';
+import {
+  type EditorAction,
+  type EditorState,
+  EMPTY_SELECTION,
+  initialEditorState,
+} from '../editor/state';
 import { referencePatterns, revenueSpec } from '../patterns';
 import { pinned, run, titled, withHistory } from './editor-state-fixtures';
 
@@ -127,4 +132,94 @@ describe('editor state: document and history', () => {
     expect(state).toMatchObject({ roles: {}, previewYear: null });
     expect(state.selection).toEqual(EMPTY_SELECTION);
   });
+
+  it('starts as owner with no unsaved edit time', () => {
+    const state = initialEditorState();
+    expect(state.access).toBe('owner');
+    expect(state.unsavedSince).toBeNull();
+  });
+
+  it('flips chart access on lock loss and gain without changing the rest of the state', () => {
+    const start = initialEditorState();
+    const viewer = run(start, { type: 'chartLockLost' });
+    expect(viewer).toEqual({ ...start, access: 'viewer' });
+    const owner = run(viewer, { type: 'chartLockGained' });
+    expect(owner).toEqual({ ...viewer, access: 'owner' });
+  });
+
+  it('records unsavedSince on the first edit, keeps it on later edits, and clears it on save or open', () => {
+    const first = titled('First');
+    const opened = run(initialEditorState(), { type: 'chartOpened', project: first, revision: 1 });
+    expect(opened.unsavedSince).toBeNull();
+
+    const unchanged = runAt(1000, opened, {
+      type: 'operationApplied',
+      project: first,
+      label: 'No-op',
+    });
+    expect(unchanged).toBe(opened);
+
+    const edited = runAt(2000, opened, {
+      type: 'operationApplied',
+      project: titled('Second'),
+      label: 'Rename to “Second”',
+    });
+    expect(edited.unsavedSince).toBe(2000);
+
+    const failed = run(edited, {
+      type: 'saveFailed',
+      kind: 'full',
+      message: 'This browser is out of space',
+    });
+    const editedAgain = runAt(3000, failed, {
+      type: 'operationApplied',
+      project: titled('Third'),
+      label: 'Rename to “Third”',
+    });
+    const undone = runAt(4000, editedAgain, { type: 'undone' });
+    const redone = runAt(5000, undone, { type: 'redone' });
+    expect([failed, editedAgain, undone, redone].map((state) => state.unsavedSince)).toEqual([
+      2000, 2000, 2000, 2000,
+    ]);
+
+    const saved = run(redone, { type: 'saveSucceeded' });
+    expect(saved.unsavedSince).toBeNull();
+
+    const reEdited = runAt(6000, saved, {
+      type: 'operationApplied',
+      project: titled('Fourth'),
+      label: 'Rename to “Fourth”',
+    });
+    expect(reEdited.unsavedSince).toBe(6000);
+
+    const reopened = run(reEdited, { type: 'chartOpened', project: first, revision: 2 });
+    expect(reopened.unsavedSince).toBeNull();
+  });
+
+  it('sets unsavedSince on undo and redo only when they change the history', () => {
+    const clean = withHistory(titled('Before'), titled('After'));
+    expect(clean.unsavedSince).toBeNull();
+
+    expect(runAt(1000, clean, { type: 'redone' })).toBe(clean);
+
+    const undone = runAt(2000, clean, { type: 'undone' });
+    expect(undone.unsavedSince).toBe(2000);
+
+    const savedAfterUndo = run(undone, { type: 'saveSucceeded' });
+    expect(savedAfterUndo.unsavedSince).toBeNull();
+    expect(runAt(3000, savedAfterUndo, { type: 'undone' })).toBe(savedAfterUndo);
+
+    const redone = runAt(4000, savedAfterUndo, { type: 'redone' });
+    expect(redone.unsavedSince).toBe(4000);
+  });
 });
+
+/** The state after `actions` with the clock reading `time`. */
+function runAt(time: number, state: EditorState, ...actions: EditorAction[]): EditorState {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(time);
+  try {
+    return run(state, ...actions);
+  } finally {
+    now.mockRestore();
+  }
+}

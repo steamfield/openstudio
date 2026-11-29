@@ -19,7 +19,7 @@ import type { StudioProject } from '../core/project';
 import type { ChartStore } from '../store/types';
 import { messageOf } from './errors';
 import { type EditorRoute, parseAppRoute } from './routes';
-import type { EditorAction, EditorState } from './state';
+import type { ChartAccess, EditorAction, EditorState } from './state';
 
 /** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;
@@ -133,7 +133,7 @@ function useChartSave(
 
   const write = useCallback(
     async (overwrite = false) => {
-      if (!session) return false;
+      if (!session || latestState.current.access !== 'owner') return false;
       const project = latestState.current.history.present;
       const previous = writing.current;
       if (!overwrite && previous?.session === session && previous.project === project)
@@ -165,7 +165,8 @@ function useChartSave(
       (writing.current !== null || savedProject.current !== latestState.current.history.present),
     [latestState],
   );
-  return { write, hasUnsavedEdits };
+  const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
+  return { write, hasUnsavedEdits, pendingWrite };
 }
 
 /** Saves edits after a short delay or immediately when the editor needs to flush. */
@@ -174,20 +175,25 @@ export function useAutosave(
   session: ChartSession | null,
   latestState: RefObject<EditorState>,
   dispatch: Dispatch<EditorAction>,
+  access: ChartAccess,
 ) {
-  const { write, hasUnsavedEdits } = useChartSave(session, latestState, dispatch);
+  const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
   const save = useCallback(
     (overwrite = false) => {
-      if (timer.current !== null) clearTimeout(timer.current);
-      timer.current = null;
+      cancel();
       return write(overwrite);
     },
-    [write],
+    [cancel, write],
   );
 
   useEffect(() => {
-    if (!session || !latestState.current.autosaveArmed) return;
+    // A viewer schedules nothing; write() refuses too, for saves the flush paths start.
+    if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
     dispatch({ type: 'saveScheduled' });
     const flush = () => {
       if (timer.current === scheduled && latestState.current.history.present === present)
@@ -211,20 +217,26 @@ export function useAutosave(
       window.removeEventListener('pagehide', saveUnsaved);
       document.removeEventListener('visibilitychange', whenHidden);
     };
-  }, [present, session, latestState, dispatch, save, hasUnsavedEdits]);
+  }, [present, session, latestState, dispatch, save, hasUnsavedEdits, access]);
 
   const flush = useCallback(async () => {
     // The document menu can commit a typed title just before invoking a chart action.
     await Promise.resolve();
     return !hasUnsavedEdits() || save();
   }, [hasUnsavedEdits, save]);
-  return { save, flush };
+  // Run when the lock is lost: no save may follow, so report whether edits were dropped.
+  const stop = useCallback(() => {
+    cancel();
+    return hasUnsavedEdits();
+  }, [cancel, hasUnsavedEdits]);
+  return { save, flush, stop, pendingWrite };
 }
 
 /**
- * Undoes on Cmd/Ctrl+Z and redoes with Shift, except while typing in a text
- * field or while a dialog is open, whose contents would no longer match the
- * document behind it (the JSON dialog would re-apply its pre-undo text).
+ * Undoes on Cmd/Ctrl+Z and redoes with Shift, except while in viewer mode,
+ * typing in a text field or while a dialog is open, whose contents would no
+ * longer match the document behind it (the JSON dialog would re-apply its
+ * pre-undo text).
  */
 export function useUndoKeys(
   latestState: RefObject<EditorState>,
@@ -232,6 +244,7 @@ export function useUndoKeys(
 ): void {
   useEffect(() => {
     const undoOnShortcut = (event: KeyboardEvent) => {
+      if (latestState.current.access !== 'owner') return;
       if (isTextEntry(event.target)) return;
       if (latestState.current.dialog !== null || isInDialog(event.target)) return;
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
