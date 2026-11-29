@@ -19,6 +19,7 @@ import {
   withSummaryField,
   withSummaryOp,
 } from './preparation';
+import { RecipeList } from './RecipeList';
 
 /** Draft a filter and summary, preview the row counts, and apply or restore. */
 export function Recipe(): JSX.Element {
@@ -89,15 +90,7 @@ export function Recipe(): JSX.Element {
 
   return (
     <>
-      <p className="type-caption text-muted">
-        Filter first, then summarize. Missing measurements are excluded from statistics. Count
-        includes every row. Apply is one undoable edit.
-      </p>
-      {managedSteps.map((step) => (
-        <p key={step.id} className="type-caption text-muted">
-          {step.kind === 'filter' ? 'Filter' : 'Summary'} · Managed in Columns
-        </p>
-      ))}
+      <RecipeList />
       <Field label="Filter field">
         <Select
           label="Filter field"
