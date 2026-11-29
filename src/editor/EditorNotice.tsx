@@ -34,8 +34,13 @@ function DismissNotice(): JSX.Element {
   );
 }
 
+function formatEditTime(at: number): string {
+  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(at);
+}
+
 function StorageFullNotice(): JSX.Element {
-  const { retrySave } = useEditor();
+  const { retrySave, state } = useEditor();
+  const unsavedTime = state.unsavedSince === null ? null : formatEditTime(state.unsavedSince);
   return (
     <Notice
       tone="danger"
@@ -55,8 +60,15 @@ function StorageFullNotice(): JSX.Element {
         </>
       }
     >
-      Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving
-      starts again when you choose Try saving again.
+      {unsavedTime && (
+        <>
+          <span>Edits since {unsavedTime} are only in this tab.</span>{' '}
+        </>
+      )}
+      <span>
+        Closing this tab will lose your unsaved edits. Download this project to keep your work.
+        Saving starts again when you choose Try saving again.
+      </span>
     </Notice>
   );
 }
