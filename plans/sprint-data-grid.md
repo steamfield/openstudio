@@ -572,7 +572,41 @@ Test cases (browser integration unless marked; each step kind also has node case
 
 Order: a, b, c and d start from the scaffold and run in parallel. `src/steps/data/broken-steps.browser.test.tsx` (the "Broken steps" and "Broken steps on reload" cases) passes only once b, c and d have merged (it needs 4/b's stack runner, 4/c's `Recipe.tsx` and `recipe.removeStep`, and 4/d's replace path); it is the phase gate's check, in no lane's Owns or Done when. The scaffold writes it failing.
 
-(Lane briefs written while phase 3 runs.)
+#### Lane 4a brief
+
+- Goal: a multi-condition filter control and its recipe step, with values stored canonical.
+- Interface: `filterPredicate(step: FilterStep, formats)` and the filter runner in `src/core/recipe/filter.ts`; `recipe.setFilter` and `recipe.clearFilter` in `src/core/operations/recipe-filter.ts`; `FilterRows` and `FilterConditionRow` in `src/steps/data/`; `withDataSteps`/`dataStepsView` in `src/core/recipe/data-steps.ts` keep showing only an equality filter as the Data step's filter and insert a summary after the last non-summary step.
+- Behavior: every "Filter", "Canonical filter values" and "Data step view" case, and the rewritten single-filter browser tests through `filterRows` in `src/test/data-step.ts`. Typed values go through `readCell` in the column's format (a refusal is the cell sentence) and are stored as `String(n)` or ISO text. Labels come from `stepLabel`.
+- Decisions already made: Contracts (Recipe steps); a second summary stays refused.
+- Out of scope: stack (4/b), sort and the recipe list (4/c), header row and swap (4/d).
+- Done when: the lane table's row.
+
+#### Lane 4b brief
+
+- Goal: stack columns into series, as a recipe step the chart can use.
+- Interface: `stackRows(rows, step, key)` in `src/core/recipe/stack.ts` (dispatched by `recipe/run.ts`, scaffold 4); `recipe.stack` in `src/core/operations/recipe-stack.ts`, accepting `owner: 'columns'` per "Requirements from RFC 05"; `StackColumns` dialog in `src/steps/data/`; in `src/core/prepare-spec.ts`, the identity after a stack is `_studioStack` and the key and value columns are available fields.
+- Behavior: every "Stack" and "Stack in prepare" case. Rows come out per source row in source order, one per listed column, with `_studioStack` JSON of the source row id and column name; other columns carry over.
+- Decisions already made: a Columns-owned stack sits after every other non-summary step and before the summary.
+- Out of scope: filter (4/a), sort and reorder (4/c), the broken-step path (scaffold 4).
+- Done when: the lane table's row.
+
+#### Lane 4c brief
+
+- Goal: sort from the column menu, and a recipe list that removes and reorders steps and shows broken ones.
+- Interface: `sortRows` in `src/core/recipe/sort.ts`; `recipe.setSort`, `recipe.removeStep`, `recipe.moveStep` in `src/core/operations/recipe-steps.ts`; `Recipe.tsx` lists steps with labels, "Remove", "Move up" and "Move down" buttons, "Managed in Columns" for columns-owned steps, "Broken: <column> is missing" from `brokenSteps`, the empty help text from Mock disagreements, and "Summarize rows" below; sort items in `ColumnMenu.tsx`; `preparation.ts` labels.
+- Behavior: every "Sort" and "Recipe list" case. Empty values sort last both ways; numbers numerically, dates by ISO text, text with `localeCompare`. `recipe.moveStep` refuses moves the Operations table names.
+- Decisions already made: reorder works with buttons on phone; drag is optional and not required.
+- Out of scope: the filter and stack controls (4/a, 4/b); replace (4/d).
+- Done when: the lane table's row.
+
+#### Lane 4d brief
+
+- Goal: first row as header and swap rows and columns, as source operations, and the replace path with broken steps and dropped unused columns.
+- Interface: `rereadSource(project, reading: SourceReading)` in `src/core/import/reading.ts` (rebuilds the source from the cells as written, through `cellText`, `tableFromCells` and `readColumn`); `data.setHeaderRow` and `data.transpose` in `src/core/operations/source-reading.ts` with the refusals and the field re-pick rule under the Operations table (`pickedSpec`); `sourceReading` validated in `column-meta.ts`; `replaceSource` in `src/core/project.ts` sorts missing columns into the three cases from the Error model and returns the notice sentence through the scaffold's `notice` channel; `ReadingControls.tsx` ("First row is header" switch, "Swap rows and columns" button).
+- Behavior: every "Header row" and "Swap" case, and the replace cases the broken-steps tests need (used by chart refused, used only by steps succeeds with steps broken, used by nothing dropped with its notice). Undo restores headings, readings and chart fields together.
+- Decisions already made: a later replace reads the new data fresh (Assumptions); a recipe step on a vanished column refuses header and swap.
+- Out of scope: the recipe list's broken marks (4/c); the stack runner (4/b).
+- Done when: the lane table's row.
 
 ## Log
 
