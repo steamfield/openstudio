@@ -32,7 +32,7 @@ export function DataToolbar(): JSX.Element {
         <HistoryButtons />
       </div>
       <span className="type-caption text-muted">
-        {source.length} rows, {gridColumns(source, sourceFields).length} fields
+        {source.length} rows, {gridColumns(source, sourceFields).length} columns
       </span>
       <Segmented
         label="Data view"

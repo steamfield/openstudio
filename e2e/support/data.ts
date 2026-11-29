@@ -24,6 +24,36 @@ function importDialog(page: Page): Locator {
   return page.getByRole('dialog', { name: IMPORT_DIALOG_NAME, exact: true });
 }
 
+/** `text` with every regular-expression metacharacter escaped, to match it literally. */
+function literal(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The column's header button in the Data grid, "<column> column, <format label>. Open column menu". */
+export function columnButton(page: Page, column: string): Locator {
+  return page
+    .getByRole('region', { name: 'Data editor', exact: true })
+    .getByRole('button', { name: new RegExp(`^${literal(column)} column, .+\\. Open column menu$`) });
+}
+
+/**
+ * Reads `column` as `type` from its column menu: the header button, then `type` in the menu's
+ * "Read as" group. Waits for the menu to close.
+ */
+export async function readAs(
+  page: Page,
+  column: string,
+  type: 'Text' | 'Number' | 'Date',
+): Promise<void> {
+  await columnButton(page, column).click();
+  const menu = page.getByRole('menu');
+  await menu
+    .getByRole('group', { name: 'Read as', exact: true })
+    .getByRole('menuitem', { name: type, exact: true })
+    .click();
+  await expect(menu).toBeHidden();
+}
+
 /** Presses the Data step's sample tile named `title`. */
 export async function chooseSample(page: Page, title: string): Promise<void> {
   await goToStep(page, 'Data');

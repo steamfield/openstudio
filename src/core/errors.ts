@@ -14,6 +14,14 @@ export class ProjectFormatError extends Error {
   override name = 'ProjectFormatError';
 }
 
+/**
+ * A cell value that does not read in its column's format. It is a ProjectFormatError, so an
+ * operation that lets it propagate is refused with its sentence rather than reported as a bug.
+ */
+export class CellReadError extends ProjectFormatError {
+  override name = 'CellReadError';
+}
+
 /** An import that goes past a size, row or heading limit. */
 export class ImportRefusedError extends Error {
   override name = 'ImportRefusedError';

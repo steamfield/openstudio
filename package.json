@@ -24,6 +24,7 @@
     "react": "19.3.0",
     "react-aria-components": "1.22.1",
     "react-dom": "19.3.0",
+    "read-excel-file": "9.3.17",
     "world-atlas": "2.0.2"
   },
   "devDependencies": {

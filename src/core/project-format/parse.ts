@@ -7,45 +7,15 @@ import { type ValidationResult, validateSpec } from '@opendata-ai/openchart-engi
 import { CHART_TYPE_LABELS } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
-import type { RecipeStep } from '../recipe/types';
 import { isSupported, type SupportedSpec } from '../spec-kind';
 import { readAnnotationLists, withAnnotationIds } from './annotation-ids';
-import { checkProjectExtensions, isPlainObject, isPlainObjectList, isStringList } from './fields';
+import { checkProjectExtensions, isPlainObject, isPlainObjectList } from './fields';
 import { migrateV1 } from './migrate-v1';
 import { newProject } from './new-project';
+import { isRecipeStep } from './recipe-step';
 import type { StudioProjectV2 } from './types';
 import { validateProjectSpec } from './validate-spec';
 import { NewerProjectError } from './version';
-
-function isRecipeStep(value: unknown): value is RecipeStep {
-  if (
-    !isPlainObject(value) ||
-    typeof value.id !== 'string' ||
-    (value.owner !== 'data' && value.owner !== 'columns')
-  )
-    return false;
-
-  if (value.kind === 'filter')
-    return (
-      value.match === 'all' &&
-      isPlainObjectList(value.conditions) &&
-      value.conditions.every(
-        (condition) =>
-          typeof condition.column === 'string' &&
-          condition.op === 'equals' &&
-          typeof condition.value === 'string',
-      )
-    );
-
-  return (
-    value.kind === 'summarize' &&
-    isStringList(value.groupby) &&
-    value.groupby.length > 0 &&
-    typeof value.field === 'string' &&
-    typeof value.op === 'string' &&
-    ['sum', 'mean', 'min', 'max', 'count'].includes(value.op)
-  );
-}
 
 function checkRecipe(recipe: unknown): void {
   if (!isPlainObjectList(recipe) || !recipe.every(isRecipeStep))

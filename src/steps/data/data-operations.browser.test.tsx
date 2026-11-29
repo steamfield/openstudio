@@ -6,15 +6,20 @@ import type { RecipeStep } from '../../core/recipe/types';
 import {
   applyButton,
   choose,
+  columnButton,
   documentAction,
+  downloadProject,
+  filterRows,
   goToStep,
   groupBy,
   importData,
+  readAs,
   recipe,
   select,
   showData,
   summarize,
 } from '../../test/data-step';
+import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const start = newProject({
@@ -35,17 +40,14 @@ const northFilter = {
 
 test('applying a filter leaves a named undo step', async () => {
   const studio = await renderStudio({ hash: '#/data', project: start });
-  const panel = recipe(studio);
-  await choose(studio, 'Filter field', 'region', panel);
-  await choose(studio, 'Keep value', 'North', panel);
-  await applyButton(studio).click();
+  await filterRows(studio, [{ column: 'region', op: 'equals', value: 'North' }]);
 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  await expect.element(undo).toHaveAccessibleDescription('Filter to region North');
+  await expect.element(undo).toHaveAccessibleDescription('Filter rows: region = North');
   await undo.click();
   await expect
     .element(studio.getByRole('button', { name: 'Redo', exact: true }))
-    .toHaveAccessibleDescription('Filter to region North');
+    .toHaveAccessibleDescription('Filter rows: region = North');
 });
 
 test('a recipe managed entirely in Columns has no removal control in Data', async () => {
@@ -64,19 +66,17 @@ test('grid edits and type corrections each leave a named undo step', async () =>
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'region,Year,value\nNorth,2024-01-01,10\nSouth,unknown,20');
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
-  const year = studio.getByRole('textbox', { name: 'Year, row 2', exact: true });
-  await year.fill('2025-01-01');
-  await studio.userEvent.keyboard('{Enter}');
-  await expect.element(undo).toHaveAccessibleDescription('Edit the data');
+  await editCell(studio, 'Year', 2, '2025-01-01');
+  await expect.element(undo).toHaveAccessibleDescription('Edit Year, row 2');
 
-  await choose(studio, 'Type of Year', 'Date');
-  await expect.element(year).toHaveValue('2025-01-01T00:00:00.000Z');
+  await readAs(studio, 'Year', 'Date');
+  await expectCell(studio, 'Year', 2, '2025-01-01');
   await expect.element(undo).toHaveAccessibleDescription('Read Year as date');
   await undo.click();
-  await expect.element(select(studio, 'Type of Year')).toHaveTextContent('Text');
-  await expect.element(year).toHaveValue('2025-01-01');
+  await expect.element(columnButton(studio, 'Year')).toHaveAccessibleName(/^Year column, Text\b/);
+  await expectCell(studio, 'Year', 2, '2025-01-01');
   await undo.click();
-  await expect.element(year).toHaveValue('unknown');
+  await expectCell(studio, 'Year', 2, 'unknown');
 });
 
 test('the grid refuses invalid interval bounds on a filtered-out source row', async () => {
@@ -90,9 +90,7 @@ test('the grid refuses invalid interval bounds on a filtered-out source row', as
   });
   const project = prepareProject(source, [northFilter]);
   const studio = await renderStudio({ hash: '#/data', project });
-  const lower = studio.getByRole('textbox', { name: 'lower, row 2', exact: true });
-  await lower.fill('22');
-  await studio.userEvent.keyboard('{Enter}');
+  await editCell(studio, 'lower', 2, '22');
   const message =
     'Row 2 must supply finite interval bounds with lower <= upper, or missing values.';
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
@@ -100,7 +98,7 @@ test('the grid refuses invalid interval bounds on a filtered-out source row', as
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await goToStep(studio, 'Visualize');
   await goToStep(studio, 'Data');
-  await expect.element(lower).toHaveValue('19');
+  await expectCell(studio, 'lower', 2, '19');
 });
 
 test('applying a filter and summary together can be undone in one step', async () => {
@@ -145,20 +143,19 @@ test('changing one preparation step names that step in Undo', async () => {
   await expect.element(undo).toHaveAccessibleDescription('Remove the summary');
 });
 
-test('a summary and its downstream filter can change together', async () => {
+test('a summary and then its downstream filter can change', async () => {
   const source = [
     { region: 'North', year: '2024', value: 10 },
     { region: 'North', year: '2025', value: 20 },
     { region: 'South', year: '2024', value: 30 },
     { region: 'South', year: '2025', value: 40 },
   ];
+  // A table, since a bar of value by region refuses the in-between rows (two years per region)
+  // that changing the summary before its filter now passes through.
   const chart = newProject({
-    mark: 'bar',
+    type: 'table',
     data: source,
-    encoding: {
-      x: { field: 'region', type: 'nominal' },
-      y: { field: 'value', type: 'quantitative' },
-    },
+    columns: [{ key: 'region' }, { key: 'year' }, { key: 'value' }],
   });
   const project = prepareProject(chart, [
     {
@@ -172,21 +169,26 @@ test('a summary and its downstream filter can change together', async () => {
     northFilter,
   ]);
   const studio = await renderStudio({ hash: '#/data', project });
-  const panel = recipe(studio);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await showData(studio, 'Prepared data');
   const rows = studio.getByRole('table').getByRole('row');
   await expect.element(rows.last()).toHaveAccessibleName('North 30');
 
   await groupBy(studio, 'year');
-  await choose(studio, 'Filter field', 'year', panel);
-  await choose(studio, 'Keep value', '2024', panel);
   await applyButton(studio).click();
-  await expect
-    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
-    .toHaveAccessibleDescription('Apply preparation');
+  await expect.element(undo).toHaveAccessibleDescription('Summarize: sum of value by region, year');
   await expect.poll(() => rows.elements().length).toBe(3);
   await expect.element(rows.nth(1)).toHaveAccessibleName('North 2024 10');
+  await expect.element(rows.nth(2)).toHaveAccessibleName('North 2025 20');
+
+  await filterRows(studio, [{ column: 'year', op: 'equals', value: '2024' }]);
+  await expect.element(undo).toHaveAccessibleDescription('Filter rows: year = 2024');
+  await showData(studio, 'Prepared data');
+  await expect.element(rows.nth(1)).toHaveAccessibleName('North 2024 10');
   await expect.element(rows.nth(2)).toHaveAccessibleName('South 2024 30');
+  await expect.poll(() => rows.elements().length).toBe(3);
+  const saved = await downloadProject(studio);
+  expect(saved.recipe.map(({ id }: RecipeStep) => id)).toEqual(['total', 'north']);
 });
 
 test('replacing mapped data keeps the title and names the undo step', async () => {
@@ -202,14 +204,17 @@ test('replacing mapped data keeps the title and names the undo step', async () =
   await expect
     .element(studio.getByRole('button', { name: `${title}, document menu`, exact: true }))
     .toBeVisible();
-  const cells = ['region, row 1', 'value, row 1', 'region, row 2', 'value, row 2'].map((name) =>
-    studio.getByRole('textbox', { name, exact: true }),
-  );
+  const cells = [
+    ['region', 1],
+    ['value', 1],
+    ['region', 2],
+    ['value', 2],
+  ] as const;
   for (const [index, value] of ['West', '30', 'East', '40'].entries())
-    await expect.element(cells[index]).toHaveValue(value);
+    await expectCell(studio, cells[index][0], cells[index][1], value);
   await undo.click();
   for (const [index, value] of ['North', '10', 'South', '20'].entries())
-    await expect.element(cells[index]).toHaveValue(value);
+    await expectCell(studio, cells[index][0], cells[index][1], value);
 });
 
 test('JSON refuses changed prepared rows and lets an appearance edit be undone', async () => {
@@ -248,6 +253,6 @@ test('JSON starts a new document on Data when the rows change without a recipe',
   await expect
     .element(studio.getByRole('link', { name: 'Data', exact: true }))
     .toHaveAttribute('aria-current', 'step');
-  await expect.element(studio.getByRole('textbox', { name: 'region, row 1' })).toHaveValue('East');
-  await expect.element(studio.getByRole('textbox', { name: 'value, row 1' })).toHaveValue('30');
+  await expectCell(studio, 'region', 1, 'East');
+  await expectCell(studio, 'value', 1, '30');
 });

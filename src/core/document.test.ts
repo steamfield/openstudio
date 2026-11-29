@@ -23,7 +23,9 @@ describe('workbench document', () => {
     ]);
     expect(result.fields.id).toBe('text');
     expect(() => importDelimited('x,x\n1,2')).toThrow('unique');
-    expect(() => importDelimited('x,y\n1,2,3')).toThrow('same number');
+    expect(() => importDelimited('x,y\n1,2,3')).toThrow(
+      'Row 2 has 3 values and the header has 2 columns.',
+    );
   });
   it('undoes and redoes complete document edits', () => {
     const original = newProject(revenueSpec);
@@ -45,7 +47,7 @@ describe('workbench document', () => {
     expect(imported.rows[0]).toMatchObject({ 'name\tlabel': 'One "quoted"\nlabel', value: 12 });
     expect(importDelimited('Amount, USD\tYear\n12\t2024').rows[0]).toMatchObject({
       'Amount, USD': 12,
-      Year: 2024,
+      Year: '2024',
     });
   });
   it('keeps every reference pattern a valid portable spec', () => {

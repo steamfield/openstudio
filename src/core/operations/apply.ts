@@ -5,6 +5,7 @@ import { type StudioProject, serializeProject } from '../project';
 import { isSupported } from '../spec-kind';
 import { operations } from './registry';
 import {
+  type NoticedProject,
   type OperationCall,
   type OperationContext,
   OperationInputError,
@@ -51,6 +52,13 @@ function caughtFailure(reason: OperationFailure['reason'], cause: unknown): Oper
   return Object.defineProperty(failure, 'cause', { value: cause });
 }
 
+/** What `run` returned, split into the project and its notice; a project always has `format`. */
+function ranProject(
+  ran: StudioProject | NoticedProject,
+): NoticedProject | { project: StudioProject } {
+  return 'format' in ran ? { project: ran } : ran;
+}
+
 function validationFailure(project: StudioProject): OperationFailure | null {
   try {
     serializeProject(project);
@@ -69,7 +77,8 @@ function validationFailure(project: StudioProject): OperationFailure | null {
 }
 
 /**
- * The project after `call`, with the operation's label, or why it did not apply:
+ * The project after `call`, with the operation's label and its notice when the run gave one, or
+ * why it did not apply:
  * `unknown` (no such operation), `input` (naming the field), `refused` (the
  * operation's sentence), `invalid` (the engine's messages joined, or the
  * project-size or unsupported-type message) or `unexpected` (a bug, with a
@@ -87,11 +96,11 @@ export function applyOperation(
   const operation = operations[name];
   try {
     const parsed = operation.parse(input);
-    const next = operation.run(project, parsed, context);
+    const ran = ranProject(operation.run(project, parsed, context));
     return (
-      validationFailure(next) ?? {
+      validationFailure(ran.project) ?? {
         ok: true,
-        project: next,
+        ...ran,
         label: operation.label(parsed, project),
       }
     );
@@ -102,9 +111,9 @@ export function applyOperation(
 
 /**
  * The project after every call in order, as one change labelled `label` or the
- * first call's label; all or nothing, so the first failure is the result and
- * no partial project is returned. An empty list leaves the project as it was
- * and uses the given label or an empty string.
+ * first call's label, with the last notice any call gave; all or nothing, so the
+ * first failure is the result and no partial project is returned. An empty list
+ * leaves the project as it was and uses the given label or an empty string.
  */
 export function applyOperations(
   project: StudioProject,
@@ -113,11 +122,13 @@ export function applyOperations(
   label?: string,
 ): OperationResult {
   let next = project;
+  let notice: string | undefined;
   for (const call of calls) {
     const applied = applyOperation(next, call, context);
     if (!applied.ok) return applied;
     next = applied.project;
     label ??= applied.label;
+    notice = applied.notice ?? notice;
   }
-  return { ok: true, project: next, label: label ?? '' };
+  return { ok: true, project: next, label: label ?? '', ...(notice !== undefined && { notice }) };
 }

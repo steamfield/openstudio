@@ -6,23 +6,35 @@
 /** Who manages a step: the Data step, or a Visualize control (RFC 05's Columns). */
 export type StepOwner = 'data' | 'columns';
 
-/** Version 1's filter: keep rows whose field, as text, equals the value. RFC 04 adds operators. */
-export interface FilterCondition {
-  /** The source column the condition reads. */
-  column: string;
-  /** How the column's text is compared; only equality exists today. */
-  op: 'equals';
-  /** The text a row's value must equal, compared as `String(value ?? '')`. */
-  value: string;
-}
+/** The comparisons that take one value: equals, not equals, greater, greater or equal, less, less or equal. */
+export type SingleValueOp = 'equals' | 'notEquals' | 'gt' | 'gte' | 'lt' | 'lte';
+
+/** The comparisons that take no value. */
+export type EmptinessOp = 'isEmpty' | 'isNotEmpty';
+
+/** Every comparison a filter condition can make. */
+export type FilterOp = SingleValueOp | 'oneOf' | EmptinessOp;
+
+/**
+ * One condition of a filter, on one source column. Values are stored canonical, not as typed: a
+ * number as `String(n)` ("1234.5"), a date as its stored ISO text ("2020-03"), text as written.
+ * Comparisons read them in the column's format: numbers numerically, dates by ISO text, text
+ * with `localeCompare` for order and exact text for equality (`String(value ?? '')`), so
+ * version 1's `{ op: 'equals' }` keeps matching the same rows.
+ */
+export type FilterCondition = { column: string } & (
+  | { op: SingleValueOp; value: string }
+  | { op: 'oneOf'; values: string[] }
+  | { op: EmptinessOp }
+);
 
 /** The summaries a summarize step can compute. */
 export type SummaryOp = 'sum' | 'mean' | 'min' | 'max' | 'count';
 
-/** A filter step: keeps the rows that match every condition. */
+/** A filter step: keeps the rows that match every condition (`all`) or at least one (`any`). */
 export interface FilterStep {
   kind: 'filter';
-  match: 'all';
+  match: 'all' | 'any';
   conditions: FilterCondition[];
 }
 
@@ -36,9 +48,42 @@ export interface SummarizeStep {
   op: SummaryOp;
 }
 
+/** One sort key: a column and which way it runs. Empty values sort last both ways. */
+export interface SortKey {
+  column: string;
+  direction: 'ascending' | 'descending';
+}
+
+/** A sort step: orders the rows by each key in turn; never empty in a saved recipe. */
+export interface SortStep {
+  kind: 'sort';
+  by: SortKey[];
+}
+
+/**
+ * A stack (fold): each listed column becomes a row with `key` holding its name and `value` its
+ * value; the other columns carry over. Rows come out per source row in source order, and each
+ * gets the identity field `_studioStack` (JSON of the source row id and the column name).
+ */
+export interface StackStep {
+  kind: 'stack';
+  /** The columns folded into rows, at least two, all of one type. */
+  columns: string[];
+  /** The new column holding each folded column's name. */
+  key: string;
+  /** The new column holding each folded column's value. */
+  value: string;
+}
+
 /**
  * One step of the recipe. Ids are stable: `v1-filter` and `v1-summary` for
  * migrated steps, `OperationContext.newId()` for new ones. At most one step is
- * a summarize step.
+ * a summarize step, and at most one stack is owned by Columns (it sits after
+ * every other non-summary step and before the summary).
  */
-export type RecipeStep = { id: string; owner: StepOwner } & (FilterStep | SummarizeStep);
+export type RecipeStep = { id: string; owner: StepOwner } & (
+  | FilterStep
+  | SummarizeStep
+  | SortStep
+  | StackStep
+);

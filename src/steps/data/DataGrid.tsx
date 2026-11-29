@@ -1,151 +1,233 @@
-/** Edits source cells and column types through the Data operations. */
+/**
+ * The Data grid: the source rows in a React Aria `Table` inside a `Virtualizer` with a windowed
+ * layout, so only the rows near the viewport are in the page. Each cell is a `gridcell` named
+ * "<column>, row <n>" showing its value in the column's format. Selection and its keys are
+ * `grid/useGridSelection.ts`, copy and paste `grid/useGridClipboard.ts`, and moving focus to a
+ * cell `grid/focusCell.ts`. Enter, F2, double click or typing edits a cell. Every change is one
+ * `onApply` call.
+ */
 
-import { type JSX, useState } from 'react';
-import { coerceField, type FieldType, fieldType } from '../../core/document';
-import { ProjectFormatError } from '../../core/errors';
-import { useEditor } from '../../editor/EditorProvider';
-import { Button, Select } from '../../ui';
-import { DraftTextField } from '../DraftTextField';
-import { gridColumns, pageLabel, pageStart, TYPE_OPTIONS } from './grid';
+import type { DataRow } from '@opendata-ai/openchart-core';
+import { type JSX, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Cell,
+  Column,
+  Row,
+  Table,
+  TableBody,
+  TableHeader,
+  Virtualizer,
+} from 'react-aria-components';
+import type { OperationCall } from '../../core/operations/types';
+import { ColumnHeader } from './ColumnHeader';
+import { cellName, isEditable, shownText } from './grid';
+import {
+  COLUMN_WIDTH,
+  HEADING_HEIGHT,
+  ROW_HEIGHT,
+  ROW_NUMBER_WIDTH,
+  useRevealedCell,
+} from './grid/focusCell';
+import {
+  CellContent,
+  GridEditContext,
+  type GridEditing,
+  GridSelectionContext,
+} from './grid/GridCell';
+import { RowHeader } from './grid/RowMenu';
+import type { DataGridProps, GridColumn } from './grid/types';
+import { useGridClipboard } from './grid/useGridClipboard';
+import { useGridSelection, useLatest } from './grid/useGridSelection';
+import { WindowedTableLayout } from './grid/WindowedTableLayout';
 
-const PAGE_SIZE = 20;
+const LAYOUT = { rowHeight: ROW_HEIGHT, headingHeight: HEADING_HEIGHT, gap: 0 };
+/** A number, so the row number column's id never equals a source column name. */
+const ROW_NUMBER_COLUMN = -1;
 
-/** The editable source rows, with one type selector per column and 20 rows per page. */
-export function DataGrid(): JSX.Element {
-  const { state, apply } = useEditor();
-  const { source, sourceFields } = state.history.present;
-  const [error, setError] = useState('');
-  const [page, setPage] = useState(0);
-  const columns = gridColumns(source, sourceFields).map((name) => ({
-    name,
-    type: fieldType(source, name, sourceFields),
-  }));
-  const start = pageStart(page, source.length, PAGE_SIZE);
+const HEADER_CLASS = 'border-r border-b border-line border-b-line-strong bg-panel p-2 text-left';
+const CELL_CLASS =
+  'flex h-full items-center border-r border-b border-line px-2 outline-none data-in-range:bg-accent-wash data-active:focus-ring-inset data-focused:focus-ring-inset';
 
-  function changeType(column: string, type: FieldType) {
-    setError('');
-    apply({ name: 'data.setColumnType', input: { column, type } });
-  }
+/** One body row as React Aria caches it: kept while its row object and index stay the same. */
+interface GridItem {
+  /** The collection key: the identity value, or the index when the source has none. */
+  id: string;
+  rowId: string | undefined;
+  index: number;
+  row: DataRow;
+  rowKey: string;
+}
 
-  function editCell(index: number, name: string, type: FieldType, text: string) {
-    const row = source[index];
-    if (text === String(row[name] ?? '')) return;
-    let value: unknown;
-    try {
-      value = coerceField(text, type);
-    } catch (reason) {
-      if (!(reason instanceof ProjectFormatError)) {
-        console.error('Could not read the edited cell.', reason);
-        setError('This cell could not be read. Reload the page and try again.');
-        return;
-      }
-      setError(reason.message);
-      return;
-    }
-    setError('');
-    if (Object.is(value, row[name])) return;
-    const nextSource = [...source];
-    nextSource[index] = { ...row, [name]: value };
-    apply({ name: 'data.editSource', input: { source: nextSource, sourceFields } });
-  }
+/** The body items, reusing each item whose row and index are unchanged so React Aria keeps it. */
+function useGridItems(rows: readonly DataRow[], rowKey: string): GridItem[] {
+  const cache = useRef(new WeakMap<DataRow, GridItem>());
+  return useMemo(
+    () =>
+      rows.map((row, index) => {
+        const cached = cache.current.get(row);
+        if (cached && cached.index === index && cached.rowKey === rowKey) return cached;
+        const value = rowKey ? row[rowKey] : undefined;
+        const rowId = value === undefined || value === null ? undefined : String(value);
+        const item = { id: rowId ?? `#${index}`, rowId, index, row, rowKey };
+        cache.current.set(row, item);
+        return item;
+      }),
+    [rows, rowKey],
+  );
+}
+/** The cell editing state, and opening the editor on the cell element `cell` with optional typed text. */
+function useCellEditing(props: DataGridProps) {
+  const latest = useLatest(props);
+  const [editing, setEditing] = useState<GridEditing['editing']>(null);
+  const commit = useCallback(
+    (row: number, column: GridColumn, text: string) => {
+      setEditing(null);
+      const current = latest.current.rows[row];
+      if (!current || text === shownText(current, column)) return;
+      latest.current.onApply({
+        name: 'data.setCells',
+        input: { start: { row, column: column.key }, cells: [[text]] },
+      });
+    },
+    [latest],
+  );
+  const cancel = useCallback(() => setEditing(null), []);
+  const open = useCallback(
+    (cell: HTMLElement, typed?: string): boolean => {
+      const row = Number(cell.dataset.row);
+      const column = latest.current.columns.find(({ key }) => key === cell.dataset.column);
+      const value = latest.current.rows[row];
+      if (!column || !value || !isEditable(value, column)) return false;
+      setEditing({ row, column: column.key, text: typed ?? shownText(value, column) });
+      return true;
+    },
+    [latest],
+  );
+  const context = useMemo(() => ({ editing, commit, cancel }), [editing, commit, cancel]);
+  return { context, open };
+}
+/** A ref that names its cell, since React Aria's `Cell` takes no `aria-label`. */
+function labelled(name: string) {
+  return (element: HTMLElement | null) => {
+    element?.setAttribute('aria-label', name);
+  };
+}
+
+/** The classes of a column's cells: numbers in mono on the right, a hidden column dimmed. */
+function cellClass({ type, hidden }: GridColumn): string {
+  const text = type === 'number' ? 'type-data justify-end' : 'type-body';
+  return `${CELL_CLASS} ${text} ${hidden ? 'text-muted' : 'text-ink'}`;
+}
+
+/**
+ * The source rows with a header per column and a row number per row, virtualized; an empty
+ * source shows a line saying so.
+ * @throws Never.
+ */
+export function DataGrid(props: DataGridProps): JSX.Element {
+  const { rows, rowKey, columns, onApply } = props;
+  const grid = useRef<HTMLTableElement>(null);
+  const latest = useLatest(props);
+  useRevealedCell(grid, props);
+  const items = useGridItems(rows, rowKey);
+  const latestItems = useLatest(items);
+  const { context, open } = useCellEditing(props);
+  const { range: selected, handlers } = useGridSelection(grid, props, open);
+  const clipboard = useGridClipboard(props, selected);
+  const apply = useCallback((call: OperationCall) => latest.current.onApply(call), [latest]);
+  const rowIds = useCallback(
+    (top: number, bottom: number) =>
+      latestItems.current.slice(top, bottom + 1).flatMap(({ rowId }) => rowId ?? []),
+    [latestItems],
+  );
+
+  const renderRow = useCallback(
+    (item: GridItem) => (
+      <Row id={item.id}>
+        <Cell className="flex h-full items-center border-r border-b border-line bg-panel">
+          <RowHeader rowId={item.rowId} index={item.index} rowIds={rowIds} onApply={apply} />
+        </Cell>
+        {columns.map((column, columnIndex) => (
+          <Cell
+            key={column.key}
+            ref={labelled(cellName(column, item.index))}
+            data-row={item.index}
+            data-column={column.key}
+            textValue={shownText(item.row, column)}
+            className={cellClass(column)}
+            onDoubleClick={(event) => open(event.currentTarget)}
+          >
+            <CellContent
+              row={item.row}
+              index={item.index}
+              column={column}
+              columnIndex={columnIndex}
+            />
+          </Cell>
+        ))}
+      </Row>
+    ),
+    [columns, apply, open, rowIds],
+  );
 
   return (
-    <section aria-label="Data editor" className="grid min-w-0 gap-2 p-4">
+    <section
+      aria-label="Data editor"
+      className="grid min-w-0 gap-2 p-4"
+      {...handlers}
+      {...clipboard}
+    >
       <p className="type-caption text-muted">
-        Edit a value or correct a field type. Blank cells remain missing observations.
+        Double click a cell or press Enter to edit it. Blank cells remain missing observations.
       </p>
-      {error && (
-        <p role="alert" className="type-caption wrap-anywhere text-danger">
-          {error}
-        </p>
-      )}
-      {source.length > 0 ? (
-        <div className="min-w-0 overflow-x-auto">
-          <table className="w-full border-separate border-spacing-0 border-t border-l border-line">
-            <thead className="bg-panel text-left">
-              <tr>
-                <th scope="col" className="w-10 border-r border-b border-line border-b-line-strong">
-                  <span className="sr-only">Row</span>
-                </th>
-                {columns.map(({ name, type }) => (
-                  <th
-                    key={name}
-                    scope="col"
-                    className="min-w-36 border-r border-b border-line border-b-line-strong p-2"
+      {rows.length > 0 ? (
+        <GridEditContext value={context}>
+          <GridSelectionContext value={selected.range}>
+            <Virtualizer layout={WindowedTableLayout} layoutOptions={LAYOUT}>
+              {/* `isolate`: the Virtualizer gives the sticky header row a z-index, which would
+                  otherwise paint it over a dialog's backdrop. */}
+              <Table
+                ref={grid}
+                aria-label="Data editor"
+                className="isolate h-120 w-full overflow-auto border-t border-l border-line bg-canvas"
+              >
+                <TableHeader>
+                  <Column
+                    id={ROW_NUMBER_COLUMN}
+                    isRowHeader
+                    width={ROW_NUMBER_WIDTH}
+                    className={HEADER_CLASS}
                   >
-                    <div className="grid gap-1">
-                      <span className="type-label-strong max-w-48 truncate" title={name}>
-                        {name}
-                      </span>
-                      <Select
-                        label={`Type of ${name}`}
-                        options={TYPE_OPTIONS}
-                        value={type}
-                        onChange={(next) => changeType(name, next)}
-                      />
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {source.slice(start, start + PAGE_SIZE).map((row, offset) => {
-                const index = start + offset;
-                return (
-                  <tr key={`${String(row._rowId ?? 'row')}:${index}`}>
-                    <th
-                      scope="row"
-                      className="type-data border-r border-b border-line bg-panel px-2 text-muted"
+                    <span className="sr-only">Row</span>
+                  </Column>
+                  {columns.map((column) => (
+                    <Column
+                      key={column.key}
+                      id={column.key}
+                      width={COLUMN_WIDTH}
+                      textValue={column.label}
+                      className={HEADER_CLASS}
                     >
-                      {index + 1}
-                    </th>
-                    {columns.map(({ name, type }) => (
-                      <td key={name} className="border-r border-b border-line">
-                        {Array.isArray(row[name]) ? (
-                          <span className="block px-2">{JSON.stringify(row[name])}</span>
-                        ) : (
-                          <form
-                            className="[&_input]:rounded-none [&_input:not([data-hovered],[data-focus-visible])]:border-transparent"
-                            onSubmit={(event) => {
-                              event.preventDefault();
-                              const input = event.currentTarget.elements.item(0);
-                              if (input instanceof HTMLInputElement)
-                                editCell(index, name, type, input.value);
-                            }}
-                          >
-                            <DraftTextField
-                              label={`${name}, row ${index + 1}`}
-                              value={String(row[name] ?? '')}
-                              isMono={type === 'number'}
-                              onCommit={(text) => editCell(index, name, type, text)}
-                            />
-                          </form>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      <ColumnHeader
+                        column={column.key}
+                        type={column.type}
+                        format={column.format}
+                        rows={rows}
+                        onApply={onApply}
+                      />
+                    </Column>
+                  ))}
+                </TableHeader>
+                <TableBody items={items} dependencies={[columns, renderRow]}>
+                  {renderRow}
+                </TableBody>
+              </Table>
+            </Virtualizer>
+          </GridSelectionContext>
+        </GridEditContext>
       ) : (
         <p>No observations. Import data to start a visualization.</p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button isDisabled={start === 0} onPress={() => setPage(Math.floor(start / PAGE_SIZE) - 1)}>
-          Previous
-        </Button>
-        <output className="type-caption text-muted">
-          {pageLabel(start, source.length, PAGE_SIZE)}
-        </output>
-        <Button
-          isDisabled={start + PAGE_SIZE >= source.length}
-          onPress={() => setPage(Math.floor(start / PAGE_SIZE) + 1)}
-        >
-          Next
-        </Button>
-      </div>
     </section>
   );
 }

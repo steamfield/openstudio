@@ -2,6 +2,7 @@
 
 import { type JSX, useEffect, useState } from 'react';
 import type { DataPreparation } from '../../core/operations/data-recipe';
+import { brokenSteps } from '../../core/recipe/broken';
 import { dataFilterRows, dataStepsView, withDataSteps } from '../../core/recipe/data-steps';
 import { runRecipe } from '../../core/recipe/run';
 import { useEditor } from '../../editor/EditorProvider';
@@ -19,6 +20,7 @@ import {
   withSummaryField,
   withSummaryOp,
 } from './preparation';
+import { RecipeList } from './RecipeList';
 
 /** Draft a filter and summary, preview the row counts, and apply or restore. */
 export function Recipe(): JSX.Element {
@@ -65,10 +67,13 @@ export function Recipe(): JSX.Element {
     (option) => option.value !== NONE && option.label === filter?.value,
   );
   const numericOptions = options.filter((option) => option.icon === 'hash');
-  const preview = runRecipe(
-    source,
-    withDataSteps(recipe, previewDraft, () => 'preview'),
-  );
+  // While a held step is broken the chart keeps its last good rows, and so does this count.
+  const preview = brokenSteps(source, recipe).length
+    ? project.spec.data
+    : runRecipe(
+        source,
+        withDataSteps(recipe, previewDraft, () => 'preview'),
+      );
 
   function applyPreparation(preparation: DataPreparation) {
     if (apply({ name: 'data.setPreparation', input: preparation }) && preparation.restore)
@@ -89,15 +94,7 @@ export function Recipe(): JSX.Element {
 
   return (
     <>
-      <p className="type-caption text-muted">
-        Filter first, then summarize. Missing measurements are excluded from statistics. Count
-        includes every row. Apply is one undoable edit.
-      </p>
-      {managedSteps.map((step) => (
-        <p key={step.id} className="type-caption text-muted">
-          {step.kind === 'filter' ? 'Filter' : 'Summary'} · Managed in Columns
-        </p>
-      ))}
+      <RecipeList />
       <Field label="Filter field">
         <Select
           label="Filter field"

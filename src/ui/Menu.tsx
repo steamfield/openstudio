@@ -52,8 +52,9 @@ export interface MenuProps {
   sections: readonly MenuSection[];
 }
 
-/** Overlays are `canvas` with a `line-strong` edge, no entrance animation. */
-const POPOVER_CLASSES = 'overlay-frame';
+/** Overlays are `canvas` with a `line-strong` edge, no entrance animation. A menu taller than the
+ * room React Aria gives it scrolls, so its items never spill over the trigger. */
+const POPOVER_CLASSES = 'overlay-frame overflow-y-auto';
 const MENU_CLASSES = 'grid min-w-50 py-1 outline-none';
 const GROUP_TITLE_CLASSES = 'type-caption px-3 pt-2 pb-0.5 text-muted';
 const RULE_CLASSES = 'my-1 border-t border-line';

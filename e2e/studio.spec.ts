@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { pickSuggestion } from './support/chart-type';
-import { chooseSample, importData, startImport, submitImport } from './support/data';
+import { editCell, expectCell } from './support/grid';
+import {
+  chooseSample,
+  columnButton,
+  importData,
+  readAs,
+  startImport,
+  submitImport,
+} from './support/data';
 import {
   bytesOf,
   choose,
@@ -85,13 +93,12 @@ test('imports, corrects data, recommends a chart, edits, undoes, reloads, and ex
   page,
 }) => {
   await importData(page, 'country,value,code\nJapan,84.7,001\nBrazil,75.8,002');
-  await expect(page.getByLabel('code, row 1')).toHaveValue('001');
-  await choose(page, 'Type of value', 'Text');
-  await expect.poll(() => chosen(page, 'Type of value')).toBe('Text');
-  await choose(page, 'Type of value', 'Number');
-  await page.getByLabel('value, row 1').fill('85.1');
-  await page.getByLabel('value, row 1').press('Tab');
-  await expect(page.getByLabel('value, row 1')).toHaveValue('85.1');
+  await expectCell(page, 'code', 1, '001');
+  await readAs(page, 'value', 'Text');
+  await expect(columnButton(page, 'value')).toHaveAccessibleName(/^value column, Text\b/);
+  await readAs(page, 'value', 'Number');
+  await editCell(page, 'value', 1, '85.1');
+  await expectCell(page, 'value', 1, '85.1');
   await goToTab(page, 'Chart type');
   const panel = inspector(page);
   await choose(panel, 'Categories', 'country');
@@ -180,8 +187,7 @@ test('mobile inspector choices survive dismissal and data-view exports retain pr
   const svg = paper(page).locator('svg.oc-chart');
   const width = (await svg.getAttribute('viewBox'))!.split(' ')[2];
   await goToStep(page, 'Data');
-  await page.getByLabel('revenue, row 1', { exact: true }).fill('281');
-  await page.getByLabel('revenue, row 1', { exact: true }).press('Tab');
+  await editCell(page, 'revenue', 1, '281');
   await expect.poll(async () => (await svg.getAttribute('viewBox'))!.split(' ')[2]).toBe(width);
   expect(await textOf(await exportAs(page, 'svg'))).toContain(`viewBox="0 0 ${width} `);
   await previewThrough(page, '2021');
@@ -190,7 +196,7 @@ test('mobile inspector choices survive dismissal and data-view exports retain pr
   expect(csv.trim().split('\n')).toHaveLength(31);
   await previewThrough(page, '2024');
   await goToStep(page, 'Data');
-  await expect(page.getByLabel('revenue, row 1', { exact: true })).toHaveValue('281');
+  await expectCell(page, 'revenue', 1, '281');
 });
 
 test('table pins never display stale evidence after corrections or imports', async ({ page }) => {
@@ -220,8 +226,7 @@ test('table pins never display stale evidence after corrections or imports', asy
   await chart.getByText('MSFT', { exact: true }).first().click();
   await expect(details).toContainText('Pinned evidence');
   await goToStep(page, 'Data');
-  await page.getByLabel('price, row 2', { exact: true }).fill('1');
-  await page.getByLabel('price, row 2', { exact: true }).press('Tab');
+  await editCell(page, 'price', 2, '1');
   await goToStep(page, 'Visualize');
   await expect(details).not.toContainText('378.91');
   await expect(details).toContainText('Inspect the evidence');

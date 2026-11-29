@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 import { choose, openImport } from '../../test/data-step';
 import { SAMPLE_TITLE } from '../../test/document-menu';
+import { expectCell } from '../../test/grid';
 import { failChartWrites, holdChartWrites, restoreChartWrites } from '../../test/storage';
 import { renderStudio } from '../../test/studio';
 
@@ -21,12 +22,8 @@ test('Start a new chart imports both rows into a new chart and keeps the origina
     ['Brazil', '75.8'],
   ])) {
     const row = Number(index) + 1;
-    await expect
-      .element(studio.getByRole('textbox', { name: `country, row ${row}`, exact: true }))
-      .toHaveValue(country);
-    await expect
-      .element(studio.getByRole('textbox', { name: `value, row ${row}`, exact: true }))
-      .toHaveValue(value);
+    await expectCell(studio, 'country', row, country);
+    await expectCell(studio, 'value', row, value);
   }
   expect(location.hash.split('/')[2]).not.toBe(original.split('/')[2]);
 
@@ -34,9 +31,7 @@ test('Start a new chart imports both rows into a new chart and keeps the origina
   await expect
     .element(studio.getByRole('button', { name: `${SAMPLE_TITLE}, document menu` }))
     .toBeVisible();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'revenue, row 1', exact: true }))
-    .toHaveValue('280');
+  await expectCell(studio, 'revenue', 1, '280');
 });
 
 test('Start a new chart reads a pasted CSV whose first heading has a brace as a table', async () => {
@@ -48,12 +43,8 @@ test('Start a new chart reads a pasted CSV whose first heading has a brace as a 
   await choose(studio, 'Import action', 'Start a new chart', dialog);
   await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();
-  await expect
-    .element(studio.getByRole('textbox', { name: '{group}, row 1', exact: true }))
-    .toHaveValue('Japan');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'value, row 1', exact: true }))
-    .toHaveValue('84.7');
+  await expectCell(studio, '{group}', 1, 'Japan');
+  await expectCell(studio, 'value', 1, '84.7');
 });
 
 test('an import keeps its dialog open and input locked until the write completes', async () => {
@@ -75,9 +66,7 @@ test('an import keeps its dialog open and input locked until the write completes
   }
 
   await expect.element(dialog).not.toBeInTheDocument();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'country, row 1', exact: true }))
-    .toHaveValue('Japan');
+  await expectCell(studio, 'country', 1, 'Japan');
 });
 
 test('a refused chart import keeps the pasted data and shows the reason for retry', async () => {
@@ -112,7 +101,5 @@ test('a refused chart import keeps the pasted data and shows the reason for retr
   restoreChartWrites();
   await submit.click();
   await expect.element(dialog).not.toBeInTheDocument();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'country, row 2', exact: true }))
-    .toHaveValue('Brazil');
+  await expectCell(studio, 'country', 2, 'Brazil');
 });

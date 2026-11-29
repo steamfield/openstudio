@@ -23,8 +23,8 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 
 | Order | Spec | State (2026-11-29) | Next action | Starts after |
 | --- | --- | --- | --- | --- |
-| 1 | 04 Data input and grid | Execution plan written and critiqued, not started | Get the user's answers to its open decisions, then run `sprint-data-grid.md` under `ce:deliver` | 02, 20 (done) |
-| 1a | 09 Tables | Delivering on `deliver/tables`: phase 1 tagged (Show as, alignment, width, sort, sticky, totals); phase 2 released as OpenChart 9.3.0 (static SVG/PNG export, select mode); phase 3 waits for 04's phase 1 on main | Same: open decisions, then `sprint-tables.md`. Its phase 2 is RFC 21 engine work | 02, 20 (done); alongside 04 |
+| 1 | 04 Data input and grid | Done, merged to main 2026-11-29 (`grid-phase-4`) | Write the data best-practices page in `docs/` (see Decisions); fix column order following JS key order (sprint-data-grid.md Log) | 02, 20 (done) |
+| 1a | 09 Tables | Delivering on `deliver/tables`: phase 1 tagged (Show as, alignment, width, sort, sticky, totals); phase 2 released as OpenChart 9.3.0 (static SVG/PNG export, select mode); phase 3 (column list, settings from the list, table checks) in progress after main's RFC 04 merge | Finish `sprint-tables.md` phases 3 and 4 | 02, 20 (done); alongside 04 |
 | 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
 | 4 | 07 Annotations and text | Technical RFC reviewed | Execution plan from the RFC. Phases 4 and 5 wait on RFC 21's placement tools | 05 (`carryOver`) |
@@ -45,7 +45,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 01 | [Design system and DESIGN.md](01-design-system.md) | none; `DESIGN.md` is its output | [sprint-editor-shell.md](sprint-editor-shell.md) | `Pickers` | Done |
 | 02 | [Editor workflow and information architecture](02-editor-workflow.md) | in the execution plan | [sprint-editor-shell.md](sprint-editor-shell.md) | `Library`, `NewChart`, `Data`, `DataError`, `NoData`, `ChartType`, `ChartTypeTags`, `Main`, `Selected`, `Annotate`, `Layout`, `Publish`, `RenderError`, `StorageFull`, `Phone`, `DocMenu` | Done |
 | 03 | [Local chart library](03-chart-library.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Library`, `NewChart`, `StorageFull`, `DocMenu` | Done |
-| 04 | [Data input and the data grid](04-data-input-and-grid.md) | in the execution plan | [sprint-data-grid.md](sprint-data-grid.md) | `NewChart`, `Data`, `DataError`, `DataMixed`, `DataRange`, `DataRecipe`, `DataDates`, `DataDialogs`, `ColumnsValues` | Planned |
+| 04 | [Data input and the data grid](04-data-input-and-grid.md) | in the execution plan | [sprint-data-grid.md](sprint-data-grid.md) | `NewChart`, `Data`, `DataError`, `DataMixed`, `DataRange`, `DataRecipe`, `DataDates`, `DataDialogs`, `ColumnsValues` | Done |
 | 05 | [Chart type gallery and catalog](05-chart-catalog.md) | [RFC](technical/05-chart-catalog.md) | not written | `NoData`, `ChartType`, `ChartTypeTags`, `Phone`, `Pickers`, `DataRecipe`, `ColumnsValues`, `ColumnsRoles`, `PhoneSheets` | RFC reviewed |
 | 06 | [Refine: axes, colors, labels and sorting](06-refine-controls.md) | [RFC](technical/06-refine-controls.md) | not written | `Main`, `Selected`, `RenderError`, `Phone`, `Pickers`, `RefineHighlight`, `RefineBars`, `RefineVariants` | RFC reviewed |
 | 07 | [Annotate: text, annotations and tooltips](07-annotations-and-text.md) | [RFC](technical/07-annotations-and-text.md) | not written | `Annotate`, `Publish`, `AnnotatePhone`, `AnnotateVariants`, `PhoneSheets` | RFC reviewed |
@@ -110,6 +110,7 @@ OpenStudio should be the chart tool an organization can run itself in place of D
 | Treemap and hierarchy charts | In scope | Treemap joins RFC 18, with the layout built in OpenChart |
 | Where the assistant's key lives | On a server, never in the browser | The assistant needs local mode or a self-hosted install; the static build has no assistant |
 | The current app | A prototype. A rewrite is acceptable | The interface is rebuilt fresh; the domain logic and its tests carry over (see below) |
+| What OpenStudio does with data | It visualizes data; it does not clean or process it. Authors clean, join and reshape their data before it lands, and the Data step only reads it correctly, fixes the odd cell, and applies light non-destructive shaping (filter, summarize, read as, hide) | No cleaning, joining or pipeline features in any spec. The 20,000-row import limit stays as a ceiling, not a target. A data best-practices page in `docs/` (prepare and trim your data before importing, one row per observation, what the Data step will and won't fix) is owed and no spec owns it yet; write it once RFC 04 lands. A cleaning companion is a candidate ("Data Studio" under Not planned) |
 
 ## Where it stands
 
@@ -220,7 +221,7 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 
 | Spec | What it delivers | Size | Depends on |
 | --- | --- | --- | --- |
-| [04 Data input and grid](04-data-input-and-grid.md) (planned 2026-11-29 in [sprint-data-grid.md](sprint-data-grid.md), critiqued; not started; open decisions wait for the user) | XLSX and paste, forgiving parsing, a real grid, reshaping | L | 02, 20 |
+| [04 Data input and grid](04-data-input-and-grid.md) (done 2026-11-29 through [sprint-data-grid.md](sprint-data-grid.md)) | XLSX and paste, forgiving parsing, a real grid, reshaping | L | 02, 20 |
 | [05 Chart catalog](05-chart-catalog.md) | A gallery of about 20 types with suggestions | L | 02, 04, 20 |
 | [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
@@ -295,6 +296,8 @@ The technical RFCs' and execution plans' own open decisions were settled the sam
 ## Not planned
 
 Locator maps (street-level maps with markers) need a basemap. A single-file vector basemap served from the same container would avoid running a tile server, so this is the cut most worth revisiting once a desk asks. Real-time co-editing costs more than the rest of collaboration combined. Print output with CMYK is a niche Datawrapper feature. A custom template SDK is Flourish's model and conflicts with a curated catalog. A hosted service run by the project is out of scope. Sunburst, chord, radar and word cloud charts wait for evidence that teams want them.
+
+Data cleaning stays outside OpenStudio (see "What OpenStudio does with data" above). The candidate for it is a separate companion, "Data Studio", recorded 2026-11-29: an interactive UI that builds an OpenData ingest transform spec (`~/Projects/opendata`, `opendata/docs/guides/dataset-yaml/transforms.md`: `wide_to_long`, `cast`, `parse_date`, `split_column`, `map_values`, `dedup`, `normalize_text` and the rest, run on DuckDB) with a live preview of the author's rows, the way `opendata preview` runs the chain without writing. Its output is a CSV or a hosted OpenData dataset, which OpenStudio takes through import or RFC 14's live data, so OpenStudio stays browser-only and never bundles a query engine (DuckDB-wasm in the editor was considered and rejected for that reason). What it would add over OpenRefine is that the cleaning is saved as a spec and re-runs when the source updates, which suits recurring newsroom series. It waits on evidence: ask the first design partners what they clean with today and how often the same cleanup repeats. If cleanup is mostly one-off, OpenRefine covers it and the data best-practices page points there.
 
 ## How this plan was checked
 

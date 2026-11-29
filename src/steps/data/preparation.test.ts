@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Preparation } from '../../core/project';
+import type { RecipeStep } from '../../core/recipe/types';
 import { NONE } from '../field-options';
 import {
   applyBlocker,
@@ -108,10 +109,15 @@ describe('data preparation', () => {
   });
 
   it('names the recipe steps in use', () => {
-    const filter = { field: 'year', value: '2024' };
-    expect(recipeMeta({})).toBe('No steps');
-    expect(recipeMeta({ filter })).toBe('Filter');
-    expect(recipeMeta(summarized)).toBe('Summary');
-    expect(recipeMeta({ ...summarized, filter })).toBe('Filter, summary');
+    const step = <K extends RecipeStep['kind']>(kind: K, owner: 'data' | 'columns' = 'data') =>
+      ({ id: `${kind}-${owner}`, kind, owner }) as RecipeStep;
+    expect(recipeMeta([])).toBe('No steps');
+    expect(recipeMeta([step('filter')])).toBe('Filter');
+    expect(recipeMeta([step('summarize')])).toBe('Summary');
+    expect(recipeMeta([step('stack'), step('filter'), step('filter'), step('sort')])).toBe(
+      'Stack, filter, sort',
+    );
+    expect(recipeMeta([step('filter'), step('summarize', 'columns')])).toBe('Filter, Columns');
+    expect(recipeMeta([step('summarize', 'columns')])).toBe('Managed in Columns');
   });
 });
