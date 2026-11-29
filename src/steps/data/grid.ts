@@ -4,16 +4,8 @@ import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import type { FieldType } from '../../core/document';
 import { cellText, columnFormat, readCell } from '../../core/reading/cells';
 import type { ColumnFormat } from '../../core/reading/types';
-import type { SelectOption } from '../../ui';
 
 const PAGE_SIZE = 20;
-
-/** The source field types and their icons. */
-export const TYPE_OPTIONS: readonly SelectOption<FieldType>[] = [
-  { value: 'text', label: 'Text', icon: 'text-t' },
-  { value: 'number', label: 'Number', icon: 'hash' },
-  { value: 'date', label: 'Date', icon: 'calendar-blank' },
-];
 
 /** The grid's columns in first-seen order across sparse rows, without identity fields. */
 export function gridColumns(data: DataRow[], fields?: Record<string, FieldMetadata>): string[] {

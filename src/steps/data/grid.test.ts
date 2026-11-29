@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { gridColumns, pageLabel, pageStart, TYPE_OPTIONS } from './grid';
+import { gridColumns, pageLabel, pageStart } from './grid';
 
 describe('data grid', () => {
-  it('offers the three field types with their icons', () => {
-    expect(TYPE_OPTIONS).toEqual([
-      { value: 'text', label: 'Text', icon: 'text-t' },
-      { value: 'number', label: 'Number', icon: 'hash' },
-      { value: 'date', label: 'Date', icon: 'calendar-blank' },
-    ]);
-  });
-
   it('keeps first-seen column order across sparse rows and drops identity fields', () => {
     const rows = [
       { id: 'a', year: '2023' },

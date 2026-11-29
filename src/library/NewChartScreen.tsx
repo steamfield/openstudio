@@ -12,6 +12,7 @@ import { ImportRefusedError, ProjectFormatError } from '../core/errors';
 import { newChartFromText } from '../core/new-chart';
 import { newProject, type StudioProject } from '../core/project';
 import { referencePatterns } from '../samples/patterns';
+import { isTextEntry } from '../shared/text-entry';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
 import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';
@@ -118,15 +119,6 @@ function useStartChart() {
   }
 
   return { unavailableReason, start, pending, failure };
-}
-
-/** Whether the browser pastes into `target` itself: a text field, a text area or editable content. */
-function isTextEntry(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
-  );
 }
 
 /**

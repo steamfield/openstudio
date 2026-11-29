@@ -6,15 +6,7 @@
 
 import { useEffect, useEffectEvent } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-
-/** Whether the browser pastes into `target` itself: a text field, a text area or editable content. */
-function isTextEntry(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
-  );
-}
+import { isTextEntry } from '../../shared/text-entry';
 
 /**
  * Listens for pastes on the Data step. A paste whose target is an input, textarea or

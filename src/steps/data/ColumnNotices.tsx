@@ -6,7 +6,7 @@
 
 import { Fragment, type JSX } from 'react';
 import { fieldType } from '../../core/document';
-import type { StudioProject } from '../../core/project';
+import { type StudioProject, sourceIdentityField } from '../../core/project';
 import { dateReadings } from '../../core/reading/alternatives';
 import { cellText } from '../../core/reading/cells';
 import { readColumn } from '../../core/reading/detect';
@@ -36,14 +36,6 @@ interface AmbiguousNotice {
 
 type ColumnNotice = MixedNotice | AmbiguousNotice;
 
-/** The source field holding each row's identity value, if the source has one. */
-function identityField({ sourceKey, sourceFields }: StudioProject): string | undefined {
-  return (
-    sourceKey ??
-    Object.keys(sourceFields ?? {}).find((field) => sourceFields?.[field]?.role === 'identity')
-  );
-}
-
 /** The notice `column` needs given the text of its values, or null when it reads cleanly. */
 function noticeFor(
   project: StudioProject,
@@ -57,7 +49,7 @@ function noticeFor(
   const { nearMiss, unread } = reading;
   if (!nearMiss || nearMiss.format.type === 'text' || unread.length === 0) return null;
   const index = unread[0];
-  const key = identityField(project);
+  const key = sourceIdentityField(project);
   const id = key === undefined ? undefined : String(project.source[index][key]);
   return {
     kind: 'mixed',
