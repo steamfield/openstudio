@@ -1,6 +1,7 @@
-/** Loads metadata and refreshes the list after a library action. */
+/** Loads metadata and refreshes the list after library actions or edits in another tab. */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onLibraryChange } from '../charts/library-events';
 import type { ChartMeta, ChartStore } from '../store/types';
 
 /** Reads the library list and exposes the load failure and a refresh action to the screen. */
@@ -25,7 +26,13 @@ export function useLibraryCharts(store: ChartStore) {
   }, [store]);
   useEffect(() => {
     refresh();
-    return () => request.current?.abort();
+    const stopListening = onLibraryChange(() => {
+      refresh();
+    });
+    return () => {
+      stopListening();
+      request.current?.abort();
+    };
   }, [refresh]);
   return { charts, failure, refresh };
 }

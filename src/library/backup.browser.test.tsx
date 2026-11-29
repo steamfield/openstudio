@@ -1,15 +1,37 @@
-/** Library backup controls and multi-file project import notices. */
+/** Library backup controls, multi-file and zip project imports, and cross-tab refresh. */
 
-import { expect, test, vi } from 'vitest';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { announceLibraryChange } from '../charts/library-events';
 import { serializeProject } from '../core/project';
 import { SAMPLE_TITLE } from '../editor/document-menu.browser';
+import { openStore } from '../store/open-store';
 import { titledChart } from '../test/chart-fixtures';
+import { failChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 function jsonFile(name: string, contents: string): File {
   return new File([contents], name, { type: 'application/json' });
+}
+
+function captureBinaryDownloads() {
+  const files: { name: string; bytes: Promise<Uint8Array> }[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    files.push({
+      name: this.download,
+      bytes: fetch(this.href)
+        .then((response) => response.arrayBuffer())
+        .then((buffer) => new Uint8Array(buffer)),
+    });
+  });
+  onTestFinished(() => {
+    click.mockRestore();
+  });
+  return files;
 }
 
 async function uploadProjects(studio: Studio, files: File[]) {
@@ -67,4 +89,139 @@ test('importing valid and malformed files reports the unreadable file by name an
     await expect.element(studio.getByRole('link', { name: title, exact: true })).toBeVisible();
   }
   await expect.element(studio.getByText('3 charts', { exact: true })).toBeVisible();
+});
+
+test('Back up all downloads a zip with ok charts, verbatim raw charts, and no deleted charts', async () => {
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: [titledChart('Second chart')],
+  });
+  const rawDamaged = '  { damaged with crlf\r\nsecond line\n';
+  await seedDamagedChart(rawDamaged);
+  // Delete the second chart so it stays soft-deleted in the store.
+  await studio.getByRole('button', { name: 'Actions for Second chart', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('link', { name: 'Second chart', exact: true }))
+    .not.toBeInTheDocument();
+
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect.poll(() => downloads.length).toBe(1);
+  expect(downloads[0].name).toMatch(/^openstudio-backup-\d{4}-\d{2}-\d{2}\.zip$/);
+
+  const archive = unzipSync(await downloads[0].bytes);
+  const names = Object.keys(archive).sort();
+  expect(names).toHaveLength(2);
+  const studioEntry = names.find((name) => name.endsWith('.studio.json'));
+  const rawEntry = names.find((name) => name.endsWith('.raw.json'));
+  expect(studioEntry).toBeDefined();
+  expect(rawEntry).toBeDefined();
+  expect(JSON.parse(strFromU8(archive[studioEntry!])).spec.chrome.title).toBe(SAMPLE_TITLE);
+  expect(strFromU8(archive[rawEntry!])).toBe(rawDamaged);
+});
+
+test('importing a backup zip restores every readable entry as a new chart', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const zipBytes = zipSync({
+    'alpha-12345678.studio.json': strToU8(serializeProject(titledChart('Zip alpha'))),
+    'beta-87654321.studio.json': strToU8(serializeProject(titledChart('Zip beta'))),
+  });
+  const zipFile = new File([zipBytes], 'openstudio-backup-2026-11-28.zip', {
+    type: 'application/zip',
+  });
+
+  await uploadProjects(studio, [zipFile]);
+
+  await expect.element(studio.getByText('Imported 2 charts.', { exact: true })).toBeVisible();
+  for (const title of [SAMPLE_TITLE, 'Zip alpha', 'Zip beta']) {
+    await expect.element(studio.getByRole('link', { name: title, exact: true })).toBeVisible();
+  }
+  await expect.element(studio.getByText('3 charts', { exact: true })).toBeVisible();
+});
+
+test('library refreshes title and edited time when another tab announces a library change', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const sampleLink = studio.getByRole('link', { name: SAMPLE_TITLE, exact: true });
+  await expect.element(sampleLink).toBeVisible();
+
+  const { store } = await openStore();
+  const [original] = await store.list();
+  const record = await store.get(original.id);
+  if (!record) throw new Error('Expected seeded chart to exist in store.');
+
+  const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
+  await store.put({
+    meta: { ...record.meta, updatedAt: twoHoursAgo },
+    body: record.body,
+  });
+  announceLibraryChange(original.id);
+  await expect.element(studio.getByText('Edited 2 hours ago', { exact: true })).toBeVisible();
+
+  await store.put({
+    meta: { ...record.meta, title: 'Renamed in another tab', updatedAt: Date.now() },
+    body: record.body,
+  });
+  announceLibraryChange(original.id);
+
+  await expect
+    .element(studio.getByRole('link', { name: 'Renamed in another tab', exact: true }))
+    .toBeVisible();
+  await expect.element(sampleLink).not.toBeInTheDocument();
+  await expect.element(studio.getByText('Edited just now', { exact: true })).toBeVisible();
+});
+
+test('a full store partway through an import keeps the charts already saved and names every file not saved', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
+  // Let the first chart body save, then make the browser report a full quota for the rest.
+  const regularPut = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, value, key) {
+    const request = regularPut.call(this, value, key);
+    if (this.name === 'bodies') failChartWrites();
+    return request;
+  };
+  onTestFinished(() => {
+    IDBObjectStore.prototype.put = regularPut;
+  });
+
+  await uploadProjects(studio, [
+    jsonFile('first.studio.json', serializeProject(titledChart('Saved first'))),
+    jsonFile('broken.studio.json', '{ unreadable'),
+    jsonFile('second.studio.json', serializeProject(titledChart('Unsaved second'))),
+    jsonFile('third.studio.json', serializeProject(titledChart('Unsaved third'))),
+  ]);
+
+  const full = 'This browser is out of space.';
+  await expect
+    .element(
+      studio.getByText(
+        `Imported 1 chart. 3 could not be read: broken.studio.json (Not valid JSON.), second.studio.json (${full}), third.studio.json (${full})`,
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  for (const title of [SAMPLE_TITLE, 'Saved first']) {
+    await expect.element(studio.getByRole('link', { name: title, exact: true })).toBeVisible();
+  }
+  await expect.element(studio.getByText('2 charts', { exact: true })).toBeVisible();
+});
+
+test('selecting more than 500 files refuses the whole selection with one notice', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const contents = serializeProject(titledChart('Too many'));
+  const files = Array.from({ length: 501 }, (_, index) =>
+    jsonFile(`chart-${index + 1}.studio.json`, contents),
+  );
+
+  await uploadProjects(studio, files);
+
+  await expect
+    .element(
+      studio.getByText('Import accepts at most 500 files at once; 501 were selected.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect.element(studio.getByText('1 chart', { exact: true })).toBeVisible();
 });
