@@ -5,15 +5,19 @@
  */
 
 import { type JSX, useEffect, useRef, useState } from 'react';
-import type { WorkbookSheet } from '../../charts/xlsx';
-import { Button, Dialog, RadioGroup } from '../../ui';
+import { Button, Dialog, RadioGroup } from '../ui';
+
+/** The part of a sheet the picker needs: its name, unique within the workbook. */
+export interface NamedSheet {
+  name: string;
+}
 
 /** Props for {@link SheetPicker}. */
 export interface SheetPickerProps {
   /** The workbook's sheets, in its order; the first starts chosen. */
-  sheets: readonly WorkbookSheet[];
+  sheets: readonly NamedSheet[];
   /** Called with the chosen sheet when the author confirms. */
-  onChoose: (sheet: WorkbookSheet) => void;
+  onChoose: (sheet: NamedSheet) => void;
   /** Called when the author dismisses the dialog with Escape, Cancel or Close. */
   onCancel: () => void;
 }
@@ -55,14 +59,14 @@ export interface SheetChoice {
    * Resolves with the sheet to import: the only sheet straight away, otherwise the one the author
    * picks in the dialog, or null when they dismiss it or the component unmounts first.
    */
-  chooseSheet: (sheets: readonly WorkbookSheet[]) => Promise<WorkbookSheet | null>;
+  chooseSheet: <Sheet extends NamedSheet>(sheets: readonly Sheet[]) => Promise<Sheet | null>;
   /** The open picker to render, or null while no choice is pending. */
   sheetPicker: JSX.Element | null;
 }
 
 interface PendingChoice {
-  sheets: readonly WorkbookSheet[];
-  resolve: (sheet: WorkbookSheet | null) => void;
+  sheets: readonly NamedSheet[];
+  resolve: (sheet: NamedSheet | null) => void;
 }
 
 /** Opens {@link SheetPicker} on demand and resolves with the author's choice. */
@@ -72,16 +76,17 @@ export function useSheetChoice(): SheetChoice {
   // An unmount answers the open question with null, so an awaiting import does not hang.
   useEffect(() => () => pendingRef.current?.resolve(null), []);
 
-  function settle(sheet: WorkbookSheet | null) {
+  function settle(sheet: NamedSheet | null) {
     pendingRef.current?.resolve(sheet);
     pendingRef.current = null;
     setPending(null);
   }
 
-  function chooseSheet(sheets: readonly WorkbookSheet[]): Promise<WorkbookSheet | null> {
+  function chooseSheet<Sheet extends NamedSheet>(sheets: readonly Sheet[]): Promise<Sheet | null> {
     if (sheets.length === 1) return Promise.resolve(sheets[0]);
-    return new Promise((resolve) => {
-      pendingRef.current = { sheets, resolve };
+    return new Promise<Sheet | null>((resolve) => {
+      // The picker only answers with one of `sheets`, so the answer is a `Sheet`.
+      pendingRef.current = { sheets, resolve: (sheet) => resolve(sheet as Sheet | null) };
       setPending(pendingRef.current);
     });
   }

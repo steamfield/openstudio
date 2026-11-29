@@ -14,7 +14,7 @@ OpenStudio is a browser-only app. Source lives in `src/`; the entry is `src/main
 | `editor/` | The editor frame. `state/` holds reducers and selectors, `commands/` the commands that run operations, import, export and downloads, `canvas/` the preview. Components, `EditorProvider`, and the autosave, open-chart and shortcut modules sit at the root | `app`, `charts`, `store`, `core`, `samples`, `shared`, `ui`; `Shell.tsx` mounts the steps |
 | `steps/` | The Data, Visualize and Publish steps; the root keeps only what several steps share | `editor`, plus what `editor` may import |
 | `samples/` | Sample charts: `patterns.ts` and the datasets in `data/` | `core` |
-| `shared/` | Small named modules used across features: `download.ts`, `ChartThumbnail.tsx`. Never a utils or helpers file | `core` |
+| `shared/` | Small named modules used across features: `download.ts`, `ChartThumbnail.tsx`, `SheetPicker.tsx`. Never a utils or helpers file | `core`, `ui` |
 | `ui/` | Design-system components | nothing of ours |
 | `specimen/` | The design-system specimen page | `ui` |
 | `styles/` | Tokens and app CSS; `design-rules.test.ts` checks DESIGN.md's rules over `src` | nothing |

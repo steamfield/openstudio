@@ -18,8 +18,8 @@ import { isJsonDocument } from '../../core/new-chart';
 import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
 import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
+import { useSheetChoice } from '../../shared/SheetPicker';
 import { Button, Dialog, Dropzone, Notice, Select, type SelectOption, TextArea } from '../../ui';
-import { useSheetChoice } from './SheetPicker';
 
 type ImportMode = ImportOptions['mode'];
 

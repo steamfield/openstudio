@@ -181,7 +181,7 @@ test('the drop zone says a paste works anywhere, above the accepted formats', as
     'Copy cells from a spreadsheet and paste them anywhere on this page.',
     { exact: true },
   );
-  const formats = studio.getByText('CSV, TSV or JSON data, up to 5 MB and 20,000 rows.', {
+  const formats = studio.getByText('CSV, TSV, XLSX or JSON data, up to 5 MB and 20,000 rows.', {
     exact: true,
   });
   await expect.element(anywhere).toBeVisible();
