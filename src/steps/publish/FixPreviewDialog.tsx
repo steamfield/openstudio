@@ -2,7 +2,6 @@
 
 import type { SpecPatch } from '@opendata-ai/openchart-core';
 import { type JSX, useMemo, useState } from 'react';
-import { messageOf } from '../../core/errors';
 import { applyPublishFix } from '../../core/operations/publish';
 import { OperationRefusedError } from '../../core/operations/types';
 import { staticPreviewSpec } from '../../core/preview-spec';
@@ -59,12 +58,9 @@ export function FixPreviewDialog(): JSX.Element {
 
   function applyImprovement() {
     if (!patch) return;
-    try {
-      applyInDialog({ name: 'publish.applyFix', input: { patch } });
-      closeDialog();
-    } catch (error) {
-      setApplyError(messageOf(error));
-    }
+    const result = applyInDialog({ name: 'publish.applyFix', input: { patch } });
+    if (result.ok) closeDialog();
+    else setApplyError(result.message);
   }
 
   return (

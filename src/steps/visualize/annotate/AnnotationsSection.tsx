@@ -2,7 +2,6 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
 import { formatRef } from '../../../core/chart-ref';
-import { messageOf } from '../../../core/errors';
 import { useAuthoringDraft } from '../../../editor/AuthoringDrafts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Field, Section, Segmented, Select, TextField } from '../../../ui';
@@ -31,13 +30,16 @@ export function AnnotationsSection({ chart }: AnnotationsSectionProps): JSX.Elem
   const annotations = chart.annotations ?? [];
 
   const add = () => {
-    try {
-      applyInDialog({ name: 'annotation.add', input: { draft: { kind, axis, x, y, text } } });
-      setError('');
-      setText('');
-    } catch (cause) {
-      setError(messageOf(cause));
+    const result = applyInDialog({
+      name: 'annotation.add',
+      input: { draft: { kind, axis, x, y, text } },
+    });
+    if (!result.ok) {
+      setError(result.message);
+      return;
     }
+    setError('');
+    setText('');
   };
 
   const remove = (id: string | undefined) => {

@@ -2,7 +2,7 @@
 
 import { checkImportSize, importDelimited, MAX_IMPORT_ROWS, sameRows } from '../../core/document';
 import { isJsonDocument, newChartFromText } from '../../core/new-chart';
-import type { OperationCall } from '../../core/operations/types';
+import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { newProject, type StudioProject, validateProjectSpec } from '../../core/project';
 import { isSupported, type SupportedSpec } from '../../core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
@@ -16,11 +16,8 @@ export interface DocumentEdits {
    *   new chart cannot be created.
    */
   startNew(next: StudioProject, delimited?: boolean): Promise<true>;
-  /**
-   * Applies a named operation to the open chart.
-   * @throws {Error} When the operation is refused, with the message the dialog shows.
-   */
-  applyInDialog(call: OperationCall): void;
+  /** Applies a named operation to the open chart and returns its result. */
+  applyInDialog(call: OperationCall): OperationResult;
 }
 
 /**
@@ -55,7 +52,11 @@ export function importDocument(
   if (isJsonDocument(text)) return edits.startNew(newChartFromText(text));
   if (options.mode === 'new') return edits.startNew(newChartFromText(text), true);
   const imported = importDelimited(text);
-  edits.applyInDialog({ name: 'data.replaceData', input: { imported, mapping: options.mapping } });
+  const replaced = edits.applyInDialog({
+    name: 'data.replaceData',
+    input: { imported, mapping: options.mapping },
+  });
+  if (!replaced.ok) throw new Error(replaced.message);
   deps.dispatch({ type: 'imported', kind: 'replace' });
   deps.navigate({ name: 'data' });
   return true;
@@ -77,7 +78,8 @@ export function applyJson(
   const spec = parseJsonSpec(text);
   const project = deps.getState().history.present;
   if (project.recipe.length || sameRows(spec.data, project.spec.data)) {
-    edits.applyInDialog({ name: 'document.replaceSpec', input: { spec } });
+    const replaced = edits.applyInDialog({ name: 'document.replaceSpec', input: { spec } });
+    if (!replaced.ok) throw new Error(replaced.message);
     deps.dispatch({ type: 'dialogClosed' });
     return;
   }

@@ -1,4 +1,6 @@
 import { validateSpec } from '@opendata-ai/openchart-engine';
+import { CompositionError } from '../composition';
+import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { type StudioProject, serializeProject } from '../project';
 import { isSupported } from '../spec-kind';
 import { operations } from './registry';
@@ -6,6 +8,7 @@ import {
   type OperationCall,
   type OperationContext,
   OperationInputError,
+  OperationRefusedError,
   type OperationResult,
 } from './types';
 
@@ -21,9 +24,28 @@ const UNSUPPORTED_SPEC =
 
 type OperationFailure = Extract<OperationResult, { ok: false }>;
 
+/** The sentence shown for a failure that is a bug rather than a refusal. */
+export const UNEXPECTED_FAILURE_MESSAGE = 'This change could not be applied. Undo and try again.';
+
+/** Whether `cause` is a refusal whose message is written for the author to read. */
+function isExpectedRefusal(cause: unknown): cause is Error {
+  return (
+    cause instanceof OperationInputError ||
+    cause instanceof OperationRefusedError ||
+    cause instanceof ProjectFormatError ||
+    cause instanceof ImportRefusedError ||
+    cause instanceof CompositionError
+  );
+}
+
+/**
+ * The failure for a caught throw: an expected refusal keeps `reason` and its own
+ * message; anything else is `unexpected` with a fixed sentence.
+ */
 function caughtFailure(reason: OperationFailure['reason'], cause: unknown): OperationFailure {
-  const message = cause instanceof Error ? cause.message : 'The operation could not be applied.';
-  const failure: OperationFailure = { ok: false, reason, message };
+  const failure: OperationFailure = isExpectedRefusal(cause)
+    ? { ok: false, reason, message: cause.message }
+    : { ok: false, reason: 'unexpected', message: UNEXPECTED_FAILURE_MESSAGE };
   // Like Error.cause, the diagnostic stays available without becoming part of serialized output.
   return Object.defineProperty(failure, 'cause', { value: cause });
 }
@@ -48,8 +70,9 @@ function validationFailure(project: StudioProject): OperationFailure | null {
 /**
  * The project after `call`, with the operation's label, or why it did not apply:
  * `unknown` (no such operation), `input` (naming the field), `refused` (the
- * operation's sentence) or `invalid` (the engine's messages joined, or the
- * project-size or unsupported-type message). Never mutates `project`.
+ * operation's sentence), `invalid` (the engine's messages joined, or the
+ * project-size or unsupported-type message) or `unexpected` (a bug, with a
+ * fixed sentence and the original error as `cause`). Never mutates `project`.
  */
 export function applyOperation(
   project: StudioProject,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { chartHash, type EditorRoute, parseAppRoute } from '../../app/routes';
 import { recordFor } from '../../charts/chart-record';
 import { createChartSession, openChart } from '../../charts/chart-session';
@@ -103,6 +103,35 @@ describe('editor commands: operation batches', () => {
     const { commands, dispatched } = commandsOver(stateWith(untitled));
     expect(commands.applyAll([])).toBe(true);
     expect(dispatched).toEqual([]);
+  });
+});
+
+describe('editor commands: failures that are bugs', () => {
+  const motionOff: OperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
+
+  it('shows the fixed sentence and logs the operation once when the operation throws a bug', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = { ...untitled, spec: null } as unknown as typeof untitled;
+    const { commands, dispatched } = commandsOver(stateWith(broken));
+
+    expect(commands.apply(motionOff)).toBe(false);
+
+    expect(dispatched).toEqual([
+      { type: 'noticeShown', message: 'This change could not be applied. Undo and try again.' },
+    ]);
+    expect(log.mock.calls).toEqual([['Operation layout.setMotion failed', expect.any(TypeError)]]);
+    log.mockRestore();
+  });
+
+  it('logs nothing when the operation refuses the change', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const table = newProject({ type: 'table', data: [{ Rate: 5 }], columns: [{ key: 'Rate' }] });
+    const { commands } = commandsOver(stateWith(table));
+
+    expect(commands.apply(motionOff)).toBe(false);
+
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 });
 

@@ -6,14 +6,14 @@ import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
 import { messageOf } from '../../core/errors';
-import type { OperationCall } from '../../core/operations/types';
+import type { OperationCall, OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
 import type { ChartStore } from '../../store/types';
 import type { PreviewHandle } from '../canvas/Preview';
 import type { EditorAction, EditorState } from '../state/state';
 import { exportAs, saveFile } from './downloads';
 import { applyJson, type DocumentEdits, importDocument } from './importing';
-import { runOperation, runOperations } from './run-operation';
+import { applyOperationResult, runOperation, runOperations } from './run-operation';
 import {
   chooseSample,
   duplicateOpenChart,
@@ -60,11 +60,8 @@ export interface EditorCommands {
   apply(call: OperationCall): boolean;
   /** Applies `calls` as one undo step, labeled `label` or the first call's label; false, with a notice saying why, when any call is refused. */
   applyAll(calls: OperationCall[], label?: string): boolean;
-  /**
-   * Applies the operation `call` for a dialog.
-   * @throws {Error} When the operation is refused, with the message the dialog shows.
-   */
-  applyInDialog(call: OperationCall): void;
+  /** Applies the operation `call` for a dialog or field, which shows a refusal's message itself. */
+  applyInDialog(call: OperationCall): OperationResult;
   /** Steps back one edit. */
   undo(): void;
   /** Steps forward one edit. */
@@ -160,11 +157,7 @@ function downloadProject(deps: CommandDeps): void {
 }
 
 function dialogCommands(deps: CommandDeps) {
-  const applyInDialog = (call: OperationCall) => {
-    runOperation(deps, call, (message) => {
-      throw new Error(message);
-    });
-  };
+  const applyInDialog = (call: OperationCall) => applyOperationResult(deps, call);
   const dialogEdits: DocumentEdits = {
     applyInDialog,
     startNew(project, delimited = false) {

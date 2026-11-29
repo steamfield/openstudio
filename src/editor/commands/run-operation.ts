@@ -1,5 +1,6 @@
 import { applyOperation, applyOperations } from '../../core/operations/apply';
-import type { OperationCall } from '../../core/operations/types';
+import type { OperationCall, OperationResult } from '../../core/operations/types';
+import type { StudioProject } from '../../core/project';
 import type { CommandDeps } from './commands';
 
 /**
@@ -7,45 +8,62 @@ import type { CommandDeps } from './commands';
  * either dispatches `operationApplied` with its label or reports why not.
  */
 
-/** Where a refused operation's message goes: the notice row, or a throw a dialog shows. */
+/** Where a refused operation's message goes: the notice row, or a dialog's own field. */
 export type OperationReport = (message: string) => void;
 
 /** Why a viewer's edit is refused: its tab never saves, so the edit would only be lost. */
 const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edit here.';
 
-/** Reports the refusal and returns true while another tab owns the chart. */
-function refuseViewerEdit(deps: CommandDeps, report: OperationReport): boolean {
-  if (deps.getState().access !== 'viewer') return false;
-  report(VIEWER_EDIT_REFUSED);
-  return true;
+const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
+
+/** The refusal for an edit from a viewer tab, or null while this tab owns the chart. */
+function viewerRefusal(deps: CommandDeps): OperationResult | null {
+  if (deps.getState().access !== 'viewer') return null;
+  return { ok: false, reason: 'refused', message: VIEWER_EDIT_REFUSED };
+}
+
+/** Logs a failure that is a bug, once, naming the operations that were running. */
+function logUnexpected(names: string, result: OperationResult): void {
+  if (!result.ok && result.reason === 'unexpected') {
+    console.error(`Operation ${names} failed`, 'cause' in result ? result.cause : undefined);
+  }
+}
+
+/** Dispatches a successful result's project when it differs from `project`. */
+function commit(deps: CommandDeps, result: OperationResult, before: StudioProject): void {
+  if (result.ok && result.project !== before) {
+    deps.dispatch({ type: 'operationApplied', project: result.project, label: result.label });
+  }
 }
 
 /**
  * Applies `call` to the present project with the browser's time and ids, and
- * dispatches `operationApplied` for a new project. Returns true on success,
- * or false after `report` receives the refusal, including a viewer's edit.
- * @throws {Error} When the report callback throws a refusal for a dialog.
+ * dispatches `operationApplied` for a new project. Returns the result without
+ * showing anything; a viewer's edit is a refused result. A failure that is a
+ * bug is logged here, once.
+ */
+export function applyOperationResult(deps: CommandDeps, call: OperationCall): OperationResult {
+  const refusal = viewerRefusal(deps);
+  if (refusal) return refusal;
+  const project = deps.getState().history.present;
+  const applied = applyOperation(project, call, OPERATION_CONTEXT);
+  logUnexpected(call.name, applied);
+  commit(deps, applied, project);
+  return applied;
+}
+
+/**
+ * Applies `call` and sends a refusal's message to `report`. Returns true on
+ * success, or false after `report` receives the message.
  */
 export function runOperation(
   deps: CommandDeps,
   call: OperationCall,
   report: OperationReport,
 ): boolean {
-  if (refuseViewerEdit(deps, report)) return false;
-  const project = deps.getState().history.present;
-  const applied = applyOperation(project, call, {
-    now: Date.now,
-    newId: () => crypto.randomUUID(),
-  });
-  if (!applied.ok) {
-    if ('cause' in applied) console.error(applied.cause);
-    report(applied.message);
-    return false;
-  }
-  if (applied.project !== project) {
-    deps.dispatch({ type: 'operationApplied', project: applied.project, label: applied.label });
-  }
-  return true;
+  const result = applyOperationResult(deps, call);
+  if (!result.ok) report(result.message);
+  return result.ok;
 }
 
 /**
@@ -60,24 +78,11 @@ export function runOperations(
   report: OperationReport,
   label?: string,
 ): boolean {
-  if (refuseViewerEdit(deps, report)) return false;
+  const refusal = viewerRefusal(deps);
   const project = deps.getState().history.present;
-  const applied = applyOperations(
-    project,
-    calls,
-    {
-      now: Date.now,
-      newId: () => crypto.randomUUID(),
-    },
-    label,
-  );
-  if (!applied.ok) {
-    if ('cause' in applied) console.error(applied.cause);
-    report(applied.message);
-    return false;
-  }
-  if (applied.project !== project) {
-    deps.dispatch({ type: 'operationApplied', project: applied.project, label: applied.label });
-  }
-  return true;
+  const applied = refusal ?? applyOperations(project, calls, OPERATION_CONTEXT, label);
+  logUnexpected(calls.map(({ name }) => name).join(', '), applied);
+  commit(deps, applied, project);
+  if (!applied.ok) report(applied.message);
+  return applied.ok;
 }
