@@ -18,7 +18,7 @@ import { useLibraryCharts } from './useLibraryCharts';
 
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
-  const { store, unavailableReason } = useChartStore();
+  const { store, unavailableReason, migrationProblem } = useChartStore();
   const { charts, loadFailed, refresh } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
@@ -40,6 +40,12 @@ export function LibraryScreen() {
           isImporting={backup.isImporting}
         />
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
+        {migrationProblem && (
+          <Notice
+            tone="warning"
+            title="Your earlier draft could not be moved into the library. It is still saved; reload to try again."
+          />
+        )}
         {backup.feedback && <BackupNotice feedback={backup.feedback} />}
         {actions.notice && <Notice title={actions.notice.message} actions={undoButton(actions)} />}
         {actions.problem && !loadFailed && <Notice tone="danger" title={actions.problem} />}

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { newProject, serializeProject } from '../core/project';
 import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
@@ -66,4 +66,25 @@ it('purges only charts deleted more than 30 days ago on boot', async () => {
     'live',
   ]);
   expect(await store.get('old')).toBeNull();
+});
+
+it('exposes a draft that could not be moved and logs it once with its cause', async () => {
+  const { storage, deps } = setup({ [LEGACY_DRAFT_KEY]: v1Fixture('line').text });
+  const denied = new DOMException('Denied', 'SecurityError');
+  vi.spyOn(storage, 'setItem').mockImplementation(() => {
+    throw denied;
+  });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  const library = await bootstrapLibrary(deps);
+
+  const problem = 'This browser could not migrate its saved drafts. Denied';
+  expect(library.migrationProblem).toBe(problem);
+  expect(warn.mock.calls).toEqual([[problem, denied]]);
+  warn.mockRestore();
+});
+
+it('reports no migration problem when the draft moves cleanly', async () => {
+  const { deps } = setup({ [LEGACY_DRAFT_KEY]: v1Fixture('line').text });
+  expect((await bootstrapLibrary(deps)).migrationProblem).toBeNull();
 });

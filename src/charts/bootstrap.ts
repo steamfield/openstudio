@@ -59,28 +59,36 @@ async function seedSample(store: ChartStore, now: number): Promise<void> {
   }
 }
 
+interface Preparation {
+  /** Whether migration finished and the first-run decision is recorded. */
+  prepared: boolean;
+  /** The migration problem the library screen reports, or null. */
+  migrationProblem: string | null;
+}
+
 async function prepareLibrary(
   store: ChartStore,
   storage: LegacyStorage,
   now: number,
   temporary: boolean,
-): Promise<boolean> {
-  const { problem } = await migrateLegacyDraft(store, storage, now);
+): Promise<Preparation> {
+  const { problem, cause } = await migrateLegacyDraft(store, storage, now);
   if (problem) {
-    console.warn(problem);
+    console.warn(problem, cause);
     if (temporary && (await store.list({ includeDeleted: true })).length === 0) {
       await seedSample(store, now);
     }
-    return false;
+    return { prepared: false, migrationProblem: problem };
   }
-  if (readLibraryMarker(storage).seeded) return true;
+  if (readLibraryMarker(storage).seeded) return { prepared: true, migrationProblem: null };
   if ((await store.list({ includeDeleted: true })).length === 0) await seedSample(store, now);
   markLibrarySeeded(storage);
-  return true;
+  return { prepared: true, migrationProblem: null };
 }
 
 /**
  * Opens the library, migrates drafts, seeds the first-run sample and purges expired deletions.
+ * `migrationProblem` is set when a saved draft could not be moved into the library.
  * @throws Error when an injected opener or clock fails.
  */
 export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
@@ -90,18 +98,18 @@ export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
   const temporary = opened.unavailableReason !== null;
   // An in-memory copy must leave migration pending for the persistent library.
   const legacy = storage && !temporary ? storage : transientMarker(storage);
-  let prepared = false;
+  let preparation: Preparation = { prepared: false, migrationProblem: null };
   try {
-    prepared = await prepareLibrary(opened.store, legacy, now, temporary);
+    preparation = await prepareLibrary(opened.store, legacy, now, temporary);
   } catch (cause) {
     console.warn('This browser could not finish preparing its chart library.', cause);
   }
   // Retain the draft tombstone until a durable marker prevents its legacy copy from returning.
-  const keep = !temporary && (!prepared || !storage) ? [LEGACY_DRAFT_ID] : undefined;
+  const keep = !temporary && (!preparation.prepared || !storage) ? [LEGACY_DRAFT_ID] : undefined;
   try {
     await opened.store.purge(now - DELETION_RETENTION_MS, { keep });
   } catch (cause) {
     console.warn('This browser could not clear expired charts.', cause);
   }
-  return opened;
+  return { ...opened, migrationProblem: preparation.migrationProblem };
 }

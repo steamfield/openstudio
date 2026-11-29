@@ -5,6 +5,7 @@ import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
 import { Specimen } from '../specimen/Specimen';
 import { RecoveryBoundary } from './RecoveryBoundary';
+import { RouteBoundary } from './RouteBoundary';
 import { type AppRoute, chartHash, type EditorRoute, parseAppRoute } from './routes';
 import { StoreProvider, useChartStore } from './StoreProvider';
 
@@ -22,12 +23,18 @@ function LegacyRoute({ route }: { route: EditorRoute }) {
   const { store } = useChartStore();
   useEffect(() => {
     let active = true;
-    void store.list().then((charts) => {
-      const chart = charts.find(
-        ({ status, deletedAt }) => status === 'ok' && deletedAt === undefined,
-      );
-      if (active) location.replace(chart ? chartHash(chart.id, route) : '#/');
-    });
+    void store.list().then(
+      (charts) => {
+        const chart = charts.find(
+          ({ status, deletedAt }) => status === 'ok' && deletedAt === undefined,
+        );
+        if (active) location.replace(chart ? chartHash(chart.id, route) : '#/');
+      },
+      (cause: unknown) => {
+        console.error('Could not open a chart from an old link.', cause);
+        if (active) location.replace('#/');
+      },
+    );
     return () => {
       active = false;
     };
@@ -57,10 +64,18 @@ function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }
 /** Opens the requested library screen, chart, or specimen. */
 export function App() {
   const route = useRoute();
-  if (route.name === 'specimen') return <Specimen />;
+  if (route.name === 'specimen') {
+    return (
+      <RouteBoundary key={route.name}>
+        <Specimen />
+      </RouteBoundary>
+    );
+  }
   return (
     <StoreProvider>
-      <LibraryRoute route={route} />
+      <RouteBoundary key={route.name}>
+        <LibraryRoute route={route} />
+      </RouteBoundary>
     </StoreProvider>
   );
 }
