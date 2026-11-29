@@ -43,6 +43,7 @@ import {
   editorReducer,
   initialEditorState,
 } from './state';
+import { useChartLock } from './useChartLock';
 
 /** Props for {@link EditorProvider}. */
 export interface EditorProviderProps {
@@ -102,6 +103,8 @@ export interface EditorApi extends EditorCommands {
   redoLabel: string | null;
   /** The canvas preview, for image exports and clearing a pinned observation. */
   previewRef: RefObject<PreviewHandle | null>;
+  /** Flushes the owning tab if possible, steals the edit lock and reloads the chart. */
+  takeOver(): Promise<void>;
 }
 
 const EditorContext = createContext<EditorApi | null>(null);
@@ -208,7 +211,19 @@ export function EditorProvider({
     unavailableReason,
     dispatch,
   );
-  const { save, flush } = useAutosave(state.history.present, session, latestState, dispatch);
+  const { save, flush, stop, pendingWrite } = useAutosave(
+    state.history.present,
+    session,
+    latestState,
+    dispatch,
+    state.access,
+  );
+  const { takeOver } = useChartLock(chartId, session, dispatch, {
+    flush,
+    reload,
+    stopAutosave: stop,
+    pendingWrite,
+  });
   useUndoKeys(latestState, dispatch);
   const commands = useMemo(
     () =>
@@ -245,6 +260,7 @@ export function EditorProvider({
     route,
     navigate,
     previewRef,
+    takeOver,
   };
   if (restoreDraft && !session) return <p className="type-body">Opening your charts</p>;
   return (

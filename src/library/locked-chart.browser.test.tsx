@@ -33,14 +33,14 @@ async function openLibraryWithLockedChart() {
   const { store } = await openStore();
   const [chart] = await store.list();
   if (!chart) throw new Error('Expected the seeded chart in the library.');
-  await holdChartLock(chart.id);
+  const release = await holdChartLock(chart.id);
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
-  return studio;
+  return { studio, release };
 }
 
 test('renaming a chart owned by another tab is refused with an explanation', async () => {
-  const studio = await openLibraryWithLockedChart();
+  const { studio } = await openLibraryWithLockedChart();
   await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
   await studio.getByRole('menuitem', { name: 'Rename', exact: true }).click();
 
@@ -48,7 +48,9 @@ test('renaming a chart owned by another tab is refused with an explanation', asy
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Blocked rename');
   await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
 
-  await expect.element(dialog.getByRole('alert')).toHaveTextContent(LOCKED_REASON);
+  await expect
+    .element(dialog.getByRole('alert'))
+    .toHaveTextContent(`Could not rename the chart. ${LOCKED_REASON}`);
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
   await expect
@@ -57,10 +59,47 @@ test('renaming a chart owned by another tab is refused with an explanation', asy
 });
 
 test('deleting a chart owned by another tab is refused with an explanation', async () => {
-  const studio = await openLibraryWithLockedChart();
+  const { studio } = await openLibraryWithLockedChart();
   await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
   await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
 
-  await expect.element(studio.getByRole('alert')).toHaveTextContent(LOCKED_REASON);
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(`Could not delete the chart. ${LOCKED_REASON}`);
   await expect.element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true })).toBeVisible();
+});
+
+test('renaming and deleting succeed after the other tab releases its lock', async () => {
+  const { studio, release } = await openLibraryWithLockedChart();
+  await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(`Could not delete the chart. ${LOCKED_REASON}`);
+
+  await release();
+
+  await studio.getByRole('button', { name: `Actions for ${SAMPLE_TITLE}`, exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Rename chart', exact: true });
+  await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Renamed after unlock');
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+
+  await expect
+    .element(studio.getByRole('link', { name: 'Renamed after unlock', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }))
+    .not.toBeInTheDocument();
+
+  await studio
+    .getByRole('button', { name: 'Actions for Renamed after unlock', exact: true })
+    .click();
+  await studio.getByRole('menuitem', { name: 'Delete chart', exact: true }).click();
+  await expect
+    .element(studio.getByRole('link', { name: 'Renamed after unlock', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByText('Deleted Renamed after unlock.', { exact: true }))
+    .toBeVisible();
 });

@@ -8,6 +8,7 @@ import { EditorNotice } from './EditorNotice';
 import { useEditor } from './EditorProvider';
 import { JsonDialog } from './JsonDialog';
 import { PhoneSheet } from './PhoneSheet';
+import { ReadOnlyNotice } from './ReadOnlyNotice';
 import { STEP_LABELS, TAB_LABELS } from './routes';
 import { TopBar } from './TopBar';
 
@@ -39,40 +40,56 @@ interface SheetState {
 }
 
 /** The current step's body: the Data section, or the Visualize or Publish aside. */
-function StepBody({ sheet }: { sheet: SheetState }): JSX.Element {
+function StepBody({ sheet, isViewer }: { sheet: SheetState; isViewer: boolean }): JSX.Element {
   const { route, navigate } = useEditor();
   if (route.name === 'data')
     return (
       <main className={DATA_CLASSES}>
-        <section aria-label="Data">
+        <section aria-label="Data" inert={isViewer}>
           <DataStep />
         </section>
       </main>
     );
   if (route.name === 'publish')
     return (
-      <PhoneSheet label="Publish" place={STEP_LABELS.publish} {...sheet}>
-        <PublishStep />
-      </PhoneSheet>
+      <div className="contents" inert={isViewer}>
+        <PhoneSheet label="Publish" place={STEP_LABELS.publish} {...sheet}>
+          <PublishStep />
+        </PhoneSheet>
+      </div>
     );
   return (
-    <PhoneSheet label="Inspector" place={TAB_LABELS[route.tab]} {...sheet}>
-      <VisualizeStep tab={route.tab} onTabChange={(tab) => navigate({ name: 'visualize', tab })} />
-    </PhoneSheet>
+    <div className="contents" inert={isViewer}>
+      <PhoneSheet label="Inspector" place={TAB_LABELS[route.tab]} {...sheet}>
+        <VisualizeStep
+          tab={route.tab}
+          onTabChange={(tab) => navigate({ name: 'visualize', tab })}
+        />
+      </PhoneSheet>
+    </div>
   );
 }
 
 /** The editor frame: top bar, notice row, the canvas and the current step, and the dialogs. */
 export function Shell(): JSX.Element {
-  const { route } = useEditor();
+  const { route, state } = useEditor();
   const isData = route.name === 'data';
+  const isViewer = state.access === 'viewer';
   const [isSheetExpanded, setSheetExpanded] = useState(false);
   return (
     <div className={classes(FRAME_CLASSES, isData ? DATA_FRAME_CLASSES : DESK_FRAME_CLASSES)}>
       <TopBar />
-      <EditorNotice />
-      <Canvas isHidden={isData} />
-      <StepBody sheet={{ isExpanded: isSheetExpanded, onExpandedChange: setSheetExpanded }} />
+      <div className="min-w-0 lg:col-span-2 lg:row-start-2">
+        <ReadOnlyNotice />
+        <EditorNotice />
+      </div>
+      <div className="contents" inert={isViewer}>
+        <Canvas isHidden={isData} />
+      </div>
+      <StepBody
+        sheet={{ isExpanded: isSheetExpanded, onExpandedChange: setSheetExpanded }}
+        isViewer={isViewer}
+      />
       <JsonDialog />
       <ImportDialog />
       <FixPreviewDialog />

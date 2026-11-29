@@ -4,7 +4,15 @@ import { applyOperation } from '../core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '../core/project';
 import { ChartNotFoundError } from '../store/errors';
 import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
+import { isChartOwnedElsewhere } from './chart-lock';
 import { recordFor } from './chart-record';
+import { announceLibraryChange } from './library-events';
+
+const LOCKED_CHART_MESSAGE = 'This chart is open in another tab. Close it there first.';
+
+async function assertUnlockedElsewhere(id: string): Promise<void> {
+  if (await isChartOwnedElsewhere(id)) throw new Error(LOCKED_CHART_MESSAGE);
+}
 
 async function readLiveChart(store: ChartStore, id: string): Promise<ChartRecord> {
   const record = await store.get(id);
@@ -46,7 +54,12 @@ export async function createChart(
   now: number,
 ): Promise<ChartMeta> {
   const meta = recordFor(project, null, now);
-  return store.put({ meta, body: serializeProject(project) }, { expectedRevision: null });
+  const created = await store.put(
+    { meta, body: serializeProject(project) },
+    { expectedRevision: null },
+  );
+  announceLibraryChange(created.id);
+  return created;
 }
 
 /**
@@ -69,6 +82,7 @@ export async function duplicateChart(
 
 /**
  * Changes a readable chart's title.
+ * @throws Error when another tab holds the edit lock for this chart.
  * @throws ChartNotFoundError when the chart is gone or deleted.
  * @throws NewerProjectError, ProjectUpgradeError, SyntaxError, TypeError or Error
  * when the project cannot be read, renamed or serialized.
@@ -81,22 +95,28 @@ export async function renameChart(
   title: string,
   now: number,
 ): Promise<ChartMeta> {
+  await assertUnlockedElsewhere(id);
   const record = await readLiveChart(store, id);
   const project = withTitle(readProject(record), title, now);
   const meta = { ...record.meta, ...recordFor(project, record.meta, now) };
-  return store.put(
+  const saved = await store.put(
     { meta, body: serializeProject(project) },
     { expectedRevision: record.meta.revision },
   );
+  announceLibraryChange(id);
+  return saved;
 }
 
 /**
  * Hides a chart from the library until it is restored or purged.
+ * @throws Error when another tab holds the edit lock for this chart.
  * @throws ChartNotFoundError when the chart is gone.
  * @throws StoreUnavailableError or StoreFullError when the store cannot save the deletion.
  */
 export async function deleteChart(store: ChartStore, id: string, now: number): Promise<void> {
+  await assertUnlockedElsewhere(id);
   await store.delete(id, now);
+  announceLibraryChange(id);
 }
 
 /**
@@ -106,4 +126,5 @@ export async function deleteChart(store: ChartStore, id: string, now: number): P
  */
 export async function restoreChart(store: ChartStore, id: string): Promise<void> {
   await store.restore(id);
+  announceLibraryChange(id);
 }

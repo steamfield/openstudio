@@ -1,36 +1,83 @@
-/** Helper stubs for exercising two-tab chart locking and takeover in Playwright. */
+/** Playwright helpers for exercising two-tab chart locking and takeover. */
 
-import type { BrowserContext, Page } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
+
+const READ_ONLY_NOTICE = 'This chart is open in another tab.';
+
+function stepsNav(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Steps', exact: true });
+}
+
+function documentMenuTrigger(page: Page): Locator {
+  return page.getByRole('banner').getByRole('button', { name: /, document menu$/ });
+}
+
+function documentMenuDialog(page: Page): Locator {
+  return page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('textbox', { name: 'Name', exact: true }) });
+}
 
 /** Opens `url` in a second tab within `context` and waits for the editor to load. */
-export async function openChartInNewTab(_context: BrowserContext, _url: string): Promise<Page> {
-  throw new Error('not implemented: openChartInNewTab');
+export async function openChartInNewTab(context: BrowserContext, url: string): Promise<Page> {
+  const page = await context.newPage();
+  await page.goto(url);
+  await expect(stepsNav(page)).toBeVisible();
+  return page;
 }
 
 /** Asserts that `page` owns the open chart and shows no read-only notice. */
-export async function expectChartOwner(_page: Page): Promise<void> {
-  throw new Error('not implemented: expectChartOwner');
+export async function expectChartOwner(page: Page): Promise<void> {
+  await expect(stepsNav(page)).toBeVisible();
+  await expect(page.getByText(READ_ONLY_NOTICE, { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Take over', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Replay', exact: true })).toBeVisible();
 }
 
 /** Asserts that `page` is in viewer mode with the read-only notice and inert editor controls. */
-export async function expectChartViewer(_page: Page): Promise<void> {
-  throw new Error('not implemented: expectChartViewer');
+export async function expectChartViewer(page: Page): Promise<void> {
+  await expect(page.getByText(READ_ONLY_NOTICE, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Take over', exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .getByRole('complementary', { name: 'Inspector', includeHidden: true })
+        .evaluate((element) => element.closest('[inert]') !== null),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page
+        .getByRole('button', { name: 'Replay', exact: true, includeHidden: true })
+        .evaluate((element) => element.closest('[inert]') !== null),
+    )
+    .toBe(true);
 }
 
 /** Presses Take over on a viewer tab and waits until it owns the chart. */
-export async function takeOverChart(_page: Page): Promise<void> {
-  throw new Error('not implemented: takeOverChart');
+export async function takeOverChart(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Take over', exact: true }).click();
+  await expectChartOwner(page);
 }
 
 /**
  * Commits a chart rename through the document menu without waiting for the autosave debounce,
  * so a concurrent Take over can exercise the flush-before-steal handshake.
  */
-export async function commitRenameWithoutSaveWait(_page: Page, _title: string): Promise<void> {
-  throw new Error('not implemented: commitRenameWithoutSaveWait');
+export async function commitRenameWithoutSaveWait(page: Page, title: string): Promise<void> {
+  const trigger = documentMenuTrigger(page);
+  await trigger.click();
+  const menu = documentMenuDialog(page);
+  await expect(menu).toBeVisible();
+  await menu.getByRole('textbox', { name: 'Name', exact: true }).fill(title);
+  await trigger.click({ force: true });
+  await expect(menu).toBeHidden();
+  await expectChartTitle(page, title);
 }
 
 /** Asserts the open editor's document title in the top bar. */
-export async function expectChartTitle(_page: Page, _title: string): Promise<void> {
-  throw new Error('not implemented: expectChartTitle');
+export async function expectChartTitle(page: Page, title: string): Promise<void> {
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: `${title}, document menu`, exact: true }),
+  ).toBeVisible();
 }
