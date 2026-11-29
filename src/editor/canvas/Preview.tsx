@@ -1,4 +1,7 @@
-/** Draws chart, map and table previews and forwards chart edits to the editor. */
+/**
+ * Draws chart, map and table previews, forwards chart edits to the editor, and in a table's select
+ * mode forwards column header presses and draws the selected column.
+ */
 import type {
   ChartSpec,
   DataRow,
@@ -18,8 +21,17 @@ import {
   type GeoMapInstance,
   type ReaderController,
   type TableInstance,
+  type TableMountOptions,
 } from '@opendata-ai/openchart-vanilla';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import {
+  forwardRef,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
@@ -51,6 +63,79 @@ interface PreviewProps {
    * after each successful draw. When given, the preview shows no alert itself.
    */
   onError?: (message: string | null) => void;
+  /** Mounts a table in select mode, where each header label is a button that selects its column. */
+  selectColumns?: boolean;
+  /** The table column drawn as selected; null or omitted selects none. */
+  selectedColumn?: PreviewColumnSelection | null;
+  /** Receives the column a header press selects, or null when the reader clears it with Escape. */
+  onColumnSelect?: (selection: PreviewColumnSelection | null) => void;
+}
+
+/** A table column the preview marks selected: its data field and its position in the spec's `columns`. */
+export interface PreviewColumnSelection {
+  field: string;
+  index: number;
+}
+
+/** OpenChart's reference to the column `selection` names; null when none is selected. */
+function columnElement(selection: PreviewColumnSelection | null): ElementRef | null {
+  return selection ? { type: 'column', key: selection.field, index: selection.index } : null;
+}
+
+/** A selection's identity, compared to skip drawing a selection the table already shows. */
+function selectionKey(selection: PreviewColumnSelection | null): string | null {
+  return selection ? `${selection.index}:${selection.field}` : null;
+}
+
+interface ColumnSelectionInput {
+  instance: RefObject<ChartInstance | TableInstance | GeoMapInstance | null>;
+  drawnSpec: RefObject<SupportedSpec | null>;
+  /** Whether the preview is a table in select mode. */
+  enabled: boolean;
+  selected: PreviewColumnSelection | null;
+  onSelect: ((selection: PreviewColumnSelection | null) => void) | undefined;
+  onFailure: (message: string) => void;
+}
+
+/**
+ * A table's select mode: returns the mount options that forward header presses, and draws each
+ * later selection through `update` on the drawn table, so selecting never remounts it.
+ */
+function useColumnSelection(input: ColumnSelectionInput): () => Partial<TableMountOptions> {
+  const { instance, drawnSpec, enabled, onFailure } = input;
+  const latest = useRef(input);
+  latest.current = input;
+  // The selection the table draws now, whether set at mount, by a header press or by an update.
+  const drawn = useRef<string | null>(null);
+  const key = enabled ? selectionKey(input.selected) : null;
+  useEffect(() => {
+    const spec = drawnSpec.current;
+    if (!enabled || !instance.current || !spec || drawn.current === key) return;
+    if (!('type' in spec) || spec.type !== 'table') return;
+    try {
+      const selectedElement = columnElement(latest.current.selected);
+      (instance.current as TableInstance).update(structuredClone(spec), { selectedElement });
+      drawn.current = key;
+    } catch (reason) {
+      onFailure(messageOf(reason));
+    }
+  }, [enabled, key, instance, drawnSpec, onFailure]);
+  return useCallback(() => {
+    if (!enabled) return {};
+    drawn.current = selectionKey(latest.current.selected);
+    const forward = (selection: PreviewColumnSelection | null) => {
+      drawn.current = selectionKey(selection);
+      latest.current.onSelect?.(selection);
+    };
+    return {
+      interaction: 'select',
+      selectedElement: columnElement(latest.current.selected),
+      onSelect: (element) => {
+        if (element.type === 'column') forward({ field: element.key, index: element.index });
+      },
+      onDeselect: () => forward(null),
+    };
+  }, [enabled]);
 }
 
 function tableSortOf(spec: SupportedSpec): TableSpec['sort'] {
@@ -72,7 +157,19 @@ function updateTable(
 
 /** Renders the visualization and makes its export available through a ref. */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
-  { spec, editSource = spec, replay, editing = false, onReview, onEdit, onInspect, onError },
+  {
+    spec,
+    editSource = spec,
+    replay,
+    editing = false,
+    onReview,
+    onEdit,
+    onInspect,
+    onError,
+    selectColumns = false,
+    selectedColumn = null,
+    onColumnSelect,
+  },
   ref,
 ) {
   const container = useRef<HTMLDivElement>(null);
@@ -86,6 +183,16 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   const mountedSpec = useRef<SupportedSpec | null>(spec);
   const appliedSort = useRef(tableSortOf(spec));
   const retryMount = useRef<(() => void) | null>(null);
+  // Only a table has columns to select, so a chart or map never remounts when this changes.
+  const selectsColumns = selectColumns && kind === 'table';
+  const columnSelectOptions = useColumnSelection({
+    instance,
+    drawnSpec: mountedSpec,
+    enabled: selectsColumns,
+    selected: selectedColumn,
+    onSelect: onColumnSelect,
+    onFailure: setError,
+  });
   const review = useCallback(() => {
     const current = latest.current.editSource;
     if (!instance.current || !latest.current.onReview) return;
@@ -127,7 +234,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     }),
     [kind, error],
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: kind and replay intentionally recreate the imperative renderer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: kind, replay and selectsColumns intentionally recreate the imperative renderer.
   useEffect(() => {
     if (!container.current) return;
     const mount = () => {
@@ -157,6 +264,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           instance.current = createTable(container.current, current, {
             onRowClick: inspectRow,
             darkMode: 'off',
+            ...columnSelectOptions(),
           });
         else if ('type' in current && current.type === 'map')
           instance.current = createGeoMap(container.current, current, {
@@ -203,7 +311,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       instance.current?.destroy();
       instance.current = null;
     };
-  }, [kind, replay, editing, review]);
+  }, [kind, replay, editing, review, selectsColumns]);
   useEffect(() => {
     if (spec === mountedSpec.current) return;
     if (!instance.current) {
