@@ -46,16 +46,9 @@ function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }
     case 'chart':
       return (
         <RecoveryBoundary key={route.id}>
-          {(restoreDraft) => (
-            <EditorProvider
-              key={route.id}
-              chartId={route.id}
-              restoreDraft={restoreDraft}
-              route={route.route}
-            >
-              <Shell />
-            </EditorProvider>
-          )}
+          <EditorProvider key={route.id} chartId={route.id} route={route.route}>
+            <Shell />
+          </EditorProvider>
         </RecoveryBoundary>
       );
   }

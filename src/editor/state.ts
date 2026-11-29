@@ -191,7 +191,8 @@ export type ActionReducers = {
 };
 
 function applyHistory(state: EditorState, history: NamedHistory): EditorState {
-  // A viewer's tab never saves, so an edit there would only be lost; every edit path ends here.
+  // A viewer's tab never saves, so an edit there would only be lost. runOperation refuses it
+  // first with a reason; this backstop also covers undo, redo and any path that skips it.
   if (history === state.history || state.access === 'viewer') return state;
   // The edit actions carry no time and their dispatchers live outside this module, so the
   // first unsaved edit is stamped here. Later edits keep the earlier time.

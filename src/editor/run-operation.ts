@@ -10,10 +10,20 @@ import type { CommandDeps } from './commands';
 /** Where a refused operation's message goes: the notice row, or a throw a dialog shows. */
 export type OperationReport = (message: string) => void;
 
+/** Why a viewer's edit is refused: its tab never saves, so the edit would only be lost. */
+const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edit here.';
+
+/** Reports the refusal and returns true while another tab owns the chart. */
+function refuseViewerEdit(deps: CommandDeps, report: OperationReport): boolean {
+  if (deps.getState().access !== 'viewer') return false;
+  report(VIEWER_EDIT_REFUSED);
+  return true;
+}
+
 /**
  * Applies `call` to the present project with the browser's time and ids, and
  * dispatches `operationApplied` for a new project. Returns true on success,
- * or false after `report` receives the refusal.
+ * or false after `report` receives the refusal, including a viewer's edit.
  * @throws {Error} When the report callback throws a refusal for a dialog.
  */
 export function runOperation(
@@ -21,6 +31,7 @@ export function runOperation(
   call: OperationCall,
   report: OperationReport,
 ): boolean {
+  if (refuseViewerEdit(deps, report)) return false;
   const project = deps.getState().history.present;
   const applied = applyOperation(project, call, {
     now: Date.now,
@@ -40,8 +51,8 @@ export function runOperation(
 /**
  * Applies `calls` in order and dispatches the final project as one undo step,
  * labeled `label` or, by default, the first call's label. Returns true on
- * success, or false after `report` receives the first refusal; a refused
- * batch changes nothing.
+ * success, or false after `report` receives the first refusal or a viewer's
+ * refusal; a refused batch changes nothing.
  */
 export function runOperations(
   deps: CommandDeps,
@@ -49,6 +60,7 @@ export function runOperations(
   report: OperationReport,
   label?: string,
 ): boolean {
+  if (refuseViewerEdit(deps, report)) return false;
   const project = deps.getState().history.present;
   const applied = applyOperations(
     project,

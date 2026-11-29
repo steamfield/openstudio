@@ -51,8 +51,6 @@ import { useChartLock } from './useChartLock';
 export interface EditorProviderProps {
   /** The chart this editor works on. */
   chartId: string;
-  /** False after RecoveryBoundary's restart, so the provider starts from the sample. */
-  restoreDraft?: boolean;
   /** The route the location hash names. */
   route: EditorRoute;
   /** The editor's frame. */
@@ -183,12 +181,7 @@ function editorStateForRoute(): EditorState {
  * Owns the editor's state: the reducer, chart restore, autosave and the undo
  * keys, with the authoring drafts around its children.
  */
-export function EditorProvider({
-  chartId,
-  restoreDraft = true,
-  route,
-  children,
-}: EditorProviderProps): JSX.Element {
+export function EditorProvider({ chartId, route, children }: EditorProviderProps): JSX.Element {
   const [state, dispatch] = useReducer(editorReducer, undefined, editorStateForRoute);
   const latestState = useRef(state);
   // Layout effects run before every passive effect and event handler, so the
@@ -206,13 +199,7 @@ export function EditorProvider({
     [chartId],
   );
   useRouteMemory(route, dispatch);
-  const { session, reload } = useOpenChart(
-    store,
-    chartId,
-    restoreDraft,
-    unavailableReason,
-    dispatch,
-  );
+  const { session, reload } = useOpenChart(store, chartId, unavailableReason, dispatch);
   const { save, flush, stop, pendingWrite } = useAutosave(
     state.history.present,
     session,
@@ -220,7 +207,7 @@ export function EditorProvider({
     dispatch,
     state.access,
   );
-  const { takeOver } = useChartLock(chartId, session, dispatch, {
+  const { takeOver } = useChartLock(chartId, dispatch, {
     flush,
     reload,
     stopAutosave: stop,
@@ -264,7 +251,7 @@ export function EditorProvider({
     previewRef,
     takeOver,
   };
-  if (restoreDraft && !session) return <p className="type-body">Opening your charts</p>;
+  if (!session) return <p className="type-body">Opening your charts</p>;
   return (
     <EditorContext.Provider value={api}>
       <AuthoringDrafts source={state.history.present.source}>{children}</AuthoringDrafts>

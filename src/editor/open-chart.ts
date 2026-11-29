@@ -29,14 +29,12 @@ export interface OpenChartHandle {
 export function useOpenChart(
   store: ChartStore,
   chartId: string,
-  restoreDraft: boolean,
   unavailableReason: string | null,
   dispatch: Dispatch<EditorAction>,
 ): OpenChartHandle {
   const [session, setSession] = useState<ChartSession | null>(null);
   const opening = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
-    if (!restoreDraft) return;
     opening.current?.abort();
     const controller = new AbortController();
     opening.current = controller;
@@ -66,7 +64,7 @@ export function useOpenChart(
       console.error('Could not open the chart.', error);
       openLibrary({ message: `This browser could not open the chart. ${messageOf(error)}` }, true);
     }
-  }, [store, chartId, restoreDraft, unavailableReason, dispatch]);
+  }, [store, chartId, unavailableReason, dispatch]);
   useEffect(() => {
     void reload();
     return () => opening.current?.abort();

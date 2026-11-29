@@ -152,7 +152,9 @@ test('crash recovery can return to the library when it cannot save an example', 
   const files = captureProjectDownload();
   const recovery = await render(
     <StoreProvider>
-      <RecoveryBoundary>{() => <CrashedChart />}</RecoveryBoundary>
+      <RecoveryBoundary>
+        <CrashedChart />
+      </RecoveryBoundary>
     </StoreProvider>,
   );
   await recovery.getByRole('button', { name: 'Download saved chart', exact: true }).click();
