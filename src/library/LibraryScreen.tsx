@@ -2,15 +2,16 @@
 
 import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
-import { messageOf } from '../core/errors';
 import type { ChartMeta } from '../store/types';
 import { Button, Notice, TextField } from '../ui';
+import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
 import { LibraryTopBar } from './LibraryTopBar';
 import { countLine, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
+import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 import { openLibraryChart, useLibraryActions } from './useLibraryActions';
 import { useLibraryBackup } from './useLibraryBackup';
 import { useLibraryCharts } from './useLibraryCharts';
@@ -18,10 +19,9 @@ import { useLibraryCharts } from './useLibraryCharts';
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
   const { store, unavailableReason } = useChartStore();
-  const { charts, failure, refresh } = useLibraryCharts(store);
+  const { charts, loadFailed, refresh } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
-  const loadError = failure?.cause;
   return (
     <>
       <LibraryTopBar>
@@ -39,16 +39,18 @@ export function LibraryScreen() {
           isBackingUp={backup.isBackingUp}
           isImporting={backup.isImporting}
         />
-        {unavailableReason && <Notice tone="danger" title={unavailableReason} />}
-        {backup.feedback && <Notice tone={backup.feedback.tone} title={backup.feedback.message} />}
+        {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
+        {backup.feedback && <BackupNotice feedback={backup.feedback} />}
         {actions.notice && <Notice title={actions.notice.message} actions={undoButton(actions)} />}
-        {actions.problem && <Notice tone="danger" title={actions.problem} />}
-        {failure && (
+        {actions.problem && !loadFailed && <Notice tone="danger" title={actions.problem} />}
+        {loadFailed && (
           <Notice
             tone="danger"
-            title={`Could not load the chart library. ${messageOf(loadError)}`}
+            title="Could not load your charts"
             actions={<Button onPress={refresh}>Try again</Button>}
-          />
+          >
+            Try again, or reload the page.
+          </Notice>
         )}
         {charts && <ChartList charts={charts} actions={actions} />}
         {actions.renaming && (

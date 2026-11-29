@@ -11,6 +11,7 @@ import { referencePatterns } from '../samples/patterns';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
 import { CHART_IMPORT_TYPES, readChartImportFile } from './new-chart-import';
+import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 
 const INTAKE_TITLE = 'Paste a table or drop a file';
 
@@ -113,7 +114,7 @@ export function NewChartScreen() {
       <NewChartTopBar />
       <main className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-8 sm:px-6">
         <h1 className="sr-only">{INTAKE_TITLE}</h1>
-        {unavailableReason && <Notice tone="danger" title={unavailableReason} />}
+        {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         <fieldset disabled={pending} aria-busy={pending}>
           <Dropzone
             title={INTAKE_TITLE}

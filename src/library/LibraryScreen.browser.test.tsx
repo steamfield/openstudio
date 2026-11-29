@@ -229,16 +229,10 @@ test('a failed first library read does not report an empty library', async () =>
   });
   onTestFinished(() => read.mockRestore());
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const failure = studio.getByRole('alert');
   await expect
-    .element(
-      studio
-        .getByRole('alert')
-        .getByText(
-          'Could not load the chart library. This browser could not access the chart library.',
-          { exact: true },
-        ),
-    )
-    .toBeVisible();
+    .element(failure)
+    .toHaveTextContent('Could not load your chartsTry again, or reload the page.Try again');
   await expect.element(studio.getByText('No charts yet', { exact: true })).not.toBeInTheDocument();
   await studio.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();

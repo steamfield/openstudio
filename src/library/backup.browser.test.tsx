@@ -81,10 +81,10 @@ test('importing valid and malformed files reports the unreadable file by name an
   ]);
 
   await expect
-    .element(
-      studio.getByText(/^Imported 2 charts\. 1 could not be read: broken\.studio\.json \(.+\)$/),
-    )
-    .toBeVisible();
+    .element(studio.getByRole('status').filter({ hasText: 'could not be imported' }))
+    .toHaveTextContent(
+      '1 file could not be importedImported 2 charts. Check the files below, then import them again.broken.studio.json: Not valid JSON.',
+    );
   for (const title of [SAMPLE_TITLE, 'Valid first', 'Valid second']) {
     await expect.element(studio.getByRole('link', { name: title, exact: true })).toBeVisible();
   }
@@ -194,13 +194,10 @@ test('a full store partway through an import keeps the charts already saved and 
 
   const full = 'This browser is out of space.';
   await expect
-    .element(
-      studio.getByText(
-        `Imported 1 chart. 3 could not be read: broken.studio.json (Not valid JSON.), second.studio.json (${full}), third.studio.json (${full})`,
-        { exact: true },
-      ),
-    )
-    .toBeVisible();
+    .element(studio.getByRole('status').filter({ hasText: 'could not be imported' }))
+    .toHaveTextContent(
+      `3 files could not be importedImported 1 chart. Check the files below, then import them again.broken.studio.json: Not valid JSON.second.studio.json: ${full}third.studio.json: ${full}`,
+    );
   for (const title of [SAMPLE_TITLE, 'Saved first']) {
     await expect.element(studio.getByRole('link', { name: title, exact: true })).toBeVisible();
   }
@@ -224,4 +221,23 @@ test('selecting more than 500 files refuses the whole selection with one notice'
     )
     .toBeVisible();
   await expect.element(studio.getByText('1 chart', { exact: true })).toBeVisible();
+});
+
+test('thirty-seven refused files show the count as the title and list ten with the rest counted', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const files = Array.from({ length: 37 }, (_, index) =>
+    jsonFile(`broken-${String(index + 1).padStart(2, '0')}.studio.json`, '{ unreadable'),
+  );
+
+  await uploadProjects(studio, files);
+
+  const notice = studio.getByRole('alert').filter({ hasText: 'could not be imported' });
+  await expect.element(notice.getByText('37 files could not be imported')).toBeVisible();
+  await expect
+    .element(notice.getByText('No charts were imported. Check the files below, then try again.'))
+    .toBeVisible();
+  await expect.poll(() => notice.getByRole('listitem').elements().length).toBe(11);
+  await expect.element(notice.getByText('broken-10.studio.json: Not valid JSON.')).toBeVisible();
+  await expect.element(notice.getByText('broken-11.studio.json')).not.toBeInTheDocument();
+  await expect.element(notice.getByText('and 27 more')).toBeVisible();
 });
