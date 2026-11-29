@@ -27,6 +27,11 @@ export interface ImageColumnResult extends ImageColumnLinks {
   statuses: LinkStatus[];
 }
 
+/** Whether the engine draws `column` as an image: the other graphic kinds win over `image`. */
+function isShownAsImage(column: ColumnConfig): boolean {
+  return !!column.image && !column.sparkline && !column.bar && !column.delta && !column.heatmap;
+}
+
 /** The distinct non-empty text values of `column`, in row order, at most `limit` of them. */
 function distinctLinks(spec: TableSpec, column: ColumnConfig, limit: number): string[] {
   const links = new Set<string>();
@@ -46,7 +51,7 @@ export function imageLinks(spec: TableSpec): ImageColumnLinks[] {
   const columns: ImageColumnLinks[] = [];
   let remaining = MAX_IMAGE_LINKS;
   for (const column of spec.columns) {
-    if (!column.image) continue;
+    if (!isShownAsImage(column)) continue;
     const links = distinctLinks(spec, column, remaining);
     remaining -= links.length;
     columns.push({ column: column.key, heading: column.label || column.key, links });

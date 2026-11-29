@@ -16,19 +16,24 @@ export type LoadImageLink = (url: string) => Promise<LinkStatus>;
 /** How long a link gets to load, either way, before it counts as not loading. */
 const LOAD_TIMEOUT_MS = 5000;
 
-/** Whether the export's CORS fetch of `url` succeeds within the timeout. */
-async function fetchesWithCors(url: string): Promise<boolean> {
+/** Whether `url` is an inline `data:` link, which the PNG export keeps as it is. */
+function isDataLink(url: string): boolean {
+  return url.startsWith('data:');
+}
+
+/**
+ * Whether the PNG export can inline `url`: a CORS fetch within the timeout that answers 2xx with
+ * an `image/` body. A refused, timed-out or non-image fetch is the answer this check looks for.
+ */
+async function exportCanInline(url: string): Promise<boolean> {
   try {
     const response = await fetch(url, {
       mode: 'cors',
       signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
     });
     if (!response.ok) return false;
-    // A body that is not an image would fetch fine and still draw as a placeholder.
-    await createImageBitmap(await response.blob());
-    return true;
+    return (await response.blob()).type.startsWith('image/');
   } catch {
-    // A refused, timed-out or undecodable fetch is the answer this check is looking for.
     return false;
   }
 }
@@ -49,11 +54,13 @@ function loadsAsImage(url: string): Promise<boolean> {
 }
 
 /**
- * `ok` when `fetch(url, { mode: 'cors' })` succeeds within 5 s (the way the PNG export fetches
- * it), else `blocked` when the link loads as an `<img>` within 5 s, else `failed`.
+ * How the PNG export will treat `url`. A `data:` link is `ok` when it loads as an `<img>`, else
+ * `failed`. Any other link is `ok` when the export's CORS fetch returns an image within 5 s, else
+ * `blocked` when it loads as an `<img>` within 5 s, else `failed`.
  */
 export async function loadForExport(url: string): Promise<LinkStatus> {
-  if (await fetchesWithCors(url)) return 'ok';
+  if (isDataLink(url)) return (await loadsAsImage(url)) ? 'ok' : 'failed';
+  if (await exportCanInline(url)) return 'ok';
   return (await loadsAsImage(url)) ? 'blocked' : 'failed';
 }
 

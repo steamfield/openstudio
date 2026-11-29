@@ -48,16 +48,52 @@ function CheckRow({ message, context, fix, onPreview }: CheckRowProps): JSX.Elem
   );
 }
 
-/** The warnings for a table's image links that do not load, listed after the engine's checks. */
-function ImageLinkChecks({ table }: { table: TableSpec }): JSX.Element | null {
-  const messages = useImageLinkCheck(table);
-  if (messages.length === 0) return null;
+/** Props for {@link CheckList}. */
+interface CheckListProps {
+  /** The checks the preview reported. */
+  diagnostics: DesignDiagnostic[];
+  /** The warnings for image links that do not load, listed after the engine's checks. */
+  imageMessages: string[];
+  /** Opens the fix dialog for a check's patch. */
+  onPreview(patch: SpecPatch): void;
+}
+
+/** The engine's checks then the image warnings, or the empty state when there are none of either. */
+function CheckList({ diagnostics, imageMessages, onPreview }: CheckListProps): JSX.Element {
+  if (diagnostics.length === 0 && imageMessages.length === 0)
+    return (
+      <p className="type-body text-ink-2">
+        No issues found by the available checks. Review the chart with your readers before
+        publishing.
+      </p>
+    );
   return (
     <ul className="grid gap-0">
-      {messages.map((message) => (
+      {diagnostics.map((item, index) => (
+        <CheckRow
+          key={`${item.code}:${index}`}
+          message={item.message}
+          context={checkContext(item)}
+          fix={item.fix}
+          onPreview={onPreview}
+        />
+      ))}
+      {imageMessages.map((message) => (
         <CheckRow key={message} message={message} context="warning · table" />
       ))}
     </ul>
+  );
+}
+
+/** The check list for a table, which also checks the table's image links. */
+function TableCheckList({
+  table,
+  diagnostics,
+  onPreview,
+}: Omit<CheckListProps, 'imageMessages'> & { table: TableSpec }): JSX.Element {
+  const imageMessages = useImageLinkCheck(table);
+  return (
+    <CheckList diagnostics={diagnostics} imageMessages={imageMessages} onPreview={onPreview} />
   );
 }
 
@@ -75,25 +111,11 @@ export function ChecksSection({
         <p className="type-caption text-muted">
           Checks explain measurable issues. They never rewrite your finding.
         </p>
-        {diagnostics.length === 0 ? (
-          <p className="type-body text-ink-2">
-            No issues found by the available checks. Review the chart with your readers before
-            publishing.
-          </p>
+        {table ? (
+          <TableCheckList table={table} diagnostics={diagnostics} onPreview={onPreview} />
         ) : (
-          <ul className="grid gap-0">
-            {diagnostics.map((item, index) => (
-              <CheckRow
-                key={`${item.code}:${index}`}
-                message={item.message}
-                context={checkContext(item)}
-                fix={item.fix}
-                onPreview={onPreview}
-              />
-            ))}
-          </ul>
+          <CheckList diagnostics={diagnostics} imageMessages={[]} onPreview={onPreview} />
         )}
-        {table && <ImageLinkChecks table={table} />}
       </Section>
       <PublishedData />
     </section>

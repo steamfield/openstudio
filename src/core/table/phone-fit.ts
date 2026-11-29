@@ -34,10 +34,15 @@ function widestWordWidth(text: string, fontSize: number, fontWeight: number): nu
   );
 }
 
-/** The pixels of an explicit `Npx` column width, or null for any other width form. */
-function explicitPixelWidth(width: string | undefined): number | null {
-  const match = width?.match(/^(\d+(?:\.\d+)?)px$/);
-  return match ? Number(match[1]) : null;
+/**
+ * The pixels the engine gives an explicit column width at `totalWidth`: `Npx` and a bare number
+ * are pixels, `N%` is that share of the table. Null when the width is not of those forms.
+ */
+function explicitPixelWidth(width: string | undefined, totalWidth: number): number | null {
+  const match = width?.match(/^(\d+(?:\.\d+)?)(px|%)?$/);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  return match[2] === '%' ? Math.round((amount / 100) * totalWidth) : amount;
 }
 
 /** The narrowest a text column can be before a word is cut: its widest word plus padding. */
@@ -52,9 +57,14 @@ function textColumnMinimum(layout: TableLayout, columnIndex: number): number {
 }
 
 /** The narrowest column `columnIndex` of `spec` can be. */
-function columnMinimum(spec: TableSpec, layout: TableLayout, columnIndex: number): number {
+function columnMinimum(
+  spec: TableSpec,
+  layout: TableLayout,
+  columnIndex: number,
+  totalWidth: number,
+): number {
   const { width } = spec.columns[columnIndex];
-  const explicit = explicitPixelWidth(width);
+  const explicit = explicitPixelWidth(width, totalWidth);
   if (explicit !== null) return Math.max(MIN_COLUMN_WIDTH, explicit);
   const resolved = layout.columns[columnIndex];
   if (width || FIXED_CELL_TYPES.has(resolved.cellType)) return resolved.width;
@@ -71,9 +81,9 @@ function columnMinimum(spec: TableSpec, layout: TableLayout, columnIndex: number
  */
 export function overflowsPhone(spec: TableSpec, width: number = PHONE_PREVIEW_WIDTH): boolean {
   if (spec.mobileLayout !== 'scroll') return false;
-  const layout = compileTable(spec, { width, height: COMPILE_HEIGHT });
+  const layout = compileTable(spec, { width, height: COMPILE_HEIGHT, onWarn: () => {} });
   const total = spec.columns.reduce(
-    (sum, _column, index) => sum + columnMinimum(spec, layout, index),
+    (sum, _column, index) => sum + columnMinimum(spec, layout, index, width),
     0,
   );
   return total > width;
