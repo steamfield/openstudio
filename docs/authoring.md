@@ -77,6 +77,7 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 | Data step → **Download source CSV** | Complete source rows |
 | Publish step → **Export** with **Export format** CSV | The published columns from all prepared rows, independent of the year preview and table pagination |
 | Publish step → **Export** with SVG or PNG | Displayed chart or map, using terminal geometry even during an update |
+| Publish step → **Export** with PNG, for a table | The table's first page in the spec's sort, with no reader search or sort, at the preview width at 2x; below 400 px only the priority 1 columns, because OpenStudio composes tables with `mobileLayout` `priority` |
 
 Tables export PNG or CSV. The PNG holds the table's first page, sorted as the spec sorts it and without any search, at the preview width and 2x. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
 
