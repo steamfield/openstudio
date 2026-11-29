@@ -1,12 +1,13 @@
 /**
  * Checks a project's per-column metadata (`columns`) when the project is parsed: each entry's
- * reading format, hidden flag and imported heading. Unknown keys are left alone.
+ * reading format, hidden flag and imported heading. Unknown keys are left alone. Also checks the
+ * header-row and swap state (`sourceReading`).
  */
 
 import { ProjectFormatError } from '../errors';
 import type { ColumnFormat, DatePattern, NumberFormat } from '../reading/types';
 import { isPlainObject } from './fields';
-import type { ColumnMeta } from './types';
+import type { ColumnMeta, SourceReading } from './types';
 
 const DECIMAL_MARKS: readonly unknown[] = ['.', ','] satisfies NumberFormat['decimal'][];
 const GROUP_SEPARATORS: readonly unknown[] = [
@@ -81,4 +82,18 @@ export function checkColumnMeta(value: unknown): asserts value is Record<string,
     if (!isColumnMeta(entry))
       throw new ProjectFormatError(`The column metadata for “${column}” is invalid.`);
   }
+}
+
+/**
+ * Checks that `value`, a project's `sourceReading` field, says whether the first row is the
+ * header and whether rows and columns are swapped, as two booleans.
+ * @throws {ProjectFormatError} "The source reading settings are invalid." otherwise.
+ */
+export function checkSourceReading(value: unknown): asserts value is SourceReading {
+  if (
+    !isPlainObject(value) ||
+    typeof value.headerRow !== 'boolean' ||
+    typeof value.transposed !== 'boolean'
+  )
+    throw new ProjectFormatError('The source reading settings are invalid.');
 }
