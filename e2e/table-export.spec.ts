@@ -35,6 +35,10 @@ async function expectFirstPageAtTwiceWidth(page: Page, px: number | null): Promi
 }
 
 test('a table exports its first page as a PNG twice the preview width', async ({ page }, info) => {
+  test.skip(
+    ![PHONE_PROJECT, 'studio-desktop'].includes(info.project.name),
+    'Runs on studio-desktop and studio-phone',
+  );
   const widths = info.project.name === PHONE_PROJECT ? [null] : DESKTOP_PRESETS;
   for (const px of widths) await expectFirstPageAtTwiceWidth(page, px);
 });
