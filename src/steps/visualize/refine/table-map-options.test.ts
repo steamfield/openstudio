@@ -46,9 +46,13 @@ describe('table options', () => {
     ]);
     expect(CELL_VISUALIZATION_OPTIONS.map((option) => option.label)).toEqual([
       'Text',
-      'Inline bar',
+      'Bar',
       'Heatmap',
-      'Change chip',
+      'Change',
+      'Sparkline',
+      'Image',
+      'Flag',
+      'Colored category',
     ]);
   });
 
@@ -71,7 +75,7 @@ describe('table options', () => {
       sparkline: { type: 'line' },
       categoryColors: { up: '#0f766e' },
     } as TableColumn;
-    expect(cellVisualization(column)).toBe('delta');
+    expect(cellVisualization(column)).toBe('sparkline');
     const barred = withCellVisualization(column, 'bar');
     expect(cellVisualization(barred)).toBe('bar');
     expect(barred.delta).toBeUndefined();

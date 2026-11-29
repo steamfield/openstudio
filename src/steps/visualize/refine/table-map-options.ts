@@ -49,12 +49,16 @@ export const PRIORITY_OPTIONS: readonly SelectOption<'1' | '2' | '3'>[] = [
   { value: '2', label: 'Supporting' },
   { value: '3', label: 'Secondary · details' },
 ];
-/** plain Text, bar "Inline bar", heatmap Heatmap, delta "Change chip". */
+/** The "Show as" labels in CELL_VISUALIZATIONS order: Text, Bar, Heatmap, Change, Sparkline, Image, Flag, Colored category. */
 export const CELL_VISUALIZATION_OPTIONS: readonly SelectOption<CellVisualization>[] = [
   { value: 'plain', label: 'Text' },
-  { value: 'bar', label: 'Inline bar' },
+  { value: 'bar', label: 'Bar' },
   { value: 'heatmap', label: 'Heatmap' },
-  { value: 'delta', label: 'Change chip' },
+  { value: 'delta', label: 'Change' },
+  { value: 'sparkline', label: 'Sparkline' },
+  { value: 'image', label: 'Image' },
+  { value: 'flag', label: 'Flag' },
+  { value: 'category', label: 'Colored category' },
 ];
 /** NONE "Authored / automatic", then one option per `SEQUENTIAL_PALETTES` name. */
 export const MAP_PALETTE_OPTIONS: readonly SelectOption<string>[] = withNone(
@@ -74,11 +78,18 @@ export function withRowsPerPage(spec: TableSpec, value: string): TableSpec {
   return paginate(spec, Number(value));
 }
 
-/** The column's cell visualization: bar, then heatmap, then delta, else plain. */
+/**
+ * The column's cell visualization in the engine's precedence, the one it draws when several are
+ * set: sparkline, bar, delta, heatmap, image, flag, categoryColors, else plain.
+ */
 export function cellVisualization(column: TableColumn): CellVisualization {
+  if (column.sparkline) return 'sparkline';
   if (column.bar) return 'bar';
-  if (column.heatmap) return 'heatmap';
   if (column.delta) return 'delta';
+  if (column.heatmap) return 'heatmap';
+  if (column.image) return 'image';
+  if (column.flag) return 'flag';
+  if (column.categoryColors) return 'category';
   return 'plain';
 }
 

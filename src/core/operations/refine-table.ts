@@ -2,7 +2,11 @@
 
 import { resolveNumberFormatter, type TableSpec } from '@opendata-ai/openchart-core';
 import { fieldType } from '../document';
-import { CELL_VISUALIZATIONS, type CellVisualization } from '../table/cell-fit';
+import {
+  CELL_VISUALIZATIONS,
+  type CellVisualization,
+  cellVisualizationFit,
+} from '../table/cell-fit';
 import { readBoolean, readNumber, readOneOf, readOptional, readString } from './define';
 import {
   columnHeading,
@@ -15,7 +19,7 @@ import {
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 /** One column of a table spec, and the ways its cells can be drawn. */
-export type { CellVisualization } from '../table/cell-fit';
+export { CELL_VISUALIZATIONS, type CellVisualization } from '../table/cell-fit';
 export type { TableColumn } from './table-target';
 
 const CELL_LABELS = {
@@ -41,19 +45,35 @@ export function withRowsPerPage(spec: TableSpec, pageSize: number): TableSpec {
   return { ...spec, pagination: pageSize ? { pageSize } : false };
 }
 
-/** Sets a cell visualization and clears all other kinds of cell visualization. */
+/** The column properties that draw `value`, each a fresh object. */
+function cellFeature(value: CellVisualization): Partial<TableColumn> {
+  switch (value) {
+    case 'plain':
+      return {};
+    case 'flag':
+      return { flag: true };
+    case 'category':
+      // The engine assigns palette colors only with autoAssign, and `{}` stores no hex value.
+      return { categoryColors: {}, autoAssign: true };
+    default:
+      return { [value]: {} };
+  }
+}
+
+/** Writes exactly one cell feature and clears the rest, including `autoAssign`. */
 export function withCellVisualization(column: TableColumn, value: CellVisualization): TableColumn {
-  return {
-    ...column,
-    bar: undefined,
-    heatmap: undefined,
-    delta: undefined,
-    sparkline: undefined,
-    image: undefined,
-    flag: undefined,
-    categoryColors: undefined,
-    ...(value === 'plain' ? {} : { [value]: {} }),
-  };
+  const {
+    bar: _bar,
+    heatmap: _heatmap,
+    delta: _delta,
+    sparkline: _sparkline,
+    image: _image,
+    flag: _flag,
+    categoryColors: _categoryColors,
+    autoAssign: _autoAssign,
+    ...kept
+  } = column;
+  return { ...kept, ...cellFeature(value) };
 }
 
 /** Swaps the column at `index` with its predecessor when both exist. */
@@ -91,6 +111,16 @@ function readPriority(input: unknown): 1 | 2 | 3 {
 function requireNumericColumn(spec: TableSpec, { key }: TableColumn): void {
   if (fieldType(spec.data, key, spec.fields) !== 'number')
     throw new OperationRefusedError(`The ${key} column must contain numbers to use this setting.`);
+}
+
+/**
+ * Refuses a "Show as" option the column's values cannot support.
+ * @throws {OperationRefusedError} With the fit's reason when `value` does not fit.
+ */
+function requireFit(spec: TableSpec, column: TableColumn, value: CellVisualization): void {
+  // The fit reads only the column's field, so any index holding this column gives the same answer.
+  const fit = cellVisualizationFit(spec, spec.columns.indexOf(column))[value];
+  if (!fit.fits) throw new OperationRefusedError(fit.reason);
 }
 
 /** Table reading and column operations, in registry order. */
@@ -149,7 +179,7 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
     parse: (input) => readOneOf(input, 'visualization', CELL_VISUALIZATIONS),
     label: (heading, value) => `Show the ${heading} column as ${CELL_LABELS[value]}`,
     edit(column, value, spec) {
-      requireNumericColumn(spec, column);
+      requireFit(spec, column, value);
       return withCellVisualization(column, value);
     },
   }),
