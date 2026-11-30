@@ -13,6 +13,10 @@ export const projects = [
       // set, and reads `process`, which the browser lacks. The Data grid's tests need the
       // virtualized grid the app ships.
       define: { 'process.env.VIRT_ON': JSON.stringify('1') },
+      // vitest-browser-react loads react-dom/client after the first scan. On a cold optimizer
+      // cache (CI, or any config change) Vite then re-optimizes and reloads the test page
+      // mid-run, and the reloaded files fail with "Vitest failed to find the current suite".
+      optimizeDeps: { include: ['react-dom/client'] },
       test: {
         name: 'web-browser',
         include: ['src/**/*.browser.test.tsx'],
