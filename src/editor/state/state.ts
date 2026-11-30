@@ -11,9 +11,6 @@ import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { selectionAfterHistory } from './table-column-selection';
 
-/** Where an import came from: new rows for this design. */
-export type ImportKind = 'replace';
-
 /** A file format the Publish step exports. */
 export type ExportFormat = 'svg' | 'png' | 'csv';
 
@@ -173,7 +170,7 @@ export type EditorAction =
   | { type: 'operationApplied'; project: StudioProject; label: string }
   | { type: 'undone' }
   | { type: 'redone' }
-  | { type: 'imported'; kind: ImportKind }
+  | { type: 'imported' }
   | { type: 'questionChanged'; question: DesignQuestion }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }

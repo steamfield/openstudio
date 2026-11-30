@@ -184,7 +184,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       },
       { type: 'undone' },
       { type: 'redone' },
-      { type: 'imported', kind: 'replace' },
+      { type: 'imported' },
       { type: 'questionChanged', question: 'change' },
       { type: 'rolesChanged', roles: { time: 'year' } },
       { type: 'widthChanged', width: 320 },

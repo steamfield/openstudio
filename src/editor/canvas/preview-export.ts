@@ -9,8 +9,9 @@ export type PreviewKind = 'chart' | 'map' | 'table';
 export type PreviewExportFormat = 'svg' | 'png';
 
 /**
- * Exports what `instance` drew from `spec` in `format`. Data downloads go through `shippedData`, not
- * the preview. A map exports itself; a table gives a PNG of its first page; a chart gives SVG text or a PNG.
+ * Exports what `instance` drew in `format`. Data downloads go through `shippedData`, not the
+ * preview. A map exports itself; a table gives a PNG of its first page; a chart gives SVG text or
+ * a PNG.
  * @throws {Error} When a table is asked for SVG.
  */
 export function exportPreview(

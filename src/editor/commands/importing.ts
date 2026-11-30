@@ -111,7 +111,7 @@ export function importTable(
       input: { imported, mapping: options.mapping },
     });
     if (!replaced.ok) return failedResult(replaced);
-    deps.dispatch({ type: 'imported', kind: 'replace' });
+    deps.dispatch({ type: 'imported' });
     deps.navigate({ name: 'data' });
     return DONE;
   });

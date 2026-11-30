@@ -107,7 +107,7 @@ describe('editor state: document and history', () => {
       dialog: 'import',
       visualizeTab: 'layout',
     };
-    const state = run(start, { type: 'imported', kind: 'replace' });
+    const state = run(start, { type: 'imported' });
     expect(state).toMatchObject({
       roles: {},
       previewYear: null,
@@ -245,7 +245,7 @@ describe('editor state: the selected table column', () => {
   });
 
   it('closes the column on import', () => {
-    expect(run(selected, { type: 'imported', kind: 'replace' }).tableColumn).toBeNull();
+    expect(run(selected, { type: 'imported' }).tableColumn).toBeNull();
   });
 });
 
