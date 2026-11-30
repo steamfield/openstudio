@@ -13,10 +13,14 @@ test('axis heads summarize temporal and automatic quantitative scales', async ()
   const min = studio.getByRole('textbox', { name: 'Range minimum', exact: true });
   const max = studio.getByRole('textbox', { name: 'Range maximum', exact: true });
   await expect.element(min).toBeVisible();
+  await expect
+    .poll(async () => (await min.findElement()).getAttribute('placeholder'))
+    .toMatch(/^-?\d+(\.\d+)?$/);
+  await expect
+    .poll(async () => (await max.findElement()).getAttribute('placeholder'))
+    .toMatch(/^-?\d+(\.\d+)?$/);
   const low = (await min.findElement()).getAttribute('placeholder');
   const high = (await max.findElement()).getAttribute('placeholder');
-  expect(low).toMatch(/^-?\d+(\.\d+)?$/);
-  expect(high).toMatch(/^-?\d+(\.\d+)?$/);
   await expect
     .element(sectionHead(studio, `Vertical axis ${low} to ${high}, automatic`))
     .toBeVisible();

@@ -7,7 +7,8 @@ loaded by `apps/web/index.html`. The root scripts build, check and test the work
 
 | Workspace | Holds | May import |
 | --- | --- | --- |
-| `apps/web` (`@openstudio/web`) | Editor, browser storage, UI, Vite config and browser tests | Packages by name, such as `@openstudio/core/project` |
+| `apps/web` (`@openstudio/web`) | Editor, browser storage, UI, Vite config and browser tests | Packages by name, such as `@openstudio/core/project` and `@openstudio/mount` |
+| `packages/mount` (`@openstudio/mount`) | React-free chart, table and map mounting, reader lifecycle and image export | `@openstudio/core` and OpenChart; nothing of `apps/` |
 | `packages/core` (`@openstudio/core`) | Pure domain in `src/`, sample charts in `samples/`, shared core test fixtures in `test/` | Nothing of ours outside this package; OpenChart core and engine, d3-dsv; samples also world-atlas |
 | Repo root | Workspace manifest and catalog, shared TypeScript options, Vitest projects, Playwright, `e2e/` and QA scripts | Workspaces needed by tooling |
 

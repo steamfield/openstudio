@@ -16,7 +16,7 @@ export interface PreviewHandle {
    * Exports the current preview in the requested format.
    * @throws {Error} When the preview cannot render or export the requested format.
    */
-  export(format: 'svg' | 'png'): string | Promise<Blob> | Promise<string>;
+  export(format: 'svg' | 'png'): string | Promise<Blob | string>;
   /** Clears the reader's pinned observations. */
   clearSelection(): void;
   /** Selects an element in select or edit mode. @throws Never. */

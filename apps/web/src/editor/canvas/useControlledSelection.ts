@@ -1,33 +1,28 @@
 /** Synchronizes editor part selection while preserving untracked keyboard selection. */
-
-import { messageOf } from '@openstudio/core/errors';
-import { useEffect, useRef } from 'react';
+import type { ElementRef } from '@opendata-ai/openchart-core';
+import type { MountedVisualization } from '@openstudio/mount';
+import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import type { PreviewProps } from './preview-contract';
-import type { ChartInteractionOptions } from './useChartInteraction';
 
-/** Draws the controlled part after every render, including mounts and replays. @throws Never; failures reach onFailure. */
+/** Draws controlled selections, clearing only the part previously controlled by React. */
 export function useControlledSelection(
-  instance: ChartInteractionOptions['instance'],
+  instance: RefObject<MountedVisualization | null>,
+  actual: RefObject<ElementRef | null>,
   interaction: PreviewProps['interaction'],
   selectedElement: PreviewProps['selectedElement'],
-  onFailure: (message: string) => void,
 ) {
   const lastControlledSelection = useRef<string | null>(null);
-  useEffect(() => {
+  const synchronize = useCallback(() => {
     const renderer = instance.current;
     if (interaction === 'read' || renderer?.kind !== 'chart') return;
-    try {
-      const chart = renderer.instance;
-      const selected = JSON.stringify(chart.getSelectedElement());
-      // Keyboard navigation can select text that the editor does not track.
-      const previous = lastControlledSelection.current;
-      lastControlledSelection.current = null;
-      if (selectedElement) {
-        if (selected !== JSON.stringify(selectedElement)) chart.select(selectedElement);
-        lastControlledSelection.current = JSON.stringify(chart.getSelectedElement());
-      } else if (selected === previous) chart.deselect();
-    } catch (reason) {
-      onFailure(messageOf(reason));
-    }
-  });
+    const selected = JSON.stringify(actual.current);
+    const previous = lastControlledSelection.current;
+    lastControlledSelection.current = null;
+    if (selectedElement) {
+      if (selected !== JSON.stringify(selectedElement)) renderer.select(selectedElement);
+      lastControlledSelection.current = JSON.stringify(actual.current);
+    } else if (selected === previous) renderer.select(null);
+  }, [instance, actual, interaction, selectedElement]);
+  useEffect(synchronize);
+  return synchronize;
 }
