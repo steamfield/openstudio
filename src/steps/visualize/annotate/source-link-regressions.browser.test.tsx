@@ -17,3 +17,17 @@ test('undoing a source link restores plain source text', async () => {
   await expect.element(source).not.toBeInTheDocument();
   await expect.element(preview(studio).getByText(text, { exact: true })).toBeVisible();
 });
+
+test('restoring the saved source link clears a refusal', async () => {
+  const studio = await renderStudio({ hash: '#/visualize/annotate' });
+  const link = studio.getByRole('textbox', { name: 'Source link', exact: true });
+  await expect.element(link).toBeVisible();
+  await link.fill('ftp://x');
+  await studio.userEvent.tab();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('Enter a link that starts with http:// or https://.');
+  await link.fill('');
+  await studio.userEvent.tab();
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+});
