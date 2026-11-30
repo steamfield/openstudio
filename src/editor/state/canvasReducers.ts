@@ -5,8 +5,18 @@ import type { ActionReducers } from './state';
  * navigation memory. Pure; {@link ActionReducers} gives each its action.
  */
 
-/** Suggestions, the canvas, the data view and navigation memory. */
+/** Suggestions, the canvas, the data view and navigation memory. @throws Never. */
 export const canvasReducers = {
+  placementToolChanged: (state, { tool }) =>
+    state.placementTool === tool ? state : { ...state, placementTool: tool },
+  ticksReported: (state, { ticks }) =>
+    JSON.stringify(state.drawnTicks) === JSON.stringify(ticks)
+      ? state
+      : { ...state, drawnTicks: ticks },
+  placementReported: (state, { ids }) =>
+    state.unplaced.length === ids.length && state.unplaced.every((id, index) => id === ids[index])
+      ? state
+      : { ...state, unplaced: ids },
   questionChanged: (state, { question }) => ({ ...state, question }),
   rolesChanged: (state, { roles }) => ({ ...state, roles }),
   widthChanged: (state, { width }) => ({ ...state, width }),

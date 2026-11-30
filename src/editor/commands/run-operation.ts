@@ -1,7 +1,12 @@
 /** Runs editor operations and dispatches their changes and refusal notices. */
 
-import { applyOperation, applyOperations } from '../../core/operations/apply';
-import type { TypedOperationCall } from '../../core/operations/registry';
+import type { NamedHistory } from '../../core/history';
+import {
+  applyOperation,
+  applyOperations,
+  UNEXPECTED_FAILURE_MESSAGE,
+} from '../../core/operations/apply';
+import { operations, type TypedOperationCall } from '../../core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '../../core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import type { StudioProject } from '../../core/project';
@@ -13,7 +18,7 @@ import type { CommandDeps } from './commands';
  * operation's notice, when it gave one) or reports why not.
  */
 
-/** Where a refused operation's message goes: the notice row, or a dialog's own field. */
+/** Where a refused operation's message goes: the notice row, or a dialog's own field. @throws From the callback. */
 export type OperationReport = (message: string) => void;
 
 /** Why a viewer's edit is refused: its tab never saves, so the edit would only be lost. */
@@ -31,6 +36,31 @@ function viewerRefusal(deps: CommandDeps): OperationResult | null {
 function logUnexpected(names: string, result: OperationResult): void {
   if (!result.ok && result.reason === 'unexpected') {
     console.error(`Operation ${names} failed`, 'cause' in result ? result.cause : undefined);
+  }
+}
+
+/** Labels a continuing live group against its original project without running the edit again. */
+function labelLiveGroup(
+  history: NamedHistory,
+  call: OperationCall,
+  applied: OperationResult,
+  group?: string,
+): OperationResult {
+  const before =
+    group !== undefined && group === history.group ? history.past.at(-1)?.project : undefined;
+  if (!applied.ok || !before) return applied;
+  try {
+    const operation = operations[call.name];
+    return {
+      ...applied,
+      label: operation.label(operation.parse(call.input), before, applied.project),
+    };
+  } catch (cause) {
+    return Object.defineProperty(
+      { ok: false, reason: 'unexpected', message: UNEXPECTED_FAILURE_MESSAGE },
+      'cause',
+      { value: cause },
+    );
   }
 }
 
@@ -64,8 +94,14 @@ export function applyOperationResult(
 ): OperationResult {
   const refusal = viewerRefusal(deps);
   if (refusal) return refusal;
-  const project = deps.getState().history.present;
-  const applied = applyOperation(project, call, OPERATION_CONTEXT);
+  const history = deps.getState().history;
+  const project = history.present;
+  const applied = labelLiveGroup(
+    history,
+    call,
+    applyOperation(project, call, OPERATION_CONTEXT),
+    group,
+  );
   logUnexpected(call.name, applied);
   commit(deps, applied, project, group);
   return applied;
@@ -74,6 +110,7 @@ export function applyOperationResult(
 /**
  * Applies `call` and sends a refusal's message to `report`. Returns true on
  * success, or false after `report` receives the message.
+ * @throws From the supplied report callback.
  */
 export function runOperation(
   deps: CommandDeps,
@@ -106,6 +143,7 @@ export function applyWithNotice(deps: CommandDeps, call: TypedOperationCall): bo
  * labeled `label` or, by default, the first call's label. Returns true on
  * success, or false after `report` receives the first refusal or a viewer's
  * refusal; a refused batch changes nothing.
+ * @throws From the supplied report callback.
  */
 export function runOperations(
   deps: CommandDeps,

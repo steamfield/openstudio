@@ -26,18 +26,29 @@ export interface PreviewHandle {
 }
 /** Chart callbacks and rendered preview options. @throws Never. */
 export interface PreviewProps {
+  /** Receives a part selected on a chart in select or edit mode. */
   onSelect?: (element: ElementRef) => void;
+  /** Receives a part deselected on a chart in select or edit mode. */
   onDeselect?: (element: ElementRef) => void;
+  /** Receives the chart layout after each successful draw, including resize and replay. */
   onDrawn?: (layout: ChartLayout) => void;
+  /** The controlled chart part; null clears the previously controlled selection. */
   selectedElement?: ElementRef | null;
+  /** The chart, map or table to render, including any preview-only filtering. */
   spec: SupportedSpec;
   /** Canonical document for reviewing a filtered preview. */
   editSource?: SupportedSpec;
+  /** Increment to replay a chart in place or remount a table or map for its entrance. */
   replay: number;
+  /** Chart interaction mode; defaults to read with an observation reader. */
   interaction?: 'read' | 'select' | 'edit';
+  /** Receives chart placement-tool changes, including completion and cancellation. */
   onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
+  /** Receives diagnostics from reviewing the canonical document against the drawn layout. */
   onReview?: (diagnostics: DesignDiagnostic[]) => void;
+  /** Receives chart edit transactions with their target part. */
   onEdit?: (target: ElementRef, transaction: EditTransaction) => void;
+  /** Receives observation previews, pins and selection announcements for every renderer. */
   onInspect: (state: ReaderSelection) => void;
   /**
    * Receives the engine's message whenever the chart cannot be drawn, and null
