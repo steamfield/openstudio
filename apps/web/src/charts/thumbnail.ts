@@ -1,0 +1,52 @@
+/** Generates compact SVG thumbnails for charts stored in the library. */
+
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
+
+const THUMBNAIL_WIDTH = 128;
+const THUMBNAIL_HEIGHT = 80;
+const THUMBNAIL_PRECISION = 1;
+const MAX_THUMBNAIL_BYTES = 16 * 1024;
+// Measured with OpenChart 9.2.2 at 128x80, precision 1: a point chart grows about 218 bytes a
+// row and passes 16 KB near 71 rows; a five-series line chart shaped like the revenue sample
+// passes it between 1,950 and 2,000 rows. Above this cap no common chart fits, and rendering
+// 20,000 rows takes 70 to 150 ms on every save.
+const MAX_THUMBNAIL_ROWS = 2000;
+
+// renderStaticSVG writes resolved defaults into the spec it is given (OpenChart 9.2.2 adds
+// `encoding.y.scale.zero`), so the render gets its own copy. Behind the row cap, copying
+// 2,000 rows takes about 1.5 ms.
+function withoutDecoration(spec: ChartSpec): ChartSpec {
+  const { chrome: _chrome, annotations: _annotations, animation: _animation, ...rest } = spec;
+  return structuredClone(rest);
+}
+
+function markOf(spec: ChartSpec): string {
+  const mark = typeof spec.mark === 'string' ? spec.mark : spec.mark?.type;
+  return mark ? `chart (${mark})` : 'chart';
+}
+
+/**
+ * Renders a 128x80 SVG thumbnail of a chart without chrome, annotations or animation.
+ * Returns null for tables and maps (a map does not fit in 16 KB at a size that draws its
+ * shapes), for charts over 2,000 rows without rendering them, for renders over 16 KB, and
+ * for specs that throw during render, which are logged with the chart's mark.
+ */
+export function thumbnailFor(spec: SupportedSpec): string | null {
+  const chart = chartOf(spec);
+  if (!chart || chart.data.length > MAX_THUMBNAIL_ROWS) return null;
+  try {
+    const svg = renderStaticSVG(withoutDecoration(chart), {
+      width: THUMBNAIL_WIDTH,
+      height: THUMBNAIL_HEIGHT,
+      precision: THUMBNAIL_PRECISION,
+      watermark: false,
+    });
+    if (!svg.trim() || new TextEncoder().encode(svg).length > MAX_THUMBNAIL_BYTES) return null;
+    return svg;
+  } catch (error) {
+    console.warn(`Could not render thumbnail for ${markOf(chart)}.`, error);
+    return null;
+  }
+}

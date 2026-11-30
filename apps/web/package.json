@@ -1,0 +1,41 @@
+{
+  "name": "@openstudio/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 6007 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 6008 --strictPort"
+  },
+  "dependencies": {
+    "@openstudio/core": "workspace:*",
+    "@opendata-ai/openchart-core": "catalog:",
+    "@opendata-ai/openchart-engine": "catalog:",
+    "@opendata-ai/openchart-vanilla": "catalog:",
+    "d3-dsv": "catalog:",
+    "fflate": "catalog:",
+    "idb": "catalog:",
+    "react": "catalog:",
+    "react-aria-components": "catalog:",
+    "react-dom": "catalog:",
+    "read-excel-file": "catalog:",
+    "world-atlas": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/d3-dsv": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "fake-indexeddb": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vitest-browser-react": "catalog:"
+  }
+}

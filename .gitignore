@@ -1,4 +1,5 @@
 node_modules/
+# Workspace builds and caches are ignored at any depth.
 dist/
 test-results*/
 playwright-report*/

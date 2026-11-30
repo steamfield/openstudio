@@ -1,0 +1,89 @@
+import { newProject } from '@openstudio/core/project';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { isSupported } from '@openstudio/core/spec-kind';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { thumbnailFor } from './thumbnail';
+
+const MAX_THUMBNAIL_BYTES = 16 * 1024;
+
+function tableSpec() {
+  const pattern = referencePatterns.find((item) => item.id === 'table');
+  if (!pattern || !isSupported(pattern.spec)) {
+    throw new Error('Expected a supported table pattern.');
+  }
+  return structuredClone(pattern.spec);
+}
+
+describe('thumbnailFor', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders SVG text under 16 KB for the revenue sample without its title text', () => {
+    const project = newProject(structuredClone(revenueSpec));
+    const svg = thumbnailFor(project.spec);
+    expect(svg).not.toBeNull();
+    const trimmed = svg!.trim();
+    expect(trimmed.startsWith('<svg')).toBe(true);
+    expect(trimmed.endsWith('</svg>')).toBe(true);
+    expect(new TextEncoder().encode(trimmed).length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
+    expect(trimmed).not.toContain('Amazon pulls away from its peers');
+    expect(trimmed).not.toContain('Annual revenue');
+  });
+
+  it('returns null for a table project', () => {
+    const project = newProject(tableSpec());
+    expect(thumbnailFor(project.spec)).toBeNull();
+  });
+
+  it('returns null and logs with the spec kind when rendering throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken = { ...structuredClone(revenueSpec), data: [] };
+
+    expect(thumbnailFor(broken)).toBeNull();
+
+    const calls = [...warn.mock.calls, ...error.mock.calls];
+    expect(calls.length).toBeGreaterThan(0);
+    const logged = calls.flat().map(String).join(' ');
+    expect(logged).toMatch(/\b(?:chart|line)\b/i);
+  });
+
+  it('leaves the spec it is given unchanged', () => {
+    const spec = structuredClone(revenueSpec);
+    const untouched = structuredClone(spec);
+    expect(thumbnailFor(spec)).not.toBeNull();
+    expect(spec).toEqual(untouched);
+  });
+
+  it('returns null for a map project so the row falls back to the map drawing', () => {
+    expect(thumbnailFor(newProject(patternSpec('map')).spec)).toBeNull();
+  });
+
+  it('renders a chart at the 2,000-row cap and skips one row over it', () => {
+    const atCap = revenueRows(2000);
+    const svg = thumbnailFor(atCap);
+    expect(svg?.trim().startsWith('<svg')).toBe(true);
+    expect(new TextEncoder().encode(svg!).length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
+
+    expect(thumbnailFor(revenueRows(2001))).toBeNull();
+  });
+});
+
+function patternSpec(id: string) {
+  const pattern = referencePatterns.find((item) => item.id === id);
+  if (!pattern || !isSupported(pattern.spec)) {
+    throw new Error(`Expected a supported ${id} pattern.`);
+  }
+  return structuredClone(pattern.spec);
+}
+
+/** The revenue sample with its rows repeated to `count`, which still draws well under 16 KB. */
+function revenueRows(count: number) {
+  const rows = revenueSpec.data;
+  const data = Array.from({ length: count }, (_, index) => ({
+    ...rows[index % rows.length],
+    id: `row-${index}`,
+  }));
+  return { ...structuredClone(revenueSpec), data };
+}

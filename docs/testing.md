@@ -2,8 +2,8 @@
 
 | Test | Where it goes | What it covers |
 | --- | --- | --- |
-| Unit | `src/**/*.test.ts`, for example `src/core/history.test.ts`, beside the module it tests | Pure logic and edge cases in Node. |
-| Browser integration | `src/**/*.browser.test.tsx`, for example `src/editor/history.browser.test.tsx` | App behavior in Chromium. Use this for new UI cases by default. |
+| Unit | `packages/core/{src,test}/**/*.test.ts` and `apps/web/src/**/*.test.ts`, for example `packages/core/src/history.test.ts`, beside the module it tests | Pure logic and edge cases in Node. |
+| Browser integration | `apps/web/src/**/*.browser.test.tsx`, for example `apps/web/src/editor/history.browser.test.tsx` | App behavior in Chromium. Use this for new UI cases by default. |
 | End to end | `e2e/*.spec.ts`, for example `e2e/studio.spec.ts` | Journeys and browser boundaries against the built app. |
 
 ## Full gate
@@ -12,22 +12,22 @@ The gate is `bun run lint && bun run typecheck && bun run test && bun run test:e
 
 ## Browser integration
 
-Import `renderStudio` from `src/test/studio.tsx`. Call it once per test. It deletes the library database before seeding IndexedDB, mounts the real app with its providers and styles, and clears the app, database, local storage and hash after the test.
+Import `renderStudio` from `apps/web/src/test/studio.tsx`. Call it once per test. It deletes the library database before seeding IndexedDB, mounts the real app with its providers and styles, and clears the app, database, local storage and hash after the test.
 
 - Omit `hash` to open the primary project on Visualize, Refine. Pass a step hash such as `#/data` to open that chart at the step. Pass `#/` to open the library, or a full app hash to exercise a route as written.
 - `project` takes the primary `StudioProject`. It defaults to the revenue sample.
 - `charts` takes additional projects to store before the primary project.
 - `viewport` takes `{ width, height }` and defaults to 1280 by 900 pixels. The editor uses the desk layout at every width, with a 1024px minimum width. Test narrow chart output with the Phone preview preset.
 
-`src/test/storage.ts` provides `seedLegacyDraft(raw)` to write the former draft key before mounting. Call `failChartWrites()` after the harness seeds the charts to make IndexedDB body writes throw `QuotaExceededError`. Call `restoreChartWrites()` within the test to retry a save. The harness restores the method after the test.
+`apps/web/src/test/storage.ts` provides `seedLegacyDraft(raw)` to write the former draft key before mounting. Call `failChartWrites()` after the harness seeds the charts to make IndexedDB body writes throw `QuotaExceededError`. Call `restoreChartWrites()` within the test to retry a save. The harness restores the method after the test.
 
 Start with `const studio = await renderStudio()`. Query by role and name with `studio.getByRole(...)`, send keyboard input with `studio.userEvent`, and use `await expect.element(locator)` to wait for the UI to update.
 
-Install Chromium with `bunx playwright install chromium`. `bun run test` runs the `core` and `app` projects. Run one browser file headless, or open Chromium and watch it rerun on edits.
+Install Chromium with `bunx playwright install chromium`. `bun run test` runs the `core`, `web-node` and `web-browser` projects. Run one browser file headless, or open Chromium and watch it rerun on edits.
 
 ```sh
-bun run test -- src/editor/history.browser.test.tsx
-bunx vitest --watch --project app --browser.headless=false src/editor/history.browser.test.tsx
+bun run test -- apps/web/src/editor/history.browser.test.tsx
+bunx vitest --watch --project web-browser --browser.headless=false apps/web/src/editor/history.browser.test.tsx
 ```
 
 ## Playwright keep list

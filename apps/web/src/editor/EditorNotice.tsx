@@ -1,0 +1,178 @@
+/** The editor's inline notices and the actions that recover from failed saves. */
+
+import type { StudioProject } from '@openstudio/core/project';
+import { type JSX, useState } from 'react';
+import { Button, Notice } from '../ui';
+import { useEditor } from './EditorProvider';
+import { RepeatFixes } from './RepeatFixes';
+import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
+import type { EditorNotice as EditorNoticeState } from './state/state';
+
+const FAILED_SAVE_TITLE = 'Your changes are not saved in this browser';
+const STORAGE_FULL_TITLE = 'This browser is out of space';
+const CONFLICT_TITLE = 'This chart was changed in another tab.';
+
+function DownloadProject(): JSX.Element {
+  const { downloadProject, primaryAction } = useEditor();
+  return (
+    <Button
+      variant={selectActionVariant(primaryAction, 'downloadProject')}
+      onPress={downloadProject}
+    >
+      Download project
+    </Button>
+  );
+}
+
+function DismissNotice(): JSX.Element {
+  const { dispatch } = useEditor();
+  return (
+    <Button
+      variant="ghost"
+      icon="close"
+      aria-label="Dismiss notification"
+      onPress={() => dispatch({ type: 'noticeDismissed' })}
+    />
+  );
+}
+
+function formatEditTime(at: number): string {
+  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(at);
+}
+
+function StorageFullNotice(): JSX.Element {
+  const { retrySave, state } = useEditor();
+  const unsavedTime = state.unsavedSince === null ? null : formatEditTime(state.unsavedSince);
+  return (
+    <Notice
+      tone="danger"
+      title={STORAGE_FULL_TITLE}
+      actions={
+        <>
+          <DownloadProject />
+          <Button onPress={retrySave}>Try saving again</Button>
+          <a
+            href="#/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 no-underline transition-chrome hover:bg-panel hover:text-ink focus-visible:focus-ring"
+          >
+            Open library
+          </a>
+        </>
+      }
+    >
+      {unsavedTime && (
+        <>
+          <span>Edits since {unsavedTime} are only in this tab.</span>{' '}
+        </>
+      )}
+      <span>
+        Closing this tab will lose your unsaved edits. Download this project to keep your work.
+        Saving starts again when you choose Try saving again.
+      </span>
+    </Notice>
+  );
+}
+
+function ConflictNotice(): JSX.Element {
+  const { resolveConflict } = useEditor();
+  return (
+    <Notice
+      tone="danger"
+      title={CONFLICT_TITLE}
+      actions={
+        <>
+          <Button onPress={() => resolveConflict('reload')}>Load the newer version</Button>
+          <Button onPress={() => resolveConflict('keep')}>Keep this tab's version</Button>
+        </>
+      }
+    />
+  );
+}
+
+/** Keeps recovery actions only while the refused project remains current. */
+function RepeatNoticeActions({
+  repeats,
+}: {
+  repeats: NonNullable<EditorNoticeState['repeats']>;
+}): JSX.Element | null {
+  const { state, dispatch } = useEditor();
+  const present = state.history.present;
+  const [project, setProject] = useState<StudioProject | null>(present);
+  if (project && project !== present) setProject(null);
+  if (project !== present) return null;
+  return <RepeatFixes {...repeats} onApplied={() => dispatch({ type: 'noticeDismissed' })} />;
+}
+
+function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
+  if (!selectNoticeOffersDownload(notice)) {
+    return (
+      <Notice
+        tone={notice.tone}
+        isLive={notice.tone !== 'info'}
+        title={notice.message}
+        actions={
+          <>
+            {notice.repeats && <RepeatNoticeActions repeats={notice.repeats} />}
+            <DismissNotice />
+          </>
+        }
+      />
+    );
+  }
+  const recovered = notice.kind === 'full';
+  return (
+    <Notice
+      tone={recovered ? 'info' : notice.tone}
+      isLive={!recovered}
+      title={recovered ? 'Your changes are saved' : FAILED_SAVE_TITLE}
+      actions={
+        <>
+          <DownloadProject />
+          <DismissNotice />
+        </>
+      }
+    >
+      {!recovered && notice.message}
+    </Notice>
+  );
+}
+
+/** A number that rises each time `notice` changes identity, for keying what each notice mounts. */
+function useNoticeSerial(notice: EditorNoticeState | null): number {
+  const [seen, setSeen] = useState({ notice, serial: 0 });
+  if (seen.notice !== notice) {
+    const next = { notice, serial: seen.serial + 1 };
+    setSeen(next);
+    return next.serial;
+  }
+  return seen.serial;
+}
+
+/** Announces new notices through a mounted status region or the visible alert. */
+export function EditorNotice(): JSX.Element {
+  const { state } = useEditor();
+  const { notice } = state;
+  const serial = useNoticeSerial(notice);
+  const showsStorageFull = state.saveFailureKind === 'full';
+  const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
+  const otherNotice =
+    notice?.source === 'conflict' || (showsStorageFull && notice?.source === 'save')
+      ? null
+      : notice;
+  return (
+    <>
+      <output aria-label="Notifications" className="sr-only">
+        <span key={serial}>{notice?.tone === 'info' ? notice.message : ''}</span>
+      </output>
+      {(showsStorageFull || showsConflict || otherNotice) && (
+        <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
+          {showsStorageFull && <StorageFullNotice />}
+          {showsConflict && <ConflictNotice />}
+          {otherNotice && <NoticeContent key={serial} notice={otherNotice} />}
+        </section>
+      )}
+    </>
+  );
+}

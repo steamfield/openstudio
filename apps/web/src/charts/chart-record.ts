@@ -1,0 +1,46 @@
+/** Builds the stored metadata of readable charts: titles, sizes and thumbnails. */
+
+import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import type { ChartMeta } from '../store/types';
+import { thumbnailFor } from './thumbnail';
+
+/** The chart's title text, with a fallback for empty titles. */
+export function chartTitle(spec: SupportedSpec): string {
+  const title = spec.chrome?.title;
+  const value = typeof title === 'string' ? title : title?.text;
+  return value?.trim() ? value : 'Untitled chart';
+}
+
+/** Builds metadata for a readable project, retaining its identity and creation time on edit. */
+export function recordFor(
+  project: StudioProject,
+  previous: ChartMeta | null,
+  now: number,
+): ChartMeta {
+  return {
+    id: previous?.id ?? crypto.randomUUID(),
+    title: chartTitle(project.spec),
+    typeLabel: CHART_TYPE_LABELS[project.chartType],
+    createdAt: previous?.createdAt ?? now,
+    updatedAt: now,
+    revision: previous?.revision ?? 0,
+    bytes: new TextEncoder().encode(serializeProject(project)).length,
+    formatVersion: project.version,
+    status: 'ok',
+  };
+}
+
+/** Returns `meta` carrying `thumbnail`, or `meta` unchanged when there is no thumbnail. */
+export function withThumbnail(meta: ChartMeta, thumbnail: string | null): ChartMeta {
+  return thumbnail ? { ...meta, thumbnail } : meta;
+}
+
+/**
+ * Builds metadata for a chart about to be stored for the first time, under a fresh id,
+ * with its generated thumbnail when the chart has one.
+ */
+export function newChartMeta(project: StudioProject, now: number): ChartMeta {
+  return withThumbnail(recordFor(project, null, now), thumbnailFor(project.spec));
+}

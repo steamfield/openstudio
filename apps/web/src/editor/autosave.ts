@@ -1,0 +1,230 @@
+/**
+ * Saves the open chart's edits after a short delay, on demand when the editor
+ * flushes, and once more when the author leaves the chart.
+ */
+
+import { ImportRefusedError } from '@openstudio/core/errors';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import {
+  type Dispatch,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
+import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
+import { parseAppRoute } from '../app/routes';
+import { chartTitle } from '../charts/chart-record';
+import type { ChartSession, SaveResult } from '../charts/chart-session';
+import { openLibrary } from './open-chart';
+import type { ChartAccess, EditorAction, EditorState } from './state/state';
+
+/** How long autosave waits after an edit before it writes the chart. */
+export const AUTOSAVE_DELAY_MS = 350;
+
+function reportSave(dispatch: Dispatch<EditorAction>, saved: SaveResult): void {
+  if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
+  else if (saved.status === 'conflict')
+    dispatch({ type: 'saveConflicted', current: saved.current });
+  else dispatch({ type: 'saveFailed', kind: saved.status, message: saved.message });
+}
+
+/** The project as a download offer, or undefined when it cannot be serialized. */
+function heldDownload(project: StudioProject): AppDownload | undefined {
+  try {
+    return { name: 'openchart.studio.json', contents: serializeProject(project) };
+  } catch (cause) {
+    // A project over the size limit has no file to offer; the failed save already logged it.
+    if (cause instanceof ImportRefusedError) return undefined;
+    console.error('Could not hold the unsaved project for download.', cause);
+    return undefined;
+  }
+}
+
+/**
+ * Tells the author that the edits they left with were lost. On the library with
+ * no notice yet, the library opens with it. On the library with a notice, such
+ * as Delete's, that notice already says what was kept, so this one is added
+ * only when it does not. Anywhere else, such as another chart, the notice waits
+ * for the next library screen. The notice offers the project to download.
+ */
+function reportUnsavedLeave(project: StudioProject): void {
+  const notice: AppNotice = {
+    message: `Your latest edits to ${chartTitle(project.spec)} were not saved.`,
+    download: heldDownload(project),
+  };
+  const onLibrary = parseAppRoute(location.hash).name === 'library';
+  const existing = readAppNotice();
+  if (onLibrary && !existing) openLibrary(notice, true);
+  else if (!onLibrary) showAppNotice(notice);
+  else if (existing && !existing.message.includes('not saved'))
+    showAppNotice({
+      ...existing,
+      message: `${existing.message} ${notice.message}`,
+      download: notice.download,
+    });
+}
+
+interface SaveAttempt {
+  session: ChartSession;
+  project: StudioProject;
+  completion: Promise<boolean>;
+}
+
+function useChartSave(
+  session: ChartSession | null,
+  latestState: RefObject<EditorState>,
+  dispatch: Dispatch<EditorAction>,
+) {
+  const currentSession = useRef<ChartSession | null>(null);
+  const savedProject = useRef<StudioProject | null>(null);
+  const writing = useRef<SaveAttempt | null>(null);
+  useLayoutEffect(() => {
+    currentSession.current = session;
+    savedProject.current = latestState.current.history.present;
+    writing.current = null;
+    return () => {
+      currentSession.current = null;
+    };
+  }, [session, latestState]);
+
+  const write = useCallback(
+    async (overwrite = false) => {
+      if (!session || latestState.current.access !== 'owner') return false;
+      const project = latestState.current.history.present;
+      const previous = writing.current;
+      if (!overwrite && previous?.session === session && previous.project === project)
+        return previous.completion;
+
+      if (currentSession.current === session) dispatch({ type: 'saveScheduled' });
+      const completion = (overwrite ? session.overwrite(project) : session.save(project)).then(
+        (saved) => {
+          const latest = writing.current?.completion === completion;
+          if (latest) writing.current = null;
+          if (currentSession.current === session) {
+            if (saved.status !== 'saved') reportSave(dispatch, saved);
+            else if (latest) {
+              savedProject.current = project;
+              if (latestState.current.history.present === project) reportSave(dispatch, saved);
+            }
+          }
+          return saved.status === 'saved';
+        },
+      );
+      writing.current = { session, project, completion };
+      return completion;
+    },
+    [session, latestState, dispatch],
+  );
+  // Reads the session this render opened, not currentSession, which is already null when
+  // the leave save asks during unmount.
+  const hasUnsavedEdits = useCallback(
+    () =>
+      session !== null &&
+      (writing.current !== null || savedProject.current !== latestState.current.history.present),
+    [session, latestState],
+  );
+  const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
+  return { write, hasUnsavedEdits, pendingWrite };
+}
+
+/**
+ * Writes any unsaved edit when the editor leaves the chart, even one whose
+ * save already failed, and reports a failed final write on the library.
+ * Its cleanup runs before useChartLock's, so the lock waits for this write.
+ */
+function useLeaveSave(
+  session: ChartSession | null,
+  latestState: RefObject<EditorState>,
+  write: () => Promise<boolean>,
+  hasUnsavedEdits: () => boolean,
+): void {
+  useEffect(() => {
+    if (!session) return;
+    return () => {
+      const next = parseAppRoute(location.hash);
+      if (next.name === 'chart' && next.id === session.id) return;
+      // A viewer's dropped edits were reported when the lock was lost.
+      if (latestState.current.access !== 'owner' || !hasUnsavedEdits()) return;
+      const project = latestState.current.history.present;
+      void write().then((saved) => {
+        if (!saved) reportUnsavedLeave(project);
+      });
+    };
+  }, [session, latestState, write, hasUnsavedEdits]);
+}
+
+/** What {@link useAutosave} returns. */
+export interface AutosaveHandle {
+  /** Saves now, or with `overwrite` replaces another tab's newer version; resolves whether it saved. */
+  save(overwrite?: boolean): Promise<boolean>;
+  /** Saves any unsaved edit now; resolves true when nothing is left unsaved. */
+  flush(): Promise<boolean>;
+  /** Stops autosave when the lock is lost and reports whether edits were left unsaved. */
+  stop(): boolean;
+  /** The save still being written, if any. */
+  pendingWrite(): Promise<boolean> | null;
+}
+
+/** Saves edits after a short delay or immediately when the editor needs to flush. */
+export function useAutosave(
+  present: StudioProject,
+  session: ChartSession | null,
+  latestState: RefObject<EditorState>,
+  dispatch: Dispatch<EditorAction>,
+  access: ChartAccess,
+): AutosaveHandle {
+  const { write, hasUnsavedEdits, pendingWrite } = useChartSave(session, latestState, dispatch);
+  useLeaveSave(session, latestState, write, hasUnsavedEdits);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  const save = useCallback(
+    (overwrite = false) => {
+      cancel();
+      return write(overwrite);
+    },
+    [cancel, write],
+  );
+
+  useEffect(() => {
+    // A viewer schedules nothing; write() refuses too, for saves the flush paths start.
+    if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
+    dispatch({ type: 'saveScheduled' });
+    const flush = () => {
+      if (timer.current === scheduled && latestState.current.history.present === present)
+        void save();
+    };
+    const saveUnsaved = () => {
+      if (hasUnsavedEdits()) void save();
+    };
+    const whenHidden = () => {
+      if (document.visibilityState === 'hidden') saveUnsaved();
+    };
+    const scheduled = setTimeout(flush, AUTOSAVE_DELAY_MS);
+    timer.current = scheduled;
+    window.addEventListener('pagehide', saveUnsaved);
+    document.addEventListener('visibilitychange', whenHidden);
+    return () => {
+      if (timer.current === scheduled) timer.current = null;
+      clearTimeout(scheduled);
+      window.removeEventListener('pagehide', saveUnsaved);
+      document.removeEventListener('visibilitychange', whenHidden);
+    };
+  }, [present, session, latestState, dispatch, save, hasUnsavedEdits, access]);
+
+  const flush = useCallback(async () => {
+    // The document menu can commit a typed title just before invoking a chart action.
+    await Promise.resolve();
+    return !hasUnsavedEdits() || save();
+  }, [hasUnsavedEdits, save]);
+  // Run when the lock is lost: no save may follow, so report whether edits were dropped.
+  const stop = useCallback(() => {
+    cancel();
+    return hasUnsavedEdits();
+  }, [cancel, hasUnsavedEdits]);
+  return { save, flush, stop, pendingWrite };
+}

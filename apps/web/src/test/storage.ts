@@ -1,0 +1,70 @@
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { openDB } from 'idb';
+import { onTestFinished } from 'vitest';
+import { recordFor } from '../charts/chart-record';
+import { LIBRARY_DB, openStore } from '../store/open-store';
+
+const originalPut = IDBObjectStore.prototype.put;
+
+/** Seeds the original draft key before mounting the app. */
+export function seedLegacyDraft(raw: string): void {
+  localStorage.setItem('openchart.studio.draft.v1', raw);
+}
+
+/** Makes the browser reject body writes with a quota error until restored. */
+export function failChartWrites(): void {
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, value, key) {
+    if (this.name === 'bodies')
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    return originalPut.call(this, value, key);
+  };
+  onTestFinished(restoreChartWrites);
+}
+
+/** Restores the browser's regular IndexedDB writes. */
+export function restoreChartWrites(): void {
+  IDBObjectStore.prototype.put = originalPut;
+}
+
+/** Stores an unreadable chart using the same store as the mounted app. */
+export async function seedDamagedChart(raw: string, id = 'damaged-chart'): Promise<void> {
+  const { store } = await openStore();
+  await store.put({
+    meta: {
+      ...recordFor(newProject(revenueSpec), null, Date.now()),
+      id,
+      title: 'Damaged chart',
+      status: 'damaged',
+      statusReason: "This chart's file is damaged and cannot be opened here.",
+      formatVersion: null,
+      bytes: new TextEncoder().encode(raw).length,
+    },
+    body: raw,
+  });
+}
+
+/**
+ * Holds chart writes until the returned release function is called.
+ * @throws {DOMException} If the library database cannot be opened.
+ */
+export async function holdChartWrites(): Promise<() => Promise<void>> {
+  const db = await openDB(LIBRARY_DB);
+  const transaction = db.transaction('bodies', 'readwrite');
+  const deadline = performance.now() + 10_000;
+  let released = false;
+  const held = (async () => {
+    try {
+      while (!released && performance.now() < deadline) await transaction.store.count();
+      await transaction.done;
+      return released;
+    } finally {
+      db.close();
+    }
+  })();
+  return async () => {
+    released = true;
+    if (!(await held))
+      throw new Error('The test did not release chart writes before the deadline.');
+  };
+}

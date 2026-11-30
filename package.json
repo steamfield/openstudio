@@ -1,18 +1,50 @@
 {
-  "name": "@opendata-ai/openstudio",
+  "name": "openstudio-workspace",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 6007 --strictPort",
-    "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 6008 --strictPort",
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build",
+    "preview": "bun run --cwd apps/web preview",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check src",
+    "lint": "biome check apps packages",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
-  "dependencies": {
+  "devDependencies": {
+    "@openstudio/core": "workspace:*",
+    "@biomejs/biome": "catalog:",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/d3-dsv": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "fake-indexeddb": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vitest-browser-react": "catalog:"
+  },
+  "description": "Browser-only visualization authoring powered by OpenChart",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tryopendata/openstudio.git"
+  },
+  "homepage": "https://tryopendata.github.io/openstudio/",
+  "packageManager": "bun@1.4.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "catalog": {
     "@opendata-ai/openchart-core": "9.6.1",
     "@opendata-ai/openchart-engine": "9.6.1",
     "@opendata-ai/openchart-vanilla": "9.6.1",
@@ -23,9 +55,7 @@
     "react-aria-components": "1.22.1",
     "react-dom": "19.3.1",
     "read-excel-file": "9.3.17",
-    "world-atlas": "2.0.2"
-  },
-  "devDependencies": {
+    "world-atlas": "2.0.2",
     "@biomejs/biome": "2.4.4",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
@@ -40,16 +70,5 @@
     "vite": "8.4.0",
     "vitest": "5.1.2",
     "vitest-browser-react": "2.3.0"
-  },
-  "description": "Browser-only visualization authoring powered by OpenChart",
-  "license": "Apache-2.0",
-  "engines": {
-    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/tryopendata/openstudio.git"
-  },
-  "homepage": "https://tryopendata.github.io/openstudio/",
-  "packageManager": "bun@1.4.2"
+  }
 }

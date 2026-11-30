@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { workbookBytes } from '../src/test/xlsx-fixture';
+import { workbookBytes } from '../apps/web/src/test/xlsx-fixture';
 import { cell, expectCell } from './support/grid';
 
 /**
