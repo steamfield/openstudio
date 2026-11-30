@@ -8,8 +8,8 @@ import { expectEdit } from './operation-assertions';
 import { refineProject } from './refine-projects';
 
 /** Builds a gallery project with explicit authored settings. @throws {Error} When the fixture is not a chart. */
-export function authored(type: Exclude<GalleryTypeId, 'table'>, edit: (chart: ChartSpec) => void): StudioProject {
-  const project = refineProject(type);
+export function authored(type: Exclude<GalleryTypeId, 'table'>, edit: (chart: ChartSpec) => void, rows?: string): StudioProject {
+  const project = refineProject(type, rows);
   const chart = chartOf(project.spec);
   if (!chart) throw new Error('Expected a chart.');
   const spec = structuredClone(chart);

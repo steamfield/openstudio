@@ -7,13 +7,13 @@ import { type StudioProject, updateSpec } from '../../core/project';
 import { chartOf } from '../../core/spec-kind';
 const categoryRows = 'company,region,revenue,profit\nAcme,North,20,5\nBeta,South,30,8\nCore,North,40,12';
 const seriesRows = 'year,company,revenue,region\n2023-01-01,Acme,20,North\n2023-01-01,Beta,30,South\n2024-01-01,Acme,25,North\n2024-01-01,Beta,35,South';
-/** Builds a gallery chart with settings every setter must preserve. @throws Error When the build is refused. */
-export function refineProject(type: Exclude<GalleryTypeId, 'table'>): StudioProject {
+/** Builds a gallery chart with settings every setter must preserve, from `rows` (CSV) when given. @throws Error When the build is refused. */
+export function refineProject(type: Exclude<GalleryTypeId, 'table'>, rows?: string): StudioProject {
   const series = ['stacked-bar', 'grouped-bar', 'split-bars', 'stacked-column', 'grouped-column', 'line', 'area', 'stacked-area'].includes(type);
   const assignment: ColumnAssignment = series ? { labels: ['year'], values: ['revenue'], groupBy: ['company'] } :
     type === 'histogram' ? {values: ['revenue']} : type === 'point' ? {x: ['revenue'], y: ['profit'], groupBy: ['region']} :
     type === 'range' ? {labels: ['company'], values: ['revenue'], end: ['profit']} : {labels: ['company'], values: ['revenue']};
-  const built = applyOperation(newChartFromText(series ? seriesRows : categoryRows), { name: 'chartType.choose', input: {type, assignment} }, {now: () => 0, newId: () => 'refine-id'});
+  const built = applyOperation(newChartFromText(rows ?? (series ? seriesRows : categoryRows)), { name: 'chartType.choose', input: {type, assignment} }, {now: () => 0, newId: () => 'refine-id'});
   if (!built.ok) throw new Error(built.message);
   const chart = chartOf(built.project.spec);
   if (!chart) throw new Error('Expected a chart.');

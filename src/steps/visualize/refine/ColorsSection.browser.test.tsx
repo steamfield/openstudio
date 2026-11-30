@@ -11,6 +11,11 @@ import type { Studio } from '../../../test/visualize-step';
 import { chooseSample, preview, readDocument, sectionHead } from '../../../test/visualize-step';
 import { Section } from '../../../ui';
 
+/** The drawn chart, without the engine's accessible data table beside it. */
+function chartImage(studio: Studio) {
+  return preview(studio).getByRole('img', { name: /^Line chart showing / });
+}
+
 function categoryColors(scope: Pick<Studio, 'getByRole'>, count: number) {
   return scope.getByRole('group', { name: `Colors ${count} categories`, exact: true });
 }
@@ -42,7 +47,7 @@ test('highlighting Amazon mutes the other series and Undo restores all custom co
       .element(studio.getByRole('img', { name: `${name} is muted`, exact: true }))
       .toBeVisible();
   for (const name of ['Amazon', 'Apple', 'Microsoft', 'Alphabet', 'Meta'])
-    await expect.element(preview(studio).getByText(name, { exact: true })).toBeVisible();
+    await expect.element(chartImage(studio).getByText(name, { exact: true })).toBeVisible();
   await undo.click();
   expect(await readDocument(studio)).toEqual(before);
 });
@@ -101,14 +106,17 @@ test('choosing Blues changes every series swatch and names the undo', async () =
     .toHaveAccessibleDescription('Use the Blues palette');
 });
 test.each([13, 21])('%i categories explain color repetition and row limits', async (count) => {
-  const project = authored('bar', (chart) => {
-    chart.data = Array.from({ length: count }, (_, index) => ({
-      company: `Category ${index}`,
-      revenue: index + 1,
-      _rowId: `row-${index}`,
-    }));
-    chart.encoding.color = { field: 'company', type: 'nominal' };
-  });
+  const rows = [
+    'company,revenue',
+    ...Array.from({ length: count }, (_, i) => `Category ${i},${i + 1}`),
+  ];
+  const project = authored(
+    'bar',
+    (chart) => {
+      chart.encoding.color = { field: 'company', type: 'nominal' };
+    },
+    rows.join('\n'),
+  );
   const studio = await renderStudio({ project });
   await expect
     .element(
