@@ -84,25 +84,3 @@ test('Cmd/Ctrl+Z outside a text field undoes the named step', async () => {
     .element(historyButton(studio, 'Redo'))
     .toHaveAccessibleDescription('Set motion to off');
 });
-
-test('the Data toolbar’s Undo shows the same label on keyboard focus', async () => {
-  const studio = await renderStudio({ viewport: { width: 390, height: 844 } });
-  await studio.getByRole('button', { name: /^Editor panel,/ }).click();
-  await setMotionOff(studio);
-  const data = studio
-    .getByRole('navigation', { name: 'Steps' })
-    .getByRole('link', { name: 'Data' });
-  await data.click();
-  await expect.element(data).toHaveAttribute('aria-current', 'step');
-
-  const undo = historyButton(studio, 'Undo');
-  await expect.element(undo).toHaveAccessibleDescription('Set motion to off');
-  // Start at Undo, then leave and return with Tab to reveal the keyboard tooltip.
-  (await undo.findElement()).focus();
-  await studio.userEvent.tab({ shift: true });
-  await studio.userEvent.tab();
-  await expect.element(undo).toHaveFocus();
-  await expect
-    .element(studio.getByRole('tooltip').filter({ hasText: /^Undo: set motion to off$/ }))
-    .toBeVisible();
-});

@@ -14,8 +14,7 @@ const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 test('choosing a workbook through "Choose a file" opens the Data step with its rows', async ({
   page,
-}, info) => {
-  test.skip(info.project.name !== 'studio-desktop', 'Runs on desktop only');
+}) => {
   const budget = workbookBytes([
     {
       name: 'Budget',

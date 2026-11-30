@@ -15,8 +15,6 @@ import { run } from '../../test/fixtures/operation-assertions';
 import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
-const PHONE = { width: 390, height: 844 };
-
 function grid(studio: Studio) {
   return studio.getByRole('region', { name: 'Data editor' });
 }
@@ -184,15 +182,4 @@ test('a new date pattern re-reads the written dates', async () => {
     .element(columnButton(grid(studio), 'Day'))
     .toHaveAccessibleName('Day column, Date, as MM/DD/YYYY. Open column menu');
   expect(await sourceValues(studio, 'Day')).toEqual(['2020-03-04', '2021-05-06']);
-});
-
-test('on a phone the column menu reads a column as another type', async () => {
-  const studio = await renderStudio({ hash: '#/data', viewport: PHONE });
-  await importData(studio, 'Region,Rate\nNorth,10\nSouth,20');
-  await readAs(studio, 'Rate', 'Text');
-  await expect.element(undoButton(studio)).toHaveAccessibleDescription('Read Rate as text');
-  await expect
-    .element(columnButton(grid(studio), 'Rate'))
-    .toHaveAccessibleName('Rate column, Text. Open column menu');
-  expect(await sourceValues(studio, 'Rate')).toEqual(['10', '20']);
 });

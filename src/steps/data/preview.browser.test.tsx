@@ -2,9 +2,8 @@ import { expect, test, vi } from 'vitest';
 import { choose, goToTab, preview, type Studio } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
 
-async function openMap(studio: Studio, phone = false) {
+async function openMap(studio: Studio) {
   await studio.getByRole('button', { name: 'A geographic lens', exact: true }).click();
-  if (phone) await studio.getByRole('button', { name: /^Editor panel,/ }).click();
   await goToTab(studio, 'Refine');
 }
 
@@ -50,15 +49,18 @@ test('missing-data hatches stay valid while map appearance updates', async () =>
 });
 
 test.each([
-  { name: 'desktop', width: 1280, height: 900, phone: false },
-  { name: 'phone', width: 390, height: 844, phone: true },
-])('map legend labels use dollars without overlapping on $name', async ({
-  width,
-  height,
-  phone,
-}) => {
+  { name: 'on desktop', width: 1280, height: 900, phone: false },
+  { name: 'at the Phone preview', width: 1280, height: 900, phone: true },
+])('map legend labels use dollars without overlapping $name', async ({ width, height, phone }) => {
   const studio = await renderStudio({ hash: '#/data', viewport: { width, height } });
-  await openMap(studio, phone);
+  await openMap(studio);
+  if (phone) {
+    await studio
+      .getByRole('radiogroup', { name: 'Preview width' })
+      .getByText('Phone', { exact: true })
+      .click();
+    await expect.poll(() => preview(studio).element().clientWidth).toBe(320);
+  }
   await choose(studio, 'Number format', 'Automatic');
   const labels = preview(studio).getByText(/^\$[\d,]+$/);
   await expect.element(labels.first()).not.toBeInTheDocument();
@@ -78,9 +80,9 @@ test.each([
 });
 
 test.each([
-  { name: 'desktop', width: 1280, height: 900 },
-  { name: 'phone', width: 390, height: 844 },
-])('table search keeps keyboard focus through filtering and preview resize on $name', async ({
+  { name: 'on desktop', width: 1280, height: 900 },
+  { name: 'at the Phone preview', width: 1280, height: 900 },
+])('table search keeps keyboard focus through filtering and preview resize $name', async ({
   name,
   width,
   height,
@@ -88,6 +90,13 @@ test.each([
   const studio = await renderStudio({ hash: '#/data', viewport: { width, height } });
   await studio.getByRole('button', { name: 'The details matter', exact: true }).click();
   const chart = preview(studio);
+  if (name === 'at the Phone preview') {
+    await studio
+      .getByRole('radiogroup', { name: 'Preview width' })
+      .getByText('Phone', { exact: true })
+      .click();
+    await expect.poll(() => chart.element().clientWidth).toBe(320);
+  }
   const search = chart.getByRole('searchbox', { name: 'Search table' });
   const result = chart.getByRole('row', { name: /^MSFT\b/ });
   const grid = chart.getByRole('grid');
@@ -106,7 +115,7 @@ test.each([
     await vi.runOnlyPendingTimersAsync();
     await expect.element(result).toBeVisible();
     expect(grid.getByRole('row').elements()).toHaveLength(2);
-    if (name === 'phone') {
+    if (name === 'at the Phone preview') {
       await expect
         .element(result.getByLabelText('More details for MSFT', { exact: true }))
         .toBeVisible();

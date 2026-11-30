@@ -167,7 +167,7 @@ export function EditorNotice(): JSX.Element {
         <span key={serial}>{notice?.tone === 'info' ? notice.message : ''}</span>
       </output>
       {(showsStorageFull || showsConflict || otherNotice) && (
-        <section aria-label="Notification" className="min-w-0 px-4 lg:col-span-2 lg:row-start-2">
+        <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
           {showsStorageFull && <StorageFullNotice />}
           {showsConflict && <ConflictNotice />}
           {otherNotice && <NoticeContent key={serial} notice={otherNotice} />}

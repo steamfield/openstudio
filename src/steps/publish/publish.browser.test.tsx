@@ -24,7 +24,6 @@ test.each([500, 700])('Publish reports only points outside range maximum %i', as
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
-const PHONE = { width: 390, height: 844 };
 const TABLE_COLUMNS = ['ticker', 'name', 'sector', 'price', 'ytdChange', 'trend'] as const;
 
 function step(studio: Studio, name: string | RegExp) {
@@ -43,13 +42,6 @@ async function publishTable(studio: Studio) {
   await step(studio, 'Data').click();
   await studio.getByRole('button', { name: 'The details matter', exact: true }).click();
   await step(studio, /^Publish(, \d+ checks?)?$/).click();
-}
-
-async function openPublishSheet(studio: Studio) {
-  const handle = studio.getByRole('button', { name: 'Editor panel, Publish', exact: true });
-  await expect.element(handle).toHaveAttribute('aria-expanded', 'false');
-  await handle.click();
-  await expect.element(handle).toHaveAttribute('aria-expanded', 'true');
 }
 
 test('the Publish deep link opens Checks with SVG selected for a chart', async () => {
@@ -117,11 +109,9 @@ test('charts offer SVG, PNG and CSV while tables offer PNG and CSV', async () =>
     .toBeChecked();
 });
 
-// On a phone, so the export is also reached through the Publish sheet.
-test('table CSV export on a phone hands every column and row to the browser', async () => {
-  const studio = await renderStudio({ viewport: PHONE });
+test('table CSV export hands every column and row to the browser', async () => {
+  const studio = await renderStudio();
   await publishTable(studio);
-  await openPublishSheet(studio);
   const files: { name: string; text: Promise<string> }[] = [];
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
     this: HTMLAnchorElement,

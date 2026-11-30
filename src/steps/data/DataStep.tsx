@@ -42,7 +42,7 @@ export function DataStep(): JSX.Element {
   usePasteData();
 
   return (
-    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-desk">
+    <div className="grid min-w-0 grid-cols-desk">
       <div className="min-w-0">
         <DataToolbar />
         <TableBar />
@@ -57,7 +57,7 @@ export function DataStep(): JSX.Element {
       </div>
       <aside
         aria-label="Recipe and samples"
-        className="flex min-w-0 flex-col border-t border-line-strong lg:border-t-0 lg:border-l"
+        className="flex min-w-0 flex-col border-line-strong border-l"
       >
         <div className="grow">
           <Section title="Recipe" meta={recipeMeta(project.recipe)}>

@@ -1,4 +1,4 @@
-/** Two-tab Web Locks and BroadcastChannel coordination across desktop and WebKit. */
+/** Two-tab Web Locks and BroadcastChannel coordination in desktop Chromium. */
 
 import { expect, test } from '@playwright/test';
 import { libraryChart, openLibrary } from './support/library';
@@ -16,12 +16,7 @@ import {
 
 const SAMPLE_TITLE = 'Amazon pulls away from its peers';
 
-test('closing the owning tab promotes a waiting viewer tab at once', async ({ context }, info) => {
-  test.skip(
-    !['studio-desktop', 'studio-webkit'].includes(info.project.name),
-    'Runs on desktop and WebKit',
-  );
-
+test('closing the owning tab promotes a waiting viewer tab at once', async ({ context }) => {
   const ownerTab = await context.newPage();
   await openLibrary(ownerTab);
   await libraryChart(ownerTab, SAMPLE_TITLE).click();
@@ -36,12 +31,7 @@ test('closing the owning tab promotes a waiting viewer tab at once', async ({ co
 
 test('Take over flushes a pending edit from the owner, loads it in the taker, and makes the old owner read-only', async ({
   context,
-}, info) => {
-  test.skip(
-    !['studio-desktop', 'studio-webkit'].includes(info.project.name),
-    'Runs on desktop and WebKit',
-  );
-
+}) => {
   const ownerTab = await context.newPage();
   await openLibrary(ownerTab);
   await libraryChart(ownerTab, SAMPLE_TITLE).click();

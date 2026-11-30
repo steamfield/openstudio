@@ -17,7 +17,7 @@ Import `renderStudio` from `src/test/studio.tsx`. Call it once per test. It dele
 - Omit `hash` to open the primary project on Visualize, Refine. Pass a step hash such as `#/data` to open that chart at the step. Pass `#/` to open the library, or a full app hash to exercise a route as written.
 - `project` takes the primary `StudioProject`. It defaults to the revenue sample.
 - `charts` takes additional projects to store before the primary project.
-- `viewport` takes `{ width, height }` and defaults to 1280 by 900 pixels. Pass `{ width: 390, height: 844 }` for the phone layout.
+- `viewport` takes `{ width, height }` and defaults to 1280 by 900 pixels. The editor uses the desk layout at every width, with a 1024px minimum width. Test narrow chart output with the Phone preview preset.
 
 `src/test/storage.ts` provides `seedLegacyDraft(raw)` to write the former draft key before mounting. Call `failChartWrites()` after the harness seeds the charts to make IndexedDB body writes throw `QuotaExceededError`. Call `restoreChartWrites()` within the test to retry a save. The harness restores the method after the test.
 
@@ -32,14 +32,13 @@ bunx vitest --watch --project app --browser.headless=false src/editor/history.br
 
 ## Playwright keep list
 
-Add a Playwright case only when it needs a reload, a second tab, a real download or upload, deployment wiring, or layout measurements such as overflow at a specific viewport. Test phone interactions in Vitest with a phone viewport. Name the boundary in the migration lane's brief. [Phase 7 plan](../plans/sprint-operations-library.md#phase-7-tests-on-the-trophy-runs-between-phases-2-and-3)
+Add a Playwright case only when it needs a reload, a second tab, a real download or upload, deployment wiring, or layout measurements such as overflow at a specific viewport. Test editor interactions in Vitest at a laptop viewport. Name the boundary in the migration lane's brief. [Phase 7 plan](../plans/sprint-operations-library.md#phase-7-tests-on-the-trophy-runs-between-phases-2-and-3)
 
 - `studio.spec.ts` keeps the import, correction, recommendation, edit, undo, reload and export journey, invalid imports (including malformed chrome), and map PNG export.
 - `library.spec.ts` covers chart reloads, migration (including a damaged legacy recovery), Delete and Undo across reload, and horizontal overflow at 320 pixels.
-- `shell.spec.ts` keeps step and tab restoration on reload, back and forward navigation, and horizontal overflow across steps.
-- `phone.spec.ts` keeps chart fit above the collapsed sheet and sheet overflow at the narrowest width.
-- `specimen.spec.ts` keeps the Page checks for 320px overflow and 44px press targets.
+- `shell.spec.ts` keeps step and tab restoration on reload and back and forward navigation.
+- `specimen.spec.ts` keeps the Page check for 320px overflow.
 - `table-export.spec.ts` keeps the table PNG export: a real download decoded in the page, checked for 2x preview width, colors and first-page height at the Phone and Desktop previews.
 - `project-format.spec.ts` keeps the version 2 project download check.
 
-Set `STUDIO_TEST_PORT` to an unused port when running Playwright. The `studio-narrow` profile runs the shell and phone fit and overflow checks.
+Set `STUDIO_TEST_PORT` to an unused port when running Playwright. The single `studio-desktop` project runs in Chromium.

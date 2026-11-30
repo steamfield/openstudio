@@ -13,7 +13,7 @@ import { useCanvasEdit, useCanvasParts } from './canvas/useCanvasParts';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
 import { EMPTY_SELECTION } from './state/selection';
-import { canvasInteraction, deskHint } from './state/selectors';
+import { canvasInteraction } from './state/selectors';
 import type { TableColumnSelection } from './state/state';
 import { selectedColumnIndex } from './state/table-column-selection';
 
@@ -42,13 +42,11 @@ export interface CanvasProps {
   isHidden: boolean;
 }
 
-/** In the large grid the canvas fills the first column of row 3, scrolling its desk. */
+/** The canvas fills the first column of row 3, scrolling its desk. */
 const CANVAS_CLASSES =
-  'min-w-0 lg:col-start-1 lg:row-start-3 lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]';
+  'min-w-0 col-start-1 row-start-3 grid min-h-0 grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
-/** Below `sm` the desk's side margin is 8px, so a phone gives the chart its width. */
-const DESK_CLASSES =
-  'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
+const DESK_CLASSES = 'grid min-w-0 content-start gap-4 bg-panel overflow-auto p-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES =
   'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line focus-visible:focus-ring';
@@ -163,14 +161,6 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
   );
 }
 
-/** What the reader can do on the chart now: inspect values, or edit it directly. */
-function EditHint(): JSX.Element {
-  const { route } = useEditor();
-  return (
-    <p className="type-label mx-auto w-full max-w-192 text-ink-2 lg:hidden">{deskHint(route)}</p>
-  );
-}
-
 /**
  * The reader's previewed or pinned observation. It lives here rather than in the editor state, so
  * a hover re-renders the canvas alone. It clears whenever `resets` changes.
@@ -184,9 +174,9 @@ function useReaderSelection(resets: number): {
   return { current, set: (selection) => setHeld({ resets, selection }) };
 }
 
-/** The desk with its toolbar, the paper holding the chart, and the observation details. */
+/** The desk with its toolbar, the paper holding the chart, and the observation details. @throws Never. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
-  const { state, spec, previewSpec, route, isChart, hasData, previewRef } = useEditor();
+  const { state, spec, previewSpec, route, previewRef } = useEditor();
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
   const selection = useReaderSelection(state.selectionResets);
@@ -208,7 +198,6 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
       <div className={DESK_CLASSES}>
         <RepeatsBanner />
         <Paper paperRef={paperRef} isHidden={isHidden} onInspect={selection.set} />
-        {isChart && hasData && <EditHint />}
         {canvasInteraction(route, previewSpec, spec) === 'read' && (
           <ObservationDetails
             selection={selection.current}
