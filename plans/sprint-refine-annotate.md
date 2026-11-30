@@ -1977,6 +1977,7 @@ The `ChartRefine` "Descending" case is already gone (5/b). Check that `grep -rn 
 
 Demo: Refine, Vertical axis: set range 0 to empty, ticks, grid, prefix "$"; Publish warns when data falls outside the range.
 Depends on: phase 5
+Scaffold: 409357a
 
 Decisions (settled 2026-11-30): rows the boards omit (Title, Show axis, Zero baseline) stay, in the brief's order; when an authored range exists the invalid-range body ends "The chart keeps its last range until this is fixed." (otherwise "…its automatic range…"); no percent control (the parsed `%` is kept, custom mode covers it); Date labels lists Automatic first; metas as drafted ("Time axis" for temporal axes); Publish copy "N points fall outside the Y axis." with context "Data · At W px". The Refine length check runs in Vitest browser mode (no Playwright boundary).
 
@@ -2166,6 +2167,7 @@ Changes from the outline:
 
 Demo: Annotate: press Range, drag across 2020 to 2021 on the chart, the note appears selected; set "On phones" to Hide; the source line links. Refine: click the y axis, the Vertical axis section opens.
 Depends on: phase 6, phase 4
+Scaffold: 409357a
 Alt text for tables and maps: phase 4 adds `TableSpec.a11y` and `GeoMapSpec.a11y`, so lane 7/b also makes `text.setAltText` write `a11y.description` on tables and maps and deletes the refusal "Tables and maps describe themselves." (its test case is rewritten in the phase 7 scaffold).
 Engine API: the names and behavior in phase 4's EB contracts are binding (`AnnotationPlacementTool` is an object `{ type, axis? }`; `onPlacementToolChange` fires only when the engine changes the tool, never for the host's own `setPlacementTool`, so the host updates its own state when it calls it; `ChromeText.href` works on any chrome text; `responsive: 'hide'`). Where the RFC 07 items below say otherwise, phase 4 wins.
 
@@ -2557,6 +2559,7 @@ Copy: the clear button is "Clear the selection". While a section is marked its m
 
 Demo: Refine: log scale, tick interval, color by value, highlight color, line interpolation and points, labels on highlighted only, endpoint label affixes, low-contrast warning.
 Depends on: phase 6
+Scaffold: 409357a
 
 Decisions (settled 2026-11-30): the user accepted the drafted copy for controls the boards do not draw (names, undo labels, refusals as written in the test cases); color by value on bar and column only, single-hue palettes; points are chart-level `mark.point` (per-series later); tick interval on number axes only (`TimeTickStep` deferred); highlight color control on bar types only; log scale on line and point only; contrast caption below 3:1. Phase 8 starts after phase 6 lands and branches from the phase 7 scaffold commit (8/c owns `ColorsSection.tsx`/`HighlightRows.tsx`, which that scaffold touches).
 
