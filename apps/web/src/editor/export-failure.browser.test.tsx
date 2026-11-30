@@ -1,6 +1,6 @@
 /** A failed export shows one danger notice with a fixed sentence, then a later export recovers. */
 
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { captureProjectDownload } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
@@ -11,21 +11,53 @@ test('a download the browser refuses shows a danger notice without the raw error
     throw new DOMException('Blocked by the sandbox', 'SecurityError');
   });
   const exportButton = studio
-    .getByRole('group', { name: 'Export', exact: true })
-    .getByRole('button', { name: 'Export', exact: true });
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('button', { name: 'Export image', exact: true });
   await exportButton.click();
 
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
     .element(notice.getByRole('alert'))
-    .toHaveTextContent('The export could not be made. Switch to preview and try again.');
+    .toHaveTextContent('The image could not be made. Try again.');
   await expect.element(notice).not.toHaveTextContent('Blocked by the sandbox');
   expect(log.mock.calls).toEqual([['Export failed.', expect.any(DOMException)]]);
 
   click.mockRestore();
   const files = captureProjectDownload();
   await exportButton.click();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.svg']);
-  await expect.element(notice.getByText('Your SVG export is ready.')).toBeVisible();
+  await expect
+    .poll(() => files.map(({ name }) => name))
+    .toEqual(['amazon-pulls-away-from-its-peers.png']);
+  await expect.element(notice.getByText('Your PNG export is ready.')).toBeVisible();
   log.mockRestore();
+});
+
+test('a refused data download reports one failure and a later download succeeds', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const failure = new DOMException('Data download blocked', 'SecurityError');
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementationOnce(() => {
+    throw failure;
+  });
+  onTestFinished(() => {
+    click.mockRestore();
+    log.mockRestore();
+  });
+  const button = studio.getByRole('button', { name: 'Download data', exact: true });
+  await button.click();
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await expect
+    .element(notice.getByRole('alert'))
+    .toHaveTextContent('The data could not be downloaded. Try again.');
+  expect(log.mock.calls).toEqual([['Data download failed.', failure]]);
+  await expect.element(notice).not.toHaveTextContent('Your CSV export is ready.');
+  click.mockRestore();
+  const files = captureProjectDownload();
+  await button.click();
+  await expect
+    .poll(() => files.map(({ name }) => name))
+    .toEqual(['amazon-pulls-away-from-its-peers.csv']);
+  await expect
+    .element(notice.getByText('Your CSV export is ready.', { exact: true }))
+    .toBeVisible();
 });

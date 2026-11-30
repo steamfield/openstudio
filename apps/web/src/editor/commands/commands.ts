@@ -6,15 +6,14 @@ import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
-import type { Dispatch, RefObject } from 'react';
+import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
 import type { ChartStore } from '../../store/types';
-import type { PreviewHandle } from '../canvas/Preview';
 import type { EditorAction, EditorState } from '../state/state';
-import { exportAs, saveFile } from './downloads';
+import { downloadData, exportImage, saveFile } from './downloads';
 import { applyJson, type DocumentEdits, importDocument, importTable } from './importing';
 import {
   applyOperationResult,
@@ -45,8 +44,6 @@ export interface CommandDeps {
   dispatch: Dispatch<EditorAction>;
   /** Moves the editor to `route`, pushing a history entry. */
   navigate(route: EditorRoute): void;
-  /** The canvas preview, which renders image exports. */
-  preview: RefObject<PreviewHandle | null>;
   /** Storage and session controls, when the commands have a chart route. */
   chart?: {
     store: ChartStore;
@@ -125,8 +122,10 @@ export interface EditorCommands {
   retrySave(): Promise<void>;
   /** Loads the newer version or keeps this tab's version. */
   resolveConflict(choice: 'reload' | 'keep'): Promise<void>;
-  /** Exports the chart in the current format and shows a notice when it is ready or fails. */
-  exportAs(): Promise<void>;
+  /** Downloads a sized image of the preview and reports success or failure. */
+  exportImage(): Promise<void>;
+  /** Downloads the shipped rows as CSV and reports success or failure. */
+  downloadData(): void;
   /** Downloads the document as `openchart.studio.json`; a failure shows a danger notice instead. */
   downloadProject(): void;
   /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
@@ -240,7 +239,8 @@ export function createCommands(deps: CommandDeps): EditorCommands {
       if (choice === 'reload') await deps.chart?.reload();
       else await deps.chart?.save(true);
     },
-    exportAs: () => exportAs(deps),
+    exportImage: () => exportImage(deps),
+    downloadData: () => downloadData(deps),
     downloadProject: () => downloadProject(deps),
     saveFile,
   };

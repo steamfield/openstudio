@@ -159,9 +159,29 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
 
   it.each<[keyof EditorState, EditorAction, unknown]>([
     ['width', { type: 'widthChanged', width: 500 }, 500],
+    ['previewWidth', { type: 'previewWidthChanged', width: 501 }, 501],
     ['replay', { type: 'replayed' }, 1],
     ['dataView', { type: 'dataViewChanged', view: 'prepared' }, 'prepared'],
-    ['exportFormat', { type: 'exportFormatChanged', format: 'png' }, 'png'],
+    [
+      'imageOptions',
+      {
+        type: 'imageOptionsChanged',
+        options: {
+          format: 'svg',
+          size: { preset: 'phone' },
+          scale: 1,
+          background: 'transparent',
+          chartOnly: true,
+        },
+      },
+      {
+        format: 'svg',
+        size: { preset: 'phone' },
+        scale: 1,
+        background: 'transparent',
+        chartOnly: true,
+      },
+    ],
     ['question', { type: 'questionChanged', question: 'change' }, 'change'],
     ['roles', { type: 'rolesChanged', roles: { time: 'year' } }, { time: 'year' }],
     ['diagnostics', { type: 'diagnosticsChanged', diagnostics: [diagnostic] }, [diagnostic]],
@@ -169,6 +189,11 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
   ])('%s changes alone', (field, action, value) => {
     const start = initialEditorState();
     expect(run(start, action)).toEqual({ ...start, [field]: value });
+  });
+
+  it('keeps the same state object when the measured preview width is unchanged', () => {
+    const state = initialEditorState();
+    expect(run(state, { type: 'previewWidthChanged', width: state.previewWidth })).toBe(state);
   });
 
   it('counts replays up', () => {
@@ -193,13 +218,23 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'questionChanged', question: 'change' },
       { type: 'rolesChanged', roles: { time: 'year' } },
       { type: 'widthChanged', width: 320 },
+      { type: 'previewWidthChanged', width: 501 },
       { type: 'replayed' },
       { type: 'previewYearChanged', year: '2021' },
       { type: 'diagnosticsChanged', diagnostics: [diagnostic] },
       { type: 'renderFailed', message: 'Cannot draw.' },
       { type: 'renderRecovered' },
       { type: 'dataViewChanged', view: 'prepared' },
-      { type: 'exportFormatChanged', format: 'csv' },
+      {
+        type: 'imageOptionsChanged',
+        options: {
+          format: 'png',
+          size: { preset: 'chart' },
+          scale: 2,
+          background: 'theme',
+          chartOnly: false,
+        },
+      },
       { type: 'exportStarted' },
       { type: 'exportEnded', message: 'Done.' },
       { type: 'dialogOpened', dialog: 'json' },

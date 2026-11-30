@@ -181,16 +181,16 @@ test('summarized data can become an annotated chart and export to SVG', async ()
   await goToStep(studio, 'Publish');
   const publishing = studio.getByRole('complementary', { name: 'Publish' });
   await publishing
-    .getByRole('radiogroup', { name: 'Export format' })
+    .getByRole('radiogroup', { name: 'Format' })
     .getByText('SVG', { exact: true })
     .click();
   const svg = await downloadText(
     () =>
       publishing
-        .getByRole('group', { name: 'Export', exact: true })
-        .getByRole('button', { name: 'Export', exact: true })
+        .getByRole('group', { name: 'Image', exact: true })
+        .getByRole('button', { name: 'Export image', exact: true })
         .click(),
-    'openchart.svg',
+    'what-does-your-data-show.svg',
   );
   expect(svg).toContain('Target');
   const project = await downloadProject(studio);

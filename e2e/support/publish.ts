@@ -13,15 +13,16 @@ async function openPublish(page: Page): Promise<void> {
   await setSheet(page, true);
 }
 
-/** Goes to Publish, chooses `format` in "Export format", presses "Export" and returns the download. */
+/** Downloads an image from Image, or the shipped rows through Download data. */
 export async function exportAs(page: Page, format: 'svg' | 'png' | 'csv'): Promise<Download> {
   await openPublish(page);
-  await choose(page, 'Export format', format.toUpperCase());
+  if (format === 'csv')
+    return downloadOf(page, () =>
+      page.getByRole('button', { name: 'Download data', exact: true }).click(),
+    );
+  await choose(page, 'Format', format.toUpperCase());
   return downloadOf(page, () =>
-    page
-      .getByRole('button', { name: 'Export', exact: true })
-      .and(page.locator(':not([aria-expanded])'))
-      .click(),
+    page.getByRole('button', { name: 'Export image', exact: true }).click(),
   );
 }
 

@@ -2,6 +2,7 @@
  * Image export options and the pure spec changes they make: size presets, chart only, transparent
  * background, file names and the largest scale a browser canvas can hold (RFC 11).
  */
+import type { StudioProject } from './project';
 import type { SupportedSpec } from './spec-kind';
 
 /** The largest canvas area every engine draws, WebKit's 4096 by 4096. */
@@ -41,6 +42,27 @@ export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
   chartOnly: false,
 };
 
+/** Requested dimensions; Chart size leaves both to the preview's render host. */
+export function imageSize(options: ImageOptions): { width?: number; height?: number } {
+  if (options.size.preset === 'custom') return { width: Math.round(options.size.width) };
+  const preset = SIZE_PRESETS.find(({ id }) => id === options.size.preset);
+  if (!preset || !('width' in preset)) return {};
+  return 'height' in preset
+    ? { width: preset.width, height: preset.height }
+    : { width: preset.width };
+}
+
+/** Authored title text, without the library's placeholder for an untitled chart. */
+export function imageTitle(project: StudioProject): string {
+  const title = project.spec.chrome?.title;
+  return typeof title === 'string' ? title : (title?.text ?? '');
+}
+
+/** One title-based name for image captions and image or data downloads. */
+export function imageFileName(project: StudioProject, extension: string): string {
+  return fileName(imageTitle(project), extension);
+}
+
 /**
  * The spec to draw for an export: fixed sizes with `chromeLayout: 'subtract'`, chrome removed for
  * chart only, a transparent background. Leaves everything else equal. @throws Never.
@@ -60,12 +82,9 @@ export function imageSpec(spec: SupportedSpec, options: ImageOptions): Supported
   if (options.background === 'transparent') {
     next.theme = { ...next.theme, colors: { ...next.theme?.colors, background: 'transparent' } };
   }
-  const size =
-    options.size.preset === 'custom'
-      ? options.size
-      : SIZE_PRESETS.find(({ id }) => id === options.size.preset);
-  if (!size || !('width' in size)) return next;
-  if ('height' in size && !('type' in next && next.type === 'table')) {
+  const size = imageSize(options);
+  if (size.width === undefined) return next;
+  if (size.height !== undefined && !('type' in next && next.type === 'table')) {
     return { ...next, width: size.width, height: size.height, chromeLayout: 'subtract' };
   }
   // The render host supplies the height for width-only exports.

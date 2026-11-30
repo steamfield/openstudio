@@ -14,7 +14,6 @@ it('reports a refused batch to its caller without dispatching a notice or partia
     getState: () => state,
     dispatch: (action) => dispatched.push(action),
     navigate: () => {},
-    preview: { current: null },
   });
   expect(
     commands.applyAll(

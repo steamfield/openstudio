@@ -35,7 +35,7 @@ function checks(studio: Studio) {
 }
 
 function formats(studio: Studio) {
-  return studio.getByRole('radiogroup', { name: 'Export format', exact: true });
+  return studio.getByRole('radiogroup', { name: 'Format', exact: true });
 }
 
 async function publishTable(studio: Studio) {
@@ -44,14 +44,14 @@ async function publishTable(studio: Studio) {
   await step(studio, /^Publish(, \d+ checks?)?$/).click();
 }
 
-test('the Publish deep link opens Checks with SVG selected for a chart', async () => {
+test('the Publish deep link opens Checks with PNG selected for a chart', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   await expect
     .element(step(studio, /^Publish(, \d+ checks?)?$/))
     .toHaveAttribute('aria-current', 'step');
   await expect.element(checks(studio).getByRole('heading', { name: /^Checks/ })).toBeVisible();
   await expect
-    .element(formats(studio).getByRole('radio', { name: 'SVG', exact: true }))
+    .element(formats(studio).getByRole('radio', { name: 'PNG', exact: true }))
     .toBeChecked();
 });
 
@@ -92,18 +92,46 @@ test('table checks explain the review scope and count zero open checks', async (
   await expect.element(item.getByText(/^Needs context · default · At \d+ px$/)).toBeVisible();
 });
 
-test('charts offer SVG, PNG and CSV while tables offer PNG and CSV', async () => {
+test('charts offer PNG, SVG and JPG while tables disable JPG', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const radios = formats(studio).getByRole('radio');
   await expect.element(radios).toHaveLength(3);
-  for (const name of ['SVG', 'PNG', 'CSV'])
+  for (const name of ['PNG', 'SVG', 'JPG'])
     await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeVisible();
 
-  await publishTable(studio);
-  // The chart had SVG chosen, which a table cannot export, so PNG is chosen.
-  await expect.element(radios).toHaveLength(2);
+  await formats(studio).getByText('JPG', { exact: true }).click();
+  await studio
+    .getByRole('radiogroup', { name: 'Size', exact: true })
+    .getByText('Social card', { exact: true })
+    .click();
+  await expect
+    .element(formats(studio).getByRole('radio', { name: 'JPG', exact: true }))
+    .toBeChecked();
+  await expect
+    .element(
+      studio
+        .getByRole('radiogroup', { name: 'Size', exact: true })
+        .getByRole('radio', { name: 'Social card', exact: true }),
+    )
+    .toBeChecked();
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Tables and maps', exact: true })
+    .getByRole('row', { name: 'Table', exact: true })
+    .click();
+  await step(studio, /^Publish(, \d+ checks?)?$/).click();
+  await expect
+    .element(
+      studio
+        .getByRole('radiogroup', { name: 'Size', exact: true })
+        .getByRole('radio', { name: 'Chart size', exact: true }),
+    )
+    .toBeChecked();
+  await expect.element(radios).toHaveLength(3);
   await expect.element(radios.nth(0)).toHaveAccessibleName('PNG');
-  await expect.element(radios.nth(1)).toHaveAccessibleName('CSV');
+  await expect.element(radios.nth(1)).toHaveAccessibleName('SVG');
+  await expect.element(radios.nth(2)).toHaveAccessibleName('JPG');
+  await expect.element(radios.nth(2)).toBeDisabled();
   await expect
     .element(formats(studio).getByRole('radio', { name: 'PNG', exact: true }))
     .toBeChecked();
@@ -121,13 +149,7 @@ test('table CSV export hands every column and row to the browser', async () => {
   onTestFinished(() => {
     click.mockRestore();
   });
-  await formats(studio).getByText('CSV', { exact: true }).click();
-  await expect
-    .element(formats(studio).getByRole('radio', { name: 'CSV', exact: true }))
-    .toBeChecked();
-  const exportButton = studio
-    .getByRole('group', { name: 'Export', exact: true })
-    .getByRole('button', { name: 'Export', exact: true });
+  const exportButton = studio.getByRole('button', { name: 'Download data', exact: true });
   await expect.element(exportButton).toBeEnabled();
   await exportButton.click();
   await expect
@@ -137,7 +159,7 @@ test('table CSV export hands every column and row to the browser', async () => {
         .getByText('Your CSV export is ready.', { exact: true }),
     )
     .toBeVisible();
-  expect(files.map(({ name }) => name)).toEqual(['openchart.csv']);
+  expect(files.map(({ name }) => name)).toEqual(['a-closer-look-at-company-performance.csv']);
   const [header, ...rows] = csvParseRows(await files[0].text);
   expect(header, 'CSV header').toEqual(TABLE_COLUMNS);
   expect(rows, 'CSV rows').toEqual(

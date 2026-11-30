@@ -10,13 +10,8 @@ import type {
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { TableColumnSelection } from '../state/state';
 
-/** Controls for the rendered preview. @throws Through export when rendering fails. */
+/** Controls for the rendered preview. @throws Never. */
 export interface PreviewHandle {
-  /**
-   * Exports the current preview in the requested format.
-   * @throws {Error} When the preview cannot render or export the requested format.
-   */
-  export(format: 'svg' | 'png'): string | Promise<Blob | string>;
   /** Clears the reader's pinned observations. */
   clearSelection(): void;
   /** Selects an element in select or edit mode. @throws Never. */

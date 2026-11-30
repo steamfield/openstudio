@@ -178,10 +178,10 @@ test('exporting a chart keeps the active failed-save notice', async () => {
   await expect.element(download).toBeVisible();
 
   const exportButton = studio
-    .getByRole('group', { name: 'Export', exact: true })
-    .getByRole('button', { name: 'Export', exact: true });
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('button', { name: 'Export image', exact: true });
   await exportButton.click();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.svg']);
+  await expect.poll(() => files.map(({ name }) => name)).toEqual(['unsaved-title.png']);
   await expect.element(exportButton).toBeEnabled();
   await expect.element(download).toBeVisible();
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);
@@ -259,11 +259,11 @@ test('an export notice persists across steps and dismissal empties the live regi
   const studio = await renderStudio({ hash: '#/publish' });
   captureProjectDownload();
   const liveRegion = notifications(studio);
-  const message = /^Your SVG export is ready\.$/;
+  const message = /^Your PNG export is ready\.$/;
   const announcement = await liveRegion.findElement();
   await studio
-    .getByRole('group', { name: 'Export', exact: true })
-    .getByRole('button', { name: 'Export', exact: true })
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('button', { name: 'Export image', exact: true })
     .click();
   await expect.element(liveRegion).toMatchTextContent(message);
 

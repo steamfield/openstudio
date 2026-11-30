@@ -29,7 +29,6 @@ function depsOver(state: EditorState) {
     getState: () => state,
     dispatch: (action: EditorAction) => dispatched.push(action),
     navigate: (route: EditorRoute) => navigated.push(route),
-    preview: { current: null },
   };
   return { deps, dispatched, navigated };
 }

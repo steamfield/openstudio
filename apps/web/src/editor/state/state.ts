@@ -10,6 +10,7 @@ import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import type { DrawnTicks } from '@openstudio/core/axis-ticks';
 import type { ChartRef } from '@openstudio/core/chart-ref';
 import type { RepeatedObservationsError } from '@openstudio/core/composition';
+import { DEFAULT_IMAGE_OPTIONS, type ImageOptions } from '@openstudio/core/export-options';
 import {
   closeGroup,
   type NamedHistory,
@@ -26,9 +27,6 @@ import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { partReducers } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
-
-/** A file format the Publish step exports. */
-export type ExportFormat = 'svg' | 'png' | 'csv';
 
 /** Which rows the Data step shows: the source as imported, or the prepared rows the chart plots. */
 export type DataView = 'source' | 'prepared';
@@ -136,8 +134,10 @@ export interface EditorState {
   /** The cell the Data grid pages to and focuses next, until the grid reports it handled. */
   revealedCell: RevealedCell | null;
 
-  /** The format the Publish step exports, unless the document is a table. */
-  exportFormat: ExportFormat;
+  /** Image settings for this editor session, never saved with the project. */
+  imageOptions: ImageOptions;
+  /** Rounded DOM measurement of the paper, kept for Publish's Chart size and table default. */
+  previewWidth: number;
   /** True while an export is being produced. */
   exporting: boolean;
 
@@ -177,7 +177,8 @@ export function initialEditorState(): EditorState {
     renderError: null,
     dataView: 'source',
     revealedCell: null,
-    exportFormat: 'svg',
+    imageOptions: structuredClone(DEFAULT_IMAGE_OPTIONS),
+    previewWidth: 768,
     exporting: false,
     dialog: null,
     importDraft: null,
@@ -216,7 +217,8 @@ export type EditorAction =
   | { type: 'dataViewChanged'; view: DataView }
   | { type: 'dataCellRevealed'; cell: RevealedCell }
   | { type: 'dataCellRevealHandled' }
-  | { type: 'exportFormatChanged'; format: ExportFormat }
+  | { type: 'imageOptionsChanged'; options: ImageOptions }
+  | { type: 'previewWidthChanged'; width: number }
   | { type: 'exportStarted' }
   | { type: 'exportEnded'; message: string }
   | { type: 'exportFailed'; message: string }

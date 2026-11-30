@@ -34,7 +34,7 @@ export interface SelectOption<T extends string> {
 
 /** Props for {@link Select}. */
 export interface SelectProps<T extends string> {
-  /** The trigger's accessible name, such as "Measure" or "Export format". */
+  /** The trigger's accessible name, such as "Measure" or "Preview through year". */
   label: string;
   /** The choices, in order. */
   options: readonly SelectOption<T>[];

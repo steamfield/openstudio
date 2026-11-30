@@ -27,7 +27,6 @@ it.each([
       state = editorReducer(state, action);
     },
     navigate: () => {},
-    preview: { current: null },
   });
   const retry = { name: 'chartType.choose', input: { type: 'bar' } } satisfies TypedOperationCall;
   expect(commands.apply(retry)).toBe(false);
@@ -71,7 +70,6 @@ it('Sum after a refused data edit applies both changes in one undo step', () => 
       state = editorReducer(state, action);
     },
     navigate: () => {},
-    preview: { current: null },
   });
   expect(commands.apply({ name: 'chartType.choose', input: { type: 'bar' } })).toBe(true);
   const original = state.history.present;
@@ -108,7 +106,6 @@ it('Undo of a switch restores every dropped note', () => {
       state = editorReducer(state, action);
     },
     navigate: () => {},
-    preview: { current: null },
   });
   expect(
     commands.apply({

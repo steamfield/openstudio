@@ -20,6 +20,8 @@ export const canvasReducers = {
   questionChanged: (state, { question }) => ({ ...state, question }),
   rolesChanged: (state, { roles }) => ({ ...state, roles }),
   widthChanged: (state, { width }) => ({ ...state, width }),
+  previewWidthChanged: (state, { width }) =>
+    state.previewWidth === width ? state : { ...state, previewWidth: width },
   replayed: (state) => ({ ...state, replay: state.replay + 1 }),
   previewYearChanged: (state, { year }) => ({ ...state, previewYear: year }),
   diagnosticsChanged: (state, { diagnostics }) => ({ ...state, diagnostics }),
