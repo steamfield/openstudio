@@ -30,7 +30,7 @@ test('highlighting Amazon mutes the other series and Undo restores all custom co
   const before = await readDocument(studio);
   await studio
     .getByRole('radiogroup', { name: 'Color mode', exact: true })
-    .getByRole('radio', { name: 'Highlight', exact: true })
+    .getByText('Highlight', { exact: true })
     .click();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Highlight Amazon');
@@ -51,7 +51,7 @@ test('bar highlighting names the chosen category', async () => {
   await chooseSample(studio, 'A clear comparison');
   await studio
     .getByRole('radiogroup', { name: 'Color by', exact: true })
-    .getByRole('radio', { name: 'Highlight', exact: true })
+    .getByText('Highlight', { exact: true })
     .click();
   await choose(studio, 'Highlighted bar', 'India');
   await expect
