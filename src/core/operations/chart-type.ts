@@ -7,6 +7,7 @@ import { suggestChartTypes } from '../chart-types/suggest';
 import type { ColumnAssignment, RoleId } from '../chart-types/types';
 import { CompositionError, encodingRows } from '../composition';
 import { type StudioProject, updateSpec } from '../project';
+import { buildColumnAssignment, columnInputSpec } from './columns';
 import {
   callInput,
   defineOperation,
@@ -15,7 +16,7 @@ import {
   readOneOf,
   readOptional,
 } from './define';
-import { type AnyOperationDef, OperationRefusedError } from './types';
+import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 const ROLE_IDS: readonly RoleId[] = ['labels', 'values', 'end', 'groupBy', 'x', 'y', 'size'];
 const TYPE_IDS: readonly ChartTypeId[] = [...CHART_TYPES.map((def) => def.id), 'map', 'custom'];
@@ -33,43 +34,41 @@ function readColumnAssignment(input: unknown): ColumnAssignment {
 function choose(
   project: StudioProject,
   type: ChartTypeId,
+  context: OperationContext,
   assignment?: ColumnAssignment,
 ): StudioProject {
   const def = chartTypeDef(type);
   if (!def) throw new OperationRefusedError('Choose a chart type from the gallery.');
   if (assignment === undefined && deriveChartType(project.spec) === type) return project;
-  const profile = profileColumns(project.spec);
+  const inputSpec = columnInputSpec(project);
+  const profile = profileColumns(inputSpec);
   const reason = def.fits(profile);
   if (reason) throw new OperationRefusedError(reason);
   const columns =
     assignment ??
-    autoAssign(
-      def,
-      profile,
-      encodingRows(project.spec),
-      readAssignment(project.spec, project.recipe),
-    );
+    autoAssign(def, profile, encodingRows(inputSpec), readAssignment(project.spec, project.recipe));
   try {
-    const next = def.build(project.spec, columns);
-    return updateSpec(project, carryOver(project.spec, next));
+    const next = buildColumnAssignment(project, def, columns, context);
+    return updateSpec(next, carryOver(project.spec, next.spec));
   } catch (cause) {
     if (!(cause instanceof CompositionError)) throw cause;
     throw new OperationRefusedError(cause.message, { cause });
   }
 }
 
-function firstSuggestion(project: StudioProject): StudioProject {
-  const profile = profileColumns(project.spec);
+function firstSuggestion(project: StudioProject, context: OperationContext): StudioProject {
+  const inputSpec = columnInputSpec(project);
+  const profile = profileColumns(inputSpec);
   for (const type of suggestChartTypes(profile)) {
     const def = chartTypeDef(type)!;
     const assignment = autoAssign(
       def,
       profile,
-      encodingRows(project.spec),
+      encodingRows(inputSpec),
       readAssignment(project.spec, project.recipe),
     );
     try {
-      return choose(project, type, assignment);
+      return choose(project, type, context, assignment);
     } catch (cause) {
       if (!(cause instanceof OperationRefusedError)) throw cause;
     }
@@ -93,7 +92,7 @@ export const chartTypeOperations = [
     }),
     label: ({ type }) =>
       `Change chart type to ${chartTypeDef(type)?.name ?? CHART_TYPE_LABELS[type]}`,
-    run: (project, { type, assignment }) => choose(project, type, assignment),
+    run: (project, { type, assignment }, context) => choose(project, type, context, assignment),
   }),
   defineOperation({
     name: 'chartType.applyFirstSuggestion',
@@ -103,7 +102,7 @@ export const chartTypeOperations = [
       return {};
     },
     label: (_input, project) =>
-      `Change chart type to ${chartTypeDef(firstSuggestion(project).chartType)?.name}`,
-    run: (project) => firstSuggestion(project),
+      `Change chart type to ${chartTypeDef(firstSuggestion(project, { now: () => 0, newId: () => '' }).chartType)?.name}`,
+    run: (project, _input, context) => firstSuggestion(project, context),
   }),
 ] as const satisfies readonly AnyOperationDef[];
