@@ -183,7 +183,7 @@ function preparedAgain(
       def,
       profileColumns(table.spec),
       encodingRows(table.spec),
-      readAssignment(previous.spec),
+      readAssignment(previous.spec, previous.recipe),
     ),
   );
   return { project: updateSpec(table, spec), notice: FIELDS_CHOSEN_AGAIN };

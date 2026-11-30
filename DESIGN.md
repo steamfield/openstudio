@@ -149,6 +149,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
 | Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
+| MultiSelect | One trigger with a `line-control` edge and a caret shows the selection ("Apple, Microsoft and 3 more"); a checked list opens in a popover. The field's help sits under the control in `type-caption` |
 | Text input, textarea | A `line-control` edge. Format strings use `type-data` |
 | Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |

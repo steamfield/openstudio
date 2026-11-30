@@ -3,6 +3,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { encodingRows, visibleFields } from '../composition';
 import { type FieldType, fieldType } from '../document';
+import type { RecipeStep } from '../recipe/types';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import { rowKeyOf } from './build-base';
 import { deriveType } from './derive';
@@ -116,9 +117,15 @@ export function autoAssign(
 
 /**
  * Reads roles through the derived type's channels, or returns an empty assignment for table, map and custom.
+ * A matching Columns-owned stack is read as its original Values columns with no Group by
+ * when its key and value match the chart's Group by and Values fields.
+ * Lane 3/a fills the recipe reading; the scaffold reads only the spec.
  * @throws Never.
  */
-export function readAssignment(spec: SupportedSpec): ColumnAssignment {
+export function readAssignment(
+  spec: SupportedSpec,
+  _recipe?: readonly RecipeStep[],
+): ColumnAssignment {
   const def = chartTypeDef(deriveType(spec));
   const chart = chartOf(spec);
   const assignment: ColumnAssignment = {};

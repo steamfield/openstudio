@@ -13,7 +13,11 @@ function fitReason(profile: ColumnProfile, id: ColumnId): string | undefined {
   if (profile.numbers < 1) return 'Needs one numeric column';
   if (id === 'column' && profile.texts + profile.dates < 1)
     return 'Needs a category or date column';
-  if (id !== 'column' && (profile.texts < 1 || profile.texts + profile.dates < 2))
+  if (
+    id !== 'column' &&
+    (profile.texts < 1 || profile.texts + profile.dates < 2) &&
+    (profile.numbers < 2 || profile.texts + profile.dates < 1)
+  )
     return 'Needs several series';
   return undefined;
 }

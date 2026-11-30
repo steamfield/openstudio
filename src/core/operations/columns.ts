@@ -5,7 +5,7 @@ import { chartTypeDef } from '../chart-types/registry';
 import type { RoleId } from '../chart-types/types';
 import { CompositionError } from '../composition';
 import { type StudioProject, updateSpec } from '../project';
-import { callInput, defineOperation, readColumnNames, readOneOf } from './define';
+import { callInput, defineOperation, readBoolean, readColumnNames, readOneOf } from './define';
 import { type AnyOperationDef, OperationRefusedError } from './types';
 
 const ROLE_IDS = ['labels', 'values', 'end', 'groupBy', 'x', 'y', 'size'] as const;
@@ -13,7 +13,7 @@ const ROLE_IDS = ['labels', 'values', 'end', 'groupBy', 'x', 'y', 'size'] as con
 function setColumns(project: StudioProject, role: RoleId, columns: string[]): StudioProject {
   const def = chartTypeDef(deriveChartType(project.spec));
   if (!def || def.id === 'table') throw new OperationRefusedError('Choose a chart type first.');
-  const current = readAssignment(project.spec);
+  const current = readAssignment(project.spec, project.recipe);
   const reason = checkAssignment(def, current, role, columns, profileColumns(project.spec));
   if (reason) throw new OperationRefusedError(reason);
   try {
@@ -48,5 +48,18 @@ export const columnOperations = [
     }),
     label: ({ role, columns }, project) => columnLabel(project, role, columns),
     run: (project, { role, columns }) => setColumns(project, role, columns),
+  }),
+  defineOperation({
+    name: 'columns.setSmallMultiples',
+    callInput: callInput<{ on: boolean }>(),
+    parse: (input) => ({ on: readBoolean(input, 'on') }),
+    label: ({ on }) => (on ? 'Split into small multiples' : 'Combine small multiples'),
+    /**
+     * Lane 3/a fills the small multiples operation.
+     * @throws {Error} Until lane 3/a implements the operation.
+     */
+    run: () => {
+      throw new Error('not implemented');
+    },
   }),
 ] as const satisfies readonly AnyOperationDef[];

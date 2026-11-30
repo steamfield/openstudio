@@ -25,7 +25,8 @@ function fitReason(profile: ColumnProfile, id: BarId): string | undefined {
   if ((id === 'lollipop' || id === 'dot') && profile.texts < 1) return 'Needs a category column';
   if (
     ['stacked-bar', 'grouped-bar', 'split-bars'].includes(id) &&
-    (profile.texts < 1 || profile.texts + profile.dates < 2)
+    (profile.texts < 1 || profile.texts + profile.dates < 2) &&
+    (profile.numbers < 2 || profile.texts + profile.dates < 1)
   )
     return 'Needs several series';
   return undefined;

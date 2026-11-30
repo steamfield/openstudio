@@ -74,6 +74,17 @@ const profiles: ColumnProfile[] = [
   },
 ];
 
+const severalValuesWithDate: ColumnProfile = {
+  numbers: 2,
+  texts: 0,
+  dates: 1,
+  columns: [
+    { field: 'n0', type: 'number' },
+    { field: 'n1', type: 'number' },
+    { field: 'd0', type: 'date' },
+  ],
+};
+
 describe('Bars', () => {
   it('bar fits at every numeric, text and date boundary', () => {
     const def = chartTypeDef('bar' satisfies GalleryTypeId);
@@ -93,46 +104,49 @@ describe('Bars', () => {
   it('stacked-bar fits at every numeric, text and date boundary', () => {
     const def = chartTypeDef('stacked-bar' satisfies GalleryTypeId);
     if (!def) throw new Error('Missing stacked-bar definition');
-    expect(profiles.map((profile) => def.fits(profile))).toEqual([
+    expect([...profiles, severalValuesWithDate].map((profile) => def.fits(profile))).toEqual([
       'Needs one numeric column',
       'Needs several series',
       'Needs several series',
       'Needs several series',
       'Needs several series',
-      'Needs several series',
       undefined,
       undefined,
+      undefined,
       'Needs several series',
+      undefined,
     ]);
   });
   it('grouped-bar fits at every numeric, text and date boundary', () => {
     const def = chartTypeDef('grouped-bar' satisfies GalleryTypeId);
     if (!def) throw new Error('Missing grouped-bar definition');
-    expect(profiles.map((profile) => def.fits(profile))).toEqual([
+    expect([...profiles, severalValuesWithDate].map((profile) => def.fits(profile))).toEqual([
       'Needs one numeric column',
       'Needs several series',
       'Needs several series',
       'Needs several series',
       'Needs several series',
-      'Needs several series',
       undefined,
       undefined,
+      undefined,
       'Needs several series',
+      undefined,
     ]);
   });
   it('split-bars fits at every numeric, text and date boundary', () => {
     const def = chartTypeDef('split-bars' satisfies GalleryTypeId);
     if (!def) throw new Error('Missing split-bars definition');
-    expect(profiles.map((profile) => def.fits(profile))).toEqual([
+    expect([...profiles, severalValuesWithDate].map((profile) => def.fits(profile))).toEqual([
       'Needs one numeric column',
       'Needs several series',
       'Needs several series',
       'Needs several series',
       'Needs several series',
-      'Needs several series',
       undefined,
       undefined,
+      undefined,
       'Needs several series',
+      undefined,
     ]);
   });
   it('lollipop fits at every numeric, text and date boundary', () => {
@@ -201,31 +215,33 @@ describe('Columns', () => {
   it('stacked-column fits at every numeric, text and date boundary', () => {
     const def = chartTypeDef('stacked-column' satisfies GalleryTypeId);
     if (!def) throw new Error('Missing stacked-column definition');
-    expect(profiles.map((profile) => def.fits(profile))).toEqual([
+    expect([...profiles, severalValuesWithDate].map((profile) => def.fits(profile))).toEqual([
       'Needs one numeric column',
       'Needs several series',
       'Needs several series',
       'Needs several series',
       'Needs several series',
-      'Needs several series',
       undefined,
       undefined,
+      undefined,
       'Needs several series',
+      undefined,
     ]);
   });
   it('grouped-column fits at every numeric, text and date boundary', () => {
     const def = chartTypeDef('grouped-column' satisfies GalleryTypeId);
     if (!def) throw new Error('Missing grouped-column definition');
-    expect(profiles.map((profile) => def.fits(profile))).toEqual([
+    expect([...profiles, severalValuesWithDate].map((profile) => def.fits(profile))).toEqual([
       'Needs one numeric column',
       'Needs several series',
       'Needs several series',
       'Needs several series',
       'Needs several series',
-      'Needs several series',
       undefined,
       undefined,
+      undefined,
       'Needs several series',
+      undefined,
     ]);
   });
 });
@@ -264,16 +280,17 @@ describe('Lines and areas', () => {
   it('stacked-area fits at every numeric, text and date boundary', () => {
     const def = chartTypeDef('stacked-area' satisfies GalleryTypeId);
     if (!def) throw new Error('Missing stacked-area definition');
-    expect(profiles.map((profile) => def.fits(profile))).toEqual([
+    expect([...profiles, severalValuesWithDate].map((profile) => def.fits(profile))).toEqual([
       'Needs one numeric column',
       'Needs several series',
       'Needs several series',
       'Needs several series',
       'Needs several series',
-      'Needs several series',
       undefined,
       undefined,
+      undefined,
       'Needs several series',
+      undefined,
     ]);
   });
 });

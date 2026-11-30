@@ -12,6 +12,7 @@ export { Dropzone, type DropzoneProps } from './Dropzone';
 export { Field, type FieldContextValue, type FieldProps, useFieldContext } from './Field';
 export { Icon, type IconName, type IconProps } from './Icon';
 export { Menu, type MenuItem, type MenuProps, type MenuSection } from './Menu';
+export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
 export { Popover, type PopoverProps } from './Popover';

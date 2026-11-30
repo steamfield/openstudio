@@ -43,7 +43,12 @@ function choose(
   if (reason) throw new OperationRefusedError(reason);
   const columns =
     assignment ??
-    autoAssign(def, profile, encodingRows(project.spec), readAssignment(project.spec));
+    autoAssign(
+      def,
+      profile,
+      encodingRows(project.spec),
+      readAssignment(project.spec, project.recipe),
+    );
   try {
     const next = def.build(project.spec, columns);
     return updateSpec(project, carryOver(project.spec, next));
@@ -61,7 +66,7 @@ function firstSuggestion(project: StudioProject): StudioProject {
       def,
       profile,
       encodingRows(project.spec),
-      readAssignment(project.spec),
+      readAssignment(project.spec, project.recipe),
     );
     try {
       return choose(project, type, assignment);

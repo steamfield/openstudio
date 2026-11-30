@@ -18,7 +18,11 @@ type LineId = 'line' | 'area' | 'stacked-area';
 
 function fits(profile: ColumnProfile, stacked: boolean): string | undefined {
   if (profile.numbers < 1) return 'Needs one numeric column';
-  if (stacked && (profile.texts < 1 || profile.texts + profile.dates < 2))
+  if (
+    stacked &&
+    (profile.texts < 1 || profile.texts + profile.dates < 2) &&
+    (profile.numbers < 2 || profile.texts + profile.dates < 1)
+  )
     return 'Needs several series';
   if (!stacked && profile.texts + profile.dates < 1 && profile.numbers < 2)
     return 'Needs a category or date column';

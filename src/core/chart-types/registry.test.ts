@@ -50,7 +50,11 @@ for (const group of groups) {
       if (!def) throw new Error(`No catalog definition for ${id}.`);
       expect(def.group).toBe(group.name);
       expect(def.roles.map((role) => role.id).sort()).toEqual(Object.keys(def.channels).sort());
-      expect(def.roles.every((role) => role.stacks === false)).toBe(true);
+      const stacksValues =
+        def.roles.some((role) => role.id === 'groupBy') || id === 'pie' || id === 'donut';
+      expect(def.roles.map((role) => [role.id, role.stacks])).toEqual(
+        def.roles.map((role) => [role.id, role.id === 'values' && stacksValues]),
+      );
       expect(def.refine).toEqual([]);
       expect(def.fits).toBeTypeOf('function');
       expect(def.build).toBeTypeOf('function');
