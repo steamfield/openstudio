@@ -38,10 +38,16 @@ function logUnexpected(names: string, result: OperationResult): void {
  * Dispatches a successful result's project when it differs from `project`, then shows its
  * notice in the notice row, which the next notice replaces and a reload clears.
  */
-function commit(deps: CommandDeps, result: OperationResult, before: StudioProject): void {
+function commit(
+  deps: CommandDeps,
+  result: OperationResult,
+  before: StudioProject,
+  group?: string,
+): void {
   if (!result.ok || result.project === before) return;
-  deps.dispatch({ type: 'operationApplied', project: result.project, label: result.label });
-  if (result.notice) deps.dispatch({ type: 'noticeShown', message: result.notice });
+  deps.dispatch({ type: 'operationApplied', project: result.project, label: result.label, group });
+  if (result.notice && group === undefined)
+    deps.dispatch({ type: 'noticeShown', message: result.notice });
 }
 
 /**
@@ -49,14 +55,19 @@ function commit(deps: CommandDeps, result: OperationResult, before: StudioProjec
  * dispatches `operationApplied` for a new project. Returns the result without
  * showing anything; a viewer's edit is a refused result. A failure that is a
  * bug is logged here, once.
+ * @throws Never.
  */
-export function applyOperationResult(deps: CommandDeps, call: OperationCall): OperationResult {
+export function applyOperationResult(
+  deps: CommandDeps,
+  call: OperationCall,
+  group?: string,
+): OperationResult {
   const refusal = viewerRefusal(deps);
   if (refusal) return refusal;
   const project = deps.getState().history.present;
   const applied = applyOperation(project, call, OPERATION_CONTEXT);
   logUnexpected(call.name, applied);
-  commit(deps, applied, project);
+  commit(deps, applied, project, group);
   return applied;
 }
 

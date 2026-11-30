@@ -11,7 +11,13 @@ import type { EditorRoute, VisualizeTab } from '../../app/routes';
 import type { DrawnTicks } from '../../core/axis-ticks';
 import type { ChartRef } from '../../core/chart-ref';
 import type { RepeatedObservationsError } from '../../core/composition';
-import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../../core/history';
+import {
+  closeGroup,
+  type NamedHistory,
+  recordOperation,
+  redoHistory,
+  undoHistory,
+} from '../../core/history';
 import type { RepeatRetry } from '../../core/operations/repeat-fixes';
 import { newProject, type StudioProject } from '../../core/project';
 import { revenueSpec } from '../../samples/patterns';
@@ -188,7 +194,8 @@ export type EditorAction =
       revision: number;
       unavailableReason?: string | null;
     }
-  | { type: 'operationApplied'; project: StudioProject; label: string }
+  | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
+  | { type: 'editGroupClosed' }
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
@@ -281,8 +288,9 @@ const documentReducers = {
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
       : null,
   }),
-  operationApplied: (state, { project, label }) =>
-    applyHistory(state, recordOperation(state.history, project, label)),
+  operationApplied: (state, { project, label, group }) =>
+    applyHistory(state, recordOperation(state.history, project, label, group)),
+  editGroupClosed: (state) => ({ ...state, history: closeGroup(state.history) }),
   undone: (state) => restoreHistory(state, undoHistory(state.history)),
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
   imported: (state) => ({

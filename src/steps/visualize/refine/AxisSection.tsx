@@ -68,7 +68,7 @@ function AxisIdentity({ chart, axis }: AxisSectionProps) {
         <DraftTextField
           label={`${name} axis title`}
           value={config.title ?? ''}
-          onCommit={(title) => apply({ name: 'axis.setTitle', input: { axis, title } })}
+          operation={(title) => ({ name: 'axis.setTitle', input: { axis, title } })}
         />
       </Field>
       <Checkbox

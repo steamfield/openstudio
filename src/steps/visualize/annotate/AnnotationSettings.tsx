@@ -102,7 +102,13 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
         <DraftTextField
           label={text ? 'Text' : 'Label'}
           value={text ? note.text : (note.label ?? '')}
-          onCommit={(value) => commit('text', text ? { text: value } : { label: value })}
+          operation={(value) => ({
+            name: 'annotation.update',
+            input: {
+              ref: formatRef({ kind: 'annotation', id }),
+              changes: text ? { text: value } : { label: value },
+            },
+          })}
         />
       </Field>
       <Field label="Anchored at" error={message('anchors')}>
