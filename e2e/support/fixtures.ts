@@ -92,22 +92,6 @@ export async function choose(scope: Page | Locator, label: string, option: strin
   await expect(listbox).toBeHidden();
 }
 
-/**
- * The label of the option chosen in the select or radio group named `label`:
- * a native select's selected option text, the checked radio's text, or the
- * text a React Aria Select's trigger shows.
- * @throws When no select or radio group named `label` exists.
- */
-export async function chosen(scope: Page | Locator, label: string): Promise<string> {
-  const native = nativeSelect(scope, label);
-  if ((await native.count()) > 0)
-    return native.evaluate((element) => (element as HTMLSelectElement).selectedOptions[0]?.text ?? '');
-  const group = radioGroup(scope, label);
-  if ((await group.count()) > 0)
-    return (await group.locator('label:has(input:checked)').innerText()).trim();
-  return (await selectTrigger(scope, label).innerText()).trim();
-}
-
 /** Presses "Close <title>" in the open dialog, if one is open, and waits for it to close. */
 export async function closeDialog(page: Page): Promise<void> {
   const close = page.getByRole('dialog').getByRole('button', { name: /^Close / });
@@ -126,12 +110,4 @@ export async function seedLegacyDraft(page: Page, raw: string): Promise<void> {
 /** The raw text in the draft slot, or null when there is none. */
 export async function storedDraft(page: Page): Promise<string | null> {
   return page.evaluate((key) => localStorage.getItem(key), DRAFT_KEY);
-}
-
-/** Waits for `count` animation frames in the page. */
-export async function frames(page: Page, count: number): Promise<void> {
-  await page.evaluate(async (total) => {
-    for (let i = 0; i < total; i++)
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  }, count);
 }

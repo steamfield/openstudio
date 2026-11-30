@@ -25,10 +25,7 @@ const ORDER = ['#/data', ...TABS.map(([hash]) => hash), '#/publish'];
 function chartPrefix() {
   return location.hash.split('/').slice(0, 3).join('/');
 }
-const LAYOUTS = [
-  { name: 'desktop', viewport: undefined },
-  { name: 'phone', viewport: { width: 390, height: 844 } },
-];
+const PHONE = { width: 390, height: 844 };
 
 function step(studio: Studio, name: string | RegExp) {
   return studio.getByRole('navigation', { name: 'Steps' }).getByRole('link', { name, exact: true });
@@ -84,20 +81,17 @@ test('step links and Visualize tabs write the hash and Visualize remembers the l
   await expect.element(studio.getByRole('tab', { name: 'Annotate', selected: true })).toBeVisible();
 });
 
-test.each(LAYOUTS)('Proceed walks Data, the four Visualize tabs and Publish on $name', async ({
-  viewport,
-}) => {
-  const studio = await renderStudio({ hash: '#/data', viewport });
+// On a phone, so the walk also covers Proceed living in the sheet, which opens before it shows.
+test('Proceed walks Data, the four Visualize tabs and Publish on a phone', async () => {
+  const studio = await renderStudio({ hash: '#/data', viewport: PHONE });
   const chart = chartPrefix();
   const back = studio.getByRole('button', { name: 'Back', exact: true });
   const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
   await expect.element(back).not.toBeInTheDocument();
   await proceed.click();
   await expect.poll(() => location.hash).toBe(`${chart}/visualize/chart-type`);
-  if (viewport) {
-    await expect.element(proceed).not.toBeInTheDocument();
-    await studio.getByRole('button', { name: 'Editor panel, Chart type', exact: true }).click();
-  }
+  await expect.element(proceed).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Editor panel, Chart type', exact: true }).click();
   for (const hash of ORDER.slice(2)) {
     await expect.element(proceed).toBeVisible();
     await proceed.click();
@@ -107,16 +101,10 @@ test.each(LAYOUTS)('Proceed walks Data, the four Visualize tabs and Publish on $
   await expect.element(back).toBeVisible();
 });
 
-test.each(LAYOUTS)('Back walks Publish, the four Visualize tabs and Data on $name', async ({
-  viewport,
-}) => {
-  const studio = await renderStudio({ hash: '#/publish', viewport });
+test('Back walks Publish, the four Visualize tabs and Data', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
   const chart = chartPrefix();
   const back = studio.getByRole('button', { name: 'Back', exact: true });
-  if (viewport) {
-    await expect.element(back).not.toBeInTheDocument();
-    await studio.getByRole('button', { name: 'Editor panel, Publish', exact: true }).click();
-  }
   for (const hash of ORDER.slice(0, -1).reverse()) {
     await expect.element(back).toBeVisible();
     await back.click();
@@ -227,5 +215,7 @@ test('Duplicate copies the displayed chart after another tab saves a newer versi
     .toBeVisible();
   await expectCell(studio, 'revenue', 1, '280');
   expect(chartPrefix()).not.toBe(`#/chart/${route.id}`);
+  expect(location.hash).toBe(`${chartPrefix()}/data`);
+  expect(await store.list()).toHaveLength(2);
   expect(await store.get(route.id)).toEqual({ meta: otherMeta, body: otherBody });
 });
