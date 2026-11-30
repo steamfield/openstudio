@@ -44,7 +44,7 @@ test.each([
   for (const [index, name] of names.entries())
     await expect.element(heads.nth(index)).toHaveAccessibleName(new RegExp(`^${name}(?: |$)`));
 });
-test('choosing Stacked bar shows sorting and legend without a marks section', async () => {
+test('choosing Stacked bar on the years sample shows a legend without sorting or a marks section', async () => {
   const studio = await renderStudio();
   await goToTab(studio, 'Chart type');
   await studio
@@ -53,7 +53,8 @@ test('choosing Stacked bar shows sorting and legend without a marks section', as
     .click();
   await goToTab(studio, 'Refine');
   const heads = studio.getByRole('tabpanel').getByRole('heading').getByRole('button');
-  const names = ['Horizontal axis', 'Vertical axis', 'Colors', 'Labels', 'Sorting', 'Legend'];
+  // Years are a temporal category axis, so the bars keep date order and Sorting stays hidden.
+  const names = ['Horizontal axis', 'Vertical axis', 'Colors', 'Labels', 'Legend'];
   await expect.element(heads).toHaveLength(names.length);
   for (const [index, name] of names.entries())
     await expect.element(heads.nth(index)).toHaveAccessibleName(new RegExp(`^${name}(?: |$)`));
