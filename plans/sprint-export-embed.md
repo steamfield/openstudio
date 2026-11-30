@@ -9,7 +9,7 @@ Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromi
 Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
 
-Lanes run as Codex delegates through foreman (`foreman start <name> --new-worktree --from <scaffold sha> --setup "<worktree setup>" --contract <file> --write --model <model>`). Models: `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled ones, never a 6.2 model. Each contract carries the lane brief below, `.claude/rules/testing.md`, and foreman's own independent review step (read-only, `gpt-6.1-sol`). The orchestrator reviews every diff, runs `check-lane` and the gate before merging.
+Lanes run as Codex delegates through foreman (`foreman start <name> --new-worktree --from <scaffold sha> --setup "<worktree setup>" --contract <file> --write --model <model>`). Models: `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled ones, never a 6.2 model. Each contract carries the lane brief below and `.claude/rules/testing.md`, and drops foreman's in-run Codex review. Every lane gets a lane review by a `ce:code-reviewer` agent on opus, and the final review is opus too; the orchestrator also reads every diff and runs `check-lane` and the gate before merging. Files and folders move only with `git mv` or a script looping it, never by rewriting contents at a new path; a lane that moves files reports its rename count.
 
 ## Spec
 
@@ -157,3 +157,4 @@ Checkpoint: none
 - 2026-11-30: plan written; RFC 11 lanes re-cut into phases 2 to 5 by dependency (see Assumptions).
 - 2026-11-30: plan critique (sonnet DA, five findings). Applied to phase 1 by steering the running lane: (1) tests that resolve paths from `import.meta.dirname` (`parse.test.ts:261`, `core-boundary.test.ts`, `one-path.test.ts`, `design-rules.test.ts`) get their depth fixed and every scanner reports files scanned before and after; (2) non-TS fixtures (`test/fixtures/v1/*.studio.json?raw`, `spreadsheets/`) move with an export entry and are confirmed byte-identical; (4) the root keeps `"version"` for the workspace-version test. Rejected: (3) build check by names only, because the `/openstudio/` e2e run exercises `base` and `serve-dist.mjs`; (5) publish operations missing from contracts, because `published.getTheData` already exists in the project format and phase 4 (operations) tags before phase 5 (the switch and link).
 - 2026-11-30: lane 1/a dispatched to Codex (`foreman/ee-p1-migration`, gpt-6.1-sol) from 526e990.
+- 2026-11-30: owner direction: reviews are opus agents (no Codex in-run review), and moves use `git mv` or scripting, never hand copies. Lane 1/a steered accordingly before it had moved any file.
