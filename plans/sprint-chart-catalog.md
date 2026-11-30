@@ -114,7 +114,7 @@ Layout after this run. Each scaffold adds its own stubs; lanes own the files nam
       core/chart-types/registry.ts       CHART_TYPES (ordered, static metadata joined with each family's behavior), GALLERY_GROUPS, chartTypeDef(id); wiring and data only (scaffold 1)
       core/chart-types/shape.ts          chartShape(spec) and seriesField(chart): the five facts derivation reads (scaffold 1, implemented)
       core/chart-types/derive.ts         typeOfShape(shape) and deriveType(spec): the decision table (scaffold 1, implemented)
-      core/chart-types/build-base.ts     chartBase, roleField, requireRole, roleChannel: what every build shares (scaffold 1, implemented)
+      core/chart-types/build-base.ts     chartBase, roleField, requireRole, roleChannel, rowKeyOf, keyEncoding: what every build shares (scaffold 1, implemented)
       core/chart-types/bars.ts           fits and build for the seven Bars types (1/a)
       core/chart-types/columns.ts        fits and build for the three Columns types (1/a)
       core/chart-types/lines.ts          fits and build for Line, Area, Stacked area (1/b)
@@ -272,8 +272,12 @@ export function chartBase(spec: SupportedSpec): Omit<ChartSpec, 'mark' | 'encodi
 export function roleField(assignment: ColumnAssignment, role: RoleId): string | undefined;
 /** @throws {CompositionError} "<plural> need <role label>." when a role with min 1 is unassigned, or "<field> is not in the data." */
 export function requireRole(def: Pick<ChartTypeDef, 'plural' | 'roles'>, spec: SupportedSpec, assignment: ColumnAssignment, role: RoleId): string;
-/** fieldChannel(spec, field, previous channel of that field) plus the row key channel when the spec has one. */
+/** fieldChannel(spec, field, previous channel of that field); no key. */
 export function roleChannel(spec: SupportedSpec, field: string): EncodingChannel;
+/** The row key: the previous chart's encoding.key field, else the table's rowKey, else the first identity field (today's compose lookup). */
+export function rowKeyOf(spec: SupportedSpec): string | undefined;
+/** { key: { field, type: 'nominal' } } when rowKeyOf gives a field, else {}; every chart build spreads it into its encoding. */
+export function keyEncoding(spec: SupportedSpec): Pick<Encoding, 'key'>;
 ```
 
 Build rules every type follows (1/a and 1/b): encode each assigned role on its channel from the Roles table; Values is `quantitative`; Labels keeps `fieldChannel`'s type (text nominal, date temporal), except a line or area whose Labels is not temporal is `ordinal` (today's rule, `composition.ts:163-164`); stacked types write `stack: 'zero'` on the value channel, grouped types `stack: null`, plain Area writes `stack: null` only when it has a Group by, Stacked area `stack: 'zero'`; split bars encode Group by on `column`; a dot plot is mark `point` with Labels nominal on y; a range is mark `range` with Start on `x`, End on `x2`, Labels on y; pie and donut are mark `arc` (donut `{ type: 'arc', innerRadius: 0.6 }`); a scatter is mark `point` with two quantitative axes and optional `size`; the table is today's `composeTable` (`composition.ts:130-145`). Every chart build then calls `assertCompositionObservations(mark, encoding, encodingRows(spec))`, so repeats are refused with today's sentence. Today that check finds a category only for `bar`, `line`, `area`, `range` and `lollipop` (`composition.ts:234-248`), so the phase 1 scaffold extends it: `arc` uses its `color` field as the category (no series), and mark `point` with a nominal or ordinal axis uses that axis field with `color` as the series. `beeswarm` and `circle` stay unchecked, since the distribution sample (`src/samples/patterns.ts:141`) is a beeswarm with many points per category. `prepareSpec` already reruns the check on Data edits (`prepare-spec.ts:144-150`), so pie, donut and dot plot repeats are refused on every path. Each build output validates with `validateSpec` and derives to its own id.
