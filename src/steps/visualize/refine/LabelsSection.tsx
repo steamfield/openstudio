@@ -3,6 +3,7 @@ import {
   type ChartSpec,
   computeFieldFormatContext,
   defaultNumberFormatter,
+  formatPercent,
   resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
@@ -10,6 +11,7 @@ import { deriveChartType, markOf } from '../../../core/chart-type';
 import { seriesField } from '../../../core/chart-types/shape';
 import { encodingRows } from '../../../core/composition';
 import type { OperationName } from '../../../core/operations/types';
+import { highlightOf } from '../../../core/refine/color-controls';
 import {
   dataLabelsValue,
   endpointLabelsValue,
@@ -18,7 +20,7 @@ import {
   stackOf,
 } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Field, Section, Segmented, Select, Switch, TextField } from '../../../ui';
+import { Checkbox, Field, Section, Segmented, Select, Switch, TextField } from '../../../ui';
 import { ENDPOINT_LABEL_OPTIONS, PLACEMENT_OPTIONS } from './chart-options';
 import { NumberFormatSelect } from './NumberFormatSelect';
 
@@ -36,6 +38,14 @@ function labelExample(chart: ChartSpec): string {
   const field = markOf(chart) === 'arc' ? chart.encoding.theta?.field : channel?.field;
   if (!field || typeof encodingRows(chart)[0]?.[field] !== 'number') return '';
   const values = labelValues(chart, field);
+  if (markOf(chart) === 'arc' && !affixes.format) {
+    const total = values.reduce(
+      (sum, value) => sum + (Number.isFinite(value) && value > 0 ? value : 0),
+      0,
+    );
+    const example = total > 0 ? formatPercent(values[0] / total) : '0%';
+    return `${affixes.prefix ?? ''}${example}${affixes.suffix ?? ''}`;
+  }
   const percent = markOf(chart) === 'bar' && stackOf(chart) === 'percent';
   const format = affixes.format || channel?.format || (percent ? '.0%' : undefined);
   const context = computeFieldFormatContext(values);
@@ -91,6 +101,10 @@ export function LabelsSection({ chart, operations = [] }: LabelsSectionProps): J
             onChange={(choice) => apply({ name: 'labels.setEndpointLabels', input: { choice } })}
           />
         </Field>
+        {operations.includes('labels.setEndpointAffixes') &&
+          endpointLabelsValue(chart) !== 'off' && (
+            <LabelAffixes chart={chart} placement={false} endpoints />
+          )}
       </Section>
     );
   const shown = dataLabelsValue(chart) !== 'none';
@@ -104,6 +118,15 @@ export function LabelsSection({ chart, operations = [] }: LabelsSectionProps): J
         }
       />
       {shown && <ValueLabelControls chart={chart} operations={operations} />}
+      {shown &&
+        operations.includes('labels.setHighlightedOnly') &&
+        highlightOf(chart).length > 0 && (
+          <Checkbox
+            label="Label highlighted bars only"
+            value={typeof chart.labels === 'object' && chart.labels.highlightedOnly === true}
+            onChange={(on) => apply({ name: 'labels.setHighlightedOnly', input: { on } })}
+          />
+        )}
       {mark === 'arc' && (
         <p className="type-caption text-muted">
           {deriveChartType(chart) === 'pie' ? 'A pie' : 'A donut'} has no axes and no sorting:
@@ -117,30 +140,32 @@ export function LabelsSection({ chart, operations = [] }: LabelsSectionProps): J
 function ValueLabelControls({ chart, operations = [] }: LabelsSectionProps) {
   const { apply } = useEditor();
   const placement = operations.includes('labels.setPlacement');
-  if (markOf(chart) === 'arc')
-    return (
-      <Field label="Format">
-        <NumberFormatSelect
-          label="Label format"
-          value={labelAffixesOf(chart).format}
-          onChange={(format) =>
-            apply({ name: 'labels.setFormat', input: { format: format ?? '' } })
-          }
-        />
-      </Field>
-    );
   return (
     <>
-      {placement && (
-        <Field label="Placement" layout="stack">
-          <Segmented
-            label="Label placement"
-            options={PLACEMENT_OPTIONS}
-            value={labelPlacementOf(chart)}
-            onChange={(placement) => apply({ name: 'labels.setPlacement', input: { placement } })}
-          />
-        </Field>
-      )}
+      {markOf(chart) === 'arc'
+        ? operations.includes('labels.setFormat') && (
+            <Field label="Format">
+              <NumberFormatSelect
+                label="Label format"
+                value={labelAffixesOf(chart).format}
+                onChange={(format) =>
+                  apply({ name: 'labels.setFormat', input: { format: format ?? '' } })
+                }
+              />
+            </Field>
+          )
+        : placement && (
+            <Field label="Placement" layout="stack">
+              <Segmented
+                label="Label placement"
+                options={PLACEMENT_OPTIONS}
+                value={labelPlacementOf(chart)}
+                onChange={(placement) =>
+                  apply({ name: 'labels.setPlacement', input: { placement } })
+                }
+              />
+            </Field>
+          )}
       {operations.includes('labels.setFormat') && (
         <LabelAffixes chart={chart} placement={placement} />
       )}
@@ -148,26 +173,45 @@ function ValueLabelControls({ chart, operations = [] }: LabelsSectionProps) {
   );
 }
 
-function LabelAffixes({ chart, placement }: { chart: ChartSpec; placement: boolean }) {
+function LabelAffixes({
+  chart,
+  placement,
+  endpoints = false,
+}: {
+  chart: ChartSpec;
+  placement: boolean;
+  endpoints?: boolean;
+}) {
   const { applyInDialog, state } = useEditor();
   const project = state.history.present;
   const [error, setError] = useState<{ project: typeof project; message: string } | null>(null);
   if (error && error.project !== project) setError(null);
+  const affixes = endpoints
+    ? typeof chart.endpointLabels === 'object'
+      ? chart.endpointLabels
+      : {}
+    : labelAffixesOf(chart);
   const commit = (key: 'prefix' | 'suffix', value: string) => {
-    const outcome = applyInDialog({ name: 'labels.setFormat', input: { [key]: value } });
+    const outcome = applyInDialog(
+      endpoints
+        ? {
+            name: 'labels.setEndpointAffixes',
+            input: { prefix: affixes.prefix ?? '', suffix: affixes.suffix ?? '', [key]: value },
+          }
+        : { name: 'labels.setFormat', input: { [key]: value } },
+    );
     setError(outcome.ok ? null : { project, message: outcome.message });
   };
   const help = `Prefix and suffix. Labels read ${labelExample(chart)}.${placement ? ' Automatic puts a label inside each part tall enough to hold it.' : ''}`;
-  const affixes = labelAffixesOf(chart);
   return (
-    <Field label="Around values" help={help} error={error?.message}>
+    <Field label="Around values" help={endpoints ? undefined : help} error={error?.message}>
       <AffixInput
-        label="Prefix"
+        label={endpoints ? 'Endpoint prefix' : 'Prefix'}
         value={affixes.prefix ?? ''}
         onCommit={(value) => commit('prefix', value)}
       />
       <AffixInput
-        label="Suffix"
+        label={endpoints ? 'Endpoint suffix' : 'Suffix'}
         value={affixes.suffix ?? ''}
         onCommit={(value) => commit('suffix', value)}
       />

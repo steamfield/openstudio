@@ -1,5 +1,5 @@
 /** Color modes and palette controls admitted by the chart's type. */
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { type ChartSpec, resolveTheme } from '@opendata-ai/openchart-core';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { formatRef } from '../../../core/chart-ref';
 import { deriveChartType, markOf } from '../../../core/chart-type';
@@ -17,8 +17,10 @@ import {
 } from '../../../core/series-style';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ColorField, Field, PalettePicker, Section } from '../../../ui';
+import { ContrastNote } from './ContrastNote';
 import { ColorModeControls } from './HighlightRows';
 import { RefineRowMarkContext } from './refine-mark';
+import { ValueColors } from './ValueColors';
 
 /** Color section inputs. @throws Never. */
 export interface ColorsSectionProps {
@@ -51,6 +53,7 @@ function colorSummary(chart: ChartSpec, count: number): string {
       : `${highlighted.length} highlighted`;
   if (mode === 'single') return 'One color';
   if (mode === 'category') return `${count} categories`;
+  if (mode === 'value') return `By value, ${paletteName(paletteOf(chart))} palette`;
   const color = chart.encoding.color;
   if (color && 'field' in color && color.scale?.range) return 'Series, custom colors';
   const scheme = paletteOf(chart);
@@ -74,6 +77,7 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
     !seriesField(chart) &&
     markOf(chart) !== 'arc' &&
     mode !== 'highlight' &&
+    mode !== 'value' &&
     (mode === 'single' || names.length <= 20);
   const { colors, single } = useSeriesColors(chart, canUseSingle);
   const change: typeof applyInDialog = (call) => {
@@ -89,16 +93,22 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
         names={names}
         colors={colors}
         bar={bar}
+        change={change}
+        onRefused={(message) => setError({ project, message })}
         onChange={(values) => change({ name: 'colors.setHighlight', input: { values } })}
       >
-        <ColorRows {...{ chart, operations, names, colors, single, bar, mode, change }} />
+        {mode === 'value' ? (
+          operations.includes('colors.setByValue') && <ValueColors chart={chart} change={change} />
+        ) : (
+          <ColorRows {...{ chart, operations, names, colors, single, bar, mode, change }} />
+        )}
       </ColorModeControls>
-      {names.length > 12 && (
+      {mode !== 'value' && names.length > 12 && (
         <p className="type-caption text-muted">
           Colors repeat after 12. Consider highlighting a few.
         </p>
       )}
-      {names.length > 20 && (
+      {mode !== 'value' && names.length > 20 && (
         <p className="type-caption text-muted">
           Rows for single colors stop at 20 series; this chart has {names.length}{' '}
           {bar ? 'categories' : 'series'}.
@@ -136,12 +146,18 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
         operations.includes('colors.setSingleColor') &&
         (single ? (
           <Field label={bar ? 'Bar color' : 'Chart color'}>
-            <ColorField
-              label={bar ? 'Bar color' : 'Chart color'}
-              value={single}
-              swatches={swatches}
-              onChange={(color) => change({ name: 'colors.setSingleColor', input: { color } })}
-            />
+            <div className="grid gap-1">
+              <ColorField
+                label={bar ? 'Bar color' : 'Chart color'}
+                value={single}
+                swatches={swatches}
+                onChange={(color) => change({ name: 'colors.setSingleColor', input: { color } })}
+              />
+              <ContrastNote
+                color={single}
+                background={resolveTheme(chart.theme).colors.background}
+              />
+            </div>
           </Field>
         ) : (
           <output className="type-caption text-muted">The chart color could not be read.</output>
@@ -157,17 +173,23 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
               className={marked === name ? 'border-l-2 border-accent bg-panel px-2' : undefined}
             >
               <Field label={name || 'Blank series'}>
-                <ColorField
-                  label={name ? `${name} color` : 'Blank series color'}
-                  value={color.toLowerCase()}
-                  swatches={swatches}
-                  onChange={(color) =>
-                    change({
-                      name: 'colors.setSeriesColor',
-                      input: { ref: formatRef({ kind: 'series', name }), color },
-                    })
-                  }
-                />
+                <div className="grid gap-1">
+                  <ColorField
+                    label={name ? `${name} color` : 'Blank series color'}
+                    value={color.toLowerCase()}
+                    swatches={swatches}
+                    onChange={(color) =>
+                      change({
+                        name: 'colors.setSeriesColor',
+                        input: { ref: formatRef({ kind: 'series', name }), color },
+                      })
+                    }
+                  />
+                  <ContrastNote
+                    color={color}
+                    background={resolveTheme(chart.theme).colors.background}
+                  />
+                </div>
               </Field>
             </div>
           ) : null;

@@ -1,18 +1,28 @@
 /** Series highlight choices and their rendered colors. */
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { type ChartSpec, resolveTheme } from '@opendata-ai/openchart-core';
 import { type ReactNode, useContext } from 'react';
+import { formatRef } from '../../../core/chart-ref';
 import type { OperationName } from '../../../core/operations/types';
 import { colorModeOf, highlightOf } from '../../../core/refine/color-controls';
-import { Checkbox, Field, Segmented, Select } from '../../../ui';
+import { paletteSwatches } from '../../../core/refine/palettes';
+import { useEditor } from '../../../editor/EditorProvider';
+import { Checkbox, ColorField, Field, Segmented, Select } from '../../../ui';
+import { ContrastNote } from './ContrastNote';
 import { RefineRowMarkContext } from './refine-mark';
 
-/** Shows a checkbox and a static swatch for each series. @throws Never. */
+/** Shows highlight checkboxes with editable colors on the highlighted series. @throws Error When theme resolution fails. */
 export function HighlightRows({
+  chart,
+  change,
+  operations,
   names,
   highlighted,
   colors,
   onChange,
 }: {
+  chart: ChartSpec;
+  change: ReturnType<typeof useEditor>['applyInDialog'];
+  operations: readonly OperationName[];
   names: readonly string[];
   highlighted: readonly string[];
   colors: ReadonlyMap<string, string> | undefined;
@@ -48,12 +58,29 @@ export function HighlightRows({
               >
                 {name || 'Blank series'}
               </span>
-              {(!checked || color) && (
+              {checked && color && operations.includes('colors.setSeriesColor') ? (
+                <div className="grid gap-1">
+                  <ColorField
+                    label={`${name} color`}
+                    value={color}
+                    swatches={paletteSwatches(chart, null)}
+                    onChange={(color) =>
+                      change({
+                        name: 'colors.setSeriesColor',
+                        input: { ref: formatRef({ kind: 'series', name }), color },
+                      })
+                    }
+                  />
+                  <ContrastNote
+                    color={color}
+                    background={resolveTheme(chart.theme).colors.background}
+                  />
+                </div>
+              ) : (
                 <span
                   role="img"
-                  aria-label={checked ? `${name} color, ${color}` : `${name} is muted`}
+                  aria-label={`${name} is muted`}
                   className="size-5 shrink-0 rounded-xs border border-swatch-edge bg-muted"
-                  style={checked ? { backgroundColor: color } : undefined}
                 />
               )}
             </div>
@@ -67,17 +94,21 @@ export function HighlightRows({
   );
 }
 
-/** Shows the bar highlight and its rendered theme color. @throws Never. */
+/** Shows the bar highlight and its editable color. @throws Error When theme resolution fails. */
 export function BarHighlight({
   chart,
   names,
   color,
   onChange,
+  operations,
+  change,
 }: {
   chart: ChartSpec;
   names: string[];
   color: string | undefined;
   onChange(name: string): void;
+  operations: readonly OperationName[];
+  change: ReturnType<typeof useEditor>['applyInDialog'];
 }) {
   return (
     <>
@@ -89,24 +120,24 @@ export function BarHighlight({
           onChange={onChange}
         />
       </Field>
-      <Field label="Highlight color">
-        <span className="type-body flex items-center gap-2 text-muted">
-          {color && (
-            <span
-              aria-hidden="true"
-              className="size-5 rounded-xs border border-swatch-edge"
-              style={{ backgroundColor: color }}
+      {color && operations.includes('colors.setHighlightColor') && (
+        <Field label="Highlight color">
+          <div className="grid gap-1">
+            <ColorField
+              label="Highlight color"
+              value={color.toLowerCase()}
+              swatches={paletteSwatches(chart, null)}
+              onChange={(color) => change({ name: 'colors.setHighlightColor', input: { color } })}
             />
-          )}
-          Theme highlight
-        </span>
-      </Field>
-      <p className="type-caption text-muted">The highlight uses the theme’s color for now.</p>
+            <ContrastNote color={color} background={resolveTheme(chart.theme).colors.background} />
+          </div>
+        </Field>
+      )}
     </>
   );
 }
 
-/** Switches between normal colors and the chart's highlight controls. @throws Never. */
+/** Switches between normal colors and the chart's highlight controls. @throws Error When theme resolution fails. */
 export function ColorModeControls({
   chart,
   operations,
@@ -115,6 +146,8 @@ export function ColorModeControls({
   bar,
   onChange,
   children,
+  change,
+  onRefused,
 }: {
   chart: ChartSpec;
   operations: readonly OperationName[];
@@ -123,7 +156,10 @@ export function ColorModeControls({
   bar: boolean;
   onChange(values: string[]): void;
   children: ReactNode;
+  change: ReturnType<typeof useEditor>['applyInDialog'];
+  onRefused(message: string): void;
 }) {
+  const { applyAll } = useEditor();
   const highlighted = highlightOf(chart);
   const canHighlight = operations.includes('colors.setHighlight') && names.length > 0;
   const modeControl = (
@@ -132,10 +168,30 @@ export function ColorModeControls({
         label={bar ? 'Color by' : 'Color mode'}
         options={[
           { value: 'normal', label: bar ? 'Bars' : 'Series' },
+          ...(operations.includes('colors.setByValue') ? [{ value: 'value', label: 'Value' }] : []),
           { value: 'highlight', label: 'Highlight' },
         ]}
-        value={colorModeOf(chart) === 'highlight' ? 'highlight' : 'normal'}
-        onChange={(mode) => onChange(mode === 'highlight' ? names.slice(0, 1) : [])}
+        value={['highlight', 'value'].includes(colorModeOf(chart)) ? colorModeOf(chart) : 'normal'}
+        onChange={(mode) => {
+          if (mode === 'value') {
+            change({ name: 'colors.setByValue', input: { scheme: 'blue' } });
+            return;
+          }
+          if (colorModeOf(chart) === 'value') {
+            if (mode === 'normal') change({ name: 'colors.setByValue', input: { scheme: null } });
+            else
+              applyAll(
+                [
+                  { name: 'colors.setByValue', input: { scheme: null } },
+                  { name: 'colors.setHighlight', input: { values: names.slice(0, 1) } },
+                ],
+                `Highlight ${names[0]}`,
+                onRefused,
+              );
+            return;
+          }
+          onChange(mode === 'highlight' ? names.slice(0, 1) : []);
+        }}
       />
     </div>
   );
@@ -146,12 +202,17 @@ export function ColorModeControls({
         bar ? (
           <BarHighlight
             chart={chart}
+            operations={operations}
+            change={change}
             names={names}
             color={colors?.get(highlighted[0] ?? '')}
             onChange={(name) => onChange([name])}
           />
         ) : (
           <HighlightRows
+            chart={chart}
+            operations={operations}
+            change={change}
             names={names}
             colors={colors}
             highlighted={highlighted}
