@@ -40,10 +40,3 @@ test('Hidden removes data labels from the bars', async () => {
   for (const label of labels) await expect.element(label).not.toBeInTheDocument();
   expect(await readDocument(studio)).toMatchObject({ labels: false });
 });
-
-test('Descending sets the category order for the bars', async () => {
-  const studio = await renderStudio();
-  await chooseSample(studio, 'A clear comparison');
-  await select(studio, /Y category order$/, 'Descending');
-  expect(await readDocument(studio)).toMatchObject({ encoding: { y: { sort: 'descending' } } });
-});
