@@ -211,7 +211,7 @@ export interface ChartTypeDef extends ChartTypeBehavior {
 
 ### Registry (`src/core/chart-types/registry.ts`, scaffold 1)
 
-`CHART_TYPES` lists every type in gallery order; `GALLERY_GROUPS` is `{ name: GalleryGroup; types: GalleryTypeId[] }[]` in the order below; `chartTypeDef(id: ChartTypeId): ChartTypeDef | undefined` is undefined for `map` and `custom`. Each family module exports a `Record<id, ChartTypeBehavior>` (for example `barBehaviors`), committed by the scaffold with bodies that throw `new Error('not implemented')`.
+`CHART_TYPES` lists every type in gallery order; `GALLERY_GROUPS` is `{ name: GalleryGroup; types: GalleryTypeId[] }[]` in the order below; `chartTypeDef(id: ChartTypeId): ChartTypeDef | undefined` is undefined for `map` and `custom`. The static rows (everything but `fits` and `build`) and `GALLERY_GROUPS` live in `metadata.ts` (`CHART_TYPE_METADATA`, `chartTypeMetadata(id)`, type `ChartTypeMetadata`), which family modules import for their names and role labels; `registry.ts` joins them with the behaviors and re-exports `GALLERY_GROUPS`. Family modules never import `registry.ts` (it imports them). Each family module exports a `Record<id, ChartTypeBehavior>` (for example `barBehaviors`), committed by the scaffold with bodies that throw `new Error('not implemented')`.
 
 Roles (L = Labels, V = Values, G = Group by; "min-max"; accepts in preference order). Role labels: `labels` "Labels", `values` "Values" (range: "Start"), `end` "End", `groupBy` "Group by", `x` "X", `y` "Y", `size` "Size".
 

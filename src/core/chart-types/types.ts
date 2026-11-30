@@ -100,8 +100,8 @@ export interface ChartTypeBehavior {
   build(spec: SupportedSpec, assignment: ColumnAssignment): SupportedSpec;
 }
 
-/** Static metadata joined with a family's behavior; none of this is saved. */
-export interface ChartTypeDef extends ChartTypeBehavior {
+/** A gallery type's static metadata, readable by family modules; none of this is saved. */
+export interface ChartTypeMetadata {
   id: GalleryTypeId;
   name: string;
   plural: string;
@@ -113,3 +113,6 @@ export interface ChartTypeDef extends ChartTypeBehavior {
   /** Refine membership, filled by RFC 06; empty for every gallery type. */
   refine: readonly { section: RefineSection; operations: readonly OperationName[] }[];
 }
+
+/** Static metadata joined with a family's behavior. */
+export interface ChartTypeDef extends ChartTypeMetadata, ChartTypeBehavior {}
