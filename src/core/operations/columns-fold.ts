@@ -32,7 +32,7 @@ export function withColumnsFold(spec: SupportedSpec, fold: FoldTransform): Suppo
   const next: ChartSpec = { ...chart, transform: [...(chart.transform ?? []), fold] };
   // The repeats check guarantees unique category and series pairs, which identify folded
   // observations without the source key that repeats once per Value.
-  // The reader still pins one point per category across series: tryopendata/openchart#152.
+  // The reader still pins one point per category across series: tryopendata/openchart issue 152.
   const { key: _key, ...encoding } = chart.encoding;
   next.encoding = encoding;
   return next;
