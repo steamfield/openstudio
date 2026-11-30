@@ -440,6 +440,7 @@ Data: `categoryRows` = `{company:'Acme',region:'North',revenue:20,profit:5}`, `{
 
 Demo: this is a foundation phase; most of its operations get their UI in phases 3 and 5. What a user sees: `bun run dev`, revenue sample, Visualize, Annotate: the Text section has Byline and Alt text, and after writing alt text Publish drops the "Alt text is automatic" advice. Everything else is shown by `bun run test -- src/core/refine src/core/operations src/core/annotation-placement src/core/chart-types/carry-over`, including the refusal "Axis title does not apply to a pie chart." for `axis.setTitle` on a pie.
 Depends on: none
+Scaffold: 529ee36
 Test cases: see the 07 and 06 test case lists below; the scaffold writes them as failing tests.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
