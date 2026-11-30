@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { pickSuggestion } from './support/chart-type';
+import { chooseChartType, pickSuggestion, setColumn } from './support/chart-type';
 import { editCell, expectCell } from './support/grid';
 import {
   chooseSample,
@@ -57,9 +57,10 @@ test('imports, corrects data, recommends a chart, edits, undoes, reloads, and ex
   await expectCell(page, 'value', 1, '85.1');
   await goToTab(page, 'Chart type');
   const panel = inspector(page);
-  await choose(panel, 'Categories', 'country');
-  await choose(panel, 'Measure', 'value');
-  await pickSuggestion(page, 'Compare on a shared baseline');
+  await chooseChartType(page, 'Column');
+  await setColumn(page, 'Labels', 'country');
+  await setColumn(page, 'Values', 'value');
+  await pickSuggestion(page, 'Bar');
   await goToTab(page, 'Annotate');
   await panel
     .getByRole('textbox', { name: 'Title', exact: true })

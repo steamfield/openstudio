@@ -24,13 +24,13 @@ function header(studio: Studio, column: string) {
 /** Draws Value by Region as bars, so Note is a column the chart does not use. */
 async function drawBars(studio: Studio) {
   await goToTab(studio, 'Chart type');
-  await choose(studio, 'Horizontal field', 'Value');
-  await choose(studio, 'Vertical field', 'Region');
   const bars = studio
-    .getByRole('group', { name: 'Bars and columns' })
-    .getByRole('button', { name: 'Bars', exact: true });
+    .getByRole('grid', { name: 'Bars', exact: true })
+    .getByRole('row', { name: 'Bar', exact: true });
   await bars.click();
-  await expect.element(bars).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(bars).toHaveAttribute('aria-selected', 'true');
+  await choose(studio, 'Labels', 'Region');
+  await choose(studio, 'Values', 'Value');
   await goToStep(studio, 'Data');
 }
 
@@ -65,6 +65,12 @@ test('Swap rows and columns is refused while a column is hidden, and says what t
 test('Hide is refused for a column a stack folds, naming the step', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'year,Apple,Meta\n2020,1,2\n2021,5,6');
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Tables and maps', exact: true })
+    .getByRole('row', { name: 'Table', exact: true })
+    .click();
+  await goToStep(studio, 'Data');
   await stackColumns(studio, ['Apple', 'Meta'], 'company', 'revenue');
 
   await hideColumn(studio, 'Meta');

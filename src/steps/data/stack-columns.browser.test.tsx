@@ -26,22 +26,36 @@ const WIDE = [
 
 type Row = Record<string, unknown>;
 
-/** Chooses the Lines tile in the Chart type tab. */
+/** Chooses the Line tile in the Chart type tab. */
 async function chooseLines(studio: Studio) {
-  const lines = studio.getByRole('tabpanel').getByRole('button', { name: 'Lines', exact: true });
+  const lines = studio
+    .getByRole('grid', { name: 'Lines and areas', exact: true })
+    .getByRole('row', { name: 'Line', exact: true });
   await lines.click();
-  await expect.element(lines).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(lines).toHaveAttribute('aria-selected', 'true');
+}
+
+/** Chooses Table so preparation can remove the suggestion's encoded columns. */
+async function chooseTable(studio: Studio) {
+  await goToTab(studio, 'Chart type');
+  const table = studio
+    .getByRole('grid', { name: 'Tables and maps', exact: true })
+    .getByRole('row', { name: 'Table', exact: true });
+  await table.click();
+  await expect.element(table).toHaveAttribute('aria-selected', 'true');
+  await goToStep(studio, 'Data');
 }
 
 test('a pasted wide table becomes a line chart of five series after stacking its columns', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, WIDE);
+  await chooseTable(studio);
 
   await stackColumns(studio, COMPANIES, 'company', 'revenue');
   await goToTab(studio, 'Chart type');
-  await choose(studio, 'Vertical field', 'revenue');
-  await choose(studio, 'Series field (optional)', 'company');
   await chooseLines(studio);
+  await choose(studio, 'Values', 'revenue');
+  await choose(studio, 'Group by', 'company');
   await expect
     .element(
       studio
@@ -81,6 +95,7 @@ test('a pasted wide table becomes a line chart of five series after stacking its
 test('stacking leaves a named undo step and one undo restores the wide table', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, WIDE);
+  await chooseTable(studio);
   await stackColumns(studio, COMPANIES, 'company', 'revenue');
 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
