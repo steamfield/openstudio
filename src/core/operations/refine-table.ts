@@ -115,13 +115,20 @@ export function isDateFormat(format: string): boolean {
   return DATE_DIRECTIVE.test(format);
 }
 
+/** The kind of values the column holds when a format applies to them, else null. */
+function formattableKind(spec: TableSpec, { key }: TableColumn): FormattableKind | null {
+  const type = fieldType(spec.data, key, spec.fields);
+  return type === 'number' || type === 'date' ? type : null;
+}
+
 /**
  * The kind of values the column holds, when a format applies to them.
  * @throws {OperationRefusedError} When the column holds neither numbers nor dates.
  */
-function requireFormattableColumn(spec: TableSpec, { key }: TableColumn): FormattableKind {
-  const type = fieldType(spec.data, key, spec.fields);
-  if (type === 'number' || type === 'date') return type;
+function requireFormattableColumn(spec: TableSpec, column: TableColumn): FormattableKind {
+  const kind = formattableKind(spec, column);
+  if (kind) return kind;
+  const { key } = column;
   throw new OperationRefusedError(
     `The ${key} column must contain numbers or dates to use this setting.`,
   );
@@ -220,7 +227,11 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
         ? `Use the automatic format for the ${heading} column`
         : `Set the ${heading} column format to “${format}”`,
     edit(column, format, spec) {
-      const kind = requireFormattableColumn(spec, column);
+      // Automatic always clears, so a column that no longer holds numbers or dates can shed a stale format.
+      const kind =
+        format === undefined
+          ? (formattableKind(spec, column) ?? 'number')
+          : requireFormattableColumn(spec, column);
       if (format !== undefined) requireFormatFor(kind, format);
       return kind === 'date' ? withDateFormat(column, format) : withNumberFormat(column, format);
     },
