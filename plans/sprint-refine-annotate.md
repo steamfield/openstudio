@@ -12,7 +12,7 @@ Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
 Tags: `ra-phase-N` in OpenStudio and OpenChart alike (phases are numbered across both repos).
 Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it.
-Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): plan written; nothing tagged.
+Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): phase 1 tagged (ra-phase-1); phases 2 and 3 running.
 
 Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
 
@@ -441,6 +441,7 @@ Data: `categoryRows` = `{company:'Acme',region:'North',revenue:20,profit:5}`, `{
 Demo: this is a foundation phase; most of its operations get their UI in phases 3 and 5. What a user sees: `bun run dev`, revenue sample, Visualize, Annotate: the Text section has Byline and Alt text, and after writing alt text Publish drops the "Alt text is automatic" advice. Everything else is shown by `bun run test -- src/core/refine src/core/operations src/core/annotation-placement src/core/chart-types/carry-over`, including the refusal "Axis title does not apply to a pie chart." for `axis.setTitle` on a pie.
 Depends on: none
 Scaffold: 529ee36
+Tag: ra-phase-1
 Test cases: see the 07 and 06 test case lists below; the scaffold writes them as failing tests.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
@@ -1401,3 +1402,4 @@ Outline: 8/a `axis.setScaleType` (log; refused "Log scale needs values above zer
 - 2026-11-30: lane 1/b merged (gpt-6.1-sol). The duplicate-id case in `annotation-update.test.ts` was replaced (with authorization): `updateSpec` repairs repeated ids to `annotation-1`/`annotation-2`, so the test asserts that repair and that `annotation:peak` is refused. Review: no defects.
 - 2026-11-30: lane 1/a merged (gpt-6.1-terra). Sent back once: the brief put Title, Source name and Byline in side-by-side rows, but AnnotateVariants-6 stacks every label above its field; the lane now matches the board (screenshot checked at 1440x900). The Publish alt text advice row made two pie tests in `publish.browser.test.tsx` count one more list item; they now assert the full list (authorized). Review: one finding (whitespace-only alt draft), fixed with a regression test.
 - 2026-11-30: lane 1/d merged (gpt-6.1-sol). Single colors are written as mark paint (see #153 entry); one locked expectation in `refine-colors.test.ts` changed to that shape (authorized). Review: three findings (range/area paint could throw, lollipop read-back returned stem paint, five parser shapes differed from their readers), all fixed with regressions. After all four lanes: lint, typecheck and `bun run test` (2,806 tests) pass.
+- 2026-11-30: phase 1 tagged ra-phase-1; rr gate 4/4 green.
