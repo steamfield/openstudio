@@ -1,0 +1,20 @@
+{
+  "name": "@openstudio/embed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./runtime": "./src/runtime.ts",
+    "./loader": "./src/loader.ts"
+  },
+  "dependencies": {
+    "@openstudio/core": "workspace:*",
+    "@openstudio/mount": "workspace:*",
+    "@opendata-ai/openchart-vanilla": "catalog:"
+  },
+  "devDependencies": {
+    "@vitest/browser-playwright": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
