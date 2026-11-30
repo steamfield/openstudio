@@ -52,7 +52,8 @@ test('Escape in the phone sheet collapses it and returns focus to the handle', a
 test('Escape in a Select closes its listbox and returns focus without collapsing the phone sheet', async () => {
   const studio = await renderStudio({ viewport });
   await handle(studio).click();
-  const trigger = studio.getByRole('button', { name: /\bColor by$/ });
+  await tabs(studio).getByRole('tab', { name: 'Chart type', exact: true }).click();
+  const trigger = studio.getByRole('button', { name: /\bGroup by$/ });
   await trigger.click();
   const listbox = studio.getByRole('listbox');
   await expect.element(listbox).toBeVisible();

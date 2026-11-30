@@ -266,7 +266,7 @@ async function addSwitchNote(studio: Studio, x: string, y: string) {
 
 test('switch keeps notes and colors: Line to Stacked area', async () => {
   const studio = await renderStudio();
-  const color = studio.getByRole('textbox', { name: 'Color for Amazon', exact: true });
+  const color = studio.getByRole('textbox', { name: 'Amazon color', exact: true });
   const input = await color.findElement();
   if (!(input instanceof HTMLInputElement)) throw new Error('Expected a series color input');
   const edited = input.value.slice(0, -1) + (input.value.endsWith('0') ? 'f' : '0');

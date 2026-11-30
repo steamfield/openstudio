@@ -123,7 +123,7 @@ test('suggestions can use an authored transform output and keep the source on re
     }),
   );
   await goToTab(studio, 'Refine');
-  await expect.element(select(studio, 'Y axis')).toHaveTextContent('average');
+  expect((await downloadProject(studio)).spec.encoding.y.field).toBe('average');
   await goToTab(studio, 'Chart type');
   await choose(studio, 'Labels', 'region');
   await choose(studio, 'Values', 'average');
@@ -152,15 +152,13 @@ test('suggestions can use an authored transform output and keep the source on re
 
 test('removing series grouping requires a data decision and keeps the current grouping', async () => {
   const studio = await renderStudio();
-  await openSection(studio, /^Colors\b/);
-  await choose(studio, 'Color by', 'One color');
-  const panel = studio.getByRole('tabpanel', { name: 'Refine' });
+  await goToTab(studio, 'Chart type');
+  await choose(studio, 'Group by', 'None');
+  const panel = studio.getByRole('tabpanel', { name: 'Chart type' });
   await expect
     .element(panel.getByRole('alert'))
-    .toMatchTextContent(
-      '6 categories repeat. Choose fields that tell them apart, or set a Summary on the Data step.',
-    );
-  await expect.element(select(panel, 'Color by')).toHaveTextContent('company');
+    .toMatchTextContent('6 categories repeat. Sum them, average them, or show a table.');
+  await expect.element(select(panel, 'Group by')).toHaveTextContent('company');
   expect((await downloadProject(studio)).spec.encoding.color.field).toBe('company');
 });
 

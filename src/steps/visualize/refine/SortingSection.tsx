@@ -2,6 +2,7 @@
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
+import type { OperationName } from '../../../core/operations/types';
 import { categoryOrderValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Select } from '../../../ui';
@@ -11,6 +12,8 @@ import { CATEGORY_ORDER_OPTIONS } from './chart-options';
 export interface SortingSectionProps {
   /** The chart whose categories these are. */
   chart: ChartSpec;
+  /** Operations declared for this section. */
+  operations?: readonly OperationName[];
 }
 
 const AXES = ['x', 'y'] as const;
