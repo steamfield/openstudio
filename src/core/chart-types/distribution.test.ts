@@ -1,0 +1,70 @@
+import { type ChartSpec, clarity } from '@opendata-ai/openchart-core';
+import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
+import { describe, expect, it } from 'vitest';
+import { CompositionError } from '../composition';
+import { chartOf } from '../spec-kind';
+import { deriveType } from './derive';
+
+const spec = {
+  mark: 'line',
+  data: [
+    { id: 'a', category: 'North', date: '2024-01-01', series: 'A', value: 12, other: 3, size: 5 },
+    { id: 'b', category: 'South', date: '2024-02-01', series: 'B', value: 20, other: 7, size: 9 },
+  ],
+  fields: { id: { type: 'text', role: 'identity' } },
+  encoding: {
+    x: { field: 'date', type: 'temporal', format: '%Y', axis: { title: 'Date' } },
+    y: { field: 'value', type: 'quantitative', format: ',.0f', axis: { title: 'Value' } },
+    key: { field: 'id', type: 'nominal' },
+  },
+  transform: [{ filter: { field: 'value', gt: 0 } }],
+  chrome: { title: 'Observations' },
+  theme: clarity,
+  watermark: false,
+  animation: false,
+} satisfies ChartSpec;
+const viewport = { width: 640, height: 480, onWarn: () => {} };
+
+import { distributionBehaviors } from './distribution';
+
+describe('Distribution', () => {
+  it('Histogram builds, validates, compiles and derives with its full assignment', () => {
+    const chart = chartOf(distributionBehaviors.histogram.build(spec, { values: ['value'] }));
+    expect(chart).toBeDefined();
+    if (!chart) throw new Error('Expected a chart');
+    expect(chart.mark).toEqual('histogram');
+    expect(chart.encoding).toEqual({ x: spec.encoding.y, key: spec.encoding.key });
+    expect([
+      chart.data,
+      chart.fields,
+      chart.chrome,
+      chart.theme,
+      chart.watermark,
+      chart.animation,
+      chart.transform,
+    ]).toEqual([
+      spec.data,
+      spec.fields,
+      spec.chrome,
+      spec.theme,
+      spec.watermark,
+      spec.animation,
+      spec.transform,
+    ]);
+    expect(validateSpec(chart).errors).toEqual([]);
+    expect(compileChart(chart, viewport).marks.length).toBeGreaterThan(0);
+    expect(deriveType(chart)).toBe('histogram');
+  });
+  it('Histograms need Values', () => {
+    expect(() => distributionBehaviors.histogram.build(spec, {})).toThrow(
+      new CompositionError('Histograms need Values.'),
+    );
+  });
+  it('histogram uses newly assigned Values without the previous measure settings', () => {
+    const chart = chartOf(distributionBehaviors.histogram.build(spec, { values: ['other'] }));
+    expect(chart?.encoding).toEqual({
+      x: { field: 'other', type: 'quantitative' },
+      key: spec.encoding.key,
+    });
+  });
+});
