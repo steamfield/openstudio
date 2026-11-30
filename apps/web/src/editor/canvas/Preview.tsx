@@ -119,10 +119,11 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   useEffect(() => {
     const before = previous.current;
     previous.current = { spec, column, kind };
-    if (before.kind === kind && (before.spec !== spec || before.column !== column)) {
+    if (before.kind !== kind) return;
+    if (before.spec !== spec) {
       instance.current?.update(spec, kind === 'table' ? { selectedElement: column } : undefined);
       mountedSpec.current = spec;
-    }
+    } else if (before.column !== column) instance.current?.select(column);
   }, [spec, column, kind]);
   useEffect(() => instance.current?.setInteraction(mode), [mode]);
   const lastReplay = useRef(replay);

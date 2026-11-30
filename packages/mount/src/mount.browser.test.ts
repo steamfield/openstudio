@@ -59,6 +59,29 @@ test('destroying before lazy loading completes leaves the host empty and sends n
   expect(onDrawn).not.toHaveBeenCalled();
 });
 
+test('an update before the first lazy draw renders the complete latest spec', async () => {
+  const { container, mounted } = mount(table);
+  expect(container.childNodes.length).toBe(0);
+  const next: TableSpec = {
+    type: 'table',
+    chrome: { title: 'Latest table' },
+    columns: [{ key: 'city' }, { key: 'total' }],
+    data: [
+      { city: 'Chicago', total: 30 },
+      { city: 'Houston', total: 40 },
+    ],
+  };
+  mounted.update(next);
+  await mounted.whenDrawn();
+  await expect.element(page.getByText('Latest table', { exact: true })).toBeVisible();
+  expect(
+    page
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['citytotal', 'Chicago30', 'Houston40']);
+});
+
 test('updating a drawn chart retains its first child and shows the complete new data', async () => {
   const { container, mounted } = mount(bars);
   await mounted.whenDrawn();
@@ -173,7 +196,7 @@ test.each([
   SupportedSpec,
 ][])('whenDrawn waits for fonts and a %s draw, including an updated draw', async (_kind, spec) => {
   const draws: { width: number; height: number }[] = [];
-  const { mounted } = mount(spec, {
+  const { container, mounted } = mount(spec, {
     onDrawn: (drawn) => draws.push({ width: drawn.width, height: drawn.height }),
   });
   await mounted.whenDrawn();
@@ -184,9 +207,14 @@ test.each([
   const before = draws.length;
   await mounted.whenDrawn();
   expect(draws.length).toBeGreaterThan(before);
-  mounted.update({ ...spec, chrome: { title: 'A later draw' } });
+  container.style.width = '480px';
+  container.style.height = '360px';
+  mounted.update({ ...spec, width: 480, height: 360, chrome: { title: 'A later draw' } });
+  const afterUpdate = draws.length;
   await mounted.whenDrawn();
-  expect(draws.length).toBeGreaterThan(before);
+  expect(draws.length).toBeGreaterThan(afterUpdate);
+  expect(draws.at(-1)).toEqual(mounted.size());
+  expect(draws.at(-1)?.width).toBe(480);
   await expect.element(page.getByText('A later draw', { exact: true })).toBeVisible();
 });
 
@@ -205,4 +233,26 @@ test('PNG export scales the drawn chart dimensions by the requested multiplier',
     { width: 320, height: 240 },
     { width: 640, height: 480 },
   ]);
+});
+
+test('waiting for a drawn table preserves its pinned observation and announcement', async () => {
+  const inspections: unknown[] = [];
+  const { mounted } = mount(table, { onInspect: (selection) => inspections.push(selection) });
+  await mounted.whenDrawn();
+  await page.getByText('A', { exact: true }).click();
+  expect(inspections.at(-1)).toEqual({
+    preview: null,
+    pinned: [
+      {
+        observation: '{"name":"A","value":10}',
+        persistent: false,
+        datum: { name: 'A', value: 10 },
+        state: 'visible',
+      },
+    ],
+    announcement: 'Observation pinned.',
+  });
+  const before = structuredClone(inspections);
+  await mounted.whenDrawn();
+  expect(inspections).toEqual(before);
 });

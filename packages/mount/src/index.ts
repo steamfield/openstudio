@@ -11,9 +11,10 @@ import type {
   ReaderSelection,
 } from '@opendata-ai/openchart-core';
 import type { ExportFont } from '@opendata-ai/openchart-vanilla';
-import { messageOf } from '@openstudio/core/errors';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { watchDraws } from './draws';
 import { exportVisualization } from './export';
+import { loadRenderer } from './load';
 import type { CreateRenderer, Renderer } from './renderer';
 
 /** How a mounted visualization behaves and whom it tells about draws, edits and selection. */
@@ -84,12 +85,6 @@ export interface MountedVisualization {
   destroy(): void;
 }
 
-// Reuse loaded factories so later mounts draw in the caller's turn.
-const renderers: Partial<Record<MountedVisualization['kind'], CreateRenderer>> = {};
-const loadingRenderers: Partial<
-  Record<MountedVisualization['kind'], Promise<{ createRenderer: CreateRenderer }>>
-> = {};
-
 /**
  * Mounts `spec` into `container`.
  * @throws Never; draw failures reach onError.
@@ -105,24 +100,21 @@ export function mountVisualization(
   let renderer: Renderer | null = null;
   let create: CreateRenderer | null = null;
   let destroyed = false;
-  let error: string | null = null;
   let firstMount = true;
   let pendingTool: AnnotationPlacementTool | null = null;
   const kind = 'type' in spec ? spec.type : 'chart';
   const warned = new Set<string>();
-  const waiting = new Set<{ resolve(): void; reject(reason: Error): void }>();
   const size = () => {
     if (!renderer) return { width: 0, height: 0 };
     const figure = kind === 'table' ? container.firstElementChild : container.querySelector('svg');
     const bounds = (figure ?? container).getBoundingClientRect();
     return { width: bounds.width, height: bounds.height };
   };
-  const failed = (reason: unknown) => {
-    error = messageOf(reason);
-    options.onError?.(error);
-    for (const waiter of waiting) waiter.reject(new Error(error));
-    waiting.clear();
-  };
+  const signals = watchDraws(container, {
+    ...options,
+    read: () => (renderer ? { layout: renderer.layout, ...size() } : null),
+  });
+  const { drawn, failed } = signals;
   const attempt = (action: () => void) => {
     if (destroyed) return;
     try {
@@ -131,15 +123,19 @@ export function mountVisualization(
       failed(reason);
     }
   };
-  const drawn = () => {
-    if (destroyed || !renderer) return;
-    if (!error) options.onError?.(null);
-    options.onDrawn?.({ layout: renderer.layout, ...size() });
-    for (const waiter of waiting) waiter.resolve();
-    waiting.clear();
+  const redraw = (updateOptions?: { selectedElement?: ElementRef | null }) => {
+    if (!renderer) return;
+    try {
+      renderer.update(structuredClone(current), updateOptions);
+    } catch (reason) {
+      const broken = renderer;
+      renderer = null;
+      broken.destroy();
+      throw reason;
+    }
+    signals.clearError();
+    if (kind === 'table') drawn();
   };
-  const observer = new MutationObserver(() => attempt(drawn));
-  observer.observe(container, { attributes: true, attributeFilter: ['data-oc-render-gen'] });
   const mount = () => {
     if (!create || destroyed) return;
     options.onInspect?.({ preview: null, pinned: [], announcement: '' });
@@ -149,27 +145,23 @@ export function mountVisualization(
       ...options,
       interaction,
       selectedElement,
-      drawn: () => attempt(drawn),
+      drawn,
       failed,
     });
-    if (!mountingFirst || !error) {
-      error = null;
-      options.onError?.(null);
-    }
+    // A placement cancellation can fail before the first chunk loads. Its interaction error
+    // must remain visible when that initial draw finishes; a later mount clears it.
+    if (!mountingFirst || !signals.error) signals.clearError();
     if (pendingTool) renderer.setPlacementTool?.(pendingTool);
     pendingTool = null;
     if (kind === 'table') drawn();
   };
-  const loaded = renderers[kind];
-  if (loaded) {
+  const loaded = loadRenderer(kind);
+  if (typeof loaded === 'function') {
     create = loaded;
     attempt(mount);
   } else {
-    const loading = (loadingRenderers[kind] ??=
-      kind === 'table' ? import('./table') : kind === 'map' ? import('./map') : import('./chart'));
-    void loading.then((module) => {
-      renderers[kind] = module.createRenderer;
-      create = module.createRenderer;
+    void loaded.then((factory) => {
+      create = factory;
       attempt(mount);
     }, failed);
   }
@@ -187,15 +179,7 @@ export function mountVisualization(
           mount();
           return;
         }
-        try {
-          renderer.update(structuredClone(spec), updateOptions);
-        } catch (reason) {
-          const broken = renderer;
-          renderer = null;
-          broken.destroy();
-          throw reason;
-        }
-        error = null;
+        redraw(updateOptions);
         if (kind !== 'chart')
           options.onInspect?.({
             preview: null,
@@ -203,7 +187,6 @@ export function mountVisualization(
             announcement:
               'The visualization changed. Select an observation to inspect its current values.',
           });
-        if (kind === 'table') drawn();
       });
     },
     setInteraction(mode) {
@@ -249,29 +232,21 @@ export function mountVisualization(
         options.onInspect?.({ preview: null, pinned: [], announcement: 'Selection dismissed.' });
       });
     },
-    async whenDrawn() {
-      await document.fonts.ready;
-      if (destroyed) throw new Error('The visualization has been destroyed.');
-      if (error) throw new Error(error);
-      return new Promise<void>((resolve, reject) => {
-        waiting.add({ resolve, reject });
-        if (renderer) visualization.update(current);
-      });
+    whenDrawn() {
+      return signals.wait(() => redraw());
     },
     size,
     async export(request) {
-      if (!renderer || error) throw new Error(error || 'The visualization has not rendered yet.');
+      if (!renderer || signals.error)
+        throw new Error(signals.error || 'The visualization has not rendered yet.');
       return exportVisualization(renderer.drawn, request, warned);
     },
     destroy() {
       attempt(() => {
-        observer.disconnect();
         const mounted = renderer;
         renderer = null;
         destroyed = true;
-        for (const waiter of waiting)
-          waiter.reject(new Error('The visualization has been destroyed.'));
-        waiting.clear();
+        signals.stop();
         mounted?.destroy();
       });
     },

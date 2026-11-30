@@ -16,8 +16,14 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       interaction,
       selectedElement,
       selectionColor: options.selectionColor,
-      onSelect: options.onSelect,
-      onDeselect: () => options.onDeselect?.(null),
+      onSelect(element) {
+        selectedElement = element;
+        options.onSelect?.(element);
+      },
+      onDeselect() {
+        selectedElement = null;
+        options.onDeselect?.(null);
+      },
       onRowClick: (datum) =>
         options.onInspect?.({
           preview: null,
@@ -67,6 +73,7 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       table = mount();
     },
     select(element) {
+      if (JSON.stringify(selectedElement ?? null) === JSON.stringify(element)) return;
       selectedElement = element;
       if (current) table.update(current, { selectedElement });
     },
