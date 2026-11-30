@@ -1,8 +1,6 @@
 /** The chart canvas, preview controls and observation details. */
-import type { EditTransaction, ElementRef, ReaderSelection } from '@opendata-ai/openchart-core';
+import type { ReaderSelection } from '@opendata-ai/openchart-core';
 import { type JSX, type RefObject, useRef, useState } from 'react';
-import { type ChartRef, formatRef, refFromElement } from '../core/chart-ref';
-import { ANNOTATION_APPEND_PATH } from '../core/edit';
 import { type SupportedSpec, tableOf } from '../core/spec-kind';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -11,9 +9,11 @@ import { ObservationDetails } from './canvas/ObservationDetails';
 import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { RepeatsBanner } from './canvas/RepeatsBanner';
+import { useCanvasEdit, useCanvasParts } from './canvas/useCanvasParts';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
 import { EMPTY_SELECTION } from './state/selection';
+import { deskHint, isCanvasEditing } from './state/selectors';
 import type { TableColumnSelection } from './state/state';
 import { selectedColumnIndex } from './state/table-column-selection';
 
@@ -55,33 +55,12 @@ const PAPER_CLASSES =
 /** Without data the chart keeps its element but takes no room, no pointer and no focus. */
 const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
 
-const EDITING_HINT =
-  'Double-click text to edit. Drag labels or annotations. Changes can be undone.';
-const READING_HINT = 'Inspect values below, or edit text and annotations directly on the chart.';
-
 /** What sits above the chart on the paper: the no-data screen or the render failure, if either. */
 function PaperState(): JSX.Element | null {
   const { state, hasData } = useEditor();
   if (!hasData) return <NoDataScreen />;
   if (state.renderError !== null) return <RenderErrorNotice message={state.renderError} />;
   return null;
-}
-
-function useCanvasEdit(
-  spec: SupportedSpec,
-): (element: ElementRef, transaction: EditTransaction) => void {
-  const { apply, dispatch } = useEditor();
-  return (element, transaction) => {
-    const target: ChartRef | null =
-      element.type === 'annotation' && element.path === ANNOTATION_APPEND_PATH
-        ? { kind: 'annotation', id: crypto.randomUUID() }
-        : refFromElement(element, spec);
-    if (!target) {
-      dispatch({ type: 'noticeShown', message: 'This note has no unique id. Edit another note.' });
-      return;
-    }
-    apply({ name: 'canvas.edit', input: { target: formatRef(target), transaction } });
-  };
 }
 
 /**
@@ -135,13 +114,15 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
     previewSpec: currentPreview,
     previewRef,
     hasData,
+    route,
   } = useEditor();
   const shownSpec = useShownValue(currentSpec, isHidden);
   const shownPreview = useShownValue(currentPreview, isHidden);
   const spec = shownSpec ?? currentSpec;
   const previewSpec = shownPreview ?? currentPreview;
-  const editing = state.editing && previewSpec === spec;
+  const editing = useShownValue(isCanvasEditing(route, previewSpec, spec), isHidden) ?? false;
   const edit = useCanvasEdit(spec);
+  const parts = useCanvasParts(spec, previewSpec);
   const columnSelect = useColumnSelect(spec, isHidden);
   return (
     <section
@@ -167,6 +148,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
               dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
             }
             {...columnSelect}
+            {...parts}
           />
         )}
       </div>
@@ -176,11 +158,9 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
 
 /** What the reader can do on the chart now: inspect values, or edit it directly. */
 function EditHint(): JSX.Element {
-  const { state } = useEditor();
+  const { route } = useEditor();
   return (
-    <p className="type-label mx-auto w-full max-w-192 text-ink-2">
-      {state.editing ? EDITING_HINT : READING_HINT}
-    </p>
+    <p className="type-label mx-auto w-full max-w-192 text-ink-2 lg:hidden">{deskHint(route)}</p>
   );
 }
 
