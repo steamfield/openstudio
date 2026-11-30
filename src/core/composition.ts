@@ -228,24 +228,16 @@ export function assertCompositionObservations(
     throw new CompositionError('Lollipops require a numeric X field and a category Y field.');
   const color = encoding.color;
   const series =
-    color && 'field' in color && (color.type === 'nominal' || color.type === 'ordinal')
+    kind !== 'arc' &&
+    color &&
+    'field' in color &&
+    (color.type === 'nominal' ||
+      color.type === 'ordinal' ||
+      (kind === 'point' && color.type === 'temporal'))
       ? color.field
       : undefined;
   const facet = encoding.facet ?? encoding.row ?? encoding.column;
-  const categoryField =
-    kind === 'bar'
-      ? encoding.x?.type === 'quantitative'
-        ? encoding.y?.field
-        : encoding.x?.field
-      : kind === 'line' || kind === 'area'
-        ? encoding.x?.field
-        : kind === 'range'
-          ? encoding.x?.type === 'quantitative'
-            ? encoding.y?.field
-            : encoding.x?.field
-          : kind === 'lollipop'
-            ? encoding.y?.field
-            : null;
+  const categoryField = observationCategory(kind, encoding);
   if (categoryField) {
     const identities = observations.map((row) =>
       JSON.stringify([
@@ -259,4 +251,18 @@ export function assertCompositionObservations(
         'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
       );
   }
+}
+
+function observationCategory(kind: string, encoding: Encoding): string | undefined {
+  if (kind === 'arc')
+    return encoding.color && 'field' in encoding.color ? encoding.color.field : undefined;
+  if (kind === 'point')
+    return [encoding.x, encoding.y].find((axis) =>
+      ['nominal', 'ordinal'].includes(axis?.type ?? ''),
+    )?.field;
+  if (kind === 'bar' || kind === 'range')
+    return encoding.x?.type === 'quantitative' ? encoding.y?.field : encoding.x?.field;
+  if (kind === 'line' || kind === 'area') return encoding.x?.field;
+  if (kind === 'lollipop') return encoding.y?.field;
+  return undefined;
 }

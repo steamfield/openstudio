@@ -35,4 +35,5 @@ export {
 export { TextArea, type TextAreaProps } from './TextArea';
 export { TextField, type TextFieldProps } from './TextField';
 export { Tile, type TileProps } from './Tile';
+export { TileGrid, type TileGridProps } from './TileGrid';
 export { Tooltip, type TooltipProps } from './Tooltip';

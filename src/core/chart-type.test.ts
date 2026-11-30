@@ -42,6 +42,16 @@ describe('chart type', () => {
   it('labels every chart type for the library', () => {
     expect(CHART_TYPE_LABELS).toEqual({
       bar: 'Bar chart',
+      'stacked-bar': 'Stacked bar chart',
+      'grouped-bar': 'Grouped bar chart',
+      'split-bars': 'Split bar chart',
+      dot: 'Dot plot',
+      column: 'Column chart',
+      'stacked-column': 'Stacked column chart',
+      'grouped-column': 'Grouped column chart',
+      'stacked-area': 'Stacked area chart',
+      pie: 'Pie chart',
+      donut: 'Donut chart',
       line: 'Line chart',
       area: 'Area chart',
       point: 'Scatter plot',

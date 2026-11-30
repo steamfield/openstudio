@@ -8,6 +8,17 @@ import type { ChartMeta } from '../store/types';
 function sketchFor(typeLabel: string): ThumbnailKind {
   const kind = Object.entries(CHART_TYPE_LABELS).find(([, label]) => label === typeLabel)?.[0];
   switch (kind) {
+    case 'stacked-bar':
+    case 'grouped-bar':
+    case 'split-bars':
+    case 'column':
+    case 'stacked-column':
+    case 'grouped-column':
+      return 'bar';
+    case 'stacked-area':
+      return 'area';
+    case 'dot':
+      return 'point';
     case 'bar':
     case 'line':
     case 'area':

@@ -1,7 +1,9 @@
 /**
  * Identifies chart types and preserves document settings when applying a recommendation.
  */
-import type { ChartSpec, CompositionRecommendation } from '@opendata-ai/openchart-core';
+import type { CompositionRecommendation } from '@opendata-ai/openchart-core';
+import { markOf } from './chart-types/shape';
+import type { GalleryTypeId } from './chart-types/types';
 import {
   type Composition,
   type CompositionRoles,
@@ -12,12 +14,22 @@ import {
 } from './composition';
 import { chartOf, isSupported, mapOf, type SupportedSpec, tableOf } from './spec-kind';
 
-/** A chart type the project records: a composition, `map`, or `custom` for anything else. */
-export type ChartTypeId = Composition | 'map' | 'custom';
+/** A chart type the project records: a gallery type, map, or custom for anything else. */
+export type ChartTypeId = GalleryTypeId | 'map' | 'custom';
 
 /** Each chart type's name as the library and notices show it. */
 export const CHART_TYPE_LABELS: Readonly<Record<ChartTypeId, string>> = {
   bar: 'Bar chart',
+  'stacked-bar': 'Stacked bar chart',
+  'grouped-bar': 'Grouped bar chart',
+  'split-bars': 'Split bar chart',
+  dot: 'Dot plot',
+  column: 'Column chart',
+  'stacked-column': 'Stacked column chart',
+  'grouped-column': 'Grouped column chart',
+  'stacked-area': 'Stacked area chart',
+  pie: 'Pie chart',
+  donut: 'Donut chart',
   line: 'Line chart',
   area: 'Area chart',
   point: 'Scatter plot',
@@ -37,10 +49,7 @@ export const TILE_NAMES: Readonly<Record<Composition, string>> = {
 
 const POINT_MARKS: ReadonlySet<string> = new Set(['point', 'circle', 'beeswarm']);
 
-/** A chart's mark name, whether written as a string or as `{ type }`. */
-export function markOf(chart: ChartSpec): string {
-  return typeof chart.mark === 'string' ? chart.mark : chart.mark.type;
-}
+export { markOf } from './chart-types/shape';
 
 /**
  * The composition `spec` is drawn as: a chart's mark (string or `{ type }`) when

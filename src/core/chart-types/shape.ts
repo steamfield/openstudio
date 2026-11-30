@@ -1,0 +1,78 @@
+/** Reads the structural facts used to identify a chart type. */
+
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { chartOf, type SupportedSpec } from '../spec-kind';
+import type { ChartShape } from './types';
+
+const POINT_MARKS = new Set(['point', 'circle', 'beeswarm']);
+const CATEGORY_TYPES = new Set(['nominal', 'ordinal']);
+
+/** A chart's mark name, whether written as a string or as an object. */
+export function markOf(chart: ChartSpec): string {
+  return typeof chart.mark === 'string' ? chart.mark : chart.mark.type;
+}
+
+function orientationOf({ x, y }: ChartSpec['encoding']): ChartShape['orientation'] {
+  if (x?.type === 'quantitative' && y?.type !== 'quantitative') return 'horizontal';
+  if (y?.type === 'quantitative' && ['nominal', 'ordinal', 'temporal'].includes(x?.type ?? ''))
+    return 'vertical';
+  return 'other';
+}
+
+/** The color field that represents series, excluding a color on the category itself. */
+export function seriesField(chart: ChartSpec): string | undefined {
+  const { color, x, y } = chart.encoding;
+  if (!color || !('field' in color)) return undefined;
+  const category =
+    markOf(chart) === 'arc'
+      ? color.field
+      : orientationOf(chart.encoding) === 'horizontal'
+        ? y?.field
+        : x?.field;
+  return color.field === category ? undefined : color.field;
+}
+
+function arcShape(chart: ChartSpec): Pick<ChartShape, 'fullSweep' | 'hole'> {
+  if (markOf(chart) !== 'arc') return { fullSweep: false, hole: false };
+  if (typeof chart.mark === 'string') return { fullSweep: true, hole: false };
+  const mark = chart.mark;
+  if (mark.type !== 'arc') return { fullSweep: false, hole: false };
+  const span = (mark.endAngle ?? Math.PI * 2) - (mark.startAngle ?? 0);
+  return {
+    fullSweep: Math.abs(Math.abs(span) - Math.PI * 2) < 1e-10,
+    hole: (mark.innerRadius ?? 0) > 0,
+  };
+}
+
+/** Reads chart facts without validating data or changing the spec; table and map have neutral facts. */
+export function chartShape(spec: SupportedSpec): ChartShape {
+  const chart = chartOf(spec);
+  if (!chart)
+    return {
+      kind: 'type' in spec && spec.type === 'table' ? 'table' : 'map',
+      mark: null,
+      orientation: 'other',
+      series: false,
+      stacked: false,
+      facet: null,
+      fullSweep: false,
+      hole: false,
+      categoryAxis: false,
+    };
+  const { x, y, column, facet, row } = chart.encoding;
+  const mark = markOf(chart);
+  const orientation = orientationOf(chart.encoding);
+  const stack = (orientation === 'horizontal' ? x : y)?.stack;
+  return {
+    kind: 'chart',
+    mark,
+    orientation,
+    series: seriesField(chart) !== undefined,
+    stacked: stack !== false && stack !== null,
+    facet: column ? 'column' : facet ? 'facet' : row ? 'row' : null,
+    ...arcShape(chart),
+    categoryAxis:
+      POINT_MARKS.has(mark) &&
+      (CATEGORY_TYPES.has(x?.type ?? '') || CATEGORY_TYPES.has(y?.type ?? '')),
+  };
+}

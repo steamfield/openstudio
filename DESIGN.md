@@ -164,6 +164,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Code block | A `line` frame with a `panel` title bar and a text "Copy" button |
 | Status badge | A 7px square marker and a word |
 | Chart-type tile | A `line` edge, a monochrome thumbnail and a name; the selected tile has an `accent` edge |
+| Tile grid | One grid per group; arrow keys move within a group and Tab moves between groups. A dimmed tile keeps focus and its reason; the selected tile has an `accent` edge |
 | Data grid | Cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned |
 | Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
 

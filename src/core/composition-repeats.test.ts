@@ -1,0 +1,120 @@
+/** Repeated observation refusals for slices and categorical points. */
+
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { DataRow, Encoding } from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import { referencePatterns } from '../samples/patterns';
+import { markOf } from './chart-type';
+import { assertCompositionObservations, CompositionError, encodingRows } from './composition';
+import { parseProject } from './project';
+import { chartOf, isSupported, type SupportedSpec } from './spec-kind';
+
+const sentence =
+  'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.';
+const rows: DataRow[] = [
+  { region: 'West', amount: 12, group: 'A' },
+  { region: 'West', amount: 18, group: 'B' },
+];
+const category = { field: 'region', type: 'nominal' } as const;
+const value = { field: 'amount', type: 'quantitative' } as const;
+const series = { field: 'group', type: 'nominal' } as const;
+const dot: Encoding = { x: value, y: category };
+
+function checkSpec(spec: SupportedSpec): void {
+  const chart = chartOf(spec);
+  if (chart) assertCompositionObservations(markOf(chart), chart.encoding, encodingRows(spec));
+}
+
+describe('Parts of a whole', () => {
+  it('refuses a repeated pie label with the existing repeats sentence', () => {
+    expect(() =>
+      assertCompositionObservations('arc', { theta: value, color: category }, rows),
+    ).toThrow(new CompositionError(sentence));
+  });
+
+  it('accepts distinct slices and distinct facet panels', () => {
+    expect(() =>
+      assertCompositionObservations('arc', { theta: value, color: series }, rows),
+    ).not.toThrow();
+    expect(() =>
+      assertCompositionObservations('arc', { theta: value, color: category, column: series }, rows),
+    ).not.toThrow();
+  });
+});
+
+describe('Bars', () => {
+  it.each([
+    'nominal',
+    'ordinal',
+  ] as const)('refuses repeated dot categories on a %s y axis', (type) => {
+    expect(() =>
+      assertCompositionObservations('point', { ...dot, y: { ...category, type } }, rows),
+    ).toThrow(new CompositionError(sentence));
+  });
+
+  it('refuses repeated dot categories on the x axis too', () => {
+    expect(() => assertCompositionObservations('point', { x: category, y: value }, rows)).toThrow(
+      new CompositionError(sentence),
+    );
+  });
+
+  it('accepts unique category and series pairs but refuses duplicate pairs', () => {
+    const encoding = { ...dot, color: series };
+    expect(() => assertCompositionObservations('point', encoding, rows)).not.toThrow();
+    expect(() => assertCompositionObservations('point', encoding, [rows[0], rows[0]])).toThrow(
+      new CompositionError(sentence),
+    );
+  });
+
+  it('accepts distinct temporal color series but refuses repeated category and date pairs', () => {
+    const datedRows = [
+      { region: 'West', amount: 12, date: '2025-01-01' },
+      { region: 'West', amount: 18, date: '2026-01-01' },
+    ];
+    const encoding: Encoding = { ...dot, color: { field: 'date', type: 'temporal' } };
+    expect(() => assertCompositionObservations('point', encoding, datedRows)).not.toThrow();
+    expect(() =>
+      assertCompositionObservations('point', encoding, [datedRows[0], datedRows[0]]),
+    ).toThrow(new CompositionError(sentence));
+  });
+
+  it('does not mistake a constant color or detail for a dot series', () => {
+    expect(() =>
+      assertCompositionObservations(
+        'point',
+        { ...dot, color: { value: 'black' }, detail: series },
+        rows,
+      ),
+    ).toThrow(new CompositionError(sentence));
+  });
+});
+
+describe('Correlation', () => {
+  it('leaves quantitative scatters unchecked, including coincident points', () => {
+    expect(() =>
+      assertCompositionObservations('point', { x: value, y: value }, [rows[0], rows[0]]),
+    ).not.toThrow();
+  });
+
+  it.each(['beeswarm', 'circle'])('leaves repeated %s categories unchecked', (mark) => {
+    expect(() => assertCompositionObservations(mark, dot, rows)).not.toThrow();
+  });
+});
+
+describe('existing documents', () => {
+  it.each(referencePatterns.filter(({ spec }) => 'mark' in spec))('keeps the $id sample valid', ({
+    spec,
+  }) => {
+    if (!isSupported(spec)) throw new Error('Unsupported reference pattern.');
+    expect(() => checkSpec(spec)).not.toThrow();
+  });
+
+  const fixtureRoot = path.join(import.meta.dirname, 'evaluation/fixtures');
+  it.each(
+    readdirSync(fixtureRoot).filter((name) => name.endsWith('.studio.json')),
+  )('keeps %s valid', (name) => {
+    const project = parseProject(readFileSync(path.join(fixtureRoot, name), 'utf8'));
+    expect(() => checkSpec(project.spec)).not.toThrow();
+  });
+});
