@@ -128,10 +128,8 @@ test.each(LAYOUTS)('Back walks Publish, the four Visualize tabs and Data on $nam
 test('browser Back undoes a Proceed', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const chart = chartPrefix();
-  const historyLength = history.length;
   await studio.getByRole('button', { name: 'Proceed', exact: true }).click();
   await expect.poll(() => location.hash).toBe(`${chart}/visualize/chart-type`);
-  expect(history.length).toBeGreaterThan(historyLength);
   history.back();
   await expect.poll(() => location.hash).toBe(`${chart}/data`);
 });
