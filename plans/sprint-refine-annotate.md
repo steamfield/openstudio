@@ -2782,7 +2782,7 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
 | --- | --- | --- | --- | --- | --- |
 | a | M | gpt-6.1-sol | `src/core/history.ts`, `src/core/history.test.ts` (new), `src/editor/state/state.ts`, `src/editor/commands/run-operation.ts`, `src/editor/commands/commands.ts`, `src/editor/EditorProvider.tsx`, `src/steps/DraftTextField.tsx`, `src/steps/visualize/annotate/TextSection.tsx`, `src/steps/visualize/annotate/TooltipsSection.tsx`, `src/steps/visualize/annotate/AnnotationSettings.tsx`, `src/steps/visualize/refine/AxisSection.tsx`, `src/steps/visualize/refine/TableColumnSection.tsx`, `src/editor/live-typing.browser.test.tsx` (new) | merged |  |
 | b | S | gpt-6.1-sol | OpenChart: `packages/vanilla/src/mount.ts`, `packages/vanilla/src/mount-types.ts`, `packages/vanilla/src/entrance-lifecycle.ts`, `packages/vanilla/src/__tests__/replay-entrance.test.ts` (new), `packages/vanilla/src/interactions/selection.ts`, its tests, the endpoint label renderer if the label needs a series attribute, `docs/reference/vanilla.md`, `CHANGELOG.md` | merged |  |
-| c | S | gpt-6.1-sol | `package.json` (three OpenChart versions), `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/replay.browser.test.tsx` (new), `src/editor/canvas/preview-regressions.browser.test.tsx` (new), `src/steps/visualize/refine/select-regressions.browser.test.tsx` | pending |  |
+| c | S | gpt-6.1-sol | `package.json` (three OpenChart versions), `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/replay.browser.test.tsx` (new), `src/editor/canvas/preview-regressions.browser.test.tsx` (new), `src/steps/visualize/refine/select-regressions.browser.test.tsx` | merged |  |
 
 **Lane 9/a brief**
 1. `history.ts`:
