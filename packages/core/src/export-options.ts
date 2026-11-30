@@ -45,11 +45,7 @@ export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
  * The spec to draw for an export: fixed sizes with `chromeLayout: 'subtract'`, chrome removed for
  * chart only, a transparent background. Leaves everything else equal. @throws Never.
  */
-export function imageSpec(
-  spec: SupportedSpec,
-  options: ImageOptions,
-  _previewWidth: number,
-): SupportedSpec {
+export function imageSpec(spec: SupportedSpec, options: ImageOptions): SupportedSpec {
   const next = structuredClone(spec);
   if (options.chartOnly) {
     if (next.chrome) {
@@ -86,7 +82,7 @@ export function fileName(title: string, extension: string): string {
     title
       .normalize('NFKC')
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
       .replace(/^-+|-+$/g, '') || 'chart';
   const suffix = extension.replace(/[^a-z0-9]/gi, '');
   return suffix ? `${stem}.${suffix}` : stem;

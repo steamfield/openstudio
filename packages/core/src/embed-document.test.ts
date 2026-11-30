@@ -85,56 +85,58 @@ it('refuses an explicit policy that omits a drawn column and names that column',
   ).toEqual(projected);
 });
 
-it('projects map point channels, drops unread cells and removes withheld point identity', () => {
-  const spec: GeoMapSpec = {
-    type: 'map',
-    geo: {
-      features: { type: 'Topology', objects: {}, arcs: [] },
-      objectKey: 'countries',
-      idField: 'id',
-    },
-    data: [{ id: 'A', rate: 2, private: 'private' }],
-    encoding: {
-      key: { field: 'id', type: 'nominal' },
-      color: { field: 'rate', type: 'quantitative' },
-    },
-    chrome: { title: 'Places', subtitle: 'Point locations' },
-    fields: {
-      id: { type: 'text' },
-      rate: { type: 'number' },
-      secretId: { type: 'text', role: 'identity' },
-    },
-    points: {
-      data: [
-        {
-          lon: 1,
-          lat: 2,
-          value: 3,
-          group: 'A',
-          label: 'Place',
-          priority: 4,
-          info: 'Tooltip',
-          year: 2025,
-          secretId: 'private-id',
-          private: 'private',
-        },
-      ],
-      longitude: { field: 'lon', type: 'quantitative' },
-      latitude: { field: 'lat', type: 'quantitative' },
-      size: { field: 'value', type: 'quantitative' },
-      color: { field: 'group', type: 'nominal' },
-      text: { field: 'label', type: 'nominal' },
-      textPriority: { field: 'priority', type: 'quantitative' },
-      tooltip: [{ field: 'info', type: 'nominal' }],
-      time: { field: 'year', type: 'ordinal' },
-      key: { field: 'secretId', type: 'nominal' },
-      opacity: 0.7,
-    },
-  };
+const pointMap: GeoMapSpec = {
+  type: 'map',
+  geo: {
+    features: { type: 'Topology', objects: {}, arcs: [] },
+    objectKey: 'countries',
+    idField: 'id',
+  },
+  data: [{ id: 'A', rate: 2, private: 'private' }],
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'rate', type: 'quantitative' },
+  },
+  chrome: { title: 'Places', subtitle: 'Point locations' },
+  fields: {
+    id: { type: 'text' },
+    rate: { type: 'number' },
+    secretId: { type: 'text', role: 'identity' },
+  },
+  points: {
+    data: [
+      {
+        lon: 1,
+        lat: 2,
+        value: 3,
+        group: 'A',
+        label: 'Place',
+        priority: 4,
+        info: 'Tooltip',
+        year: 2025,
+        secretId: 'private-id',
+        private: 'private',
+      },
+    ],
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    size: { field: 'value', type: 'quantitative' },
+    color: { field: 'group', type: 'nominal' },
+    text: { field: 'label', type: 'nominal' },
+    textPriority: { field: 'priority', type: 'quantitative' },
+    tooltip: [{ field: 'info', type: 'nominal' }],
+    time: { field: 'year', type: 'ordinal' },
+    key: { field: 'secretId', type: 'nominal' },
+    opacity: 0.7,
+  },
+};
+
+it('projects map point channels and preserves the independent point key', () => {
+  const spec = structuredClone(pointMap);
   const before = structuredClone(spec);
   if (!spec.points) throw new Error('Expected points.');
-  const { key, ...points } = spec.points;
-  expect(embedDocument(newProject(spec), input)).toEqual({
+  const doc = embedDocument(newProject(spec), input);
+  expect(doc).toEqual({
     format: 'openstudio-embed',
     version: 1,
     ...input,
@@ -147,7 +149,7 @@ it('projects map point channels, drops unread cells and removes withheld point i
       data: [{ id: 'A', rate: 2 }],
       fields: { id: { type: 'text' }, rate: { type: 'number' } },
       points: {
-        ...points,
+        ...spec.points,
         data: [
           {
             lon: 1,
@@ -158,11 +160,13 @@ it('projects map point channels, drops unread cells and removes withheld point i
             priority: 4,
             info: 'Tooltip',
             year: 2025,
+            secretId: 'private-id',
           },
         ],
       },
     },
   });
+  expect(readEmbedDocument(JSON.stringify(doc))).toEqual(doc);
   expect(spec).toEqual(before);
 });
 
@@ -248,20 +252,26 @@ it('reads back the whole embed document', () => {
   expect(readEmbedDocument(JSON.stringify(doc))).toEqual(doc);
 });
 
-it('rejects a wrong document format with its reason', () => {
-  expect(() =>
-    readEmbedDocument(JSON.stringify({ format: 'openchart-studio', version: 1 })),
-  ).toThrow('Wrong embed format.');
+it.each([
+  [{ format: 'openchart-studio', version: 1 }, '"openchart-studio"'],
+  [null, 'null'],
+  [[], '[]'],
+  ['openstudio-embed', '"openstudio-embed"'],
+  [{ version: 1 }, 'undefined'],
+])('names a wrong document format for %j', (value, received) => {
+  expect(() => readEmbedDocument(JSON.stringify(value))).toThrow(
+    new Error(`Wrong embed format: expected "openstudio-embed", received ${received}.`),
+  );
 });
 
 it('rejects a newer document version with its reason', () => {
   expect(() =>
     readEmbedDocument(JSON.stringify({ format: 'openstudio-embed', version: 2 })),
-  ).toThrow('Unsupported embed version: 2.');
+  ).toThrow(new Error('Unsupported embed version: 2.'));
 });
 
 it('rejects malformed JSON with its reason and original cause', () => {
-  expect(() => readEmbedDocument('{')).toThrow('Malformed embed JSON.');
+  expect(() => readEmbedDocument('{')).toThrow(new Error('Malformed embed JSON.'));
   try {
     readEmbedDocument('{');
   } catch (error) {
@@ -272,13 +282,101 @@ it('rejects malformed JSON with its reason and original cause', () => {
 it('rejects a malformed spec before the runtime tries to mount it', () => {
   const doc = embedDocument(newProject(chart), input);
   expect(() => readEmbedDocument(JSON.stringify({ ...doc, spec: {} }))).toThrow(
-    'Invalid embed spec.',
+    new Error(
+      'Invalid embed spec at "/mark": Spec error: spec must have a "mark" field for charts, a "layer" array for layered charts, or a "type" field for tables/graphs/sankey/tilemap/map/barlist/race',
+    ),
   );
 });
 
-it('rejects malformed embed fields', () => {
+it.each([
+  ['runtime', 12, 'a string'],
+  ['title', null, 'a string'],
+  ['alt', [], 'a string'],
+  ['darkMode', 'dark', '"off", "auto" or "force"'],
+  ['width', 0, 'a finite positive number'],
+  ['width', -1, 'a finite positive number'],
+  ['width', null, 'a finite positive number'],
+  ['getTheData', 'yes', 'a boolean'],
+])('names an invalid %s field and its required value', (field, value, expected) => {
   const doc = embedDocument(newProject(chart), input);
-  expect(() => readEmbedDocument(JSON.stringify({ ...doc, width: 0 }))).toThrow(
-    'Invalid embed document fields.',
+  expect(() => readEmbedDocument(JSON.stringify({ ...doc, [field]: value }))).toThrow(
+    new Error(`Invalid embed field "${field}": expected ${expected}.`),
   );
+});
+
+it.each([
+  'text',
+  'time',
+  'callout',
+  'pointIds',
+] as const)('refuses a withheld point key needed by %s', (kind) => {
+  if (!pointMap.points) throw new Error('Expected points.');
+  const { text, textPriority, time, ...points } = pointMap.points;
+  const spec: GeoMapSpec = {
+    ...pointMap,
+    points: {
+      ...points,
+      ...(kind === 'text' ? { text, textPriority } : {}),
+      ...(kind === 'time' ? { time } : {}),
+    },
+    ...(kind === 'callout'
+      ? { callouts: [{ id: 'note', text: 'Place', anchor: { kind: 'point', id: 'private-id' } }] }
+      : {}),
+    ...(kind === 'pointIds'
+      ? {
+          geo: {
+            ...pointMap.geo,
+            insets: [
+              {
+                id: 'inset',
+                label: 'Place',
+                featureIds: [],
+                pointIds: ['private-id'],
+                placement: 'bottom-left',
+                width: 160,
+              },
+            ],
+          },
+        }
+      : {}),
+  };
+  const project = { ...newProject(spec), published: { columns: ['id', 'rate'] } };
+  expect(() => embedDocument(project, input)).toThrow(new EmbedRefusedError('secretId'));
+});
+
+it('drops an explicitly withheld point key when no point feature needs it', () => {
+  if (!pointMap.points) throw new Error('Expected points.');
+  const { text, textPriority, time, key, ...points } = pointMap.points;
+  const project = newProject({ ...pointMap, points: { ...points, key } });
+  const doc = embedDocument({ ...project, published: { columns: ['id', 'rate'] } }, input);
+  expect(doc.spec).toEqual({
+    ...pointMap,
+    fields: { id: { type: 'text' }, rate: { type: 'number' } },
+    data: [{ id: 'A', rate: 2 }],
+    points: { ...points, data: [{ lon: 1, lat: 2, value: 3, group: 'A', info: 'Tooltip' }] },
+  });
+  expect(readEmbedDocument(JSON.stringify(doc))).toEqual(doc);
+});
+
+it('describes a map with styled title and subtitle as plain text', () => {
+  const spec: GeoMapSpec = {
+    type: 'map',
+    geo: pointMap.geo,
+    data: [{ id: 'A', rate: 2 }],
+    encoding: pointMap.encoding,
+    chrome: {
+      title: { text: 'Places' },
+      subtitle: { text: 'Point locations', style: { fontWeight: 600 } },
+    },
+  };
+  expect(embedDocument(newProject(spec), input)).toEqual({
+    format: 'openstudio-embed',
+    version: 1,
+    ...input,
+    title: 'Places',
+    alt: 'Places. Point locations',
+    spec,
+    darkMode: 'off',
+    getTheData: false,
+  });
 });

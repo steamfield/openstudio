@@ -140,3 +140,11 @@ it('uses the site address and measured fallback height in escaped snippets', () 
       '<iframe src="https://example.com/charts/rates/index.html" title="Rates &lt; &quot;2025&quot;" width="100%" height="519" style="border:0"></iframe>',
   });
 });
+
+it('refuses an enabled data link without its CSV', () => {
+  const input = folderInput();
+  input.document.getTheData = true;
+  expect(() => embedFolder(input)).toThrow(
+    new Error('Get the data is on for "rates" but no CSV was given.'),
+  );
+});

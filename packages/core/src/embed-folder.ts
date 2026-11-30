@@ -70,9 +70,11 @@ function inlineJSON(value: EmbedDocument): string {
   );
 }
 
-/** Builds the folder. @throws Never. */
+/** Builds the folder. @throws {Error} When Get the data is on but no CSV was given. */
 export function embedFolder(input: EmbedFolderInput): EmbedFolder {
   const { document: chart, fallback, slug } = input;
+  if (chart.getTheData && input.csv === undefined)
+    throw new Error(`Get the data is on for "${slug}" but no CSV was given.`);
   const base = `${(input.runtimeBase ?? 'runtime/').replace(/\/+$/, '')}/`;
   const fontFiles = input.fonts.map((font, index) => ({
     path: `fonts/font-${index + 1}.woff2`,

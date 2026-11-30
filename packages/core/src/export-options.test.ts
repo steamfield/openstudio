@@ -26,7 +26,7 @@ it('lists the agreed presets and keeps chart size free of size overrides', () =>
     background: 'theme',
     chartOnly: false,
   });
-  expect(imageSpec(rates, DEFAULT_IMAGE_OPTIONS, 640)).toEqual(rates);
+  expect(imageSpec(rates, DEFAULT_IMAGE_OPTIONS)).toEqual(rates);
 });
 
 it('removes editorial chrome and title sugar while keeping all other chart content', () => {
@@ -47,7 +47,7 @@ it('removes editorial chrome and title sugar while keeping all other chart conte
   };
   const original = structuredClone(spec);
   const { title, subtitle, ...rest } = spec;
-  expect(imageSpec(spec, { ...DEFAULT_IMAGE_OPTIONS, chartOnly: true }, 640)).toEqual({
+  expect(imageSpec(spec, { ...DEFAULT_IMAGE_OPTIONS, chartOnly: true })).toEqual({
     ...rest,
     chrome: { brand: 'Brand' },
   });
@@ -62,7 +62,7 @@ it.each([
   width,
   height,
 }) => {
-  expect(imageSpec(rates, { ...DEFAULT_IMAGE_OPTIONS, size: { preset } }, 500)).toEqual({
+  expect(imageSpec(rates, { ...DEFAULT_IMAGE_OPTIONS, size: { preset } })).toEqual({
     ...rates,
     width,
     height,
@@ -83,15 +83,15 @@ it.each([
         ...DEFAULT_IMAGE_OPTIONS,
         size,
       },
-      500,
     ),
   ).toEqual({ ...rates, width });
 });
 
 it('lets table rows determine height even for a fixed preset', () => {
-  expect(
-    imageSpec(ratesTable, { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'social' } }, 640),
-  ).toEqual({ ...ratesTable, width: 1200 });
+  expect(imageSpec(ratesTable, { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'social' } })).toEqual({
+    ...ratesTable,
+    width: 1200,
+  });
 });
 
 it('changes only the theme background for transparent output', () => {
@@ -103,7 +103,7 @@ it('changes only the theme background for transparent output', () => {
     },
   };
   const original = structuredClone(spec);
-  expect(imageSpec(spec, { ...DEFAULT_IMAGE_OPTIONS, background: 'transparent' }, 640)).toEqual({
+  expect(imageSpec(spec, { ...DEFAULT_IMAGE_OPTIONS, background: 'transparent' })).toEqual({
     ...spec,
     theme: { ...spec.theme, colors: { ...spec.theme?.colors, background: 'transparent' } },
   });
@@ -113,6 +113,8 @@ it('changes only the theme background for transparent output', () => {
 it.each([
   ['Revenue: 2025 / 2026!', 'revenue-2025-2026.png'],
   ['東京の売上', '東京の売上.png'],
+  ['जनसंख्या 2025', 'जनसंख्या-2025.png'],
+  ['سُكَّان 2025', 'سُكَّان-2025.png'],
   ['', 'chart.png'],
   ['../\\...?!', 'chart.png'],
   ['.Hidden / path\\name', 'hidden-path-name.png'],
