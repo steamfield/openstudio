@@ -1,0 +1,68 @@
+/** Refine controls for color-controls. */
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { markOf } from '../chart-type';
+import { readRef } from '../operations/define';
+import { categoryField, seriesColors, singleColorOf } from '../series-style';
+import type { RefineControl } from './controls';
+/** Reads color operation inputs and bounds their edits. @throws Error From swatch resolution or an invalid reference. */
+export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
+  'colors.setByValue': {
+    read: (chart: ChartSpec) => ({
+      scheme: colorModeOf(chart) === 'value' ? paletteOf(chart) : null,
+    }),
+    touches: () => ['/encoding/color', '/mark/fill', '/mark/stroke', '/mark/color'],
+  },
+  'colors.setHighlightColor': {
+    read: (chart: ChartSpec) => {
+      const color = seriesColors(chart).get(highlightOf(chart)[0]);
+      if (color === undefined) throw new Error('There is no editable highlight color.');
+      return { color };
+    },
+    touches: () => ['/encoding/color/scale'],
+  },
+  'colors.setSeriesColor': {
+    read: (chart: ChartSpec, input: unknown) => {
+      const ref = readRef(input, 'ref');
+      if (ref.kind !== 'series') throw new Error('Expected a series reference.');
+      const color = seriesColors(chart).get(ref.name);
+      if (color === undefined)
+        throw new Error(`There is no editable color for the ${ref.name} series.`);
+      return { ref, color };
+    },
+    touches: () => ['/encoding/color'],
+  },
+  'colors.setPalette': {
+    read: (chart: ChartSpec) => ({ scheme: paletteOf(chart) }),
+    touches: () => ['/encoding/color/scale', '/encoding/color/highlight'],
+  },
+  'colors.setSingleColor': {
+    read: (chart: ChartSpec) => ({ color: singleColorOf(chart) }),
+    touches: () => ['/encoding/color', '/mark'],
+  },
+  'colors.setHighlight': {
+    read: (chart: ChartSpec) => ({ values: highlightOf(chart) }),
+    touches: () => ['/encoding/color'],
+  },
+};
+
+/** Reads the color mode. @throws Never. */
+export function colorModeOf(
+  chart: ChartSpec,
+): 'single' | 'category' | 'series' | 'highlight' | 'value' {
+  const color = chart.encoding.color;
+  if (!color || !('field' in color)) return 'single';
+  if (color.type === 'quantitative') return 'value';
+  if (highlightOf(chart).length) return 'highlight';
+  return markOf(chart) !== 'arc' && color.field === categoryField(chart) ? 'category' : 'series';
+}
+/** Reads highlighted categories or series. @throws Never. */
+export function highlightOf(chart: ChartSpec): string[] {
+  const color = chart.encoding.color;
+  const highlight = color && 'field' in color ? color.highlight : undefined;
+  return typeof highlight === 'string' ? [highlight] : (highlight ?? []);
+}
+/** Reads the authored scheme. @throws Never. */
+export function paletteOf(chart: ChartSpec): string | null {
+  const color = chart.encoding.color;
+  return color && 'field' in color ? (color.scale?.scheme ?? null) : null;
+}

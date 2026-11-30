@@ -1,0 +1,37 @@
+{
+  "name": "tooltip set",
+  "project": "revenue.studio.json",
+  "operations": [
+    {
+      "name": "tooltip.set",
+      "input": {
+        "fields": [
+          {
+            "field": "year"
+          },
+          {
+            "field": "revenue",
+            "title": "Revenue ($bn)",
+            "format": "$,.0f"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "pointers": {
+      "/spec/encoding/tooltip": [
+        {
+          "field": "year",
+          "type": "temporal"
+        },
+        {
+          "field": "revenue",
+          "type": "quantitative",
+          "title": "Revenue ($bn)",
+          "format": "$,.0f"
+        }
+      ]
+    }
+  }
+}

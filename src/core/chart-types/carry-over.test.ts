@@ -1,5 +1,6 @@
 /** Safe chart-type switches preserve compatible settings. */
 import { describe, expect, it } from 'vitest';
+import { refineProject } from '../../test/fixtures/refine-projects';
 import { newChartFromText } from '../new-chart';
 import { applyOperation } from '../operations/apply';
 import type { OperationCall } from '../operations/types';
@@ -189,5 +190,61 @@ describe('anchor and scale near misses', () => {
     if (!result) throw new Error('Expected chart');
     const color = result.encoding.color;
     expect(color && 'field' in color && color.scale).toEqual(expected.scale);
+  });
+});
+
+describe('switching preserves descriptions and tooltip fields', () => {
+  it('keeps a top-level description on Line to Stacked area', () => {
+    const start = line();
+    const authored = updateSpec(start, { ...chart(start), description: 'Alt' });
+    expect(
+      chart(apply(authored, { name: 'chartType.choose', input: { type: 'stacked-area' } }))
+        .description,
+    ).toBe('Alt');
+  });
+  it('keeps year and revenue tooltip channels through Line to Stacked area', () => {
+    const start = refineProject('line');
+    const spec = structuredClone(chart(start));
+    spec.encoding.tooltip = [
+      { field: 'year', type: 'temporal' },
+      { field: 'revenue', type: 'quantitative' },
+    ];
+    expect(
+      chart(
+        apply(updateSpec(start, spec), {
+          name: 'chartType.choose',
+          input: { type: 'stacked-area' },
+        }),
+      ).encoding.tooltip,
+    ).toEqual([
+      { field: 'year', type: 'temporal' },
+      { field: 'revenue', type: 'quantitative' },
+    ]);
+  });
+  it('keeps tooltip channels in order and drops only absent columns', () => {
+    const start = line();
+    const spec = structuredClone(chart(start));
+    spec.encoding.tooltip = [
+      { field: 'date', type: 'temporal' },
+      { field: 'gone', type: 'nominal' },
+      { field: 'value', type: 'quantitative', title: 'Amount' },
+    ];
+    const next = chart(
+      apply(updateSpec(start, spec), { name: 'chartType.choose', input: { type: 'stacked-area' } }),
+    );
+    expect(next.encoding.tooltip).toEqual([
+      { field: 'date', type: 'temporal' },
+      { field: 'value', type: 'quantitative', title: 'Amount' },
+    ]);
+  });
+  it('retains tooltip fields produced by an authored chart transform', () => {
+    const start = line();
+    const spec = structuredClone(chart(start));
+    spec.transform = [{ calculate: { op: '*', field: 'value', value: 2 }, as: 'average' }];
+    spec.encoding.tooltip = { field: 'average', type: 'quantitative' };
+    const next = chart(
+      apply(updateSpec(start, spec), { name: 'chartType.choose', input: { type: 'stacked-area' } }),
+    );
+    expect(next.encoding.tooltip).toEqual([{ field: 'average', type: 'quantitative' }]);
   });
 });

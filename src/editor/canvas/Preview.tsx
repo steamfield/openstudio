@@ -2,76 +2,40 @@
  * Draws chart, map and table previews, forwards chart edits to the editor, and in a table's select
  * mode forwards column header presses and draws the selected column.
  */
-import type {
-  ChartSpec,
-  DataRow,
-  DesignDiagnostic,
-  EditTransaction,
-  ElementRef,
-  ReaderSelection,
-} from '@opendata-ai/openchart-core';
-import { diagnoseChart } from '@opendata-ai/openchart-engine';
-import {
-  type ChartInstance,
-  createChart,
-  createGeoMap,
-  createReader,
-  createTable,
-  type GeoMapInstance,
-  type ReaderController,
-  type TableInstance,
-} from '@opendata-ai/openchart-vanilla';
+import type { ChartSpec, DataRow, EditTransaction } from '@opendata-ai/openchart-core';
+import type { ChartInstance, GeoMapInstance, TableInstance } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
-import type { TableColumnSelection } from '../state/state';
+import { designReview } from './design-review';
+import { mountRenderer } from './mountRenderer';
+import type { PreviewHandle, PreviewProps } from './preview-contract';
 import { exportPreview } from './preview-export';
+import { useChartInteraction } from './useChartInteraction';
+import { useControlledSelection } from './useControlledSelection';
+import { useReplay } from './useReplay';
 import { useTableColumnSelect } from './useTableColumnSelect';
 import { useTableDefaultSort } from './useTableDefaultSort';
 
-/** The supported spec guard and type used by preview callers. */
+/** The supported spec guard and type used by preview callers. @throws Never. */
 export { isSupported, type SupportedSpec } from '../../core/spec-kind';
-/** Controls for the rendered preview. */
-export interface PreviewHandle {
-  /**
-   * Exports the current preview in the requested format.
-   * @throws {Error} When the preview cannot render or export the requested format.
-   */
-  export(format: 'svg' | 'png'): string | Promise<Blob> | Promise<string>;
-  /** Clears the reader's pinned observations. */
-  clearSelection(): void;
-}
-interface PreviewProps {
-  spec: SupportedSpec;
-  /** Canonical document for reviewing a filtered preview. */
-  editSource?: SupportedSpec;
-  replay: number;
-  editing?: boolean;
-  onReview?: (diagnostics: DesignDiagnostic[]) => void;
-  onEdit?: (target: ElementRef, transaction: EditTransaction) => void;
-  onInspect: (state: ReaderSelection) => void;
-  /**
-   * Receives the engine's message whenever the chart cannot be drawn, and null
-   * after each successful draw. When given, the preview shows no alert itself.
-   */
-  onError?: (message: string | null) => void;
-  /** Mounts a table in select mode, where each header label is a button that selects its column. */
-  selectColumns?: boolean;
-  /** The table column drawn as selected; null or omitted selects none. */
-  selectedColumn?: TableColumnSelection | null;
-  /** Receives the column a header press selects, or null when the reader clears it with Escape. */
-  onColumnSelect?: (selection: TableColumnSelection | null) => void;
-}
+/** Imperative preview controls. @throws Through export when rendering fails. */
+export type { PreviewHandle } from './preview-contract';
 
-/** Renders the visualization and makes its export available through a ref. */
+/** Renders the visualization and exposes export and selection. @throws Never; rendering failures reach onError. */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   {
     spec,
     editSource = spec,
     replay,
-    editing = false,
+    interaction = 'read',
+    onPlacementToolChange,
     onReview,
+    onSelect,
+    onDeselect,
+    onDrawn,
+    selectedElement,
     onEdit,
     onInspect,
     onError,
@@ -83,13 +47,34 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
 ) {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | TableInstance | GeoMapInstance | null>(null);
-  const reader = useRef<ReaderController | null>(null);
-  const latest = useRef({ spec, editSource, onEdit, onInspect, onReview, onError });
-  latest.current = { spec, editSource, onEdit, onInspect, onReview, onError };
+  const callbacks = {
+    spec,
+    editSource,
+    onEdit,
+    onInspect,
+    onReview,
+    onError,
+    onSelect,
+    onDeselect,
+    onDrawn,
+    selectedElement,
+    interaction,
+    onPlacementToolChange,
+  };
+  const latest = useRef(callbacks);
+  latest.current = callbacks;
   const [error, setError] = useState('');
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
+  const mountReplay = kind === 'chart' ? 0 : replay;
   const mountedSpec = useRef<SupportedSpec | null>(spec);
+  const { reader, startReader, stopReader } = useChartInteraction({
+    interaction,
+    instance,
+    container,
+    mountedSpec,
+    onInspect,
+  });
   const defaultSort = useTableDefaultSort(spec);
   const retryMount = useRef<(() => void) | null>(null);
   // Only a table has columns to select, so a chart or map never remounts when this changes.
@@ -103,27 +88,13 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     onSelect: onColumnSelect,
     onFailure: setError,
   });
-  const review = useCallback(() => {
-    const current = latest.current.editSource;
-    if (!instance.current || !latest.current.onReview) return;
-    if (!('type' in current))
-      latest.current.onReview(diagnoseChart(current, (instance.current as ChartInstance).layout));
-    else
-      latest.current.onReview([
-        {
-          code: 'review.scope',
-          severity: 'info',
-          status: 'uncheckable',
-          origin: 'default',
-          path: '/',
-          viewport: {
-            width: Math.round(container.current?.clientWidth ?? 0),
-            height: Math.round(container.current?.clientHeight ?? 0),
-          },
-          message:
-            'Geometry review currently covers Cartesian charts. Check this map or table at each preview size and with keyboard input.',
-        },
-      ]);
+  const drawn = useCallback(() => {
+    if (!instance.current || !container.current) return;
+    latest.current.onReview?.(
+      designReview(latest.current.editSource, instance.current, container.current),
+    );
+    if (!('type' in latest.current.spec))
+      latest.current.onDrawn?.((instance.current as ChartInstance).layout);
   }, []);
   useImperativeHandle(
     ref,
@@ -133,6 +104,12 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           throw new Error(error || 'The visualization has not rendered yet.');
         return exportPreview(kind, instance.current, format);
       },
+      select(element) {
+        if (interaction === 'read' || kind !== 'chart' || !instance.current) return;
+        const chart = instance.current as ChartInstance;
+        if (element) chart.select(element);
+        else chart.deselect();
+      },
       clearSelection() {
         reader.current?.clear();
         latest.current.onInspect({
@@ -141,11 +118,15 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           announcement: 'Selection dismissed.',
         });
       },
+      setPlacementTool(tool) {
+        const chart = instance.current;
+        if (chart && 'setPlacementTool' in chart) chart.setPlacementTool(tool);
+      },
     }),
-    [kind, error],
+    [kind, error, interaction, reader],
   );
-  // Select mode is a mount option, so turning it on or off also recreates the table.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: kind and replay intentionally recreate the imperative renderer.
+  // Table column selection is a mount option, so toggling it recreates only the table.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: kind and mountReplay intentionally recreate the imperative renderer.
   useEffect(() => {
     if (!container.current) return;
     const mount = () => {
@@ -171,36 +152,25 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       try {
         // OpenChart can write scale defaults into the encoding it receives.
         const current = structuredClone(authored);
-        if ('type' in current && current.type === 'table')
-          instance.current = createTable(container.current, current, {
-            onRowClick: inspectRow,
-            darkMode: 'off',
-            ...columnSelect.mountOptions(),
-          });
-        else if ('type' in current && current.type === 'map')
-          instance.current = createGeoMap(container.current, current, {
-            onMarkClick: (event) => {
-              if (event.data)
-                inspectRow(event.name ? { Region: event.name, ...event.data } : event.data);
-            },
-            darkMode: 'off',
-          });
-        else {
-          const chart = createChart(container.current, current as ChartSpec, {
-            darkMode: 'off',
-            interaction: editing ? 'edit' : 'read',
-            ...(editing ? { onEdit: edit } : {}),
-          });
-          instance.current = chart;
-          if (!editing)
-            reader.current = createReader(container.current, chart, current as ChartSpec, (state) =>
-              latest.current.onInspect(state),
-            );
-        }
+        const renderer = mountRenderer(
+          container.current,
+          current,
+          latest,
+          inspectRow,
+          edit,
+          columnSelect.mountOptions(),
+        );
+        instance.current = renderer;
+        if (
+          !('type' in current) &&
+          'replayEntrance' in renderer &&
+          latest.current.interaction === 'read'
+        )
+          startReader(renderer, current);
         mountedSpec.current = authored;
         defaultSort.mounted(authored);
         setError('');
-        review();
+        drawn();
       } catch (reason) {
         setError(messageOf(reason));
       }
@@ -209,7 +179,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     mount();
     // The renderer increments this generation after resize/font/layout work.
     // Review the actual layout; never substitute a requested preview width.
-    const observer = new MutationObserver(review);
+    const observer = new MutationObserver(drawn);
     observer.observe(container.current, {
       attributes: true,
       attributeFilter: ['data-oc-render-gen'],
@@ -217,12 +187,11 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     return () => {
       observer.disconnect();
       retryMount.current = null;
-      reader.current?.destroy();
-      reader.current = null;
+      stopReader();
       instance.current?.destroy();
       instance.current = null;
     };
-  }, [kind, replay, editing, review, selectsColumns, defaultSort]);
+  }, [kind, mountReplay, drawn, selectsColumns, defaultSort, startReader, stopReader]);
   useEffect(() => {
     if (spec === mountedSpec.current) return;
     if (!instance.current) {
@@ -252,18 +221,19 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         });
       mountedSpec.current = spec;
       setError('');
-      review();
+      drawn();
     } catch (reason) {
       // A failed update can leave the renderer half drawn. Drop it, so the next spec, even the
       // one Undo returns, mounts a fresh renderer and clears this error.
-      reader.current?.destroy();
-      reader.current = null;
+      stopReader();
       instance.current?.destroy();
       instance.current = null;
       mountedSpec.current = null;
       setError(messageOf(reason));
     }
-  }, [spec, review, columnSelect, defaultSort]);
+  }, [spec, drawn, columnSelect, defaultSort, reader, stopReader]);
+  useReplay(replay, instance, drawn, setError);
+  useControlledSelection(instance, interaction, selectedElement);
   return (
     <>
       {error && !onError && (

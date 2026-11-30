@@ -1,7 +1,8 @@
 /** The grouped gallery and ranked suggestions through the real editor. */
 import { expect, test } from 'vitest';
 import { chartOf } from '../../../core/spec-kind';
-import { choose, goToStep, goToTab, importData, select } from '../../../test/data-step';
+import { addTypedNote } from '../../../test/annotate-step';
+import { choose, goToTab, importData, select } from '../../../test/data-step';
 import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
@@ -32,28 +33,6 @@ function tile(studio: Studio, group: string, name: string) {
 function suggestions(studio: Studio) {
   return gallery(studio, 'Suggested for your data');
 }
-
-test('Labels stays set after dismissing the phone sheet and visiting Data', async () => {
-  const studio = await renderStudio({
-    viewport: { width: 390, height: 844 },
-  });
-  await importData(studio, JSON.stringify(rates));
-  await goToStep(studio, 'Visualize');
-  await studio.getByRole('button', { name: /^Editor panel,/ }).click();
-  await goToTab(studio, 'Chart type');
-  await choose(studio, 'Labels', 'Revenue');
-  await expect.element(select(studio, 'Labels')).toHaveTextContent('Revenue');
-  await studio.userEvent.keyboard('{Escape}');
-  await expect
-    .element(studio.getByRole('button', { name: /^Editor panel,/ }))
-    .toHaveAttribute('aria-expanded', 'false');
-  await goToStep(studio, 'Data');
-  await goToStep(studio, 'Visualize');
-  await studio.getByRole('button', { name: /^Editor panel,/ }).click();
-  await goToTab(studio, 'Chart type');
-  await expect.element(select(studio, 'Labels')).toHaveTextContent('Revenue');
-  expect(await readDocument(studio)).toMatchObject({ encoding: { x: { field: 'Revenue' } } });
-});
 
 test('chart types are grouped in gallery order, with only the current gallery tile selected', async () => {
   const studio = await renderStudio({ hash: chartType });
@@ -258,23 +237,14 @@ for (const [profile, contents, names] of [
 
 async function addSwitchNote(studio: Studio, x: string, y: string) {
   await goToTab(studio, 'Annotate');
-  const callout = studio.getByRole('radio', { name: 'Text callout', exact: true });
-  (await callout.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  for (const [name, value] of [
-    ['X anchor', x],
-    ['Y anchor', y],
-    ['Annotation text', 'Keep this note'],
-  ])
-    await studio.getByRole('textbox', { name, exact: true }).fill(value);
-  await studio.getByRole('button', { name: 'Add annotation', exact: true }).click();
+  await addTypedNote(studio, { kind: 'Text', anchors: [x, y], text: 'Keep this note' });
   await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
   await goToTab(studio, 'Chart type');
 }
 
 test('switch keeps notes and colors: Line to Stacked area', async () => {
   const studio = await renderStudio();
-  const color = studio.getByRole('textbox', { name: 'Color for Amazon', exact: true });
+  const color = studio.getByRole('textbox', { name: 'Amazon color', exact: true });
   const input = await color.findElement();
   if (!(input instanceof HTMLInputElement)) throw new Error('Expected a series color input');
   const edited = input.value.slice(0, -1) + (input.value.endsWith('0') ? 'f' : '0');

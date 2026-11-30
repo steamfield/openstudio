@@ -15,12 +15,16 @@ export { Menu, type MenuItem, type MenuProps, type MenuSection } from './Menu';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
+/** Palette selection with named color strips. @throws Through PalettePicker. */
+export { PalettePicker, type PalettePickerProps } from './PalettePicker';
 export { Popover, type PopoverProps } from './Popover';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup';
 export { ReorderList, type ReorderListProps } from './ReorderList';
-export { Section, type SectionProps } from './Section';
+export { Section, type SectionMark, SectionMarkContext, type SectionProps } from './Section';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmented';
 export { Select, type SelectOption, type SelectProps } from './Select';
+/** Single-selection inspector rows. @throws Never. */
+export { SelectList, type SelectListProps } from './SelectList';
 export { Slider, type SliderProps } from './Slider';
 export { Switch, type SwitchProps } from './Switch';
 export {
@@ -37,4 +41,6 @@ export { TextArea, type TextAreaProps } from './TextArea';
 export { TextField, type TextFieldProps } from './TextField';
 export { Tile, type TileProps } from './Tile';
 export { TileGrid, type TileGridProps } from './TileGrid';
+/** Empty-selectable placement tools. @throws Never. */
+export { ToolButtons, type ToolButtonsProps } from './ToolButtons';
 export { Tooltip, type TooltipProps } from './Tooltip';

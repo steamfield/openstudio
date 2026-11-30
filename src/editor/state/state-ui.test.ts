@@ -19,13 +19,15 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe('editor state: canvas, dialogs, saving and notices', () => {
-  it('turns editing on by clearing the preview year and selection, and a year turns it off', () => {
+  it('entering Annotate clears the preview year', () => {
     const start = { ...initialEditorState(), previewYear: '2021' };
-    const editing = run(start, { type: 'editingSet', editing: true });
-    expect(editing).toMatchObject({ editing: true, previewYear: null });
-    expect(editing.selectionResets).toBe(start.selectionResets + 1);
-    const year = run(editing, { type: 'previewYearChanged', year: '2022' });
-    expect(year).toMatchObject({ editing: false, previewYear: '2022' });
+    expect(
+      run(start, { type: 'routeChanged', route: { name: 'visualize', tab: 'annotate' } })
+        .previewYear,
+    ).toBeNull();
+    expect(
+      run(start, { type: 'routeChanged', route: { name: 'visualize', tab: 'refine' } }).previewYear,
+    ).toBe('2021');
   });
 
   it('remembers the last Visualize tab across Data and Publish', () => {
@@ -185,11 +187,13 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'undone' },
       { type: 'redone' },
       { type: 'imported' },
+      { type: 'partSelected', part: { kind: 'annotation', id: 'n1' } },
+      { type: 'partDeselected', part: { kind: 'annotation', id: 'n1' } },
+      { type: 'placementReported', ids: ['n1'] },
       { type: 'questionChanged', question: 'change' },
       { type: 'rolesChanged', roles: { time: 'year' } },
       { type: 'widthChanged', width: 320 },
       { type: 'replayed' },
-      { type: 'editingSet', editing: true },
       { type: 'previewYearChanged', year: '2021' },
       { type: 'diagnosticsChanged', diagnostics: [diagnostic] },
       { type: 'renderFailed', message: 'Cannot draw.' },
@@ -216,5 +220,59 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     deepFreeze(start);
     for (const action of actions) expect(() => editorReducer(start, action)).not.toThrow();
     expect(start).toEqual(snapshot);
+  });
+});
+
+describe('selected chart parts', () => {
+  const part = { kind: 'annotation', id: 'n1' } as const;
+  it('selects once and preserves identity for the same stable part', () => {
+    const start = initialEditorState();
+    const selected = run(start, { type: 'partSelected', part });
+    expect(selected).toEqual({ ...start, selectedPart: part });
+    expect(run(selected, { type: 'partSelected', part: { ...part } })).toBe(selected);
+    expect(
+      run(selected, { type: 'partDeselected', part: { kind: 'annotation', id: 'other' } }),
+    ).toBe(selected);
+    expect(run(selected, { type: 'partDeselected', part: { ...part } })).toEqual({
+      ...selected,
+      selectedPart: null,
+    });
+  });
+  it('preserves identity for the same ordered placement report', () => {
+    const start = initialEditorState();
+    const placed = run(start, { type: 'placementReported', ids: ['a', 'b'] });
+    expect(placed).toEqual({ ...start, unplaced: ['a', 'b'] });
+    expect(run(placed, { type: 'placementReported', ids: ['a', 'b'] })).toBe(placed);
+    expect(run(placed, { type: 'placementReported', ids: ['b', 'a'] })).toEqual({
+      ...placed,
+      unplaced: ['b', 'a'],
+    });
+    expect(run(placed, { type: 'placementReported', ids: [] })).toEqual({
+      ...placed,
+      unplaced: [],
+    });
+  });
+  it('clears parts and placement when a chart is opened or imported', () => {
+    const start = { ...initialEditorState(), selectedPart: part, unplaced: ['n1'] };
+    for (const action of [
+      { type: 'chartOpened', project: newProject(revenueSpec), revision: 1 },
+      { type: 'imported' },
+    ] as const) {
+      expect(run(start, action)).toMatchObject({ selectedPart: null, unplaced: [] });
+    }
+  });
+});
+it('keeps equal drawn ticks by identity and stores changed bounds', () => {
+  const state = { ...initialEditorState(), drawnTicks: { y: { first: 0, last: 600, count: 4 } } };
+  expect(
+    editorReducer(state, {
+      type: 'ticksReported',
+      ticks: { y: { first: 0, last: 600, count: 4 } },
+    }),
+  ).toBe(state);
+  const ticks = { y: { first: 0, last: 700, count: 4 } };
+  expect(editorReducer(state, { type: 'ticksReported', ticks })).toEqual({
+    ...state,
+    drawnTicks: ticks,
   });
 });

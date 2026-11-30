@@ -1,16 +1,30 @@
 /** The editor state and its pure reducer. */
 
-import type { DesignDiagnostic, DesignQuestion, SpecPatch } from '@opendata-ai/openchart-core';
+import type {
+  AnnotationPlacementTool,
+  DesignDiagnostic,
+  DesignQuestion,
+  SpecPatch,
+} from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
+import type { DrawnTicks } from '../../core/axis-ticks';
+import type { ChartRef } from '../../core/chart-ref';
 import type { RepeatedObservationsError } from '../../core/composition';
-import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../../core/history';
+import {
+  closeGroup,
+  type NamedHistory,
+  recordOperation,
+  redoHistory,
+  undoHistory,
+} from '../../core/history';
 import type { RepeatRetry } from '../../core/operations/repeat-fixes';
 import { newProject, type StudioProject } from '../../core/project';
 import { revenueSpec } from '../../samples/patterns';
 import type { ChartMeta } from '../../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
+import { partReducers } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
 
 /** A file format the Publish step exports. */
@@ -94,13 +108,11 @@ export interface EditorState {
   width: number;
   /** Bumped to replay the chart's entrance. */
   replay: number;
-  /** Whether direct chart editing is on. */
-  editing: boolean;
   /** The last year the preview shows, or null for every year. */
   previewYear: string | null;
   /**
-   * Counts the changes that clear the canvas's reader selection: opening a chart, an import, and
-   * turning editing on or off. The selection itself lives in the canvas, so a hover re-renders
+   * Counts the changes that clear the canvas's reader selection: opening a chart or an import.
+   * The selection itself lives in the canvas, so a hover re-renders
    * only the canvas, not every reader of the editor state.
    */
   selectionResets: number;
@@ -108,6 +120,14 @@ export interface EditorState {
   diagnostics: DesignDiagnostic[];
   /** The table column whose settings Refine shows, or null for none. */
   tableColumn: TableColumnSelection | null;
+  /** The chart part selected on the canvas, or null. */
+  selectedPart: ChartRef | null;
+  /** Stable ids of notes the canonical layout could not place. */
+  unplaced: string[];
+  /** Numeric ticks drawn in the canonical layout. */
+  drawnTicks: DrawnTicks;
+  /** The note tool armed on the canvas, or null. */
+  placementTool: AnnotationPlacementTool | null;
   /** The chart engine's message when the preview could not draw the chart, else null. */
   renderError: string | null;
 
@@ -146,11 +166,14 @@ export function initialEditorState(): EditorState {
     roles: {},
     width: 768,
     replay: 0,
-    editing: false,
     previewYear: null,
     selectionResets: 0,
     diagnostics: [],
     tableColumn: null,
+    selectedPart: null,
+    unplaced: [],
+    drawnTicks: {},
+    placementTool: null,
     renderError: null,
     dataView: 'source',
     revealedCell: null,
@@ -171,15 +194,20 @@ export type EditorAction =
       revision: number;
       unavailableReason?: string | null;
     }
-  | { type: 'operationApplied'; project: StudioProject; label: string }
+  | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
+  | { type: 'editGroupClosed' }
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
+  | { type: 'partSelected'; part: ChartRef }
+  | { type: 'partDeselected'; part: ChartRef }
+  | { type: 'placementReported'; ids: string[] }
+  | { type: 'ticksReported'; ticks: DrawnTicks }
+  | { type: 'placementToolChanged'; tool: AnnotationPlacementTool | null }
   | { type: 'questionChanged'; question: DesignQuestion | null }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
   | { type: 'replayed' }
-  | { type: 'editingSet'; editing: boolean }
   | { type: 'previewYearChanged'; year: string }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
   | { type: 'tableColumnSelected'; selection: TableColumnSelection | null }
@@ -248,6 +276,10 @@ const documentReducers = {
     previewYear: null,
     selectionResets: state.selectionResets + 1,
     tableColumn: null,
+    selectedPart: null,
+    unplaced: [],
+    drawnTicks: {},
+    placementTool: null,
     revealedCell: null,
     dialog: null,
     importDraft: null,
@@ -256,8 +288,9 @@ const documentReducers = {
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
       : null,
   }),
-  operationApplied: (state, { project, label }) =>
-    applyHistory(state, recordOperation(state.history, project, label)),
+  operationApplied: (state, { project, label, group }) =>
+    applyHistory(state, recordOperation(state.history, project, label, group)),
+  editGroupClosed: (state) => ({ ...state, history: closeGroup(state.history) }),
   undone: (state) => restoreHistory(state, undoHistory(state.history)),
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
   imported: (state) => ({
@@ -266,6 +299,10 @@ const documentReducers = {
     previewYear: null,
     selectionResets: state.selectionResets + 1,
     tableColumn: null,
+    selectedPart: null,
+    unplaced: [],
+    drawnTicks: {},
+    placementTool: null,
     dialog: null,
     importDraft: null,
   }),
@@ -280,6 +317,7 @@ const reducers: ActionReducers = {
   ...documentReducers,
   ...inspectorReducers,
   ...canvasReducers,
+  ...partReducers,
   ...overlayReducers,
 };
 

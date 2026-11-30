@@ -151,7 +151,7 @@ The Publish aside is Checks, Embed, Image, then the footer, as in `project/Publi
 | Render error: both buttons disabled, "Fix the chart in Visualize to export it."; the paper keeps `RenderErrorNotice` | `project/RenderError.dc.html` for the notice; Publish controls: `project/PublishVariants.dc.html` |
 | Download embed in progress ("Making embed…"), its failure, and the inline refusal | `project/PublishVariants.dc.html` |
 | "Get the data" switch and column list | `project/PublishVariants.dc.html` (the hosted switch is on `project/PublishHosted.dc.html`) |
-| Publish content in the phone sheet | `project/Phone.dc.html` for the sheet; content: `project/PhoneSheets.dc.html` |
+| Publish content in the phone sheet (editor phone layout: out of scope, see README decision 2026-11-30) | `project/Phone.dc.html` for the sheet; content: `project/PhoneSheets.dc.html` |
 | The reader's page: fallback, dark mode, "Get the data" link | `project/EmbedPage.dc.html`; only the chart, drawn by OpenChart |
 
 Sizes: Chart size and the width presets render in a host with no fixed height, as the paper does, so the height is whatever the engine lays out at that width, the same as the canvas. The caption shows it. Social card and Square set both dimensions. The off-screen render reruns on each option change to measure the size for the caption and `largestScale`. `MAX_CANVAS_AREA` is 16,777,216 px (4096²), WebKit's limit and the smallest of the engines, applied everywhere.

@@ -2,6 +2,8 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
+import { authored, expectRefineEdit } from '../../test/fixtures/refine-assertions';
+import { refineProject } from '../../test/fixtures/refine-projects';
 import { newProject, updateSpec } from '../project';
 import type { OperationName } from './types';
 
@@ -10,13 +12,15 @@ const line = {
   endpointLabels: { format: '.1%' },
   labels: { format: '.2f' },
 } satisfies ChartSpec;
-const { x } = line.encoding;
 /** The second palette color a chart colored by Company assigns, written out from the design tokens. */
 const BETA_DEFAULT = '#bf7e1f';
-const area: ChartSpec = { ...line, mark: 'area' };
-const categoryChart: ChartSpec = {
+const bar: ChartSpec = {
   ...line,
-  encoding: { ...line.encoding, x: { ...x, type: 'ordinal' } },
+  mark: 'bar',
+  encoding: {
+    x: { field: 'Rate', type: 'quantitative' },
+    y: { field: 'Company', type: 'nominal' },
+  },
 };
 const range: ChartSpec = {
   mark: 'range',
@@ -129,9 +133,18 @@ const cases: RefineCase[] = [
   {
     name: 'labels.setDataLabels',
     label: 'Show all data labels',
+    start: bar,
     input: { choice: 'all' },
     invalid: ['choice', 7],
-    expected: { ...line, labels: { format: '.2f', density: 'all' } },
+    expected: {
+      ...line,
+      mark: 'bar',
+      encoding: {
+        x: { field: 'Rate', type: 'quantitative' },
+        y: { field: 'Company', type: 'nominal' },
+      },
+      labels: { format: '.2f', density: 'all' },
+    },
   },
   {
     name: 'colors.setField',
@@ -168,31 +181,6 @@ const cases: RefineCase[] = [
     expected: {
       ...line,
       encoding: { ...line.encoding, facet: { field: 'Region', type: 'nominal' } },
-    },
-  },
-  {
-    name: 'mark.setAreaComparison',
-    label: 'Compare areas by share of total',
-    start: area,
-    input: { choice: 'normalize' },
-    invalid: ['choice', 'pie'],
-    expected: {
-      ...area,
-      encoding: { ...area.encoding, y: { ...area.encoding.y!, stack: 'normalize' } },
-    },
-  },
-  {
-    name: 'sorting.setCategoryOrder',
-    label: 'Sort the horizontal axis in ascending order',
-    start: categoryChart,
-    input: { axis: 'x', choice: 'ascending' },
-    invalid: ['choice', 'custom'],
-    expected: {
-      ...categoryChart,
-      encoding: {
-        ...categoryChart.encoding,
-        x: { field: 'Year', type: 'ordinal', axis: false, sort: 'ascending' },
-      },
     },
   },
 ];
@@ -243,5 +231,52 @@ describe('chart Refine operations', () => {
       message:
         '1 category repeats. Choose fields that tell them apart, or set a Summary on the Data step.',
     });
+  });
+});
+
+describe('axis format validation', () => {
+  it.each([
+    ['y', '.1%%', '“.1%%” is not a number format, such as ,.1f.'],
+    ['y', 'abc', '“abc” is not a number format, such as ,.1f.'],
+    ['x', 'abc', '“abc” is not a date format, such as %b %Y.'],
+  ] as const)('rejects %s format %s with an input error', (axis, format, message) => {
+    const project = refineProject('line');
+    expectBadInput(project, 'axis.setFormat', { axis, format });
+    expect(run(project, 'axis.setFormat', { axis, format })).toEqual({
+      ok: false,
+      reason: 'input',
+      message,
+    });
+  });
+  it.each([
+    ['line', 'x', '%Y', 'Set the horizontal axis format to “%Y”'],
+    ['line', 'y', 'percent', 'Set the vertical axis format to “percent”'],
+    ['bar', 'y', 'abc', 'Set the vertical axis format to “abc”'],
+  ] as const)('accepts %s %s format %s', (type, axis, format, label) => {
+    expectRefineEdit(
+      refineProject(type),
+      { name: 'axis.setFormat', input: { axis, format } },
+      (chart) => {
+        const channel = chart.encoding[axis]!;
+        channel.format = format;
+        channel.axis = { ...(typeof channel.axis === 'object' ? channel.axis : {}), format };
+      },
+      label,
+    );
+  });
+  it('clearing a format keeps the other axis settings', () => {
+    const project = authored('line', (chart) => {
+      chart.encoding.y!.format = ',.1f';
+      chart.encoding.y!.axis = { labelAngle: -45, format: ',.1f' };
+    });
+    expectRefineEdit(
+      project,
+      { name: 'axis.setFormat', input: { axis: 'y', format: '' } },
+      (chart) => {
+        delete chart.encoding.y!.format;
+        chart.encoding.y!.axis = { labelAngle: -45 };
+      },
+      'Use automatic formatting on the vertical axis',
+    );
   });
 });

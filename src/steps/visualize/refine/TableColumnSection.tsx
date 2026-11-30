@@ -46,9 +46,10 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
         <DraftTextField
           label="Column heading"
           value={heading}
-          onCommit={(heading) =>
-            apply({ name: 'tableColumn.setHeading', input: { ...target, heading } })
-          }
+          operation={(heading) => ({
+            name: 'tableColumn.setHeading',
+            input: { ...target, heading },
+          })}
         />
       </Field>
       <ShowAsField spec={spec} index={index} />

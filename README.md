@@ -53,12 +53,12 @@ bun run preview                # http://127.0.0.1:6008/
 For the production browser suite:
 
 ```sh
-bunx playwright install chromium webkit
+bunx playwright install chromium
 STUDIO_TEST_BASE_PATH=/openstudio/ bun run test:e2e
 STUDIO_TEST_PORT=6403 bunx playwright test   # another port, for a parallel run
 ```
 
-On Linux CI, install browsers with `bunx playwright install --with-deps chromium webkit`. The suite builds the static artifact and serves it, beneath `/openstudio/` when `STUDIO_TEST_BASE_PATH` is set, in four Playwright projects: `studio-desktop`, `studio-phone` (throttled Chromium), `studio-narrow` and `studio-webkit`. Port 6008 must be free unless `STUDIO_TEST_PORT` names another. Browser reports and traces are written to ignored `playwright-report/` and `test-results/` directories.
+On Linux CI, install browsers with `bunx playwright install --with-deps chromium`. The suite builds the static artifact and serves it, beneath `/openstudio/` when `STUDIO_TEST_BASE_PATH` is set, in one Playwright project, `studio-desktop`. Port 6008 must be free unless `STUDIO_TEST_PORT` names another. Browser reports and traces are written to ignored `playwright-report/` and `test-results/` directories.
 
 ## GitHub Pages deployment
 

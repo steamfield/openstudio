@@ -58,7 +58,7 @@ Map joins leave ambiguous observations uncolored and explain the join problem. A
 
 ## Preview and inspect
 
-Canvas width is a target capped by available space. The **Preview width** presets (Phone 320px, Tablet 768px, Desktop 1280px) and the pixel field help check the same document at different widths. On a phone the inspector is the bottom sheet, and it preserves unfinished composition/annotation choices when dismissed. Replacing the source clears obsolete pending field choices.
+Canvas width is a target capped by available space. The **Preview width** presets (Phone 320px, Tablet 768px, Desktop 1280px) and the pixel field help check the same document at different widths. Replacing the source clears obsolete pending field choices.
 
 **Replay** in the canvas toolbar runs the chart's entrance animation again, so you can judge the motion without reloading. Below the `lg` breakpoint the inline preview controls (width, **Edit chart elements** and **Preview through year**) move into a **Preview options** popover at the end of the toolbar; Undo, Redo and Replay stay in the row.
 
@@ -108,7 +108,7 @@ Controls expose a supported subset of OpenChart. Existing settings can be retain
 | Folder | Holds |
 | --- | --- |
 | `src/ui` | The interface primitives (button, field, menu, dialog, tabs and the rest), built on React Aria Components and exported from `src/ui/index.ts` |
-| `src/editor` | The shell, top bar, document menu, canvas and its toolbar, the phone sheet, the hash routes (`routes.ts`) and the editor state |
+| `src/editor` | The shell, top bar, document menu, canvas and its toolbar, the hash routes (`routes.ts`) and the editor state |
 | `src/steps` | One folder per step: `data`, `visualize` (a folder per tab) and `publish` |
 | `src/specimen` | The `#/specimen` page |
 | `src/styles` | `tokens.css`, the single source of design values, and `app.css`, which maps them into the Tailwind v4 theme |
@@ -138,4 +138,4 @@ The runner checks the case fields before loading any fixtures. It issues IDs sta
 
 See the [README](../README.md) for installation, deployment and rollback instructions. `vite.config.ts` retains a relative base, so the whole `dist/` directory can be served at an origin or a trailing-slash path without a rewrite router, backend or external font service.
 
-`playwright.config.ts` tests the production artifact in four projects: `studio-desktop` (1280px Chromium), `studio-phone` (390px Chromium with 4× CPU throttling), `studio-narrow` (320px Chromium) and `studio-webkit` (390px WebKit). Set `STUDIO_TEST_PORT` to serve the build on a port of your choosing, so parallel runs do not collide; the default is 6008. CI runs the matrix at `/openstudio/`, covering the three steps and their routes, the phone sheet, the specimen page, patterns, fonts, imports/type correction, preparation, edits, undo/redo, draft recovery, field selections, keyboard values, selection invalidation, exports, reduced motion and resize. Unit/integration tests exercise document and preparation behavior against the actual OpenChart packages. Failure screenshots, traces and videos are attached to CI runs.
+`playwright.config.ts` tests the production artifact in one project, `studio-desktop` (1280px Chromium). The editor is laptop-only: below 1024px the window scrolls sideways, and narrow chart output is checked through the Phone preview preset. Set `STUDIO_TEST_PORT` to serve the build on a port of your choosing, so parallel runs do not collide; the default is 6008. CI runs it at `/openstudio/`, covering the three steps and their routes, the specimen page, patterns, fonts, imports/type correction, preparation, edits, undo/redo, draft recovery, field selections, keyboard values, selection invalidation, exports, reduced motion and resize. Unit/integration tests exercise document and preparation behavior against the actual OpenChart packages. Failure screenshots, traces and videos are attached to CI runs.

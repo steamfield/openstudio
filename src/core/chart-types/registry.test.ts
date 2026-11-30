@@ -43,6 +43,183 @@ describe('gallery registry', () => {
   });
 });
 
+const axes = [
+  'axis.setTitle',
+  'axis.setShown',
+  'axis.setFormat',
+  'axis.setZeroBaseline',
+  'axis.setRange',
+  'axis.setTickCount',
+  'axis.setGrid',
+  'axis.setAffixes',
+  'axis.setTickStep',
+];
+const valueLabels = ['labels.setDataLabels'];
+const endLabels = ['labels.setEndpointLabels', 'labels.setEndpointAffixes'];
+const barColors = [
+  'colors.setSingleColor',
+  'colors.setSeriesColor',
+  'colors.setPalette',
+  'colors.setHighlight',
+  'colors.setHighlightColor',
+];
+const seriesColors = [
+  'colors.setSeriesColor',
+  'colors.setPalette',
+  'colors.setSingleColor',
+  'colors.setHighlight',
+];
+const sliceColors = ['colors.setSeriesColor', 'colors.setPalette', 'colors.setHighlight'];
+const sorting = ['sorting.setOrder'];
+const legend = ['legend.setPosition', 'legend.setShown'];
+const expectedRefine: Record<GalleryTypeId, { section: string; operations: string[] }[]> = {
+  bar: [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: [...barColors, 'colors.setByValue'] },
+    {
+      section: 'labels',
+      operations: [
+        ...valueLabels,
+        'labels.setFormat',
+        'labels.setPlacement',
+        'labels.setHighlightedOnly',
+      ],
+    },
+    { section: 'bars', operations: ['bars.setSpacing'] },
+    { section: 'sorting', operations: sorting },
+  ],
+  'stacked-bar': [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: sliceColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat', 'labels.setPlacement'] },
+    { section: 'bars', operations: ['mark.setStack', 'bars.setSpacing'] },
+    { section: 'sorting', operations: sorting },
+    { section: 'legend', operations: legend },
+  ],
+  'grouped-bar': [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: sliceColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat', 'labels.setPlacement'] },
+    { section: 'bars', operations: ['mark.setStack', 'bars.setSpacing'] },
+    { section: 'sorting', operations: sorting },
+    { section: 'legend', operations: legend },
+  ],
+  'split-bars': [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: barColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat', 'labels.setPlacement'] },
+    { section: 'bars', operations: ['bars.setSpacing'] },
+    { section: 'sorting', operations: sorting },
+  ],
+  lollipop: [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: seriesColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat'] },
+    { section: 'sorting', operations: sorting },
+    { section: 'legend', operations: legend },
+  ],
+  dot: [
+    { section: 'axes', operations: [...axes, 'axis.swap'] },
+    { section: 'colors', operations: seriesColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat'] },
+    { section: 'sorting', operations: sorting },
+    { section: 'legend', operations: legend },
+  ],
+  range: [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: ['colors.setSingleColor'] },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat'] },
+    { section: 'sorting', operations: sorting },
+  ],
+  column: [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: [...barColors, 'colors.setByValue'] },
+    {
+      section: 'labels',
+      operations: [
+        ...valueLabels,
+        'labels.setFormat',
+        'labels.setPlacement',
+        'labels.setHighlightedOnly',
+      ],
+    },
+    { section: 'bars', operations: ['bars.setSpacing'] },
+    { section: 'sorting', operations: sorting },
+  ],
+  'stacked-column': [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: sliceColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat', 'labels.setPlacement'] },
+    { section: 'bars', operations: ['mark.setStack', 'bars.setSpacing'] },
+    { section: 'sorting', operations: sorting },
+    { section: 'legend', operations: legend },
+  ],
+  'grouped-column': [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: sliceColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat', 'labels.setPlacement'] },
+    { section: 'bars', operations: ['mark.setStack', 'bars.setSpacing'] },
+    { section: 'sorting', operations: sorting },
+    { section: 'legend', operations: legend },
+  ],
+  line: [
+    { section: 'axes', operations: [...axes, 'axis.setScaleType'] },
+    { section: 'colors', operations: seriesColors },
+    { section: 'labels', operations: endLabels },
+    {
+      section: 'lines',
+      operations: [
+        'lines.setWidth',
+        'lines.setSeriesStyle',
+        'lines.setInterpolation',
+        'lines.setPoints',
+      ],
+    },
+    { section: 'legend', operations: legend },
+  ],
+  area: [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: seriesColors },
+    { section: 'labels', operations: endLabels },
+    { section: 'areas', operations: ['mark.setStack'] },
+    { section: 'legend', operations: legend },
+  ],
+  'stacked-area': [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: seriesColors },
+    { section: 'labels', operations: endLabels },
+    { section: 'areas', operations: ['mark.setStack'] },
+    { section: 'legend', operations: legend },
+  ],
+  pie: [
+    { section: 'colors', operations: sliceColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat'] },
+    { section: 'legend', operations: legend },
+  ],
+  donut: [
+    { section: 'colors', operations: sliceColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat'] },
+    { section: 'legend', operations: legend },
+  ],
+  'election-donut': [
+    { section: 'colors', operations: sliceColors },
+    { section: 'labels', operations: [...valueLabels, 'labels.setFormat'] },
+    { section: 'legend', operations: legend },
+  ],
+  histogram: [
+    { section: 'axes', operations: axes },
+    { section: 'colors', operations: ['colors.setSingleColor'] },
+    { section: 'labels', operations: valueLabels },
+  ],
+  point: [
+    { section: 'axes', operations: [...axes, 'axis.swap', 'axis.setScaleType'] },
+    { section: 'colors', operations: seriesColors },
+    { section: 'labels', operations: valueLabels },
+    { section: 'legend', operations: legend },
+  ],
+  table: [],
+};
+
 for (const group of groups) {
   describe(group.name, () => {
     it.each(group.types)('%s has its group, role channels and scaffold behavior', (id) => {
@@ -56,7 +233,7 @@ for (const group of groups) {
       expect(def.roles.map((role) => [role.id, role.stacks])).toEqual(
         def.roles.map((role) => [role.id, role.id === 'values' && stacksValues]),
       );
-      expect(def.refine).toEqual([]);
+      expect(def.refine).toEqual(expectedRefine[id]);
       expect(def.fits).toBeTypeOf('function');
       expect(def.build).toBeTypeOf('function');
     });

@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { altTextOf } from '../../core/operations/alt-text';
 import { useEditor } from '../../editor/EditorProvider';
 import { StepFooter } from '../StepFooter';
 import { ChecksSection } from './ChecksSection';
@@ -12,12 +13,14 @@ import { ExportSection } from './ExportSection';
 
 /** The Publish aside. */
 export function PublishStep(): JSX.Element {
-  const { state, dispatch, failedChecks } = useEditor();
+  const { state, dispatch, failedChecks, isChart, spec, navigate } = useEditor();
   return (
     <div className="grid">
       <ChecksSection
         diagnostics={state.diagnostics}
         failedChecks={failedChecks}
+        automaticAltText={isChart && altTextOf(spec) === ''}
+        onOpenAnnotate={() => navigate({ name: 'visualize', tab: 'annotate' })}
         onPreview={(patch) => dispatch({ type: 'fixPreviewed', patch })}
       />
       <ExportSection />

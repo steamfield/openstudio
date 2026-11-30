@@ -1,38 +1,37 @@
 /** Applies chart Refine settings and names each change for history. */
 
-import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
-import { refLabel } from '../chart-ref';
 import { markOf } from '../chart-type';
 import { fieldChannel } from '../composition';
-import { type StudioProject, updateSpec } from '../project';
-import { withSeriesColor } from '../series-style';
+import { isNumberFormat } from '../number-format';
+import { requireRefineOperation } from '../refine/controls';
 import { chartOf } from '../spec-kind';
+import { AXIS_NAMES, type Axis } from './axes';
 import {
   callInput,
   defineOperation,
-  type RefInput,
   readBoolean,
   readOneOf,
-  readRef,
+  readOptional,
   readString,
+  readStringList,
 } from './define';
+import { axisEdit, axisInput, chartEdit } from './refine-chart-edit';
 import {
   checkedEncoding,
-  withAreaComparison,
+  sortNoun,
   withAxisFormat,
   withAxisShown,
   withAxisTitle,
-  withCategoryOrder,
   withDataLabels,
   withEndpointLabels,
   withIntervalEndpoint,
   withNominalField,
+  withSortOrder,
   withZeroBaseline,
 } from './refine-chart-spec';
+import { isDateFormat } from './refine-table';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
-const AXES = ['x', 'y'] as const;
-const AXIS_NAMES = { x: 'horizontal axis', y: 'vertical axis' };
 const BASELINES = {
   auto: 'Set an automatic baseline',
   true: 'Include zero',
@@ -49,49 +48,8 @@ const DATA_LABELS = {
   all: 'Show all data labels',
   endpoints: 'Show data labels at endpoints',
 };
-const AREA_COMPARISONS = {
-  zero: 'Compare areas by stacked totals',
-  normalize: 'Compare areas by share of total',
-  overlap: 'Compare overlapping areas',
-};
 
-type Axis = (typeof AXES)[number];
-
-function axisInput(input: unknown) {
-  return readOneOf(input, 'axis', AXES);
-}
-
-function chartEdit(project: StudioProject, edit: (chart: ChartSpec) => ChartSpec): StudioProject {
-  const chart = chartOf(project.spec);
-  if (!chart)
-    throw new OperationRefusedError('These settings apply to charts. Choose a chart type first.');
-  const edited = edit(chart);
-  return edited === chart ? project : updateSpec(project, edited);
-}
-
-function axisEdit(
-  project: StudioProject,
-  axis: Axis,
-  edit: (channel: EncodingChannel, chart: ChartSpec) => EncodingChannel,
-): StudioProject {
-  return chartEdit(project, (chart) => {
-    const channel = chart.encoding[axis];
-    if (!channel) throw new OperationRefusedError(`This chart has no ${AXIS_NAMES[axis]}.`);
-    return checkedEncoding(chart, { ...chart.encoding, [axis]: edit(channel, chart) });
-  });
-}
-
-function seriesColorInput(input: unknown) {
-  const ref = readRef(input, 'ref');
-  if (ref.kind !== 'series')
-    throw new OperationInputError('“ref” must name a series, such as “series:Acme”.');
-  const color = readString(input, 'color');
-  if (!/^#[0-9a-f]{6}$/i.test(color))
-    throw new OperationInputError('“color” must be a six-digit hex color beginning with #.');
-  return { ref, color: color.toLowerCase() };
-}
-
-/** Every chart Refine operation, in the order the registry lists them. */
+/** Every chart Refine operation, in the order the registry lists them. @throws Through each operation's parse and run. */
 export const refineChartOperations = [
   defineOperation({
     name: 'axis.setField',
@@ -109,16 +67,20 @@ export const refineChartOperations = [
       title
         ? `Set the ${AXIS_NAMES[axis]} title to “${title}”`
         : `Clear the ${AXIS_NAMES[axis]} title`,
-    run: (project, { axis, title }) =>
-      axisEdit(project, axis, (channel) => withAxisTitle(channel, title)),
+    run: (project, { axis, title }) => {
+      requireRefineOperation(project, 'axis.setTitle');
+      return axisEdit(project, axis, (channel) => withAxisTitle(channel, title));
+    },
   }),
   defineOperation({
     name: 'axis.setShown',
     callInput: callInput<{ axis: Axis; shown: boolean }>(),
     parse: (input) => ({ axis: axisInput(input), shown: readBoolean(input, 'shown') }),
     label: ({ axis, shown }) => `${shown ? 'Show' : 'Hide'} the ${AXIS_NAMES[axis]}`,
-    run: (project, { axis, shown }) =>
-      axisEdit(project, axis, (channel) => withAxisShown(channel, shown)),
+    run: (project, { axis, shown }) => {
+      requireRefineOperation(project, 'axis.setShown');
+      return axisEdit(project, axis, (channel) => withAxisShown(channel, shown));
+    },
   }),
   defineOperation({
     name: 'axis.setFormat',
@@ -131,8 +93,16 @@ export const refineChartOperations = [
       format
         ? `Set the ${AXIS_NAMES[axis]} format to “${format}”`
         : `Use automatic formatting on the ${AXIS_NAMES[axis]}`,
-    run: (project, { axis, format }) =>
-      axisEdit(project, axis, (channel) => withAxisFormat(channel, format)),
+    run: (project, { axis, format }) => {
+      requireRefineOperation(project, 'axis.setFormat');
+      return axisEdit(project, axis, (channel) => {
+        if (format && channel.type === 'quantitative' && !isNumberFormat(format))
+          throw new OperationInputError(`“${format}” is not a number format, such as ,.1f.`);
+        if (format && channel.type === 'temporal' && !isDateFormat(format))
+          throw new OperationInputError(`“${format}” is not a date format, such as %b %Y.`);
+        return withAxisFormat(channel, format);
+      });
+    },
   }),
   defineOperation({
     name: 'axis.setZeroBaseline',
@@ -142,8 +112,10 @@ export const refineChartOperations = [
       choice: readOneOf(input, 'choice', ['auto', 'true', 'false']),
     }),
     label: ({ axis, choice }) => `${BASELINES[choice]} on the ${AXIS_NAMES[axis]}`,
-    run: (project, { axis, choice }) =>
-      axisEdit(project, axis, (channel) => withZeroBaseline(channel, choice)),
+    run: (project, { axis, choice }) => {
+      requireRefineOperation(project, 'axis.setZeroBaseline');
+      return axisEdit(project, axis, (channel) => withZeroBaseline(channel, choice));
+    },
   }),
   defineOperation({
     name: 'axis.setIntervalEndpoint',
@@ -164,32 +136,20 @@ export const refineChartOperations = [
     callInput: callInput<{ choice: keyof typeof ENDPOINT_LABELS }>(),
     parse: (input) => readOneOf(input, 'choice', ['auto', 'on', 'off']),
     label: (choice) => ENDPOINT_LABELS[choice],
-    run: (project, choice) => chartEdit(project, (chart) => withEndpointLabels(chart, choice)),
+    run: (project, choice) => {
+      requireRefineOperation(project, 'labels.setEndpointLabels');
+      return chartEdit(project, (chart) => withEndpointLabels(chart, choice));
+    },
   }),
   defineOperation({
     name: 'labels.setDataLabels',
     callInput: callInput<{ choice: keyof typeof DATA_LABELS }>(),
     parse: (input) => readOneOf(input, 'choice', ['auto', 'none', 'all', 'endpoints']),
     label: (choice) => DATA_LABELS[choice],
-    run: (project, choice) => chartEdit(project, (chart) => withDataLabels(chart, choice)),
-  }),
-  defineOperation({
-    name: 'colors.setField',
-    callInput: callInput<{ field: string }>(),
-    parse: (input) => readString(input, 'field'),
-    label: (field) => (field ? `Color by ${field}` : 'Use one color'),
-    run: (project, field) =>
-      chartEdit(project, (chart) =>
-        checkedEncoding(chart, withNominalField(chart, 'color', field)),
-      ),
-  }),
-  defineOperation({
-    name: 'colors.setSeriesColor',
-    callInput: callInput<{ ref: RefInput; color: string }>(),
-    parse: seriesColorInput,
-    label: ({ ref, color }, project) => `Set ${refLabel(ref, project)} color to ${color}`,
-    run: (project, { ref, color }) =>
-      chartEdit(project, (chart) => withSeriesColor(chart, ref.name, color)),
+    run: (project, choice) => {
+      requireRefineOperation(project, 'labels.setDataLabels');
+      return chartEdit(project, (chart) => withDataLabels(chart, choice));
+    },
   }),
   defineOperation({
     name: 'mark.setSmallMultiples',
@@ -202,37 +162,39 @@ export const refineChartOperations = [
       ),
   }),
   defineOperation({
-    name: 'mark.setAreaComparison',
-    callInput: callInput<{ choice: keyof typeof AREA_COMPARISONS }>(),
-    parse: (input) => readOneOf(input, 'choice', ['zero', 'normalize', 'overlap']),
-    label: (choice) => AREA_COMPARISONS[choice],
-    run: (project, choice) =>
-      chartEdit(project, (chart) => {
-        if (markOf(chart) !== 'area' || !chart.encoding.y)
-          throw new OperationRefusedError(
-            'Area comparison requires an area chart with a vertical axis.',
-          );
-        return checkedEncoding(chart, withAreaComparison(chart, choice));
-      }),
-  }),
-  defineOperation({
-    name: 'sorting.setCategoryOrder',
-    callInput: callInput<{ axis: Axis; choice: 'source' | 'ascending' | 'descending' }>(),
-    parse: (input) => ({
-      axis: axisInput(input),
-      choice: readOneOf(input, 'choice', ['source', 'ascending', 'descending']),
-    }),
-    label: ({ axis, choice }) =>
-      choice === 'source'
-        ? `Use source order on the ${AXIS_NAMES[axis]}`
-        : `Sort the ${AXIS_NAMES[axis]} in ${choice} order`,
-    run: (project, { axis, choice }) =>
-      axisEdit(project, axis, (channel) => {
-        if (channel.type !== 'nominal' && channel.type !== 'ordinal')
-          throw new OperationRefusedError(
-            `Category sorting requires a category field on the ${AXIS_NAMES[axis]}.`,
-          );
-        return withCategoryOrder(channel, choice);
-      }),
+    name: 'sorting.setOrder',
+    callInput: callInput<{
+      axis: Axis;
+      by: 'data' | 'value' | 'name' | 'manual';
+      descending: boolean;
+      order?: string[];
+    }>(),
+    parse: (input) => {
+      const axis = axisInput(input);
+      const by = readOneOf(input, 'by', ['data', 'value', 'name', 'manual']);
+      const descending = readBoolean(input, 'descending');
+      if ((by === 'data' || by === 'manual') && descending)
+        throw new OperationInputError(`“descending” must be false for ${by} order.`);
+      const order = by === 'manual' ? readOptional(input, 'order', readStringList) : undefined;
+      return { axis, by, descending, ...(order !== undefined && { order }) };
+    },
+    label: ({ by, descending }, project) => {
+      const noun = sortNoun(chartOf(project.spec));
+      if (by === 'data') return `Use data order for the ${noun}`;
+      if (by === 'manual') return `Put the ${noun} in a hand-set order`;
+      const direction =
+        by === 'name'
+          ? descending
+            ? 'Z to A'
+            : 'A to Z'
+          : descending
+            ? 'largest first'
+            : 'smallest first';
+      return `Sort the ${noun} by ${by}, ${direction}`;
+    },
+    run: (project, input) => {
+      requireRefineOperation(project, 'sorting.setOrder');
+      return chartEdit(project, (chart) => withSortOrder(chart, input));
+    },
   }),
 ] as const satisfies readonly AnyOperationDef[];

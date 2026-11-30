@@ -3,31 +3,15 @@ import { expect, test } from 'vitest';
 import { newProject } from '../../../core/project';
 import { chartOf } from '../../../core/spec-kind';
 import { revenueSpec } from '../../../samples/patterns';
+import { addTypedNote, annotationList } from '../../../test/annotate-step';
 import { documentAction, goToTab, importData } from '../../../test/data-step';
 import { SAMPLE_TITLE } from '../../../test/document-menu';
 import { renderStudio } from '../../../test/studio';
-import { preview, readDocument, type Studio } from '../../../test/visualize-step';
-
-async function enableCanvasEditing(studio: Studio): Promise<void> {
-  const editing = studio.getByRole('switch', { name: 'Edit chart elements', exact: true });
-  (await editing.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  await expect.element(editing).toBeChecked();
-}
+import { preview, readDocument } from '../../../test/visualize-step';
 
 test('adding Peak leaves a named undo step', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
-  const callout = studio.getByRole('radio', { name: 'Text callout', exact: true });
-  (await callout.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  for (const [name, value] of [
-    ['X anchor', '2022-01-01'],
-    ['Y anchor', '300'],
-    ['Annotation text', 'Peak'],
-  ]) {
-    await studio.getByRole('textbox', { name, exact: true }).fill(value);
-  }
-  await studio.getByRole('button', { name: 'Add annotation', exact: true }).click();
+  await addTypedNote(studio, { kind: 'Text', anchors: ['2022-01-01', '300'], text: 'Peak' });
   const note = preview(studio).getByText('Peak', { exact: true });
   await expect.element(note).toBeVisible();
 
@@ -50,7 +34,7 @@ test('changing the description names the subtitle edit and undo restores its pre
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect
     .element(undo)
-    .toHaveAccessibleDescription('Set the subtitle to “The latest estimates”');
+    .toHaveAccessibleDescription('Set the description to “The latest estimates”');
   await undo.click();
   await expect.element(description).toHaveValue(previous);
   await expect.element(subtitle).not.toBeInTheDocument();
@@ -58,8 +42,7 @@ test('changing the description names the subtitle edit and undo restores its pre
 });
 
 test('editing the title on the canvas names its undo step and restores the title', async () => {
-  const studio = await renderStudio();
-  await enableCanvasEditing(studio);
+  const studio = await renderStudio({ hash: '#/visualize/annotate' });
 
   const chart = preview(studio);
   const title = chart.getByText(SAMPLE_TITLE, { exact: true });
@@ -93,7 +76,6 @@ test('a note added on the canvas can be removed from the inspector and restored 
     chrome: { title },
   });
   const studio = await renderStudio({ hash: '#/visualize/annotate', project });
-  await enableCanvasEditing(studio);
   const chart = preview(studio);
   await expect.element(chart.getByText(title, { exact: true })).toBeVisible();
   const { width, height } = (await chart.findElement()).getBoundingClientRect();
@@ -104,14 +86,14 @@ test('a note added on the canvas can be removed from the inspector and restored 
   await studio.userEvent.keyboard('{Enter}');
 
   const note = chart.getByText('Midpoint', { exact: true });
-  const list = studio.getByRole('list', { name: 'Annotations', exact: true });
+  const list = annotationList(studio);
   const listed = list.getByText('Midpoint', { exact: true });
   await expect.element(note).toBeVisible();
   await expect.element(listed).toBeVisible();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Add the note “Midpoint”');
 
-  await list.getByRole('button', { name: 'Remove annotation 1', exact: true }).click();
+  await list.getByRole('button', { name: 'Remove Midpoint', exact: true }).click();
   await expect.element(note).not.toBeInTheDocument();
   await expect.element(listed).not.toBeInTheDocument();
   await expect.element(undo).toHaveAccessibleDescription('Remove the note “Midpoint”');
@@ -121,8 +103,7 @@ test('a note added on the canvas can be removed from the inspector and restored 
 });
 
 test('a canvas note on a temporal chart renders and saves its x anchor as an ISO date', async () => {
-  const studio = await renderStudio();
-  await enableCanvasEditing(studio);
+  const studio = await renderStudio({ hash: '#/visualize/annotate' });
   const chart = preview(studio);
   await expect.element(chart.getByText(SAMPLE_TITLE, { exact: true })).toBeVisible();
   const { width, height } = (await chart.findElement()).getBoundingClientRect();
@@ -181,7 +162,7 @@ test.each([
     { ...second, id: 'annotation-2' },
   ]);
 
-  await studio.getByRole('button', { name: 'Remove annotation 1', exact: true }).click();
+  await studio.getByRole('button', { name: 'Remove First imported note', exact: true }).click();
   await expect.element(firstNote).not.toBeInTheDocument();
   await expect.element(secondNote).toBeVisible();
   expect(chartOf(await readDocument(studio))?.annotations).toEqual([
@@ -213,7 +194,7 @@ test.each([
   const chart = preview(studio);
   const first = chart.getByText('First note', { exact: true });
   const second = chart.getByText('Second note', { exact: true });
-  const list = studio.getByRole('list', { name: 'Annotations', exact: true });
+  const list = annotationList(studio);
   await expect.element(first).toBeVisible();
   await expect.element(second).toBeVisible();
   expect(chartOf(await readDocument(studio))?.annotations).toEqual([
@@ -221,7 +202,7 @@ test.each([
     { ...spec.annotations[1], id: 'annotation-2' },
   ]);
 
-  await list.getByRole('button', { name: 'Remove annotation 1', exact: true }).click();
+  await list.getByRole('button', { name: 'Remove First note', exact: true }).click();
   await expect.element(first).not.toBeInTheDocument();
   await expect.element(second).toBeVisible();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
@@ -229,7 +210,6 @@ test.each([
   await undo.click();
   await expect.element(first).toBeVisible();
 
-  await enableCanvasEditing(studio);
   await first.dblClick();
   const editor = chart.getByRole('textbox');
   await expect.element(editor).toHaveFocus();

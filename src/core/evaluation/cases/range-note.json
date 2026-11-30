@@ -1,0 +1,31 @@
+{
+  "name": "range note",
+  "project": "revenue.studio.json",
+  "operations": [
+    {
+      "name": "annotation.add",
+      "input": {
+        "draft": {
+          "kind": "range",
+          "axis": "x",
+          "x": "",
+          "y": "",
+          "start": "2020-01-01",
+          "end": "2021-06-01",
+          "text": "Recession"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "pointers": {
+      "/spec/annotations/0": {
+        "id": "id-1",
+        "type": "range",
+        "x1": "2020-01-01",
+        "x2": "2021-06-01",
+        "label": "Recession"
+      }
+    }
+  }
+}

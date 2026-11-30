@@ -138,10 +138,9 @@ const PLACES: Value[][] = [
   ['Holly', 5.1, 'h1', 80],
 ];
 const PLACE_DATA = [COLUMNS.join(','), ...PLACES.map((row) => row.join(','))].join('\n');
-const PHONE = { width: 390, height: 844 };
 
-async function openPlaces(viewport?: { width: number; height: number }) {
-  const studio = await renderStudio({ hash: '#/data', viewport });
+async function openPlaces() {
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, PLACE_DATA);
   return studio;
 }
@@ -466,22 +465,4 @@ test('deleting a selected range of rows from the row menu removes them as "Delet
     .click();
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Delete 3 rows');
   expect(await sourceRows(studio)).toEqual([before[0], ...before.slice(4)]);
-});
-
-test('on a phone a tap selects a cell, a double tap edits it and only the grid scrolls sideways', async () => {
-  const studio = await openPlaces(PHONE);
-  await cell(studio, 'Rate', 2).click();
-  await expect.poll(() => selectedNames(studio)).toEqual(['Rate, row 2']);
-
-  await cell(studio, 'Rate', 3).dblClick();
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Rate, row 3', exact: true }))
-    .toBeVisible();
-  await studio.userEvent.keyboard('{Escape}');
-
-  const editor = await studio.getByRole('grid', { name: 'Data editor', exact: true }).findElement();
-  expect(editor.scrollWidth).toBeGreaterThan(editor.clientWidth);
-  expect(
-    document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  ).toBeLessThanOrEqual(1);
 });

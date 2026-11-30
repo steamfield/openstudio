@@ -4,15 +4,21 @@ import { chartOf } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { AnnotationsSection } from './AnnotationsSection';
 import { TextSection } from './TextSection';
+import { TooltipsSection } from './TooltipsSection';
 
-/** The Annotate tab. */
+/** The Annotate tab. @throws Never. */
 export function AnnotateTab(): JSX.Element {
   const { spec } = useEditor();
   const chart = chartOf(spec);
   return (
     <div>
       <TextSection />
-      {chart && <AnnotationsSection chart={chart} />}
+      {chart && (
+        <>
+          <AnnotationsSection chart={chart} />
+          <TooltipsSection chart={chart} />
+        </>
+      )}
     </div>
   );
 }

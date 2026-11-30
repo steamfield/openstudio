@@ -1,8 +1,6 @@
 /** The chart canvas, preview controls and observation details. */
-import type { EditTransaction, ElementRef, ReaderSelection } from '@opendata-ai/openchart-core';
-import { type JSX, type RefObject, useRef, useState } from 'react';
-import { type ChartRef, formatRef, refFromElement } from '../core/chart-ref';
-import { ANNOTATION_APPEND_PATH } from '../core/edit';
+import type { ReaderSelection } from '@opendata-ai/openchart-core';
+import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
 import { type SupportedSpec, tableOf } from '../core/spec-kind';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -11,9 +9,11 @@ import { ObservationDetails } from './canvas/ObservationDetails';
 import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { RepeatsBanner } from './canvas/RepeatsBanner';
+import { useCanvasEdit, useCanvasParts } from './canvas/useCanvasParts';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
 import { EMPTY_SELECTION } from './state/selection';
+import { canvasInteraction } from './state/selectors';
 import type { TableColumnSelection } from './state/state';
 import { selectedColumnIndex } from './state/table-column-selection';
 
@@ -42,22 +42,16 @@ export interface CanvasProps {
   isHidden: boolean;
 }
 
-/** In the large grid the canvas fills the first column of row 3, scrolling its desk. */
+/** The canvas fills the first column of row 3, scrolling its desk. */
 const CANVAS_CLASSES =
-  'min-w-0 lg:col-start-1 lg:row-start-3 lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]';
+  'min-w-0 col-start-1 row-start-3 grid min-h-0 grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
-/** Below `sm` the desk's side margin is 8px, so a phone gives the chart its width. */
-const DESK_CLASSES =
-  'grid min-w-0 content-start gap-4 bg-panel px-2 py-4 sm:px-4 lg:overflow-auto lg:p-6';
+const DESK_CLASSES = 'grid min-w-0 content-start gap-4 bg-panel overflow-auto p-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES =
   'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line focus-visible:focus-ring';
 /** Without data the chart keeps its element but takes no room, no pointer and no focus. */
 const NO_DATA_PREVIEW_CLASSES = 'invisible h-0 overflow-hidden';
-
-const EDITING_HINT =
-  'Double-click text to edit. Drag labels or annotations. Changes can be undone.';
-const READING_HINT = 'Inspect values below, or edit text and annotations directly on the chart.';
 
 /** What sits above the chart on the paper: the no-data screen or the render failure, if either. */
 function PaperState(): JSX.Element | null {
@@ -65,23 +59,6 @@ function PaperState(): JSX.Element | null {
   if (!hasData) return <NoDataScreen />;
   if (state.renderError !== null) return <RenderErrorNotice message={state.renderError} />;
   return null;
-}
-
-function useCanvasEdit(
-  spec: SupportedSpec,
-): (element: ElementRef, transaction: EditTransaction) => void {
-  const { apply, dispatch } = useEditor();
-  return (element, transaction) => {
-    const target: ChartRef | null =
-      element.type === 'annotation' && element.path === ANNOTATION_APPEND_PATH
-        ? { kind: 'annotation', id: crypto.randomUUID() }
-        : refFromElement(element, spec);
-    if (!target) {
-      dispatch({ type: 'noticeShown', message: 'This note has no unique id. Edit another note.' });
-      return;
-    }
-    apply({ name: 'canvas.edit', input: { target: formatRef(target), transaction } });
-  };
 }
 
 /**
@@ -135,13 +112,21 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
     previewSpec: currentPreview,
     previewRef,
     hasData,
+    route,
   } = useEditor();
   const shownSpec = useShownValue(currentSpec, isHidden);
   const shownPreview = useShownValue(currentPreview, isHidden);
   const spec = shownSpec ?? currentSpec;
   const previewSpec = shownPreview ?? currentPreview;
-  const editing = state.editing && previewSpec === spec;
+  const interaction =
+    useShownValue(canvasInteraction(route, previewSpec, spec), isHidden) ?? 'read';
+  useEffect(() => {
+    // Data keeps the hidden renderer in its last mode, but must release its armed tool.
+    if (route.name !== 'visualize' || route.tab !== 'annotate')
+      previewRef.current?.setPlacementTool(null);
+  }, [route, previewRef]);
   const edit = useCanvasEdit(spec);
+  const parts = useCanvasParts(spec, previewSpec);
   const columnSelect = useColumnSelect(spec, isHidden);
   return (
     <section
@@ -156,7 +141,8 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
         {shownPreview && (
           <Preview
             ref={previewRef}
-            editing={editing}
+            interaction={interaction}
+            onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
             editSource={spec}
@@ -167,20 +153,11 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
               dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
             }
             {...columnSelect}
+            {...parts}
           />
         )}
       </div>
     </section>
-  );
-}
-
-/** What the reader can do on the chart now: inspect values, or edit it directly. */
-function EditHint(): JSX.Element {
-  const { state } = useEditor();
-  return (
-    <p className="type-label mx-auto w-full max-w-192 text-ink-2">
-      {state.editing ? EDITING_HINT : READING_HINT}
-    </p>
   );
 }
 
@@ -197,9 +174,9 @@ function useReaderSelection(resets: number): {
   return { current, set: (selection) => setHeld({ resets, selection }) };
 }
 
-/** The desk with its toolbar, the paper holding the chart, and the observation details. */
+/** The desk with its toolbar, the paper holding the chart, and the observation details. @throws Never. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
-  const { state, spec, isChart, hasData, previewRef } = useEditor();
+  const { state, spec, previewSpec, route, previewRef } = useEditor();
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
   const selection = useReaderSelection(state.selectionResets);
@@ -221,12 +198,13 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
       <div className={DESK_CLASSES}>
         <RepeatsBanner />
         <Paper paperRef={paperRef} isHidden={isHidden} onInspect={selection.set} />
-        {isChart && hasData && <EditHint />}
-        <ObservationDetails
-          selection={selection.current}
-          spec={spec}
-          onClose={closeObservationDetails}
-        />
+        {canvasInteraction(route, previewSpec, spec) === 'read' && (
+          <ObservationDetails
+            selection={selection.current}
+            spec={spec}
+            onClose={closeObservationDetails}
+          />
+        )}
       </div>
     </section>
   );

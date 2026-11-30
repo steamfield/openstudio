@@ -1,26 +1,14 @@
+/** Preview width, history, route-specific guidance and the optional preview year. */
 import type { JSX } from 'react';
-import {
-  Button,
-  Field,
-  NumberField,
-  Popover,
-  Segmented,
-  type SegmentedOption,
-  Select,
-  Switch,
-} from '../ui';
+import { Button, Field, NumberField, Segmented, type SegmentedOption, Select } from '../ui';
 import { useEditor } from './EditorProvider';
 import { HistoryButtons } from './HistoryButtons';
+import { deskHint } from './state/selectors';
 
 /**
  * The canvas toolbar: the preview width as a preset or in pixels, undo and
- * redo, replay, the switch for editing chart elements and, for a chart over
- * several years, the year the preview runs through. It wraps at narrow widths.
- * Below `lg` the row keeps undo, redo and replay, and the width, the edit
- * switch and the year move behind one "Preview options" popover, so the chart
- * starts near the top of a phone screen. The width controls only hide there:
- * they read the editor state, so the document's width never changes with the
- * window.
+ * redo, replay and, outside Annotate for a chart over several years, the year
+ * the preview runs through. It wraps at narrow widths.
  */
 
 /** Presets are valued as strings of their width, so a custom width selects none. */
@@ -96,51 +84,24 @@ function YearControl(): JSX.Element {
   );
 }
 
-/** "Edit chart elements": turns direct editing on the chart on or off. */
-function EditSwitch(): JSX.Element {
-  const { state, dispatch } = useEditor();
-  return (
-    <Switch
-      label="Edit chart elements"
-      value={state.editing}
-      onChange={(editing) => dispatch({ type: 'editingSet', editing })}
-    />
-  );
+/** Whether a year filter is available on this route. */
+function useShowYear(): boolean {
+  const { years, route } = useEditor();
+  return years.length > 1 && !(route.name === 'visualize' && route.tab === 'annotate');
 }
 
-/** Below `lg`: the preview width, the edit switch and the year in one popover at the row's end. */
-function PreviewOptions(): JSX.Element {
-  const { isChart, years } = useEditor();
-  return (
-    <div className="ml-auto lg:hidden">
-      <Popover label="Preview options" trigger={<Button variant="ghost">Preview options</Button>}>
-        <div className="grid gap-4">
-          <WidthControls />
-          {isChart && <EditSwitch />}
-          {years.length > 1 && <YearControl />}
-        </div>
-      </Popover>
-    </div>
-  );
-}
-
-/** From `lg` up only: a wrapper that adds no box of its own, so its children stay items of the row. */
-const DESKTOP_ONLY_CLASSES = 'contents max-lg:hidden';
-
-/** Preview width, undo and redo, replay, chart editing and the preview year. */
+/** Preview width, guidance, history and the preview year. @throws Never. */
 export function CanvasToolbar(): JSX.Element {
-  const { isChart, years } = useEditor();
+  const { isChart, hasData, route } = useEditor();
+  const showYear = useShowYear();
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-2 py-2 sm:px-4">
-      <div className={DESKTOP_ONLY_CLASSES}>
-        <WidthControls />
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-4 py-2">
+      <WidthControls />
+      <div className="ml-auto flex min-w-0 items-center gap-4">
+        {isChart && hasData && <span className="type-label text-ink-2">{deskHint(route)}</span>}
+        <HistoryControls />
       </div>
-      <HistoryControls />
-      <div className={DESKTOP_ONLY_CLASSES}>
-        {isChart && <EditSwitch />}
-        {years.length > 1 && <YearControl />}
-      </div>
-      <PreviewOptions />
+      {showYear && <YearControl />}
     </div>
   );
 }

@@ -56,15 +56,20 @@ test('a pinned table row is cleared by a data correction and by an import', asyn
   await expect.element(details(studio).getByText('MSFT', { exact: true })).toBeVisible();
 
   await importData(studio, 'name,value\nNew row,7');
-  await goToStep(studio, 'Visualize');
+  await goToStep(studio, 'Publish');
   await expect.element(unpinned(studio)).toBeVisible();
   await expect.element(details(studio).getByText('MSFT', { exact: true })).not.toBeInTheDocument();
 });
 
-test('on a phone the table keeps its extra columns in a More details control that opens in view', async () => {
-  const studio = await renderStudio({ viewport: { width: 390, height: 844 } });
+test('at the Phone preview the table keeps its extra columns in a More details control that opens in view', async () => {
+  const studio = await renderStudio();
   await chooseSample(studio, TABLE_SAMPLE);
   const chart = preview(studio);
+  await studio
+    .getByRole('radiogroup', { name: 'Preview width' })
+    .getByText('Phone', { exact: true })
+    .click();
+  await expect.poll(() => chart.element().clientWidth).toBe(320);
   const more = chart.getByLabelText('More details for AAPL', { exact: true });
   await expect.element(more).toBeVisible();
   const bounds = (await chart.findElement()).getBoundingClientRect();

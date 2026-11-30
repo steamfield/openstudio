@@ -12,9 +12,3 @@ test.each([
   await expect.poll(() => location.hash).toBe('#/');
   await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
 });
-
-test('the brand link is named All charts on a phone', async () => {
-  const studio = await renderStudio({ viewport: { width: 390, height: 844 } });
-  await studio.getByRole('banner').getByRole('link', { name: 'All charts', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-});

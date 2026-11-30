@@ -1,0 +1,91 @@
+/** Renders the sections declared by the chart's derived type. */
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '../../../core/chart-ref';
+import type { RefineSection } from '../../../core/chart-types/types';
+import type { OperationName } from '../../../core/operations/types';
+import { refineOf } from '../../../core/refine/controls';
+import { useClearPart } from '../../../editor/canvas/useCanvasParts';
+import { useEditor } from '../../../editor/EditorProvider';
+import { SectionMarkContext } from '../../../ui';
+import { AreasSection } from './AreasSection';
+import { AxisSection } from './AxisSection';
+import { BarsSection } from './BarsSection';
+import { ColorsSection } from './ColorsSection';
+import { LabelsSection } from './LabelsSection';
+import { LegendSection } from './LegendSection';
+import { LinesSection } from './LinesSection';
+import { RefineRowMarkContext } from './refine-mark';
+import { refineTargetOf } from './refine-target';
+import { SortingSection } from './SortingSection';
+
+/** Shows only the declared controls, in section order. @throws Error When color resolution fails. */
+export function RefineSections({ chart }: { chart: ChartSpec }) {
+  const { state } = useEditor();
+  const clearPart = useClearPart();
+  const sections = refineOf(chart);
+  const target = refineTargetOf(
+    state.selectedPart,
+    chart,
+    sections.map(({ section }) => section),
+  );
+  const mark = state.selectedPart
+    ? {
+        clearLabel: 'Clear the selection',
+        onClear: clearPart,
+        revealKey: formatRef(state.selectedPart),
+      }
+    : null;
+  return sections.map(({ section, operations }) => (
+    <SectionMarkContext.Provider key={section} value={target?.section === section ? mark : null}>
+      {section === 'axes' ? (
+        <div>
+          {(['x', 'y'] as const).map((axis) => (
+            <SectionMarkContext.Provider
+              key={axis}
+              value={target?.section === 'axes' && target.axis === axis ? mark : null}
+            >
+              <AxisSection chart={chart} operations={operations} axis={axis} />
+            </SectionMarkContext.Provider>
+          ))}
+        </div>
+      ) : (
+        <RefineRowMarkContext.Provider value={target?.section === 'colors' ? target.series : null}>
+          <SectionBody chart={chart} operations={operations} section={section} />
+        </RefineRowMarkContext.Provider>
+      )}
+    </SectionMarkContext.Provider>
+  ));
+}
+
+function SectionBody({
+  chart,
+  operations,
+  section,
+}: {
+  chart: ChartSpec;
+  operations: readonly OperationName[];
+  section: RefineSection;
+}) {
+  const hasCategories = [chart.encoding.x, chart.encoding.y].some(
+    (channel) => channel?.type === 'nominal' || channel?.type === 'ordinal',
+  );
+  const props = { chart, operations };
+  switch (section) {
+    case 'colors':
+      return <ColorsSection key={section} {...props} />;
+    case 'labels':
+      return <LabelsSection key={section} {...props} />;
+    case 'areas':
+      return <AreasSection key={section} {...props} />;
+    case 'bars':
+      return <BarsSection key={section} {...props} />;
+    case 'lines':
+      return <LinesSection key={section} {...props} />;
+    case 'sorting':
+      return hasCategories ? <SortingSection key={section} {...props} /> : null;
+    case 'legend':
+      return <LegendSection key={section} {...props} />;
+    default:
+      return null;
+  }
+}

@@ -1,13 +1,8 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 /** One component's block on the specimen page. */
 function region(page: Page, name: string) {
   return page.getByRole('region', { name, exact: true });
-}
-
-/** Runs the 320px overflow check on desktop Chromium. */
-function desktopOnly() {
-  test.skip(test.info().project.name !== 'studio-desktop', 'Runs on studio-desktop');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -15,24 +10,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Primitives', level: 1 })).toBeVisible();
 });
 
-test('Select: a tap chooses an option on a touch device', async ({ page }, info) => {
-  test.skip(!['studio-phone', 'studio-webkit'].includes(info.project.name), 'Runs on phone and WebKit');
-
-  const block = region(page, 'Select');
-  const trigger = block.getByRole('button', { name: /Measure/ });
-  const listbox = page.getByRole('listbox');
-  await expect(trigger).toHaveText('Choose a field');
-  await trigger.tap();
-  await expect(listbox).toBeVisible();
-  await expect(listbox.getByRole('option', { name: /Custom order/ })).toBeDisabled();
-  await listbox.getByRole('option', { name: /^Rate/ }).tap();
-  await expect(listbox).toBeHidden();
-  await expect(trigger).toHaveText('Rate');
-  await expect(block.getByRole('status', { name: 'Measure value', exact: true })).toHaveText('rate');
-});
-
 test('Page: at 320px wide the specimen has no horizontal overflow', async ({ page }) => {
-  desktopOnly();
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('./#/specimen');
   await expect(page.getByRole('heading', { name: 'Primitives', level: 1 })).toBeVisible();
@@ -42,39 +20,6 @@ test('Page: at 320px wide the specimen has no horizontal overflow', async ({ pag
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBeLessThanOrEqual(0);
-});
-
-test('Page: on studio-phone every press target is at least 44px tall', async ({ page }, info) => {
-  test.skip(info.project.name !== 'studio-phone', 'Runs on studio-phone');
-  await expect(region(page, 'CodeBlock').getByRole('button', { name: 'Copy' })).toBeVisible();
-  const targets: { name: string; target: Locator }[] = [];
-  for (const role of ['button', 'link', 'textbox', 'combobox', 'tab'] as const)
-    for (const control of await page.getByRole(role).filter({ visible: true }).all()) {
-      // A control inside React Aria's VisuallyHidden (DropZone's keyboard button) is clipped
-      // to nothing, so no pointer can press it; the element around it takes the press.
-      const clipped = await control.evaluate((el) => {
-        for (let node: Element | null = el; node; node = node.parentElement)
-          if (getComputedStyle(node).clipPath === 'inset(50%)') return true;
-        return false;
-      });
-      if (clipped) continue;
-      targets.push({ name: `${role} ${await control.getAttribute('aria-label')}`, target: control });
-    }
-  // A checkbox, switch or radio is pressed through the label row that wraps its box.
-  for (const role of ['checkbox', 'switch', 'radio'] as const)
-    for (const control of await page.getByRole(role).all())
-      targets.push({
-        name: `${role} ${await control.evaluate((el) => el.closest('label')?.textContent)}`,
-        target: control.locator('xpath=ancestor::label[1]'),
-      });
-  expect(targets.length).toBeGreaterThan(20);
-
-  const short: string[] = [];
-  for (const { name, target } of targets) {
-    const box = await target.boundingBox();
-    if (!box || box.height < 44) short.push(`${name}: ${box?.height ?? 'no box'}`);
-  }
-  expect(short).toEqual([]);
 });
 
 test('Tile grid: the built specimen fits the layout boundary on desktop and phone', async ({ page }) => {

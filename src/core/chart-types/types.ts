@@ -113,7 +113,7 @@ export interface ChartTypeMetadata {
   /** Encoding channel written by each role and read back for assignments. */
   channels: Partial<Record<RoleId, 'x' | 'y' | 'x2' | 'color' | 'theta' | 'size' | 'column'>>;
   smallMultiples: boolean;
-  /** Refine membership, filled by RFC 06; empty for every gallery type. */
+  /** Refine membership; order comes from SECTION_ORDER in core/refine/controls.ts. */
   refine: readonly { section: RefineSection; operations: readonly OperationName[] }[];
 }
 

@@ -108,12 +108,17 @@ function readPriority(input: unknown): 1 | 2 | 3 {
 /** The kinds of column that take a format. */
 type FormattableKind = 'number' | 'date';
 
-/** One date directive of d3-time-format, such as `%Y`, `%b` or `%-d`. */
-const DATE_DIRECTIVE = /%[-_0]?[A-Za-z]/;
+/** Complete d3-time-format directives and escaped percent signs. */
+const DATE_DIRECTIVE = /%%|%[-_0]?[aAbBcdefgGHIjLmMpqQsSuUVwWxXyYZ]/g;
 
-/** Whether `format` has a date directive, which makes it a date format. */
+/** Whether all directives are known and at least one formats a date. @throws Never. */
 export function isDateFormat(format: string): boolean {
-  return DATE_DIRECTIVE.test(format);
+  let hasDate = false;
+  const literal = format.replace(DATE_DIRECTIVE, (directive) => {
+    if (directive !== '%%') hasDate = true;
+    return '';
+  });
+  return hasDate && !literal.includes('%');
 }
 
 /** The kind of values the column holds when a format applies to them, else null. */

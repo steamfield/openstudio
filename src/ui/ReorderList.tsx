@@ -18,7 +18,7 @@ import {
 } from 'react-aria-components';
 import { Icon } from './Icon';
 
-/** Props for {@link ReorderList}. */
+/** Props for {@link ReorderList}. @throws Never. */
 export interface ReorderListProps<T> {
   /** The list's visible label above it and its accessible name, such as "Columns". */
   label: string;
@@ -28,6 +28,8 @@ export interface ReorderListProps<T> {
   getKey: (item: T) => string;
   /** The row's accessible name, such as a column's heading. Defaults to its key. */
   getTextValue?: (item: T) => string;
+  /** The drag handle's accessible name, such as "Move Nevada". Defaults to React Aria's. */
+  getHandleLabel?: (item: T) => string;
   /** Whether a row can be dragged; rows that cannot also take no drop below them. Defaults to all. */
   isDraggable?: (item: T) => boolean;
   /** The key of the row marked as chosen, such as the column whose settings are open. */
@@ -64,9 +66,9 @@ function reorderedIndex(from: number, target: number, position: 'before' | 'afte
 }
 
 /** The drag handle: the keyboard and screen reader way to start a drag. Disabled on fixed rows. */
-function DragHandle({ isDisabled }: { isDisabled: boolean }): JSX.Element {
+function DragHandle({ isDisabled, label }: { isDisabled: boolean; label?: string }): JSX.Element {
   return (
-    <AriaButton slot="drag" isDisabled={isDisabled} className={HANDLE_CLASSES}>
+    <AriaButton slot="drag" aria-label={label} isDisabled={isDisabled} className={HANDLE_CLASSES}>
       <Icon name="dots-six-vertical" />
     </AriaButton>
   );
@@ -92,12 +94,13 @@ function withFixedRows<T>(
   };
 }
 
-/** A list of rows the reader reorders by pointer or keyboard drag. */
+/** A list of rows the reader reorders by pointer or keyboard drag. @throws Never. */
 export function ReorderList<T>({
   label,
   items,
   getKey,
   getTextValue = getKey,
+  getHandleLabel,
   isDraggable = () => true,
   selectedKey,
   onSelect,
@@ -160,7 +163,7 @@ export function ReorderList<T>({
       >
         {({ item, key }) => (
           <GridListItem id={key} textValue={getTextValue(item)} className={ROW_CLASSES}>
-            <DragHandle isDisabled={isFixed(key)} />
+            <DragHandle isDisabled={isFixed(key)} label={getHandleLabel?.(item)} />
             {children(item)}
           </GridListItem>
         )}

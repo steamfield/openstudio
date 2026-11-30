@@ -91,6 +91,8 @@
 
   /* Shadow: menus, popovers and dialogs only */
   --shadow-overlay: 0 12px 32px -12px rgb(0 0 0 / 0.28);
+  /* The selected inspector section's bottom rule, drawn inside its head. */
+  --section-mark: inset 0 -1px 0 var(--accent);
 
   /* Sizes */
   --control-h: 28px;
@@ -98,8 +100,7 @@
   --icon: 16px;
   --topbar-h: 48px;
   --inspector-w: 320px;
-  /* The phone sheet's handle row: the 44px touch target and its rule, on the 4px scale. */
-  --sheet-handle-h: 48px;
+  --desk-w: 1024px;
   /* A map chart's height; maps have no intrinsic height of their own. */
   --map-h: 500px;
   /* The line length of prose set apart on the desk, such as the empty-state copy. */

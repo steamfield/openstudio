@@ -3,11 +3,27 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { stockPerformance } from '../../samples/data';
 import { goToTab, importData } from '../../test/data-step';
 import { editCell } from '../../test/grid';
+import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
+
+test.each([500, 700])('Publish reports only points outside range maximum %i', async (maximum) => {
+  const studio = await renderStudio();
+  await typeNumber(studio, 'Range maximum', String(maximum));
+  await step(studio, /^Publish(, \d+ checks?)?$/).click();
+  const row = checks(studio).getByText('3 points fall outside the Y axis.', { exact: true });
+  if (maximum === 500) {
+    await expect.element(row).toBeVisible();
+    await expect
+      .element(checks(studio).getByText('Data · At 768 px', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(studio.getByRole('button', { name: 'Checks 1 open', exact: true }))
+      .toBeVisible();
+  } else await expect.element(row).not.toBeInTheDocument();
+});
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
-const PHONE = { width: 390, height: 844 };
 const TABLE_COLUMNS = ['ticker', 'name', 'sector', 'price', 'ytdChange', 'trend'] as const;
 
 function step(studio: Studio, name: string | RegExp) {
@@ -26,13 +42,6 @@ async function publishTable(studio: Studio) {
   await step(studio, 'Data').click();
   await studio.getByRole('button', { name: 'The details matter', exact: true }).click();
   await step(studio, /^Publish(, \d+ checks?)?$/).click();
-}
-
-async function openPublishSheet(studio: Studio) {
-  const handle = studio.getByRole('button', { name: 'Editor panel, Publish', exact: true });
-  await expect.element(handle).toHaveAttribute('aria-expanded', 'false');
-  await handle.click();
-  await expect.element(handle).toHaveAttribute('aria-expanded', 'true');
 }
 
 test('the Publish deep link opens Checks with SVG selected for a chart', async () => {
@@ -100,11 +109,9 @@ test('charts offer SVG, PNG and CSV while tables offer PNG and CSV', async () =>
     .toBeChecked();
 });
 
-// On a phone, so the export is also reached through the Publish sheet.
-test('table CSV export on a phone hands every column and row to the browser', async () => {
-  const studio = await renderStudio({ viewport: PHONE });
+test('table CSV export hands every column and row to the browser', async () => {
+  const studio = await renderStudio();
   await publishTable(studio);
-  await openPublishSheet(studio);
   const files: { name: string; text: Promise<string> }[] = [];
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
     this: HTMLAnchorElement,
@@ -157,18 +164,32 @@ for (const slices of [14, 6]) {
       .toHaveAttribute('aria-selected', 'true');
     await step(studio, /^Publish(, \d+ checks?)?$/).click();
     const crowded = checks(studio).getByText(/^\d+ series compete for color\./);
+    const checkRows = checks(studio).getByRole('listitem');
+    const advice = 'Alt text is automatic. Write one in Annotate.';
     if (slices === 14) {
       await expect
         .element(crowded)
         .toHaveTextContent(
           '14 series compete for color. Highlight an authored focus or use small multiples.',
         );
-      await expect.element(checks(studio).getByRole('listitem')).toHaveLength(1);
+      await expect.element(checkRows).toHaveLength(2);
+      await expect
+        .element(
+          checkRows
+            .nth(0)
+            .getByText(
+              '14 series compete for color. Highlight an authored focus or use small multiples.',
+              { exact: true },
+            ),
+        )
+        .toBeVisible();
+      await expect.element(checkRows.nth(1).getByText(advice, { exact: true })).toBeVisible();
       await expect.element(checks(studio).getByText('1 open', { exact: true })).toBeVisible();
       await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish, 1 check');
     } else {
       await expect.element(crowded).not.toBeInTheDocument();
-      await expect.element(checks(studio).getByRole('listitem')).not.toBeInTheDocument();
+      await expect.element(checkRows).toHaveLength(1);
+      await expect.element(checkRows.nth(0).getByText(advice, { exact: true })).toBeVisible();
       await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
       await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish');
     }

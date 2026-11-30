@@ -1,0 +1,27 @@
+/** Numeric extents reported by the rendered axes. */
+import type { ChartLayout } from '@opendata-ai/openchart-core';
+
+/** First and last numeric tick values in drawn order. @throws Never. */
+export interface DrawnAxisTicks {
+  first: number;
+  last: number;
+  count: number;
+}
+
+/** Numeric tick extents for axes with at least two finite values. @throws Never. */
+export type DrawnTicks = Partial<Record<'x' | 'y', DrawnAxisTicks>>;
+
+/** Reads numeric tick extents without including dates or categorical ticks. @throws Never. */
+export function drawnTicksOf(layout: ChartLayout): DrawnTicks {
+  const drawn: DrawnTicks = {};
+  for (const axis of ['x', 'y'] as const) {
+    const values =
+      layout.axes[axis]?.ticks
+        .map(({ value }) => value)
+        .filter((value): value is number => typeof value === 'number' && Number.isFinite(value)) ??
+      [];
+    if (values.length >= 2)
+      drawn[axis] = { first: values[0], last: values[values.length - 1], count: values.length };
+  }
+  return drawn;
+}

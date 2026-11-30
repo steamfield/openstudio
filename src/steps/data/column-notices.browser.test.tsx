@@ -5,7 +5,6 @@ import { downloadProject, importData, type Studio } from '../../test/data-step';
 import { cell, editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
-const PHONE = { width: 390, height: 844 };
 const STATES = [
   'Alabama',
   'Alaska',
@@ -145,32 +144,4 @@ test('an ambiguous date column offers both readings, and choosing one reads the 
   await undoButton(studio).click();
   await expect.element(region.getByRole('button', { name: DAY_FIRST, exact: true })).toBeVisible();
   expect(await sourceValues(studio, 'Day')).toEqual(['03/04/2020', '05/06/2021', '07/08/2022']);
-});
-
-test('on a phone both notices work and the date readings fit without horizontal scroll', async () => {
-  const studio = await renderStudio({ hash: '#/data', viewport: PHONE });
-  const rows = STATES.map(
-    (state, i) => `${state},${RATES[i]},0${(i % 9) + 1}/0${(i % 3) + 1}/2020`,
-  );
-  await importData(studio, ['State,Rate,Day', ...rows].join('\n'));
-  const region = notices(studio);
-  const dayFirst = region.getByRole('button', { name: /^Day first: / });
-  const monthFirst = region.getByRole('button', { name: /^Month first: / });
-  await expect.element(region.getByText(MIXED_SENTENCE, { exact: true })).toBeVisible();
-  await expect.element(dayFirst).toBeVisible();
-  await expect.element(monthFirst).toBeVisible();
-  for (const option of [dayFirst, monthFirst]) {
-    const { left, right } = (await option.findElement()).getBoundingClientRect();
-    expect(left).toBeGreaterThanOrEqual(0);
-    expect(right).toBeLessThanOrEqual(PHONE.width);
-  }
-  expect(
-    document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  ).toBeLessThanOrEqual(1);
-
-  await region.getByRole('button', { name: 'Go to row 6', exact: true }).click();
-  await expect.element(cell(studio, 'Rate', 6)).toHaveFocus();
-  await dayFirst.click();
-  await expect.element(dayFirst).not.toBeInTheDocument();
-  await expect.element(region.getByText(MIXED_SENTENCE, { exact: true })).toBeVisible();
 });

@@ -5,6 +5,8 @@ import { newProject } from '../../core/project';
 import { referencePatterns, revenueSpec } from '../../samples/patterns';
 import type { SupportedSpec } from '../canvas/Preview';
 import {
+  canvasInteraction,
+  deskHint,
   type PrimaryAction,
   selectActionVariant,
   selectCheckCount,
@@ -321,5 +323,38 @@ describe('editor selectors: the one primary per screen', () => {
     ],
   ])('gives the primary to the right button after %s', (_case, overrides, expected) => {
     expect(selectPrimaryAction(stateOf(revenueSpec, overrides), ROUTES.visualize)).toBe(expected);
+  });
+});
+
+describe('Annotate canvas selectors', () => {
+  it.each([
+    { name: 'data' },
+    { name: 'publish' },
+    { name: 'visualize', tab: 'chart-type' },
+    { name: 'visualize', tab: 'layout' },
+    { name: 'visualize', tab: 'refine' },
+    { name: 'visualize', tab: 'annotate' },
+  ] satisfies EditorRoute[])('edits only the canonical chart on $name $tab', (route) => {
+    expect(canvasInteraction(route, revenueSpec, revenueSpec)).toBe(
+      route.name !== 'visualize' ? 'read' : route.tab === 'annotate' ? 'edit' : 'select',
+    );
+    expect(canvasInteraction(route, { ...revenueSpec }, revenueSpec)).toBe('read');
+  });
+  it('keeps tables in read mode', () => {
+    const table = pattern('table');
+    expect(canvasInteraction({ name: 'visualize', tab: 'refine' }, table, table)).toBe('read');
+  });
+  it('names the action available on each route', () => {
+    for (const tab of ['chart-type', 'refine', 'layout'] as const)
+      expect(deskHint({ name: 'visualize', tab })).toBe(
+        'Click any part of the chart to change it.',
+      );
+    expect(deskHint({ name: 'visualize', tab: 'annotate' })).toBe(
+      'Double-click text to edit. Drag notes to move them.',
+    );
+    for (const route of [{ name: 'data' }, { name: 'publish' }] satisfies EditorRoute[])
+      expect(deskHint(route)).toBe(
+        'Inspect values below. Open Annotate to edit text and notes on the chart.',
+      );
   });
 });

@@ -43,7 +43,7 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | Utility | Use |
 | --- | --- |
 | `focus-ring` | The 2px `accent` focus outline offset by 2px, as `data-focus-visible:focus-ring` or `focus-visible:focus-ring` |
-| `focus-ring-inset` | The same outline drawn 2px inside the edge, where a frame or region would clip it: segments, section heads, the phone sheet's handle |
+| `focus-ring-inset` | The same outline drawn 2px inside the edge, where a frame or region would clip it: segments, section heads |
 | `overlay-frame` | The edge, fill, corner and `shadow-overlay` of a menu, listbox, popover or dialog |
 | `option-row` | A menu or listbox row with its focused fill and accent leading rule |
 | `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
@@ -115,7 +115,7 @@ Set numbers that line up in columns in `type-data`. Do not turn on tabular figur
 | `icon` | 16px | Every icon |
 | `topbar-h` | 48px | The top bar |
 | `inspector-w` | 320px | The docked inspector |
-| `sheet-handle-h` | 48px | The phone sheet's handle row: the 44px touch target and its rule |
+| `desk-w` | 1024px | The editor's minimum window width |
 | `map-h` | 500px | A map chart's height |
 | `measure` | 44ch | The line length of prose on the desk, such as the empty-state copy |
 | `focus-ring` | 2px | The focus outline's width and offset |
@@ -124,13 +124,15 @@ Set numbers that line up in columns in `type-data`. Do not turn on tabular figur
 
 The window is three docked regions: a top bar on a `line-strong` rule, the desk, and the inspector behind a `line-strong` rule. The desk is `panel`. The chart sits on it as a sheet of `canvas` with a `line` hairline, because that surface is a preview of a page.
 
+The editor is built for laptop screens and wider; below 1024px the window scrolls sideways.
+
 The top bar holds the mark and name, the chart's title as a document menu, the save state, and the three steps. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
 
 The section rule with ticks (`.os-rule-axis`) may open a page-level section such as the library's list. Use it at most once per page and never in the inspector.
 
 ## Components
 
-Components live in `src/ui/`, one per file, styled with Tailwind utilities backed by the tokens. They are built on one headless library so keyboard and touch behavior is never hand-rolled. A control that replaces a native one keeps the same accessible name. The one exception to importing primitives from `src/ui` is the phone sheet's handle in `src/editor/PhoneSheet.tsx`, which uses React Aria's Button directly because it is a full-width, two-line disclosure row with `aria-expanded` and `aria-controls` that hides from `lg` up, and stretching the `ui` Button to that would break its control-height, no-`className` contract.
+Components live in `src/ui/`, one per file, styled with Tailwind utilities backed by the tokens. They are built on one headless library so keyboard and touch behavior is never hand-rolled. A control that replaces a native one keeps the same accessible name.
 
 If a spec needs a component the system lacks, add it to the design system artifact and to this file first. Nothing ad hoc ships.
 
@@ -146,6 +148,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Component | Rule |
 | --- | --- |
 | Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. Ghost has no edge until hovered. Icon buttons are square and carry an `aria-label` |
+| ToolButtons | A single group of toggle buttons with zero or one pressed; uses the segmented control frame and selected fill |
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
 | Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
@@ -155,7 +158,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
 | Slider | A 2px rule with a square `ink` thumb, paired with a number input |
 | Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
-| Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates |
+| Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates. A canvas selection fills the head with panel, draws a 1px accent inset below it, hides the meta and shows a clear button; a new part opens and reveals the section |
 | Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
 | Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill and an `accent` leading rule |
 | Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
@@ -167,6 +170,8 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Chart-type tile | A `line` edge, a monochrome thumbnail and a name; the selected tile has an `accent` edge |
 | Tile grid | One grid per group; arrow keys move within a group and Tab moves between groups. A dimmed tile keeps focus and its reason; the selected tile has an `accent` edge |
 | Data grid | Cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned |
+| Palette picker | Select whose trigger and options show a strip of up to 7 swatches and the palette name (Pickers board) |
+| Color field swatches | Theme colors as a “Palette colors” group of pressed-state swatch buttons below the hue slider |
 | Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
 
 A label that does not fit a 28px control truncates with an ellipsis and shows the full text on hover. The fix is a shorter label.

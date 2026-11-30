@@ -1,50 +1,74 @@
 /** Renders the controls for one chart axis. */
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { JSX } from 'react';
-import { markOf } from '../../../core/chart-type';
-import { encodingFields, encodingRows } from '../../../core/composition';
+import { type JSX, useState } from 'react';
+import type { OperationName } from '../../../core/operations/types';
+import { axisConfigOf, zeroBaselineValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Checkbox, Field, Section, Select } from '../../../ui';
+import { Button, Checkbox, Field, NumberField, Section, Segmented, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
-import { fieldOptions } from '../../field-options';
-import { ZERO_BASELINE_OPTIONS, zeroBaselineValue } from './chart-options';
-import { NumberFormatSelect } from './NumberFormatSelect';
+import { AxisDateFormat } from './AxisDateFormat';
+import { AxisRangeField } from './AxisRangeField';
+import { AxisScaleRows } from './AxisScaleRows';
+import { axisSummary } from './axis-summary';
+import { GRID_OPTIONS, ZERO_BASELINE_OPTIONS } from './chart-options';
+import { FormatBuilder } from './FormatBuilder';
 
-/** Props for {@link AxisSection}. */
+/** Props for {@link AxisSection}. @throws Never. */
 export interface AxisSectionProps {
   /** The chart whose axis this is. */
   chart: ChartSpec;
+  /** Operations declared for this section. */
+  operations?: readonly OperationName[];
   /** Which channel: x is "Horizontal axis", y is "Vertical axis". */
   axis: 'x' | 'y';
 }
 
-/** The section for one axis. */
-export function AxisSection({ chart, axis }: AxisSectionProps): JSX.Element | null {
+/** The section for one axis. @throws Error When chart transforms cannot prepare categories. */
+export function AxisSection({
+  chart,
+  axis,
+  operations = [],
+}: AxisSectionProps): JSX.Element | null {
+  const { state } = useEditor();
+  const [invalid, setInvalid] = useState(false);
+  if (!chart.encoding[axis]) return null;
+  return (
+    <Section
+      title={axis === 'x' ? 'Horizontal axis' : 'Vertical axis'}
+      meta={axisSummary(chart, axis, state.drawnTicks[axis], invalid)}
+    >
+      <AxisIdentity chart={chart} axis={axis} />
+      {chart.encoding[axis]?.type === 'quantitative' && operations.includes('axis.setRange') && (
+        <AxisRangeField chart={chart} axis={axis} onInvalid={setInvalid} />
+      )}
+      <AxisGridRows chart={chart} axis={axis} operations={operations} />
+      <AxisScaleRows chart={chart} axis={axis} operations={operations} />
+      {operations.includes('axis.setFormat') && chart.encoding[axis]?.type === 'quantitative' && (
+        <FormatBuilder chart={chart} axis={axis} operations={operations} />
+      )}
+      {operations.includes('axis.setFormat') && chart.encoding[axis]?.type === 'temporal' && (
+        <AxisDateFormat chart={chart} axis={axis} />
+      )}
+      {axis === 'y' && operations.includes('axis.swap') && <AxisSwap chart={chart} />}
+    </Section>
+  );
+}
+
+function AxisIdentity({ chart, axis }: AxisSectionProps) {
   const { apply } = useEditor();
   const channel = chart.encoding[axis];
   if (!channel) return null;
   const name = axis.toUpperCase();
-  const config = typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
-  const fields = encodingFields(chart);
-  const options = fieldOptions(encodingRows(chart), chart.fields, fields);
-  const isRange = axis === 'x' && markOf(chart) === 'range';
+  const config = axisConfigOf(channel);
 
   return (
-    <Section title={axis === 'x' ? 'Horizontal axis' : 'Vertical axis'}>
-      <Field label="Field">
-        <Select
-          label={`${name} axis`}
-          options={options}
-          value={channel.field}
-          onChange={(field) => apply({ name: 'axis.setField', input: { axis, field } })}
-        />
-      </Field>
+    <>
       <Field label="Title">
         <DraftTextField
           label={`${name} axis title`}
           value={config.title ?? ''}
-          onCommit={(title) => apply({ name: 'axis.setTitle', input: { axis, title } })}
+          operation={(title) => ({ name: 'axis.setTitle', input: { axis, title } })}
         />
       </Field>
       <Checkbox
@@ -52,41 +76,70 @@ export function AxisSection({ chart, axis }: AxisSectionProps): JSX.Element | nu
         value={channel.axis !== false && channel.axis !== null}
         onChange={(shown) => apply({ name: 'axis.setShown', input: { axis, shown } })}
       />
-      {channel.type === 'quantitative' && (
-        <>
-          <Field label="Format">
-            <NumberFormatSelect
-              label={`${name} value format`}
-              value={channel.format}
-              onChange={(format) =>
-                apply({ name: 'axis.setFormat', input: { axis, format: format ?? '' } })
-              }
-            />
-          </Field>
-          <Field label="Baseline">
-            <Select
-              label="Zero baseline"
-              options={ZERO_BASELINE_OPTIONS}
-              value={zeroBaselineValue(channel)}
-              onChange={(choice) =>
-                apply({ name: 'axis.setZeroBaseline', input: { axis, choice } })
-              }
-            />
-          </Field>
-        </>
-      )}
-      {isRange && (
-        <Field label="Endpoint">
+    </>
+  );
+}
+
+function AxisGridRows({ chart, axis, operations = [] }: AxisSectionProps) {
+  const { apply, state } = useEditor();
+  const channel = chart.encoding[axis];
+  if (!channel) return null;
+  const config = axisConfigOf(channel);
+  const numeric = channel.type === 'quantitative';
+  return (
+    <>
+      {numeric && (
+        <Field label="Baseline">
           <Select
-            label="Interval endpoint"
-            options={options}
-            value={chart.encoding.x2?.field ?? null}
-            onChange={(field) =>
-              apply({ name: 'axis.setIntervalEndpoint', input: { axis, field } })
-            }
+            label="Zero baseline"
+            options={ZERO_BASELINE_OPTIONS}
+            value={zeroBaselineValue(channel)}
+            onChange={(choice) => apply({ name: 'axis.setZeroBaseline', input: { axis, choice } })}
           />
         </Field>
       )}
-    </Section>
+      {numeric && operations.includes('axis.setTickCount') && (
+        <Field label="Ticks">
+          <NumberField
+            label="Number of ticks"
+            minValue={2}
+            maxValue={20}
+            step={1}
+            value={config.tickCount ?? null}
+            placeholder={state.drawnTicks[axis] && String(state.drawnTicks[axis].count)}
+            onChange={(count) => apply({ name: 'axis.setTickCount', input: { axis, count } })}
+          />
+        </Field>
+      )}
+      {operations.includes('axis.setGrid') && (
+        <Field label="Grid">
+          <Segmented
+            label="Grid"
+            options={GRID_OPTIONS}
+            value={config.grid === undefined ? 'auto' : config.grid ? 'on' : 'off'}
+            onChange={(choice) => apply({ name: 'axis.setGrid', input: { axis, choice } })}
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
+function AxisSwap({ chart }: { chart: ChartSpec }) {
+  const { apply } = useEditor();
+  const name = (axis: 'x' | 'y') => {
+    const channel = chart.encoding[axis];
+    const config = axisConfigOf(channel);
+    return config.title ?? channel?.title ?? channel?.field;
+  };
+  return (
+    <div className="grid gap-1">
+      <div>
+        <Button onPress={() => apply({ name: 'axis.swap', input: {} })}>Swap axes</Button>
+      </div>
+      <p className="type-caption text-muted">
+        {name('x')} is across and {name('y')} is up. Swapping exchanges X and Y in Columns.
+      </p>
+    </div>
   );
 }

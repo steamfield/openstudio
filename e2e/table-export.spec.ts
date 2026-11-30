@@ -18,7 +18,6 @@ test.beforeEach(async ({ page }, info) => {
 async function expectFirstPageAtTwiceWidth(page: Page, px: number | null): Promise<void> {
   await openEditor(page);
   await chooseSample(page, 'The details matter');
-  // The width controls exist from `lg` up only.
   if (px !== null) await setPreviewWidth(page, px);
   const width = await previewWidth(page);
 
@@ -34,9 +33,7 @@ async function expectFirstPageAtTwiceWidth(page: Page, px: number | null): Promi
   expect(firstPage.height, 'first page height against All rows').toBeLessThan(allRows.height);
 }
 
-test('a table exports its first page as a PNG twice the preview width', async ({ page }, info) => {
-  // studio-webkit runs the same phone-width path in the browser whose canvas and download differ.
-  test.skip(info.project.name === 'studio-phone', 'studio-webkit covers the phone width');
+test('a table exports its first page as a PNG twice the preview width', async ({ page }) => {
   const widths = page.viewportSize()!.width < LG ? [null] : DESKTOP_PRESETS;
   for (const px of widths) await expectFirstPageAtTwiceWidth(page, px);
 });

@@ -118,7 +118,7 @@ DESIGN.md rules that apply: labels are the Writing section's words ("Title", "De
 | Canvas toolbar without the switch, and without the year control on Annotate; the desk hint reads "Double-click text to edit. Drag notes to move them." on Annotate and "Click any part of the chart to change it." elsewhere | | `Annotate.dc.html`, `Main.dc.html` (no switch on either) |
 | Phone preview with numbered notes below the chart | | `AnnotatePhone.dc.html` |
 | Publish line "Alt text is automatic. Write one in Annotate." under Checks, for charts only | | `Publish.dc.html`, `PublishHosted.dc.html` |
-| Annotate tab on a phone in the bottom sheet | | `Phone.dc.html` shows the sheet on Refine; Annotate: `PhoneSheets.dc.html` |
+| Annotate tab on a phone in the bottom sheet (editor phone layout: out of scope, see README decision 2026-11-30) | | `Phone.dc.html` shows the sheet on Refine; Annotate: `PhoneSheets.dc.html` |
 
 Tooltip controls stay on Annotate, where the product plan and the board put them, although hover is off there until RFC 21's selection mode; the hint sends the author to Refine to check. Selection in phase 2 is scoped to Annotate: an `onSelect` with an annotation ref dispatches `partSelected` through `refFromElement` (`chart-ref.ts:145-163`); a chrome ref opens nothing. Clicking from other tabs waits for RFC 21's selection mode, as RFC 02 notes.
 
@@ -159,7 +159,7 @@ Existing tests that change:
 - `AnnotateTab.browser.test.tsx:15-23` (`addCallout`) and `:65-81` (typed add and remove, now inside the disclosure), and `:39` (Source becomes Source name).
 - `annotations.test.ts` for the dropped `responsive: false`.
 
-Playwright: none. Every case above runs in Vitest browser mode, phone width included. When phase 4's engine item brings touch placement, a WebKit touch case is the one boundary to add.
+Playwright: none. Every case above runs in Vitest browser mode; chart phone-width cases use the canvas's Phone preview, not a phone viewport. No WebKit touch case: the editor targets laptop screens (README decision 2026-11-30).
 
 ## Phases
 

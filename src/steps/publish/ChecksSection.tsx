@@ -5,11 +5,11 @@ import type { JSX } from 'react';
 import { tableOf } from '../../core/spec-kind';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Section } from '../../ui';
-import { checkContext } from './checks';
+import { checkContext, checkMessage } from './checks';
 import { PublishedData } from './PublishedData';
 import { useImageLinkCheck } from './useImageLinkCheck';
 
-/** Props for {@link ChecksSection}. */
+/** Props for {@link ChecksSection}. @throws Never. */
 export interface ChecksSectionProps {
   /** The checks the preview reported. */
   diagnostics: DesignDiagnostic[];
@@ -17,6 +17,10 @@ export interface ChecksSectionProps {
   failedChecks: number;
   /** Opens the fix dialog for a check's patch. */
   onPreview(patch: SpecPatch): void;
+  /** Shows advice to replace the chart's generated alt text. */
+  automaticAltText: boolean;
+  /** Opens Annotate to write alt text. */
+  onOpenAnnotate(): void;
 }
 
 /** Props for {@link CheckRow}. */
@@ -29,10 +33,17 @@ interface CheckRowProps {
   fix?: SpecPatch;
   /** Opens the fix dialog for `fix`. */
   onPreview?(patch: SpecPatch): void;
+  onOpenAnnotate?(): void;
 }
 
 /** One check: its message, its context line and a Preview fix button when it has a fix. */
-function CheckRow({ message, context, fix, onPreview }: CheckRowProps): JSX.Element {
+function CheckRow({
+  message,
+  context,
+  fix,
+  onPreview,
+  onOpenAnnotate,
+}: CheckRowProps): JSX.Element {
   return (
     <li className="grid gap-0.5 border-t border-line py-2 first:border-t-0 first:pt-0">
       <p className="type-body text-ink">{message}</p>
@@ -41,6 +52,11 @@ function CheckRow({ message, context, fix, onPreview }: CheckRowProps): JSX.Elem
         {fix && onPreview && (
           <Button variant="text" onPress={() => onPreview(fix)}>
             Preview fix
+          </Button>
+        )}
+        {onOpenAnnotate && (
+          <Button variant="text" onPress={onOpenAnnotate}>
+            Open Annotate
           </Button>
         )}
       </div>
@@ -56,11 +72,21 @@ interface CheckListProps {
   imageMessages: string[];
   /** Opens the fix dialog for a check's patch. */
   onPreview(patch: SpecPatch): void;
+  /** Shows advice to replace the chart's generated alt text. */
+  automaticAltText: boolean;
+  /** Opens Annotate to write alt text. */
+  onOpenAnnotate(): void;
 }
 
 /** The engine's checks then the image warnings, or the empty state when there are none of either. */
-function CheckList({ diagnostics, imageMessages, onPreview }: CheckListProps): JSX.Element {
-  if (diagnostics.length === 0 && imageMessages.length === 0)
+function CheckList({
+  diagnostics,
+  imageMessages,
+  onPreview,
+  automaticAltText,
+  onOpenAnnotate,
+}: CheckListProps): JSX.Element {
+  if (diagnostics.length === 0 && imageMessages.length === 0 && !automaticAltText)
     return (
       <p className="type-body text-ink-2">
         No issues found by the available checks. Review the chart with your readers before
@@ -72,7 +98,7 @@ function CheckList({ diagnostics, imageMessages, onPreview }: CheckListProps): J
       {diagnostics.map((item, index) => (
         <CheckRow
           key={`${item.code}:${index}`}
-          message={item.message}
+          message={checkMessage(item)}
           context={checkContext(item)}
           fix={item.fix}
           onPreview={onPreview}
@@ -81,6 +107,13 @@ function CheckList({ diagnostics, imageMessages, onPreview }: CheckListProps): J
       {imageMessages.map((message) => (
         <CheckRow key={message} message={message} context="warning · table" />
       ))}
+      {automaticAltText && (
+        <CheckRow
+          message="Alt text is automatic. Write one in Annotate."
+          context="Advice"
+          onOpenAnnotate={onOpenAnnotate}
+        />
+      )}
     </ul>
   );
 }
@@ -90,18 +123,28 @@ function TableCheckList({
   table,
   diagnostics,
   onPreview,
+  automaticAltText,
+  onOpenAnnotate,
 }: Omit<CheckListProps, 'imageMessages'> & { table: TableSpec }): JSX.Element {
   const imageMessages = useImageLinkCheck(table);
   return (
-    <CheckList diagnostics={diagnostics} imageMessages={imageMessages} onPreview={onPreview} />
+    <CheckList
+      diagnostics={diagnostics}
+      imageMessages={imageMessages}
+      onPreview={onPreview}
+      automaticAltText={automaticAltText}
+      onOpenAnnotate={onOpenAnnotate}
+    />
   );
 }
 
-/** The checks section. */
+/** The checks section. @throws Never. */
 export function ChecksSection({
   diagnostics,
   failedChecks,
   onPreview,
+  automaticAltText,
+  onOpenAnnotate,
 }: ChecksSectionProps): JSX.Element {
   const { spec } = useEditor();
   const table = tableOf(spec);
@@ -112,9 +155,21 @@ export function ChecksSection({
           Checks explain measurable issues. They never rewrite your finding.
         </p>
         {table ? (
-          <TableCheckList table={table} diagnostics={diagnostics} onPreview={onPreview} />
+          <TableCheckList
+            table={table}
+            diagnostics={diagnostics}
+            onPreview={onPreview}
+            automaticAltText={automaticAltText}
+            onOpenAnnotate={onOpenAnnotate}
+          />
         ) : (
-          <CheckList diagnostics={diagnostics} imageMessages={[]} onPreview={onPreview} />
+          <CheckList
+            diagnostics={diagnostics}
+            imageMessages={[]}
+            onPreview={onPreview}
+            automaticAltText={automaticAltText}
+            onOpenAnnotate={onOpenAnnotate}
+          />
         )}
       </Section>
       <PublishedData />

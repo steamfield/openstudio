@@ -8,9 +8,7 @@ const SAMPLE_TITLE = 'Amazon pulls away from its peers';
 
 test('Back up all downloads a zip that Import projects restores as new charts', async ({
   page,
-}, info) => {
-  test.skip(info.project.name !== 'studio-desktop', 'Runs on studio-desktop');
-
+}) => {
   await openLibrary(page);
   await createLibraryChart(page, 'Backup round-trip chart', 'country,value\nJapan,84.7\nBrazil,75.8');
   await openLibrary(page);

@@ -1,6 +1,18 @@
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Button as AriaButton, Disclosure, DisclosurePanel, Heading } from 'react-aria-components';
+import { Button } from './Button';
+import { classes } from './classes';
 import { Icon } from './Icon';
+
+/** A canvas selection marking this disclosure. @throws Never. */
+export interface SectionMark {
+  clearLabel: string;
+  onClear(): void;
+  revealKey: string;
+}
+
+/** The mark for the immediate section, never its nested disclosures. @throws Never. */
+export const SectionMarkContext = createContext<SectionMark | null>(null);
 
 /**
  * Section: the inspector disclosure, React Aria's Disclosure on a `line`
@@ -8,7 +20,7 @@ import { Icon } from './Icon';
  * optional muted summary on the right.
  */
 
-/** Props for {@link Section}. */
+/** Props for {@link Section}. @throws Never. */
 export interface SectionProps {
   /** The head's text, the name of what is inside, such as "Vertical axis". */
   title: string;
@@ -25,25 +37,67 @@ const HEAD_CLASSES =
   'pointer-coarse:h-control data-hovered:bg-panel ' +
   'data-focus-visible:focus-ring-inset';
 
-/** A collapsible inspector section; its head is a button with `aria-expanded`. */
+function SectionHead({
+  title,
+  meta,
+  isExpanded,
+  mark,
+}: Pick<SectionProps, 'title' | 'meta'> & {
+  isExpanded: boolean;
+  mark: SectionMark | null;
+}) {
+  return (
+    <Heading className={classes('flex items-center', mark && 'bg-panel inset-shadow-section-mark')}>
+      <AriaButton slot="trigger" className={HEAD_CLASSES}>
+        <span
+          className={classes(
+            'text-muted transition-transform duration-fast ease-out',
+            isExpanded && 'rotate-90',
+          )}
+        >
+          <Icon name="caret-right" />
+        </span>
+        {title}
+        {!mark && meta && <span className="type-caption ml-auto text-muted">{meta}</span>}
+      </AriaButton>
+      {mark && (
+        <Button variant="ghost" icon="close" aria-label={mark.clearLabel} onPress={mark.onClear} />
+      )}
+    </Heading>
+  );
+}
+
+/** A collapsible inspector section; its head is a button with `aria-expanded`. @throws Never. */
 export function Section({ title, meta, defaultExpanded = true, children }: SectionProps) {
+  const mark = useContext(SectionMarkContext);
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [revealed, setRevealed] = useState<string | undefined>(undefined);
+  const section = useRef<HTMLDivElement>(null);
+  const revealKey = mark?.revealKey;
+  if (revealKey !== revealed) {
+    setRevealed(revealKey);
+    if (revealKey !== undefined) setExpanded(true);
+  }
+  useEffect(() => {
+    if (revealKey !== undefined) section.current?.scrollIntoView({ block: 'nearest' });
+  }, [revealKey]);
   return (
     <Disclosure
-      defaultExpanded={defaultExpanded}
+      ref={section}
+      isExpanded={expanded}
+      onExpandedChange={setExpanded}
       className="group border-t border-line first:border-t-0"
     >
-      <Heading>
-        <AriaButton slot="trigger" className={HEAD_CLASSES}>
-          <span className="text-muted transition-transform duration-fast ease-out group-data-expanded:rotate-90">
-            <Icon name="caret-right" />
-          </span>
-          {title}
-          {meta && <span className="type-caption ml-auto text-muted">{meta}</span>}
-        </AriaButton>
-      </Heading>
-      <DisclosurePanel>
-        <div className="grid gap-2 px-3 pt-1 pb-3">{children}</div>
-      </DisclosurePanel>
+      {({ isExpanded }) => (
+        <>
+          <SectionHead title={title} meta={meta} isExpanded={isExpanded} mark={mark} />
+          <DisclosurePanel>
+            <SectionMarkContext.Provider value={null}>
+              <div className="grid gap-2 px-3 pt-1 pb-3">{children}</div>
+            </SectionMarkContext.Provider>
+          </DisclosurePanel>
+        </>
+      )}
     </Disclosure>
   );
 }

@@ -1,25 +1,35 @@
-import type { Annotation } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { annotationFrom } from '../../../core/operations/annotate';
+import { chartOf } from '../../../core/spec-kind';
 import { revenueSpec } from '../../../samples/patterns';
+import { refineProject } from '../../../test/fixtures/refine-projects';
 import {
   ANNOTATION_KIND_OPTIONS,
   type AnnotationDraft,
   annotationLabel,
-  REFERENCE_AXIS_OPTIONS,
+  placementAxis,
+  placementWords,
 } from './annotations';
 
 const blank: AnnotationDraft = { kind: 'refline', axis: 'y', x: '', y: '', text: 'Target' };
 
 describe('annotations', () => {
-  it('offers reference lines and text callouts on either axis', () => {
+  it.each([
+    'line',
+    'bar',
+    'donut',
+  ] as const)('chooses a placement axis and hint word for %s', (type) => {
+    const chart = chartOf(refineProject(type).spec);
+    if (!chart) throw new Error('Expected chart');
+    expect(placementAxis(chart, 'range')).toBe(type === 'donut' ? null : 'x');
+    expect(placementAxis(chart, 'refline')).toBe(type === 'donut' ? null : 'x');
+    expect(placementWords(chart)).toBe(type === 'line' ? 'years' : 'chart');
+  });
+  it('offers Text, Range and Line', () => {
     expect(ANNOTATION_KIND_OPTIONS.map((option) => [option.value, option.label])).toEqual([
-      ['refline', 'Reference line'],
-      ['text', 'Text callout'],
-    ]);
-    expect(REFERENCE_AXIS_OPTIONS.map((option) => [option.value, option.label])).toEqual([
-      ['y', 'Y · horizontal line'],
-      ['x', 'X · vertical line'],
+      ['text', 'Text'],
+      ['range', 'Range'],
+      ['refline', 'Line'],
     ]);
   });
 
@@ -42,7 +52,6 @@ describe('annotations', () => {
       y: 400,
       label: 'Target',
       style: 'dashed',
-      responsive: false,
     });
   });
 
@@ -54,7 +63,6 @@ describe('annotations', () => {
       x: '2021-01-01',
       label: 'Launch',
       style: 'dashed',
-      responsive: false,
     });
   });
 
@@ -66,13 +74,15 @@ describe('annotations', () => {
       x: '2022',
       y: 350,
       text: 'Peak',
-      responsive: false,
     });
   });
 
-  it('names an annotation by its text, then its label, then its type', () => {
+  it('names an annotation by its text, then its label, then its anchor', () => {
     expect(annotationLabel({ type: 'text', x: 1, y: 2, text: 'Peak' })).toBe('Peak');
     expect(annotationLabel({ type: 'refline', y: 4, label: 'Target' })).toBe('Target');
-    expect(annotationLabel({ type: 'refline', y: 4 } as Annotation)).toBe('refline');
+    expect(annotationLabel({ type: 'refline', y: 4 })).toBe('4');
+    expect(
+      annotationLabel({ type: 'range', x1: '2020-01-01T00:00:00.000Z', x2: '2021', label: '' }),
+    ).toBe('2020-01-01');
   });
 });

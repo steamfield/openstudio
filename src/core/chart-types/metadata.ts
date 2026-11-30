@@ -6,6 +6,85 @@
 import type { ChartTypeId } from '../chart-type';
 import type { ChartTypeMetadata, GalleryGroup, GalleryTypeId, RoleDef } from './types';
 
+const AXES = [
+  'axis.setTitle',
+  'axis.setShown',
+  'axis.setFormat',
+  'axis.setZeroBaseline',
+  'axis.setRange',
+  'axis.setTickCount',
+  'axis.setGrid',
+  'axis.setAffixes',
+  'axis.setTickStep',
+] as const;
+const VALUE_LABELS = ['labels.setDataLabels'] as const;
+const END_LABELS = ['labels.setEndpointLabels', 'labels.setEndpointAffixes'] as const;
+const BAR_COLORS = [
+  'colors.setSingleColor',
+  'colors.setSeriesColor',
+  'colors.setPalette',
+  'colors.setHighlight',
+  'colors.setHighlightColor',
+] as const;
+const SERIES_COLORS = [
+  'colors.setSeriesColor',
+  'colors.setPalette',
+  'colors.setSingleColor',
+  'colors.setHighlight',
+] as const;
+const SLICE_COLORS = ['colors.setSeriesColor', 'colors.setPalette', 'colors.setHighlight'] as const;
+const STACK_COLORS = SLICE_COLORS;
+const SORTING = ['sorting.setOrder'] as const;
+const LEGEND = ['legend.setPosition', 'legend.setShown'] as const;
+
+const axes = { section: 'axes', operations: AXES } as const;
+const scaleAxes = { section: 'axes', operations: [...AXES, 'axis.setScaleType'] } as const;
+const pointAxes = {
+  section: 'axes',
+  operations: [...AXES, 'axis.swap', 'axis.setScaleType'],
+} as const;
+const swapAxes = { section: 'axes', operations: [...AXES, 'axis.swap'] } as const;
+const valueBarColors = {
+  section: 'colors',
+  operations: [...BAR_COLORS, 'colors.setByValue'],
+} as const;
+const barColors = { section: 'colors', operations: BAR_COLORS } as const;
+const seriesColors = { section: 'colors', operations: SERIES_COLORS } as const;
+const sliceColors = { section: 'colors', operations: SLICE_COLORS } as const;
+const stackColors = { section: 'colors', operations: STACK_COLORS } as const;
+const singleColor = { section: 'colors', operations: ['colors.setSingleColor'] } as const;
+const valueLabels = { section: 'labels', operations: VALUE_LABELS } as const;
+const formatLabels = {
+  section: 'labels',
+  operations: [...VALUE_LABELS, 'labels.setFormat'],
+} as const;
+const barLabels = {
+  section: 'labels',
+  operations: [...VALUE_LABELS, 'labels.setFormat', 'labels.setPlacement'],
+} as const;
+const highlightBarLabels = {
+  section: 'labels',
+  operations: [...barLabels.operations, 'labels.setHighlightedOnly'],
+} as const;
+const bars = { section: 'bars', operations: ['bars.setSpacing'] } as const;
+const stackedBars = { section: 'bars', operations: ['mark.setStack', 'bars.setSpacing'] } as const;
+const lines = {
+  section: 'lines',
+  operations: [
+    'lines.setWidth',
+    'lines.setSeriesStyle',
+    'lines.setInterpolation',
+    'lines.setPoints',
+  ],
+} as const;
+const endLabels = { section: 'labels', operations: END_LABELS } as const;
+const areas = {
+  section: 'areas',
+  operations: ['mark.setStack'],
+} as const;
+const sorting = { section: 'sorting', operations: SORTING } as const;
+const legend = { section: 'legend', operations: LEGEND } as const;
+
 const labels: RoleDef = {
   id: 'labels',
   label: 'Labels',
@@ -46,7 +125,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [labels, values],
     channels: { labels: 'y', values: 'x' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, valueBarColors, highlightBarLabels, bars, sorting],
   },
   {
     id: 'stacked-bar',
@@ -56,7 +135,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [labels, stackedValues, groupBy],
     channels: { labels: 'y', values: 'x', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, stackColors, barLabels, stackedBars, sorting, legend],
   },
   {
     id: 'grouped-bar',
@@ -66,7 +145,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [labels, stackedValues, groupBy],
     channels: { labels: 'y', values: 'x', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, stackColors, barLabels, stackedBars, sorting, legend],
   },
   {
     id: 'split-bars',
@@ -76,7 +155,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [labels, stackedValues, groupBy],
     channels: { labels: 'y', values: 'x', groupBy: 'column' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, barColors, barLabels, bars, sorting],
   },
   {
     id: 'lollipop',
@@ -86,7 +165,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [textLabels, stackedValues, optionalGroup],
     channels: { labels: 'y', values: 'x', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, seriesColors, formatLabels, sorting, legend],
   },
   {
     id: 'dot',
@@ -96,7 +175,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [textLabels, stackedValues, optionalGroup],
     channels: { labels: 'y', values: 'x', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [swapAxes, seriesColors, formatLabels, sorting, legend],
   },
   {
     id: 'range',
@@ -106,7 +185,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [textLabels, { ...values, label: 'Start' }, { ...values, id: 'end', label: 'End' }],
     channels: { labels: 'y', values: 'x', end: 'x2' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, singleColor, formatLabels, sorting],
   },
   {
     id: 'column',
@@ -116,7 +195,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [labels, values],
     channels: { labels: 'x', values: 'y' },
     smallMultiples: true,
-    refine: [],
+    refine: [axes, valueBarColors, highlightBarLabels, bars, sorting],
   },
   {
     id: 'stacked-column',
@@ -126,7 +205,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [dateLabels, stackedValues, groupBy],
     channels: { labels: 'x', values: 'y', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, stackColors, barLabels, stackedBars, sorting, legend],
   },
   {
     id: 'grouped-column',
@@ -136,7 +215,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [dateLabels, stackedValues, groupBy],
     channels: { labels: 'x', values: 'y', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, stackColors, barLabels, stackedBars, sorting, legend],
   },
   {
     id: 'line',
@@ -146,7 +225,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [lineLabels, stackedValues, optionalGroup],
     channels: { labels: 'x', values: 'y', groupBy: 'color' },
     smallMultiples: true,
-    refine: [],
+    refine: [scaleAxes, seriesColors, endLabels, lines, legend],
   },
   {
     id: 'area',
@@ -156,7 +235,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [lineLabels, stackedValues, optionalGroup],
     channels: { labels: 'x', values: 'y', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, seriesColors, endLabels, areas, legend],
   },
   {
     id: 'stacked-area',
@@ -166,7 +245,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [lineLabels, stackedValues, groupBy],
     channels: { labels: 'x', values: 'y', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, seriesColors, endLabels, areas, legend],
   },
   {
     id: 'pie',
@@ -176,7 +255,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [textLabels, stackedValues],
     channels: { labels: 'color', values: 'theta' },
     smallMultiples: true,
-    refine: [],
+    refine: [sliceColors, formatLabels, legend],
   },
   {
     id: 'donut',
@@ -186,7 +265,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [textLabels, stackedValues],
     channels: { labels: 'color', values: 'theta' },
     smallMultiples: true,
-    refine: [],
+    refine: [sliceColors, formatLabels, legend],
   },
   {
     id: 'election-donut',
@@ -196,7 +275,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [textLabels, stackedValues],
     channels: { labels: 'color', values: 'theta' },
     smallMultiples: true,
-    refine: [],
+    refine: [sliceColors, formatLabels, legend],
   },
   {
     id: 'histogram',
@@ -206,7 +285,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [values],
     channels: { values: 'x' },
     smallMultiples: false,
-    refine: [],
+    refine: [axes, singleColor, valueLabels],
   },
   {
     id: 'point',
@@ -221,7 +300,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     ],
     channels: { x: 'x', y: 'y', size: 'size', groupBy: 'color' },
     smallMultiples: false,
-    refine: [],
+    refine: [pointAxes, seriesColors, valueLabels, legend],
   },
   {
     id: 'table',

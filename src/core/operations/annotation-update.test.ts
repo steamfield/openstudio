@@ -1,0 +1,215 @@
+/** Note settings apply through the public operation path. */
+import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import { expectEdit, run } from '../../test/fixtures/operation-assertions';
+import { rates, ratesTable } from '../../test/fixtures/phase-3-projects';
+import { newProject, updateSpec } from '../project';
+import { chartOf } from '../spec-kind';
+
+const peak: Annotation = { id: 'peak', type: 'text', x: '2024-01-01', y: 0.3, text: 'Peak' };
+function edit(note: Annotation, changes: unknown, expected: Annotation, label: string) {
+  const spec: ChartSpec = {
+    ...rates,
+    annotations: [{ id: 'other', type: 'refline', y: 0.2 }, note],
+  };
+  const project = newProject(spec);
+  expectEdit(
+    project,
+    { name: 'annotation.update', input: { ref: 'annotation:peak', changes } },
+    updateSpec(project, { ...spec, annotations: [spec.annotations?.[0] ?? peak, expected] }),
+    label,
+  );
+}
+function refuse(note: Annotation, changes: unknown, message: string, reason = 'input') {
+  const project = newProject({ ...rates, annotations: [note] });
+  const before = structuredClone(project);
+  expect(run(project, 'annotation.update', { ref: 'annotation:peak', changes })).toEqual({
+    ok: false,
+    reason,
+    message,
+  });
+  expect(project).toEqual(before);
+}
+describe('note edits', () => {
+  it('hides a note on phones', () =>
+    edit(
+      peak,
+      { phone: 'hide' },
+      { ...peak, responsive: 'hide' },
+      'Hide the note “Peak” on phones',
+    ));
+  it('writes empty text without deleting it and names the note before the edit', () =>
+    edit(peak, { text: '' }, { ...peak, text: '' }, 'Edit the note “Peak”'));
+  it('moves both anchors with typed numeric parsing', () =>
+    edit(
+      peak,
+      { x: '2023-01-01', y: '0.4' },
+      { ...peak, x: '2023-01-01', y: 0.4 },
+      'Move the note “Peak”',
+    ));
+  it('edits label and temporal range anchors', () => {
+    const note: Annotation = {
+      id: 'peak',
+      type: 'range',
+      x1: '2023-01-01',
+      x2: '2024-01-01',
+      label: 'Period',
+    };
+    edit(
+      note,
+      { label: '', x1: '2023-06-01' },
+      { ...note, label: '', x1: '2023-06-01' },
+      'Edit the note “Period”',
+    );
+  });
+  it('moves a numeric range on its own axis', () => {
+    const note: Annotation = { id: 'peak', type: 'range', y1: 0.2, y2: 0.3 };
+    edit(note, { y1: '0.1', y2: '0.4' }, { ...note, y1: 0.1, y2: 0.4 }, 'Move the note');
+  });
+  it('moves vertical and horizontal lines', () => {
+    edit(
+      { id: 'peak', type: 'refline', x: '2023-01-01' },
+      { x: '2024-01-01' },
+      { id: 'peak', type: 'refline', x: '2024-01-01' },
+      'Move the note',
+    );
+    edit(
+      { id: 'peak', type: 'refline', y: 0.2 },
+      { y: '0.4' },
+      { id: 'peak', type: 'refline', y: 0.4 },
+      'Move the note',
+    );
+  });
+  it.each([
+    undefined,
+    true,
+    false,
+  ] as const)('connector true restores the default from %s', (connector) => {
+    edit(
+      { ...peak, ...(connector !== undefined ? { connector } : {}) },
+      { connector: true },
+      peak,
+      'Draw a connector for the note “Peak”',
+    );
+  });
+  it.each([
+    'curve',
+    'straight',
+    'drop-line',
+    { type: 'curve' as const },
+  ] as const)('connector true keeps authored %j', (connector) => {
+    const note = { ...peak, connector };
+    edit(note, { connector: true }, note, 'Draw a connector for the note “Peak”');
+  });
+  it('writes connector false explicitly', () =>
+    edit(
+      peak,
+      { connector: false },
+      { ...peak, connector: false },
+      'Remove the connector from the note “Peak”',
+    ));
+  it('shows a note on phones', () =>
+    edit(
+      peak,
+      { phone: 'show' },
+      { ...peak, responsive: false },
+      'Show the note “Peak” on phones',
+    ));
+  it('lets the engine move a note below on phones', () =>
+    edit(
+      { ...peak, responsive: false },
+      { phone: 'notes' },
+      peak,
+      'Let the note “Peak” move below the chart on phones',
+    ));
+  it('names mixed changes as an edit', () =>
+    edit(
+      peak,
+      { y: '0.4', connector: false },
+      { ...peak, y: 0.4, connector: false },
+      'Edit the note “Peak”',
+    ));
+});
+describe('note refusals', () => {
+  it('rejects an unsupported phone choice while naming the three choices', () => {
+    refuse(peak, { phone: 'off' }, '“changes.phone” must be one of show, notes, hide.');
+  });
+  it.each([
+    ['label', 'X', '“changes.label” applies to ranges and lines.'],
+    ['x1', '1', '“changes.x1” applies to ranges.'],
+    ['x2', '1', '“changes.x2” applies to ranges.'],
+    ['y1', '1', '“changes.y1” applies to ranges.'],
+    ['y2', '1', '“changes.y2” applies to ranges.'],
+  ])('refuses %s on a text note', (field, value, message) =>
+    refuse(peak, { [field]: value }, message));
+  it.each([
+    ['text', 'X', '“changes.text” applies to text notes.'],
+    ['x', '2024-01-01', '“changes.x” applies to text notes and vertical lines.'],
+    ['y', '0.3', '“changes.y” applies to text notes and horizontal lines.'],
+    ['connector', false, '“changes.connector” applies to text notes.'],
+  ])('refuses %s on a range', (field, value, message) =>
+    refuse({ id: 'peak', type: 'range', y1: 0.1, y2: 0.2 }, { [field]: value }, message));
+  it('refuses x on a horizontal line and y on a vertical line', () => {
+    refuse(
+      { id: 'peak', type: 'refline', y: 0.3 },
+      { x: '2024-01-01' },
+      '“changes.x” applies to text notes and vertical lines.',
+    );
+    refuse(
+      { id: 'peak', type: 'refline', x: '2024-01-01' },
+      { y: '0.3' },
+      '“changes.y” applies to text notes and horizontal lines.',
+    );
+  });
+  it('refuses invalid quantitative anchors without changing the project', () =>
+    refuse(peak, { y: 'lots' }, 'Use a numeric anchor on a numeric axis.', 'refused'));
+  it('refuses blank anchors', () => refuse(peak, { x: '' }, 'Enter an anchor value.', 'refused'));
+  it('rejects empty changes at parse time', () =>
+    refuse(peak, {}, '“changes” must name at least one field to change.'));
+  it.each([
+    [[], 'There is no note with id “peak” in this chart.'],
+  ] as const)('refuses missing or duplicate identity %j', (annotations, message) => {
+    const project = updateSpec(newProject(rates), { ...rates, annotations: [...annotations] });
+    expect(chartOf(project.spec)?.annotations).toEqual([...annotations]);
+    expect(
+      run(project, 'annotation.update', {
+        ref: 'annotation:peak',
+        changes: { text: 'X' },
+      }),
+    ).toEqual({ ok: false, reason: 'refused', message });
+  });
+  it('repairs duplicate ids before editing only the referenced note', () => {
+    const project = updateSpec(newProject(rates), { ...rates, annotations: [peak, peak] });
+    const annotations = [
+      { ...peak, id: 'annotation-1' },
+      { ...peak, id: 'annotation-2' },
+    ];
+    expect(chartOf(project.spec)?.annotations).toEqual(annotations);
+    expectEdit(
+      project,
+      {
+        name: 'annotation.update',
+        input: { ref: 'annotation:annotation-1', changes: { text: 'X' } },
+      },
+      updateSpec(project, {
+        ...rates,
+        annotations: [{ ...annotations[0], text: 'X' }, annotations[1]],
+      }),
+      'Edit the note “Peak”',
+    );
+    expect(
+      run(project, 'annotation.update', { ref: 'annotation:peak', changes: { text: 'X' } }),
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'There is no note with id “peak” in this chart.',
+    });
+  });
+  it('requires a chart', () =>
+    expect(
+      run(newProject(ratesTable), 'annotation.update', {
+        ref: 'annotation:peak',
+        changes: { text: 'X' },
+      }),
+    ).toEqual({ ok: false, reason: 'refused', message: 'This edit requires a chart.' }));
+});

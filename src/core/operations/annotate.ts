@@ -14,7 +14,16 @@ import {
 } from '../edit';
 import { type StudioProject, updateSpec } from '../project';
 import { withAnnotationIds } from '../project-format/annotation-ids';
-import { chartOf } from '../spec-kind';
+import { isPlainObject } from '../project-format/fields';
+import {
+  anchorOf,
+  checkRangeOrder,
+  findNote,
+  noteAxes,
+  noteLabel,
+  readAnnotationRef,
+  requireChart,
+} from './annotation-input';
 import {
   callInput,
   defineOperation,
@@ -26,29 +35,39 @@ import {
 } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
-/** The typed values for a reference line or text callout. */
+/** The typed values for a text, range or line note. @throws Never. */
 export interface AnnotationDraft {
-  kind: 'refline' | 'text';
+  kind: 'refline' | 'text' | 'range';
   axis: 'x' | 'y';
   x: string;
   y: string;
+  start?: string;
+  end?: string;
   text: string;
-}
-
-function anchorOf(chart: ChartSpec, axis: 'x' | 'y', typed: string): string | number {
-  if (!typed.trim()) throw new OperationRefusedError('Enter an anchor value.');
-  if (chart.encoding[axis]?.type !== 'quantitative') return typed;
-  const number = Number(typed);
-  if (!Number.isFinite(number))
-    throw new OperationRefusedError('Use a numeric anchor on a numeric axis.');
-  return number;
 }
 
 /**
  * Build the annotation with authored anchors and a stable id.
  * @throws {OperationRefusedError} When an anchor is blank or a quantitative anchor is not numeric.
+ * @throws {OperationInputError} When a temporal endpoint is invalid or a numeric or temporal range does not increase.
  */
 export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: string): Annotation {
+  if (draft.kind === 'range') {
+    const start = draft.start ?? '';
+    const end = draft.end ?? '';
+    if (!start.trim() || !end.trim())
+      throw new OperationRefusedError('Enter both ends of the range.');
+    const first = anchorOf(chart, draft.axis, start);
+    const last = anchorOf(chart, draft.axis, end);
+    checkRangeOrder(chart, draft.axis, first, last);
+    return {
+      id,
+      type: 'range',
+      [`${draft.axis}1`]: first,
+      [`${draft.axis}2`]: last,
+      label: draft.text,
+    };
+  }
   if (draft.kind === 'text') {
     return {
       id,
@@ -56,7 +75,6 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
       x: anchorOf(chart, 'x', draft.x),
       y: anchorOf(chart, 'y', draft.y),
       text: draft.text,
-      responsive: false,
     };
   }
   return {
@@ -65,35 +83,22 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
     [draft.axis]: anchorOf(chart, draft.axis, draft[draft.axis]),
     label: draft.text,
     style: 'dashed',
-    responsive: false,
   };
 }
 
 function readDraft(input: unknown): AnnotationDraft {
   readObject(input, 'draft');
+  const kind = readOneOf(input, ['draft', 'kind'], ['text', 'range', 'refline']);
   return {
-    kind: readOneOf(input, ['draft', 'kind'], ['text', 'refline']),
+    kind,
     axis: readOneOf(input, ['draft', 'axis'], ['x', 'y']),
     x: readString(input, ['draft', 'x']),
     y: readString(input, ['draft', 'y']),
     text: readString(input, ['draft', 'text']),
+    ...(kind === 'range'
+      ? { start: readString(input, ['draft', 'start']), end: readString(input, ['draft', 'end']) }
+      : {}),
   };
-}
-
-function requireChart(project: StudioProject): ChartSpec {
-  const chart = chartOf(project.spec);
-  if (chart) return chart;
-  throw new OperationRefusedError('This edit requires a chart.');
-}
-
-function readAnnotationRef(input: unknown): Extract<ChartRef, { kind: 'annotation' }> {
-  const ref = readRef(input, 'ref');
-  if (ref.kind === 'annotation' && ref.id !== '') return ref;
-  throw new OperationInputError('“ref” must name an annotation.');
-}
-
-function noteLabel(text: string): string {
-  return text === '' ? 'the note' : `the note “${text}”`;
 }
 
 function canvasLabel(
@@ -105,8 +110,15 @@ function canvasLabel(
   const first = transaction.ops[0];
   if (first.path === ANNOTATION_APPEND_PATH) {
     const { value } = first;
-    if (typeof value === 'object' && value && 'text' in value && typeof value.text === 'string')
-      return `Add ${noteLabel(value.text)}`;
+    if (isPlainObject(value)) {
+      if (value.type === 'text' && typeof value.text === 'string')
+        return `Add ${noteLabel(value.text)}`;
+      if (value.type === 'range')
+        return typeof value.label === 'string' && value.label
+          ? `Add the range “${value.label}”`
+          : 'Add the range';
+      if (value.type === 'refline') return `Add a line at ${value.x ?? value.y}`;
+    }
   }
   const chart = requireChart(project);
   if (
@@ -119,7 +131,7 @@ function canvasLabel(
   return `Edit ${part}`;
 }
 
-/** Every operation in this area, in the order the registry lists them. */
+/** Every operation in this area, in registry order. @throws Through each operation's parse and run. */
 export const annotateOperations = [
   defineOperation({
     name: 'text.set',
@@ -143,10 +155,22 @@ export const annotateOperations = [
     name: 'annotation.add',
     callInput: callInput<{ draft: AnnotationDraft }>(),
     parse: readDraft,
-    label: ({ text }) => `Add ${noteLabel(text)}`,
+    label: (draft) =>
+      draft.kind === 'text'
+        ? `Add ${noteLabel(draft.text)}`
+        : draft.kind === 'range'
+          ? draft.text
+            ? `Add the range “${draft.text}”`
+            : 'Add the range'
+          : `Add a line at ${draft[draft.axis].trim()}`,
     run(project, draft, context) {
       const chart = requireChart(project);
-      if (!draft.text.trim()) throw new OperationRefusedError('Enter text for the annotation.');
+      if (draft.kind === 'text' && !draft.text.trim())
+        throw new OperationRefusedError('Enter text for the annotation.');
+      if (draft.kind !== 'text' && !noteAxes(chart)[draft.kind === 'range' ? 'range' : 'line'])
+        throw new OperationRefusedError(
+          'Range and Line need an axis of numbers or dates. Text notes still work.',
+        );
       const id = context.newId();
       const annotation = annotationFrom(chart, draft, id);
       const repaired = withAnnotationIds(chart, id);
@@ -163,12 +187,8 @@ export const annotateOperations = [
     label: (ref, project) => `Remove ${refLabel(ref, project)}`,
     run(project, { id }) {
       const chart = requireChart(project);
-      const current = chart.annotations ?? [];
-      const annotations = current.filter((annotation) => annotation.id !== id);
-      if (annotations.length === current.length)
-        throw new OperationRefusedError(`There is no note with id “${id}” in this chart.`);
-      if (annotations.length !== current.length - 1)
-        throw new OperationRefusedError(`More than one note has the id “${id}”.`);
+      const { index } = findNote(chart, id);
+      const annotations = (chart.annotations ?? []).filter((_, position) => position !== index);
       return updateSpec(project, { ...chart, annotations });
     },
   }),

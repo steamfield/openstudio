@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { addTypedNote } from '../../test/annotate-step';
 import {
   choose,
   downloadProject,
@@ -13,7 +14,6 @@ import {
   select,
   summarize,
 } from '../../test/data-step';
-import { rates } from '../../test/fixtures/phase-3-projects';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
@@ -59,43 +59,6 @@ test('Undo restores both columns after replacing data', async () => {
   await expectCell(studio, 'value', 2, '30');
 });
 
-async function openPhoneInspector(studio: Studio) {
-  await studio.getByRole('button', { name: /^Editor panel,/ }).click();
-}
-
-async function leaveAndReturn(studio: Studio) {
-  await goToStep(studio, 'Data');
-  await goToStep(studio, 'Visualize');
-}
-
-test('the phone inspector keeps the Labels choice after visiting Data', async () => {
-  const studio = await renderStudio({
-    viewport: { width: 390, height: 844 },
-  });
-  await importData(studio, JSON.stringify(rates));
-  await goToStep(studio, 'Visualize');
-  await openPhoneInspector(studio);
-  await goToTab(studio, 'Chart type');
-  await choose(studio, 'Labels', 'Revenue');
-  await leaveAndReturn(studio);
-  await goToTab(studio, 'Chart type');
-  await expect.element(select(studio, 'Labels')).toHaveTextContent('Revenue');
-});
-
-test('the phone inspector keeps unfinished annotation fields after visiting Data', async () => {
-  const studio = await renderStudio({ viewport: { width: 390, height: 844 } });
-  await openPhoneInspector(studio);
-  await goToTab(studio, 'Annotate');
-  await studio.getByRole('textbox', { name: 'Y anchor' }).fill('300');
-  await studio.getByRole('textbox', { name: 'Annotation text' }).fill('Unfinished annotation');
-  await leaveAndReturn(studio);
-  await goToTab(studio, 'Annotate');
-  await expect.element(studio.getByRole('textbox', { name: 'Y anchor' })).toHaveValue('300');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Annotation text' }))
-    .toHaveValue('Unfinished annotation');
-});
-
 const TRANSFORM_SOURCE = [
   { region: 'North', value: 10 },
   { region: 'North', value: 30 },
@@ -120,7 +83,7 @@ test('suggestions can use an authored transform output and keep the source on re
     }),
   );
   await goToTab(studio, 'Refine');
-  await expect.element(select(studio, 'Y axis')).toHaveTextContent('average');
+  expect((await downloadProject(studio)).spec.encoding.y.field).toBe('average');
   await goToTab(studio, 'Chart type');
   await choose(studio, 'Labels', 'region');
   await choose(studio, 'Values', 'average');
@@ -149,24 +112,19 @@ test('suggestions can use an authored transform output and keep the source on re
 
 test('removing series grouping requires a data decision and keeps the current grouping', async () => {
   const studio = await renderStudio();
-  await openSection(studio, /^Colors\b/);
-  await choose(studio, 'Color by', 'One color');
-  const panel = studio.getByRole('tabpanel', { name: 'Refine' });
+  await goToTab(studio, 'Chart type');
+  await choose(studio, 'Group by', 'None');
+  const panel = studio.getByRole('tabpanel', { name: 'Chart type' });
   await expect
     .element(panel.getByRole('alert'))
-    .toMatchTextContent(
-      '6 categories repeat. Choose fields that tell them apart, or set a Summary on the Data step.',
-    );
-  await expect.element(select(panel, 'Color by')).toHaveTextContent('company');
+    .toMatchTextContent('6 categories repeat. Sum them, average them, or show a table.');
+  await expect.element(select(panel, 'Group by')).toHaveTextContent('company');
   expect((await downloadProject(studio)).spec.encoding.color.field).toBe('company');
 });
 
 test('a direct title edit updates the chart and can be undone', async () => {
   const studio = await renderStudio();
-  const editing = studio.getByRole('switch', { name: 'Edit chart elements' });
-  (await editing.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  await expect.element(editing).toBeChecked();
+  await goToTab(studio, 'Annotate');
   const title = preview(studio)
     .getByText(/Amazon pulls away/)
     .first();
@@ -217,10 +175,7 @@ test('summarized data can become an annotated chart and export to SVG', async ()
   await choose(studio, 'Labels', 'region');
   await choose(studio, 'Values', 'value');
   await goToTab(studio, 'Annotate');
-  await choose(studio, 'Reference axis', 'X · vertical line');
-  await studio.getByRole('textbox', { name: 'X anchor' }).fill('20');
-  await studio.getByRole('textbox', { name: 'Annotation text' }).fill('Target');
-  await studio.getByRole('button', { name: 'Add annotation' }).click();
+  await addTypedNote(studio, { kind: 'Line', anchors: ['20'], text: 'Target' });
   await expect.element(preview(studio).getByText('Target', { exact: true }).first()).toBeVisible();
 
   await goToStep(studio, 'Publish');

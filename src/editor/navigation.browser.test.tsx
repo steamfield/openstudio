@@ -25,7 +25,6 @@ const ORDER = ['#/data', ...TABS.map(([hash]) => hash), '#/publish'];
 function chartPrefix() {
   return location.hash.split('/').slice(0, 3).join('/');
 }
-const PHONE = { width: 390, height: 844 };
 
 function step(studio: Studio, name: string | RegExp) {
   return studio.getByRole('navigation', { name: 'Steps' }).getByRole('link', { name, exact: true });
@@ -81,26 +80,6 @@ test('step links and Visualize tabs write the hash and Visualize remembers the l
   await expect.element(studio.getByRole('tab', { name: 'Annotate', selected: true })).toBeVisible();
 });
 
-// On a phone, so the walk also covers Proceed living in the sheet, which opens before it shows.
-test('Proceed walks Data, the four Visualize tabs and Publish on a phone', async () => {
-  const studio = await renderStudio({ hash: '#/data', viewport: PHONE });
-  const chart = chartPrefix();
-  const back = studio.getByRole('button', { name: 'Back', exact: true });
-  const proceed = studio.getByRole('button', { name: 'Proceed', exact: true });
-  await expect.element(back).not.toBeInTheDocument();
-  await proceed.click();
-  await expect.poll(() => location.hash).toBe(`${chart}/visualize/chart-type`);
-  await expect.element(proceed).not.toBeInTheDocument();
-  await studio.getByRole('button', { name: 'Editor panel, Chart type', exact: true }).click();
-  for (const hash of ORDER.slice(2)) {
-    await expect.element(proceed).toBeVisible();
-    await proceed.click();
-    await expect.poll(() => location.hash).toBe(`${chart}${hash.slice(1)}`);
-  }
-  await expect.element(proceed).not.toBeInTheDocument();
-  await expect.element(back).toBeVisible();
-});
-
 test('Back walks Publish, the four Visualize tabs and Data', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const chart = chartPrefix();
@@ -111,14 +90,6 @@ test('Back walks Publish, the four Visualize tabs and Data', async () => {
     await expect.poll(() => location.hash).toBe(`${chart}${hash.slice(1)}`);
   }
   await expect.element(back).not.toBeInTheDocument();
-});
-
-test('on a phone Back waits in the collapsed Publish sheet until it opens', async () => {
-  const studio = await renderStudio({ hash: '#/publish', viewport: PHONE });
-  const back = studio.getByRole('button', { name: 'Back', exact: true });
-  await expect.element(back).not.toBeInTheDocument();
-  await studio.getByRole('button', { name: 'Editor panel, Publish', exact: true }).click();
-  await expect.element(back).toBeVisible();
 });
 
 test('browser Back undoes a Proceed', async () => {

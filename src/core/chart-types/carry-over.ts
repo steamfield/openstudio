@@ -6,11 +6,11 @@ import type {
   Encoding,
   EncodingChannel,
 } from '@opendata-ai/openchart-core';
-import { encodingRows } from '../composition';
+import { encodingFields, encodingRows } from '../composition';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 
 /**
- * Keeps accessibility, annotations that fit the new axes, and colors for remaining values.
+ * Keeps accessibility, tooltip fields, annotations that fit the new axes, and colors for remaining values.
  * @throws {Error} When encodingRows cannot run the destination's authored transforms.
  */
 export function carryOver(previous: SupportedSpec, next: SupportedSpec): SupportedSpec {
@@ -24,7 +24,15 @@ export function carryOver(previous: SupportedSpec, next: SupportedSpec): Support
     a11y,
     annotations: before?.annotations?.filter((note) => annotationFits(note, chart, rows)),
   };
+  if (before?.description !== undefined) carried.description = before.description;
+  else delete carried.description;
   carried.encoding = { ...chart.encoding };
+  const fields = new Set(encodingFields(next));
+  const tooltip = before?.encoding.tooltip;
+  const channels = Array.isArray(tooltip) ? tooltip : tooltip ? [tooltip] : [];
+  const keptTooltip = channels.filter(({ field }) => fields.has(field));
+  if (keptTooltip.length) carried.encoding.tooltip = keptTooltip;
+  else delete carried.encoding.tooltip;
   carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
   return carried;
 }

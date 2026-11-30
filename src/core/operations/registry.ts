@@ -1,4 +1,6 @@
+import { altTextOperations } from './alt-text';
 import { annotateOperations } from './annotate';
+import { annotationUpdateOperations } from './annotation-update';
 import { chartTypeOperations } from './chart-type';
 import { columnOperations } from './columns';
 import { dataOperations } from './data';
@@ -8,15 +10,21 @@ import { publishOperations } from './publish';
 import { recipeFilterOperations } from './recipe-filter';
 import { recipeStackOperations } from './recipe-stack';
 import { recipeStepOperations } from './recipe-steps';
+import { refineAxisScaleOperations } from './refine-axis-scale';
 import { refineChartOperations } from './refine-chart';
+import { refineColorOperations } from './refine-colors';
+import { refineLegendLabelOperations } from './refine-legend-labels';
+import { refineMarkOperations } from './refine-marks';
 import { refineTableMapOperations } from './refine-table-map';
 import { sourceCellOperations } from './source-cells';
 import { sourceColumnOperations } from './source-columns';
+import { sourceLinkOperations } from './source-link';
 import { sourceReadingOperations } from './source-reading';
 import { sourceRowOperations } from './source-rows';
 import { tableColumnOrderOperations } from './table-column-order';
 import { tableColumnLayoutOperations } from './table-columns';
 import { tableSettingsOperations } from './table-settings';
+import { tooltipOperations } from './tooltip';
 import type { AnyOperationDef, OperationName } from './types';
 
 /**
@@ -38,11 +46,19 @@ const AREA_OPERATIONS = [
   chartTypeOperations,
   columnOperations,
   refineChartOperations,
+  refineColorOperations,
+  refineLegendLabelOperations,
+  refineMarkOperations,
+  refineAxisScaleOperations,
   refineTableMapOperations,
   tableColumnLayoutOperations,
   tableSettingsOperations,
   tableColumnOrderOperations,
   annotateOperations,
+  altTextOperations,
+  annotationUpdateOperations,
+  tooltipOperations,
+  sourceLinkOperations,
   layoutOperations,
   publishOperations,
 ] as const satisfies readonly (readonly AnyOperationDef[])[];

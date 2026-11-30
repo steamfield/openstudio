@@ -1,3 +1,4 @@
+/** Converts engine elements and observations to stable chart-part references. */
 import type { ChromeKey, ElementRef, ObservationIdentity } from '@opendata-ai/openchart-core';
 import type { StudioProject } from './project';
 import { isPlainObject } from './project-format/fields';
@@ -9,7 +10,7 @@ import type { SupportedSpec } from './spec-kind';
  * so a reference survives reordering.
  */
 
-/** A part of a chart: a chrome text, an axis, a series, an annotation, the legend, a column or an observation. */
+/** A part of a chart: a chrome text, an axis, a series, an annotation, the legend, a column or an observation. @throws Never. */
 export type ChartRef =
   | { kind: 'chrome'; key: ChromeKey }
   | { kind: 'axis'; axis: 'x' | 'y' }
@@ -19,7 +20,7 @@ export type ChartRef =
   | { kind: 'column'; field: string }
   | { kind: 'observation'; id: string; series?: string };
 
-/** The chart's chrome texts, in the order they read from top to bottom. */
+/** The chart's chrome texts, in the order they read from top to bottom. @throws Never. */
 export const CHROME_KEYS: readonly ChromeKey[] = [
   'title',
   'subtitle',
@@ -30,10 +31,10 @@ export const CHROME_KEYS: readonly ChromeKey[] = [
 
 const CHROME_NAMES: Record<ChromeKey, string> = {
   title: 'the title',
-  subtitle: 'the subtitle',
+  subtitle: 'the description',
   source: 'the source',
   byline: 'the byline',
-  footer: 'the footer',
+  footer: 'the notes',
 };
 
 // OpenChart observation ids and series names may hold "@", the separator, so
@@ -46,7 +47,7 @@ function unescapePart(text: string): string {
   return text.replaceAll('%40', '@').replaceAll('%25', '%');
 }
 
-/** "chrome:title", "axis:x", "series:Acme", "annotation:annotation-2", "legend", "column:Rate", "observation:<id>[@<series>]". */
+/** "chrome:title", "axis:x", "series:Acme", "annotation:annotation-2", "legend", "column:Rate", "observation:<id>[@<series>]". @throws Never. */
 export function formatRef(ref: ChartRef): string {
   switch (ref.kind) {
     case 'chrome':
@@ -111,7 +112,7 @@ function isText(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-/** Whether `value` is a reference in object form, as an operation input may give it. */
+/** Whether `value` is a reference in object form, as an operation input may give it. @throws Never. */
 export function isChartRef(value: unknown): value is ChartRef {
   if (!isPlainObject(value)) return false;
   switch (value.kind) {
@@ -144,9 +145,15 @@ function annotationsOf(
 /**
  * OpenChart's ElementRef (annotation by index) to a reference by id; null when the part has no
  * stable identity. A table column's key is its data field, so it becomes `column:<field>`.
+ * @throws Never.
  */
 export function refFromElement(element: ElementRef, spec: SupportedSpec): ChartRef | null {
   switch (element.type) {
+    case 'axis':
+      // Studio has no y2 axis section.
+      return element.axis === 'y2' ? null : { kind: 'axis', axis: element.axis };
+    case 'series':
+      return element.series === null ? null : { kind: 'series', name: element.series };
     case 'annotation': {
       const annotations = annotationsOf(spec);
       const id = element.id ?? annotations[element.index]?.id;
@@ -167,14 +174,14 @@ export function refFromElement(element: ElementRef, spec: SupportedSpec): ChartR
   }
 }
 
-/** The reference to the observation OpenChart's reader identifies. */
+/** The reference to the observation OpenChart's reader identifies. @throws Never. */
 export function refFromObservation(observation: ObservationIdentity): ChartRef {
   return observation.series === undefined
     ? { kind: 'observation', id: observation.observation }
     : { kind: 'observation', id: observation.observation, series: observation.series };
 }
 
-/** "the title", "the Acme series", "the note “Peak”", "the Rate column", for labels. */
+/** "the title", "the Acme series", "the note “Peak”", "the Rate column", for labels. @throws Never. */
 export function refLabel(ref: ChartRef, project: StudioProject): string {
   switch (ref.kind) {
     case 'chrome':
@@ -195,4 +202,19 @@ export function refLabel(ref: ChartRef, project: StudioProject): string {
     case 'observation':
       return ref.series === undefined ? 'the data point' : `the ${ref.series} data point`;
   }
+}
+
+/** Resolves a stable reference to an engine element. @throws Never. */
+export function elementFromRef(ref: ChartRef, spec: SupportedSpec): ElementRef | null {
+  if (ref.kind === 'axis')
+    return { type: 'axis', axis: ref.axis, path: `/encoding/${ref.axis}/axis` };
+  if (ref.kind === 'series') return { type: 'series', series: ref.name, path: '/encoding/color' };
+  if (ref.kind === 'chrome') return { type: 'chrome', key: ref.key, path: `/chrome/${ref.key}` };
+  if (ref.kind === 'legend') return { type: 'legend', path: '/legend' };
+  if (ref.kind !== 'annotation' || !ref.id) return null;
+  const notes = annotationsOf(spec);
+  const matches = notes.flatMap((note, index) => (note.id === ref.id ? [index] : []));
+  return matches.length === 1
+    ? { type: 'annotation', index: matches[0], id: ref.id, path: `/annotations/${matches[0]}` }
+    : null;
 }
