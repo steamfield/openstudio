@@ -27,7 +27,7 @@ export function HoverCard({ content, children }: HoverCardProps): ReactElement {
       <AriaTooltip
         placement="bottom start"
         offset={CARD_OFFSET_PX}
-        className="type-caption grid max-w-72 gap-2 border border-line-strong bg-canvas p-3 text-ink shadow-overlay"
+        className="overlay-frame type-caption grid max-w-72 gap-2 p-3 text-ink"
       >
         {content}
       </AriaTooltip>

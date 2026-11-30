@@ -43,18 +43,18 @@ export function PlacementTools({ chart }: { chart: ChartSpec }) {
   const arc = markOf(chart) === 'arc';
   const options = ANNOTATION_KIND_OPTIONS.map((option) => ({
     ...option,
-    isDisabled: arc || (option.value !== 'text' && placementAxis(chart, option.value) === null),
+    isDisabled: arc || (option.value !== 'text' && placementAxis(chart) === null),
   }));
   const change = (value: AnnotationPlacementTool['type'] | null) => {
-    const axis = value && value !== 'text' ? placementAxis(chart, value) : null;
+    const axis = value && value !== 'text' ? placementAxis(chart) : null;
     const tool: AnnotationPlacementTool | null =
       value === 'text' ? { type: 'text' } : value && axis ? { type: value, axis } : null;
     previewRef.current?.setPlacementTool(tool);
     dispatch({ type: 'placementToolChanged', tool });
   };
   const reason = arc
-    ? 'Notes need an axis to anchor to, and a donut has none.'
-    : placementAxis(chart, 'range') === null
+    ? rangeLineReason(chart, 'all')
+    : placementAxis(chart) === null
       ? rangeLineReason(chart)
       : undefined;
   return (

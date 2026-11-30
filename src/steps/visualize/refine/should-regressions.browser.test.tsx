@@ -109,7 +109,7 @@ test('endpoint edits preserve the other affix and disappear when endpoints turn 
 test('contrast feedback follows the single color and the editable bar highlight', async () => {
   const project = refineProject('bar');
   const studio = await renderStudio({ project });
-  const light = '#' + 'f5f5f5';
+  const light = '#f5f5f5';
   const message = `Low contrast, ${contrastRatio(light, resolveTheme(project.spec.theme).colors.background).toFixed(1)}:1 on the background.`;
   await studio.getByRole('textbox', { name: 'Bar color', exact: true }).fill(light);
   await studio.userEvent.keyboard('{Enter}');
@@ -118,7 +118,7 @@ test('contrast feedback follows the single color and the editable bar highlight'
   await studio.getByRole('textbox', { name: 'Highlight color', exact: true }).fill(light);
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.getByText(message, { exact: true })).toBeVisible();
-  await studio.getByRole('textbox', { name: 'Highlight color', exact: true }).fill('#' + '0f766e');
+  await studio.getByRole('textbox', { name: 'Highlight color', exact: true }).fill('#0f766e');
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.getByText(message, { exact: true })).not.toBeInTheDocument();
 });

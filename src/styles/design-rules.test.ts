@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The checkable items of DESIGN.md's "Do not" list, run over every source file
- * in src. The node unit tests (`*.test.ts`) and src/test/fixtures are not scanned:
+ * in src. Tests (`*.test.ts` and `*.test.tsx`) and src/test/fixtures are not scanned:
  * they hold fixture data and the patterns these rules look for. The `data-legacy` and `studio.css`
  * rules have no allowlist: the prototype editor is gone, and nothing may bring
  * its markup or stylesheet back.
@@ -93,8 +93,6 @@ const rules: Rule[] = [
       'src/editor/Canvas.tsx',
       // Palette strips read authored range or theme colors at runtime.
       'src/ui/PalettePicker.tsx',
-      // Highlight swatches read the document's rendered series or theme color at runtime.
-      'src/steps/visualize/refine/HighlightRows.tsx',
     ],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },
@@ -106,7 +104,7 @@ function filesUnder(folder: string): string[] {
   if (!existsSync(path)) return [];
   return readdirSync(path).flatMap((name) => {
     const child = join(folder, name);
-    if (child === unscannedFolder || child.endsWith('.test.ts')) return [];
+    if (child === unscannedFolder || /\.test\.tsx?$/.test(child)) return [];
     return statSync(join(root, child)).isDirectory() ? filesUnder(child) : [child];
   });
 }

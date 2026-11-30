@@ -15,8 +15,8 @@ test('names palette options and commits one keyboard choice', async () => {
       <PalettePicker
         label="Palette"
         options={[
-          { id: 'theme', name: 'Theme', colors: [`#${'112233'}`] },
-          { id: 'blue', name: 'Blues', colors: [`#${'112244'}`, `#${'223355'}`] },
+          { id: 'theme', name: 'Theme', colors: ['#112233'] },
+          { id: 'blue', name: 'Blues', colors: ['#112244', '#223355'] },
         ]}
         value={value}
         onChange={(id) => {

@@ -44,8 +44,9 @@ test('a marked section reveals a new part but respects collapse for the same par
   const view = await render(section('Amazon'));
   const head = view.getByRole('button', { name: 'Colors', exact: true });
   await expect.element(head).toHaveAttribute('aria-expanded', 'true');
-  const heading = (await head.findElement()).closest('h3');
-  if (!heading) throw new Error('Expected the section heading.');
+  const heading = await view
+    .getByRole('heading', { name: 'Colors Clear the selection', exact: true })
+    .findElement();
   expect(getComputedStyle(heading).boxShadow).toContain('inset');
   expect(getComputedStyle(heading).boxShadow).toContain('0px -1px 0px');
   await expect.element(view.getByText('Theme', { exact: true })).not.toBeInTheDocument();

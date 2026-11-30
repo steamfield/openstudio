@@ -163,11 +163,7 @@ test('Slider moves when a new number is committed with Enter', async () => {
   await expect.element(echo(block, 'Bar spacing')).toMatchTextContent(/^30$/);
 });
 
-function hexColor(digits: string) {
-  return `#${digits}`;
-}
-
-const initialColor = hexColor('8a8f98');
+const initialColor = '#8a8f98';
 
 test('ColorField opens the picker and restores swatch focus on Escape', async () => {
   const { studio, block } = await renderSpecimen('ColorField');
@@ -185,9 +181,9 @@ test('ColorField expands and lowercases short hex on Enter', async () => {
   const { studio, block } = await renderSpecimen('ColorField');
   const hex = block.getByRole('textbox', { name: 'Bar color', exact: true });
 
-  await hex.fill(hexColor('ABC'));
+  await hex.fill('#ABC');
   await studio.userEvent.keyboard('{Enter}');
-  const normalized = hexColor('aabbcc');
+  const normalized = '#aabbcc';
   await expect.element(echo(block, 'Bar color')).toHaveTextContent(normalized);
   await expect.element(hex).toHaveValue(normalized);
 });
@@ -196,7 +192,7 @@ test('ColorField updates the swatch with normalized hex on blur', async () => {
   const { studio, block } = await renderSpecimen('ColorField');
   const hex = block.getByRole('textbox', { name: 'Bar color', exact: true });
 
-  const normalized = hexColor('d9622b');
+  const normalized = '#d9622b';
   await hex.fill(normalized.toUpperCase());
   await studio.userEvent.tab();
   await expect.element(echo(block, 'Bar color')).toHaveTextContent(normalized);
@@ -209,13 +205,13 @@ test('ColorField preserves the edited color after invalid text', async () => {
   const { studio, block } = await renderSpecimen('ColorField');
   const hex = block.getByRole('textbox', { name: 'Bar color', exact: true });
   const readout = echo(block, 'Bar color');
-  const editedColor = hexColor('d9622b');
+  const editedColor = '#d9622b';
 
   await hex.fill(editedColor.toUpperCase());
   await studio.userEvent.tab();
   await expect.element(readout).toHaveTextContent(editedColor);
 
-  for (const invalid of ['not a color', hexColor('12')]) {
+  for (const invalid of ['not a color', '#12']) {
     await hex.fill(invalid);
     await studio.userEvent.tab();
     await expect.element(hex).toHaveValue(editedColor);
