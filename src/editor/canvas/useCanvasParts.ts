@@ -35,13 +35,9 @@ export function useCanvasEdit(
 export function useCanvasParts(
   spec: SupportedSpec,
   previewSpec: SupportedSpec,
-): Pick<PreviewProps, 'onSelect' | 'onDeselect' | 'onDrawn' | 'selectedElement'> & {
-  clearPart(): void;
-} {
+): Pick<PreviewProps, 'onSelect' | 'onDeselect' | 'onDrawn' | 'selectedElement'> {
   const { state, dispatch, route, navigate } = useEditor();
-  const clearPart = useClearPart();
   return {
-    clearPart,
     selectedElement: state.selectedPart ? elementFromRef(state.selectedPart, spec) : null,
     onSelect(element) {
       const selected = routeSelection(element, spec, route);

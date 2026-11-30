@@ -6,22 +6,17 @@
  */
 
 import type { ElementRef } from '@opendata-ai/openchart-core';
-import type {
-  ChartInstance,
-  GeoMapInstance,
-  TableInstance,
-  TableMountOptions,
-  TableUpdateOptions,
-} from '@opendata-ai/openchart-vanilla';
+import type { TableMountOptions, TableUpdateOptions } from '@opendata-ai/openchart-vanilla';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import { messageOf } from '../../core/errors';
 import { type SupportedSpec, tableOf } from '../../core/spec-kind';
 import type { TableColumnSelection } from '../state/state';
+import type { PreviewRenderer } from './mountRenderer';
 
 /** What {@link useTableColumnSelect} reads from the Preview. */
 export interface TableColumnSelectInput {
   /** The mounted renderer; only a table is updated. */
-  instance: RefObject<ChartInstance | TableInstance | GeoMapInstance | null>;
+  instance: RefObject<PreviewRenderer | null>;
   /** The spec the renderer last drew. */
   drawnSpec: RefObject<SupportedSpec | null>;
   /** The spec this render asks for; when it differs from `drawnSpec`, the Preview's spec update draws the selection. */
@@ -66,10 +61,12 @@ export function useTableColumnSelect(input: TableColumnSelectInput): TableColumn
     const table = tableOf(drawnSpec.current ?? latest.current.spec);
     // A new spec is drawn with its selection by the Preview's update, through `updateOptions`.
     const specChanged = drawnSpec.current !== latest.current.spec;
-    if (!enabled || !instance.current || !table || specChanged || drawn.current === key) return;
+    const renderer = instance.current;
+    if (!enabled || renderer?.kind !== 'table' || !table || specChanged || drawn.current === key)
+      return;
     try {
       const selectedElement = columnElement(latest.current.selected);
-      (instance.current as TableInstance).update(structuredClone(table), { selectedElement });
+      renderer.instance.update(structuredClone(table), { selectedElement });
       drawn.current = key;
     } catch (reason) {
       onFailure(messageOf(reason));

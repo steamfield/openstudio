@@ -3,30 +3,32 @@ import type { ChartSpec, ReaderSelection } from '@opendata-ai/openchart-core';
 import {
   type ChartInstance,
   createReader,
-  type GeoMapInstance,
   type ReaderController,
-  type TableInstance,
 } from '@opendata-ai/openchart-vanilla';
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
-import type { SupportedSpec } from '../../core/spec-kind';
+import { messageOf } from '../../core/errors';
+import { chartOf, type SupportedSpec } from '../../core/spec-kind';
 import { EMPTY_SELECTION } from '../state/selection';
+import type { PreviewRenderer } from './mountRenderer';
 
 /** Renderer references shared with the preview's mount and update effects. @throws Never. */
 export interface ChartInteractionOptions {
   interaction: 'read' | 'select' | 'edit';
-  instance: RefObject<ChartInstance | TableInstance | GeoMapInstance | null>;
+  instance: RefObject<PreviewRenderer | null>;
   container: RefObject<HTMLDivElement | null>;
   mountedSpec: RefObject<SupportedSpec | null>;
   onInspect(state: ReaderSelection): void;
+  onFailure(message: string): void;
 }
 
-/** Keeps the reader attached only in read mode without replacing the chart SVG. @throws From the renderer if switching modes fails. */
+/** Keeps the reader attached only in read mode without replacing the chart SVG. @throws Never; failures reach onFailure. */
 export function useChartInteraction({
   interaction,
   instance,
   container,
   mountedSpec,
   onInspect,
+  onFailure,
 }: ChartInteractionOptions) {
   const reader = useRef<ReaderController | null>(null);
   const latestInspect = useRef(onInspect);
@@ -47,12 +49,18 @@ export function useChartInteraction({
     [container],
   );
   useEffect(() => {
-    const chart = instance.current;
-    if (!chart || !('getInteraction' in chart) || chart.getInteraction() === interaction) return;
-    if (interaction !== 'read') stopReader();
-    chart.setInteraction(interaction);
-    const spec = mountedSpec.current;
-    if (interaction === 'read' && spec && !('type' in spec)) startReader(chart, spec);
-  }, [interaction, instance, mountedSpec, startReader, stopReader]);
+    const renderer = instance.current;
+    if (renderer?.kind !== 'chart') return;
+    try {
+      const chart = renderer.instance;
+      if (chart.getInteraction() === interaction) return;
+      if (interaction !== 'read') stopReader();
+      chart.setInteraction(interaction);
+      const spec = mountedSpec.current && chartOf(mountedSpec.current);
+      if (interaction === 'read' && spec) startReader(chart, spec);
+    } catch (reason) {
+      onFailure(messageOf(reason));
+    }
+  }, [interaction, instance, mountedSpec, startReader, stopReader, onFailure]);
   return { reader, startReader, stopReader };
 }

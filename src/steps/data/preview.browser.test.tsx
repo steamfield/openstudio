@@ -122,8 +122,12 @@ test.each([
     }
     const filteredSearch = await search.findElement();
 
-    // Wait for the height change, then let the table finish its debounced resize.
+    // Commit a new width by returning focus to search, so a real resize must preserve it.
     await expect.poll(() => currentHeight).toBeLessThan(initialHeight);
+    await studio
+      .getByRole('textbox', { name: 'Width in pixels' })
+      .fill(name === 'at the Phone preview' ? '360' : '680');
+    await search.click();
     await vi.runAllTimersAsync();
     await expect
       .poll(() => filteredSearch.isConnected, {

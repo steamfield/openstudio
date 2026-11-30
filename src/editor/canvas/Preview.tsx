@@ -2,14 +2,13 @@
  * Draws chart, map and table previews, forwards chart edits to the editor, and in a table's select
  * mode forwards column header presses and draws the selected column.
  */
-import type { ChartSpec, DataRow, EditTransaction } from '@opendata-ai/openchart-core';
-import type { ChartInstance, GeoMapInstance, TableInstance } from '@opendata-ai/openchart-vanilla';
+import type { DataRow, EditTransaction } from '@opendata-ai/openchart-core';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
-import type { SupportedSpec } from '../../core/spec-kind';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '../../core/spec-kind';
 import { designReview } from './design-review';
-import { mountRenderer } from './mountRenderer';
+import { mountRenderer, type PreviewRenderer } from './mountRenderer';
 import type { PreviewHandle, PreviewProps } from './preview-contract';
 import { exportPreview } from './preview-export';
 import { useChartInteraction } from './useChartInteraction';
@@ -46,7 +45,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   ref,
 ) {
   const container = useRef<HTMLDivElement>(null);
-  const instance = useRef<ChartInstance | TableInstance | GeoMapInstance | null>(null);
+  const instance = useRef<PreviewRenderer | null>(null);
   const callbacks = {
     spec,
     editSource,
@@ -74,6 +73,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     container,
     mountedSpec,
     onInspect,
+    onFailure: setError,
   });
   const defaultSort = useTableDefaultSort(spec);
   const retryMount = useRef<(() => void) | null>(null);
@@ -89,12 +89,13 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     onFailure: setError,
   });
   const drawn = useCallback(() => {
-    if (!instance.current || !container.current) return;
+    if (!instance.current || !container.current || mountedSpec.current !== latest.current.spec)
+      return;
     latest.current.onReview?.(
       designReview(latest.current.editSource, instance.current, container.current),
     );
-    if (!('type' in latest.current.spec))
-      latest.current.onDrawn?.((instance.current as ChartInstance).layout);
+    if (instance.current.kind === 'chart' && chartOf(latest.current.spec))
+      latest.current.onDrawn?.(instance.current.instance.layout);
   }, []);
   useImperativeHandle(
     ref,
@@ -102,11 +103,11 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       export(format) {
         if (!instance.current || error)
           throw new Error(error || 'The visualization has not rendered yet.');
-        return exportPreview(kind, instance.current, format);
+        return exportPreview(instance.current, format);
       },
       select(element) {
-        if (interaction === 'read' || kind !== 'chart' || !instance.current) return;
-        const chart = instance.current as ChartInstance;
+        if (interaction === 'read' || instance.current?.kind !== 'chart') return;
+        const chart = instance.current.instance;
         if (element) chart.select(element);
         else chart.deselect();
       },
@@ -120,10 +121,10 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       },
       setPlacementTool(tool) {
         const chart = instance.current;
-        if (chart && 'setPlacementTool' in chart) chart.setPlacementTool(tool);
+        if (chart?.kind === 'chart') chart.instance.setPlacementTool(tool);
       },
     }),
-    [kind, error, interaction, reader],
+    [error, interaction, reader],
   );
   // Table column selection is a mount option, so toggling it recreates only the table.
   // biome-ignore lint/correctness/useExhaustiveDependencies: kind and mountReplay intentionally recreate the imperative renderer.
@@ -159,14 +160,12 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           inspectRow,
           edit,
           columnSelect.mountOptions(),
+          setError,
         );
         instance.current = renderer;
-        if (
-          !('type' in current) &&
-          'replayEntrance' in renderer &&
-          latest.current.interaction === 'read'
-        )
-          startReader(renderer, current);
+        const chart = chartOf(current);
+        if (renderer.kind === 'chart' && chart && latest.current.interaction === 'read')
+          startReader(renderer.instance, chart);
         mountedSpec.current = authored;
         defaultSort.mounted(authored);
         setError('');
@@ -188,7 +187,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       observer.disconnect();
       retryMount.current = null;
       stopReader();
-      instance.current?.destroy();
+      instance.current?.instance.destroy();
       instance.current = null;
     };
   }, [kind, mountReplay, drawn, selectsColumns, defaultSort, startReader, stopReader]);
@@ -200,18 +199,17 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     }
     try {
       const current = structuredClone(spec);
-      if ('type' in current && current.type === 'table')
-        defaultSort.update(
-          instance.current as TableInstance,
-          current,
-          columnSelect.updateOptions(),
-        );
-      else if ('type' in current && current.type === 'map')
-        (instance.current as GeoMapInstance).update(current);
-      else {
-        (instance.current as ChartInstance).update(current as ChartSpec);
-        reader.current?.update(current as ChartSpec);
-      }
+      const renderer = instance.current;
+      const table = tableOf(current);
+      const map = mapOf(current);
+      const chart = chartOf(current);
+      if (renderer.kind === 'table' && table)
+        defaultSort.update(renderer.instance, table, columnSelect.updateOptions());
+      else if (renderer.kind === 'map' && map) renderer.instance.update(map);
+      else if (renderer.kind === 'chart' && chart) {
+        renderer.instance.update(chart);
+        reader.current?.update(chart);
+      } else return;
       if ('type' in spec)
         latest.current.onInspect({
           preview: null,
@@ -226,14 +224,14 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       // A failed update can leave the renderer half drawn. Drop it, so the next spec, even the
       // one Undo returns, mounts a fresh renderer and clears this error.
       stopReader();
-      instance.current?.destroy();
+      instance.current?.instance.destroy();
       instance.current = null;
       mountedSpec.current = null;
       setError(messageOf(reason));
     }
   }, [spec, drawn, columnSelect, defaultSort, reader, stopReader]);
   useReplay(replay, instance, drawn, setError);
-  useControlledSelection(instance, interaction, selectedElement);
+  useControlledSelection(instance, interaction, selectedElement, setError);
   return (
     <>
       {error && !onError && (
