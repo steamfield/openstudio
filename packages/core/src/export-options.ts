@@ -14,7 +14,14 @@ export type SizePreset =
   | { id: 'social' | 'square'; label: string; width: number; height: number };
 
 /** Every preset in the order the Size control lists them, before Custom width. */
-export const SIZE_PRESETS: readonly SizePreset[] = [];
+export const SIZE_PRESETS: readonly SizePreset[] = [
+  { id: 'chart', label: 'Chart size' },
+  { id: 'phone', label: 'Phone', width: 320 },
+  { id: 'tablet', label: 'Tablet', width: 768 },
+  { id: 'desktop', label: 'Desktop', width: 1280 },
+  { id: 'social', label: 'Social card', width: 1200, height: 630 },
+  { id: 'square', label: 'Square', width: 1080, height: 1080 },
+];
 
 /** Options for one image export; not saved with the chart. */
 export interface ImageOptions {
@@ -39,19 +46,57 @@ export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
  * chart only, a transparent background. Leaves everything else equal. @throws Never.
  */
 export function imageSpec(
-  _spec: SupportedSpec,
-  _options: ImageOptions,
+  spec: SupportedSpec,
+  options: ImageOptions,
   _previewWidth: number,
 ): SupportedSpec {
-  throw new Error('not implemented');
+  const next = structuredClone(spec);
+  if (options.chartOnly) {
+    if (next.chrome) {
+      const { eyebrow, title, subtitle, source, byline, footer, ...rest } = next.chrome;
+      next.chrome = rest;
+    }
+    if (!('type' in next)) {
+      delete next.title;
+      delete next.subtitle;
+    }
+  }
+  if (options.background === 'transparent') {
+    next.theme = { ...next.theme, colors: { ...next.theme?.colors, background: 'transparent' } };
+  }
+  const size =
+    options.size.preset === 'custom'
+      ? options.size
+      : SIZE_PRESETS.find(({ id }) => id === options.size.preset);
+  if (!size || !('width' in size)) return next;
+  if ('height' in size && !('type' in next && next.type === 'table')) {
+    return { ...next, width: size.width, height: size.height, chromeLayout: 'subtract' };
+  }
+  // The render host supplies the height for width-only exports.
+  if (!('type' in next)) {
+    delete next.height;
+    delete next.chromeLayout;
+  }
+  return { ...next, width: size.width };
 }
 
 /** A safe download name from a title, "chart" when empty. @throws Never. */
-export function fileName(_title: string, _extension: string): string {
-  throw new Error('not implemented');
+export function fileName(title: string, extension: string): string {
+  const stem =
+    title
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-+|-+$/g, '') || 'chart';
+  const suffix = extension.replace(/[^a-z0-9]/gi, '');
+  return suffix ? `${stem}.${suffix}` : stem;
 }
 
 /** The largest of 1, 2 and 3 whose scaled area stays within MAX_CANVAS_AREA, or 0. @throws Never. */
-export function largestScale(_width: number, _height: number): 0 | 1 | 2 | 3 {
-  throw new Error('not implemented');
+export function largestScale(width: number, height: number): 0 | 1 | 2 | 3 {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 0;
+  for (const scale of [3, 2, 1] as const) {
+    if (width * height * scale * scale <= MAX_CANVAS_AREA) return scale;
+  }
+  return 0;
 }

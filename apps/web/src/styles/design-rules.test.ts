@@ -98,6 +98,8 @@ const rules: Rule[] = [
     pattern: /\bstyle=/,
     // Runtime values only: the swatch's color and the paper's width.
     allow: [
+      // The iframe snippet is text for the author's page, not a style prop (RFC 11).
+      'packages/core/src/embed-folder.ts',
       'apps/web/src/ui/ColorField.tsx',
       'apps/web/src/editor/Canvas.tsx',
       // Palette strips read authored range or theme colors at runtime.
