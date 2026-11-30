@@ -2,7 +2,7 @@ import type { ChartSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns, revenueSpec } from '../samples/patterns';
-import { compose } from './composition';
+import { chartTypeDef } from './chart-types/registry';
 import { checkImportSize, coerceField, fieldType, importDelimited } from './document';
 import { applyElementEdit } from './edit';
 import { recordOperation, redoHistory, redoLabel, undoHistory, undoLabel } from './history';
@@ -172,11 +172,9 @@ describe('authoring with public package artifacts', () => {
     );
     expect(summarized.source).toEqual(rows.rows);
     expect(summarized.spec.data.map((row) => row.value)).toEqual([10, 40]);
-    const chart = compose(summarized.spec, 'bar', {
-      x: 'value',
-      y: 'place',
-      series: '',
-      end: '',
+    const chart = chartTypeDef('bar')!.build(summarized.spec, {
+      labels: ['place'],
+      values: ['value'],
     }) as ChartSpec;
     const project = updateSpec(summarized, chart);
     const layout = compileChart(project.spec, viewport);
@@ -186,7 +184,7 @@ describe('authoring with public package artifacts', () => {
     const reopened = parseProject(JSON.stringify(project));
     expect(reopened).toEqual(project);
     const restored = prepareProject(
-      updateSpec(reopened, compose(reopened.spec, 'table', { x: '', y: '', series: '', end: '' })),
+      updateSpec(reopened, chartTypeDef('table')!.build(reopened.spec, {})),
       [],
     );
     expect(restored.spec.data).toEqual(rows.rows);

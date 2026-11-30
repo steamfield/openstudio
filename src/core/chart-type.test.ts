@@ -14,8 +14,8 @@ describe('chart type', () => {
   it.each([
     ['line', 'line'],
     ['ranking', 'bar'],
-    ['composition', 'area'],
-    ['distribution', 'point'],
+    ['composition', 'stacked-area'],
+    ['distribution', 'dot'],
     ['change', 'range'],
     ['map', 'map'],
     ['table', 'table'],
@@ -25,17 +25,28 @@ describe('chart type', () => {
   });
 
   it('derives every composition mark, including point marks written as objects', () => {
-    for (const mark of ['bar', 'line', 'area', 'point', 'lollipop', 'range', 'histogram'])
-      expect(deriveChartType({ ...revenueSpec, mark } as ChartSpec)).toBe(mark);
+    for (const [mark, type] of [
+      ['bar', 'stacked-column'],
+      ['line', 'line'],
+      ['area', 'stacked-area'],
+      ['point', 'point'],
+      ['lollipop', 'lollipop'],
+      ['range', 'range'],
+      ['histogram', 'histogram'],
+    ] as const)
+      expect(deriveChartType({ ...revenueSpec, mark } as ChartSpec)).toBe(type);
     expect(deriveChartType({ ...revenueSpec, mark: { type: 'beeswarm' } } as ChartSpec)).toBe(
       'point',
     );
     expect(deriveChartType({ ...revenueSpec, mark: 'circle' } as ChartSpec)).toBe('point');
   });
 
-  it('derives a donut, or any mark with no chart type, as custom', () => {
-    expect(deriveChartType({ ...revenueSpec, mark: 'arc' } as ChartSpec)).toBe('custom');
-    expect(deriveChartType({ ...revenueSpec, mark: { type: 'arc' } } as ChartSpec)).toBe('custom');
+  it('derives pie, donut and an unknown mark', () => {
+    expect(deriveChartType({ ...revenueSpec, mark: 'arc' } as ChartSpec)).toBe('pie');
+    expect(deriveChartType({ ...revenueSpec, mark: { type: 'arc' } } as ChartSpec)).toBe('pie');
+    expect(
+      deriveChartType({ ...revenueSpec, mark: { type: 'arc', innerRadius: 0.6 } } as ChartSpec),
+    ).toBe('donut');
     expect(deriveChartType({ ...revenueSpec, mark: 'rect' } as ChartSpec)).toBe('custom');
   });
 
