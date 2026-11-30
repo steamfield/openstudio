@@ -62,8 +62,16 @@ export interface CommandDeps {
 export interface EditorCommands {
   /** Applies the operation `call` to the document; false, with a notice saying why, when it is refused. */
   apply(call: TypedOperationCall): boolean;
-  /** Applies `calls` as one undo step, labeled `label` or the first call's label; false, with a notice saying why, when any call is refused. */
-  applyAll(calls: TypedOperationCall[], label?: string): boolean;
+  /**
+   * Applies `calls` as one undo step, labeled `label` or the first call's label.
+   * Returns false on refusal, reporting its sentence to `onRefused` or the notice row.
+   * @throws {Error} When the supplied refusal callback throws.
+   */
+  applyAll(
+    calls: TypedOperationCall[],
+    label?: string,
+    onRefused?: (message: string) => void,
+  ): boolean;
   /** Applies the operation `call` for a dialog or field, which shows a refusal's message itself. */
   applyInDialog(call: TypedOperationCall): OperationResult;
   /** Steps back one edit. */
@@ -225,8 +233,8 @@ export function createCommands(deps: CommandDeps): EditorCommands {
   return {
     ...dialogCommands(deps),
     apply: (call) => applyWithNotice(deps, call),
-    applyAll: (calls, label) =>
-      runOperations(deps, calls, (message) => showNotice(deps, message), label),
+    applyAll: (calls, label, onRefused) =>
+      runOperations(deps, calls, onRefused ?? ((message) => showNotice(deps, message)), label),
     undo: () => deps.dispatch({ type: 'undone' }),
     redo: () => deps.dispatch({ type: 'redone' }),
     chooseSample: (id) => chooseSample(deps, id),
