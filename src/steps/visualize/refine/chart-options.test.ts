@@ -118,7 +118,7 @@ describe('refine chart options', () => {
   it('refuses an encoding that leaves several observations per category and series', () => {
     const { color: _, ...uncolored } = revenueSpec.encoding;
     expect(() => checkedEncoding(revenueSpec, uncolored)).toThrow(
-      '6 categories repeat. Sum them, average them, or show a table.',
+      '6 categories repeat. Choose fields that tell them apart, or set a Summary on the Data step.',
     );
   });
 

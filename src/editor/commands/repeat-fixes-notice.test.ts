@@ -34,7 +34,8 @@ it('keeps Refine refusals plain while Data refusals carry the edit to retry', ()
   expect(state.notice).toEqual({
     tone: 'info',
     source: 'command',
-    message: '1 category repeats. Sum them, average them, or show a table.',
+    message:
+      '1 category repeats. Choose fields that tell them apart, or set a Summary on the Data step.',
   });
   expect(state.history).toEqual(original);
   const retry = {
