@@ -1,5 +1,5 @@
 /** Stack, spacing and line style edits for Refine. */
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, MarkDef } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
 import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
@@ -90,8 +90,18 @@ export const refineMarkOperations = [
         linear: 'Draw straight lines',
         step: 'Draw stepped lines',
       })[curve],
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { curve }) => {
+      requireRefineOperation(project, 'lines.setInterpolation');
+      return chartEdit(project, (chart) => {
+        const next = { ...chart };
+        const mark: MarkDef & Pick<Extract<MarkDef, { type: 'line' }>, 'interpolate'> = {
+          ...(typeof chart.mark === 'string' ? { type: chart.mark } : chart.mark),
+        };
+        if (curve === 'monotone') delete mark.interpolate;
+        else mark.interpolate = curve;
+        next.mark = mark;
+        return next;
+      });
     },
   }),
   defineOperation({
@@ -104,8 +114,25 @@ export const refineMarkOperations = [
         all: 'Show points on the lines',
         endpoints: 'Show points at the line ends',
       })[choice],
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { choice }) => {
+      requireRefineOperation(project, 'lines.setPoints');
+      return chartEdit(project, (chart) => {
+        const next = { ...chart };
+        const mark: MarkDef & Pick<Extract<MarkDef, { type: 'line' }>, 'point'> = {
+          ...(typeof chart.mark === 'string' ? { type: chart.mark } : chart.mark),
+        };
+        if (choice === 'none') delete mark.point;
+        else mark.point = choice === 'all' ? true : 'endpoints';
+        next.mark = mark;
+        if (choice === 'none' && chart.seriesStyles) {
+          next.seriesStyles = Object.fromEntries(
+            Object.entries(chart.seriesStyles).flatMap(([name, { showPoints: _, ...style }]) =>
+              Object.keys(style).length ? [[name, style]] : [],
+            ),
+          );
+        }
+        return next;
+      });
     },
   }),
   defineOperation({

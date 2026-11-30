@@ -5,8 +5,24 @@ import type { RefineControl } from './controls';
 import { lineStyleOf, lineWidthOf, spacingOf, stackOf } from './readers';
 /** Reads mark operation inputs and bounds their edits. @throws Never. */
 export const MARK_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
-  'lines.setInterpolation': { read: () => ({ curve: 'monotone' }), touches: () => [] },
-  'lines.setPoints': { read: () => ({ choice: 'none' }), touches: () => [] },
+  'lines.setInterpolation': {
+    read: (chart) => {
+      const curve =
+        typeof chart.mark === 'object' && 'interpolate' in chart.mark
+          ? chart.mark.interpolate
+          : undefined;
+      return { curve: curve === 'linear' || curve === 'step' ? curve : 'monotone' };
+    },
+    touches: (chart) => [typeof chart.mark === 'string' ? '/mark' : '/mark/interpolate'],
+  },
+  'lines.setPoints': {
+    read: (chart) => {
+      const point =
+        typeof chart.mark === 'object' && 'point' in chart.mark ? chart.mark.point : undefined;
+      return { choice: point === true ? 'all' : point === 'endpoints' ? 'endpoints' : 'none' };
+    },
+    touches: (chart) => [typeof chart.mark === 'string' ? '/mark' : '/mark/point', '/seriesStyles'],
+  },
   'mark.setStack': {
     read: (chart) => ({ choice: stackOf(chart) }),
     touches: (chart) => {
