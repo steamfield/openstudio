@@ -249,24 +249,11 @@ def refine_sections(axes_head='', axes_close=None):
             </div>
 {check('Thousands separator')}
             <div class="os-field">
-              <span class="os-field-label">Prefix</span>
-              <input class="os-input" type="text" value="" disabled aria-describedby="prefix-gate" aria-label="Axis prefix" style="width: 72px">
-            </div>
-            <p class="os-field-help" id="prefix-gate">Axis prefixes arrive with a later engine release.</p>
-            <div class="os-field">
               <span class="os-field-label">Suffix</span>
               <input class="os-input" type="text" value="%" aria-label="Axis suffix" style="width: 72px">
             </div>
             <p class="os-field-help" role="status">In your data, 5.3 is shown as <span style="color: var(--ink); font: 500 12px/16px var(--font-mono)">5.3%</span>. <button class="os-btn-text" type="button">Write a custom format</button></p>'''
-    colors = seg('Color by', ['Bars', 'Highlight'], 'Highlight') + '\n' + select('Highlighted bar', '2020') + '''
-            <div class="os-field">
-              <span class="os-field-label">Highlight color</span>
-              <div class="os-swatch-field">
-                <span class="os-swatch" aria-hidden="true" style="--os-color: var(--chart-highlight)"></span>
-                <span style="color: var(--muted)">Theme highlight</span>
-              </div>
-            </div>
-            <p class="os-field-help">The highlight uses the theme’s color for now.</p>'''
+    colors = seg('Color by', ['Bars', 'Highlight'], 'Highlight') + '\n' + select('Highlighted bar', '2020')
     labels = check('Show value labels', True, switch=True) + '\n' + select('Placement', 'Automatic') + '''
             <div class="os-field">
               <span class="os-field-label">Prefix</span>
@@ -398,18 +385,20 @@ write('Annotate', page('Visualize, Annotate', 'The Annotate tab in phases 2 and 
 
 # ---------------------------------------------------------------- Layout
 theme = f'''            <div style="position: relative">
-            <div role="listbox" aria-label="Theme">
+            <div role="grid" aria-label="Theme">
               <sc-for list="{{{{ themes }}}}" as="theme" hint-placeholder-count="3">
-                <div class="os-menu-item" role="option" aria-selected="{{{{ theme.selected }}}}" style="min-height: 36px; border-left-color: transparent">
-                  <span aria-hidden="true" style="display: inline-flex; gap: 2px">
-                    <span style="width: 10px; height: 16px; background: {{{{ theme.c1 }}}}"></span>
-                    <span style="width: 10px; height: 16px; background: {{{{ theme.c2 }}}}"></span>
-                    <span style="width: 10px; height: 16px; background: {{{{ theme.c3 }}}}"></span>
-                  </span>
-                  <span style="flex: 1 1 auto; color: var(--ink); font-weight: {{{{ theme.weight }}}}">{{{{ theme.name }}}}</span>
-                  <span style="{META}">{{{{ theme.note }}}}</span>
-                  {CHECK.replace('class="os-icon os-check"', 'class="os-icon os-check" style="visibility: {{ theme.check }}"')}
-                  <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-expanded="{{{{ theme.open }}}}" aria-label="More for {{{{ theme.name }}}}" style="width: 24px; min-width: 24px; height: 24px; margin-left: 2px; background: {{{{ theme.openbg }}}}"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+                <div class="os-menu-item" role="row" aria-selected="{{{{ theme.selected }}}}" style="min-height: 36px; border-left-color: transparent">
+                  <span role="gridcell" style="display: contents"><button type="button" style="display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit">
+                    <span aria-hidden="true" style="display: inline-flex; gap: 2px">
+                      <span style="width: 10px; height: 16px; background: {{{{ theme.c1 }}}}"></span>
+                      <span style="width: 10px; height: 16px; background: {{{{ theme.c2 }}}}"></span>
+                      <span style="width: 10px; height: 16px; background: {{{{ theme.c3 }}}}"></span>
+                    </span>
+                    <span style="flex: 1 1 auto; color: var(--ink); font-weight: {{{{ theme.weight }}}}">{{{{ theme.name }}}}</span>
+                    <span style="{META}">{{{{ theme.note }}}}</span>
+                    {CHECK.replace('class="os-icon os-check"', 'class="os-icon os-check" style="visibility: {{ theme.check }}"')}
+                  </button></span>
+                  <span role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-expanded="{{{{ theme.open }}}}" aria-label="More for {{{{ theme.name }}}}" style="width: 24px; min-width: 24px; height: 24px; margin-left: 2px; background: {{{{ theme.openbg }}}}"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button></span>
                 </div>
               </sc-for>
             </div>
@@ -421,16 +410,9 @@ theme = f'''            <div style="position: relative">
             </div>
             </div>
             <a class="os-btn" href="ThemeColors.dc.html" style="align-self: flex-start">Edit themes</a>'''
-appearance = seg('Dark mode', ['Light', 'Dark', 'Reader’s device'], 'Reader’s device', stack=True) + '\n' + select('Motion', 'Standard · classic timing') + '''
-            <div class="os-field">
-              <span class="os-field-label">Output locale</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Output locale" disabled aria-describedby="locale-gate"><span>Theme default (English, United States)</span>''' + CARET + '''</button>
-              <p class="os-field-help" id="locale-gate">Locales need a newer chart engine.</p>
-            </div>'''
-footer_sw = '''            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" disabled aria-describedby="logo-gate"><span>Logo</span></label>
-            <p class="os-field-help" id="logo-gate">Logos need a newer chart engine.</p>
-''' + check('Include OpenChart attribution', False, True)
-write('Layout', page('Visualize, Layout', 'The Layout tab: theme, with each theme’s menu open on Herald to make it the default for new charts, dark mode, motion, the output locale and logo held for the chart engine, and the attribution switch.',
+appearance = seg('Dark mode', ['Light', 'Dark', 'Reader’s device'], 'Reader’s device', stack=True) + '\n' + select('Motion', 'Standard · classic timing')
+footer_sw = check('Include OpenChart attribution', False, True)
+write('Layout', page('Visualize, Layout', 'The Layout tab: theme, with each theme’s menu open on Herald to make it the default for new charts, dark mode, motion and the attribution switch.',
     shell(top('Visualize'), desk(), side('\n\n'.join([sec('Theme', theme), sec('Appearance', appearance), sec('Footer', footer_sw)]), tab='Layout', footer=foot('Annotate', 'Publish'))),
     script='''renderVals() {
     var t = function (name, note, c, selected, open) {

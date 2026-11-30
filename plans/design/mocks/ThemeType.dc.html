@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The theme editor with Typography, Brand and Footer open: the body font from uploaded WOFF2 files with the embedding checkbox and the limits, a refused OTF file, text sizes and weights, the title font and the logo held for their OpenChart items, and the credit default.">
-<title>Theme editor, type, brand and footer</title>
+<meta name="description" content="The theme editor with Typography and Footer open: the font from uploaded WOFF2 files with the embedding checkbox and the limits, a refused OTF file, text sizes and weights, and the credit default.">
+<title>Theme editor, type and footer</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="ds/openstudio/components/bundle.css">
@@ -36,31 +36,43 @@ body{margin:0}
   </header>
 
   <nav aria-label="Themes" style="grid-row: 2; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
-    <div role="listbox" aria-label="Themes" style="flex: 1 1 auto; overflow-y: auto">
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Clarity</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #3867d6"></i><i style="--os-color: #d9622b"></i><i style="--os-color: #2a9d8f"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Broadsheet</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1b1b1b"></i><i style="--os-color: #9b2f2f"></i><i style="--os-color: #5c6b7a"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Wire</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b5cad"></i><i style="--os-color: #e0a100"></i><i style="--os-color: #6c717a"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">High contrast</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #000000"></i><i style="--os-color: #0057d9"></i><i style="--os-color: #d93a00"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="true" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); background: var(--panel); border-left-color: var(--accent)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 600">Herald</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">14 charts</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1d4e89"></i><i style="--os-color: #e07a2f"></i><i style="--os-color: #2f8f5b"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Herald Sport</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">3 charts</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b6e4f"></i><i style="--os-color: #f2a541"></i><i style="--os-color: #1b1b1b"></i></span>
-      </a>
+    <div role="grid" aria-label="Themes" style="flex: 1 1 auto; overflow-y: auto">
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Clarity</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #3867d6"></i><i style="--os-color: #d9622b"></i><i style="--os-color: #2a9d8f"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Broadsheet</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1b1b1b"></i><i style="--os-color: #9b2f2f"></i><i style="--os-color: #5c6b7a"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Wire</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b5cad"></i><i style="--os-color: #e0a100"></i><i style="--os-color: #6c717a"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">High contrast</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #000000"></i><i style="--os-color: #0057d9"></i><i style="--os-color: #d93a00"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="true" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line); background: var(--panel); border-left-color: var(--accent)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 600">Herald</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">14 charts</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1d4e89"></i><i style="--os-color: #e07a2f"></i><i style="--os-color: #2f8f5b"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Herald Sport</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">3 charts</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b6e4f"></i><i style="--os-color: #f2a541"></i><i style="--os-color: #1b1b1b"></i></span>
+        </a></span>
+      </div>
     </div>
     <div style="display: flex; gap: var(--space-3); padding: var(--space-3); border-top: 1px solid var(--line)">
       <button class="os-btn" type="button">Duplicate</button>
@@ -81,7 +93,7 @@ body{margin:0}
           <h1 style="margin: 0; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 18px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Amazon pulls away</h1>
           <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--chart-ink-2)">Annual revenue, billions of US dollars</p>
           <svg viewBox="0 0 460 190" role="img" aria-label="Reference line chart: five company revenue series drawn in the theme palette." style="width: 100%; height: auto; display: block; font-family: "Libre Franklin", "Helvetica Neue", sans-serif"><g style="stroke: var(--chart-grid)" stroke-width="1"><line x1="34" y1="124.0" x2="430" y2="124.0"></line><line x1="34" y1="80.0" x2="430" y2="80.0"></line><line x1="34" y1="36.0" x2="430" y2="36.0"></line></g><g font-size="11" style="fill: var(--chart-muted)"><text x="0" y="172.0">0</text><text x="0" y="128.0">200</text><text x="0" y="84.0">400</text><text x="0" y="40.0">600</text></g><polyline points="34.0,116.8 93.3,106.3 152.7,83.1 212.0,64.6 271.3,54.9 330.7,41.5 390.0,27.6" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #1d4e89"></polyline><polyline points="34.0,109.6 93.3,110.8 152.7,107.6 212.0,87.5 271.3,81.3 330.7,83.7 390.0,82.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #e07a2f"></polyline><polyline points="34.0,137.9 93.3,132.4 152.7,127.9 212.0,111.3 271.3,105.8 330.7,100.4 390.0,91.0" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #2f8f5b"></polyline><polyline points="34.0,143.7 93.3,140.3 152.7,136.5 212.0,131.0 271.3,124.4 330.7,121.4 390.0,114.1" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #c4403a"></polyline><polyline points="34.0,155.7 93.3,152.4 152.7,149.1 212.0,142.1 271.3,142.3 330.7,138.3 390.0,131.8" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke: #7a5aa6"></polyline><text x="396" y="31.6" font-size="11" style="fill: var(--chart-ink)">Amazon</text><text x="396" y="86.0" font-size="11" style="fill: var(--chart-ink)">Apple</text><text x="396" y="100.0" font-size="11" style="fill: var(--chart-ink)">Alphabet</text><text x="396" y="118.1" font-size="11" style="fill: var(--chart-ink)">Microsoft</text><text x="396" y="135.8" font-size="11" style="fill: var(--chart-ink)">Meta</text><line x1="34" y1="168.5" x2="430" y2="168.5" stroke-width="1" style="stroke: var(--chart-ink)"></line><g font-size="11" text-anchor="middle" style="fill: var(--chart-muted)"><text x="34.0" y="184">2018</text><text x="93.3" y="184">2019</text><text x="152.7" y="184">2020</text><text x="212.0" y="184">2021</text><text x="271.3" y="184">2022</text><text x="330.7" y="184">2023</text><text x="390.0" y="184">2024</text></g></svg>
-          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Company annual reports</p><span style="display: inline-flex; align-items: center; gap: 10px; flex: none"><span style="font-size: 11px; line-height: 14px; color: var(--chart-muted)">Made with OpenChart</span><span role="img" aria-label="Herald logo" style="font: 700 12px/14px "Source Serif 4", Georgia, serif; letter-spacing: 0.08em; color: #1d4e89">HERALD</span></span></div>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Source: Company annual reports</p><span style="flex: none; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Made with OpenChart</span></div>
         </article></div>
           <div style="background: var(--chart-paper)"><article style="box-sizing: border-box; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--chart-paper); font-family: "Libre Franklin", "Helvetica Neue", sans-serif; color: var(--chart-ink)">
           <h1 style="margin: 0; font-family: "Libre Franklin", "Helvetica Neue", sans-serif; font-size: 18px; line-height: 1.27; font-weight: 700; letter-spacing: -0.01em">Highest unemployment, 2024</h1>
@@ -125,12 +137,7 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div class="os-field">
-              <span class="os-field-label">Titles</span>
-              <button class="os-select" type="button" disabled aria-describedby="title-gate" aria-haspopup="listbox" aria-expanded="false" aria-label="Title font"><span>Same as everything else</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
-              <p class="os-field-help" id="title-gate">A separate title font needs a newer chart engine.</p>
-            </div>
-            <div class="os-field">
-              <span class="os-field-label">Everything else</span>
+              <span class="os-field-label">Font</span>
               <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Body font"><span>Herald Sans</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
             <span class="os-field-label" style="margin-top: var(--space-1)">Uploaded fonts, 3 of 4</span>
@@ -194,21 +201,6 @@ body{margin:0}
         <section class="os-section">
           <button class="os-section-head" type="button" aria-expanded="true">
             <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
-            <span>Brand</span>
-            <span class="os-section-meta">No logo</span>
-          </button>
-          <div class="os-section-body">
-            <div class="os-field">
-              <span class="os-field-label">Logo</span>
-              <button class="os-btn" type="button" disabled aria-describedby="logo-gate" style="justify-self: start">Upload a logo</button>
-              <p class="os-field-help" id="logo-gate">Logos need a newer chart engine. SVG or PNG, up to 200 KB.</p>
-            </div>
-          </div>
-        </section>
-
-        <section class="os-section">
-          <button class="os-section-head" type="button" aria-expanded="true">
-            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
             <span>Footer</span>
             <span class="os-section-meta">Attribution on</span>
           </button>
@@ -225,12 +217,7 @@ body{margin:0}
             <span class="os-section-meta">16 and 12 px</span>
           </button>
           <div class="os-section-body">
-            <div class="os-field">
-              <span class="os-field-label">Text alignment</span>
-              <div class="os-segmented" role="group" aria-describedby="align-gate" aria-label="Text alignment"><button class="os-segment" type="button" aria-pressed="true" disabled>Left</button><button class="os-segment" type="button" aria-pressed="false" disabled>Center</button></div>
-              <p class="os-field-help" id="align-gate">Alignment needs a newer chart engine. Titles and notes start at the left.</p>
-            </div>
-            <span class="os-field-label" style="margin-top: var(--space-1)">Space between</span>
+            <span class="os-field-label">Space between</span>
             <div style="display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: var(--space-2)">
               <span style="color: var(--ink-2)">Header and chart</span>
               <label class="os-number" style="width: 88px"><input type="text" inputmode="decimal" value="16" aria-label="Space between header and chart"><span class="os-number-unit">px</span></label>
