@@ -9,7 +9,8 @@ import {
 } from '../../core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
 import { isJsonDocument, newChartFromText, tableProject } from '../../core/new-chart';
-import type { OperationCall, OperationResult } from '../../core/operations/types';
+import type { TypedOperationCall } from '../../core/operations/registry';
+import type { OperationResult } from '../../core/operations/types';
 import { newProject, type StudioProject, validateProjectSpec } from '../../core/project';
 import { isSupported, type SupportedSpec } from '../../core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
@@ -25,7 +26,7 @@ export interface DocumentEdits {
    */
   startNew(next: StudioProject, delimited?: boolean): Promise<Result>;
   /** Applies a named operation to the open chart and returns its result. */
-  applyInDialog(call: OperationCall): OperationResult;
+  applyInDialog(call: TypedOperationCall): OperationResult;
 }
 
 const INVALID_JSON = 'This is not valid JSON. Check it and try again.';

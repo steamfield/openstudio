@@ -8,7 +8,8 @@ import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
 import type { ImportedData } from '../../core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
-import type { OperationCall, OperationResult } from '../../core/operations/types';
+import type { TypedOperationCall } from '../../core/operations/registry';
+import type { OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
 import type { ChartStore } from '../../store/types';
 import type { PreviewHandle } from '../canvas/Preview';
@@ -59,11 +60,11 @@ export interface CommandDeps {
 /** The commands the steps, dialogs and top bar call. */
 export interface EditorCommands {
   /** Applies the operation `call` to the document; false, with a notice saying why, when it is refused. */
-  apply(call: OperationCall): boolean;
+  apply(call: TypedOperationCall): boolean;
   /** Applies `calls` as one undo step, labeled `label` or the first call's label; false, with a notice saying why, when any call is refused. */
-  applyAll(calls: OperationCall[], label?: string): boolean;
+  applyAll(calls: TypedOperationCall[], label?: string): boolean;
   /** Applies the operation `call` for a dialog or field, which shows a refusal's message itself. */
-  applyInDialog(call: OperationCall): OperationResult;
+  applyInDialog(call: TypedOperationCall): OperationResult;
   /** Steps back one edit. */
   undo(): void;
   /** Steps forward one edit. */
@@ -178,7 +179,7 @@ function downloadProject(deps: CommandDeps): void {
 }
 
 function dialogCommands(deps: CommandDeps) {
-  const applyInDialog = (call: OperationCall) => applyOperationResult(deps, call);
+  const applyInDialog = (call: TypedOperationCall) => applyOperationResult(deps, call);
   const dialogEdits: DocumentEdits = {
     applyInDialog,
     startNew(project, delimited = false) {

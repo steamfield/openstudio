@@ -10,7 +10,14 @@ import type { FieldType } from '../import/types';
 import { prepareProject, type StudioProject } from '../project';
 import { withColumnsStack } from '../recipe/columns-stack';
 import type { RecipeStep, StepOwner } from '../recipe/types';
-import { defineOperation, readColumnNames, readOneOf, readOptional, readString } from './define';
+import {
+  callInput,
+  defineOperation,
+  readColumnNames,
+  readOneOf,
+  readOptional,
+  readString,
+} from './define';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
 /**
@@ -138,11 +145,12 @@ function parseStack(input: unknown): StackInput {
 }
 
 /** The recipe stack operations, in the registry through `AREA_OPERATIONS`. */
-export const recipeStackOperations: readonly AnyOperationDef[] = [
+export const recipeStackOperations = [
   defineOperation({
     name: 'recipe.stack',
+    callInput: callInput<StackInput>(),
     parse: parseStack,
     label: ({ columns, key, value }) => `Stack ${columns.length} columns into ${key} / ${value}`,
     run: runStack,
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

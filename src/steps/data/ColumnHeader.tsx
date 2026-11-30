@@ -8,7 +8,7 @@
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { type JSX, useMemo, useState } from 'react';
 import type { FieldType } from '../../core/document';
-import type { OperationCall } from '../../core/operations/types';
+import type { TypedOperationCall } from '../../core/operations/registry';
 import { cellText, columnFormat } from '../../core/reading/cells';
 import { readColumn } from '../../core/reading/detect';
 import { formatLabel } from '../../core/reading/format-label';
@@ -32,7 +32,7 @@ export interface ColumnHeaderProps {
    * Applies one operation, such as `data.setColumnType`, as one undo step; false when it is
    * refused, and the notice row says why.
    */
-  onApply(call: OperationCall): boolean;
+  onApply(call: TypedOperationCall): boolean;
 }
 
 const TYPE_ICONS: Record<FieldType, IconName> = {

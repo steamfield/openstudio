@@ -4,7 +4,7 @@ import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { ChartRef } from '../chart-ref';
 import { type StudioProject, updateSpec } from '../project';
 import { tableOf } from '../spec-kind';
-import { defineOperation, readNumber, readOptional, readRef } from './define';
+import { defineOperation, type RefInput, readNumber, readOptional, readRef } from './define';
 import {
   type OperationDef,
   OperationInputError,
@@ -26,14 +26,16 @@ export function requireTable(project: StudioProject): TableSpec {
 }
 
 /** An operation that edits the project's table spec, refused for any other chart kind. */
-export function tableOperation<Input>(
-  definition: Pick<OperationDef<Input>, 'name' | 'parse'> & {
+export function tableOperation<const N extends OperationName, Input, Call>(
+  definition: Pick<OperationDef<Input, N, Call>, 'name' | 'parse'> & {
+    callInput: Call | undefined;
     label(input: Input, spec: TableSpec): string;
     edit(spec: TableSpec, input: Input): TableSpec;
   },
-): OperationDef<Input> {
+): OperationDef<Input, N, Call> {
   return defineOperation({
     name: definition.name,
+    callInput: definition.callInput,
     parse: definition.parse,
     label: (input, project) => definition.label(input, requireTable(project)),
     run(project, input) {
@@ -46,6 +48,12 @@ export function tableOperation<Input>(
 
 /** A ref that names a table column by its field, `column:<field>`. */
 export type ColumnRef = Extract<ChartRef, { kind: 'column' }>;
+
+/** A column target as a control passes it in `call.input`: the ref and, for repeated fields, the index. */
+export interface ColumnTargetInput {
+  ref: RefInput;
+  columnIndex?: number;
+}
 
 /** The column an operation targets: its field, and its index when two columns show that field. */
 export interface ColumnTarget {
@@ -122,8 +130,9 @@ export function columnHeading(spec: TableSpec, target: ColumnTarget): string {
  * A table operation that reads a column target and edits that one column. When `edit` returns
  * the column it was given, the spec is returned unchanged, so no undo step is recorded.
  */
-export function columnOperation<Input>(definition: {
-  name: OperationName;
+export function columnOperation<const N extends OperationName, Input, Call>(definition: {
+  name: N;
+  callInput: Call | undefined;
   parse(input: unknown): Input;
   label(heading: string, input: Input): string;
   /** `index` is the column's resolved position in `spec.columns`. */
@@ -131,6 +140,7 @@ export function columnOperation<Input>(definition: {
 }) {
   return tableOperation({
     name: definition.name,
+    callInput: definition.callInput,
     parse: (input) => ({ target: readColumnTarget(input), value: definition.parse(input) }),
     label: ({ target, value }, spec) => definition.label(columnHeading(spec, target), value),
     edit(spec, { target, value }) {

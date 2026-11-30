@@ -3,7 +3,7 @@ import { sameRows } from '../document';
 import { type StudioProject, updateSpec } from '../project';
 import { checkSource } from '../project-format/parse';
 import { isSupported, type SupportedSpec } from '../spec-kind';
-import { defineOperation, readObject, readRows, readString } from './define';
+import { callInput, defineOperation, readObject, readRows, readString } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 /**
@@ -53,17 +53,19 @@ function replaceSpec(project: StudioProject, spec: SupportedSpec): StudioProject
 }
 
 /** Every operation in this area, in the order the registry lists them. */
-export const documentOperations: readonly AnyOperationDef[] = [
+export const documentOperations = [
   defineOperation({
     name: `${AREA}.rename`,
+    callInput: callInput<{ title: string }>(),
     parse: (input) => readString(input, 'title'),
     label: (title) => (title === '' ? 'Clear the title' : `Rename to “${title}”`),
     run: rename,
   }),
   defineOperation({
     name: `${AREA}.replaceSpec`,
+    callInput: callInput<{ spec: SupportedSpec }>(),
     parse: readSpec,
     label: () => 'Edit the JSON',
     run: replaceSpec,
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

@@ -5,7 +5,7 @@
  */
 
 import { type JSX, useContext, useMemo } from 'react';
-import type { OperationCall } from '../../../core/operations/types';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import { Button, Menu, type MenuItem } from '../../../ui';
 import { GridSelectionContext } from './GridCell';
 import { bounds } from './selection';
@@ -27,7 +27,7 @@ export interface RowMenuProps {
   /** The selected rows when the selected range spans this row and at least one other. */
   selectedRows?: SelectedRows;
   /** Applies one operation, such as `data.insertRows`, as one undo step; false when refused. */
-  onApply(call: OperationCall): boolean;
+  onApply(call: TypedOperationCall): boolean;
 }
 
 /** The delete item for this row alone or for every selected row; none when rows have no identity. */
@@ -84,7 +84,7 @@ export interface RowHeaderProps {
   index: number;
   /** The identity values of the view rows from `top` to `bottom`, inclusive. */
   rowIds(top: number, bottom: number): string[];
-  onApply(call: OperationCall): boolean;
+  onApply(call: TypedOperationCall): boolean;
 }
 
 /**

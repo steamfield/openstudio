@@ -9,7 +9,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { MAX_IMPORT_ROWS } from '../document';
 import { prepareProject, type StudioProject, sourceIdentityField } from '../project';
 import { isPlainObject } from '../project-format/fields';
-import { defineOperation, readNumber } from './define';
+import { callInput, defineOperation, readNumber } from './define';
 import {
   type AnyOperationDef,
   type OperationContext,
@@ -142,17 +142,19 @@ function deleteRowsLabel({ rows }: DeleteRowsInput, project: StudioProject): str
 }
 
 /** Every operation in this module, registered by `registry.ts`. */
-export const sourceRowOperations: readonly AnyOperationDef[] = [
+export const sourceRowOperations = [
   defineOperation({
     name: 'data.insertRows',
+    callInput: callInput<InsertRowsInput>(),
     parse: readInsertRows,
     label: ({ count }) => (count === 1 ? 'Add a row' : `Add ${count} rows`),
     run: insertRows,
   }),
   defineOperation({
     name: 'data.deleteRows',
+    callInput: callInput<DeleteRowsInput>(),
     parse: readDeleteRows,
     label: deleteRowsLabel,
     run: deleteRows,
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

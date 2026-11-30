@@ -24,7 +24,7 @@ import type { AnyOperationDef, OperationName } from './types';
  * file does not change when an operation is added.
  */
 
-const AREA_OPERATIONS: readonly (readonly AnyOperationDef[])[] = [
+const AREA_OPERATIONS = [
   documentOperations,
   dataOperations,
   sourceCellOperations,
@@ -43,7 +43,22 @@ const AREA_OPERATIONS: readonly (readonly AnyOperationDef[])[] = [
   annotateOperations,
   layoutOperations,
   publishOperations,
-];
+] as const satisfies readonly (readonly AnyOperationDef[])[];
+
+/** Every operation definition in `AREA_OPERATIONS`, with its literal name and call input. */
+type KnownOperation = (typeof AREA_OPERATIONS)[number][number];
+
+/**
+ * A call to a known operation: its name and the input shape a control passes. Controls and
+ * commands take this so a renamed operation or input field fails to compile. Files, the
+ * assistant and the API send unknown input and use `OperationCall` with `applyOperation`.
+ */
+export type TypedOperationCall = {
+  [D in KnownOperation as D['name']]: {
+    name: D['name'];
+    input: NonNullable<D['callInput']>;
+  };
+}[KnownOperation['name']];
 
 /**
  * The record of `definitions` keyed by name.

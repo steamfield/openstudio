@@ -37,6 +37,7 @@ function sortOptions(spec: TableSpec): SelectOption<string>[] {
 /** Settings that apply to the whole table. */
 export function TableSettings({ spec }: TableSettingsProps): JSX.Element {
   const { apply } = useEditor();
+  const { sort } = spec;
   const pageSize = rowsPerPage(spec);
   const pageSizes = ROWS_PER_PAGE_OPTIONS.some((option) => option.value === pageSize)
     ? ROWS_PER_PAGE_OPTIONS
@@ -83,14 +84,14 @@ export function TableSettings({ spec }: TableSettingsProps): JSX.Element {
           }
         />
       </Field>
-      {spec.sort && (
+      {sort && (
         <Field label="Sort direction">
           <Segmented
             label="Sort direction"
             options={DIRECTION_OPTIONS}
-            value={spec.sort.direction}
+            value={sort.direction}
             onChange={(direction) =>
-              apply({ name: 'table.setSort', input: { column: spec.sort?.column, direction } })
+              apply({ name: 'table.setSort', input: { column: sort.column, direction } })
             }
           />
         </Field>

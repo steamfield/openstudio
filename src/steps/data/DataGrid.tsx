@@ -18,7 +18,7 @@ import {
   TableHeader,
   Virtualizer,
 } from 'react-aria-components';
-import type { OperationCall } from '../../core/operations/types';
+import type { TypedOperationCall } from '../../core/operations/registry';
 import { ColumnHeader } from './ColumnHeader';
 import { cellName, isEditable, shownText } from './grid';
 import {
@@ -134,7 +134,7 @@ export function DataGrid(props: DataGridProps): JSX.Element {
   const { context, open } = useCellEditing(props);
   const { range: selected, handlers } = useGridSelection(grid, props, open);
   const clipboard = useGridClipboard(props, selected);
-  const apply = useCallback((call: OperationCall) => latest.current.onApply(call), [latest]);
+  const apply = useCallback((call: TypedOperationCall) => latest.current.onApply(call), [latest]);
   const rowIds = useCallback(
     (top: number, bottom: number) =>
       latestItems.current.slice(top, bottom + 1).flatMap(({ rowId }) => rowId ?? []),

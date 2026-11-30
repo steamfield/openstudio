@@ -2,7 +2,7 @@ import type { DataRow } from '@opendata-ai/openchart-core';
 import { type ChartRef, isChartRef, parseRef } from '../chart-ref';
 import { MAX_IMPORT_ROWS } from '../document';
 import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
-import { type OperationDef, OperationInputError } from './types';
+import { type OperationDef, OperationInputError, type OperationName } from './types';
 
 /**
  * Defining operations: `defineOperation`, and the input readers every `parse`
@@ -18,9 +18,19 @@ import { type OperationDef, OperationInputError } from './types';
  */
 export type FieldPath = string | readonly string[];
 
-/** `definition`, typed by its input, ready for an area module's list. */
-export function defineOperation<I>(definition: OperationDef<I>): OperationDef<I> {
+/** `definition`, keeping its literal name and call input type, ready for an area module's list. */
+export function defineOperation<const N extends OperationName, I, W>(
+  definition: OperationDef<I, N, W> & { callInput: W | undefined },
+): OperationDef<I, N, W> {
   return definition;
+}
+
+/**
+ * Declares the shape of `call.input` for an operation, as `callInput: callInput<{ axis: 'x' }>()`.
+ * It exists only for the compiler and returns nothing at run time.
+ */
+export function callInput<W>(): W | undefined {
+  return undefined;
 }
 
 function pathOf(field: FieldPath): readonly string[] {
@@ -133,6 +143,9 @@ export function readOptional<T>(
 ): T | undefined {
   return fieldValue(input, field) === undefined ? undefined : reader(input, field);
 }
+
+/** A chart reference as a control passes it in `call.input`: the object or its string form. */
+export type RefInput = ChartRef | string;
 
 /**
  * The chart reference at `field`, given as a `ChartRef` or its string form.
