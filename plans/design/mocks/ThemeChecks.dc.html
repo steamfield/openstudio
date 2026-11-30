@@ -41,31 +41,43 @@ body{margin:0}
   </header>
 
   <nav aria-label="Themes" style="grid-row: 2; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
-    <div role="listbox" aria-label="Themes" style="flex: 1 1 auto; overflow-y: auto">
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Clarity</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #3867d6"></i><i style="--os-color: #d9622b"></i><i style="--os-color: #2a9d8f"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Broadsheet</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1b1b1b"></i><i style="--os-color: #9b2f2f"></i><i style="--os-color: #5c6b7a"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Wire</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b5cad"></i><i style="--os-color: #e0a100"></i><i style="--os-color: #6c717a"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">High contrast</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #000000"></i><i style="--os-color: #0057d9"></i><i style="--os-color: #d93a00"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="true" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); background: var(--panel); border-left-color: var(--accent)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 600">Herald</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">14 charts</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1d4e89"></i><i style="--os-color: #e07a2f"></i><i style="--os-color: #2f8f5b"></i></span>
-      </a>
-      <a href="#" role="option" aria-selected="false" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Herald Sport</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">3 charts</span></span>
-        <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b6e4f"></i><i style="--os-color: #f2a541"></i><i style="--os-color: #1b1b1b"></i></span>
-      </a>
+    <div role="grid" aria-label="Themes" style="flex: 1 1 auto; overflow-y: auto">
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Clarity</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #3867d6"></i><i style="--os-color: #d9622b"></i><i style="--os-color: #2a9d8f"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Broadsheet</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1b1b1b"></i><i style="--os-color: #9b2f2f"></i><i style="--os-color: #5c6b7a"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Wire</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b5cad"></i><i style="--os-color: #e0a100"></i><i style="--os-color: #6c717a"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">High contrast</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">Built in</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #000000"></i><i style="--os-color: #0057d9"></i><i style="--os-color: #d93a00"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="true" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line); background: var(--panel); border-left-color: var(--accent)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 600">Herald</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">14 charts</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #1d4e89"></i><i style="--os-color: #e07a2f"></i><i style="--os-color: #2f8f5b"></i></span>
+        </a></span>
+      </div>
+      <div role="row" aria-selected="false" style="border-left: 2px solid transparent; border-bottom: 1px solid var(--line)">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: 400">Herald Sport</span><span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">3 charts</span></span>
+          <span class="os-palette-strip" style="width: 72px"><i style="--os-color: #0b6e4f"></i><i style="--os-color: #f2a541"></i><i style="--os-color: #1b1b1b"></i></span>
+        </a></span>
+      </div>
     </div>
     <div style="display: flex; gap: var(--space-3); padding: var(--space-3); border-top: 1px solid var(--line)">
       <button class="os-btn" type="button">Duplicate</button>
@@ -213,23 +225,10 @@ body{margin:0}
               <button class="os-select" type="button" aria-haspopup="listbox" aria-label="Diverging palette" style="display: flex; align-items: center; gap: var(--space-2)"><span class="os-palette-strip" style="flex: 1 1 auto"><i style="--os-color: #c4403a"></i><i style="--os-color: #e9a29d"></i><i style="--os-color: #f1f1ee"></i><i style="--os-color: #9dbbdc"></i><i style="--os-color: #1d4e89"></i></span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
             <div class="os-field">
-              <span class="os-field-label">Muted, for Highlight</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" disabled aria-describedby="muted-gate" style="--os-color: #8a8f98; cursor: not-allowed; opacity: 0.5" aria-label="Muted color"></button><input class="os-input os-input-mono" type="text" value="#8a8f98" disabled aria-label="Muted color hex"></div>
-              <p class="os-field-help" id="muted-gate">Set by OpenChart for now. Editable once highlight takes its muted color from the theme.</p>
-            </div>
-            <div class="os-field">
               <span class="os-field-label">Dark variant</span>
               <span style="color: var(--ink-2)">Made from these colors</span>
             </div>
           </div>
-        </section>
-
-        <section class="os-section">
-          <button class="os-section-head" type="button" aria-expanded="false">
-            <svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"></path></svg>
-            <span>Brand</span>
-            <span class="os-section-meta">No logo</span>
-          </button>
         </section>
 
         <section class="os-section">

@@ -343,7 +343,7 @@
    "x": 0,
    "y": 28248,
    "w": 4640,
-   "h": 2112,
+   "h": 3052,
    "title": "Assistant panel, setup, a reply with its changes, selection and checks"
   },
   "AssistantNewChart.dc.html": {
@@ -469,14 +469,14 @@
   "note-Main": {
    "x": 4560,
    "y": 2780,
-   "text": "Spec: RFC 06 (technical/06), Refine sections. Toolbar hint: 'Click any part of the chart to change it.'\nGrid keeps Automatic / On / Off (axis.setGrid takes auto|on|off).\nPreview width: Desktop is 1280 (CanvasToolbar.tsx); 620 px is a custom width, so no preset is pressed.",
+   "text": "Spec: RFC 06 (technical/06), Refine sections. Toolbar hint: 'Click any part of the chart to change it.'\nGrid keeps Automatic / On / Off (axis.setGrid takes auto|on|off).\nPreview width: Desktop is 1280 (CanvasToolbar.tsx); 620 px is a custom width, so no preset is pressed.\nLeft out: the vertical axis Prefix field (Suffix stays), until OpenChart takes an axis label prefix (RFC 06 E3, AxisConfig.labelPrefix, an RFC 21 item).\nLeft out: the Highlight color row (the theme's highlight shown read-only), until highlight colors can be set (RFC 06 E2, an RFC 21 item, on RFC 06's Should list).",
    "w": 900,
    "size": "s"
   },
   "note-Selected": {
    "x": 6080,
    "y": 2780,
-   "text": "Spec: RFC 06, an axis selected on the chart opens and marks its section, with a close X to clear the selection; a dashed outline shows the hover state on the 2020 column.\nGated: clicking the chart to select is RFC 21 selection mode (engine draws the accent outline and ink name tag in the host-passed selection color).\nCopy: spec strings.",
+   "text": "Spec: RFC 06, an axis selected on the chart opens and marks its section, with a close X to clear the selection; a dashed outline shows the hover state on the 2020 column.\nGated: clicking the chart to select is RFC 21 selection mode (engine draws the accent outline and ink name tag in the host-passed selection color).\nCopy: spec strings.\nLeft out: the vertical axis Prefix field (Suffix stays), until OpenChart takes an axis label prefix (RFC 06 E3, AxisConfig.labelPrefix, an RFC 21 item).\nLeft out: the Highlight color row (the theme's highlight shown read-only), until highlight colors can be set (RFC 06 E2, an RFC 21 item, on RFC 06's Should list).",
    "w": 900,
    "size": "s"
   },
@@ -490,7 +490,7 @@
   "note-Layout": {
    "x": 9120,
    "y": 2780,
-   "text": "Spec: RFC 10, Layout tab: theme list with a trailing check on the theme in use, each row's menu (open on Herald: Use for new charts, Edit theme), dark mode, motion, output locale and logo held with their engine reason, attribution switch.\nTheme notice states: ThemeDialogs screens 1 and 2.",
+   "text": "Spec: RFC 10, Layout tab: theme list as a grid list (React Aria GridList: each row is selectable, its More button is a second cell) with a trailing check on the theme in use, each row's menu (open on Herald: Use for new charts, Edit theme), dark mode, motion, attribution switch.\nLeft out until their OpenChart items land (RFC 10 phase 3, RFC 21 Must items): the Output locale select under Motion (engine locale support) and the Logo switch in Footer (ThemeConfig.logo).\nTheme notice states: ThemeDialogs screens 1 and 2.",
    "w": 900,
    "size": "s"
   },
@@ -525,14 +525,14 @@
   "note-RenderError": {
    "x": 0,
    "y": 7672,
-   "text": "Spec: RFC 11 / plan 02, the chart could not be drawn (RenderErrorNotice).\nPublish controls in this state: PublishVariants screen 6.\nCopy: spec strings.",
+   "text": "Spec: RFC 11 / plan 02, the chart could not be drawn (RenderErrorNotice).\nPublish controls in this state: PublishVariants screen 6.\nCopy: spec strings.\nLeft out: the vertical axis Prefix field (Suffix stays), until OpenChart takes an axis label prefix (RFC 06 E3, AxisConfig.labelPrefix, an RFC 21 item).\nLeft out: the Highlight color row (the theme's highlight shown read-only), until highlight colors can be set (RFC 06 E2, an RFC 21 item, on RFC 06's Should list).",
    "w": 900,
    "size": "s"
   },
   "note-StorageFull": {
    "x": 1520,
    "y": 7672,
-   "text": "Spec: plans 02 and 20, browser storage full: inline notice with its warning icon.\nCopy: spec strings.",
+   "text": "Spec: plans 02 and 20, browser storage full: inline notice with its warning icon.\nCopy: spec strings.\nLeft out: the vertical axis Prefix field (Suffix stays), until OpenChart takes an axis label prefix (RFC 06 E3, AxisConfig.labelPrefix, an RFC 21 item).\nLeft out: the Highlight color row (the theme's highlight shown read-only), until highlight colors can be set (RFC 06 E2, an RFC 21 item, on RFC 06's Should list).",
    "w": 900,
    "size": "s"
   },
@@ -714,35 +714,35 @@
   "note-ThemeColors": {
    "x": 0,
    "y": 21352,
-   "text": "Spec: RFC 10 (technical/10), theme editor Colors: palette editing with reorder (ReorderList, swatch popover), Use for new charts under Name, the Layout section (spacing, alignment held for the engine).\nContrast and colorblind flags are phase 4: ThemeChecks.\nCopy: spec strings.",
+   "text": "Spec: RFC 10 (technical/10), theme editor Colors: theme list as a grid list (React Aria GridList rows); palette editing with reorder (ReorderList, swatch popover), Use for new charts under Name, the Layout section (spacing).\nLeft out until their OpenChart items land: the Muted, for Highlight color under Diverging (highlight takes its muted color from the theme, RFC 06 E2, an RFC 21 item); Text alignment in the Layout section (theme-level header and footer alignment, an engine item new in RFC 10); the Brand section (its logo upload, ThemeConfig.logo, an RFC 21 Must item, and the theme-level source prefix, ThemeConfig.chrome.source.prefix, a new engine item; both RFC 10 phase 3).\nContrast and colorblind flags are phase 4: ThemeChecks.\nCopy: spec strings.",
    "w": 900,
    "size": "s"
   },
   "note-ThemeType": {
    "x": 1520,
    "y": 21612,
-   "text": "Spec: RFC 10, Typography, Brand, Footer and Layout; font upload uses Dropzone (error state keeps its dashed edge). The line reference chart shows the footer credit and the logo where it lands; logos need a newer chart engine, so Brand's upload is disabled.\nCopy: spec strings.",
+   "text": "Spec: RFC 10, Typography, Footer and Layout; font upload uses Dropzone (error state keeps its dashed edge). The line reference chart shows the footer credit.\nLeft out until their OpenChart items land (RFC 10 phase 3): the Titles font select (fontFamily on ChromeThemeOverride or fonts.title, an RFC 21 Must item), so Typography has one Font select; the Brand section (its logo upload, ThemeConfig.logo, an RFC 21 Must item, and the theme-level source prefix, ThemeConfig.chrome.source.prefix, a new engine item; both RFC 10 phase 3), with the logo in the reference chart's footer; Text alignment in the Layout section (theme-level header and footer alignment, an engine item new in RFC 10).\nCopy: spec strings; the label 'Font' (was 'Everything else' beside Titles) proposed.",
    "w": 900,
    "size": "s"
   },
   "note-ThemeDialogs": {
    "x": 3040,
    "y": 22464,
-   "text": "Spec: RFC 10 notices and dialogs: theme changed, theme missing, Delete theme, Import refused (inline notice), id collision (Replace / Import as a copy), unsaved-changes guard, built-in read-only (list, top bar, settings and reference charts all Clarity), changed in another tab.\nOpen: RFC 10 does not place the editor notice row; drawn at the top of the inspector (proposed).",
+   "text": "Spec: RFC 10 notices and dialogs (Layout's theme list drawn as the same grid list as Layout: each row selects, More is a second cell): theme changed, theme missing, Delete theme, Import refused (inline notice), id collision (Replace / Import as a copy), unsaved-changes guard, built-in read-only (list, top bar, settings and reference charts all Clarity), changed in another tab.\nOpen: RFC 10 does not place the editor notice row; drawn at the top of the inspector (proposed).\nLeft out of the theme editor screens: the Brand section (its logo upload, ThemeConfig.logo, an RFC 21 Must item, and the theme-level source prefix, ThemeConfig.chrome.source.prefix, a new engine item; both RFC 10 phase 3).",
    "w": 900,
    "size": "s"
   },
   "note-ThemeChecks": {
    "x": 9296,
    "y": 21524,
-   "text": "New. Spec: RFC 10 phase 4 (technical/10:140): color-blindness and contrast flags under the palette rows, ratio as text.\nCopy proposed.",
+   "text": "New. Spec: RFC 10 phase 4 (technical/10:140): color-blindness and contrast flags under the palette rows, ratio as text.\nCopy proposed.\nLeft out: the Brand section (its logo upload, ThemeConfig.logo, an RFC 21 Must item, and the theme-level source prefix, ThemeConfig.chrome.source.prefix, a new engine item; both RFC 10 phase 3).",
    "w": 900,
    "size": "s"
   },
   "note-ThemePhone": {
    "x": 10944,
    "y": 21196,
-   "text": "Spec: RFC 10, theme editor on the shared phone shell at 390: theme select in the top bar, Previous and Next through the four reference charts, settings in the sheet with Save theme at its foot.\nCopy: spec strings; 'Line chart, 1 of 4' proposed.",
+   "text": "Spec: RFC 10, theme editor on the shared phone shell at 390: theme select in the top bar, Previous and Next through the four reference charts, settings in the sheet with Save theme at its foot.\nCopy: spec strings; 'Line chart, 1 of 4' proposed.\nLeft out: the Brand section (its logo upload, ThemeConfig.logo, an RFC 21 Must item, and the theme-level source prefix, ThemeConfig.chrome.source.prefix, a new engine item; both RFC 10 phase 3).",
    "w": 390,
    "size": "s"
   },
@@ -797,8 +797,8 @@
   },
   "note-Assistant": {
    "x": 0,
-   "y": 30400,
-   "text": "New. Spec: RFC 19. Text-only Assistant button in the top bar, panel docked left with the inspector visible, first run (what is sent, to whom, every change is a JSON edit with View JSON, Sign in with OpenRouter), replies whose change items use the control labels and open and mark their section (Colors: Highlight pressed), Undo on the latest reply only, selection as context, Fix with assistant (Should), static build pointing to local mode.\nSend is secondary; Enter sends.\nOpen decision 19: panel placement (left dock drawn).\nAll copy proposed; 'npx openstudio local' is proposed copy, not named in RFC 16.",
+   "y": 31340,
+   "text": "New. Spec: RFC 19. Text-only Assistant button in the top bar, panel docked left with the inspector visible, first run (what is sent, to whom, every change shows in its reply's list and can be undone, with View JSON as a quieter caption, Sign in with OpenRouter), replies whose change items use the control labels and open and mark their section (Colors: Highlight pressed), Undo on the latest reply only, selection as context, Fix with assistant (Should), static build pointing to local mode.\nSend is secondary; Enter sends.\nOpen decision 19: panel placement (left dock drawn).\n1280 px laptop (last screen): below 1440 px wide, two 320 px panels would leave the chart about 590 px, so the open assistant takes the inspector's column. Not an overlay: that would be a floating panel with a shadow (DESIGN.md rule 2) and would hide the inspector all the same. Taking the column keeps the desk's width, so the chart does not reflow when the panel opens. Proposed: a change item closes the panel and opens its inspector section, and the Assistant button brings the conversation back; Proceed returns with the inspector.\nAll copy proposed, including the first-run lines 'Every change it makes shows in a list under its reply, and Undo takes it back.' and 'The changes are edits to the chart’s settings. View JSON'; 'npx openstudio local' is proposed copy, not named in RFC 16.",
    "w": 900,
    "size": "s"
   },

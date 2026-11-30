@@ -51,7 +51,7 @@ A single button in the top bar opens the panel. The contextual entry points ("De
 
 #### Setup
 
-The assistant opens from a button in the top bar as a panel docked to the left of the canvas, so the inspector on the right stays visible. The first time, the panel explains in three sentences what it is, what it sends and to whom, and asks the author to connect OpenRouter. "Sign in with OpenRouter" fetches a key without copy and paste, and asks OpenRouter for a spend limit and an expiry on it by default; pasting a key is the alternative.
+The assistant opens from a button in the top bar as a panel docked to the left of the canvas, so the inspector on the right stays visible. Below 1440px wide, where two 320px panels would leave the chart too little room (about 590px at 1280), the open panel takes the inspector's column instead, so the chart keeps its width; closing it brings the inspector back. The first time, the panel explains in three sentences what it is, what it sends and to whom, and asks the author to connect OpenRouter. "Sign in with OpenRouter" fetches a key without copy and paste, and asks OpenRouter for a spend limit and an expiry on it by default; pasting a key is the alternative.
 
 The key is stored by the server and the browser never holds it. In local mode the server is the author's own machine. On a self-hosted install it is the instance, where an admin can instead configure one key for the whole workspace so that authors see no setup at all. The static build has no server and so has no assistant: a provider key kept in browser storage can be read by any script on the page, and OpenRouter's own guidance says not to keep one there.
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="description" content="The Layout tab: theme, with each theme’s menu open on Herald to make it the default for new charts, dark mode, motion, the output locale and logo held for the chart engine, and the attribution switch.">
+<meta name="description" content="The Layout tab: theme, with each theme’s menu open on Herald to make it the default for new charts, dark mode, motion and the attribution switch.">
 <title>Visualize, Layout</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="shell.css">
@@ -82,18 +82,20 @@ body{margin:0}
           </button>
           <div class="os-section-body">
             <div style="position: relative">
-            <div role="listbox" aria-label="Theme">
+            <div role="grid" aria-label="Theme">
               <sc-for list="{{ themes }}" as="theme" hint-placeholder-count="3">
-                <div class="os-menu-item" role="option" aria-selected="{{ theme.selected }}" style="min-height: 36px; border-left-color: transparent">
-                  <span aria-hidden="true" style="display: inline-flex; gap: 2px">
-                    <span style="width: 10px; height: 16px; background: {{ theme.c1 }}"></span>
-                    <span style="width: 10px; height: 16px; background: {{ theme.c2 }}"></span>
-                    <span style="width: 10px; height: 16px; background: {{ theme.c3 }}"></span>
-                  </span>
-                  <span style="flex: 1 1 auto; color: var(--ink); font-weight: {{ theme.weight }}">{{ theme.name }}</span>
-                  <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">{{ theme.note }}</span>
-                  <svg class="os-icon os-check" style="visibility: {{ theme.check }}" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>
-                  <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-expanded="{{ theme.open }}" aria-label="More for {{ theme.name }}" style="width: 24px; min-width: 24px; height: 24px; margin-left: 2px; background: {{ theme.openbg }}"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button>
+                <div class="os-menu-item" role="row" aria-selected="{{ theme.selected }}" style="min-height: 36px; border-left-color: transparent">
+                  <span role="gridcell" style="display: contents"><button type="button" style="display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit">
+                    <span aria-hidden="true" style="display: inline-flex; gap: 2px">
+                      <span style="width: 10px; height: 16px; background: {{ theme.c1 }}"></span>
+                      <span style="width: 10px; height: 16px; background: {{ theme.c2 }}"></span>
+                      <span style="width: 10px; height: 16px; background: {{ theme.c3 }}"></span>
+                    </span>
+                    <span style="flex: 1 1 auto; color: var(--ink); font-weight: {{ theme.weight }}">{{ theme.name }}</span>
+                    <span style="color: var(--muted); font: 500 11px/14px var(--font-sans)">{{ theme.note }}</span>
+                    <svg class="os-icon os-check" style="visibility: {{ theme.check }}" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>
+                  </button></span>
+                  <span role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-expanded="{{ theme.open }}" aria-label="More for {{ theme.name }}" style="width: 24px; min-width: 24px; height: 24px; margin-left: 2px; background: {{ theme.openbg }}"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button></span>
                 </div>
               </sc-for>
             </div>
@@ -122,11 +124,6 @@ body{margin:0}
               <span class="os-field-label">Motion</span>
               <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Motion"><span>Standard · classic timing</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
             </div>
-            <div class="os-field">
-              <span class="os-field-label">Output locale</span>
-              <button class="os-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Output locale" disabled aria-describedby="locale-gate"><span>Theme default (English, United States)</span><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"></path></svg></button>
-              <p class="os-field-help" id="locale-gate">Locales need a newer chart engine.</p>
-            </div>
           </div>
         </section>
 
@@ -136,8 +133,6 @@ body{margin:0}
             <span>Footer</span>
           </button>
           <div class="os-section-body">
-            <label class="os-choice"><input class="os-switch" type="checkbox" role="switch" disabled aria-describedby="logo-gate"><span>Logo</span></label>
-            <p class="os-field-help" id="logo-gate">Logos need a newer chart engine.</p>
             <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Include OpenChart attribution</span></label>
           </div>
         </section>

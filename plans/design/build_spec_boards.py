@@ -977,12 +977,11 @@ write('TableList', page('Refine, table settings and the column list', 'A table o
 
 # ---------------------------------------------------------------- 10 Theme editor
 HERALD = ['#1d4e89', '#e07a2f', '#2f8f5b', '#c4403a', '#7a5aa6', '#c9a227']
-HFONT_T = '"Source Serif 4", Georgia, serif'
 HFONT_B = '"Libre Franklin", "Helvetica Neue", sans-serif'
 THEME_FONTS = 'https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,400;0,600;1,400&display=swap'
 HPAL = {n: HERALD[i] for i, n in enumerate(['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'])}
 
-LOGO_FOOT = f'''<span style="display: inline-flex; align-items: center; gap: 10px; flex: none"><span style="font-size: 11px; line-height: 14px; color: var(--chart-muted)">Made with OpenChart</span><span role="img" aria-label="Herald logo" style="font: 700 12px/14px {HFONT_T}; letter-spacing: 0.08em; color: {HERALD[0]}">HERALD</span></span>'''
+ATTR_FOOT = '<span style="flex: none; font-size: 11px; line-height: 14px; color: var(--chart-muted)">Made with OpenChart</span>'
 def ref_line(foot=''):
     svg = lines_svg(460, 190, HPAL, 700, [0, 200, 400, 600], lambda t: str(t), lambda n: n, 'Reference line chart: five company revenue series drawn in the theme palette.', font=HFONT_B, fs=11, right=70)
     return article('Amazon pulls away', 'Annual revenue, billions of US dollars', svg, 'Source: Company annual reports', font=HFONT_B, pad='var(--space-4)', title_size=18, extra_foot=foot)
@@ -1046,12 +1045,7 @@ theme_head = f'''        <div style="display: flex; flex-direction: column; gap:
 {check("Use for new charts")}
             <p class="os-field-help" style="margin: 0">New charts start with Clarity now. Charts you already made keep their theme.</p>
         </div>'''
-layout_sec = f'''            <div class="os-field">
-              <span class="os-field-label">Text alignment</span>
-              {segctl("Text alignment", ["Left", "Center"], "Left", disabled=("Left", "Center")).replace('role="group"', 'role="group" aria-describedby="align-gate"', 1)}
-              <p class="os-field-help" id="align-gate">Alignment needs a newer chart engine. Titles and notes start at the left.</p>
-            </div>
-            <span class="os-field-label" style="margin-top: var(--space-1)">Space between</span>
+layout_sec = f'''            <span class="os-field-label">Space between</span>
             <div style="display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: var(--space-2)">
               <span style="color: var(--ink-2)">Header and chart</span>
               {number("16", "Space between header and chart", "px", 88)}
@@ -1093,11 +1087,6 @@ colors_sec = f'''{sw("Background", "#ffffff")}
 {strip("Sequential", SEQ)}
 {strip("Diverging", ["#c4403a", "#e9a29d", "#f1f1ee", "#9dbbdc", "#1d4e89"])}
             <div class="os-field">
-              <span class="os-field-label">Muted, for Highlight</span>
-              <div class="os-swatch-field"><button class="os-swatch" type="button" disabled aria-describedby="muted-gate" style="--os-color: #8a8f98; cursor: not-allowed; opacity: 0.5" aria-label="Muted color"></button><input class="os-input os-input-mono" type="text" value="#8a8f98" disabled aria-label="Muted color hex"></div>
-              <p class="os-field-help" id="muted-gate">Set by OpenChart for now. Editable once highlight takes its muted color from the theme.</p>
-            </div>
-            <div class="os-field">
               <span class="os-field-label">Dark variant</span>
               <span style="color: var(--ink-2)">Made from these colors</span>
             </div>'''
@@ -1116,17 +1105,19 @@ def theme_side(sections):
 {theme_foot}
   </aside>'''
 def theme_row(name, note, colors, current=False):
-    sty = 'display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; border-left: 2px solid transparent; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink)'
+    sty = 'border-left: 2px solid transparent; border-bottom: 1px solid var(--line)'
     if current:
         sty += '; background: var(--panel); border-left-color: var(--accent)'
     sw_ = ''.join(f'<i style="--os-color: {c}"></i>' for c in colors)
-    return f'''      <a href="#" role="option" aria-selected="{"true" if current else "false"}" style="{sty}">
-        <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: {600 if current else 400}">{name}</span><span style="{META}">{note}</span></span>
-        <span class="os-palette-strip" style="width: 72px">{sw_}</span>
-      </a>'''
+    return f'''      <div role="row" aria-selected="{"true" if current else "false"}" style="{sty}">
+        <span role="gridcell" style="display: contents"><a href="#" style="display: flex; flex-direction: column; gap: 4px; padding: var(--space-2) var(--space-3) var(--space-2) 10px; text-decoration: none; color: var(--ink)">
+          <span style="display: flex; align-items: baseline; gap: var(--space-2)"><span style="flex: 1 1 auto; font-weight: {600 if current else 400}">{name}</span><span style="{META}">{note}</span></span>
+          <span class="os-palette-strip" style="width: 72px">{sw_}</span>
+        </a></span>
+      </div>'''
 CLARITY3, BROAD3, WIRE3, HC3 = ['#3867d6', '#d9622b', '#2a9d8f'], ['#1b1b1b', '#9b2f2f', '#5c6b7a'], ['#0b5cad', '#e0a100', '#6c717a'], ['#000000', '#0057d9', '#d93a00']
 THEME_LIST = f'''  <nav aria-label="Themes" style="grid-row: 2; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
-    <div role="listbox" aria-label="Themes" style="flex: 1 1 auto; overflow-y: auto">
+    <div role="grid" aria-label="Themes" style="flex: 1 1 auto; overflow-y: auto">
 {theme_row("Clarity", "Built in", CLARITY3)}
 {theme_row("Broadsheet", "Built in", BROAD3)}
 {theme_row("Wire", "Built in", WIRE3)}
@@ -1140,11 +1131,11 @@ THEME_LIST = f'''  <nav aria-label="Themes" style="grid-row: 2; display: flex; f
     </div>
   </nav>'''
 def theme_page(name, title, desc, sections, view, h=900, brand=False):
-    html = page(title, desc, h=h, body=shell(theme_top, THEME_LIST, desk(make_sheet(LOGO_FOOT) if brand else ref_sheet, deskbar=theme_deskbar(view), paper_style='max-width: 1040px; border: 1px solid var(--line)'), theme_side(sections)))
+    html = page(title, desc, h=h, body=shell(theme_top, THEME_LIST, desk(make_sheet(ATTR_FOOT) if brand else ref_sheet, deskbar=theme_deskbar(view), paper_style='max-width: 1040px; border: 1px solid var(--line)'), theme_side(sections)))
     html = html.replace('<div class="os-shell" style="', '<div class="os-shell" style="grid-template-columns: 208px minmax(0, 1fr) var(--inspector-w); ', 1)
     return html.replace('<link rel="stylesheet" href="https://fonts.googleapis.com', f'<link rel="stylesheet" href="{THEME_FONTS}">\n<link rel="stylesheet" href="https://fonts.googleapis.com', 1)
-write('ThemeColors', theme_page('ThemeColors', 'Theme editor, colors', 'The theme editor with Colors open: built-ins first in the list, base colors, the categorical palette in order with the phase 4 color-blindness and contrast flags, sequential and diverging palettes, the muted color held until OpenChart E2, and four reference charts updating live.',
-      '\n\n'.join([sec('Typography', '', meta='Herald Sans', open_=False), sec('Colors', colors_sec, meta='6 categorical'), sec('Brand', '', meta='No logo', open_=False), sec('Footer', '', meta='Attribution off', open_=False), sec('Layout', layout_sec, meta='16 and 12 px')]), 'Full color', h=1000))
+write('ThemeColors', theme_page('ThemeColors', 'Theme editor, colors', 'The theme editor with Colors open: built-ins first in the list, base colors, the categorical palette in order with the phase 4 color-blindness and contrast flags, sequential and diverging palettes, and four reference charts updating live.',
+      '\n\n'.join([sec('Typography', '', meta='Herald Sans', open_=False), sec('Colors', colors_sec, meta='6 categorical'), sec('Footer', '', meta='Attribution off', open_=False), sec('Layout', layout_sec, meta='16 and 12 px')]), 'Full color', h=1000))
 
 def size_row(label, size, weight):
     return f'''            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 72px 108px; align-items: center; gap: var(--space-2)">
@@ -1158,12 +1149,7 @@ def font_file(name, kb):
               <span style="{META}">{kb}</span>
               <button class="os-btn-text" type="button">Remove</button>
             </div>'''
-type_sec = f'''            <div class="os-field">
-              <span class="os-field-label">Titles</span>
-              {selbtn("Title font", "Same as everything else").replace('type="button"', 'type="button" disabled aria-describedby="title-gate"', 1)}
-              <p class="os-field-help" id="title-gate">A separate title font needs a newer chart engine.</p>
-            </div>
-{field("Everything else", selbtn("Body font", "Herald Sans"))}
+type_sec = f'''{field("Font", selbtn("Body font", "Herald Sans"))}
             <span class="os-field-label" style="margin-top: var(--space-1)">Uploaded fonts, 3 of 4</span>
             <div style="border-top: 1px solid var(--line)">
 {font_file("HeraldSans-Regular.woff2", "41 KB")}
@@ -1183,15 +1169,10 @@ type_sec = f'''            <div class="os-field">
 {size_row("Description", "14", "Regular")}
 {size_row("Axis labels", "11", "Regular")}
 {size_row("Notes and source", "11", "Regular")}'''
-brand_sec = f'''            <div class="os-field">
-              <span class="os-field-label">Logo</span>
-              <button class="os-btn" type="button" disabled aria-describedby="logo-gate" style="justify-self: start">Upload a logo</button>
-              <p class="os-field-help" id="logo-gate">Logos need a newer chart engine. SVG or PNG, up to 200 KB.</p>
-            </div>'''
 footer_sec = f'''{check("Include OpenChart attribution", True, True)}
             <p class="os-field-help">The default for charts using this theme. Each chart can still change it in Layout.</p>'''
-write('ThemeType', theme_page('ThemeType', 'Theme editor, type, brand and footer', 'The theme editor with Typography, Brand and Footer open: the body font from uploaded WOFF2 files with the embedding checkbox and the limits, a refused OTF file, text sizes and weights, the title font and the logo held for their OpenChart items, and the credit default.',
-      '\n\n'.join([sec('Typography', type_sec, meta='Herald Sans'), sec('Colors', '', meta='6 categorical', open_=False), sec('Brand', brand_sec, meta='No logo'), sec('Footer', footer_sec, meta='Attribution on'), sec('Layout', layout_sec, meta='16 and 12 px')]), None, h=1260, brand=True))
+write('ThemeType', theme_page('ThemeType', 'Theme editor, type and footer', 'The theme editor with Typography and Footer open: the font from uploaded WOFF2 files with the embedding checkbox and the limits, a refused OTF file, text sizes and weights, and the credit default.',
+      '\n\n'.join([sec('Typography', type_sec, meta='Herald Sans'), sec('Colors', '', meta='6 categorical', open_=False), sec('Footer', footer_sec, meta='Attribution on'), sec('Layout', layout_sec, meta='16 and 12 px')]), None, h=1260, brand=True))
 
 # ---------------------------------------------------------------- 11 Publish: social card size with a live thumbnail
 pub_svg = lines_svg(VAL_W, 268, gray, 700, [0, 200, 400, 600], lambda t: f'${t}bn' if t == 600 else str(t), lambda n: n,
@@ -1572,12 +1553,18 @@ def theme_list(rows):
     for name, note, cs, sel in rows:
         sw_ = ''.join(f'<span style="width: 10px; height: 16px; background: {c}"></span>' for c in cs)
         cur = ' style="min-height: 36px; border-left-color: transparent"'
-        out.append(f"""                <div class="os-menu-item" role="option" aria-selected="{"true" if sel else "false"}"{cur}>
-                  <span aria-hidden="true" style="display: inline-flex; gap: 2px">{sw_}</span>
-                  <span style="flex: 1 1 auto; color: var(--ink); font-weight: {600 if sel else 400}">{name}</span>
-                  <span style="{META}">{note}</span>{CHECK if sel else ""}
+        chk = CHECK.replace('class="os-icon os-check"', f'class="os-icon os-check" style="visibility: {"visible" if sel else "hidden"}"')
+        # the same grid list as Layout's theme list (build_boards.py): the row selects, More is a sibling cell
+        out.append(f"""                <div class="os-menu-item" role="row" aria-selected="{"true" if sel else "false"}"{cur}>
+                  <span role="gridcell" style="display: contents"><button type="button" style="display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit">
+                    <span aria-hidden="true" style="display: inline-flex; gap: 2px">{sw_}</span>
+                    <span style="flex: 1 1 auto; color: var(--ink); font-weight: {600 if sel else 400}">{name}</span>
+                    <span style="{META}">{note}</span>
+                    {chk}
+                  </button></span>
+                  <span role="gridcell" style="display: contents"><button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More for {name}" style="width: 24px; min-width: 24px; height: 24px; margin-left: 2px"><svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg></button></span>
                 </div>""")
-    return '            <div role="listbox" aria-label="Theme">\n' + '\n'.join(out) + '\n            </div>'
+    return '            <div role="grid" aria-label="Theme">\n' + '\n'.join(out) + '\n            </div>'
 EDIT_T = '            <a class="os-btn" href="ThemeColors.dc.html" style="align-self: flex-start">Edit themes</a>'
 t_updated = insp(sec('Theme', f"""            <div class="os-notice">
               <p class="os-notice-title">Theme updated</p>
@@ -1656,7 +1643,7 @@ SHELL3 = '<div class="os-shell" style="grid-template-columns: 208px minmax(0, 1f
 def theme_screen(side_html, nav=THEME_LIST, top_=theme_top, sheet=None):
     body = shell(top_, nav, desk(sheet or ref_sheet, deskbar=theme_deskbar(None), paper_style='max-width: 1040px; border: 1px solid var(--line)'), side_html)
     return body.replace('<div class="os-shell" style="', SHELL3, 1)
-herald_side = theme_side('\n\n'.join([sec('Typography', '', meta='Herald Sans', open_=False), sec('Colors', '', meta='6 categorical', open_=False), sec('Brand', '', meta='No logo', open_=False), sec('Footer', '', meta='Attribution off', open_=False), sec('Layout', '', meta='16 and 12 px', open_=False)]))
+herald_side = theme_side('\n\n'.join([sec('Typography', '', meta='Herald Sans', open_=False), sec('Colors', '', meta='6 categorical', open_=False), sec('Footer', '', meta='Attribution off', open_=False), sec('Layout', '', meta='16 and 12 px', open_=False)]))
 notice_side = herald_side.replace('{theme_head}', '').replace('      <div class="os-inspector">\n', '      <div class="os-inspector">\n        <div style="padding: var(--space-3) var(--space-3) 0">\n' + tnote("This theme was changed in another tab.", "", '<button class="os-btn" type="button">Reload theme</button><button class="os-btn" type="button">Save as a copy</button>') + '\n        </div>\n', 1)
 clarity_nav = THEME_LIST.replace(theme_row("Herald", "14 charts", HERALD[:3], True), theme_row("Herald", "14 charts", HERALD[:3]))
 clarity_nav = clarity_nav.replace(theme_row("Clarity", "Built in", CLARITY3), theme_row("Clarity", "Built in", CLARITY3, True))
@@ -1683,7 +1670,7 @@ screens_page('ThemeDialogs', 'Theme notices, dialogs and editor states', 'Eight 
 colors_flags = colors_sec
 for i, w in [(3, "Similar|: hard to tell from 4 with red-green color blindness."), (4, "Similar|: hard to tell from 3 with red-green color blindness."), (6, "Low contrast|, 2.4:1 on the background. Fine for bars and areas, too faint for text.")]:
     colors_flags = colors_flags.replace(pal_row(i, HERALD[i - 1]), pal_row(i, HERALD[i - 1], w))
-flags_side = theme_side('\n\n'.join([sec('Typography', '', meta='Herald Sans', open_=False), sec('Colors', colors_flags, meta='6 categorical, 3 flags'), sec('Brand', '', meta='No logo', open_=False), sec('Footer', '', meta='Attribution off', open_=False), sec('Layout', '', meta='16 and 12 px', open_=False)]))
+flags_side = theme_side('\n\n'.join([sec('Typography', '', meta='Herald Sans', open_=False), sec('Colors', colors_flags, meta='6 categorical, 3 flags'), sec('Footer', '', meta='Attribution off', open_=False), sec('Layout', '', meta='16 and 12 px', open_=False)]))
 flags_scr = theme_screen(flags_side, sheet=ref_sheet).replace(theme_deskbar(None), theme_deskbar('Full color'))
 screens_page('ThemeChecks', 'Theme editor, color checks', 'Phase 4: the categorical palette flags colors that are hard to tell apart with color blindness and colors with low contrast on the background, with the ratio as text beside the swatch. The flags sit under each swatch row; the reference charts stay in full color.', [
     ('Phase 4: color-blindness and contrast flags on the categorical palette', flags_scr)], cols=1, sh=1000, fonts=THEME_FONTS)
@@ -1861,7 +1848,7 @@ tp_desk = f"""    <div style="display: flex; flex-direction: column; gap: var(--
     </div>"""
 tp_foot = f"""
     <div style="display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-top: 1px solid var(--line)"><button class="os-btn" type="button" style="{T44}">Discard changes</button><button class="os-btn os-btn-primary" type="button" style="{T44}">Save theme</button></div>"""
-tp_body = '\n'.join([ph_sec('Typography', meta='Herald Sans', open_=False), ph_sec('Colors', tp_colors, meta='6 categorical'), ph_sec('Brand', meta='No logo', open_=False), ph_sec('Footer', meta='Attribution off', open_=False), ph_sec('Layout', meta='16 and 12 px', open_=False)])
+tp_body = '\n'.join([ph_sec('Typography', meta='Herald Sans', open_=False), ph_sec('Colors', tp_colors, meta='6 categorical'), ph_sec('Footer', meta='Attribution off', open_=False), ph_sec('Layout', meta='16 and 12 px', open_=False)])
 theme_phone = ph_frame([ph_top(lead=tp_lead, save='<span class="os-badge os-badge-changes" role="status" style="flex: none">Unsaved</span>', ai=False).replace('<button class="os-btn os-btn-ghost" type="button" style="flex: none; padding: 0 8px">Undo</button>', '')], tp_desk, ph_sheet('Theme settings', 'Theme settings', tp_body, h=380, foot=tp_foot))
 theme_phone = theme_phone.replace('style="width: 28px; min-width: 28px; cursor: grab"', 'style="width: 44px; min-width: 44px; height: 44px; cursor: grab"')
 theme_phone = theme_phone.replace('grid-template-columns: 28px 16px 20px minmax(0, 1fr) 28px', 'grid-template-columns: 44px 16px 20px minmax(0, 1fr) 44px')
@@ -1936,8 +1923,9 @@ hl_inner_plain = '\n\n'.join([sec('Horizontal axis', haxis_hl, meta='Years'), se
 hl_inner_opened = hl_inner_plain.replace(sec('Colors', colors_hl.replace(' aria-current="true"', '').replace('; margin: 0 calc(-1 * var(--space-3)); padding: 0 var(--space-3) 0 10px; background: var(--panel); border-left: 2px solid var(--accent)', ''), meta='Highlight, Amazon'), sec('Colors', colors_hl.replace(' aria-current="true"', '').replace('; margin: 0 calc(-1 * var(--space-3)); padding: 0 var(--space-3) 0 10px; background: var(--panel); border-left: 2px solid var(--accent)', ''), meta='Highlight, Amazon', head_style=SEL_HEAD))
 setup_body = f'''      <div style="display: flex; flex-direction: column; gap: var(--space-3)">
         <h3 style="margin: 0; font: 500 20px/26px var(--font-display)">Ask for a change in plain words</h3>
-        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">The assistant changes this chart with the same controls you see on the right, and every change can be undone.</p>
-        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">Every change is an edit to the chart’s JSON. <a class="os-btn-text" href="DocMenu.dc.html">View JSON</a></p>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">The assistant changes this chart with the same controls you see on the right.</p>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">Every change it makes shows in a list under its reply, and Undo takes it back.</p>
+        <p class="os-field-help" style="margin: 0">The changes are edits to the chart’s settings. <a class="os-btn-text" href="DocMenu.dc.html">View JSON</a></p>
         <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">Each request sends the chart’s settings, column names and types, number ranges and category values to OpenRouter, from OpenStudio running on this computer.</p>
         <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">No rows are sent unless you turn that on for a chart.</p>
         <button class="os-btn os-btn-primary" type="button" style="align-self: flex-start">Sign in with OpenRouter</button>
@@ -1970,13 +1958,16 @@ ships_ai = '''        <div style="padding: var(--space-3); border-bottom: 1px so
           <p style="margin: 0"><span style="color: var(--ink); font-weight: 600">What leaves with the chart:</span> the Year and Rate columns, 10 rows. The Note column stays in this project.</p>
         </div>'''
 pub_fix_side = side('\n\n'.join([sec('Checks', check_fix, meta='2 open'), ships_ai, sec('Embed', '', meta='Download embed', open_=False), sec('Image', '', meta='PNG, chart size', open_=False)]), label='Publish', footer=foot('Layout'))
-screens_page('Assistant', 'Assistant panel, setup, a reply with its changes, selection and checks', 'Six screens of the RFC 19 assistant: the one top-bar button before setup; the first-run card docked left of the canvas with the inspector still on the right; a request and its reply with the change list and Undo on the latest reply only; a selected line added to the request as context; Fix with assistant on a design check; and the browser-only build’s note on starting local mode. All copy is proposed.', [
+# Below 1440 px two docked 320 px panels leave the chart too little room (about 590 px at 1280), so the panel takes the inspector's column while open.
+ai_laptop_panel = ai_panel(first_turn + '\n' + second_turn).replace('grid-row: 2; ', 'grid-row: 2; grid-column: 2; ', 1).replace('border-right: 1px solid var(--line-strong)', 'border-left: 1px solid var(--line-strong)', 1)
+screens_page('Assistant', 'Assistant panel, setup, a reply with its changes, selection and checks', 'Seven screens of the RFC 19 assistant: the one top-bar button before setup; the first-run card docked left of the canvas with the inspector still on the right; a request and its reply with the change list and Undo on the latest reply only; a selected line added to the request as context; Fix with assistant on a design check; the browser-only build’s note on starting local mode; and a 1280 px laptop, where the open assistant takes the inspector’s column. All copy is proposed.', [
     ('Before setup: one button in the top bar, nothing else', shell(top_ai('Visualize', title='Big Tech revenue'), desk(hl_plain), REV_SIDE(hl_inner_plain))),
     ('First run: what it is, what is sent and to whom, Sign in with OpenRouter', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(setup_body, compose=False, footer=False), desk(rev_chart), side_to(ct_inner.replace(values_pop, ''), 'Chart type', REV_TABS, foot('DataRecipe', 'RefineHighlight', primary=False)))),
     ('A reply with its change list; Colors: Highlight pressed, so Colors opens and is marked; Undo on the latest reply only', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(first_turn + '\n' + second_turn_('Colors: Highlight')), desk(hl_plain), REV_SIDE(hl_inner_opened))),
     ('A line selected on the chart joins the request as context', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(first_turn + '\n' + second_turn, context='Amazon line', draft='make this dashed'), desk(hl_chart), REV_SIDE(hl_inner))),
     ('Should: Fix with assistant on a design check', ai_shell(top_ai('Publish', pressed=True, title='Unemployment rate'), ai_panel(f'''      <p class="os-field-help" style="margin: 0">Fix with assistant put the check into the request. Send it as it is, or edit it first.</p>''', draft='Fix the check “Year labels overlap each other” at phone width, 320 px'), desk(deskbar=PUB_DESKBAR), pub_fix_side)),
-    ('Browser-only build: the button opens how to start local mode', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(static_body, compose=False, footer=False), desk(rev_chart), REV_SIDE(hl_inner_plain)))], cols=3)
+    ('Browser-only build: the button opens how to start local mode', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(static_body, compose=False, footer=False), desk(rev_chart), REV_SIDE(hl_inner_plain))),
+    ('1280 px laptop: while open, the assistant takes the inspector’s column and the chart keeps its width', shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), desk(hl_plain), ai_laptop_panel), {'w': 1280, 'h': 800})], cols=3)
 
 # New chart: describe what you want to show, under the data, with up to three candidates
 def cand(title, svg, kind, sel=False):
