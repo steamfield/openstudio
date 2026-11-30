@@ -8,7 +8,7 @@
 
 ## Full gate
 
-The gate is `bun run lint && bun run typecheck && bun run test && bun run test:e2e`, about four minutes on one machine. `rr gate` runs the same checks split three ways across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr), in under two minutes: each shard runs a third of vitest and a third of Playwright, on its own `STUDIO_TEST_PORT`. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
+The gate is `bun run lint && bun run typecheck && bun run test && bun run test:e2e`, about four minutes on one machine. `rr gate` runs the same checks across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr), in 70 to 85 seconds: vitest in two halves pinned to the two fast hosts (its browser tests are three times slower on m1-mini), and Playwright in four quarters that any free host takes, each on its own `STUDIO_TEST_PORT`. `.rr.yaml` records the measured host speeds behind that split; when a host or the suite changes a lot, compare the per-task times in `~/.rr/logs/gate-*/summary.json` and rebalance. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
 
 ## Browser integration
 

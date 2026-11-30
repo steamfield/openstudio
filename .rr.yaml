@@ -6,22 +6,49 @@ require: [bun]
 tasks:
   # The full gate, split across hosts: `rr gate`. Same checks as running
   # lint, typecheck, test and test:e2e locally, in about a third of the time.
+  #
+  # Balanced by measured host speed (gate logs, 2026-11-30). Vitest's browser
+  # tests are CPU and memory bound: a third of them took 17s on mbp, 27s on
+  # m4-mini and 60s on m1-mini (8 cores, 8 GB). Playwright runs one worker and
+  # is far less sensitive (33s, 41s, 48s a third). So vitest is pinned to mbp
+  # and m4-mini, and Playwright is cut into quarters that any free host pulls,
+  # which lets m1-mini take Playwright work while the fast hosts finish vitest.
+  #
+  # Order matters. The vitest halves go first so the fast hosts start on them
+  # while m1-mini takes a Playwright quarter. rr sends a pinned task that the
+  # wrong host reads to the back of the queue, so when m1-mini happens to read
+  # a vitest half first, that half runs last. Four runs of this order took 72,
+  # 82, 90 and 76s for the whole gate (mean 80), against 84s every time for an
+  # order that avoids the bounce by putting Playwright first, and 95 to 120s
+  # for the old three equal shards. Check goes last because it takes a few
+  # seconds.
   gate:
-    description: Lint, typecheck, vitest and Playwright, sharded three ways
+    description: Lint, typecheck, vitest and Playwright, balanced across hosts
     setup: bun install --frozen-lockfile && bunx playwright install chromium webkit
-    parallel: [check, shard-1, shard-2, shard-3]
+    parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, check]
     fail_fast: false
 
   check:
     run: bun run lint && bun run typecheck
 
-  # Each shard serves the built app on its own port so two shards on one host never collide.
-  shard-1:
-    run: bunx vitest run --shard=1/3 && bunx playwright test --shard=1/3
+  vitest-1:
+    run: bunx vitest run --shard=1/2
+    hosts: [mbp, m4-mini]
+  vitest-2:
+    run: bunx vitest run --shard=2/2
+    hosts: [mbp, m4-mini]
+
+  # Each Playwright shard serves the built app on its own port, so shards that
+  # meet on one host never collide.
+  e2e-1:
+    run: bunx playwright test --shard=1/4
     env: { STUDIO_TEST_PORT: "6101" }
-  shard-2:
-    run: bunx vitest run --shard=2/3 && bunx playwright test --shard=2/3
+  e2e-2:
+    run: bunx playwright test --shard=2/4
     env: { STUDIO_TEST_PORT: "6102" }
-  shard-3:
-    run: bunx vitest run --shard=3/3 && bunx playwright test --shard=3/3
+  e2e-3:
+    run: bunx playwright test --shard=3/4
     env: { STUDIO_TEST_PORT: "6103" }
+  e2e-4:
+    run: bunx playwright test --shard=4/4
+    env: { STUDIO_TEST_PORT: "6104" }
