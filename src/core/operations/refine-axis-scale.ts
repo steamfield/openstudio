@@ -1,5 +1,6 @@
 /** Edits axis ranges, ticks, grids and affixes, or exchanges Cartesian channels. */
-import type { EncodingChannel } from '@opendata-ai/openchart-core';
+import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import { encodingRows } from '../composition';
 import { requireRefineOperation } from '../refine/controls';
 import {
   callInput,
@@ -26,12 +27,48 @@ function rangeInput(input: unknown) {
 function withAxisRange(channel: EncodingChannel, min: number | null, max: number | null) {
   if (channel.type !== 'quantitative')
     throw new OperationRefusedError('Axis ranges apply to number axes.');
+  if (channel.scale?.type === 'log' && min !== null && min <= 0)
+    throw new OperationRefusedError('A log scale needs a minimum above zero.');
+  if (channel.scale?.type === 'log' && max !== null && max <= 0)
+    throw new OperationRefusedError('A log scale needs a maximum above zero.');
   const scale = { ...channel.scale };
   delete scale.domain;
   if (min === null) delete scale.domainMin;
   else scale.domainMin = min;
   if (max === null) delete scale.domainMax;
   else scale.domainMax = max;
+  const next: EncodingChannel = { ...channel, scale };
+  if (!Object.keys(scale).length) delete next.scale;
+  return next;
+}
+
+function withScaleType(channel: EncodingChannel, chart: ChartSpec, type: 'linear' | 'log') {
+  if (channel.type !== 'quantitative')
+    throw new OperationRefusedError('Log scale applies to number axes.');
+  if (type === 'log') {
+    const count = encodingRows(chart).filter((row) => {
+      const value = row[channel.field];
+      return typeof value !== 'number' || !Number.isFinite(value) || value <= 0;
+    }).length;
+    if (count)
+      throw new OperationRefusedError(
+        `Log scale needs values above zero. ${count} ${count === 1 ? 'value is' : 'values are'} zero or below.`,
+      );
+    const { domain, domainMin, domainMax } = channel.scale ?? {};
+    const min = domainMin ?? domain?.[0];
+    const max = domainMax ?? domain?.[1];
+    if (typeof min === 'number' && min <= 0)
+      throw new OperationRefusedError(
+        'Log scale needs a minimum above zero. Clear the range minimum first.',
+      );
+    if (typeof max === 'number' && max <= 0)
+      throw new OperationRefusedError(
+        'Log scale needs a maximum above zero. Clear the range maximum first.',
+      );
+  }
+  const scale = { ...channel.scale };
+  if (type === 'linear') delete scale.type;
+  else scale.type = type;
   const next: EncodingChannel = { ...channel, scale };
   if (!Object.keys(scale).length) delete next.scale;
   return next;
@@ -53,8 +90,19 @@ function tickCountInput(input: unknown) {
 
 function withTickCount(channel: EncodingChannel, axis: Axis, count: number | null) {
   const config = { ...axisConfig(channel, axis) };
+  delete config.tickStep;
   if (count === null) delete config.tickCount;
   else config.tickCount = count;
+  return { ...channel, axis: config };
+}
+
+function withTickStep(channel: EncodingChannel, axis: Axis, step: number | null) {
+  if (channel.type !== 'quantitative')
+    throw new OperationRefusedError('Tick intervals apply to number axes.');
+  const config = { ...axisConfig(channel, axis) };
+  delete config.tickCount;
+  if (step === null) delete config.tickStep;
+  else config.tickStep = step;
   return { ...channel, axis: config };
 }
 
@@ -84,8 +132,9 @@ export const refineAxisScaleOperations = [
       type: readOneOf(input, 'type', ['linear', 'log']),
     }),
     label: ({ axis, type }) => `Use a ${type} scale on the ${AXIS_NAMES[axis]}`,
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { axis, type }) => {
+      requireRefineOperation(project, 'axis.setScaleType');
+      return axisEdit(project, axis, (channel, chart) => withScaleType(channel, chart, type));
     },
   }),
   defineOperation({
@@ -101,8 +150,9 @@ export const refineAxisScaleOperations = [
       step === null
         ? `Use automatic tick spacing on the ${AXIS_NAMES[axis]}`
         : `Show a tick every ${step} on the ${AXIS_NAMES[axis]}`,
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { axis, step }) => {
+      requireRefineOperation(project, 'axis.setTickStep');
+      return axisEdit(project, axis, (channel) => withTickStep(channel, axis, step));
     },
   }),
   defineOperation({

@@ -19,10 +19,10 @@ function orientationOf({ x, y }: ChartSpec['encoding']): ChartShape['orientation
   return 'other';
 }
 
-/** The color field that represents series, excluding a color on the category itself. */
+/** The series color field, excluding continuous color and the category itself. @throws Never. */
 export function seriesField(chart: ChartSpec): string | undefined {
   const { color, x, y } = chart.encoding;
-  if (!color || !('field' in color)) return undefined;
+  if (!color || !('field' in color) || color.type === 'quantitative') return undefined;
   const category =
     markOf(chart) === 'arc'
       ? color.field

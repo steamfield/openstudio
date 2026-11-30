@@ -54,10 +54,52 @@ function withPalette(chart: ChartSpec, scheme: string | null): ChartSpec {
     throw new OperationRefusedError('This chart has one color. Color the bars by category first.');
   const next = { ...color, scale: { ...color.scale } };
   delete next.scale.range;
-  delete next.highlight;
   if (scheme === null) delete next.scale.scheme;
   else next.scale.scheme = scheme;
   return checkedEncoding(chart, { ...chart.encoding, color: next });
+}
+
+function withByValue(chart: ChartSpec, scheme: string | null): ChartSpec {
+  const encoding = { ...chart.encoding };
+  if (scheme === null) {
+    // Only value coloring is turned off; category colors are not this control's to remove.
+    const color = encoding.color;
+    if (!color || !('field' in color) || color.type !== 'quantitative') return chart;
+    delete encoding.color;
+    return checkedEncoding(chart, encoding);
+  }
+  const value = [encoding.x, encoding.y].find((channel) => channel?.type === 'quantitative');
+  if (!value) throw new OperationRefusedError('This chart has no value axis.');
+  encoding.color = { field: value.field, type: 'quantitative', scale: { scheme } };
+  const mark = typeof chart.mark === 'string' ? chart.mark : { ...chart.mark };
+  if (typeof mark === 'object') {
+    delete mark.fill;
+    delete mark.stroke;
+    if ('color' in mark) delete mark.color;
+  }
+  const next = checkedEncoding(chart, encoding);
+  next.mark = mark;
+  return next;
+}
+
+function withUnmutedColors(chart: ChartSpec, edit: (chart: ChartSpec) => ChartSpec): ChartSpec {
+  const color = chart.encoding.color;
+  if (!color || !('field' in color) || color.highlight === undefined) return edit(chart);
+  const unhighlighted = { ...color };
+  delete unhighlighted.highlight;
+  const changed = edit(checkedEncoding(chart, { ...chart.encoding, color: unhighlighted }));
+  return checkedEncoding(changed, {
+    ...changed.encoding,
+    color: { ...color, ...changed.encoding.color, highlight: color.highlight },
+  });
+}
+
+function withHighlightColor(chart: ChartSpec, color: string): ChartSpec {
+  const values = highlightOf(chart);
+  if (!values.length) throw new OperationRefusedError('Turn on highlight first.');
+  return withUnmutedColors(chart, (unhighlighted) =>
+    values.reduce((next, name) => withSeriesColor(next, name, color), unhighlighted),
+  );
 }
 
 function withSingleColor(chart: ChartSpec, color: string): ChartSpec {
@@ -116,11 +158,6 @@ function withHighlight(chart: ChartSpec, values: string[]): ChartSpec {
       );
   }
   const next = { ...color, highlight: values };
-  if (color.scale) {
-    next.scale = { ...color.scale };
-    delete next.scale.range;
-    delete next.scale.scheme;
-  }
   return checkedEncoding(chart, { ...chart.encoding, color: next });
 }
 
@@ -138,8 +175,9 @@ export const refineColorOperations = [
       scheme === null
         ? 'Stop coloring by value'
         : `Color the ${deriveChartType(project.spec) === 'column' ? 'columns' : 'bars'} by value with the ${paletteName(scheme)} palette`,
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { scheme }) => {
+      requireRefineOperation(project, 'colors.setByValue');
+      return chartEdit(project, (chart) => withByValue(chart, scheme));
     },
   }),
   defineOperation({
@@ -147,8 +185,9 @@ export const refineColorOperations = [
     callInput: callInput<{ color: string }>(),
     parse: (input) => ({ color: hexColor(input) }),
     label: ({ color }) => `Set the highlight color to ${color}`,
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { color }) => {
+      requireRefineOperation(project, 'colors.setHighlightColor');
+      return chartEdit(project, (chart) => withHighlightColor(chart, color));
     },
   }),
   defineOperation({
@@ -171,7 +210,11 @@ export const refineColorOperations = [
     },
     run: (project, { ref, color }) => {
       requireRefineOperation(project, 'colors.setSeriesColor');
-      return chartEdit(project, (chart) => withSeriesColor(chart, ref.name, color));
+      return chartEdit(project, (chart) =>
+        withUnmutedColors(chart, (unhighlighted) =>
+          withSeriesColor(unhighlighted, ref.name, color),
+        ),
+      );
     },
   }),
   defineOperation({
@@ -182,12 +225,8 @@ export const refineColorOperations = [
         readOneOf(value, field, SUPPORTED_SCHEME_NAMES),
       ),
     }),
-    label: ({ scheme }, project) => {
-      const chart = chartOf(project.spec);
-      const label =
-        scheme === null ? 'Use the theme palette' : `Use the ${paletteName(scheme)} palette`;
-      return label + (chart && highlightOf(chart).length ? ' and turn off highlight' : '');
-    },
+    label: ({ scheme }) =>
+      scheme === null ? 'Use the theme palette' : `Use the ${paletteName(scheme)} palette`,
     run: (project, { scheme }) => {
       requireRefineOperation(project, 'colors.setPalette');
       return chartEdit(project, (chart) => withPalette(chart, scheme));

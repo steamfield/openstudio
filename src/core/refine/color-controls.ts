@@ -6,8 +6,20 @@ import { categoryField, seriesColors, singleColorOf } from '../series-style';
 import type { RefineControl } from './controls';
 /** Reads color operation inputs and bounds their edits. @throws Error From swatch resolution or an invalid reference. */
 export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
-  'colors.setByValue': { read: () => ({ scheme: null }), touches: () => [] },
-  'colors.setHighlightColor': { read: () => ({ color: '' }), touches: () => [] },
+  'colors.setByValue': {
+    read: (chart: ChartSpec) => ({
+      scheme: colorModeOf(chart) === 'value' ? paletteOf(chart) : null,
+    }),
+    touches: () => ['/encoding/color', '/mark/fill', '/mark/stroke', '/mark/color'],
+  },
+  'colors.setHighlightColor': {
+    read: (chart: ChartSpec) => {
+      const color = seriesColors(chart).get(highlightOf(chart)[0]);
+      if (color === undefined) throw new Error('There is no editable highlight color.');
+      return { color };
+    },
+    touches: () => ['/encoding/color/scale'],
+  },
   'colors.setSeriesColor': {
     read: (chart: ChartSpec, input: unknown) => {
       const ref = readRef(input, 'ref');
@@ -34,9 +46,12 @@ export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = 
 };
 
 /** Reads the color mode. @throws Never. */
-export function colorModeOf(chart: ChartSpec): 'single' | 'category' | 'series' | 'highlight' {
+export function colorModeOf(
+  chart: ChartSpec,
+): 'single' | 'category' | 'series' | 'highlight' | 'value' {
   const color = chart.encoding.color;
   if (!color || !('field' in color)) return 'single';
+  if (color.type === 'quantitative') return 'value';
   if (highlightOf(chart).length) return 'highlight';
   return markOf(chart) !== 'arc' && color.field === categoryField(chart) ? 'category' : 'series';
 }
