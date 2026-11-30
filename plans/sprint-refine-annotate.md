@@ -1981,6 +1981,14 @@ Scaffold: 409357a
 
 Decisions (settled 2026-11-30): rows the boards omit (Title, Show axis, Zero baseline) stay, in the brief's order; when an authored range exists the invalid-range body ends "The chart keeps its last range until this is fixed." (otherwise "…its automatic range…"); no percent control (the parsed `%` is kept, custom mode covers it); Date labels lists Automatic first; metas as drafted ("Time axis" for temporal axes); Publish copy "N points fall outside the Y axis." with context "Data · At W px". The Refine length check runs in Vitest browser mode (no Playwright boundary).
 
+| Lane | Size | Model | Owns files | Status | Branch |
+| --- | --- | --- | --- | --- | --- |
+| a | M | gpt-6.1-sol | `src/core/operations/refine-axis-scale.ts`, `src/core/operations/refine-colors.ts`, `src/core/refine/axis-scale-controls.ts`, `src/core/refine/color-controls.ts`, `src/core/operations/should-core-regressions.test.ts` (new) | pending |  |
+| b | M | gpt-6.1-sol | `src/core/operations/refine-marks.ts`, `src/core/operations/refine-legend-labels.ts`, `src/core/refine/mark-controls.ts`, `src/core/refine/legend-label-controls.ts`, `src/core/operations/should-marks-regressions.test.ts` (new) | pending |  |
+| c | M | gpt-6.1-sol | `src/steps/visualize/refine/AxisScaleRows.tsx` (new), `src/steps/visualize/refine/AxisSection.tsx`, `src/steps/visualize/refine/HighlightRows.tsx`, `src/steps/visualize/refine/ValueColors.tsx` (new), `src/steps/visualize/refine/ColorsSection.tsx`, `src/steps/visualize/refine/ContrastNote.tsx` (new), `src/steps/visualize/refine/LinesSection.tsx`, `src/steps/visualize/refine/LabelsSection.tsx`, `src/steps/visualize/refine/should-regressions.browser.test.tsx` (new) | pending |  |
+
+8/c runs after 6/a merges (both edit `AxisSection.tsx`) and after 8/a and 8/b, whose operations its controls apply.
+
 **Corrected lane table**
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
