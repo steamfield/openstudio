@@ -1,6 +1,6 @@
 # 07. Annotate: text, annotations and tooltips
 
-> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Status:** DONE (2026-11-30): shipped with 06 through `plans/sprint-refine-annotate.md`, phases tagged `ra-phase-1` to `ra-phase-10` and `ra-final`, merged to main. Editor phone layouts were dropped (laptop-only editor, README decision 2026-11-30). Follow-ups are in the sprint Log and the README's next-action column
 > **Technical RFC:** [technical/07-annotations-and-text.md](technical/07-annotations-and-text.md) (reviewed 2026-11-29)
 > **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
 > **Author:** Riley Hilliard

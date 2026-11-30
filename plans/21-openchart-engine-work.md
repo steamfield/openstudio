@@ -1,6 +1,6 @@
 # 21. OpenChart engine work
 
-> **Status:** ONGOING. Items land in OpenChart ahead of each consuming spec; RFC 09's plan carries table selection, table SVG and date formats as its phase 2. Engine bugs found so far: tryopendata/openchart#140, #141, #142, #146, #147, #148. #140, #141 and #142 are fixed in OpenChart 9.2.3, which OpenStudio uses from 2026-11-29; #146, #147 and #148 are open. The technical RFCs added the items under "Added by the technical RFCs"
+> **Status:** ONGOING. Items land in OpenChart ahead of each consuming spec; RFC 09's plan carries table selection, table SVG and date formats as its phase 2. Engine bugs found so far: tryopendata/openchart#140 to #142, #146 to #148, #151 to #157. Fixed and closed: #140 to #142 (9.2.3), #146 to #148, #151, #153 (9.4.0), #154 (9.5.0) and #156 (9.6.1); OpenStudio uses 9.6.1 from 2026-11-30. Open: #152 (pins on a folded line collide across series), #155 (WebKit table export parity) and #157 (edit-session selection has no accessible selected state). The RFC 06/07 engine items (sprint-refine-annotate phases 2 and 4) shipped in 9.4.0 to 9.6.0. The technical RFCs added the items under "Added by the technical RFCs"
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 0 onward (starts in the foundation phase and runs ahead of each consuming spec)
