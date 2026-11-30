@@ -551,8 +551,8 @@ Test cases (T1 node, `gpt-6.1-terra`; T2 browser, `gpt-6.1-sol`):
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | src/core/chart-types/carry-over.ts, src/core/chart-types/suggest.ts, src/steps/visualize/chart-type/Suggestions.tsx | contracts | src/core/chart-types/carry-over.test.ts, src/core/chart-types/suggest.test.ts, src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx | gpt-6.1-sol | pending | | T1's carry-over and suggest files, T2's tab cases and the typecheck pass |
-| b | M | src/steps/visualize/chart-type/CommitAlert.tsx, src/steps/visualize/chart-type/useCommitFailure.ts, src/steps/visualize/chart-type/ChartTypeTab.tsx, src/editor/EditorNotice.tsx, src/editor/canvas/RepeatsBanner.tsx, src/editor/RepeatFixes.tsx | contracts | src/editor/canvas/repeats-banner.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/visualize/chart-type/chart-type-operations.browser.test.tsx | gpt-6.1-sol | pending | | T2's repeats cases and the typecheck pass |
+| a | M | src/core/chart-types/carry-over.ts, src/core/chart-types/suggest.ts, src/steps/visualize/chart-type/Suggestions.tsx | contracts | src/core/chart-types/carry-over.test.ts, src/core/chart-types/suggest.test.ts, src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx | gpt-6.1-sol | merged | foreman/catalog-4a | T1's carry-over and suggest files, T2's tab cases and the typecheck pass |
+| b | M | src/steps/visualize/chart-type/CommitAlert.tsx, src/steps/visualize/chart-type/useCommitFailure.ts, src/steps/visualize/chart-type/ChartTypeTab.tsx, src/editor/EditorNotice.tsx, src/editor/canvas/RepeatsBanner.tsx, src/editor/RepeatFixes.tsx | contracts | src/editor/canvas/repeats-banner.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/visualize/chart-type/chart-type-operations.browser.test.tsx | gpt-6.1-sol | merged | foreman/catalog-4b | T2's repeats cases and the typecheck pass |
 
 ### Phase 5: Should types
 

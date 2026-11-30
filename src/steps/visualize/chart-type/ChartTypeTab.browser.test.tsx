@@ -181,7 +181,7 @@ test('a refused pick shows its sentence on the tab alert line and leaves the cha
   const before = await readDocument(studio);
   await tile(studio, 'Bars', 'Bar').click();
   const alert = studio.getByRole('tabpanel').getByRole('alert');
-  await expect.element(alert).toHaveTextContent(repeats);
+  await expect.element(alert.getByText(repeats, { exact: true })).toBeVisible();
   await expect.element(studio.getByRole('alert')).toHaveLength(1);
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(tile(studio, 'Bars', 'Bar')).toHaveAttribute('aria-selected', 'false');

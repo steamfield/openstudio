@@ -204,7 +204,9 @@ test('clearing Group by when Labels repeat shows the repeats sentence on the ale
   const before = await readDocument(studio);
   await expect.element(select(studio, 'Group by')).toHaveTextContent('company');
   await choose(studio, 'Group by', 'None');
-  await expect.element(studio.getByRole('tabpanel').getByRole('alert')).toHaveTextContent(repeats);
+  await expect
+    .element(studio.getByRole('tabpanel').getByRole('alert').getByText(repeats, { exact: true }))
+    .toBeVisible();
   await expect.element(studio.getByRole('alert')).toHaveLength(1);
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(select(studio, 'Group by')).toHaveTextContent('company');
