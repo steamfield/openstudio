@@ -4,6 +4,7 @@
  * cause. Posts the content height to the parent at startup and whenever it changes.
  */
 import type { EmbedDocument } from '@openstudio/core/embed-document';
+import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { readEmbedDocument } from '@openstudio/core/read-embed-document';
 import { type MountedVisualization, mountVisualization } from '@openstudio/mount';
 
@@ -85,6 +86,18 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     container.style.position = 'relative';
     heights = postHeights(container, view);
     const chart = readEmbedDocument(root.getElementById('openstudio-chart')?.textContent ?? '');
+    const params = new URLSearchParams(view.location.search);
+    chart.spec = imageSpec(chart.spec, {
+      ...DEFAULT_IMAGE_OPTIONS,
+      chartOnly: params.has('plain'),
+      background: params.has('transparent') ? 'transparent' : 'theme',
+    });
+    if (params.has('dark')) chart.darkMode = 'force';
+    if (params.has('static') && !('type' in chart.spec)) chart.spec.animation = false;
+    if (params.has('transparent')) {
+      root.documentElement.style.background = 'transparent';
+      root.body.style.background = 'transparent';
+    }
     stage.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:100%;';
     container.append(stage);
     mounted = mountVisualization(stage, chart.spec, {
@@ -102,8 +115,16 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     }
     await mounted.whenDrawn();
     if (failed) return stop;
-    stage.style.cssText = 'width:100%;';
+    stage.style.cssText = `width:100%;${params.has('static') ? 'pointer-events:none;' : ''}`;
     container.replaceChildren(stage);
+    if (chart.getTheData) {
+      const link = root.createElement('a');
+      link.href = 'data.csv';
+      link.textContent = 'Get the data';
+      link.style.cssText =
+        'display:block;text-align:right;font:11px/14px Inter,sans-serif;padding:0 12px 12px;';
+      container.append(link);
+    }
     heights.post();
     stopTheme = followTheme(view, chart, mounted);
   } catch (cause) {

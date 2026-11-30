@@ -16,6 +16,7 @@ declare module 'vitest/browser' {
 function inline(
   spec: EmbedDocument['spec'] = revenueSpec,
   darkMode: EmbedDocument['darkMode'] = 'off',
+  getTheData = false,
 ) {
   const host = document.createElement('div');
   host.id = 'openstudio-embed';
@@ -38,7 +39,7 @@ function inline(
     spec: { ...spec, animation: false },
     darkMode,
     width: 640,
-    getTheData: false,
+    getTheData,
   };
   script.textContent = JSON.stringify(chart);
   document.body.append(host, script);
@@ -290,4 +291,75 @@ test('a failure after the first draw destroys the mount and deliberately keeps t
   media.mockRestore();
   await commands.setEmbedColorScheme('light');
   expect([...host.childNodes]).toEqual([fallback]);
+});
+
+function query(search: string) {
+  const previous = location.href;
+  history.replaceState(null, '', `${location.pathname}${search}${location.hash}`);
+  onTestFinished(() => history.replaceState(null, '', previous));
+}
+
+test.each([true, false])('offers the data link only when enabled: %s', async (enabled) => {
+  const { host } = inline(revenueSpec, 'off', enabled);
+  await boot();
+  expect(
+    [...host.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]),
+  ).toEqual(enabled ? [['Get the data', 'data.csv']] : []);
+  await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
+});
+
+test('plain removes title and footer chrome while keeping the chart and data link', async () => {
+  query('?plain');
+  const { host } = inline(revenueSpec, 'off', true);
+  await boot();
+  expect(host.textContent).not.toContain('Amazon pulls away from its peers');
+  expect(host.textContent).not.toContain(
+    'Rounded example data; fiscal-year reporting periods differ.',
+  );
+  await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
+  await expect.element(page.getByRole('link', { name: 'Get the data' })).toBeVisible();
+});
+
+test('transparent clears the page and chart background', async () => {
+  query('?transparent');
+  const { host } = inline();
+  const bodyBackground = document.body.style.background;
+  const htmlBackground = document.documentElement.style.background;
+  onTestFinished(() => {
+    document.body.style.background = bodyBackground;
+    document.documentElement.style.background = htmlBackground;
+  });
+  await boot();
+  expect([
+    getComputedStyle(document.documentElement).backgroundColor,
+    getComputedStyle(document.body).backgroundColor,
+    host.querySelector('svg rect')?.getAttribute('fill'),
+  ]).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'transparent']);
+  await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
+});
+
+test('dark forces the dark chart even when the device and document are light', async () => {
+  await commands.setEmbedColorScheme('light');
+  query('?dark');
+  const { host } = inline();
+  await boot();
+  expect(host.querySelector('svg rect')?.getAttribute('fill')).not.toBe('#ffffff');
+  await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
+});
+
+test('static keeps the chart and data link visible without a hover tooltip', async () => {
+  query('?static');
+  const authored = structuredClone(revenueSpec);
+  authored.data = revenueSpec.data.filter((row) => row.company === 'Amazon');
+  const { host } = inline(authored, 'off', true);
+  await boot();
+  const plot = page.getByLabelText('Amazon: line with 6 data points');
+  await expect.element(plot).toBeVisible();
+  const bounds = plot.element().getBoundingClientRect();
+  const area = host.getBoundingClientRect();
+  await page
+    .elementLocator(host)
+    .hover({ position: { x: bounds.right - 1 - area.left, y: bounds.top + 1 - area.top } });
+  expect(page.getByRole('tooltip').elements()).toEqual([]);
+  await expect.element(page.getByRole('link', { name: 'Get the data' })).toBeVisible();
 });
