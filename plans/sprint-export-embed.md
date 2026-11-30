@@ -159,6 +159,23 @@ Checkpoint: none
 | a | L | apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSection.browser.test.tsx, apps/web/src/steps/publish/PublishStep.tsx, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/editor/state/selectors.ts | RFC 11 Interface, Errors, Test locally | | gpt-6.1-sol | pending | | Download embed and Test locally browser tests pass |
 | b | S | packages/core/src/operations/publish.ts, packages/core/src/operations/publish.test.ts | RFC 11 Project format and operations | | gpt-6.1-terra | pending | | operation tests pass |
 
+#### Lane a brief
+
+- Goal: the Publish aside's Embed section with "Download embed" and "Test locally", per RFC 11 "Interface" (Embed rows), "Errors" (embed rows) and "Test locally".
+- Interface: `downloadEmbed(project, width)` in `apps/web/src/editor/commands/embed-download.ts` fetches `embed/files.json` and every listed file from the editor's base URL, renders the fallback PNG through the same off-screen path as `image-export.ts` (reference width `state.width`, 2x; a table draws its first page), reads Inter's bytes from an `?url` import of `apps/web/src/assets/InterVariable.woff2`, calls `embedDocument` and `embedFolder`, zips the result with fflate and downloads `<slug>.zip`. `openTestEmbed(project, width)` in `test-embed.ts` builds `index.html` with `embedFolder`, `runtimeBase` the absolute URL of the editor's `embed/runtime/`, stylesheet, fonts and fallback as `blob:` URLs, opens it as a `blob:` URL without `noopener`, then sets `opener = null`; blob URLs are revoked when the editor leaves the chart. `EmbedSection.tsx` renders the sentence, "Download embed" (the screen's primary button: `primaryAction`'s `'export'` now points at it, and Export image stays secondary), "Test locally", Segmented "Code" (Responsive, Iframe) over `CodeBlock` "Embed code", and the help line. The aside order becomes Checks, Embed, Image, footer.
+- Behavior: the snippets exactly as RFC 11's Interface rows (responsive `div[data-openstudio]` plus `embed.js`; iframe with title, `width="100%"`, the measured height and `style="border:0"`), with `https://YOUR-SITE/<slug>/`. "Making embed…" while working. `EmbedRefusedError` shows its sentence inline under Download embed. A failed fetch or fallback render shows "The embed could not be made. Reload the page and try again.", logs once with the path, and downloads nothing. A blocked tab shows "Your browser blocked the new tab. Allow pop-ups for this site, then try again." inline.
+- Tests: RFC 11 "Testing", Download embed and Test locally cases (fflate unzip with the full path list; withheld column absent from every file for a chart and a map with points; snippet names the slug; table `fallback.png` decodes at twice the reference width; inline refusal; `files.json` 404 notice through a fetch route the test controls; the `</script><img onerror>` cell opens a tab that draws and runs no injected code; blocked `window.open` message). Move the dependency on fflate only if it is already in `apps/web/package.json`; otherwise ask.
+- Out of scope: Get the data (phase 5), URL parameters, dark mode beyond `'off'`.
+- Done when: those browser tests, `bunx vitest run apps/web/src/steps/publish apps/web/src/editor`, lint and typecheck pass.
+
+#### Lane b brief
+
+- Goal: the two operation changes in RFC 11 "Project format and operations".
+- Interface: `published.turnOffGetTheData` (new, input `{}`, label "Turn off Get the data", refused with `OperationRefusedError` "Get the data is already off." when already off); `published.setGetTheData` now requires at least one column and refuses an empty list with `OperationInputError` "“columns” must name at least one column. Turn off Get the data instead."
+- Tests: `operations/publish.test.ts` cases for the new operation's result, label and refusal, and the empty-list refusal, through the public operation registry the existing tests use.
+- Out of scope: the switch UI (phase 5 lane b).
+- Done when: `bunx vitest run packages/core/src/operations/publish.test.ts`, lint and typecheck pass.
+
 ### Phase 5: Get the data, URL parameters, and the built embed across hosts
 
 Demo: turn on "Get the data" with two columns; the embed shows the link and downloads only those; `?plain&transparent&dark&static` change the reader's page; `bunx playwright test e2e/embed.spec.ts` passes.
@@ -170,6 +187,27 @@ Checkpoint: none
 | a | M | packages/embed/src/runtime.ts, packages/embed/src/runtime.browser.test.ts | RFC 11 phase 3 | | gpt-6.1-terra | pending | | runtime tests for the link and each parameter pass |
 | b | S | apps/web/src/steps/publish/GetTheData.tsx, apps/web/src/steps/publish/GetTheData.browser.test.tsx | RFC 11 Interface (Get the data) | | gpt-6.1-terra | pending | | switch and column list browser tests pass |
 | c | M | e2e/embed.spec.ts, e2e/support/embed.ts, playwright.config.ts | RFC 11 Testing (Playwright) | | gpt-6.1-sol | pending | | each case names its boundary and passes |
+
+#### Lane a brief
+
+- Goal: the reader-side "Get the data" link and the URL parameters in the runtime, per RFC 11 phase 3 and `project/EmbedPage.dc.html`.
+- Interface: `runtime.ts` shows a "Get the data" link to `data.csv` beside the chart when the document's `getTheData` is true, and reads `plain`, `transparent`, `dark` and `static` from the page URL's query: `plain` hides the title and footer chrome, `transparent` clears the page and chart background, `dark` forces dark mode, `static` mounts without hover or animation.
+- Tests: runtime browser cases from an inline document, one per parameter plus the link on and off, each asserting the whole visible result.
+- Out of scope: the editor switch (lane b), Playwright (lane c).
+- Done when: `bunx vitest run --project embed`, lint and typecheck pass.
+
+#### Lane b brief
+
+- Goal: the "Get the data" switch and column list in the Embed section, per RFC 11 Interface and `project/PublishVariants.dc.html`.
+- Interface: `GetTheData.tsx` renders a `Switch` "Get the data" and, when on, a checkbox list of the shipped columns; turning it on calls `published.setGetTheData` with every shipped column, unticking the last column is disabled with its reason, and turning it off calls `published.turnOffGetTheData`. `EmbedSection.tsx` mounts it (one line; ask if more is needed).
+- Tests: browser cases for on, off, choosing two columns, the disabled last column, and that the downloaded folder's `data.csv` holds only the chosen columns.
+- Done when: those browser tests, lint and typecheck pass.
+
+#### Lane c brief
+
+- Goal: RFC 11's Playwright cases in `e2e/embed.spec.ts`, each naming its boundary: built runtime across origins and hosts (root, subpath, object-storage emulation with exact paths only; host page on a second origin; iframe height matches content; 390px host width redraws), no-script fallback, fidelity screenshot against the editor's paper within an anti-aliasing tolerance, and deployment wiring (`dist/embed/files.json`, every file served, OpenChart's stylesheet applied, gzip sizes under a ratchet budget recorded in the spec).
+- Interface: helpers in `e2e/support/embed.ts`; static servers started per test and closed in a finalizer; `playwright.config.ts` changes only to add what the servers need.
+- Done when: `bunx playwright test e2e/embed.spec.ts` passes three times in a row, lint and typecheck pass.
 
 ## Log
 
