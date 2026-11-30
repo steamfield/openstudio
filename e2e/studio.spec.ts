@@ -78,7 +78,8 @@ test('imports, corrects data, recommends a chart, edits, undoes, reloads, and ex
   const svg = await textOf(exported);
   expect(svg).toContain('A considered comparison');
   expect(svg).toContain('85.1');
-  expect(svg).not.toContain('NaN');
+  // The export embeds its fonts as base64, whose letters can spell NaN; check everything else.
+  expect(svg.replace(/url\('data:[^']*'\)/g, '')).not.toContain('NaN');
 });
 
 test('invalid imports are actionable and do not replace the current document', async ({ page }) => {
