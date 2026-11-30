@@ -205,9 +205,9 @@ describe('data.setColumnHidden', () => {
         value: 'revenue',
         ...(owner === 'columns' && { owner }),
       }).project;
-      return applied(stacked, 'chartType.compose', {
+      return applied(stacked, 'chartType.choose', {
         type: 'line',
-        roles: { x: 'year', y: 'revenue', series: 'company', end: '' },
+        assignment: { labels: ['year'], values: ['revenue'], groupBy: ['company'] },
       }).project;
     }
 

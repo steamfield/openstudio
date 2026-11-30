@@ -2,14 +2,15 @@
  * `data.setHeaderRow` and `data.transpose`: reading the source's cells as written again with the
  * first row as data or as the header, and with rows and columns swapped. Both rename every
  * column, so when the chart reads a column the new headings lack they pick its fields again the
- * way choosing its type in Chart type does (`pickedSpec`), in the same undo step, with the notice
+ * way choosing its type in Chart type does, in the same undo step, with the notice
  * "The chart's fields were chosen again for the new headings." A recipe step cannot be picked
  * again, so a step on a vanished column refuses the change.
  */
 
 import type { FieldMetadata } from '@opendata-ai/openchart-core';
-import { pickedSpec } from '../chart-type';
-import { compose, isComposition } from '../composition';
+import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
+import { chartTypeDef } from '../chart-types/registry';
+import { encodingRows } from '../composition';
 import { DEFAULT_READING, dataColumns, rereadSource } from '../import/reading';
 import type { ImportedData } from '../import/types';
 import { prepareSpec } from '../prepare-spec';
@@ -49,8 +50,6 @@ export type TransposeInput = Record<string, never>;
 const MAX_SWAPPED_ROWS = 1000;
 const COUNT = new Intl.NumberFormat('en-US');
 const FIELDS_CHOSEN_AGAIN = "The chart's fields were chosen again for the new headings.";
-/** No fields picked, for the table view `compose` builds from every column. */
-const NO_ROLES = { x: '', y: '', series: '', end: '' };
 
 /**
  * Refuses a swap that would make more than 1,000 columns.
@@ -152,7 +151,11 @@ function withSource(
 /** The new source prepared through the recipe and shown as a table of every column. */
 function preparedTable(project: StudioProject): StudioProject {
   const spec = { ...project.spec, data: project.source, fields: project.sourceFields };
-  const table = { ...project, sourceColumns: undefined, spec: compose(spec, 'table', NO_ROLES) };
+  const table = {
+    ...project,
+    sourceColumns: undefined,
+    spec: chartTypeDef('table')!.build(spec, {}),
+  };
   return { ...table, spec: prepareSpec(table, table.recipe) };
 }
 
@@ -171,11 +174,19 @@ function preparedAgain(
   const available = new Set(table.spec.data.flatMap(Object.keys));
   const lost = chartColumns(previous.spec).find((column) => !available.has(column));
   if (lost === undefined) return prepareProject(project, project.recipe);
-  const type = previous.chartType;
-  if (!isComposition(type))
+  const def = chartTypeDef(previous.chartType);
+  if (!def)
     throw new OperationRefusedError(`${lost} is used by the chart. Choose another field first.`);
-  const spec = pickedSpec(table.spec, type, undefined, null) ?? table.spec;
-  return { project: { ...updateSpec(table, spec), chartType: type }, notice: FIELDS_CHOSEN_AGAIN };
+  const spec = def.build(
+    table.spec,
+    autoAssign(
+      def,
+      profileColumns(table.spec),
+      encodingRows(table.spec),
+      readAssignment(previous.spec),
+    ),
+  );
+  return { project: updateSpec(table, spec), notice: FIELDS_CHOSEN_AGAIN };
 }
 
 /**

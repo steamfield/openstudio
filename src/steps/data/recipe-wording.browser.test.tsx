@@ -83,8 +83,8 @@ function stackedCompanies(): StudioProject {
   };
   return after(
     prepareProject(tableProject(importDelimited(wide, counter())), [stack]),
-    'chartType.compose',
-    { type: 'line', roles: { x: 'year', y: 'revenue', series: 'company', end: '' } },
+    'chartType.choose',
+    { type: 'line', assignment: { labels: ['year'], values: ['revenue'], groupBy: ['company'] } },
   );
 }
 

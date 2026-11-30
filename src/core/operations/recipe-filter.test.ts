@@ -93,8 +93,8 @@ function chartWithBrokenSort(): StudioProject {
   const sorted = after(table, 'recipe.setSort', {
     by: [{ column: 'Region', direction: 'descending' }],
   });
-  const roles = { x: 'year', y: 'value', series: '', end: '' };
-  const lines = after(sorted, 'chartType.compose', { type: 'line', roles });
+  const assignment = { labels: ['year'], values: ['value'] };
+  const lines = after(sorted, 'chartType.choose', { type: 'line', assignment });
   const imported = importDelimited('year,value\n2024,7\n2025,8\n2026,0', newId);
   return after(lines, 'data.replaceData', { imported, mapping: {} });
 }

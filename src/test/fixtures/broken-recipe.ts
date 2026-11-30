@@ -45,8 +45,8 @@ export function brokenFilterChart(): StudioProject {
   const table = tableProject(
     importDelimited('Region,year,value\nWest,2024,4\nEast,2024,6\nWest,2025,5', counter()),
   );
-  const roles = { x: 'year', y: 'value', series: '', end: '' };
-  const lines = after(prepareProject(table, [westOnly]), 'chartType.compose', { type: 'line', roles });
+  const assignment = { labels: ['year'], values: ['value'] };
+  const lines = after(prepareProject(table, [westOnly]), 'chartType.choose', { type: 'line', assignment });
   const charted = after(lines, 'document.rename', { title: 'Western sales' });
   const replacement = importDelimited('year,value\n2024,7\n2025,8\n2026,9', counter('n'));
   const { Region: _region, ...sourceFields } = charted.sourceFields ?? {};

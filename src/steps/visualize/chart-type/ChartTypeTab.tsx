@@ -1,28 +1,29 @@
-/** The Chart type tab's notice, field roles, suggestions and gallery. */
+/** Wires the Chart type tab's sections to one refusal state. */
 import type { JSX } from 'react';
-import type { SupportedSpec } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
-import { CompositionFields } from './CompositionFields';
+import { ColumnsSection } from './ColumnsSection';
+import { CommitAlert } from './CommitAlert';
 import { CustomChartNotice } from './CustomChartNotice';
 import { Suggestions } from './Suggestions';
 import { Gallery } from './TypeGallery';
+import { useCommitFailure } from './useCommitFailure';
 
-function compositionKey(spec: SupportedSpec): string {
-  return JSON.stringify([
-    spec.data[0] && Object.keys(spec.data[0]),
-    'type' in spec ? spec.type : spec.mark,
-  ]);
-}
-
-/** The Chart type tab. */
+/**
+ * Shows the chart type sections with shared operation commands and failures.
+ * @throws Never.
+ */
 export function ChartTypeTab(): JSX.Element {
-  const { spec } = useEditor();
+  const commands = useEditor();
+  const { spec } = commands;
+  const commit = useCommitFailure(spec);
+  const props = { spec, commands, commit };
   return (
     <div className="grid">
       <CustomChartNotice />
-      <CompositionFields key={compositionKey(spec)} />
-      <Suggestions />
-      <Gallery />
+      <ColumnsSection {...props} />
+      <Suggestions {...props} />
+      <Gallery {...props} />
+      <CommitAlert failure={commit.failure} />
     </div>
   );
 }

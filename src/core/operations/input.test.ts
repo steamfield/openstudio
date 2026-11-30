@@ -13,11 +13,9 @@ import type { OperationName } from './types';
 const project = newProject(revenueSpec);
 const imported = { rows: [], key: 'id', fields: { Year: 'currency' } };
 
-class Roles {
-  x = 'year';
-  y = 'revenue';
-  series = '';
-  end = '';
+class Assignment {
+  labels = ['year'];
+  values = ['revenue'];
 }
 
 describe('operation input', () => {
@@ -67,28 +65,28 @@ describe('operation input', () => {
       '“draft.y” must be text.',
     ],
     [
-      'composition roles without a vertical field',
-      'chartType.compose',
-      { type: 'bar', roles: { x: 'year', series: '', end: '' } },
-      '“roles.y” must be text.',
-    ],
-    [
-      'composition roles from a class',
+      'an assignment whose Values is not a list',
       'chartType.choose',
-      { type: 'bar', roles: new Roles() },
-      '“roles” must be an object.',
+      { type: 'bar', assignment: { labels: ['year'], values: 'revenue' } },
+      '“assignment.values” must be a list of column names.',
     ],
     [
-      'suggestion roles without a question',
-      'chartType.applySuggestion',
-      { id: 'line', roles: { time: 'year' } },
-      '“question” must be one of comparison, change, distribution, composition, geography, relationships.',
+      'an assignment from a class',
+      'chartType.choose',
+      { type: 'bar', assignment: new Assignment() },
+      '“assignment” must be an object.',
     ],
     [
-      'a suggestion role that is not text',
-      'chartType.applySuggestion',
-      { id: 'line', question: 'change', roles: { time: 2021 } },
-      '“roles.time” must be text.',
+      'an assignment that is not an object',
+      'chartType.choose',
+      { type: 'line', assignment: false },
+      '“assignment” must be an object.',
+    ],
+    [
+      'an assigned column that is not text',
+      'chartType.choose',
+      { type: 'line', assignment: { labels: [2021] } },
+      '“assignment.labels” must be a list of column names.',
     ],
     [
       'a column index that is text',

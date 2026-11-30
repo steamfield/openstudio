@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { revenueSpec } from '../../samples/patterns';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { newProject, updateSpec } from '../project';
 import type { OperationName } from './types';
 
 const project = newProject({ ...rates, mark: 'point' });
-const roles = { x: 'Year', y: 'Revenue', series: 'Company', end: '' };
 const responsive = { preserveEnd: true, labelSummary: true };
 
 describe('Chart type operations', () => {
@@ -14,7 +14,7 @@ describe('Chart type operations', () => {
       project,
       { name: 'chartType.choose', input: { type: 'line' } },
       { ...updateSpec(project, { ...rates, mark: 'line', responsive }), chartType: 'line' },
-      'Change chart type to Lines',
+      'Change chart type to Line',
     );
   });
 
@@ -26,73 +26,17 @@ describe('Chart type operations', () => {
     });
   });
 
-  it('refuses Scatter when the current axes do not contain two numeric fields', () => {
-    expect(run(newProject(rates), 'chartType.choose', { type: 'point' })).toMatchObject({
+  it('refuses Scatter when the data does not contain two numeric fields', () => {
+    expect(run(newProject(revenueSpec), 'chartType.choose', { type: 'point' })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message: 'Scatter plots require two numeric fields.',
-    });
-  });
-
-  it('applies the selected composition roles and records its type', () => {
-    const line = newProject(rates);
-    expectEdit(
-      line,
-      { name: 'chartType.compose', input: { type: 'line', roles } },
-      {
-        ...updateSpec(line, {
-          ...rates,
-          encoding: { ...rates.encoding, y: { field: 'Revenue', type: 'quantitative' } },
-          responsive,
-        }),
-        chartType: 'line',
-      },
-      'Plot Year across and Revenue up as Lines',
-    );
-  });
-
-  it('refuses a composition without the required fields', () => {
-    expect(
-      run(project, 'chartType.compose', { type: 'line', roles: { ...roles, y: '' } }),
-    ).toMatchObject({
-      ok: false,
-      reason: 'refused',
-      message: 'Choose fields for both axes before applying the composition.',
-    });
-  });
-
-  it('recomputes a suggestion by id and records its type', () => {
-    expectEdit(
-      project,
-      { name: 'chartType.applySuggestion', input: { id: 'trend' } },
-      {
-        ...updateSpec(project, {
-          ...rates,
-          encoding: {
-            x: { field: 'Year', type: 'temporal' },
-            y: { field: 'Rate', type: 'quantitative' },
-            color: { field: 'Company', type: 'nominal' },
-          },
-        }),
-        chartType: 'line',
-      },
-      'Use the suggestion “Trace change over time”',
-    );
-  });
-
-  it('refuses an id outside the current suggestions', () => {
-    const empty = newProject({ ...rates, data: [] });
-    expect(run(empty, 'chartType.applySuggestion', { id: 'trend' })).toMatchObject({
-      ok: false,
-      reason: 'refused',
-      message: expect.stringMatching(/suggestion/i),
+      message: 'Needs two numeric columns',
     });
   });
 
   it.each<[OperationName, unknown, string]>([
-    ['chartType.choose', { type: 'donut' }, 'type'],
-    ['chartType.compose', { type: 'line', roles: false }, 'roles'],
-    ['chartType.applySuggestion', { id: 3 }, 'id'],
+    ['chartType.choose', { type: 'unknown' }, 'type'],
+    ['chartType.choose', { type: 'line', assignment: false }, 'assignment'],
   ])('%s rejects malformed input', (name, input, field) => {
     expectBadInput(project, name, input, field);
   });

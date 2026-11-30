@@ -305,8 +305,11 @@ describe('editor commands: chart type edits', () => {
     };
     const spec = compose(original.spec, 'area', roles);
     const composition: TypedOperationCall = {
-      name: 'chartType.compose',
-      input: { type: 'area', roles },
+      name: 'chartType.choose',
+      input: {
+        type: 'area',
+        assignment: { labels: ['year'], values: ['revenue'], groupBy: ['company'] },
+      },
     };
     expect(commands.apply(composition)).toBe(true);
     const changed = dispatched.reduce(editorReducer, start);
