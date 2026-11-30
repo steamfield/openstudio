@@ -1,8 +1,9 @@
 /** Legend placement, visibility and value-label edits for Refine. */
 import type { LegendPosition } from '@opendata-ai/openchart-core';
-import { markOf } from '../chart-type';
 import { isNumberFormat } from '../number-format';
+import { highlightOf } from '../refine/color-controls';
 import { requireRefineOperation } from '../refine/controls';
+import { dataLabelsValue, endpointLabelsValue } from '../refine/readers';
 import { chartOf } from '../spec-kind';
 import {
   callInput,
@@ -43,8 +44,18 @@ export const refineLegendLabelOperations = [
     callInput: callInput<{ on: boolean }>(),
     parse: (input) => ({ on: readBoolean(input, 'on') }),
     label: ({ on }) => (on ? 'Label only highlighted bars' : 'Label every bar'),
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { on }) => {
+      requireRefineOperation(project, 'labels.setHighlightedOnly');
+      return chartEdit(project, (chart) => {
+        if (dataLabelsValue(chart) === 'none')
+          throw new OperationRefusedError('Show value labels first.');
+        if (on && !highlightOf(chart).length)
+          throw new OperationRefusedError('Turn on highlight first.');
+        const labels = { ...(typeof chart.labels === 'object' ? chart.labels : {}) };
+        if (on) labels.highlightedOnly = true;
+        else delete labels.highlightedOnly;
+        return { ...chart, labels };
+      });
     },
   }),
   defineOperation({
@@ -58,8 +69,22 @@ export const refineLegendLabelOperations = [
       if (!prefix && !suffix) return 'Clear the endpoint label prefix and suffix';
       return `Set the endpoint label ${[prefix && `prefix to “${prefix}”`, suffix && `suffix to “${suffix}”`].filter(Boolean).join(' and ')}`;
     },
-    run: () => {
-      throw new Error('not implemented');
+    run: (project, { prefix, suffix }) => {
+      requireRefineOperation(project, 'labels.setEndpointAffixes');
+      return chartEdit(project, (chart) => {
+        if (endpointLabelsValue(chart) === 'off')
+          throw new OperationRefusedError('Show endpoint labels first.');
+        const endpointLabels = {
+          ...(typeof chart.endpointLabels === 'boolean'
+            ? { show: chart.endpointLabels }
+            : chart.endpointLabels),
+        };
+        if (prefix) endpointLabels.prefix = prefix;
+        else delete endpointLabels.prefix;
+        if (suffix) endpointLabels.suffix = suffix;
+        else delete endpointLabels.suffix;
+        return { ...chart, endpointLabels };
+      });
     },
   }),
   defineOperation({
@@ -127,10 +152,6 @@ export const refineLegendLabelOperations = [
       requireRefineOperation(project, 'labels.setFormat');
       return chartEdit(project, (chart) => {
         if (chart.labels === false) throw new OperationRefusedError('Show value labels first.');
-        if (markOf(chart) === 'arc' && (fields.prefix !== undefined || fields.suffix !== undefined))
-          throw new OperationRefusedError(
-            'Slice labels take a number format only, not a prefix or suffix.',
-          );
         const labels = { ...(typeof chart.labels === 'object' ? chart.labels : {}) };
         for (const key of LABEL_FIELDS) {
           if (fields[key] === '') delete labels[key];
