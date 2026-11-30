@@ -1,0 +1,134 @@
+# Plan: export-embed
+
+Skill: sprint. Profile: sprint. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.10/shared/scripts/plan_graph.py
+Started: 2026-11-30 (epoch 1796073478). Timebox: none. Landing branch: sprint/export-embed.
+Gate: `bun run lint && bun run typecheck && bun run test && bun run test:e2e` (about 240s), or `rr gate` (70 to 85s across hosts). Filtered tests: `bunx vitest run <path or pattern>`; one Playwright spec: `bunx playwright test e2e/<name>.spec.ts`. Typecheck: `bun run typecheck`.
+Runner: `rr gate` for the full gate; plain commands inside lanes.
+Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromium`.
+Suppressions: biome-ignore, @ts-expect-error, test.fixme
+Manifests: bun.lock
+
+Lanes run as Codex delegates through foreman (`foreman start <name> --new-worktree --from <scaffold sha> --setup "<worktree setup>" --contract <file> --write --model <model>`). Models: `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled ones, never a 6.2 model. Each contract carries the lane brief below, `.claude/rules/testing.md`, and foreman's own independent review step (read-only, `gpt-6.1-sol`). The orchestrator reviews every diff, runs `check-lane` and the gate before merging.
+
+## Spec
+
+Lands RFC 11 phases 1 to 3 (`plans/technical/11-export-and-embed-bundle.md`): the editor's chart drawing moves into a React-free mount module; Publish gets sized image export (PNG, SVG, JPG, presets, scale, background, chart only) and "Download data"; "Download embed" zips a self-contained folder whose runtime is a separate build, with "Test locally"; and "Get the data" plus the reader's URL parameters. First, the repo moves to the conventional workspace layout per the local-mode RFC's phase 0 (`plans/technical/16-local-mode.md`, Phases 0 and "Modules and boundaries"), because the embed runtime is a package that the editor and, later, the local server both ship.
+
+In scope: local-mode phase 0; RFC 11 phases 1, 2 and 3; every RFC 11 open decision as signed off (ship the runtime at its measured size with a ratchet, CSV as "Download data", no PDF, image settings not saved, no project file in the zip, table fallback is its first-page image, a "Site address" field remembered per browser, reader off in the embed).
+Out of scope: RFC 11 phase 4 (dark mode and theme fonts after RFC 10, the HTML table fallback); local mode phase 1a onward; RFC 13 hosting; new OpenChart features (gaps get an upstream issue on tryopendata/openchart).
+Assumptions:
+- Layout follows RFC 16: `apps/web` (`@openstudio/web`, private), `packages/core` (`@openstudio/core`, private). RFC 11's `src/mount/` becomes `packages/mount` (`@openstudio/mount`, private) and `src/embed/` becomes `packages/embed` (`@openstudio/embed`, private), because the embed runtime imports mount and a package must not import from `apps/`. RFC 11 paths below are re-pathed accordingly.
+- Inside `packages/core`: today's `src/core/*` becomes `packages/core/src/*`, `src/samples` becomes `packages/core/samples`, and the core-only fixtures become `packages/core/test/`, so every relative import inside them keeps its text. `exports`: `"./*": "./src/*.ts"`, `"./samples/*": "./samples/*.ts"`, `"./test/*": "./test/*.ts"`, all TypeScript source; app code imports `@openstudio/core/<module>`.
+- RFC 11's phase-1 lanes are re-cut by dependency so no lane waits on a sibling: mount and the pure core functions land first, then the Publish UI and the runtime build, then Download embed, then Get the data and the Playwright suite.
+- Lanes write their own tests from the test-case lists below (Codex delegates, each watching every new test fail once), rather than the scaffold holding them; the orchestrator reads them against the lists before merging.
+- The `PublishVariants` board is not redrawn first; phase 3 uses the copy in RFC 11's Interface table, and the board redraw is logged as a follow-up.
+Error model: as RFC 11 "Errors". Standing problems disable controls with their reason in words; unexpected failures show one `exportFailed` notice and log once; the embed keeps its fallback image on any reader-side failure.
+
+## Contracts (scaffold commit)
+
+Layout after phase 1 (phase 2 adds `packages/mount` and `packages/embed` stubs):
+
+    package.json             openstudio-workspace, private: workspaces, catalog, root scripts only
+    tsconfig.base.json       shared compiler options
+    vitest.config.ts         projects: packages/core, apps/web (one invocation, so --shard still works)
+    playwright.config.ts     cross-package suite over the built editor
+    biome.json               root formatter and linter over apps/ and packages/
+    e2e/                     Playwright specs and support, unchanged in place
+    scripts/serve-dist.mjs   serves apps/web/dist
+    apps/web/                the editor: src/, index.html, public/, vite.config.ts, vitest.config.ts
+    packages/core/           src/ (today's src/core), samples/, test/ (core-only fixtures)
+    packages/mount/          phase 2: mountVisualization; chart.ts, table.ts, map.ts, export.ts
+    packages/embed/          phase 2 stub, phase 3: runtime.ts, loader.ts, scripts/build-embed.mjs
+
+Phase 2 contracts: `MountOptions`, `MountedVisualization` and `mountVisualization` (RFC 11 "Mount contract") in `packages/mount/src/index.ts`; `ImageOptions`, presets, `imageSpec`, `fileName`, `largestScale`, `MAX_CANVAS_AREA` in `packages/core/src/export-options.ts`; `EmbedDocument`, `embedDocument`, `readEmbedDocument`, `EmbedRefusedError` in `packages/core/src/embed-document.ts`; `EmbedFolderInput`, `embedFolder`, the `files.json` manifest type in `packages/core/src/embed-folder.ts`. Each a stub that throws "not implemented" until its lane lands.
+
+## Phases
+
+### Phase 1: workspace layout (MVP)
+
+Demo: `bun run dev` opens the editor at http://127.0.0.1:6007 from `apps/web`, unchanged; `bun run build` writes `apps/web/dist` with the same file list as before; `rr gate` passes.
+Checkpoint: none (no timebox)
+Test cases:
+- The full gate passes with every existing test, none skipped, none deleted.
+- `core-boundary.test.ts` lives in `packages/core/src/` and passes: core source imports only its own files, `@opendata-ai/openchart-core`, `-engine`, `d3-dsv`, and its own `package.json`; core tests may also import `packages/core/test` and `packages/core/samples`.
+- A new boundary test fails if any file under `packages/` imports from `apps/` or names `@openstudio/web`, and fails if `apps/web` reaches into a package by relative path instead of its package name. Seen failing once by adding such an import.
+- A new workspace test asserts every `package.json` under `apps/*` and `packages/*` carries the root's `version`. Seen failing once by changing one.
+- `APP_VERSION` still reads the version (now from `packages/core/package.json`).
+- `bun run build` output lists the same files as main's build, hashes normalized; the Pages build under `/openstudio/` passes e2e (`STUDIO_TEST_BASE_PATH=/openstudio/ bun run test:e2e`).
+- `bunx vitest run --shard=1/2` and `--shard=2/2` from the root together run every test once (the `.rr.yaml` gate tasks).
+- `bun run lint` checks `apps/` and `packages/` with the same rules and fixture exclusions as today; `bun run typecheck` checks every workspace.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | package.json, bun.lock, tsconfig.json, tsconfig.base.json, vite.config.ts, vitest.config.ts, playwright.config.ts, biome.json, index.html, .rr.yaml, .github/, scripts/, src/, public/, apps/, packages/, docs/, AGENTS.md, README.md, .claude/rules/, .gitignore, e2e/ | plans/technical/16-local-mode.md (Phases 0; Modules and boundaries) | | gpt-6.1-sol | pending | | full gate green, same dist file list |
+
+#### Lane a brief
+
+- Goal: move the repo to `apps/web` and `packages/core` with no user-visible change, per RFC 16 phase 0, in two commits worth of change: first the moves with `git mv` only, then the path, config and specifier fixes. (The delegate leaves both uncommitted; the orchestrator splits them into the two commits by staging the renames first.)
+- Interface: `packages/core/package.json` is `@openstudio/core`, private, `"type": "module"`, version equal to the root's, `exports` as in Assumptions, dependencies `@opendata-ai/openchart-core`, `@opendata-ai/openchart-engine`, `d3-dsv`, `world-atlas` (samples) from the root catalog. `apps/web/package.json` is `@openstudio/web`, private, depending on `@openstudio/core` as `workspace:*` and the app's current dependencies. Root `package.json`: name `openstudio-workspace`, private, `"workspaces": ["apps/*", "packages/*"]`, a `catalog` holding every shared version (exact pins as today), `packageManager` unchanged, and the scripts `dev`, `build`, `preview`, `typecheck`, `lint`, `test`, `test:e2e` keeping their names and working from the root. `bun run test` stays one `vitest run` over a root `vitest.config.ts` with projects for `packages/core` (node) and `apps/web` (node `*.test.ts` and browser `*.browser.test.tsx`), so `.rr.yaml`'s `bunx vitest run --shard=N/2` keeps working unchanged.
+- Behavior:
+  - What moves to `apps/web/`: `src/` except `src/core` and `src/samples` and the core-only fixtures; `index.html`; `public/`; `vite.config.ts`; the app's Vitest project config. `base: './'` and `cacheDir: '.vite'` stay, relative to `apps/web`.
+  - What moves to `packages/core/`: `src/core/*` to `src/`, `src/samples` to `samples/`, and to `test/`: `src/test/fixtures/{broken-recipe,operation-assertions,phase-3-projects,refine-assertions,refine-inputs,refine-projects,refine-projects.test,v1-fixtures}.ts`, `src/test/fixtures/spreadsheets` if a core test reads it, `src/test/table-fixtures.ts`, `src/test/json-pointers.ts` and its test. `editor-state-fixtures.ts` stays in the app (it imports editor state); `annotate-projects.ts` stays unless only core tests use it. Check each with grep rather than this list alone.
+  - Specifier rewrite in `apps/web`: every relative import that reaches into old `src/core`, `src/samples` or a moved fixture becomes `@openstudio/core/<path>` (`@openstudio/core/samples/patterns`, `@openstudio/core/test/fixtures/operation-assertions`). Relative imports inside `packages/core` keep their text.
+  - `core-boundary.test.ts` moves with core; its `REPO` and allowed-outside paths are updated so the allowance is the package's own `samples/` and `test/`, and its "catches each kind of violation" cases still pass and still catch an import of `../../editor/canvas/Preview`.
+  - `src/styles/design-rules.test.ts` (now in `apps/web`) still scans the app source and anything it scanned under old `src/core`; say in the handback which paths it covers.
+  - Biome: the root `biome.json` covers `apps/**` and `packages/**`, keeps `!**/test/fixtures` style exclusions for both moved and remaining fixture folders, and `lint` runs `biome check apps packages`.
+  - Typecheck: `tsconfig.base.json` with today's compiler options; each workspace's `tsconfig.json` extends it; the root `typecheck` covers every workspace and the root config files.
+  - Playwright stays at the root; its `webServer` builds the editor and `scripts/serve-dist.mjs` serves `apps/web/dist`. CI: Pages uploads `apps/web/dist`; the cache and report paths still work. `.rr.yaml` commands keep working from the root.
+  - `.gitignore` covers `apps/web/dist`, `apps/web/.vite` and any new per-package outputs.
+  - Docs: `docs/architecture.md` gains the workspace map (apps and packages, import direction: `packages/core` imports nothing of ours; `apps/web` imports packages by name; nothing imports `apps/`), and folder names under `apps/web/src/`. `docs/testing.md`, `AGENTS.md`, `README.md` and `.claude/rules/testing.md` paths updated (`src/**/*.browser.test.tsx` becomes `apps/web/src/**/*.browser.test.tsx`, and so on). `plans/` is not edited.
+- Decisions already made: conventional `apps/` and `packages/` names; core exports TypeScript source (no build step for packages); the root keeps `e2e/` and `playwright.config.ts`; history follows each file through `git mv`.
+- Out of scope: `apps/api`, `packages/library`, `packages/mount`, `packages/embed`; any behavior change; renaming modules inside `src/`; upgrading any dependency; changing a test's assertions (only its import paths).
+- Done when: `bun run lint`, `bun run typecheck`, `bun run test` and `bun run test:e2e` pass from the root; `STUDIO_TEST_BASE_PATH=/openstudio/ bun run test:e2e` passes; the build's file list matches main's with hashes normalized (report both lists' counts and the diff); the two new tests were each seen failing once.
+
+### Phase 2: mount module and the pure export and embed functions
+
+Demo: the editor canvas behaves as before (edit, select, place notes, replay, live typing, table column select) now drawn by `@openstudio/mount`; `bunx vitest run packages/core/src/export-options.test.ts packages/core/src/embed-document.test.ts packages/core/src/embed-folder.test.ts` passes.
+Depends on: phase 1
+Checkpoint: none
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | packages/mount/src/, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/canvas/mountRenderer.ts, apps/web/src/editor/canvas/preview-export.ts, apps/web/src/editor/canvas/useChartInteraction.ts, apps/web/src/editor/canvas/useReplay.ts, apps/web/src/editor/canvas/useControlledSelection.ts, apps/web/src/editor/canvas/useTableColumnSelect.ts, apps/web/src/editor/canvas/useTableDefaultSort.ts, apps/web/src/editor/canvas/mount-regressions.browser.test.tsx, apps/web/src/editor/commands/downloads.ts | RFC 11 Mount contract, apps/web/src/editor/canvas/Preview.tsx | apps/web/src/editor/canvas/preview-contract.browser.test.tsx, apps/web/src/editor/canvas/preview-regressions.browser.test.tsx, apps/web/src/editor/canvas/renderer-regressions.browser.test.tsx, apps/web/src/editor/canvas/replay.browser.test.tsx, apps/web/src/editor/live-typing.browser.test.tsx, apps/web/src/editor/table-header-select.browser.test.tsx, apps/web/src/editor/export-failure.browser.test.tsx | gpt-6.1-sol | pending | | every canvas test listed in RFC 11 Testing passes unchanged |
+| b | M | packages/core/src/export-options.ts, packages/core/src/export-options.test.ts, packages/core/src/embed-document.ts, packages/core/src/embed-document.test.ts, packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts | RFC 11 Bundle build, The folder, Testing (node) | | gpt-6.1-sol | pending | | node tests for the three modules pass |
+
+(Briefs written while phase 1 runs.)
+
+### Phase 3: sized image export, Download data, and the embed runtime build
+
+Demo: on Publish, export a Social card PNG at 2x of a chart with notes (2400 × 1260, named from the title), a table's SVG, and "Download data"; `bun run build` writes `apps/web/dist/embed/files.json` and the runtime.
+Depends on: phase 2
+Checkpoint: none
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/steps/publish/, apps/web/src/editor/state/, apps/web/src/styles/design-rules.test.ts, e2e/support/publish.ts, e2e/studio.spec.ts, e2e/table-export.spec.ts | RFC 11 Interface, Errors, Testing (Image, Download data, migrated) | | gpt-6.1-sol | pending | | image and data browser tests and migrated e2e pass |
+| b | M | packages/embed/, apps/web/vite.config.ts, apps/web/package.json, package.json | RFC 11 Bundle build and output contract, runtime paragraph | | gpt-6.1-sol | pending | | runtime browser tests and files.json fetch test pass |
+
+### Phase 4: Download embed and Test locally
+
+Demo: "Download embed" on a chart, unzip, serve the folder with any static server, paste the snippet into a page; "Test locally" opens a working tab.
+Depends on: phase 3
+Checkpoint: none
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSection.browser.test.tsx, apps/web/src/steps/publish/PublishStep.tsx, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/editor/state/selectors.ts | RFC 11 Interface, Errors, Test locally | | gpt-6.1-sol | pending | | Download embed and Test locally browser tests pass |
+| b | S | packages/core/src/operations/publish.ts, packages/core/src/operations/publish.test.ts | RFC 11 Project format and operations | | gpt-6.1-terra | pending | | operation tests pass |
+
+### Phase 5: Get the data, URL parameters, and the built embed across hosts
+
+Demo: turn on "Get the data" with two columns; the embed shows the link and downloads only those; `?plain&transparent&dark&static` change the reader's page; `bunx playwright test e2e/embed.spec.ts` passes.
+Depends on: phase 4
+Checkpoint: none
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/embed/src/runtime.ts, packages/embed/src/runtime.browser.test.ts | RFC 11 phase 3 | | gpt-6.1-terra | pending | | runtime tests for the link and each parameter pass |
+| b | S | apps/web/src/steps/publish/GetTheData.tsx, apps/web/src/steps/publish/GetTheData.browser.test.tsx | RFC 11 Interface (Get the data) | | gpt-6.1-terra | pending | | switch and column list browser tests pass |
+| c | M | e2e/embed.spec.ts, e2e/support/embed.ts, playwright.config.ts | RFC 11 Testing (Playwright) | | gpt-6.1-sol | pending | | each case names its boundary and passes |
+
+## Log
+
+- 2026-11-30: plan written; RFC 11 lanes re-cut into phases 2 to 5 by dependency (see Assumptions).
