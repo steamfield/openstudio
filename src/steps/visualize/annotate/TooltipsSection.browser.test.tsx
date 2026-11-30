@@ -4,8 +4,9 @@ import { newProject } from '../../../core/project';
 import { chartOf } from '../../../core/spec-kind';
 import { revenueSpec } from '../../../samples/patterns';
 import { goToStep, goToTab } from '../../../test/data-step';
+import { mountPublishedChart } from '../../../test/published-chart';
 import { renderStudio } from '../../../test/studio';
-import { preview, readDocument, type Studio, sectionHead } from '../../../test/visualize-step';
+import { readDocument, type Studio, sectionHead } from '../../../test/visualize-step';
 
 async function addColumn(studio: Studio, field: string) {
   await studio.getByRole('button', { name: 'Add a column', exact: true }).click();
@@ -52,10 +53,12 @@ test('columns, label and format edits each leave one undo step and removing the 
   expect(chartOf(await readDocument(studio))?.encoding.tooltip).toBeUndefined();
   await expect.element(sectionHead(studio, 'Tooltips Default')).toBeVisible();
   await expect
-    .element(studio.getByText('Hover the chart on Refine to check.', { exact: true }))
+    .element(
+      studio.getByText('Readers see these when they hover the published chart.', { exact: true }),
+    )
     .toBeVisible();
 });
-test('Refine hover shows the year title followed by only the authored revenue row', async () => {
+test('the published chart hover shows the year title followed by only the authored revenue row', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/annotate',
     project: newProject({
@@ -70,20 +73,22 @@ test('Refine hover shows the year title followed by only the authored revenue ro
     .getByRole('textbox', { name: 'revenue label in the tooltip', exact: true })
     .fill('Revenue ($bn)');
   await studio.userEvent.tab();
-  expect(chartOf(await readDocument(studio))?.encoding.tooltip).toEqual([
+  const saved = chartOf(await readDocument(studio));
+  expect(saved?.encoding.tooltip).toEqual([
     { field: 'year', type: 'temporal' },
     { field: 'revenue', type: 'quantitative', title: 'Revenue ($bn)' },
   ]);
-  await goToTab(studio, 'Refine');
-  const line = preview(studio).getByLabelText('Amazon: line with 6 data points', { exact: true });
+  // The editor's evidence reader replaces hover tooltips, so check the saved spec as an embed draws it.
+  if (!saved) throw new Error('The document has no chart spec.');
+  const published = mountPublishedChart(saved);
+  const line = published.getByLabelText('Amazon: line with 6 data points', { exact: true });
   const bounds = (await line.findElement()).getBoundingClientRect();
-  // The chart's hover layer sits above the line, so point at the 2024 end through the preview.
-  const area = (await preview(studio).findElement()).getBoundingClientRect();
-  await preview(studio).hover({
+  const area = (await published.findElement()).getBoundingClientRect();
+  await published.hover({
     position: { x: bounds.right - 1 - area.left, y: bounds.top + 1 - area.top },
   });
   await expect
-    .element(preview(studio).getByRole('tooltip'))
+    .element(published.getByRole('tooltip'))
     .toMatchTextContent(/^2024Revenue \(\$bn\)638$/);
 });
 test('adding Note to tooltips changes the full published-data sentence', async () => {

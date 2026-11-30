@@ -100,9 +100,14 @@ test('a closed section stays closed when the phone sheet reopens', async () => {
 test('the phone sheet scrolls the last Annotate field into view on focus', async () => {
   const studio = await renderStudio({ viewport, hash: annotate });
   await handle(studio).click();
-  await openAddWithValues(studio);
-  const field = studio.getByRole('textbox', { name: 'Text', exact: true });
+  // Tooltips is the panel's last section, so its column label is the last field.
+  await sectionHead(studio, 'Tooltips Default').click();
+  await studio.getByRole('button', { name: 'Add a column', exact: true }).click();
+  await studio.getByRole('menu').getByRole('menuitem', { name: 'year', exact: true }).click();
+  const field = studio.getByRole('textbox', { name: 'year label in the tooltip', exact: true });
   const input = await field.findElement();
+  // Adding the column may scroll to it; return to the top of the sheet before checking.
+  (await tabs(studio).findElement()).scrollIntoView({ block: 'start' });
   expect(await inViewport(input)).toBe(false);
   // Let the sheet handle scrolling after focus moves.
   input.focus({ preventScroll: true });
