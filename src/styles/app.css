@@ -57,7 +57,7 @@
   --spacing-icon: var(--icon);
   --spacing-topbar: var(--topbar-h);
   --spacing-inspector: var(--inspector-w);
-  --spacing-sheet-handle: var(--sheet-handle-h);
+  --spacing-desk: var(--desk-w);
   --spacing-map: var(--map-h);
 
   --container-measure: var(--measure);
@@ -182,17 +182,6 @@
 }
 
 @layer base {
-  /*
-   * Below lg the page scrolls under the sticky bottom sheet, so focus scrolling
-   * keeps a control clear of the collapsed sheet: its handle, plus one step for
-   * the sheet's top rule.
-   */
-  html {
-    @variant max-lg {
-      scroll-padding-bottom: calc(var(--spacing-sheet-handle) + var(--spacing));
-    }
-  }
-
   /*
    * Preflight stops at the element OpenChart renders into, which lays out its
    * own DOM against browser defaults. The inherited values preflight sets on the

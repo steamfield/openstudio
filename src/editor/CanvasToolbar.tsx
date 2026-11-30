@@ -1,14 +1,6 @@
 /** Preview width, history, route-specific guidance and the optional preview year. */
 import type { JSX } from 'react';
-import {
-  Button,
-  Field,
-  NumberField,
-  Popover,
-  Segmented,
-  type SegmentedOption,
-  Select,
-} from '../ui';
+import { Button, Field, NumberField, Segmented, type SegmentedOption, Select } from '../ui';
 import { useEditor } from './EditorProvider';
 import { HistoryButtons } from './HistoryButtons';
 import { deskHint } from './state/selectors';
@@ -17,11 +9,6 @@ import { deskHint } from './state/selectors';
  * The canvas toolbar: the preview width as a preset or in pixels, undo and
  * redo, replay and, outside Annotate for a chart over several years, the year
  * the preview runs through. It wraps at narrow widths.
- * Below `lg` the row keeps undo, redo and replay, and the width and the year
- * move behind one "Preview options" popover, so the chart
- * starts near the top of a phone screen. The width controls only hide there:
- * they read the editor state, so the document's width never changes with the
- * window.
  */
 
 /** Presets are valued as strings of their width, so a custom width selects none. */
@@ -103,43 +90,18 @@ function useShowYear(): boolean {
   return years.length > 1 && !(route.name === 'visualize' && route.tab === 'annotate');
 }
 
-/** Below `lg`: the preview width and year in one popover at the row's end. */
-function PreviewOptions(): JSX.Element {
-  const showYear = useShowYear();
-  return (
-    <div className="ml-auto lg:hidden">
-      <Popover label="Preview options" trigger={<Button variant="ghost">Preview options</Button>}>
-        <div className="grid gap-4">
-          <WidthControls />
-          {showYear && <YearControl />}
-        </div>
-      </Popover>
-    </div>
-  );
-}
-
-/** From `lg` up only: a wrapper that adds no box of its own, so its children stay items of the row. */
-const DESKTOP_ONLY_CLASSES = 'contents max-lg:hidden';
-
 /** Preview width, guidance, history and the preview year. @throws Never. */
 export function CanvasToolbar(): JSX.Element {
   const { isChart, hasData, route } = useEditor();
   const showYear = useShowYear();
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-2 py-2 sm:px-4">
-      <div className={DESKTOP_ONLY_CLASSES}>
-        <WidthControls />
-      </div>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-4 py-2">
+      <WidthControls />
       <div className="ml-auto flex min-w-0 items-center gap-4">
-        {isChart && hasData && (
-          <div className={DESKTOP_ONLY_CLASSES}>
-            <span className="type-label text-ink-2">{deskHint(route)}</span>
-          </div>
-        )}
+        {isChart && hasData && <span className="type-label text-ink-2">{deskHint(route)}</span>}
         <HistoryControls />
       </div>
-      <div className={DESKTOP_ONLY_CLASSES}>{showYear && <YearControl />}</div>
-      <PreviewOptions />
+      {showYear && <YearControl />}
     </div>
   );
 }

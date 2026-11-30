@@ -26,7 +26,7 @@ async function paperHeight(studio: Studio): Promise<number> {
 
 const VIEWPORTS = [
   { label: 'desktop', width: 1280, height: 900 },
-  { label: 'phone', width: 390, height: 844 },
+  { label: 'Phone preview', width: 1280, height: 900 },
 ];
 
 test.each(
@@ -35,6 +35,13 @@ test.each(
   const studio = await renderStudio({ viewport: sample.viewport });
   await chooseSample(studio, sample.name);
   const paper = preview(studio);
+  if (sample.viewport.label === 'Phone preview') {
+    await studio
+      .getByRole('radiogroup', { name: 'Preview width' })
+      .getByText('Phone', { exact: true })
+      .click();
+    await expect.poll(() => paper.element().clientWidth).toBe(320);
+  }
   await expect.element(paper).toBeVisible();
   await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
   await expect.poll(() => paperHeight(studio)).toBeGreaterThan(200);

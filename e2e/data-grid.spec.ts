@@ -115,8 +115,8 @@ async function flick(page: Page): Promise<Flick> {
   );
 }
 
-// Boundary: frame rate of the built app under the studio-phone 4x CPU throttle, which only a real
-// browser at that profile measures; it also guards the windowed layout against react-aria-components upgrades.
+// Boundary: frame rate of the built app during a real browser scroll; it also guards the
+// windowed layout against react-aria-components upgrades.
 test('a 20,000 by 30 grid scrolls a 2,000 px/s flick at 50 fps or better with no blank area', async ({
   page,
 }, info) => {

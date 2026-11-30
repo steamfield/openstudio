@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addTypedNote, openAddWithValues } from '../../test/annotate-step';
+import { addTypedNote } from '../../test/annotate-step';
 import {
   choose,
   downloadProject,
@@ -14,7 +14,6 @@ import {
   select,
   summarize,
 } from '../../test/data-step';
-import { rates } from '../../test/fixtures/phase-3-projects';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
@@ -58,45 +57,6 @@ test('Undo restores both columns after replacing data', async () => {
   await expectCell(studio, 'region', 1, 'A');
   await expectCell(studio, 'value', 1, '10');
   await expectCell(studio, 'value', 2, '30');
-});
-
-async function openPhoneInspector(studio: Studio) {
-  await studio.getByRole('button', { name: /^Editor panel,/ }).click();
-}
-
-async function leaveAndReturn(studio: Studio) {
-  await goToStep(studio, 'Data');
-  await goToStep(studio, 'Visualize');
-}
-
-test('the phone inspector keeps the Labels choice after visiting Data', async () => {
-  const studio = await renderStudio({
-    viewport: { width: 390, height: 844 },
-  });
-  await importData(studio, JSON.stringify(rates));
-  await goToStep(studio, 'Visualize');
-  await openPhoneInspector(studio);
-  await goToTab(studio, 'Chart type');
-  await choose(studio, 'Labels', 'Revenue');
-  await leaveAndReturn(studio);
-  await goToTab(studio, 'Chart type');
-  await expect.element(select(studio, 'Labels')).toHaveTextContent('Revenue');
-});
-
-test('the phone inspector keeps unfinished annotation fields after visiting Data', async () => {
-  const studio = await renderStudio({ viewport: { width: 390, height: 844 } });
-  await openPhoneInspector(studio);
-  await goToTab(studio, 'Annotate');
-  await openAddWithValues(studio);
-  await studio.getByRole('textbox', { name: 'Anchor revenue' }).fill('300');
-  await studio.getByRole('textbox', { name: 'Text' }).fill('Unfinished annotation');
-  await leaveAndReturn(studio);
-  await goToTab(studio, 'Annotate');
-  await openAddWithValues(studio);
-  await expect.element(studio.getByRole('textbox', { name: 'Anchor revenue' })).toHaveValue('300');
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Text' }))
-    .toHaveValue('Unfinished annotation');
 });
 
 const TRANSFORM_SOURCE = [

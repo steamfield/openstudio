@@ -24,7 +24,6 @@ import {
 } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
 
-const PHONE = { width: 390, height: 844 };
 const REGIONS = 'region,year,value\nNorth,2024,10\nNorth,2025,30\nSouth,2024,20';
 
 type Row = Record<string, unknown>;
@@ -235,30 +234,4 @@ test('changing the column’s format after a filter keeps the same rows and show
         .getByRole('textbox', { name: 'Value', exact: true }),
     )
     .toHaveValue('500.5');
-});
-
-test('at phone size the filter dialog and its buttons fit the screen', async () => {
-  const studio = await renderStudio({ hash: '#/data', viewport: PHONE });
-  await importData(studio, REGIONS);
-  const dialog = await openFilterDialog(studio);
-  await dialog.getByRole('button', { name: 'Add condition', exact: true }).click();
-  await expect
-    .element(dialog.getByRole('group', { name: 'Condition 2', exact: true }))
-    .toBeVisible();
-
-  const parts = [
-    dialog,
-    dialog.getByRole('button', { name: 'Apply filter', exact: true }),
-    dialog.getByRole('button', { name: 'Cancel', exact: true }),
-  ];
-  for (const part of parts) {
-    const { left, right, top, bottom } = (await part.findElement()).getBoundingClientRect();
-    expect(left).toBeGreaterThanOrEqual(0);
-    expect(right).toBeLessThanOrEqual(PHONE.width);
-    expect(top).toBeGreaterThanOrEqual(0);
-    expect(bottom).toBeLessThanOrEqual(PHONE.height);
-  }
-  expect(
-    document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  ).toBeLessThanOrEqual(1);
 });

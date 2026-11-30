@@ -31,16 +31,13 @@ test('the desktop hint locator ignores its hidden responsive copy', async () => 
   await expect.element(await visibleHint(view, text)).toBeVisible();
 });
 
-test.each([1280, 390])('no route exposes an Edit chart elements switch at %ipx', async (width) => {
+test.each([1280])('no route exposes an Edit chart elements switch at %ipx', async (width) => {
   const studio = await renderStudio({ viewport: { width, height: 900 } });
   for (const step of ['Visualize', 'Publish', 'Data'] as const) {
     await goToStep(studio, step);
-    if (width === 390 && step !== 'Data')
-      await studio.getByRole('button', { name: 'Preview options', exact: true }).click();
     await expect
       .element(studio.getByRole('switch', { name: 'Edit chart elements', exact: true }))
       .not.toBeInTheDocument();
-    if (width === 390 && step !== 'Data') await studio.userEvent.keyboard('{Escape}');
   }
 });
 test('Annotate title editing has one named undo and restores reader behavior on Publish', async () => {

@@ -222,21 +222,3 @@ test('Summarize rows still works under the list and its step is listed', async (
     ['West', 30],
   ]);
 });
-
-test('on a phone the buttons reorder and remove steps', async () => {
-  const studio = await renderStudio({
-    hash: '#/data',
-    project: threeFilters,
-    viewport: { width: 390, height: 844 },
-  });
-  await expectListed(studio, [NORTH, YEAR, VALUE]);
-
-  await moveStep(studio, YEAR, 'up');
-  await expectListed(studio, [YEAR, NORTH, VALUE]);
-  await expect
-    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
-    .toHaveAccessibleDescription(`Move “${YEAR}” up`);
-
-  await removeStep(studio, NORTH);
-  await expectListed(studio, [YEAR, VALUE]);
-});

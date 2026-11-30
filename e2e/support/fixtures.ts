@@ -15,7 +15,7 @@ export type StepName = 'Data' | 'Visualize' | 'Publish';
 /** A tab of the Visualize step, by the name it shows. */
 export type TabName = 'Chart type' | 'Refine' | 'Annotate' | 'Layout';
 
-/** Slows the CPU 4x on a profile whose metadata sets `cpuThrottle`, such as studio-phone. */
+/** Slows the CPU 4x on a profile whose metadata sets `cpuThrottle`. @throws When the CDP session fails. */
 export async function throttle(page: Page, info: TestInfo): Promise<void> {
   const rate = info.project.metadata.cpuThrottle;
   if (!rate) return;

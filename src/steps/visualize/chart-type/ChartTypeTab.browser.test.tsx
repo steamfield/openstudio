@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { chartOf } from '../../../core/spec-kind';
 import { addTypedNote } from '../../../test/annotate-step';
-import { choose, goToStep, goToTab, importData, select } from '../../../test/data-step';
+import { choose, goToTab, importData, select } from '../../../test/data-step';
 import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
@@ -33,28 +33,6 @@ function tile(studio: Studio, group: string, name: string) {
 function suggestions(studio: Studio) {
   return gallery(studio, 'Suggested for your data');
 }
-
-test('Labels stays set after dismissing the phone sheet and visiting Data', async () => {
-  const studio = await renderStudio({
-    viewport: { width: 390, height: 844 },
-  });
-  await importData(studio, JSON.stringify(rates));
-  await goToStep(studio, 'Visualize');
-  await studio.getByRole('button', { name: /^Editor panel,/ }).click();
-  await goToTab(studio, 'Chart type');
-  await choose(studio, 'Labels', 'Revenue');
-  await expect.element(select(studio, 'Labels')).toHaveTextContent('Revenue');
-  await studio.userEvent.keyboard('{Escape}');
-  await expect
-    .element(studio.getByRole('button', { name: /^Editor panel,/ }))
-    .toHaveAttribute('aria-expanded', 'false');
-  await goToStep(studio, 'Data');
-  await goToStep(studio, 'Visualize');
-  await studio.getByRole('button', { name: /^Editor panel,/ }).click();
-  await goToTab(studio, 'Chart type');
-  await expect.element(select(studio, 'Labels')).toHaveTextContent('Revenue');
-  expect(await readDocument(studio)).toMatchObject({ encoding: { x: { field: 'Revenue' } } });
-});
 
 test('chart types are grouped in gallery order, with only the current gallery tile selected', async () => {
   const studio = await renderStudio({ hash: chartType });

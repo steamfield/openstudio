@@ -15,7 +15,6 @@ import {
 import { stackColumns } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
 
-const PHONE = { width: 390, height: 844 };
 const COMPANIES = ['Apple', 'Microsoft', 'Alphabet', 'Amazon', 'Meta'];
 const WIDE = [
   'year,Apple,Microsoft,Alphabet,Amazon,Meta',
@@ -102,33 +101,4 @@ test('stacking leaves a named undo step and one undo restores the wide table', a
   await expect.element(undo).toHaveAccessibleDescription('Stack 5 columns into company / revenue');
   await undo.click();
   expect((await downloadProject(studio)).recipe).toEqual([]);
-});
-
-test('at phone size the stack dialog and its buttons fit the screen', async () => {
-  const studio = await renderStudio({ hash: '#/data', viewport: PHONE });
-  await importData(studio, WIDE);
-  await goToStep(studio, 'Data');
-  await studio.getByRole('button', { name: 'Stack columns into series', exact: true }).click();
-  const dialog = studio.getByRole('dialog', { name: 'Stack columns into series' });
-  await expect
-    .element(dialog.getByRole('group', { name: 'Columns to stack', exact: true }))
-    .toBeVisible();
-
-  const parts = [
-    dialog,
-    dialog.getByRole('textbox', { name: 'Name column', exact: true }),
-    dialog.getByRole('textbox', { name: 'Value column', exact: true }),
-    dialog.getByRole('button', { name: 'Stack columns', exact: true }),
-    dialog.getByRole('button', { name: 'Cancel', exact: true }),
-  ];
-  for (const part of parts) {
-    const { left, right, top, bottom } = (await part.findElement()).getBoundingClientRect();
-    expect(left).toBeGreaterThanOrEqual(0);
-    expect(right).toBeLessThanOrEqual(PHONE.width);
-    expect(top).toBeGreaterThanOrEqual(0);
-    expect(bottom).toBeLessThanOrEqual(PHONE.height);
-  }
-  expect(
-    document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  ).toBeLessThanOrEqual(1);
 });

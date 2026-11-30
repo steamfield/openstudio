@@ -10,20 +10,20 @@ import { useEditor } from './EditorProvider';
 import { selectCheckCount, selectPublishLabel } from './state/selectors';
 
 const BAR_CLASSES =
-  'flex min-h-topbar min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line-strong px-4 ' +
-  'lg:col-span-2 lg:h-topbar lg:flex-nowrap';
+  'flex min-h-topbar min-w-0 items-center gap-x-4 gap-y-1 border-b border-line-strong px-4 ' +
+  'col-span-2 h-topbar flex-nowrap';
 const STEP_LINK_CLASSES =
   'type-body-strong -mb-px inline-flex min-h-topbar items-center gap-2 border-b-2 border-transparent pt-0.5 ' +
   'text-muted no-underline transition-chrome hover:text-ink ' +
   'aria-[current=step]:border-accent aria-[current=step]:text-ink ' +
   'focus-visible:focus-ring';
 
-/** The mark links back to the library, with room for the name on wider screens. */
+/** The mark and name link back to the library. */
 function Brand(): JSX.Element {
   return (
     <a
       href="#/"
-      className="type-body-large inline-flex min-h-11 min-w-11 items-center justify-center gap-2 tracking-brand text-ink no-underline hover:text-ink-2 focus-visible:focus-ring sm:min-h-control sm:min-w-0"
+      className="type-body-large inline-flex min-h-control min-w-0 items-center justify-center gap-2 tracking-brand text-ink no-underline hover:text-ink-2 focus-visible:focus-ring"
     >
       <svg viewBox="0 0 18 18" aria-hidden="true" className="size-icon">
         <rect
@@ -37,8 +37,7 @@ function Brand(): JSX.Element {
         />
       </svg>
       {/* The type utility sets the whole font, so the weight goes on an inner span to win. */}
-      <span className="sr-only sm:hidden">All charts</span>
-      <span className="hidden font-bold sm:inline">OpenStudio</span>
+      <span className="font-bold">OpenStudio</span>
     </a>
   );
 }
@@ -73,7 +72,7 @@ function StepLink({ step }: { step: Step }): JSX.Element {
   );
 }
 
-/** The mark and name, the document menu, the save state and the step links. */
+/** The mark and name, the document menu, the save state and the step links. @throws Never. */
 export function TopBar(): JSX.Element {
   return (
     <header className={BAR_CLASSES}>
@@ -82,7 +81,7 @@ export function TopBar(): JSX.Element {
         <DocumentMenu />
         <SaveState />
       </div>
-      <nav aria-label="Steps" className="flex gap-6 self-stretch lg:mx-auto">
+      <nav aria-label="Steps" className="flex gap-6 self-stretch mx-auto">
         {STEPS.map((step) => (
           <StepLink key={step} step={step} />
         ))}
