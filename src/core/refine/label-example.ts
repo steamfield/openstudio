@@ -28,14 +28,14 @@ export function labelValues(chart: ChartSpec): number[] {
   const arc = markOf(chart) === 'arc';
   const axis = chart.encoding.x?.type === 'quantitative' ? 'x' : 'y';
   const field = arc ? chart.encoding.theta?.field : chart.encoding[axis]?.field;
-  const rows = encodingRows(chart);
-  if (!field || typeof rows[0]?.[field] !== 'number') return [];
-  const values = rows.map((row) => Number(row[field]));
+  if (!field) return [];
+  const observations = encodingRows(chart).flatMap((row) => {
+    const value = row[field];
+    return typeof value === 'number' && Number.isFinite(value) ? [{ row, value }] : [];
+  });
+  const values = observations.map(({ value }) => value);
   if (arc && !labelAffixesOf(chart).format) {
-    const total = values.reduce(
-      (sum, value) => sum + (Number.isFinite(value) && value > 0 ? value : 0),
-      0,
-    );
+    const total = values.reduce((sum, value) => sum + Math.max(0, value), 0);
     return values.map((value) => (total > 0 ? value / total : 0));
   }
   if (markOf(chart) !== 'bar' || stackOf(chart) !== 'percent') return values;
@@ -46,7 +46,9 @@ export function labelValues(chart: ChartSpec): number[] {
     chart.encoding.row?.field,
     chart.encoding.facet?.field,
   ].filter((field) => field !== undefined);
-  const keys = rows.map((row) => JSON.stringify(groupFields.map((field) => row[field])));
+  const keys = observations.map(({ row }) =>
+    JSON.stringify(groupFields.map((field) => row[field])),
+  );
   const totals = new Map<string, number>();
   for (const [index, value] of values.entries())
     totals.set(keys[index], (totals.get(keys[index]) ?? 0) + Math.max(0, value || 0));

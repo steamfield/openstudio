@@ -1,12 +1,7 @@
 /** Runs editor operations and dispatches their changes and refusal notices. */
 
-import type { NamedHistory } from '../../core/history';
-import {
-  applyOperation,
-  applyOperations,
-  UNEXPECTED_FAILURE_MESSAGE,
-} from '../../core/operations/apply';
-import { operations, type TypedOperationCall } from '../../core/operations/registry';
+import { applyOperation, applyOperations } from '../../core/operations/apply';
+import type { TypedOperationCall } from '../../core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '../../core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import type { StudioProject } from '../../core/project';
@@ -36,31 +31,6 @@ function viewerRefusal(deps: CommandDeps): OperationResult | null {
 function logUnexpected(names: string, result: OperationResult): void {
   if (!result.ok && result.reason === 'unexpected') {
     console.error(`Operation ${names} failed`, 'cause' in result ? result.cause : undefined);
-  }
-}
-
-/** Labels a continuing live group against its original project without running the edit again. */
-function labelLiveGroup(
-  history: NamedHistory,
-  call: OperationCall,
-  applied: OperationResult,
-  group?: string,
-): OperationResult {
-  const before =
-    group !== undefined && group === history.group ? history.past.at(-1)?.project : undefined;
-  if (!applied.ok || !before) return applied;
-  try {
-    const operation = operations[call.name];
-    return {
-      ...applied,
-      label: operation.label(operation.parse(call.input), before, applied.project),
-    };
-  } catch (cause) {
-    return Object.defineProperty(
-      { ok: false, reason: 'unexpected', message: UNEXPECTED_FAILURE_MESSAGE },
-      'cause',
-      { value: cause },
-    );
   }
 }
 
@@ -96,12 +66,9 @@ export function applyOperationResult(
   if (refusal) return refusal;
   const history = deps.getState().history;
   const project = history.present;
-  const applied = labelLiveGroup(
-    history,
-    call,
-    applyOperation(project, call, OPERATION_CONTEXT),
-    group,
-  );
+  const labelBefore =
+    group !== undefined && group === history.group ? history.past.at(-1)?.project : undefined;
+  const applied = applyOperation(project, call, OPERATION_CONTEXT, labelBefore);
   logUnexpected(call.name, applied);
   commit(deps, applied, project, group);
   return applied;

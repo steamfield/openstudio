@@ -1,7 +1,7 @@
 /** Alt text preserves authored accessibility settings. */
-import { expect, it } from 'vitest';
+import { expect, it, test } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
-import { expectEdit } from '../../test/fixtures/operation-assertions';
+import { expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates, ratesTable } from '../../test/fixtures/phase-3-projects';
 import { newProject, updateSpec } from '../project';
 import { altTextOf } from './alt-text';
@@ -56,4 +56,17 @@ it.each(['table', 'map'])('clears the last accessible description on a %s', (kin
     updateSpec(project, spec),
     'Use automatic alt text',
   );
+});
+
+test('alt text is trimmed and whitespace clears the legacy description', () => {
+  const project = newProject({ ...rates, description: 'Legacy' });
+  const written = run(project, 'text.setAltText', { text: '  Sales  ' });
+  expect(written).toMatchObject({
+    ok: true,
+    label: 'Set the alt text',
+    project: { spec: { a11y: { description: 'Sales' } } },
+  });
+  const cleared = run(project, 'text.setAltText', { text: '  \n  ' });
+  expect(cleared).toMatchObject({ ok: true, label: 'Use automatic alt text' });
+  if (cleared.ok) expect(cleared.project.spec).toEqual(rates);
 });

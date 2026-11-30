@@ -28,13 +28,13 @@ export function columnSummary(
 
 /** "From <smallest> to <largest>" as written, or null with fewer than two different numbers. */
 function numberRange(values: readonly unknown[], texts: readonly string[]): string | null {
-  let low = -1;
-  let high = -1;
-  values.forEach((value, index) => {
-    if (typeof value !== 'number' || !Number.isFinite(value)) return;
-    if (low < 0 || value < (values[low] as number)) low = index;
-    if (high < 0 || value > (values[high] as number)) high = index;
-  });
-  if (low < 0 || values[low] === values[high]) return null;
-  return `From ${texts[low]} to ${texts[high]}`;
+  let low: { value: number; index: number } | null = null;
+  let high: { value: number; index: number } | null = null;
+  for (const [index, value] of values.entries()) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+    if (!low || value < low.value) low = { value, index };
+    if (!high || value > high.value) high = { value, index };
+  }
+  if (!low || !high || low.value === high.value) return null;
+  return `From ${texts[low.index]} to ${texts[high.index]}`;
 }
