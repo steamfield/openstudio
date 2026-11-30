@@ -552,18 +552,25 @@ Test cases (T1 node, `gpt-6.1-terra`; T2 browser, `gpt-6.1-sol`):
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | src/core/chart-types/carry-over.ts, src/core/chart-types/suggest.ts, src/steps/visualize/chart-type/Suggestions.tsx | contracts | src/core/chart-types/carry-over.test.ts, src/core/chart-types/suggest.test.ts, src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx | gpt-6.1-sol | pending | | T1's carry-over and suggest files, T2's tab cases and the typecheck pass |
-| b | M | src/steps/visualize/chart-type/CommitAlert.tsx, src/steps/visualize/chart-type/useCommitFailure.ts, src/editor/EditorNotice.tsx, src/editor/canvas/RepeatsBanner.tsx | contracts | src/editor/canvas/repeats-banner.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/visualize/chart-type/chart-type-operations.browser.test.tsx | gpt-6.1-sol | pending | | T2's repeats cases and the typecheck pass |
+| b | M | src/steps/visualize/chart-type/CommitAlert.tsx, src/steps/visualize/chart-type/useCommitFailure.ts, src/steps/visualize/chart-type/ChartTypeTab.tsx, src/editor/EditorNotice.tsx, src/editor/canvas/RepeatsBanner.tsx, src/editor/RepeatFixes.tsx | contracts | src/editor/canvas/repeats-banner.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/visualize/chart-type/chart-type-operations.browser.test.tsx | gpt-6.1-sol | pending | | T2's repeats cases and the typecheck pass |
 
 ### Phase 5: Should types
 
 Demo: the election donut (an arc with `startAngle: -π/2, endAngle: π/2`) is a tile in Parts of a whole and reads back as its own type.
 Depends on: phase 2
 
-Election donut now (RFC 21's row can mark it verified). Waterfall, dual axis, arrow plot and bullet bars follow as RFC 21 verifies them; bar list and beeswarm once `SupportedSpec` (`src/core/spec-kind.ts:6`), `Preview.tsx`'s compile paths, thumbnails and export are widened. Scoped when it starts.
+Election donut now. Waterfall, dual axis, arrow plot and bullet bars follow as RFC 21 verifies them; bar list and beeswarm once `SupportedSpec` (`src/core/spec-kind.ts:6`), `Preview.tsx`'s compile paths, thumbnails and export are widened.
+
+Scoped at 470f9da. OpenChart 9.2.3 lays out `{ type: 'arc', innerRadius: 0.6, startAngle: -π/2, endAngle: π/2 }` correctly: `validateSpec` accepts it and `compileChart` gives one arc per row across the half sweep in proportion to the values (220 of 435 seats spans 1.589 rad), so RFC 21's row is verified and no engine work is needed. Phase 5 shares no file with phase 4's lanes, so it runs beside them. It is one lane that writes its own tests, since it is one type.
+- Type: id `election-donut`, name "Election donut", plural "Election donuts", group Parts of a whole after Donut, roles and channels as Donut's (Labels on `color`, Values on `theta`, `stacks: true`, `smallMultiples: true`), fits as Pie and Donut. Build writes `mark: { type: 'arc', innerRadius: 0.6, startAngle: -Math.PI / 2, endAngle: Math.PI / 2 }` and keeps the rows in data order (the parliament reading is left to right).
+- Derivation: `arcShape` gains `halfSweep` (the span is π within 1e-10); an arc with `halfSweep` and a hole derives to `election-donut`. A half sweep with no hole and any other partial sweep stay unmatched (custom chart), as today.
+- The pie and donut checks by id (`assign.ts:152`, `columns.ts:126`) become a check on the Parts of a whole group, so the new type stacks and facets the same way (the final review item).
+- Thumbnail: an `election-donut` kind in `src/shared/ChartThumbnail.tsx` (a half ring in the donut's style), wired in `src/library/ChartThumb.tsx` and `CHART_TYPE_LABELS` ("Election donut chart").
+- Tests (lane writes them; watch each fail): `parts.test.ts` builds it on the parties fixture (whole encoding and mark, validates, compiles, derives back); `shape.test.ts` or `derive.test.ts` the half sweep with and without a hole and a quarter sweep near miss; `registry.test.ts` 19 types; `families.test.ts` the derivation table row; a new `src/steps/visualize/chart-type/election-donut.browser.test.tsx`: the tile is in Parts of a whole after Donut, picking it on a party/seats paste draws the half ring and selects the tile, and reopening the tab reads it back as Election donut.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | src/core/chart-types/parts.ts | contracts | | gpt-6.1-terra | pending | | |
+| a | S | src/core/chart-types/parts.ts, src/core/chart-types/types.ts, src/core/chart-types/metadata.ts, src/core/chart-types/shape.ts, src/core/chart-types/derive.ts, src/core/chart-types/assign.ts, src/core/operations/columns.ts, src/core/chart-type.ts, src/shared/ChartThumbnail.tsx, src/library/ChartThumb.tsx | contracts | src/core/chart-types/parts.test.ts, src/core/chart-types/registry.test.ts, src/core/chart-types/families.test.ts, src/steps/visualize/chart-type/election-donut.browser.test.tsx | gpt-6.1-terra | pending | | its tests, src/core, src/library and the typecheck pass |
 
 ## Log
 
