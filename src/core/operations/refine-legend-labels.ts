@@ -63,4 +63,30 @@ export const refineLegendLabelOperations = [
       });
     },
   }),
+  defineOperation({
+    name: 'labels.setFormat',
+    callInput: callInput<{ format?: string; prefix?: string; suffix?: string }>(),
+    parse(_input: unknown): { format?: string; prefix?: string; suffix?: string } {
+      throw new Error('not implemented');
+    },
+    label() {
+      throw new Error('not implemented');
+    },
+    run() {
+      throw new Error('not implemented');
+    },
+  }),
+  defineOperation({
+    name: 'labels.setPlacement',
+    callInput: callInput<{ placement: 'adaptive' | 'inside' | 'outside' }>(),
+    parse(_input: unknown): { placement: 'adaptive' | 'inside' | 'outside' } {
+      throw new Error('not implemented');
+    },
+    label() {
+      throw new Error('not implemented');
+    },
+    run() {
+      throw new Error('not implemented');
+    },
+  }),
 ] as const satisfies readonly AnyOperationDef[];

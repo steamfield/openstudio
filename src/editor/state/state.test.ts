@@ -16,7 +16,6 @@ describe('editor state: document and history', () => {
       roles: {},
       width: 768,
       replay: 0,
-      editing: false,
       previewYear: null,
       selectionResets: 0,
       diagnostics: [],

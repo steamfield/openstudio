@@ -13,6 +13,14 @@ import {
 
 /** Read-back controls for chart settings. @throws Never. */
 export const CHART_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
+  'sorting.setOrder': {
+    read() {
+      throw new Error('not implemented');
+    },
+    touches() {
+      throw new Error('not implemented');
+    },
+  },
   'axis.setTitle': {
     read: (chart, { axis }) => ({
       axis,

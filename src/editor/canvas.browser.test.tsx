@@ -1,5 +1,6 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { applyButton, choose, goToStep, recipe, showData } from '../test/data-step';
+import { choose2021, details, pinObservation, yearSelect } from '../test/canvas-step';
+import { applyButton, choose, goToStep, goToTab, recipe, showData } from '../test/data-step';
 import { documentTrigger, SAMPLE_TITLE, typeDocumentName } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
@@ -7,34 +8,6 @@ type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 function preview(studio: Studio) {
   return studio.getByRole('region', { name: 'Chart preview', exact: true });
-}
-
-function details(studio: Studio) {
-  return studio.getByRole('region', { name: 'Observation details', exact: true });
-}
-
-function yearSelect(studio: Studio) {
-  return studio.getByRole('button', { name: /Preview through year$/ });
-}
-
-async function pinObservation(studio: Studio) {
-  const pinned = details(studio).getByRole('heading', { name: 'Pinned evidence' });
-  // The chart's keyboard reader carries the chart's alt text, as do the SVG and its title inside
-  // it, so the reader is the first of them. Keys go to the frame that has focus and parallel test
-  // files take it in turn, so the reader is focused in the same call that types, and the press
-  // repeats until the evidence is pinned.
-  const reader = preview(studio)
-    .getByLabelText(`Line chart showing ${SAMPLE_TITLE}`, { exact: false })
-    .first();
-  await vi.waitFor(
-    async () => {
-      window.focus();
-      await studio.userEvent.type(reader, '{ArrowRight}{Enter}');
-      expect(pinned.query()).not.toBeNull();
-    },
-    { timeout: 10_000, interval: 200 },
-  );
-  await expect.element(pinned).toBeVisible();
 }
 
 test('the chart SVG and pinned evidence survive a trip through Data, Publish and Visualize', async () => {
@@ -148,11 +121,6 @@ test('a custom pixel width sizes the chart paper and clears the selected preset'
   await expect.poll(() => paper.getBoundingClientRect().width).toBe(500);
 });
 
-async function choose2021(studio: Studio) {
-  await yearSelect(studio).click();
-  await studio.getByRole('listbox').getByRole('option', { name: '2021', exact: true }).click();
-}
-
 test('Preview through 2021 filters the chart and labels the preview', async () => {
   const studio = await renderStudio();
   const chart = preview(studio);
@@ -166,16 +134,14 @@ test('Preview through 2021 filters the chart and labels the preview', async () =
   await expect.element(yearSelect(studio)).toHaveTextContent('2021');
 });
 
-test('editing chart elements clears the year filter', async () => {
+test('entering Annotate clears the year filter', async () => {
   const studio = await renderStudio();
   await choose2021(studio);
   await expect.element(preview(studio).getByText(/Preview through 2021/)).toBeVisible();
-
-  const toggle = studio.getByRole('switch', { name: 'Edit chart elements', exact: true });
-  (await toggle.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  await expect.element(toggle).toBeChecked();
+  await goToTab(studio, 'Annotate');
   await expect.element(preview(studio).getByText(/Preview through/)).not.toBeInTheDocument();
+  await expect.element(yearSelect(studio)).not.toBeInTheDocument();
+  await goToTab(studio, 'Refine');
   await expect.element(yearSelect(studio)).toHaveTextContent('2024');
 });
 

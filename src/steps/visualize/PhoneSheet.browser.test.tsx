@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { openAddWithValues } from '../../test/annotate-step';
 import { renderStudio } from '../../test/studio';
 import { goToStep, type Studio, sectionHead } from '../../test/visualize-step';
 
@@ -75,7 +76,8 @@ test('the selected tab survives collapsing and expanding the phone sheet', async
 test('unfinished annotation text survives collapsing and expanding the phone sheet', async () => {
   const studio = await renderStudio({ viewport, hash: annotate });
   await handle(studio).click();
-  const text = studio.getByRole('textbox', { name: 'Annotation text', exact: true });
+  await openAddWithValues(studio);
+  const text = studio.getByRole('textbox', { name: 'Text', exact: true });
   await text.fill('Unfinished annotation');
   await expect.element(text).toHaveValue('Unfinished annotation');
   await handle(studio).click();
@@ -98,7 +100,8 @@ test('a closed section stays closed when the phone sheet reopens', async () => {
 test('the phone sheet scrolls the last Annotate field into view on focus', async () => {
   const studio = await renderStudio({ viewport, hash: annotate });
   await handle(studio).click();
-  const field = studio.getByRole('textbox', { name: 'Annotation text', exact: true });
+  await openAddWithValues(studio);
+  const field = studio.getByRole('textbox', { name: 'Text', exact: true });
   const input = await field.findElement();
   expect(await inViewport(input)).toBe(false);
   // Let the sheet handle scrolling after focus moves.

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { addTypedNote, openAddWithValues } from '../../test/annotate-step';
 import {
   choose,
   downloadProject,
@@ -86,13 +87,15 @@ test('the phone inspector keeps unfinished annotation fields after visiting Data
   const studio = await renderStudio({ viewport: { width: 390, height: 844 } });
   await openPhoneInspector(studio);
   await goToTab(studio, 'Annotate');
-  await studio.getByRole('textbox', { name: 'Y anchor' }).fill('300');
-  await studio.getByRole('textbox', { name: 'Annotation text' }).fill('Unfinished annotation');
+  await openAddWithValues(studio);
+  await studio.getByRole('textbox', { name: 'Anchor revenue' }).fill('300');
+  await studio.getByRole('textbox', { name: 'Text' }).fill('Unfinished annotation');
   await leaveAndReturn(studio);
   await goToTab(studio, 'Annotate');
-  await expect.element(studio.getByRole('textbox', { name: 'Y anchor' })).toHaveValue('300');
+  await openAddWithValues(studio);
+  await expect.element(studio.getByRole('textbox', { name: 'Anchor revenue' })).toHaveValue('300');
   await expect
-    .element(studio.getByRole('textbox', { name: 'Annotation text' }))
+    .element(studio.getByRole('textbox', { name: 'Text' }))
     .toHaveValue('Unfinished annotation');
 });
 
@@ -163,10 +166,7 @@ test('removing series grouping requires a data decision and keeps the current gr
 
 test('a direct title edit updates the chart and can be undone', async () => {
   const studio = await renderStudio();
-  const editing = studio.getByRole('switch', { name: 'Edit chart elements' });
-  (await editing.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  await expect.element(editing).toBeChecked();
+  await goToTab(studio, 'Annotate');
   const title = preview(studio)
     .getByText(/Amazon pulls away/)
     .first();
@@ -217,10 +217,7 @@ test('summarized data can become an annotated chart and export to SVG', async ()
   await choose(studio, 'Labels', 'region');
   await choose(studio, 'Values', 'value');
   await goToTab(studio, 'Annotate');
-  await choose(studio, 'Reference axis', 'X · vertical line');
-  await studio.getByRole('textbox', { name: 'X anchor' }).fill('20');
-  await studio.getByRole('textbox', { name: 'Annotation text' }).fill('Target');
-  await studio.getByRole('button', { name: 'Add annotation' }).click();
+  await addTypedNote(studio, { kind: 'Line', anchors: ['20'], text: 'Target' });
   await expect.element(preview(studio).getByText('Target', { exact: true }).first()).toBeVisible();
 
   await goToStep(studio, 'Publish');

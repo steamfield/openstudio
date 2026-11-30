@@ -29,6 +29,8 @@ import { useFieldContext } from './Field';
 
 /** Props for {@link ColorField}. */
 export interface ColorFieldProps {
+  /** Theme colors offered below the hue slider. */
+  swatches?: readonly string[];
   /** The accessible name, such as "Color for Amazon". */
   label: string;
   /** The color as six lowercase hex digits, such as "#8a8f98". */

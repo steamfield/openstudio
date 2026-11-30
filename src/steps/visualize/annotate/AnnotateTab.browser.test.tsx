@@ -2,22 +2,17 @@ import { generateAltText } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
 import { newProject } from '../../../core/project';
 import { revenueSpec } from '../../../samples/patterns';
+import { addTypedNote, annotationList } from '../../../test/annotate-step';
 import { goToTab } from '../../../test/data-step';
 import { run } from '../../../test/fixtures/operation-assertions';
 import { rates, ratesTable } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
-import {
-  preview,
-  readDocument,
-  type Studio,
-  sectionHead,
-  select,
-} from '../../../test/visualize-step';
+import { preview, readDocument, type Studio, sectionHead } from '../../../test/visualize-step';
 
 const annotate = '#/visualize/annotate';
 
 function annotations(studio: Studio) {
-  return studio.getByRole('list', { name: 'Annotations', exact: true }).getByRole('listitem');
+  return annotationList(studio).getByRole('row');
 }
 
 function textField(studio: Studio, name: string) {
@@ -25,13 +20,7 @@ function textField(studio: Studio, name: string) {
 }
 
 async function addCallout(studio: Studio) {
-  const type = studio.getByRole('radio', { name: 'Text callout', exact: true });
-  (await type.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  await textField(studio, 'X anchor').fill('2022-01-01');
-  await textField(studio, 'Y anchor').fill('300');
-  await textField(studio, 'Annotation text').fill('Peak year');
-  await studio.getByRole('button', { name: 'Add annotation', exact: true }).click();
+  await addTypedNote(studio, { kind: 'Text', anchors: ['2022-01-01', '300'], text: 'Peak year' });
 }
 
 test('each text field commits one undoable edit on blur and preserves the other edits', async () => {
@@ -97,8 +86,9 @@ test('adding a text callout lists and draws it', async () => {
 test('removing a text callout takes it off the list and chart', async () => {
   const studio = await renderStudio({ hash: annotate });
   await addCallout(studio);
-  await studio.getByRole('button', { name: 'Remove annotation 1', exact: true }).click();
+  await studio.getByRole('button', { name: 'Remove Peak year', exact: true }).click();
   await expect.element(annotations(studio)).not.toBeInTheDocument();
+  await expect.element(studio.getByText('No notes yet.', { exact: true })).toBeVisible();
   await expect
     .element(preview(studio).getByText('Peak year', { exact: true }))
     .not.toBeInTheDocument();
@@ -106,14 +96,12 @@ test('removing a text callout takes it off the list and chart', async () => {
 
 test('a text anchor on a numeric axis is refused', async () => {
   const studio = await renderStudio({ hash: annotate });
-  await select(studio, /Reference axis$/, 'Y · horizontal line');
-  await textField(studio, 'Y anchor').fill('lots');
-  await textField(studio, 'Annotation text').fill('Target');
-  await studio.getByRole('button', { name: 'Add annotation', exact: true }).click();
+  await addTypedNote(studio, { kind: 'Line', anchors: ['lots'], text: 'Target' });
   await expect
     .element(studio.getByRole('tabpanel').getByRole('alert'))
     .toMatchTextContent(/^Use a numeric anchor on a numeric axis\.$/);
   await expect.element(annotations(studio)).not.toBeInTheDocument();
+  await expect.element(studio.getByText('No notes yet.', { exact: true })).toBeVisible();
 });
 
 test('Text fields show their guidance and summary and clear back to Title alone', async () => {

@@ -3,6 +3,22 @@ import type { ChartSpec, LegendPosition } from '@opendata-ai/openchart-core';
 import type { RefineControl } from './controls';
 /** Reads legend operation inputs and bounds their edits. @throws Never. */
 export const LEGEND_LABEL_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
+  'labels.setFormat': {
+    read() {
+      throw new Error('not implemented');
+    },
+    touches() {
+      throw new Error('not implemented');
+    },
+  },
+  'labels.setPlacement': {
+    read() {
+      throw new Error('not implemented');
+    },
+    touches() {
+      throw new Error('not implemented');
+    },
+  },
   'legend.setPosition': {
     read: (chart: ChartSpec) => ({ position: legendPositionOf(chart) }),
     touches: () => ['/legend/position'],

@@ -186,4 +186,27 @@ export const refineChartOperations = [
       });
     },
   }),
+  defineOperation({
+    name: 'sorting.setOrder',
+    callInput: callInput<{
+      axis: Axis;
+      by: 'data' | 'value' | 'name' | 'manual';
+      descending: boolean;
+      order?: string[];
+    }>(),
+    parse(_input: unknown): {
+      axis: Axis;
+      by: 'data' | 'value' | 'name' | 'manual';
+      descending: boolean;
+      order?: string[];
+    } {
+      throw new Error('not implemented');
+    },
+    label() {
+      throw new Error('not implemented');
+    },
+    run() {
+      throw new Error('not implemented');
+    },
+  }),
 ] as const satisfies readonly AnyOperationDef[];

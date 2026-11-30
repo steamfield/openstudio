@@ -19,13 +19,15 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe('editor state: canvas, dialogs, saving and notices', () => {
-  it('turns editing on by clearing the preview year and selection, and a year turns it off', () => {
+  it('entering Annotate clears the preview year', () => {
     const start = { ...initialEditorState(), previewYear: '2021' };
-    const editing = run(start, { type: 'editingSet', editing: true });
-    expect(editing).toMatchObject({ editing: true, previewYear: null });
-    expect(editing.selectionResets).toBe(start.selectionResets + 1);
-    const year = run(editing, { type: 'previewYearChanged', year: '2022' });
-    expect(year).toMatchObject({ editing: false, previewYear: '2022' });
+    expect(
+      run(start, { type: 'routeChanged', route: { name: 'visualize', tab: 'annotate' } })
+        .previewYear,
+    ).toBeNull();
+    expect(
+      run(start, { type: 'routeChanged', route: { name: 'visualize', tab: 'refine' } }).previewYear,
+    ).toBe('2021');
   });
 
   it('remembers the last Visualize tab across Data and Publish', () => {
@@ -192,7 +194,6 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'rolesChanged', roles: { time: 'year' } },
       { type: 'widthChanged', width: 320 },
       { type: 'replayed' },
-      { type: 'editingSet', editing: true },
       { type: 'previewYearChanged', year: '2021' },
       { type: 'diagnosticsChanged', diagnostics: [diagnostic] },
       { type: 'renderFailed', message: 'Cannot draw.' },

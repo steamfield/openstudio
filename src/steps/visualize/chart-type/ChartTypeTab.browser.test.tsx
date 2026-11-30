@@ -1,6 +1,7 @@
 /** The grouped gallery and ranked suggestions through the real editor. */
 import { expect, test } from 'vitest';
 import { chartOf } from '../../../core/spec-kind';
+import { addTypedNote } from '../../../test/annotate-step';
 import { choose, goToStep, goToTab, importData, select } from '../../../test/data-step';
 import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
@@ -258,16 +259,7 @@ for (const [profile, contents, names] of [
 
 async function addSwitchNote(studio: Studio, x: string, y: string) {
   await goToTab(studio, 'Annotate');
-  const callout = studio.getByRole('radio', { name: 'Text callout', exact: true });
-  (await callout.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  for (const [name, value] of [
-    ['X anchor', x],
-    ['Y anchor', y],
-    ['Annotation text', 'Keep this note'],
-  ])
-    await studio.getByRole('textbox', { name, exact: true }).fill(value);
-  await studio.getByRole('button', { name: 'Add annotation', exact: true }).click();
+  await addTypedNote(studio, { kind: 'Text', anchors: [x, y], text: 'Keep this note' });
   await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
   await goToTab(studio, 'Chart type');
 }

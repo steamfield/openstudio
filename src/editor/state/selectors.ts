@@ -174,3 +174,17 @@ export function selectPublishLabel(failedChecks: number): string {
   if (failedChecks === 0) return 'Publish';
   return `Publish, ${selectCheckCount(failedChecks)}`;
 }
+
+/** Whether the canvas offers direct editing on the current route. @throws {Error} Until implemented. */
+export function isCanvasEditing(
+  _route: EditorRoute,
+  _previewSpec: SupportedSpec,
+  _spec: SupportedSpec,
+): boolean {
+  throw new Error('not implemented');
+}
+
+/** The route-specific canvas hint. @throws {Error} Until implemented. */
+export function deskHint(_route: EditorRoute): string {
+  throw new Error('not implemented');
+}

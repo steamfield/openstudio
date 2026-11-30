@@ -1,25 +1,16 @@
-import type { Annotation } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { annotationFrom } from '../../../core/operations/annotate';
 import { revenueSpec } from '../../../samples/patterns';
-import {
-  ANNOTATION_KIND_OPTIONS,
-  type AnnotationDraft,
-  annotationLabel,
-  REFERENCE_AXIS_OPTIONS,
-} from './annotations';
+import { ANNOTATION_KIND_OPTIONS, type AnnotationDraft, annotationLabel } from './annotations';
 
 const blank: AnnotationDraft = { kind: 'refline', axis: 'y', x: '', y: '', text: 'Target' };
 
 describe('annotations', () => {
-  it('offers reference lines and text callouts on either axis', () => {
+  it('offers Text, Range and Line', () => {
     expect(ANNOTATION_KIND_OPTIONS.map((option) => [option.value, option.label])).toEqual([
-      ['refline', 'Reference line'],
-      ['text', 'Text callout'],
-    ]);
-    expect(REFERENCE_AXIS_OPTIONS.map((option) => [option.value, option.label])).toEqual([
-      ['y', 'Y · horizontal line'],
-      ['x', 'X · vertical line'],
+      ['text', 'Text'],
+      ['range', 'Range'],
+      ['refline', 'Line'],
     ]);
   });
 
@@ -67,9 +58,12 @@ describe('annotations', () => {
     });
   });
 
-  it('names an annotation by its text, then its label, then its type', () => {
+  it('names an annotation by its text, then its label, then its anchor', () => {
     expect(annotationLabel({ type: 'text', x: 1, y: 2, text: 'Peak' })).toBe('Peak');
     expect(annotationLabel({ type: 'refline', y: 4, label: 'Target' })).toBe('Target');
-    expect(annotationLabel({ type: 'refline', y: 4 } as Annotation)).toBe('refline');
+    expect(annotationLabel({ type: 'refline', y: 4 })).toBe('4');
+    expect(
+      annotationLabel({ type: 'range', x1: '2020-01-01T00:00:00.000Z', x2: '2021', label: '' }),
+    ).toBe('2020-01-01');
   });
 });

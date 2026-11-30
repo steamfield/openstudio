@@ -5,6 +5,8 @@ import { newProject } from '../../core/project';
 import { referencePatterns, revenueSpec } from '../../samples/patterns';
 import type { SupportedSpec } from '../canvas/Preview';
 import {
+  deskHint,
+  isCanvasEditing,
   type PrimaryAction,
   selectActionVariant,
   selectCheckCount,
@@ -321,5 +323,32 @@ describe('editor selectors: the one primary per screen', () => {
     ],
   ])('gives the primary to the right button after %s', (_case, overrides, expected) => {
     expect(selectPrimaryAction(stateOf(revenueSpec, overrides), ROUTES.visualize)).toBe(expected);
+  });
+});
+
+describe('Annotate canvas selectors', () => {
+  it.each([
+    { name: 'data' },
+    { name: 'publish' },
+    { name: 'visualize', tab: 'refine' },
+    { name: 'visualize', tab: 'annotate' },
+  ] satisfies EditorRoute[])('edits only the canonical chart on $name $tab', (route) => {
+    expect(isCanvasEditing(route, revenueSpec, revenueSpec)).toBe(
+      route.name === 'visualize' && route.tab === 'annotate',
+    );
+    expect(isCanvasEditing(route, { ...revenueSpec }, revenueSpec)).toBe(false);
+  });
+  it('names direct editing only on Annotate', () => {
+    expect(deskHint({ name: 'visualize', tab: 'annotate' })).toBe(
+      'Double-click text to edit. Drag notes to move them.',
+    );
+    for (const route of [
+      { name: 'data' },
+      { name: 'publish' },
+      { name: 'visualize', tab: 'refine' },
+    ] satisfies EditorRoute[])
+      expect(deskHint(route)).toBe(
+        'Inspect values below. Open Annotate to edit text and notes on the chart.',
+      );
   });
 });

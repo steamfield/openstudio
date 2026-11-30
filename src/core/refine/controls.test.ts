@@ -26,8 +26,8 @@ describe('Refine declarations', () => {
       'legend',
     ]);
     for (const [type, sections] of [
-      ['bar', ['axes', 'colors', 'labels', 'sorting']],
-      ['line', ['axes', 'colors', 'labels', 'legend']],
+      ['bar', ['axes', 'colors', 'labels', 'bars', 'sorting']],
+      ['line', ['axes', 'colors', 'labels', 'lines', 'legend']],
       ['pie', ['colors', 'labels', 'legend']],
     ] as const) {
       expect(refineOf(refineProject(type).spec).map(({ section }) => section)).toEqual(sections);

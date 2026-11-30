@@ -61,3 +61,45 @@ export function axisTitleOf(channel: EncodingChannel): string {
 export function axisShownOf(channel: EncodingChannel): boolean {
   return channel.axis !== false && channel.axis !== null;
 }
+
+/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+export function stackOf(_chart: ChartSpec): 'stacked' | 'grouped' | 'percent' {
+  throw new Error('not implemented');
+}
+
+/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+export function spacingOf(_chart: ChartSpec): number {
+  throw new Error('not implemented');
+}
+
+/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+export function lineWidthOf(_chart: ChartSpec, _series?: string): number {
+  throw new Error('not implemented');
+}
+
+/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+export function lineStyleOf(_chart: ChartSpec, _series: string): 'solid' | 'dashed' | 'dotted' {
+  throw new Error('not implemented');
+}
+
+/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+export function sortOf(
+  _chart: ChartSpec,
+  _axis: 'x' | 'y',
+): { by: 'data' | 'value' | 'name' | 'manual'; descending: boolean; order?: string[] } {
+  throw new Error('not implemented');
+}
+
+/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+export function labelAffixesOf(_chart: ChartSpec): {
+  format?: string;
+  prefix?: string;
+  suffix?: string;
+} {
+  throw new Error('not implemented');
+}
+
+/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+export function labelPlacementOf(_chart: ChartSpec): 'adaptive' | 'inside' | 'outside' {
+  throw new Error('not implemented');
+}
