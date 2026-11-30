@@ -165,8 +165,8 @@ Self-hosters expect one compose file, configuration by environment variables, a 
 
 ## Open questions
 
-- [ ] Server framework. The repo is TypeScript on Bun, so a Bun server keeps one language and can share the project logic. Choose between a small router (Hono) and Effect's HTTP API, based on what the rest of the OpenData stack uses.
-- [ ] Repo layout. A server, a shared project package and an embed runtime suggest workspaces (`apps/studio`, `apps/server`, `packages/project`, `packages/embed`). Do this as its own change before server work starts.
+- [ ] Server framework. The repo is TypeScript on Bun, so a Bun server keeps one language and can share the project logic. Choose between a small router (Hono) and Effect's HTTP API, based on what the rest of the OpenData stack uses. Local mode (RFC 16) is the first server code, so its RFC makes this choice and this RFC adds accounts to that server.
+- [ ] Repo layout. A server, a shared project package and an embed runtime suggest workspaces (`apps/studio`, `apps/server`, `packages/project`, `packages/embed`). Do this as its own change before server work starts; the local-mode RFC (16) does it, since it ships first.
 - [ ] Local mode, a no-accounts server bound to one machine, is specified in RFC 16 for agent use. Should it also be the recommended way for one person to run OpenStudio with files on disk?
 
 ## Handoff

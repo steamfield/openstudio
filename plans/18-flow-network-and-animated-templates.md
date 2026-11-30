@@ -4,7 +4,7 @@
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 3 (beyond Datawrapper)
-> **Depends on:** 04 (data shapes), 05 (chart catalog), 11 (export), 21 (treemap layout, static Sankey)
+> **Depends on:** 04 (data shapes), 05 (chart catalog), 08 (geography matcher and choropleth controls, for the tile map), 11 (export), 21 (treemap layout, static Sankey)
 > **Size:** L
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 

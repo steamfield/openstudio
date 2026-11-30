@@ -114,6 +114,7 @@ Authors expect a final step that offers a snippet to paste and an image to downl
 ### Should have
 
 - [ ] PDF and JPG export
+- [ ] Copy image: the PNG to the clipboard, for pasting into chat, docs and slides during review
 - [ ] GIF export for charts with animation or playback
 - [ ] "Get the data" link in the embed, opt-in, with its own column list
 - [ ] URL parameters `plain`, `transparent`, `dark`, `static`

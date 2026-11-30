@@ -4,7 +4,7 @@
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)
-> **Depends on:** 04 (recipe), 12 (server), 13 (publishing)
+> **Depends on:** 04 (recipe), 12 (server), 13 (publishing), 21 (browser-free PNG)
 > **Size:** M
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
@@ -162,7 +162,7 @@ Where to start:
 1. Add a `link` source type to the project envelope with URL, schedule and last-fetch metadata.
 2. Run the refresh on the server with the shared project package: fetch, parse with the same importer the client uses (RFC 04), then apply `replaceSource` and `prepareProject` from `src/project.ts`. Their existing errors are the validation messages.
 3. Add a scheduler table and a single worker loop in the server process. No separate queue service.
-4. On success, produce the published artifact on the server. That needs chart rendering without a browser for the fallback image: `renderStaticSVG` from `@opendata-ai/openchart-vanilla/static` gives SVG; decide whether the fallback can be SVG to avoid a rasterizer.
+4. On success, produce the published artifact on the server. That needs chart rendering without a browser for the fallback image: settled: browser-free PNG lands in OpenChart (RFC 21; plans/README.md, Decisions).
 5. Add fetch guards before anything else, and test them.
 
 Technical constraints: fetches run only for charts whose owners enabled a schedule; outbound hosts can be restricted by configuration.

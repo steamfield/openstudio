@@ -4,7 +4,7 @@
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 3 (beyond Datawrapper)
-> **Depends on:** 07 (annotations), 11 (embed runtime), 13 (publishing)
+> **Depends on:** 07 (annotations), 11 (embed runtime), 13 (publishing), 21 (story runtime verification)
 > **Size:** L
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 

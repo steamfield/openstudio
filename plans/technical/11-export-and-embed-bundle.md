@@ -219,7 +219,7 @@ Each new test is watched failing once by breaking its behavior (for example, res
    - B: the operations and the switch in `EmbedSection.tsx`.
 4. **After RFC 10 and RFC 21.** The embed carries the chart's dark mode and the theme's uploaded fonts from `themeAssets`; table images and the HTML table fallback come on. Each is a small lane in the files above.
 
-The product plan has the HTML table fallback as a Must. This RFC moves it to phase 4 because OpenChart cannot produce a static table yet (decision 6).
+The product plan has the HTML table fallback as a Must. This RFC moves it to phase 4 because OpenChart cannot produce a static table yet (decision 6). `sprint-tables.md` phase 2 adds `renderStaticSVG` for tables, which gives the table image; an HTML `<table>` fallback still has no producer, so it is a new RFC 21 item (a static HTML render of a table spec) or the fallback becomes the SVG image with its alt text. Settle which before this phase is planned.
 
 ## Alternatives considered
 

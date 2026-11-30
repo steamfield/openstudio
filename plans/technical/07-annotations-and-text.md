@@ -44,7 +44,7 @@ All of this spec's state already has a home in the OpenChart spec inside the ver
 
 No new shared module: each piece has one consumer.
 
-**One selection field.** `selectedPart: ChartRef | null` in `src/editor/state/selection.ts` is the editor's selection of a chart part, beside the existing reader `selection` (`state.ts:94`). This RFC lands before 06 and the tables run, so RFC 06's phase 4 axis and series selection and `sprint-tables.md`'s `tableColumn` reuse it, the latter as `{ kind: 'column', field }`, which `ChartRef` already has (`chart-ref.ts:19`).
+**One selection field.** `selectedPart: ChartRef | null` in `src/editor/state/selection.ts` is the editor's selection of a chart part, beside the existing reader `selection` (`state.ts:94`). This RFC lands before 06, so RFC 06's phase 4 axis and series selection reuses it. `sprint-tables.md` lands first with its own `tableColumn: { field, index }`; this RFC folds that into `selectedPart` by widening `ChartRef`'s column variant (`chart-ref.ts:19`) to `{ kind: 'column', field, index }` (the index tells apart two columns showing one field), moving `selectedColumnIndex` and its move and hide helpers onto it, and deleting `tableColumn`.
 
 **Mount contract.** The roadmap orders 07 before 11 (`plans/README.md`, phase 1 order), so phase 2 adds this to `Preview.tsx` and RFC 11 carries it into `mountVisualization`. If 11 lands first, phase 2's editor lane targets `src/mount/` instead.
 

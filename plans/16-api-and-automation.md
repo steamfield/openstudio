@@ -196,7 +196,7 @@ Where to start:
 
 Technical constraints: local mode is the same server binary with accounts off, a file-backed implementation of the store from RFC 03, and a listener bound to 127.0.0.1 only; tokens are stored hashed; the MCP endpoint uses the protocol's standard authorization flow; no operation bypasses `validateSpec`.
 
-Dependencies: the operations package from RFC 20, the server from RFC 12, publishing from RFC 13, an MCP server library and a rasterizer.
+Dependencies: the operations package from RFC 20; for local mode, the workspace split and Bun server skeleton this spec's local-mode RFC builds first (RFC 12 adds accounts to the same server later); for the multi-user API and remote MCP, the server from RFC 12 and publishing from RFC 13; an MCP server library and a rasterizer.
 
 ### For design (ce:design)
 

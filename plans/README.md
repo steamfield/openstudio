@@ -25,12 +25,13 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 | --- | --- | --- | --- | --- |
 | 1 | 04 Data input and grid | Done, merged to main and pushed 2026-11-29 (`grid-phase-4`) | Write the data best-practices page in `docs/` (see Decisions); fix column order following JS key order (sprint-data-grid.md Log) | 02, 20 (done) |
 | 1a | 09 Tables | Done, merged to main and pushed 2026-11-29 (`tables-phase-1` to `tables-phase-4`; OpenChart 9.3.0) | Open items in sprint-tables.md Log (2026-11-29, final review): image check at Phone width, Preview.tsx size, OpenChart wide-table PNG parity and sparkline formatting | 02, 20 (done); alongside 04 |
+| 1b | [Architecture and test cleanup](architecture-cleanup-brief.md) | Brief written 2026-11-29, not started | Run the brief: operation tests that can fail, typed operation calls, test-only code out of production | 04 and 09 merged (both sprints are editing the operation modules it touches); before 05 |
 | 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
 | 4 | 07 Annotations and text | Technical RFC reviewed | Execution plan from the RFC. Phases 4 and 5 wait on RFC 21's placement tools | 05 (`carryOver`) |
 | 5 | 11 Export and embed bundle | Technical RFC reviewed | Execution plan from the RFC | 05, 06, 07 |
 | 6 | 10 Themes and branding | Technical RFC reviewed | Execution plan from the RFC | 06, 11 |
-| 7 | 16 Local mode (the phase 1 part of 16) | Product plan only | Technical RFC | 03, 20 (done) |
+| 7 | 16 Local mode (the phase 1 part of 16) | Product plan only | Technical RFC. It owns the workspace split and the Bun server skeleton (router choice included) that RFC 12 later adds accounts to, since RFC 16 calls local mode "the same server binary with accounts off" | 03, 20 (done) |
 | 8 | 19 AI assistant | Product plan only | Technical RFC | 06, 07, 16 local mode |
 | ongoing | 21 OpenChart engine work | Items land ahead of each consumer | Land the items the next row needs, in tryopendata/openchart | none |
 
@@ -83,7 +84,7 @@ Read these before any interface work. `DESIGN.md` at the repo root is the rulebo
 
 Boards are a contract. An implementation agent builds what a board shows, so a board shows only what its spec's RFC or execution plan builds:
 
-- Every interactive control traces to an operation, route or command named in that RFC or plan. A control waiting on engine work is drawn in its gated state with a board note naming the gate, or left off; it is never drawn as working.
+- Every interactive control traces to an operation, route or command named in that RFC or plan. A control waiting on engine work is left off the screen, and the board note names it and its gate (RFC 21: "The control does not appear half-working"). Interface copy never mentions engine releases.
 - Every sentence is the spec's fixed copy where one exists. Copy the designer wrote is marked "proposed copy" in the board note.
 - Each board note names the spec state it shows and the RFC section it follows.
 - When a board and its RFC disagree, the disagreement is fixed in one of them before a lane starts; the lane does not pick. `DESIGN.md` still wins over both on visual rules.
@@ -136,6 +137,8 @@ Most of the gap is in the editor. OpenChart 9.2.2 already renders nearly everyth
 The engine does have gaps, and several were found only by checking the type definitions: no locale, no logo image, no separate title font, no source link, no static rendering for tables, no hierarchy layouts, and no way to select chart elements while values stay inspectable. They are listed with their consumers in [RFC 21](21-openchart-engine-work.md) and start in phase 0.
 
 ## The current app is a prototype
+
+> History: this section and the "Today" column of "Where it stands" describe the app as of 2026-11-27, before specs 01, 02, 03 and 20 landed. The files named below are gone; `docs/architecture.md` describes the code as it is.
 
 Rebuild the interface and keep the domain logic. Specs 01, 02, 04 and 20 between them replace every interface file: a new frame, new components in place of 34 native selects, a new grid, and every setter turned into an operation. Migrating the old interface piece by piece would mean touching each control twice.
 
@@ -253,7 +256,7 @@ Order: 04, 05, 06, 07 in sequence (05's phase 1 can start before 04 finishes), w
 | Spec | What it delivers | Size | Depends on |
 | --- | --- | --- | --- |
 | [17 Stories and scrollytelling](17-stories-and-scrollytelling.md) | Step-based stories from one chart | L | 07, 11, 13 |
-| [18 Flow, race and seat charts](18-flow-network-and-animated-templates.md) | Sankey, bar chart race, treemap, tile map, parliament | L | 04, 05, 11, 21 |
+| [18 Flow, race and seat charts](18-flow-network-and-animated-templates.md) | Sankey, bar chart race, treemap, tile map, parliament | L | 04, 05, 08, 11, 21 |
 
 ## Rules that apply to every spec
 
@@ -287,7 +290,7 @@ None at the plan level. On 2026-11-29 the user asked for every call that has a c
 | Assistant default model | 19 | Not decided now: the evaluation picks it when RFC 19 is built |
 | Which locales ship first | 21 | The list in RFC 21; design partners correct it |
 | One hostname with sandboxed published pages, or two hostnames required | 12, 13 | One hostname by default: published pages are served with a `sandbox` CSP (no `allow-same-origin`) and the session cookie is `SameSite=Strict`. Two hostnames are documented as hardening. A security review signs this off before RFC 13 ships |
-| Server framework and repo layout | 12 | Bun with workspaces; the router is chosen when RFC 12 is written, to match the rest of the OpenData stack |
+| Server framework and repo layout | 12, 16 | Bun with workspaces; the router is chosen when the local-mode RFC (16) is written, since local mode is the first server code, to match the rest of the OpenData stack |
 | Whether browser-free PNG lives in OpenChart or the server | 21 | OpenChart |
 | Locking in place of real-time co-editing | 15 | Locking; ask the first three teams how often two people edit one chart |
 

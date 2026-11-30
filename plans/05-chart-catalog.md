@@ -50,7 +50,7 @@ When I know what kind of chart I need, I want to pick it by picture and have my 
 
 The Chart type tab shows a grid of tiles with a small drawing and a name, grouped as Bars, Columns, Lines and areas, Parts of a whole, Distribution, Correlation, and Tables and maps. Above the grid, "Suggested for your data" shows up to three tiles. Suggestions come from the shape of the data alone (how many date, category and number columns it has), so they need nothing from the author. One optional field above them, "What do you want to show?", narrows the suggestions with choices such as change over time, comparison, share of a whole or relationship. When the assistant is set up (RFC 19), the same field accepts a request in plain words.
 
-Picking a tile assigns columns automatically: the first date or text column as the category, numeric columns as values. Below the gallery, a "Columns" section shows the assignment as labeled pickers (Labels, Values, Group by) that the author can change. Values accepts several columns, which is how wide data becomes several series without the author reshaping anything.
+Picking a tile assigns columns automatically: the first date or text column as the category, numeric columns as values. Above the gallery, a "Columns" section shows the assignment (order settled in the technical RFC's Open decisions, item 1) as labeled pickers (Labels, Values, Group by) that the author can change. Values accepts several columns, which is how wide data becomes several series without the author reshaping anything.
 
 A tile whose requirements are not met is dimmed. Its tooltip says what is missing: "Needs two numeric columns."
 

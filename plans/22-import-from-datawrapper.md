@@ -48,7 +48,7 @@ In the library, "Import" offers "From Datawrapper". The author pastes a Datawrap
 
 Import runs in the background and produces a report with three groups. "Imported" charts carried over completely. "Imported with differences" lists each difference per chart in plain words ("Custom tooltip not imported", "Annotation 3 used a feature with no equivalent and was dropped"). "Not imported" names the chart type or feature that is unsupported.
 
-Each imported chart is a draft in a folder named for the import. Opening one shows the chart beside a link to the Datawrapper original, so the author can compare before publishing. Nothing is published automatically and nothing on the Datawrapper side is changed.
+Each imported chart is a draft; once RFC 15 adds folders they go in a folder named for the import, and before that the import report lists them. Opening one shows the chart beside a link to the Datawrapper original, so the author can compare before publishing. Nothing is published automatically and nothing on the Datawrapper side is changed.
 
 Published Datawrapper embeds keep pointing at Datawrapper. The report says so, and lists which imported charts were published there, so the desk knows which articles would need a new embed code if it wants to move them.
 
