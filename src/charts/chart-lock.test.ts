@@ -118,15 +118,6 @@ function createFakeLockManager(): LockManager {
   return { request, query } as LockManager;
 }
 
-async function waitForCondition(check: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2_000;
-  while (Date.now() < deadline) {
-    if (check()) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('Timed out waiting for lock condition.');
-}
-
 describe('chart lock', () => {
   const openChannels: BroadcastChannel[] = [];
   const makeChannel = (name: string) => {
@@ -164,7 +155,7 @@ describe('chart lock', () => {
     try {
       expect(second.role).toBe('viewer');
       first.release();
-      await waitForCondition(() => gained.mock.calls.length > 0);
+      await vi.waitFor(() => expect(gained).toHaveBeenCalledOnce());
       expect(gained).toHaveBeenCalledOnce();
       expect(second.role).toBe('owner');
     } finally {
@@ -192,14 +183,14 @@ describe('chart lock', () => {
 
     try {
       const taking = second.takeOver();
-      await waitForCondition(() => events.includes('flush-start'));
+      await vi.waitFor(() => expect(events).toEqual(['flush-start']));
       expect(first.role).toBe('owner');
       expect(second.role).toBe('viewer');
       expect(events).toEqual(['flush-start']);
 
       finishFlush.resolve();
       await taking;
-      await waitForCondition(() => events.includes('lost'));
+      await vi.waitFor(() => expect(events).toContain('lost'));
 
       expect(second.role).toBe('owner');
       expect(first.role).toBe('viewer');
@@ -252,7 +243,8 @@ describe('chart lock', () => {
     } finally {
       owner.release();
     }
-    expect(await isChartOwnedElsewhere('chart-5', locks)).toBe(false);
+    // A real lock manager promises no ordering between release() and query(), so poll.
+    await expect.poll(() => isChartOwnedElsewhere('chart-5', locks)).toBe(false);
     expect(await isChartOwnedElsewhere('chart-5', undefined)).toBe(false);
   });
 
