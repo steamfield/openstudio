@@ -13,9 +13,9 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@opendata-ai/openchart-core": "9.6.0",
-    "@opendata-ai/openchart-engine": "9.6.0",
-    "@opendata-ai/openchart-vanilla": "9.6.0",
+    "@opendata-ai/openchart-core": "9.6.1",
+    "@opendata-ai/openchart-engine": "9.6.1",
+    "@opendata-ai/openchart-vanilla": "9.6.1",
     "d3-dsv": "3.0.2",
     "fflate": "0.8.3",
     "idb": "8.0.4",
