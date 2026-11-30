@@ -7,7 +7,7 @@ import { readColumn } from './detect';
 import type { ColumnReading } from './types';
 
 /**
- * The 20 synthesized newsroom spreadsheets in src/test/fixtures/spreadsheets, each read
+ * The 20 synthesized newsroom spreadsheets in packages/core/test/fixtures/spreadsheets, each read
  * column by column and checked against expected.json. Every column of every file must read
  * as expected: synthesized files have no excuse for a miss.
  */

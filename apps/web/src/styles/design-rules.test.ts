@@ -139,8 +139,12 @@ function violations(rule: Rule): string[] {
 }
 
 describe('design rules', () => {
-  it('finds the files it checks', () => {
-    expect(files.length).toBeGreaterThanOrEqual(415);
+  it('finds files in every folder it checks', () => {
+    for (const folder of folders)
+      expect(
+        files.some((file) => file.startsWith(`${folder}/`)),
+        folder,
+      ).toBe(true);
   });
 
   it('tells an upstream issue reference from a hex color', () => {

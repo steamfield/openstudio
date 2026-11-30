@@ -11,7 +11,7 @@ loaded by `apps/web/index.html`. The root scripts build, check and test the work
 | `packages/core` (`@openstudio/core`) | Pure domain in `src/`, sample charts in `samples/`, shared core test fixtures in `test/` | Nothing of ours outside this package; OpenChart core and engine, d3-dsv; samples also world-atlas |
 | Repo root | Workspace manifest and catalog, shared TypeScript options, Vitest projects, Playwright, `e2e/` and QA scripts | Workspaces needed by tooling |
 
-Nothing imports from `apps/`. App code reaches core, samples and shared fixtures through
+Nothing imports from `apps/`, except that the root `e2e/` suite may import the editor's test helpers in `apps/web/src/test/`. App code reaches core, samples and shared fixtures through
 `@openstudio/core/<path>`; relative paths stay within a package. Core exports TypeScript
 source and needs no build step. `APP_VERSION` reads `packages/core/package.json`.
 Every workspace carries the root's version. Core tests may also import Vitest,

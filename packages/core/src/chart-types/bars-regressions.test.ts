@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { barBehaviors } from './bars';
@@ -19,7 +20,8 @@ describe('family builds', () => {
   it('can import both families directly', () => {
     for (const family of ['bars', 'columns']) {
       expect(
-        execFileSync('bun', ['-e', `import './packages/core/src/chart-types/${family}'`], {
+        execFileSync('bun', ['-e', `import './src/chart-types/${family}'`], {
+          cwd: path.resolve(import.meta.dirname, '../..'),
           encoding: 'utf8',
         }),
       ).toBe('');
