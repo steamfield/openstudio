@@ -26,7 +26,8 @@ interface Rule {
 const rules: Rule[] = [
   {
     name: 'a hex value outside the tokens',
-    pattern: /#[0-9a-fA-F]{3,8}\b/,
+    // A `#` right after a word character or slash is an issue reference (owner/repo#152), not a color.
+    pattern: /(?<![\w/])#[0-9a-fA-F]{3,8}\b/,
     // tokens.css is where the values live. patterns.ts holds the starter charts'
     // series colors, which are chart data, not chrome. A color field holds and
     // normalizes chart colors, and its specimen shows one.
@@ -126,6 +127,19 @@ function violations(rule: Rule): string[] {
 describe('design rules', () => {
   it('finds the files it checks', () => {
     expect(files.length).toBeGreaterThan(0);
+  });
+
+  it('tells an upstream issue reference from a hex color', () => {
+    const hex = rules.find((rule) => rule.name === 'a hex value outside the tokens')?.pattern;
+    expect(
+      [
+        'color: #fff;',
+        "fill: '#1a2b3c'",
+        'bg-[#abc]',
+        'see tryopendata/openchart#152',
+        'repo#152',
+      ].map((line) => hex?.test(line)),
+    ).toEqual([true, true, true, false, false]);
   });
 
   it.each(rules.map((rule) => [rule.name, rule] as const))('no %s', (_, rule) => {
