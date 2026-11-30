@@ -61,7 +61,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | package.json, bun.lock, tsconfig.json, tsconfig.base.json, vite.config.ts, vitest.config.ts, playwright.config.ts, biome.json, index.html, .rr.yaml, .github/, scripts/, src/, public/, apps/, packages/, docs/, AGENTS.md, README.md, .claude/rules/, .gitignore, e2e/ | plans/technical/16-local-mode.md (Phases 0; Modules and boundaries) | | gpt-6.1-sol | pending | | full gate green, same dist file list |
+| a | L | package.json, bun.lock, tsconfig.json, tsconfig.base.json, vite.config.ts, vitest.config.ts, playwright.config.ts, biome.json, index.html, .rr.yaml, .github/, scripts/, src/, public/, apps/, packages/, docs/, AGENTS.md, README.md, .claude/rules/, .gitignore, e2e/ | plans/technical/16-local-mode.md (Phases 0; Modules and boundaries) | | gpt-6.1-sol | running | foreman/ee-p1-migration | full gate green, same dist file list |
 
 #### Lane a brief
 
@@ -90,10 +90,33 @@ Checkpoint: none
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | packages/mount/src/, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/canvas/mountRenderer.ts, apps/web/src/editor/canvas/preview-export.ts, apps/web/src/editor/canvas/useChartInteraction.ts, apps/web/src/editor/canvas/useReplay.ts, apps/web/src/editor/canvas/useControlledSelection.ts, apps/web/src/editor/canvas/useTableColumnSelect.ts, apps/web/src/editor/canvas/useTableDefaultSort.ts, apps/web/src/editor/canvas/mount-regressions.browser.test.tsx, apps/web/src/editor/commands/downloads.ts | RFC 11 Mount contract, apps/web/src/editor/canvas/Preview.tsx | apps/web/src/editor/canvas/preview-contract.browser.test.tsx, apps/web/src/editor/canvas/preview-regressions.browser.test.tsx, apps/web/src/editor/canvas/renderer-regressions.browser.test.tsx, apps/web/src/editor/canvas/replay.browser.test.tsx, apps/web/src/editor/live-typing.browser.test.tsx, apps/web/src/editor/table-header-select.browser.test.tsx, apps/web/src/editor/export-failure.browser.test.tsx | gpt-6.1-sol | pending | | every canvas test listed in RFC 11 Testing passes unchanged |
+| a | L | packages/mount/src/, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/canvas/mountRenderer.ts, apps/web/src/editor/canvas/preview-export.ts, apps/web/src/editor/canvas/useChartInteraction.ts, apps/web/src/editor/canvas/useReplay.ts, apps/web/src/editor/canvas/useControlledSelection.ts, apps/web/src/editor/canvas/useTableColumnSelect.ts, apps/web/src/editor/canvas/useTableDefaultSort.ts, apps/web/src/editor/canvas/mount-regressions.browser.test.tsx | RFC 11 Mount contract, apps/web/src/editor/canvas/Preview.tsx | apps/web/src/editor/canvas/preview-contract.browser.test.tsx, apps/web/src/editor/canvas/preview-regressions.browser.test.tsx, apps/web/src/editor/canvas/renderer-regressions.browser.test.tsx, apps/web/src/editor/canvas/replay.browser.test.tsx, apps/web/src/editor/live-typing.browser.test.tsx, apps/web/src/editor/table-header-select.browser.test.tsx, apps/web/src/editor/export-failure.browser.test.tsx | gpt-6.1-sol | pending | | every canvas test listed in RFC 11 Testing passes unchanged |
 | b | M | packages/core/src/export-options.ts, packages/core/src/export-options.test.ts, packages/core/src/embed-document.ts, packages/core/src/embed-document.test.ts, packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts | RFC 11 Bundle build, The folder, Testing (node) | | gpt-6.1-sol | pending | | node tests for the three modules pass |
 
-(Briefs written while phase 1 runs.)
+#### Lane a brief
+
+- Goal: move chart, table and map mounting out of React into `packages/mount` (`@openstudio/mount`), and make `Preview.tsx` a thin wrapper over it, with no change a user can see. RFC 11 "Modules and boundaries" and "Mount contract".
+- Interface: implement `mountVisualization(container, spec: SupportedSpec, options: MountOptions): MountedVisualization` exactly as declared in the scaffold's `packages/mount/src/index.ts` (RFC 11 "Mount contract"); `chart.ts`, `table.ts`, `map.ts` hold one kind each and are loaded with dynamic `import()` so a bundle can split them; `export.ts` holds the export mapping. `@openstudio/mount` imports only OpenChart packages and `@openstudio/core`; nothing of `apps/`.
+- Behavior:
+  - Built from `mountRenderer.ts`, `preview-export.ts`, `useTableDefaultSort.ts`, `useReplay.ts` and the reader and interaction half of `useChartInteraction.ts`; those files are deleted or reduced to the React glue that stays in the editor.
+  - `selectionColor` is an option; `Preview.tsx` reads `--accent` and passes it (`mountRenderer.ts:42` today).
+  - `update` never remounts or replays (live typing); on a failed update it destroys the renderer and reports through `onError`, then a later good spec mounts fresh (`Preview.tsx:225-233` today).
+  - `onDrawn` fires after each draw, resize and replay with `{ layout, width, height }`; for charts and maps it keys off `data-oc-render-gen`, for tables when `createTable` or `update` returns. `whenDrawn()` awaits `document.fonts.ready` and then the next draw.
+  - `export({ format, scale, fonts })`: `svg` becomes `'svg-with-fonts'`, `scale` becomes `dpi` (scale × 96), `fonts` passes through, each `onFontWarning` family is logged once with `console.warn`. A table exports with `state: 'initial'` and refuses `jpg` with an Error naming the format.
+  - `PreviewHandle.export` stays for now and delegates to the mounted instance's `export` at scale 1 (phase 3 replaces it with an off-screen render). The current export tests keep passing.
+  - `reader: true` starts `createReader` only in read mode, as `useChartInteraction.ts:49-56`.
+- Decisions already made: the editor keeps the reader (`reader: true`); the embed later passes `false`. `darkMode` is `'off'` from the editor until RFC 10.
+- Out of scope: image sizing, the off-screen render, `ImageOptions`, any Publish UI, the embed runtime.
+- Done when: every file in Tests passes unchanged, plus `apps/web/src/editor/canvas/mount-regressions.browser.test.tsx` for anything the review finds; `bunx vitest run apps/web/src/editor packages/mount`, lint and typecheck pass. New tests in `packages/mount` (browser mode) for: `update` does not remount (the container's first child is the same node after an update), a failed update calls `onError` with the engine's message and the next good update draws and calls `onError(null)`, `export` maps `svg` to an SVG string with an embedded `@font-face`, a table `jpg` export rejects, `whenDrawn` resolves after the draw.
+
+#### Lane b brief
+
+- Goal: the three pure core modules the image export and the embed build on. RFC 11 "Modules and boundaries" (rows for `export-options`, `embed-document`, `embed-folder`), "The folder", "Errors" and "Testing" (node).
+- Interface: implement the scaffold's stubs in `packages/core/src/export-options.ts` (`ImageOptions`, `SIZE_PRESETS`, `imageSpec(spec, options)`, `fileName(title, ext)`, `largestScale(width, height)`, `MAX_CANVAS_AREA = 16_777_216`), `embed-document.ts` (`EmbedDocument`, `embedDocument(project, input)`, `readEmbedDocument(json)`, `EmbedRefusedError`) and `embed-folder.ts` (`EmbedManifest`, `EmbedFolderInput`, `EmbedFolderFile`, `embedFolder(input)`, `DEFAULT_EMBED_WIDTH = 640`). Only core imports; `core-boundary.test.ts` must still pass.
+- Behavior: the node test cases in RFC 11 "Testing" for `export-options.test.ts`, `embed-document.test.ts` and `embed-folder.test.ts`, each one a test. Plus: `readEmbedDocument` rejects a wrong `format`, a newer `version` and malformed JSON with a message naming the problem; `fileName` never returns a path separator, a leading dot or an empty stem; `embedFolder`'s `index.html` contains no `</script` sequence inside the JSON block for any input; the iframe snippet's height is the document's measured height.
+- Decisions already made: the alt text order (authored, then `generateAltText` for charts, then title and subtitle); `darkMode` from `project.theme.darkMode ?? 'off'`; withheld key columns are removed from `encoding.key`, `rowKey` and `points.key`; the refusal text is RFC 11's "The chart reads the Region column, which is not published. Publish it, or publish the columns the chart reads."
+- Out of scope: fetching files, zipping, any DOM, any UI.
+- Done when: `bunx vitest run packages/core/src/export-options.test.ts packages/core/src/embed-document.test.ts packages/core/src/embed-folder.test.ts packages/core/src/core-boundary.test.ts`, lint and typecheck pass.
 
 ### Phase 3: sized image export, Download data, and the embed runtime build
 
@@ -132,3 +155,5 @@ Checkpoint: none
 ## Log
 
 - 2026-11-30: plan written; RFC 11 lanes re-cut into phases 2 to 5 by dependency (see Assumptions).
+- 2026-11-30: plan critique (sonnet DA, five findings). Applied to phase 1 by steering the running lane: (1) tests that resolve paths from `import.meta.dirname` (`parse.test.ts:261`, `core-boundary.test.ts`, `one-path.test.ts`, `design-rules.test.ts`) get their depth fixed and every scanner reports files scanned before and after; (2) non-TS fixtures (`test/fixtures/v1/*.studio.json?raw`, `spreadsheets/`) move with an export entry and are confirmed byte-identical; (4) the root keeps `"version"` for the workspace-version test. Rejected: (3) build check by names only, because the `/openstudio/` e2e run exercises `base` and `serve-dist.mjs`; (5) publish operations missing from contracts, because `published.getTheData` already exists in the project format and phase 4 (operations) tags before phase 5 (the switch and link).
+- 2026-11-30: lane 1/a dispatched to Codex (`foreman/ee-p1-migration`, gpt-6.1-sol) from 526e990.
