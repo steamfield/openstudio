@@ -1,0 +1,77 @@
+/** Chart mounting, interaction and the optional observation reader. */
+import { createChart, createReader, type ReaderController } from '@opendata-ai/openchart-vanilla';
+import { chartOf } from '@openstudio/core/spec-kind';
+import type { CreateRenderer } from './renderer';
+
+export const createRenderer: CreateRenderer = (container, spec, options) => {
+  let current = chartOf(spec);
+  if (!current) throw new Error('The visualization requires a chart spec.');
+  const chart = createChart(container, current, {
+    darkMode: options.darkMode,
+    interaction: options.interaction,
+    selectionColor: options.selectionColor,
+    selectedElement: options.selectedElement ?? undefined,
+    onEdit: options.onEdit,
+    onSelect: options.onSelect,
+    onDeselect: options.onDeselect,
+    onPlacementToolChange: options.onPlacementToolChange,
+  });
+  let reader: ReaderController | null = null;
+  const stopReader = () => {
+    if (!reader) return;
+    reader.destroy();
+    reader = null;
+    options.onInspect?.({ preview: null, pinned: [], announcement: '' });
+  };
+  const startReader = () => {
+    if (options.reader && current)
+      reader = createReader(container, chart, current, (state) => options.onInspect?.(state));
+  };
+  if (options.interaction === 'read') startReader();
+  return {
+    drawn: { kind: 'chart', instance: chart },
+    get layout() {
+      return chart.layout;
+    },
+    update(spec, updateOptions) {
+      const next = chartOf(spec);
+      if (!next) throw new Error('The visualization requires a chart spec.');
+      chart.update(next);
+      reader?.update(next);
+      current = next;
+      if (
+        updateOptions &&
+        'selectedElement' in updateOptions &&
+        chart.getInteraction() !== 'read'
+      ) {
+        const selected = updateOptions.selectedElement;
+        if (selected) chart.select(selected);
+        else chart.deselect();
+      }
+    },
+    setInteraction(mode) {
+      if (chart.getInteraction() === mode) return;
+      if (mode !== 'read') stopReader();
+      chart.setInteraction(mode);
+      if (mode === 'read') startReader();
+    },
+    select(element) {
+      if (chart.getInteraction() === 'read') return;
+      if (element) chart.select(element);
+      else chart.deselect();
+    },
+    setPlacementTool(tool) {
+      chart.setPlacementTool(tool);
+    },
+    clearReader() {
+      reader?.clear();
+    },
+    replay() {
+      chart.replayEntrance();
+    },
+    destroy() {
+      stopReader();
+      chart.destroy();
+    },
+  };
+};

@@ -1,0 +1,29 @@
+/** Maps host export requests onto each OpenChart export interface. */
+import type { ExportRequest } from './index';
+import type { DrawnRenderer } from './renderer';
+
+export async function exportVisualization(
+  renderer: DrawnRenderer,
+  request: ExportRequest,
+  warned: Set<string>,
+): Promise<Blob | string> {
+  const options = {
+    dpi: request.scale,
+    fonts: request.fonts,
+    onFontWarning(warning: { family: string }) {
+      if (warned.has(warning.family)) return;
+      warned.add(warning.family);
+      console.warn(`The export could not embed the ${warning.family} font.`, warning);
+    },
+  };
+  if (renderer.kind === 'table') {
+    if (request.format === 'jpg') throw new Error('Tables do not support jpg export.');
+    const tableOptions = { ...options, state: 'initial' as const };
+    return request.format === 'svg'
+      ? renderer.instance.export('svg', tableOptions)
+      : renderer.instance.export('png', tableOptions);
+  }
+  if (request.format === 'svg') return renderer.instance.export('svg-with-fonts', options);
+  if (request.format === 'png') return renderer.instance.export('png', options);
+  return renderer.instance.export('jpg', options);
+}

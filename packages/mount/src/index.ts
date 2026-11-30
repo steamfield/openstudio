@@ -12,6 +12,10 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { ExportFont } from '@opendata-ai/openchart-vanilla';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { watchDraws } from './draws';
+import { exportVisualization } from './export';
+import { loadRenderer } from './load';
+import type { CreateRenderer, Renderer } from './renderer';
 
 /** How a mounted visualization behaves and whom it tells about draws, edits and selection. */
 export interface MountOptions {
@@ -86,9 +90,166 @@ export interface MountedVisualization {
  * @throws Never; draw failures reach onError.
  */
 export function mountVisualization(
-  _container: HTMLElement,
-  _spec: SupportedSpec,
-  _options: MountOptions,
+  container: HTMLElement,
+  spec: SupportedSpec,
+  options: MountOptions,
 ): MountedVisualization {
-  throw new Error('not implemented');
+  let current = spec;
+  let interaction = options.interaction;
+  let selectedElement = options.selectedElement;
+  let renderer: Renderer | null = null;
+  let create: CreateRenderer | null = null;
+  let destroyed = false;
+  let firstMount = true;
+  let pendingTool: AnnotationPlacementTool | null = null;
+  const kind = 'type' in spec ? spec.type : 'chart';
+  const warned = new Set<string>();
+  const size = () => {
+    if (!renderer) return { width: 0, height: 0 };
+    const figure = kind === 'table' ? container.firstElementChild : container.querySelector('svg');
+    const bounds = (figure ?? container).getBoundingClientRect();
+    return { width: bounds.width, height: bounds.height };
+  };
+  const signals = watchDraws(container, {
+    ...options,
+    read: () => (renderer ? { layout: renderer.layout, ...size() } : null),
+  });
+  const { drawn, failed } = signals;
+  const attempt = (action: () => void) => {
+    if (destroyed) return;
+    try {
+      action();
+    } catch (reason) {
+      failed(reason);
+    }
+  };
+  const redraw = (updateOptions?: { selectedElement?: ElementRef | null }) => {
+    if (!renderer) return;
+    try {
+      renderer.update(structuredClone(current), updateOptions);
+    } catch (reason) {
+      const broken = renderer;
+      renderer = null;
+      broken.destroy();
+      throw reason;
+    }
+    signals.clearError();
+    if (kind === 'table') drawn();
+  };
+  const mount = () => {
+    if (!create || destroyed) return;
+    options.onInspect?.({ preview: null, pinned: [], announcement: '' });
+    const mountingFirst = firstMount;
+    firstMount = false;
+    renderer = create(container, structuredClone(current), {
+      ...options,
+      interaction,
+      selectedElement,
+      drawn,
+      failed,
+    });
+    // A placement cancellation can fail before the first chunk loads. Its interaction error
+    // must remain visible when that initial draw finishes; a later mount clears it.
+    if (!mountingFirst || !signals.error) signals.clearError();
+    if (pendingTool) renderer.setPlacementTool?.(pendingTool);
+    pendingTool = null;
+    if (kind === 'table') drawn();
+  };
+  const loaded = loadRenderer(kind);
+  if (typeof loaded === 'function') {
+    create = loaded;
+    attempt(mount);
+  } else {
+    void loaded.then((factory) => {
+      create = factory;
+      attempt(mount);
+    }, failed);
+  }
+  const visualization: MountedVisualization = {
+    kind,
+    get layout() {
+      return renderer?.layout ?? null;
+    },
+    update(spec, updateOptions) {
+      attempt(() => {
+        current = spec;
+        if (updateOptions && 'selectedElement' in updateOptions)
+          selectedElement = updateOptions.selectedElement;
+        if (!renderer) {
+          mount();
+          return;
+        }
+        redraw(updateOptions);
+        if (kind !== 'chart')
+          options.onInspect?.({
+            preview: null,
+            pinned: [],
+            announcement:
+              'The visualization changed. Select an observation to inspect its current values.',
+          });
+      });
+    },
+    setInteraction(mode) {
+      attempt(() => {
+        const leavingEdit = interaction === 'edit' && mode !== 'edit';
+        interaction = mode;
+        if (renderer) renderer.setInteraction?.(mode);
+        else if (leavingEdit && pendingTool) {
+          pendingTool = null;
+          options.onPlacementToolChange?.(null);
+        }
+        if (kind === 'table') drawn();
+      });
+    },
+    select(element) {
+      attempt(() => {
+        if (!renderer) return;
+        selectedElement = element;
+        renderer.select?.(element);
+        if (kind === 'table') drawn();
+      });
+    },
+    setPlacementTool(tool) {
+      attempt(() => {
+        if (renderer) renderer.setPlacementTool?.(tool);
+        else if (firstMount && interaction === 'edit') pendingTool = tool;
+      });
+    },
+    replay() {
+      attempt(() => {
+        if (!renderer) return;
+        if (renderer.replay) renderer.replay();
+        else {
+          renderer.destroy();
+          renderer = null;
+          mount();
+        }
+      });
+    },
+    clearReader() {
+      attempt(() => {
+        renderer?.clearReader?.();
+        options.onInspect?.({ preview: null, pinned: [], announcement: 'Selection dismissed.' });
+      });
+    },
+    whenDrawn() {
+      return signals.wait(() => redraw());
+    },
+    size,
+    async export(request) {
+      if (!renderer || signals.error)
+        throw new Error(signals.error || 'The visualization has not rendered yet.');
+      return exportVisualization(renderer.drawn, request, warned);
+    },
+    destroy() {
+      attempt(() => {
+        const mounted = renderer;
+        renderer = null;
+        destroyed = true;
+        signals.stop();
+        mounted?.destroy();
+      });
+    },
+  };
+  return visualization;
 }
