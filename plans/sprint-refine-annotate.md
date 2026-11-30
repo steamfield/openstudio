@@ -12,7 +12,7 @@ Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
 Tags: `ra-phase-N` in OpenStudio and OpenChart alike (phases are numbered across both repos).
 Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it.
-Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): phase 1 tagged (ra-phase-1); phase 2 tagged on the OpenChart landing branch (ra-phase-2, gate 11,053 passed; 9.4.0 release waits on the user); phase 3: 3/a, 3/b and 3/d merged, 3/c running.
+Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): phase 1 tagged (ra-phase-1); phase 2 tagged on the OpenChart landing branch (ra-phase-2, gate 11,053 passed; 9.4.0 release waits on the user); phase 3 tagged (ra-phase-3, rr gate green). Phase 4 waits on the 9.4.0 release.
 
 Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
 
