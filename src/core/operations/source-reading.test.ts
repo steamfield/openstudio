@@ -46,7 +46,7 @@ const YEARS = 'year,value\n2019,1\n2020,2';
 const ITEMS = 'item,Q1,Q2,Q3\nApples,10,20,30\nPears,40,50,60';
 
 describe('data.setHeaderRow', () => {
-  it('turns the headings into the first data row, names columns from "Column 1" and reads types again', () => {
+  it('turns the headings into the first data row, names columns Column 1, Column 2 and reads types again', () => {
     const start = pasted(YEARS);
     expect(readings(start)).toEqual([
       ['year', 'date'],

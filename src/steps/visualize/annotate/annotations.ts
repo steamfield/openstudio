@@ -3,8 +3,8 @@ import type { Annotation } from '@opendata-ai/openchart-core';
 import type { AnnotationDraft } from '../../../core/operations/annotate';
 import type { SegmentedOption, SelectOption } from '../../../ui';
 
-/** The inspector's annotation draft and the builder that checks its anchors. */
-export { type AnnotationDraft, annotationFrom } from '../../../core/operations/annotate';
+/** The inspector's annotation draft. */
+export type { AnnotationDraft } from '../../../core/operations/annotate';
 
 /** refline "Reference line", text "Text callout". */
 export const ANNOTATION_KIND_OPTIONS: readonly SegmentedOption<AnnotationDraft['kind']>[] = [

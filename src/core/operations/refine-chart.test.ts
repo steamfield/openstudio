@@ -1,18 +1,8 @@
-import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import {
-  checkedEncoding,
-  withAreaComparison,
-  withCategoryOrder,
-  withDataLabels,
-  withEndpointLabels,
-  withZeroBaseline,
-} from '../../steps/visualize/refine/chart-options';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
-import { fieldChannel } from '../composition';
 import { newProject, updateSpec } from '../project';
-import { changeSeriesColor, seriesColors } from '../series-style';
 import type { OperationName } from './types';
 
 const line = {
@@ -20,7 +10,9 @@ const line = {
   endpointLabels: { format: '.1%' },
   labels: { format: '.2f' },
 } satisfies ChartSpec;
-const { x, y } = line.encoding;
+const { x } = line.encoding;
+/** The second palette color a chart colored by Company assigns, written out from the design tokens. */
+const BETA_DEFAULT = '#bf7e1f';
 const area: ChartSpec = { ...line, mark: 'area' };
 const categoryChart: ChartSpec = {
   ...line,
@@ -35,9 +27,6 @@ const range: ChartSpec = {
     y: { field: 'Region', type: 'nominal' },
   },
 };
-function axisSpec(chart: ChartSpec, axis: 'x' | 'y', channel: EncodingChannel) {
-  return checkedEncoding(chart, { ...chart.encoding, [axis]: channel });
-}
 
 interface RefineCase {
   name: OperationName;
@@ -45,45 +34,79 @@ interface RefineCase {
   input: Record<string, unknown>;
   invalid: [field: string, value: unknown];
   start?: ChartSpec;
-  expected: () => ChartSpec;
+  expected: ChartSpec;
 }
 
+/** Each expected spec is written out from the input and the fixture, never built by the operation's own helpers. */
 const cases: RefineCase[] = [
   {
     name: 'axis.setField',
     label: 'Set the vertical axis field to Revenue',
     input: { axis: 'y', field: 'Revenue' },
     invalid: ['field', 7],
-    expected: () => axisSpec(line, 'y', fieldChannel(line, 'Revenue', y)),
+    expected: {
+      ...line,
+      encoding: { ...line.encoding, y: { field: 'Revenue', type: 'quantitative' } },
+    },
   },
   {
     name: 'axis.setTitle',
     label: 'Set the vertical axis title to “Growth rate”',
     input: { axis: 'y', title: 'Growth rate' },
     invalid: ['title', 7],
-    expected: () => axisSpec(line, 'y', { ...y, axis: { title: 'Growth rate' } }),
+    expected: {
+      ...line,
+      encoding: {
+        ...line.encoding,
+        y: { field: 'Rate', type: 'quantitative', axis: { title: 'Growth rate' } },
+      },
+    },
   },
   {
     name: 'axis.setShown',
     label: 'Show the horizontal axis',
     input: { axis: 'x', shown: true },
     invalid: ['shown', 'true'],
-    expected: () => axisSpec(line, 'x', { ...x, axis: {} }),
+    expected: {
+      ...line,
+      encoding: { ...line.encoding, x: { field: 'Year', type: 'temporal', axis: {} } },
+    },
   },
   {
     name: 'axis.setFormat',
     label: 'Set the vertical axis format to “0.0%”',
     input: { axis: 'y', format: '0.0%' },
     invalid: ['format', 7],
-    expected: () =>
-      axisSpec(line, 'y', { ...y, format: '0.0%', axis: { title: 'Rate', format: '0.0%' } }),
+    expected: {
+      ...line,
+      encoding: {
+        ...line.encoding,
+        y: {
+          field: 'Rate',
+          type: 'quantitative',
+          format: '0.0%',
+          axis: { title: 'Rate', format: '0.0%' },
+        },
+      },
+    },
   },
   {
     name: 'axis.setZeroBaseline',
     label: 'Include zero on the vertical axis',
     input: { axis: 'y', choice: 'true' },
     invalid: ['choice', 'sometimes'],
-    expected: () => axisSpec(line, 'y', withZeroBaseline(y, 'true')),
+    expected: {
+      ...line,
+      encoding: {
+        ...line.encoding,
+        y: {
+          field: 'Rate',
+          type: 'quantitative',
+          axis: { title: 'Rate' },
+          scale: { zero: true },
+        },
+      },
+    },
   },
   {
     name: 'axis.setIntervalEndpoint',
@@ -94,50 +117,58 @@ const cases: RefineCase[] = [
     },
     input: { axis: 'x', field: 'Revenue' },
     invalid: ['axis', 'z'],
-    expected: () => range,
+    expected: range,
   },
   {
     name: 'labels.setEndpointLabels',
     label: 'Hide endpoint labels',
     input: { choice: 'off' },
     invalid: ['choice', 'maybe'],
-    expected: () => withEndpointLabels(line, 'off'),
+    expected: { ...line, endpointLabels: { format: '.1%', show: false } },
   },
   {
     name: 'labels.setDataLabels',
     label: 'Show all data labels',
     input: { choice: 'all' },
     invalid: ['choice', 7],
-    expected: () => withDataLabels(line, 'all'),
+    expected: { ...line, labels: { format: '.2f', density: 'all' } },
   },
   {
     name: 'colors.setField',
     label: 'Color by Region',
     input: { field: 'Region' },
     invalid: ['field', 7],
-    expected: () =>
-      checkedEncoding(line, {
-        ...line.encoding,
-        color: { field: 'Region', type: 'nominal' },
-      }),
+    expected: {
+      ...line,
+      encoding: { ...line.encoding, color: { field: 'Region', type: 'nominal' } },
+    },
   },
   {
     name: 'colors.setSeriesColor',
     label: 'Set the Acme series color to #c0392b',
     input: { ref: 'series:Acme', color: '#c0392b' },
     invalid: ['ref', 7],
-    expected: () => changeSeriesColor(line, seriesColors(line), 'Acme', '#c0392b'),
+    expected: {
+      ...line,
+      encoding: {
+        ...line.encoding,
+        color: {
+          field: 'Company',
+          type: 'nominal',
+          scale: { domain: ['Acme', 'Beta'], range: ['#c0392b', BETA_DEFAULT] },
+        },
+      },
+    },
   },
   {
     name: 'mark.setSmallMultiples',
     label: 'Split into small multiples by Region',
     input: { field: 'Region' },
     invalid: ['field', 7],
-    expected: () =>
-      checkedEncoding(line, {
-        ...line.encoding,
-        facet: { field: 'Region', type: 'nominal' },
-      }),
+    expected: {
+      ...line,
+      encoding: { ...line.encoding, facet: { field: 'Region', type: 'nominal' } },
+    },
   },
   {
     name: 'mark.setAreaComparison',
@@ -145,7 +176,10 @@ const cases: RefineCase[] = [
     start: area,
     input: { choice: 'normalize' },
     invalid: ['choice', 'pie'],
-    expected: () => checkedEncoding(area, withAreaComparison(area, 'normalize')),
+    expected: {
+      ...area,
+      encoding: { ...area.encoding, y: { ...area.encoding.y!, stack: 'normalize' } },
+    },
   },
   {
     name: 'sorting.setCategoryOrder',
@@ -153,8 +187,13 @@ const cases: RefineCase[] = [
     start: categoryChart,
     input: { axis: 'x', choice: 'ascending' },
     invalid: ['choice', 'custom'],
-    expected: () =>
-      axisSpec(categoryChart, 'x', withCategoryOrder(categoryChart.encoding.x!, 'ascending')),
+    expected: {
+      ...categoryChart,
+      encoding: {
+        ...categoryChart.encoding,
+        x: { field: 'Year', type: 'ordinal', axis: false, sort: 'ascending' },
+      },
+    },
   },
 ];
 
@@ -167,7 +206,7 @@ describe('chart Refine operations', () => {
     label,
   }) => {
     const project = newProject(start);
-    expectEdit(project, { name, input }, updateSpec(project, expected()), label);
+    expectEdit(project, { name, input }, updateSpec(project, expected), label);
   });
 
   it.each(cases)('$name refuses malformed input', ({

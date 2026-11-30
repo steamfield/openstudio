@@ -4,8 +4,8 @@ import type { SelectOption } from '../../../ui';
 
 /** The chart's "Motion" choice. Pure: no editor state, no DOM. */
 
-/** The motion choices and writer used by the Layout operation. */
-export { type MotionChoice, withMotion } from '../../../core/operations/layout';
+/** The motion choices used by the Layout operation. */
+export type { MotionChoice } from '../../../core/operations/layout';
 
 /**
  * fluid "Fluid · continuous, bounded", subtle "Subtle · quick and quiet",

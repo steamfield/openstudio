@@ -1,10 +1,10 @@
 import type { Annotation } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { annotationFrom } from '../../../core/operations/annotate';
 import { revenueSpec } from '../../../samples/patterns';
 import {
   ANNOTATION_KIND_OPTIONS,
   type AnnotationDraft,
-  annotationFrom,
   annotationLabel,
   REFERENCE_AXIS_OPTIONS,
 } from './annotations';

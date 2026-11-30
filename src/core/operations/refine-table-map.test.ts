@@ -1,15 +1,9 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
-import {
-  moveColumnEarlier,
-  withCellVisualization,
-  withRowsPerPage,
-} from '../../steps/visualize/refine/table-map-options';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { ratesTable } from '../../test/fixtures/phase-3-projects';
 import { countriesProject } from '../../test/table-fixtures';
-import { fieldChannel } from '../composition';
 import { newProject, updateSpec } from '../project';
 import type { SupportedSpec } from '../spec-kind';
 import type { OperationName } from './types';
@@ -58,7 +52,7 @@ const cases: RefineCase[] = [
     start: table,
     input: { rowsPerPage: 5 },
     invalid: ['rowsPerPage', 'many'],
-    expected: () => withRowsPerPage(table, '5'),
+    expected: () => ({ ...table, pagination: { pageSize: 5 } }),
   },
   {
     name: 'table.setPhoneLayout',
@@ -106,7 +100,7 @@ const cases: RefineCase[] = [
     start: table,
     input: { ref, visualization: 'bar' },
     invalid: ['visualization', 'pie'],
-    expected: () => withRate(withCellVisualization(rate, 'bar')),
+    expected: () => withRate({ ...rate, bar: {} }),
   },
   {
     name: 'tableColumn.moveEarlier',
@@ -114,7 +108,7 @@ const cases: RefineCase[] = [
     start: table,
     input: { ref },
     invalid: ['ref', 7],
-    expected: () => moveColumnEarlier(table, 1),
+    expected: () => ({ ...table, columns: [table.columns[1], table.columns[0]] }),
   },
   {
     name: 'map.setPlaceIdentifier',
@@ -141,7 +135,7 @@ const cases: RefineCase[] = [
     start: map,
     input: { field: 'Rate' },
     invalid: ['field', 7],
-    expected: () => withColor(fieldChannel(map, 'Rate', color)),
+    expected: () => withColor({ field: 'Rate', type: 'quantitative' }),
   },
   {
     name: 'map.setFormat',

@@ -1,22 +1,19 @@
-import { recommendCompositions } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
-import { defaultRoles, suggestionSpec } from '../../steps/visualize/chart-type/gallery';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
-import { compose, encodingRows } from '../composition';
 import { newProject, updateSpec } from '../project';
 import type { OperationName } from './types';
 
 const project = newProject({ ...rates, mark: 'point' });
-const roles = { ...defaultRoles(rates), y: 'Revenue' };
+const roles = { x: 'Year', y: 'Revenue', series: 'Company', end: '' };
+const responsive = { preserveEnd: true, labelSummary: true };
 
 describe('Chart type operations', () => {
   it('chooses Lines from the gallery with the current roles and records the type', () => {
-    const next = compose(project.spec, 'line', defaultRoles(project.spec));
     expectEdit(
       project,
       { name: 'chartType.choose', input: { type: 'line' } },
-      { ...updateSpec(project, next), chartType: 'line' },
+      { ...updateSpec(project, { ...rates, mark: 'line', responsive }), chartType: 'line' },
       'Change chart type to Lines',
     );
   });
@@ -42,7 +39,14 @@ describe('Chart type operations', () => {
     expectEdit(
       line,
       { name: 'chartType.compose', input: { type: 'line', roles } },
-      { ...updateSpec(line, compose(rates, 'line', roles)), chartType: 'line' },
+      {
+        ...updateSpec(line, {
+          ...rates,
+          encoding: { ...rates.encoding, y: { field: 'Revenue', type: 'quantitative' } },
+          responsive,
+        }),
+        chartType: 'line',
+      },
       'Plot Year across and Revenue up as Lines',
     );
   });
@@ -58,19 +62,21 @@ describe('Chart type operations', () => {
   });
 
   it('recomputes a suggestion by id and records its type', () => {
-    const recommendation = recommendCompositions(encodingRows(project.spec), 'change', {
-      time: 'Year',
-      measure: 'Rate',
-      series: 'Company',
-    }).recommendations.find(({ id }) => id === 'trend');
-    if (!recommendation) throw new Error('The time-series fixture must recommend a trend.');
-    const next = suggestionSpec(project.spec, recommendation);
-    if (!next) throw new Error('The trend recommendation must have a supported spec.');
     expectEdit(
       project,
-      { name: 'chartType.applySuggestion', input: { id: recommendation.id } },
-      { ...updateSpec(project, next), chartType: 'line' },
-      `Use the suggestion “${recommendation.title}”`,
+      { name: 'chartType.applySuggestion', input: { id: 'trend' } },
+      {
+        ...updateSpec(project, {
+          ...rates,
+          encoding: {
+            x: { field: 'Year', type: 'temporal' },
+            y: { field: 'Rate', type: 'quantitative' },
+            color: { field: 'Company', type: 'nominal' },
+          },
+        }),
+        chartType: 'line',
+      },
+      'Use the suggestion “Trace change over time”',
     );
   });
 
