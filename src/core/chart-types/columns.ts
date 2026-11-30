@@ -1,37 +1,62 @@
-/** Build and fit behavior for the columns family. */
+/** Builds vertical column chart types. */
 
-import type { ChartTypeBehavior } from './types';
+import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
+import { assertCompositionObservations, encodingRows } from '../composition';
+import type { SupportedSpec } from '../spec-kind';
+import { chartBase, keyEncoding, requireRole, roleChannel } from './build-base';
+import { chartTypeMetadata } from './metadata';
+import type { ChartTypeBehavior, ColumnAssignment, ColumnProfile } from './types';
 
-/**
- * The columns family's implementations.
- * @throws {Error} When a scaffold behavior is called before implementation.
+type ColumnId = 'column' | 'stacked-column' | 'grouped-column';
+
+function fitReason(profile: ColumnProfile, id: ColumnId): string | undefined {
+  if (profile.numbers < 1) return 'Needs one numeric column';
+  if (id === 'column' && profile.texts + profile.dates < 1)
+    return 'Needs a category or date column';
+  if (id !== 'column' && (profile.texts < 1 || profile.texts + profile.dates < 2))
+    return 'Needs several series';
+  return undefined;
+}
+
+function buildColumn(
+  spec: SupportedSpec,
+  assignment: ColumnAssignment,
+  id: ColumnId,
+): SupportedSpec {
+  const def = chartTypeMetadata(id)!;
+  const labels = requireRole(def, spec, assignment, 'labels');
+  const values = requireRole(def, spec, assignment, 'values');
+  const { stack: _stack, ...valueChannel } = roleChannel(spec, values);
+  const encoding: Encoding & { x: EncodingChannel; y: EncodingChannel } = {
+    ...keyEncoding(spec),
+    x: roleChannel(spec, labels),
+    y: { ...valueChannel, type: 'quantitative' },
+  };
+  if (id !== 'column') {
+    const group = requireRole(def, spec, assignment, 'groupBy');
+    encoding.color = roleChannel(spec, group);
+    encoding.y = { ...encoding.y!, stack: id === 'stacked-column' ? 'zero' : null };
+  }
+  assertCompositionObservations('bar', encoding, encodingRows(spec));
+  const chart: ChartSpec = { ...chartBase(spec), mark: 'bar', encoding };
+  return chart;
+}
+
+/** Behaviors for the three column chart types.
+ * @throws {CompositionError} When an assignment cannot represent the observations.
+ * @throws {Error} When OpenChart cannot run authored transforms.
  */
-export const columnBehaviors: Record<
-  'column' | 'stacked-column' | 'grouped-column',
-  ChartTypeBehavior
-> = {
+export const columnBehaviors: Record<ColumnId, ChartTypeBehavior> = {
   column: {
-    fits() {
-      throw new Error('not implemented');
-    },
-    build() {
-      throw new Error('not implemented');
-    },
+    fits: (profile) => fitReason(profile, 'column'),
+    build: (spec, assignment) => buildColumn(spec, assignment, 'column'),
   },
   'stacked-column': {
-    fits() {
-      throw new Error('not implemented');
-    },
-    build() {
-      throw new Error('not implemented');
-    },
+    fits: (profile) => fitReason(profile, 'stacked-column'),
+    build: (spec, assignment) => buildColumn(spec, assignment, 'stacked-column'),
   },
   'grouped-column': {
-    fits() {
-      throw new Error('not implemented');
-    },
-    build() {
-      throw new Error('not implemented');
-    },
+    fits: (profile) => fitReason(profile, 'grouped-column'),
+    build: (spec, assignment) => buildColumn(spec, assignment, 'grouped-column'),
   },
 };
