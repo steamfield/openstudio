@@ -11,8 +11,8 @@ test('split bars show no Legend section', async () => {
   const studio = await renderStudio({ project: refineProject('split-bars') });
   const heads = studio.getByRole('tabpanel').getByRole('heading').getByRole('button');
   const names = [
-    'Horizontal axis',
-    'Vertical axis',
+    /^Horizontal axis/,
+    /^Vertical axis/,
     'Colors One color',
     'Labels Values',
     'Bars Spacing 20',

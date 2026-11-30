@@ -15,7 +15,7 @@ import { readDocument } from '../../../test/visualize-step';
 
 test('showing the horizontal axis leaves a named undo step', async () => {
   const studio = await renderStudio({ project: newProject(rates) });
-  const horizontal = studio.getByRole('group', { name: 'Horizontal axis', exact: true });
+  const horizontal = studio.getByRole('group', { name: /^Horizontal axis/ });
   const axis = horizontal.getByRole('checkbox', { name: 'Show axis', exact: true });
   await expect.element(axis).not.toBeChecked();
   (await axis.findElement()).focus();

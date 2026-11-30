@@ -55,7 +55,7 @@ test('a refused range retains its last valid single-ended range until the minimu
   await expect
     .element(alert)
     .toHaveTextContent(
-      'The minimum has to be below the maximum, 500. The chart keeps its last range until this is fixed.',
+      'Range not appliedThe minimum has to be below the maximum, 500. The chart keeps its last range until this is fixed.',
     );
   await expect
     .element(studio.getByRole('textbox', { name: 'Range minimum', exact: true }))
@@ -86,7 +86,7 @@ test('an invalid draft retains both authored range ends', async () => {
   await expect
     .element(studio.getByRole('alert').filter({ hasText: 'Range not applied' }))
     .toHaveTextContent(
-      'The minimum has to be below the maximum, 700. The chart keeps its last range until this is fixed.',
+      'Range not appliedThe minimum has to be below the maximum, 700. The chart keeps its last range until this is fixed.',
     );
   expect(await readChartDocument(studio)).toEqual(before);
 });
@@ -134,16 +134,18 @@ test('temporal axes offer date presets and reject invalid custom formats', async
     '2024-01YYYY-MM',
     'Custom format',
   ]);
-  await studio.getByRole('option', { name: 'Jan 2024 MMM YYYY', exact: true }).click();
+  const january = studio.getByRole('option', { name: 'Jan 2024', exact: true });
+  await expect.element(january).toHaveAccessibleDescription('MMM YYYY');
+  await january.click();
   await expectUndo(studio, 'Set the horizontal axis format to “%b %Y”');
   await select(studio, /Date labels/, 'Custom format');
   const format = studio.getByRole('textbox', { name: 'Date format', exact: true });
   await expect.element(format).toHaveValue('%b %Y');
   const before = await readChartDocument(studio);
-  await format.fill('%Q%%');
+  await format.fill('%K%%');
   await studio.userEvent.keyboard('{Enter}');
   await expect
-    .element(studio.getByText('“%Q%%” is not a date format, such as %b %Y.', { exact: true }))
+    .element(studio.getByText('“%K%%” is not a date format, such as %b %Y.', { exact: true }))
     .toBeVisible();
   expect(await readChartDocument(studio)).toEqual(before);
 });

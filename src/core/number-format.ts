@@ -32,6 +32,11 @@ export function isNumberFormat(format: string): boolean {
 }
 
 /** The largest finite fraction precision, capped at six places. @throws Never. */
-export function decimalsIn(_values: readonly number[]): number {
-  return 0;
+export function decimalsIn(values: readonly number[]): number {
+  return values.reduce((precision, value) => {
+    if (!Number.isFinite(value)) return precision;
+    const [significand, exponent = '0'] = String(value).split('e');
+    const fraction = significand.split('.')[1]?.length ?? 0;
+    return Math.max(precision, Math.min(6, Math.max(0, fraction - Number(exponent))));
+  }, 0);
 }

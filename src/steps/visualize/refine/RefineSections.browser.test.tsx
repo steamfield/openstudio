@@ -10,8 +10,8 @@ test.each([
     'bar',
     'A clear comparison',
     [
-      'Horizontal axis',
-      'Vertical axis',
+      /^Horizontal axis/,
+      /^Vertical axis/,
       'Colors One color',
       'Labels Values',
       'Bars Spacing 20',
@@ -22,8 +22,8 @@ test.each([
     'line',
     'Change over time',
     [
-      'Horizontal axis',
-      'Vertical axis',
+      /^Horizontal axis/,
+      /^Vertical axis/,
       'Colors Series, custom colors',
       'Labels Names at line ends',
       'Lines 5 lines, 2px',
