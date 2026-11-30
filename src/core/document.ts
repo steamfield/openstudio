@@ -54,7 +54,13 @@ export function fieldType(
 
 /** Only strict, unambiguous numbers/dates are inferred. Leading-zero IDs stay text. */
 export function inferField(values: unknown[]): FieldType {
-  const present = values.filter((value) => value !== '' && value != null).map(String);
+  const cells = values.filter((value) => value !== '' && value != null);
+  // A plain JSON object cell is never a number or date, and String() throws on one whose toString
+  // is not a function. Lists keep String()'s reading, so a list of one number still reads as a number.
+  const plainObject = (value: unknown) =>
+    typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
+  if (cells.some(plainObject)) return 'text';
+  const present = cells.map(String);
   if (
     present.length &&
     present.every(
