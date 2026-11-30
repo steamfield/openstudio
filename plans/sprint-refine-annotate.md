@@ -2779,7 +2779,7 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
 | --- | --- | --- | --- | --- | --- |
 | a | M | gpt-6.1-sol | `src/core/history.ts`, `src/core/history.test.ts` (new), `src/editor/state/state.ts`, `src/editor/commands/run-operation.ts`, `src/editor/commands/commands.ts`, `src/editor/EditorProvider.tsx`, `src/steps/DraftTextField.tsx`, `src/steps/visualize/annotate/TextSection.tsx`, `src/steps/visualize/annotate/TooltipsSection.tsx`, `src/steps/visualize/annotate/AnnotationSettings.tsx`, `src/steps/visualize/refine/AxisSection.tsx`, `src/steps/visualize/refine/TableColumnSection.tsx`, `src/editor/live-typing.browser.test.tsx` (new) | pending |  |
 | b | S | gpt-6.1-sol | OpenChart: `packages/vanilla/src/mount.ts`, `packages/vanilla/src/mount-types.ts`, `packages/vanilla/src/entrance-lifecycle.ts`, `packages/vanilla/src/__tests__/replay-entrance.test.ts` (new), `packages/vanilla/src/interactions/selection.ts`, its tests, the endpoint label renderer if the label needs a series attribute, `docs/reference/vanilla.md`, `CHANGELOG.md` | pending |  |
-| c | S | gpt-6.1-sol | `package.json` (three OpenChart versions), `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/replay.browser.test.tsx` (new), `src/steps/visualize/refine/select-regressions.browser.test.tsx` (one new case) | pending |  |
+| c | S | gpt-6.1-sol | `package.json` (three OpenChart versions), `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/replay.browser.test.tsx` (new), `src/editor/canvas/preview-regressions.browser.test.tsx` (new), `src/steps/visualize/refine/select-regressions.browser.test.tsx` | pending |  |
 
 **Lane 9/a brief**
 1. `history.ts`:
@@ -2857,7 +2857,8 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
    - On Refine: the same, without a selection.
    - On a table chart: Replay still replays (`.oc-animate` appears).
    - Near miss: pressing nothing for a while after the entrance ends shows no `.oc-animate`.
-4. In `select-regressions.browser.test.tsx`, add a case: clicking the "Amazon" endpoint label on Refine marks the Amazon color row, the same as clicking its line. 9/c owns that file for this one case.
+4. In `select-regressions.browser.test.tsx`, add a case: clicking the "Amazon" endpoint label on Refine marks the Amazon color row, the same as clicking its line. Replace lane 7/c's `lineClick` helper (it measures the SVG path) with that label click, keeping every assertion.
+5. Found at 7/a's landing: Preview does not apply `selectedElement` after mount, so a range placed with the Range tool is selected in the list with no canvas outline. Preview applies `selectedElement` whenever it changes and after a mount or replay. Regression in `preview-regressions.browser.test.tsx`: place a range, the canvas shows it selected; select another note in the list, the outline moves.
 - Done when: `bun run test -- src/editor` and `bun run typecheck` pass and the full suite has no new failures.
 
 **phase 9 conflicts**
