@@ -1,5 +1,7 @@
 /** Parses changes to one stable annotation reference. */
-import { readAnnotationRef } from './annotation-input';
+import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
+import { type StudioProject, updateSpec } from '../project';
+import { anchorOf, findNote, noteLabel, readAnnotationRef, requireChart } from './annotation-input';
 import {
   callInput,
   defineOperation,
@@ -13,6 +15,7 @@ import {
 import { type AnyOperationDef, OperationInputError } from './types';
 
 const STRING_CHANGES = ['text', 'label', 'x', 'y', 'x1', 'x2', 'y1', 'y2'] as const;
+const ANCHOR_CHANGES = ['x', 'y', 'x1', 'x2', 'y1', 'y2'] as const;
 /** The fields a note editor may change. @throws Never. */
 interface AnnotationChanges {
   text?: string;
@@ -43,17 +46,85 @@ function readChanges(input: unknown): AnnotationChanges {
     throw new OperationInputError('“changes” must name at least one field to change.');
   return changes;
 }
+
+function checkFields(note: Annotation, changes: AnnotationChanges): void {
+  const rules = [
+    ['text', note.type === 'text', 'text notes'],
+    ['label', note.type !== 'text', 'ranges and lines'],
+    [
+      'x',
+      note.type === 'text' || (note.type === 'refline' && note.x !== undefined),
+      'text notes and vertical lines',
+    ],
+    [
+      'y',
+      note.type === 'text' || (note.type === 'refline' && note.y !== undefined),
+      'text notes and horizontal lines',
+    ],
+    ['x1', note.type === 'range', 'ranges'],
+    ['x2', note.type === 'range', 'ranges'],
+    ['y1', note.type === 'range', 'ranges'],
+    ['y2', note.type === 'range', 'ranges'],
+    ['connector', note.type === 'text', 'text notes'],
+  ] as const;
+  for (const [field, allowed, types] of rules) {
+    if (changes[field] !== undefined && !allowed)
+      throw new OperationInputError(`“changes.${field}” applies to ${types}.`);
+  }
+}
+
+function applyChanges(chart: ChartSpec, note: Annotation, changes: AnnotationChanges): Annotation {
+  const anchors = Object.fromEntries(
+    ANCHOR_CHANGES.flatMap((key) => {
+      const value = changes[key];
+      return value === undefined
+        ? []
+        : [[key, anchorOf(chart, key.startsWith('x') ? 'x' : 'y', value)]];
+    }),
+  );
+  const updated = { ...note, ...anchors };
+  if (updated.type === 'text') {
+    if (changes.text !== undefined) updated.text = changes.text;
+    if (changes.connector === false) updated.connector = false;
+    else if (
+      changes.connector === true &&
+      typeof updated.connector !== 'string' &&
+      typeof updated.connector !== 'object'
+    )
+      delete updated.connector;
+  } else if (changes.label !== undefined) updated.label = changes.label;
+  if (changes.phone === 'show') updated.responsive = false;
+  else if (changes.phone === 'notes') delete updated.responsive;
+  return updated;
+}
+
+function updateLabel(changes: AnnotationChanges, before: StudioProject, id: string): string {
+  const { note } = findNote(requireChart(before), id);
+  const name = noteLabel(note.type === 'text' ? note.text : (note.label ?? ''));
+  const fields = Object.keys(changes);
+  if (fields.every((field) => ANCHOR_CHANGES.some((anchor) => anchor === field)))
+    return `Move ${name}`;
+  if (fields.length !== 1) return `Edit ${name}`;
+  if (changes.phone === 'show') return `Show ${name} on phones`;
+  if (changes.phone === 'notes') return `Let ${name} move below the chart on phones`;
+  if (changes.connector === true) return `Draw a connector for ${name}`;
+  if (changes.connector === false) return `Remove the connector from ${name}`;
+  return `Edit ${name}`;
+}
 /** Operations for note settings. @throws Through each operation's parse and run. */
 export const annotationUpdateOperations = [
   defineOperation({
     name: 'annotation.update',
     callInput: callInput<{ ref: RefInput; changes: AnnotationChanges }>(),
     parse: (input) => ({ ref: readAnnotationRef(input), changes: readChanges(input) }),
-    label: () => {
-      throw new Error('not implemented');
-    },
-    run: () => {
-      throw new Error('not implemented');
+    label: ({ ref, changes }, before) => updateLabel(changes, before, ref.id),
+    run(project, { ref, changes }) {
+      const chart = requireChart(project);
+      const { note, index } = findNote(chart, ref.id);
+      checkFields(note, changes);
+      const annotations = [...(chart.annotations ?? [])];
+      annotations[index] = applyChanges(chart, note, changes);
+      return updateSpec(project, { ...chart, annotations });
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];

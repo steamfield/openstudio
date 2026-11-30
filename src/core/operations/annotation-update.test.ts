@@ -158,7 +158,6 @@ describe('note refusals', () => {
     refuse(peak, {}, '“changes” must name at least one field to change.'));
   it.each([
     [[], 'There is no note with id “peak” in this chart.'],
-    [[peak, peak], 'More than one note has the id “peak”.'],
   ] as const)('refuses missing or duplicate identity %j', (annotations, message) => {
     const project = updateSpec(newProject(rates), { ...rates, annotations: [...annotations] });
     expect(chartOf(project.spec)?.annotations).toEqual([...annotations]);
@@ -168,6 +167,33 @@ describe('note refusals', () => {
         changes: { text: 'X' },
       }),
     ).toEqual({ ok: false, reason: 'refused', message });
+  });
+  it('repairs duplicate ids before editing only the referenced note', () => {
+    const project = updateSpec(newProject(rates), { ...rates, annotations: [peak, peak] });
+    const annotations = [
+      { ...peak, id: 'annotation-1' },
+      { ...peak, id: 'annotation-2' },
+    ];
+    expect(chartOf(project.spec)?.annotations).toEqual(annotations);
+    expectEdit(
+      project,
+      {
+        name: 'annotation.update',
+        input: { ref: 'annotation:annotation-1', changes: { text: 'X' } },
+      },
+      updateSpec(project, {
+        ...rates,
+        annotations: [{ ...annotations[0], text: 'X' }, annotations[1]],
+      }),
+      'Edit the note “Peak”',
+    );
+    expect(
+      run(project, 'annotation.update', { ref: 'annotation:peak', changes: { text: 'X' } }),
+    ).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'There is no note with id “peak” in this chart.',
+    });
   });
   it('requires a chart', () =>
     expect(
