@@ -11,17 +11,17 @@ const groups: { name: GalleryGroup; types: GalleryTypeId[] }[] = [
   },
   { name: 'Columns', types: ['column', 'stacked-column', 'grouped-column'] },
   { name: 'Lines and areas', types: ['line', 'area', 'stacked-area'] },
-  { name: 'Parts of a whole', types: ['pie', 'donut'] },
+  { name: 'Parts of a whole', types: ['pie', 'donut', 'election-donut'] },
   { name: 'Distribution', types: ['histogram'] },
   { name: 'Correlation', types: ['point'] },
   { name: 'Tables and maps', types: ['table'] },
 ];
 
 describe('gallery registry', () => {
-  it('lists 18 unique types in the seven ordered groups, exactly once each', () => {
+  it('lists 19 unique types in the seven ordered groups, exactly once each', () => {
     const ids = CHART_TYPES.map((def) => def.id);
-    expect(ids).toHaveLength(18);
-    expect(new Set(ids).size).toBe(18);
+    expect(ids).toHaveLength(19);
+    expect(new Set(ids).size).toBe(19);
     expect(GALLERY_GROUPS).toEqual(groups);
     expect(ids).toEqual(groups.flatMap((group) => group.types));
     expect(GALLERY_GROUPS.flatMap((group) => group.types)).toEqual(ids);
@@ -32,12 +32,13 @@ describe('gallery registry', () => {
     expect(chartTypeDef('custom')).toBeUndefined();
   });
 
-  it('offers small multiples only on line, column, pie and donut', () => {
+  it('offers small multiples only on line, column and parts of a whole', () => {
     expect(CHART_TYPES.filter((def) => def.smallMultiples).map((def) => def.id)).toEqual([
       'column',
       'line',
       'pie',
       'donut',
+      'election-donut',
     ]);
   });
 });
@@ -51,7 +52,7 @@ for (const group of groups) {
       expect(def.group).toBe(group.name);
       expect(def.roles.map((role) => role.id).sort()).toEqual(Object.keys(def.channels).sort());
       const stacksValues =
-        def.roles.some((role) => role.id === 'groupBy') || id === 'pie' || id === 'donut';
+        def.roles.some((role) => role.id === 'groupBy') || group.name === 'Parts of a whole';
       expect(def.roles.map((role) => [role.id, role.stacks])).toEqual(
         def.roles.map((role) => [role.id, role.id === 'values' && stacksValues]),
       );

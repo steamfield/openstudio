@@ -19,6 +19,7 @@ export const CHART_TYPE_LABELS: Readonly<Record<ChartTypeId, string>> = {
   'stacked-area': 'Stacked area chart',
   pie: 'Pie chart',
   donut: 'Donut chart',
+  'election-donut': 'Election donut chart',
   line: 'Line chart',
   area: 'Area chart',
   point: 'Scatter plot',

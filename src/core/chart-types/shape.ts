@@ -32,14 +32,15 @@ export function seriesField(chart: ChartSpec): string | undefined {
   return color.field === category ? undefined : color.field;
 }
 
-function arcShape(chart: ChartSpec): Pick<ChartShape, 'fullSweep' | 'hole'> {
-  if (markOf(chart) !== 'arc') return { fullSweep: false, hole: false };
-  if (typeof chart.mark === 'string') return { fullSweep: true, hole: false };
+function arcShape(chart: ChartSpec): Pick<ChartShape, 'fullSweep' | 'halfSweep' | 'hole'> {
+  if (markOf(chart) !== 'arc') return { fullSweep: false, halfSweep: false, hole: false };
+  if (typeof chart.mark === 'string') return { fullSweep: true, halfSweep: false, hole: false };
   const mark = chart.mark;
-  if (mark.type !== 'arc') return { fullSweep: false, hole: false };
+  if (mark.type !== 'arc') return { fullSweep: false, halfSweep: false, hole: false };
   const span = (mark.endAngle ?? Math.PI * 2) - (mark.startAngle ?? 0);
   return {
     fullSweep: Math.abs(Math.abs(span) - Math.PI * 2) < 1e-10,
+    halfSweep: Math.abs(Math.abs(span) - Math.PI) < 1e-10,
     hole: (mark.innerRadius ?? 0) > 0,
   };
 }
@@ -56,6 +57,7 @@ export function chartShape(spec: SupportedSpec): ChartShape {
       stacked: false,
       facet: null,
       fullSweep: false,
+      halfSweep: false,
       hole: false,
       categoryAxis: false,
     };

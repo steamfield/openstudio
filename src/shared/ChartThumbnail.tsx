@@ -72,6 +72,7 @@ const SHAPES: Record<ThumbnailKind, readonly Shape[]> = {
   'stacked-area': [{ d: 'M8 48 L8 30 L26 22 L44 26 L62 10 L80 14 L80 48 Z', paint: 'fill' }],
   pie: [{ d: 'M44 8a20 20 0 1 1-17.3 10L44 28z', paint: 'fill' }],
   donut: [{ d: 'M44 8a20 20 0 1 1-17.3 10l7 4A12 12 0 1 0 44 16z', paint: 'fill' }],
+  'election-donut': [{ d: 'M24 38a20 20 0 0 1 40 0h-8a12 12 0 0 0-24 0z', paint: 'fill' }],
   histogram: [
     {
       d: 'M14 48V32h12v16z M26 48V16h12v32z M38 48V22h12v26z M50 48V34h12v14z M62 48V40h12v8z',

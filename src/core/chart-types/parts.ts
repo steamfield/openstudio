@@ -7,7 +7,7 @@ import { chartBase, keyEncoding, requireRole, roleChannel } from './build-base';
 import { chartTypeMetadata } from './metadata';
 import type { ChartTypeBehavior, ColumnAssignment, ColumnProfile } from './types';
 
-type PartId = 'pie' | 'donut';
+type PartId = 'pie' | 'donut' | 'election-donut';
 
 function fits(profile: ColumnProfile): string | undefined {
   if (profile.numbers < 1) return 'Needs one numeric column';
@@ -26,8 +26,12 @@ function build(id: PartId, spec: SupportedSpec, assignment: ColumnAssignment): S
     theta: { ...roleChannel(spec, values), type: 'quantitative' },
     ...(facet ? { facet } : {}),
   } satisfies Encoding;
-  const mark: 'arc' | { type: 'arc'; innerRadius: number } =
-    id === 'pie' ? 'arc' : { type: 'arc', innerRadius: 0.6 };
+  const mark: 'arc' | { type: 'arc'; innerRadius: number; startAngle?: number; endAngle?: number } =
+    id === 'pie'
+      ? 'arc'
+      : id === 'donut'
+        ? { type: 'arc', innerRadius: 0.6 }
+        : { type: 'arc', innerRadius: 0.6, startAngle: -Math.PI / 2, endAngle: Math.PI / 2 };
   assertCompositionObservations('arc', encoding, encodingRows(spec));
   return { ...chartBase(spec), mark, encoding };
 }
@@ -40,4 +44,8 @@ function build(id: PartId, spec: SupportedSpec, assignment: ColumnAssignment): S
 export const partBehaviors: Record<PartId, ChartTypeBehavior> = {
   pie: { fits, build: (spec, assignment) => build('pie', spec, assignment) },
   donut: { fits, build: (spec, assignment) => build('donut', spec, assignment) },
+  'election-donut': {
+    fits,
+    build: (spec, assignment) => build('election-donut', spec, assignment),
+  },
 };

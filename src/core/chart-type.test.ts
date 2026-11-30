@@ -63,6 +63,7 @@ describe('chart type', () => {
       'stacked-area': 'Stacked area chart',
       pie: 'Pie chart',
       donut: 'Donut chart',
+      'election-donut': 'Election donut chart',
       line: 'Line chart',
       area: 'Area chart',
       point: 'Scatter plot',
