@@ -13,7 +13,7 @@ These rules apply to anyone adding or changing tests here, people and agents ali
 - Use the real store, operations, recipe engine, OpenChart and React Aria. Never mock modules from `src/`. The only things to fake are ones the app doesn't own: time (`vi.useFakeTimers`), randomness, and network calls outside the app.
 - Reach the starting state the way a user would: click, type, import a file. Seed a `project` through `renderStudio` only when replaying the steps would be impractical, and make the seeded data look like what those steps would produce.
 - Query by role, accessible name, label and visible text. Never by CSS class, test id, component state or markup structure.
-- Press a radio or `Segmented` option by its visible text inside the named radiogroup (`getByRole('radiogroup', { name }).getByText(label, { exact: true }).click()`). React Aria's radio input is visually hidden, so clicking it by role times out. Assert the checked state with `getByRole('radio', { name })`.
+- Press a radio or `Segmented` option by its visible text inside the named radiogroup (`getByRole('radiogroup', { name }).getByText(label, { exact: true }).click()`). React Aria's radio input is visually hidden, so clicking it by role times out. Assert the checked state with `getByRole('radio', { name })`. Checkboxes and switches work the same way: click the visible label text, scoped to its section, and assert with `getByRole('checkbox', { name })` or `getByRole('switch', { name })`.
 - Wait on a condition (`expect.element`, `expect.poll`, Playwright auto-wait). Never sleep for a fixed time.
 - No test-only exports or branches in product code. Helpers go in `src/test/` or `e2e/support/`.
 
