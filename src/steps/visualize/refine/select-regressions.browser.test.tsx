@@ -19,24 +19,11 @@ async function axisClick(studio: Studio, axis: 'x' | 'y') {
     .click();
 }
 
-async function lineClick(studio: Studio) {
-  const canvas = await preview(studio).findElement();
-  await expect
-    .poll(() =>
-      canvas
-        .getAnimations({ subtree: true })
-        .every((animation) => animation.playState === 'finished'),
-    )
-    .toBe(true);
-  const series = preview(studio).getByLabelText('Amazon: line with 6 data points', { exact: true });
-  const element = await series.findElement();
-  const path = element.querySelector('path');
-  if (!(path instanceof SVGPathElement)) throw new Error('Expected the Amazon line.');
-  const matrix = path.getScreenCTM();
-  if (!matrix) throw new Error('Expected the line on the canvas.');
-  const point = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(matrix);
-  const bounds = canvas.getBoundingClientRect();
-  await preview(studio).click({ position: { x: point.x - bounds.x, y: point.y - bounds.y } });
+async function endpointClick(studio: Studio) {
+  await preview(studio)
+    .getByRole('list', { name: 'Endpoint labels', exact: true })
+    .getByText('Amazon', { exact: true })
+    .click();
 }
 test('clicking an axis marks only its section and Clear removes the engine outline', async () => {
   const studio = await renderStudio();
@@ -67,7 +54,7 @@ test('clicking an axis marks only its section and Clear removes the engine outli
 });
 test('a selected series marks its color row and only a new part reveals a collapsed section', async () => {
   const studio = await renderStudio();
-  await lineClick(studio);
+  await endpointClick(studio);
   const colors = studio.getByRole('heading', { name: /^Colors/ });
   await expect
     .element(colors.getByRole('button', { name: 'Clear the selection', exact: true }))
@@ -87,10 +74,10 @@ test('a selected series marks its color row and only a new part reveals a collap
     .not.toBeInTheDocument();
   await sectionHead(studio, 'Colors').click();
   await axisClick(studio, 'x');
-  await lineClick(studio);
+  await endpointClick(studio);
   await expect.element(sectionHead(studio, 'Colors')).toHaveAttribute('aria-expanded', 'true');
   await sectionHead(studio, 'Colors').click();
-  await lineClick(studio);
+  await endpointClick(studio);
   await expect.element(sectionHead(studio, 'Colors')).toHaveAttribute('aria-expanded', 'false');
 });
 test('an axis click from Layout opens Refine and a note click opens Annotate', async () => {
@@ -127,4 +114,21 @@ test('Publish pins a bar while Refine title clicks mark nothing', async () => {
   await expect
     .element(studio.getByRole('heading', { name: 'Pinned evidence', exact: true }))
     .toBeVisible();
+});
+
+test('clicking an endpoint label marks its series color row', async () => {
+  const studio = await renderStudio();
+  await endpointClick(studio);
+  await expect
+    .element(
+      studio
+        .getByRole('heading', { name: /^Colors/ })
+        .getByRole('button', { name: 'Clear the selection', exact: true }),
+    )
+    .toBeVisible();
+  expect(
+    (await studio.getByRole('textbox', { name: 'Amazon color', exact: true }).findElement())
+      .closest('[aria-current]')
+      ?.getAttribute('aria-current'),
+  ).toBe('true');
 });
