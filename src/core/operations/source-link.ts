@@ -28,9 +28,19 @@ export const sourceLinkOperations = [
       const text = typeof source === 'string' ? source : (source?.text ?? '');
       if (href && !text.trim())
         throw new OperationRefusedError('Add a source name first, then its link.');
+      const {
+        href: _href,
+        text: _text,
+        ...authored
+      } = typeof source === 'object' ? source : { text };
+      const linked = href
+        ? { ...authored, text, href }
+        : Object.keys(authored).length
+          ? { ...authored, text }
+          : text;
       return updateSpec(project, {
         ...project.spec,
-        chrome: { ...project.spec.chrome, source: href ? { text, href } : text },
+        chrome: { ...project.spec.chrome, source: linked },
       });
     },
   }),

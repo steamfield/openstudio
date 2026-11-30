@@ -1,7 +1,8 @@
 /** Refine operations for table reading settings and individual columns. */
 
-import { resolveNumberFormatter, type TableSpec } from '@opendata-ai/openchart-core';
+import type { TableSpec } from '@opendata-ai/openchart-core';
 import { fieldType } from '../document';
+import { isNumberFormat } from '../number-format';
 import {
   CELL_VISUALIZATIONS,
   type CellVisualization,
@@ -151,7 +152,7 @@ function requireFormatFor(kind: FormattableKind, format: string): void {
       `“format” cannot use “${format}” for dates. Choose a date format or use Automatic.`,
     );
   }
-  if (resolveNumberFormatter(format)) return;
+  if (isNumberFormat(format)) return;
   throw new OperationInputError(
     `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
   );
