@@ -6,7 +6,6 @@ import { parseEnvelope } from './parse';
 /** Each rule a version 2 envelope's own fields must meet, with the sentence that names it. */
 
 const WRITTEN_BY = `The project's "writtenBy" field must be text.`;
-const CHART_TYPE = `The project's "chartType" field must name a supported chart type.`;
 const RECIPE = `The project's "recipe" field must be a list of recipe steps.`;
 const ONE_SUMMARY = 'A recipe can have only one summarize step.';
 const PUBLISHED = `The project's "published" field must name the columns to publish.`;
@@ -52,8 +51,6 @@ describe('project format: version 2 field refusals', () => {
   it.each<[string, Record<string, unknown>, string | null]>([
     ['a numeric writtenBy', { writtenBy: 2 }, WRITTEN_BY],
     ['a missing writtenBy', { writtenBy: undefined }, WRITTEN_BY],
-    ['an unknown chartType', { chartType: 'pie-ish' }, CHART_TYPE],
-    ['an inherited name as chartType', { chartType: 'toString' }, CHART_TYPE],
     ['a recipe that is not a list', { recipe: { steps: [] } }, RECIPE],
     ['a recipe holding text', { recipe: ['filter'] }, RECIPE],
     ['a step with an unknown owner', { recipe: [{ ...filterStep, owner: 'grid' }] }, RECIPE],
@@ -99,4 +96,9 @@ describe('project format: version 2 field refusals', () => {
   ])('refuses or reads %s', (_name, fields, message) => {
     expect(refusalOf(withFields(fields))).toBe(message);
   });
+});
+
+it('re-derives an inherited name stored as chartType', () => {
+  const saved = withFields({ chartType: 'toString' });
+  expect(parseEnvelope(saved)).toEqual({ ...saved, chartType: 'line' });
 });

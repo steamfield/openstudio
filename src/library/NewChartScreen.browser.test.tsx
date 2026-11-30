@@ -2,6 +2,7 @@
 
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { paste } from '../test/clipboard';
+import { downloadProject } from '../test/data-step';
 import { expectCell } from '../test/grid';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
@@ -188,4 +189,13 @@ test('the drop zone says a paste works anywhere, above the accepted formats', as
   await expect.element(formats).toBeVisible();
   const order = (await anywhere.findElement()).compareDocumentPosition(await formats.findElement());
   expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('a new table has no subtitle', async () => {
+  const studio = await renderStudio({ hash: '#/new' });
+  await studio.getByRole('textbox', { name: 'Or paste data' }).fill('name\nAlice\nBob');
+  await studio.getByRole('button', { name: 'Create chart' }).click();
+  await expectCell(studio, 'name', 1, 'Alice');
+  const project = await downloadProject(studio);
+  expect(project.spec.chrome).toEqual({ title: 'What does your data show?' });
 });
