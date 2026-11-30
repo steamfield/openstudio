@@ -1,0 +1,21 @@
+{
+  "name": "alt text round trip",
+  "project": "revenue.studio.json",
+  "operations": [
+    {
+      "name": "text.setAltText",
+      "input": {
+        "text": "Sales over time"
+      }
+    },
+    {
+      "name": "text.setAltText",
+      "input": {
+        "text": ""
+      }
+    }
+  ],
+  "expect": {
+    "project": "revenue.studio.json"
+  }
+}

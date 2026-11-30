@@ -21,6 +21,8 @@ describe('editor state: document and history', () => {
       selectionResets: 0,
       diagnostics: [],
       tableColumn: null,
+      selectedPart: null,
+      unplaced: [],
       renderError: null,
       dataView: 'source',
       exportFormat: 'svg',

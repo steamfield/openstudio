@@ -14,7 +14,8 @@ import {
 } from '../edit';
 import { type StudioProject, updateSpec } from '../project';
 import { withAnnotationIds } from '../project-format/annotation-ids';
-import { chartOf } from '../spec-kind';
+import type { SupportedSpec } from '../spec-kind';
+import { anchorOf, findNote, noteLabel, readAnnotationRef, requireChart } from './annotation-input';
 import {
   callInput,
   defineOperation,
@@ -26,22 +27,15 @@ import {
 } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
-/** The typed values for a reference line or text callout. */
+/** The typed values for a text, range or line note. @throws Never. */
 export interface AnnotationDraft {
-  kind: 'refline' | 'text';
+  kind: 'refline' | 'text' | 'range';
   axis: 'x' | 'y';
   x: string;
   y: string;
+  start?: string;
+  end?: string;
   text: string;
-}
-
-function anchorOf(chart: ChartSpec, axis: 'x' | 'y', typed: string): string | number {
-  if (!typed.trim()) throw new OperationRefusedError('Enter an anchor value.');
-  if (chart.encoding[axis]?.type !== 'quantitative') return typed;
-  const number = Number(typed);
-  if (!Number.isFinite(number))
-    throw new OperationRefusedError('Use a numeric anchor on a numeric axis.');
-  return number;
 }
 
 /**
@@ -49,6 +43,7 @@ function anchorOf(chart: ChartSpec, axis: 'x' | 'y', typed: string): string | nu
  * @throws {OperationRefusedError} When an anchor is blank or a quantitative anchor is not numeric.
  */
 export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: string): Annotation {
+  if (draft.kind === 'range') throw new Error('not implemented');
   if (draft.kind === 'text') {
     return {
       id,
@@ -80,22 +75,6 @@ function readDraft(input: unknown): AnnotationDraft {
   };
 }
 
-function requireChart(project: StudioProject): ChartSpec {
-  const chart = chartOf(project.spec);
-  if (chart) return chart;
-  throw new OperationRefusedError('This edit requires a chart.');
-}
-
-function readAnnotationRef(input: unknown): Extract<ChartRef, { kind: 'annotation' }> {
-  const ref = readRef(input, 'ref');
-  if (ref.kind === 'annotation' && ref.id !== '') return ref;
-  throw new OperationInputError('“ref” must name an annotation.');
-}
-
-function noteLabel(text: string): string {
-  return text === '' ? 'the note' : `the note “${text}”`;
-}
-
 function canvasLabel(
   target: ChartRef,
   transaction: EditTransaction,
@@ -119,7 +98,7 @@ function canvasLabel(
   return `Edit ${part}`;
 }
 
-/** Every operation in this area, in the order the registry lists them. */
+/** Every operation in this area, in registry order. @throws Through each operation's parse and run. */
 export const annotateOperations = [
   defineOperation({
     name: 'text.set',
@@ -137,6 +116,17 @@ export const annotateOperations = [
       const current = spec.chrome?.[key];
       const value = typeof current === 'object' ? { ...current, text } : text;
       return updateSpec(project, { ...spec, chrome: { ...spec.chrome, [key]: value } });
+    },
+  }),
+  defineOperation({
+    name: 'text.setAltText',
+    callInput: callInput<{ text: string }>(),
+    parse: (input) => ({ text: readString(input, 'text') }),
+    label: () => {
+      throw new Error('not implemented');
+    },
+    run: () => {
+      throw new Error('not implemented');
     },
   }),
   defineOperation({
@@ -163,12 +153,8 @@ export const annotateOperations = [
     label: (ref, project) => `Remove ${refLabel(ref, project)}`,
     run(project, { id }) {
       const chart = requireChart(project);
-      const current = chart.annotations ?? [];
-      const annotations = current.filter((annotation) => annotation.id !== id);
-      if (annotations.length === current.length)
-        throw new OperationRefusedError(`There is no note with id “${id}” in this chart.`);
-      if (annotations.length !== current.length - 1)
-        throw new OperationRefusedError(`More than one note has the id “${id}”.`);
+      const { index } = findNote(chart, id);
+      const annotations = (chart.annotations ?? []).filter((_, position) => position !== index);
       return updateSpec(project, { ...chart, annotations });
     },
   }),
@@ -189,3 +175,8 @@ export const annotateOperations = [
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];
+
+/** Reads authored alt text. @throws Never. */
+export function altTextOf(_spec: SupportedSpec): string {
+  return '';
+}

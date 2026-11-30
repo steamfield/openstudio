@@ -87,7 +87,7 @@ test('unfinished annotation text survives collapsing and expanding the phone she
 test('a closed section stays closed when the phone sheet reopens', async () => {
   const studio = await renderStudio({ viewport, hash: annotate });
   await handle(studio).click();
-  const text = sectionHead(studio, 'Text');
+  const text = sectionHead(studio, 'Text Title, description, notes and 1 more');
   await text.click();
   await expect.element(text).toHaveAttribute('aria-expanded', 'false');
   await handle(studio).click();

@@ -42,7 +42,6 @@ describe('annotations', () => {
       y: 400,
       label: 'Target',
       style: 'dashed',
-      responsive: false,
     });
   });
 
@@ -54,7 +53,6 @@ describe('annotations', () => {
       x: '2021-01-01',
       label: 'Launch',
       style: 'dashed',
-      responsive: false,
     });
   });
 
@@ -66,7 +64,6 @@ describe('annotations', () => {
       x: '2022',
       y: 350,
       text: 'Peak',
-      responsive: false,
     });
   });
 

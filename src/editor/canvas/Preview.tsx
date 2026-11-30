@@ -3,6 +3,7 @@
  * mode forwards column header presses and draws the selected column.
  */
 import type {
+  ChartLayout,
   ChartSpec,
   DataRow,
   DesignDiagnostic,
@@ -41,8 +42,14 @@ export interface PreviewHandle {
   export(format: 'svg' | 'png'): string | Promise<Blob> | Promise<string>;
   /** Clears the reader's pinned observations. */
   clearSelection(): void;
+  /** Selects an element in an edit mount. @throws Never. */
+  select(element: ElementRef | null): void;
 }
 interface PreviewProps {
+  onSelect?: (element: ElementRef) => void;
+  onDeselect?: (element: ElementRef) => void;
+  onDrawn?: (layout: ChartLayout) => void;
+  selectedElement?: ElementRef | null;
   spec: SupportedSpec;
   /** Canonical document for reviewing a filtered preview. */
   editSource?: SupportedSpec;
@@ -132,6 +139,9 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         if (!instance.current || error)
           throw new Error(error || 'The visualization has not rendered yet.');
         return exportPreview(kind, instance.current, format);
+      },
+      select() {
+        // implemented in the phase 3 scaffold
       },
       clearSelection() {
         reader.current?.clear();

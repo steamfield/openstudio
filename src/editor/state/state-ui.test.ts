@@ -185,6 +185,9 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'undone' },
       { type: 'redone' },
       { type: 'imported' },
+      { type: 'partSelected', part: { kind: 'annotation', id: 'n1' } },
+      { type: 'partDeselected', part: { kind: 'annotation', id: 'n1' } },
+      { type: 'placementReported', ids: ['n1'] },
       { type: 'questionChanged', question: 'change' },
       { type: 'rolesChanged', roles: { time: 'year' } },
       { type: 'widthChanged', width: 320 },
@@ -216,5 +219,45 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     deepFreeze(start);
     for (const action of actions) expect(() => editorReducer(start, action)).not.toThrow();
     expect(start).toEqual(snapshot);
+  });
+});
+
+describe('selected chart parts', () => {
+  const part = { kind: 'annotation', id: 'n1' } as const;
+  it('selects once and preserves identity for the same stable part', () => {
+    const start = initialEditorState();
+    const selected = run(start, { type: 'partSelected', part });
+    expect(selected).toEqual({ ...start, selectedPart: part });
+    expect(run(selected, { type: 'partSelected', part: { ...part } })).toBe(selected);
+    expect(
+      run(selected, { type: 'partDeselected', part: { kind: 'annotation', id: 'other' } }),
+    ).toBe(selected);
+    expect(run(selected, { type: 'partDeselected', part: { ...part } })).toEqual({
+      ...selected,
+      selectedPart: null,
+    });
+  });
+  it('preserves identity for the same ordered placement report', () => {
+    const start = initialEditorState();
+    const placed = run(start, { type: 'placementReported', ids: ['a', 'b'] });
+    expect(placed).toEqual({ ...start, unplaced: ['a', 'b'] });
+    expect(run(placed, { type: 'placementReported', ids: ['a', 'b'] })).toBe(placed);
+    expect(run(placed, { type: 'placementReported', ids: ['b', 'a'] })).toEqual({
+      ...placed,
+      unplaced: ['b', 'a'],
+    });
+    expect(run(placed, { type: 'placementReported', ids: [] })).toEqual({
+      ...placed,
+      unplaced: [],
+    });
+  });
+  it('clears parts and placement when a chart is opened or imported', () => {
+    const start = { ...initialEditorState(), selectedPart: part, unplaced: ['n1'] };
+    for (const action of [
+      { type: 'chartOpened', project: newProject(revenueSpec), revision: 1 },
+      { type: 'imported' },
+    ] as const) {
+      expect(run(start, action)).toMatchObject({ selectedPart: null, unplaced: [] });
+    }
   });
 });

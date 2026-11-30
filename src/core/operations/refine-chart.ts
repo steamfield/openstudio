@@ -1,21 +1,9 @@
 /** Applies chart Refine settings and names each change for history. */
 
-import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
-import { refLabel } from '../chart-ref';
 import { markOf } from '../chart-type';
 import { fieldChannel } from '../composition';
-import { type StudioProject, updateSpec } from '../project';
-import { withSeriesColor } from '../series-style';
-import { chartOf } from '../spec-kind';
-import {
-  callInput,
-  defineOperation,
-  type RefInput,
-  readBoolean,
-  readOneOf,
-  readRef,
-  readString,
-} from './define';
+import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
+import { AXIS_NAMES, type Axis, axisEdit, axisInput, chartEdit } from './refine-chart-edit';
 import {
   checkedEncoding,
   withAreaComparison,
@@ -29,10 +17,8 @@ import {
   withNominalField,
   withZeroBaseline,
 } from './refine-chart-spec';
-import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
+import { type AnyOperationDef, OperationRefusedError } from './types';
 
-const AXES = ['x', 'y'] as const;
-const AXIS_NAMES = { x: 'horizontal axis', y: 'vertical axis' };
 const BASELINES = {
   auto: 'Set an automatic baseline',
   true: 'Include zero',
@@ -54,42 +40,6 @@ const AREA_COMPARISONS = {
   normalize: 'Compare areas by share of total',
   overlap: 'Compare overlapping areas',
 };
-
-type Axis = (typeof AXES)[number];
-
-function axisInput(input: unknown) {
-  return readOneOf(input, 'axis', AXES);
-}
-
-function chartEdit(project: StudioProject, edit: (chart: ChartSpec) => ChartSpec): StudioProject {
-  const chart = chartOf(project.spec);
-  if (!chart)
-    throw new OperationRefusedError('These settings apply to charts. Choose a chart type first.');
-  const edited = edit(chart);
-  return edited === chart ? project : updateSpec(project, edited);
-}
-
-function axisEdit(
-  project: StudioProject,
-  axis: Axis,
-  edit: (channel: EncodingChannel, chart: ChartSpec) => EncodingChannel,
-): StudioProject {
-  return chartEdit(project, (chart) => {
-    const channel = chart.encoding[axis];
-    if (!channel) throw new OperationRefusedError(`This chart has no ${AXIS_NAMES[axis]}.`);
-    return checkedEncoding(chart, { ...chart.encoding, [axis]: edit(channel, chart) });
-  });
-}
-
-function seriesColorInput(input: unknown) {
-  const ref = readRef(input, 'ref');
-  if (ref.kind !== 'series')
-    throw new OperationInputError('“ref” must name a series, such as “series:Acme”.');
-  const color = readString(input, 'color');
-  if (!/^#[0-9a-f]{6}$/i.test(color))
-    throw new OperationInputError('“color” must be a six-digit hex color beginning with #.');
-  return { ref, color: color.toLowerCase() };
-}
 
 /** Every chart Refine operation, in the order the registry lists them. */
 export const refineChartOperations = [
@@ -172,24 +122,6 @@ export const refineChartOperations = [
     parse: (input) => readOneOf(input, 'choice', ['auto', 'none', 'all', 'endpoints']),
     label: (choice) => DATA_LABELS[choice],
     run: (project, choice) => chartEdit(project, (chart) => withDataLabels(chart, choice)),
-  }),
-  defineOperation({
-    name: 'colors.setField',
-    callInput: callInput<{ field: string }>(),
-    parse: (input) => readString(input, 'field'),
-    label: (field) => (field ? `Color by ${field}` : 'Use one color'),
-    run: (project, field) =>
-      chartEdit(project, (chart) =>
-        checkedEncoding(chart, withNominalField(chart, 'color', field)),
-      ),
-  }),
-  defineOperation({
-    name: 'colors.setSeriesColor',
-    callInput: callInput<{ ref: RefInput; color: string }>(),
-    parse: seriesColorInput,
-    label: ({ ref, color }, project) => `Set ${refLabel(ref, project)} color to ${color}`,
-    run: (project, { ref, color }) =>
-      chartEdit(project, (chart) => withSeriesColor(chart, ref.name, color)),
   }),
   defineOperation({
     name: 'mark.setSmallMultiples',

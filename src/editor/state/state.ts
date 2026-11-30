@@ -3,6 +3,7 @@
 import type { DesignDiagnostic, DesignQuestion, SpecPatch } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
+import type { ChartRef } from '../../core/chart-ref';
 import type { RepeatedObservationsError } from '../../core/composition';
 import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../../core/history';
 import type { RepeatRetry } from '../../core/operations/repeat-fixes';
@@ -11,6 +12,7 @@ import { revenueSpec } from '../../samples/patterns';
 import type { ChartMeta } from '../../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
+import { partReducers } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
 
 /** A file format the Publish step exports. */
@@ -108,6 +110,8 @@ export interface EditorState {
   diagnostics: DesignDiagnostic[];
   /** The table column whose settings Refine shows, or null for none. */
   tableColumn: TableColumnSelection | null;
+  selectedPart: ChartRef | null;
+  unplaced: string[];
   /** The chart engine's message when the preview could not draw the chart, else null. */
   renderError: string | null;
 
@@ -151,6 +155,8 @@ export function initialEditorState(): EditorState {
     selectionResets: 0,
     diagnostics: [],
     tableColumn: null,
+    selectedPart: null,
+    unplaced: [],
     renderError: null,
     dataView: 'source',
     revealedCell: null,
@@ -175,6 +181,9 @@ export type EditorAction =
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
+  | { type: 'partSelected'; part: ChartRef }
+  | { type: 'partDeselected'; part: ChartRef }
+  | { type: 'placementReported'; ids: string[] }
   | { type: 'questionChanged'; question: DesignQuestion | null }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
@@ -248,6 +257,8 @@ const documentReducers = {
     previewYear: null,
     selectionResets: state.selectionResets + 1,
     tableColumn: null,
+    selectedPart: null,
+    unplaced: [],
     revealedCell: null,
     dialog: null,
     importDraft: null,
@@ -266,6 +277,8 @@ const documentReducers = {
     previewYear: null,
     selectionResets: state.selectionResets + 1,
     tableColumn: null,
+    selectedPart: null,
+    unplaced: [],
     dialog: null,
     importDraft: null,
   }),
@@ -280,6 +293,7 @@ const reducers: ActionReducers = {
   ...documentReducers,
   ...inspectorReducers,
   ...canvasReducers,
+  ...partReducers,
   ...overlayReducers,
 };
 

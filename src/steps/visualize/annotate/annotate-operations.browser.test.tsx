@@ -50,7 +50,7 @@ test('changing the description names the subtitle edit and undo restores its pre
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect
     .element(undo)
-    .toHaveAccessibleDescription('Set the subtitle to “The latest estimates”');
+    .toHaveAccessibleDescription('Set the description to “The latest estimates”');
   await undo.click();
   await expect.element(description).toHaveValue(previous);
   await expect.element(subtitle).not.toBeInTheDocument();

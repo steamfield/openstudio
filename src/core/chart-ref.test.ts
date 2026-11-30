@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
-import { referencePatterns } from '../samples/patterns';
+import { describe, expect, it } from 'vitest';
+import { referencePatterns, revenueSpec } from '../samples/patterns';
 import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
 import {
   type ChartRef,
+  elementFromRef,
   formatRef,
   parseRef,
   refFromElement,
@@ -106,4 +107,45 @@ it.each([
   'chart',
 ])('refuses %j, which names no part of the chart', (text) => {
   expect(() => parseRef(text)).toThrow(`“${text}” is not a reference to a part of the chart.`);
+});
+
+describe('stable refs back to engine elements', () => {
+  it('uses the current annotation index and refuses missing or repeated ids', () => {
+    const spec = {
+      ...revenueSpec,
+      annotations: [
+        { id: 'first', type: 'text' as const, x: '2020-01-01', y: 1, text: 'A' },
+        { id: 'second', type: 'refline' as const, y: 2 },
+      ],
+    };
+    expect(elementFromRef({ kind: 'annotation', id: 'second' }, spec)).toEqual({
+      type: 'annotation',
+      index: 1,
+      id: 'second',
+      path: '/annotations/1',
+    });
+    expect(elementFromRef({ kind: 'annotation', id: 'missing' }, spec)).toBeNull();
+    expect(elementFromRef({ kind: 'annotation', id: '' }, spec)).toBeNull();
+    expect(
+      elementFromRef(
+        { kind: 'annotation', id: 'first' },
+        { ...spec, annotations: [spec.annotations[0], spec.annotations[0]] },
+      ),
+    ).toBeNull();
+  });
+  it('maps chrome and legend, leaving other refs unresolved', () => {
+    expect(elementFromRef({ kind: 'chrome', key: 'byline' }, revenueSpec)).toEqual({
+      type: 'chrome',
+      key: 'byline',
+      path: '/chrome/byline',
+    });
+    expect(elementFromRef({ kind: 'legend' }, revenueSpec)).toEqual({
+      type: 'legend',
+      path: '/legend',
+    });
+    expect(elementFromRef({ kind: 'axis', axis: 'y' }, revenueSpec)).toBeNull();
+    expect(elementFromRef({ kind: 'series', name: 'Apple' }, revenueSpec)).toBeNull();
+    expect(elementFromRef({ kind: 'column', field: 'revenue' }, revenueSpec)).toBeNull();
+    expect(elementFromRef({ kind: 'observation', id: 'a' }, revenueSpec)).toBeNull();
+  });
 });

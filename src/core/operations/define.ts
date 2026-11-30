@@ -164,3 +164,18 @@ export function readRef(input: unknown, field: FieldPath): ChartRef {
   if (isChartRef(value)) return value;
   throw new OperationInputError(message);
 }
+
+/** Reads a list of strings. @throws OperationInputError When a member is not text. */
+export function readStringList(input: unknown, field: FieldPath): string[] {
+  const value = fieldValue(input, field);
+  if (isStringList(value)) return value;
+  throw new OperationInputError(`“${nameOf(field)}” must be a list of text.`);
+}
+/** Reads a nullable field. @throws OperationInputError From the reader for a non-null value. */
+export function readNullable<T>(
+  input: unknown,
+  field: FieldPath,
+  reader: (input: unknown, field: FieldPath) => T,
+): T | null {
+  return fieldValue(input, field) === null ? null : reader(input, field);
+}

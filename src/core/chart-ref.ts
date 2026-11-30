@@ -196,3 +196,15 @@ export function refLabel(ref: ChartRef, project: StudioProject): string {
       return ref.series === undefined ? 'the data point' : `the ${ref.series} data point`;
   }
 }
+
+/** Resolves a stable reference to an engine element. @throws Never. */
+export function elementFromRef(ref: ChartRef, spec: SupportedSpec): ElementRef | null {
+  if (ref.kind === 'chrome') return { type: 'chrome', key: ref.key, path: `/chrome/${ref.key}` };
+  if (ref.kind === 'legend') return { type: 'legend', path: '/legend' };
+  if (ref.kind !== 'annotation' || !ref.id) return null;
+  const notes = annotationsOf(spec);
+  const matches = notes.flatMap((note, index) => (note.id === ref.id ? [index] : []));
+  return matches.length === 1
+    ? { type: 'annotation', index: matches[0], id: ref.id, path: `/annotations/${matches[0]}` }
+    : null;
+}
