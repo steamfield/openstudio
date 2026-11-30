@@ -14,7 +14,7 @@ Tags: `ra-phase-N` in OpenStudio and OpenChart alike (phases are numbered across
 Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it.
 Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): phase 1 tagged (ra-phase-1); phase 2 released as OpenChart 9.4.0 (a48d1923; #146, #147, #148, #151 and #153 closed) and pinned here; phase 3 tagged (ra-phase-3, rr gate green); phase 5 tagged (ra-phase-5, rr gate green). phase 4 tagged on the OpenChart landing branch (ra-phase-4: build, typecheck, lint, check:generated, 11,292 tests and the CI invariant projects green; three WebKit-mobile table-parity cases fail the same way on 9.4.0 and are filed as openchart#155). 9.5.0 prepared on that branch: lane 4/f (a muted endpoint name outside a clipped domain reserves no width) merged, docs and CHANGELOG merged, twelve intended visual baselines refreshed (the remaining 35 local visual failures are the same set as at 9.4.0), annotation invariants 106/106; released as OpenChart 9.5.0 (7bc815c5, all six packages published; #154 closed).
 
-Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
+Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Phase 9 (live typing and Replay, added 2026-11-30 at the user's request; OpenChart release 9.6.0) follows 8. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
 
 Sprint profile: sprint's plan critique (sonnet, five findings) runs on this plan; lane reviews cover every `gpt-6.1-sol` lane and any lane touching operations, saved files, history or the OpenChart public API; no phase boundary review; one final review on the whole diff, no fix review. The run ends at the tagged landing branches; merging to main, pushing and releasing only when the user asks. Agents read this file at its absolute path in the landing worktree, `/Users/riley/Projects/openstudio/.claude/worktrees/refine-annotate/plans/sprint-refine-annotate.md`.
 
@@ -2307,7 +2307,7 @@ Use `renderStudio` in browser tests. Never mock `src/`. Query by role and name a
 - An `annotationEdit` field write of `x1` on a range rewrites the anchor. `annotationEdit`'s rewrite (`edit.ts:112-114`) is extended from `x|y` to `x|y|x1|x2|y1|y2`.
 
 `annotate.test.ts`:
-- The `canvas.edit` append labels are "Add a range" and "Add a line".
+- The `canvas.edit` append labels follow the Contracts row: range "Add the range" (unlabeled) or "Add the range “<label>”", refline "Add a line at <value>" (for example "Add a line at 2021-03-01").
 - (NM) The text append label is unchanged.
 
 `annotations.test.ts`, for `placementAxis(chart, type)`:
@@ -2336,7 +2336,7 @@ Use `renderStudio` in browser tests. Never mock `src/`. Query by role and name a
 ##### 7/b (node)
 `annotation-update.test.ts`:
 - `phone:'hide'` writes `responsive:'hide'`, label "Hide the note “Peak” on phones".
-- `phone:'show'` writes `responsive: true`.
+- `phone:'show'` writes `responsive: false` (the engine's "always show"; `true` and undefined both adapt).
 - `phone:'notes'` deletes `responsive`. Keep the current mapping at `annotation-update.ts:96-97`.
 - (NM) `phone:'off'` is refused by readOneOf with the existing message.
 
@@ -2449,7 +2449,7 @@ Steps:
    - `checkAnnotation` (168-182): for a range, at least one complete pair (`x1`+`x2` or `y1`+`y2`) is required, else return "A range needs a start and an end.". Keep `isAnchorPair` (177-178).
    - A refline needs `x` or `y`, else "A line needs a position on the chart."
    - `applyCanvasEdit` (188-199) is unchanged.
-6. `annotate.ts` `canvasLabel` (107-128): the append branch gains range → "Add a range" and refline → "Add a line". `useCanvasEdit` already assigns ids and selects the new part, so do not change it.
+6. `annotate.ts` `canvasLabel` (107-128): the append branch gains range → "Add the range" (or "Add the range “<label>”") and refline → "Add a line at <value>", matching the Contracts row and `annotation.add`. `useCanvasEdit` already assigns ids and selects the new part, so do not change it.
 7. Tests per section 2.
 
 Do not touch: Preview, Canvas, state and the alt text.
@@ -2462,7 +2462,7 @@ Do not touch: Preview, Canvas, state and the alt text.
    - `applyChanges` (96-97): 'hide' sets `responsive: 'hide'`.
    - `updateLabel` (108-109): 'hide' gives "Hide the note “{name}” on phones".
    - Keep functions under 40 lines; split `phoneOf(annotation)` out if needed.
-2. `AnnotationSettings.tsx` `NoteStyleFields` (60-87): replace the Checkbox and help (72-84) with `<Select label="On phones">`. The value is read from `responsive` (`'hide'` → hide, `false`/undefined → notes, `true` → show). Help per value:
+2. `AnnotationSettings.tsx` `NoteStyleFields` (60-87): replace the Checkbox and help (72-84) with `<Select label="On phones">`. The value is read from `responsive` (`'hide'` → hide, `false` → show, undefined or `true` → notes, matching the engine: `false` always shows, `true` is the adaptive default). Help per value:
    - show: "The note stays on the chart at every width."
    - notes: "A narrow chart can move the note to the numbered list below; below 400px one note stays on the chart."
    - hide: "Phones and other narrow screens leave this note out."
@@ -2751,6 +2751,105 @@ Phase 8 runs after phase 6 because 8/c edits `AxisSection.tsx`. It uses only 9.4
 - `metadata.ts`, `refine-inputs.ts`, the registry and the rewritten old tests are scaffold-only.
 - `series-style.ts` is read-only for everyone.
 - If phase 7 has landed, `RefineSections.tsx` belongs to 7/c; phase 8 does not touch it.
+
+
+### Phase 9: live typing in the rail; Replay plays the entrance in every mode (release 9.6.0)
+
+Demo: Annotate: click into Title and type "Revenue growth"; the chart title changes on every key without the chart re-animating; Tab out, press Undo once and the old title returns whole. Select a note, press Replay: the chart plays its entrance and the note stays selected.
+Depends on: phase 7, phase 8
+
+Decisions (settled 2026-11-30, from the user's request): free-text fields in the rail update the chart as the author types; one focus-to-blur edit stays one undo step; typing never replays the entrance; the Replay button replays it on demand, including on Annotate (edit mode), where the engine skips entrances today (`openchart/packages/vanilla/src/mount.ts:340-347`). Fields that validate partial input (anchors, numbers, formats, feature identifier) and alt text keep committing on blur. The data grid is out of scope.
+
+Why these choices. Committing every keystroke with grouped undo keeps the document the one source of truth: a separate draft spec for the preview would break `useCanvasParts` and the Annotate overlay, which compare `previewSpec === spec`. Updates already snap without an entrance (`mount.ts:157-163`), and typing changes none of Preview's remount dependencies, so 9/a only has to keep it that way and test it. Replay is a general engine call: any host with a "play again" button needs it, and remounting cannot replay in edit mode. It fits OpenChart on its own.
+
+Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 9/b merges. 9/c runs after the release.
+
+| Lane | Size | Model | Owns files | Status | Branch |
+| --- | --- | --- | --- | --- | --- |
+| a | M | gpt-6.1-sol | `src/core/history.ts`, `src/core/history.test.ts` (new), `src/editor/state/state.ts`, `src/editor/commands/run-operation.ts`, `src/editor/commands/commands.ts`, `src/editor/EditorProvider.tsx`, `src/steps/DraftTextField.tsx`, `src/steps/visualize/annotate/TextSection.tsx`, `src/steps/visualize/annotate/TooltipsSection.tsx`, `src/steps/visualize/annotate/AnnotationSettings.tsx`, `src/steps/visualize/refine/AxisSection.tsx`, `src/steps/visualize/refine/TableColumnSection.tsx`, `src/editor/live-typing.browser.test.tsx` (new) | pending |  |
+| b | S | gpt-6.1-sol | OpenChart: `packages/vanilla/src/mount.ts`, `packages/vanilla/src/mount-types.ts`, `packages/vanilla/src/entrance-lifecycle.ts`, `packages/vanilla/src/__tests__/replay-entrance.test.ts` (new), `docs/reference/vanilla.md`, `CHANGELOG.md` | pending |  |
+| c | S | gpt-6.1-sol | `package.json` (three OpenChart versions), `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/replay.browser.test.tsx` (new) | pending |  |
+
+**Lane 9/a brief**
+1. `history.ts`:
+   - `NamedHistory` gains `group?: string`: the open edit group the newest past entry belongs to.
+   - `recordOperation(history, project, label, group?: string)`:
+     - An identical project returns `history` unchanged, as today.
+     - No `group`: as today; the result has no `group`.
+     - `group` equal to `history.group` with a non-empty `past`: keep `past` except that the last entry's `label` becomes `label`; `present` becomes `project`; `future` is `[]`. If `project` equals that last entry's `project` (JSON equality, as the identical check), drop the entry and the group instead, so typing back to the original text leaves no step.
+     - Any other `group`: push as today and set `group`.
+   - `undoHistory` and `redoHistory` return no `group`.
+   - New `closeGroup(history)`: `history` without `group`, or `history` itself when it has none.
+2. `state.ts`:
+   - `operationApplied` gains `group?: string`, passed to `recordOperation`.
+   - New action `editGroupClosed`: `history: closeGroup(history)` with nothing else changed (no autosave arming, no `unsavedSince`).
+3. `run-operation.ts`, `commands.ts`, `EditorProvider.tsx`:
+   - `applyOperationResult(deps, call, group?)` passes `group` through `commit` to `operationApplied`.
+   - `EditorApi.applyLive(call: TypedOperationCall, group: string): boolean`: applies through `applyOperationResult` and returns `ok`, showing no notice for a refusal or for the result's own notice.
+   - `EditorApi.closeEditGroup(): void` dispatches `editGroupClosed`.
+   - JSDoc with `@throws` on each.
+4. `DraftTextField.tsx`:
+   - New optional prop `operation?: (value: string) => TypedOperationCall`. With it, the field is live; without it, behavior is unchanged (blur commit through `onCommit`). `onCommit` becomes optional; exactly one of the two is given (type it as a union).
+   - Live behavior:
+     - Focus creates a group id (`crypto.randomUUID()`).
+     - Each change sets the draft and schedules one `requestAnimationFrame` that calls `applyLive(operation(draft), group)` with the latest draft (at most one apply per frame).
+     - Blur flushes a pending frame first. If the last live apply was refused, it runs the normal `apply(operation(draft))`, so the refusal shows as it does today and the draft keeps the typed text. Then it calls `closeEditGroup()`.
+     - A live field must not remount on its own commits. The current `key={props.value}` remount resets the draft and drops focus. A live field adopts a new `value` into the draft only while it is not focused, using React's adjust-state-during-render pattern, not an effect.
+     - Cancel a pending frame on unmount.
+5. Callers switch to `operation`:
+   - `TextSection`: every `TEXT_FIELDS` field, keeping the newline replacement inside the call builder. Alt text stays on `onCommit`.
+   - `TooltipsSection`: the label field only; format stays.
+   - `AnnotationSettings`: the Text/Label field only; the anchors stay.
+   - `AxisSection`: the axis title.
+   - `TableColumnSection`: Column heading.
+   - `MapRefine` is unchanged.
+6. Tests: `history.test.ts`, every rule in step 1, plus the undo and redo results having no group. `live-typing.browser.test.tsx`, through `renderStudio`:
+   - Typing "Rev" into Title, without blurring, shows "Rev" as the chart's title; typing on to "Revenue growth" shows that. Start from the fixture's own title, so a stale title fails.
+   - Tab out, press Undo once: the chart and the Title field show the original title. Redo shows "Revenue growth". The Undo tooltip before undoing names the final text ("Undo: set the title to “Revenue growth”", following `HistoryButtons`' format and the operation's real label).
+   - Typing then deleting back to the original and tabbing out adds no undo step: the Undo label is what it was before focus.
+   - Two separate focus/type/blur edits are two undo steps.
+   - Wait for the entrance to end (no `.oc-animate` in the preview), then hold the preview's `svg` element. After each typed key the same `svg` is connected and no `.oc-animate` appears.
+   - A note's Text cleared to empty while focused shows no notice and the chart keeps the last text. Tabbing out with it empty shows the existing refusal, and the field keeps the empty draft.
+   - Near miss: typing "2020" into a note's "Anchored at" field does not move the note until blur.
+   - The axis title and Column heading each get one live case.
+- Out of scope: the data grid, `TextField`/`TextArea` in `src/ui`, alt text, Preview, any engine change.
+- Done when: `bun run test -- src/core/history src/editor/live-typing src/steps/visualize/annotate src/steps/visualize/refine` and `bun run typecheck` pass, and the full `bun run test` has no new failures.
+
+**Lane 9/b brief** (OpenChart, from main after 9.5.0)
+1. `ChartInstance.replayEntrance(): void` in `mount-types.ts`, with JSDoc: "Plays the entrance animation again on the current chart, in any interaction mode. Keeps the selection, interaction mode and armed placement tool. Does nothing when the spec has no entrance (`animation: false` or none resolved) or is a playback spec. Under reduced motion it settles at once, as a first entrance does."
+2. `mount.ts`:
+   - Cancel any data-update transition and any in-progress entrance.
+   - Mark the entrance owed: add `owe()` to `EntranceLifecycle` if `reset`/`claim` cannot express it.
+   - Re-render once with the entrance allowed in edit mode for that render only. Thread it through `render()` beside `suppressEntrance`; don't flip `editing`.
+   - A replay during a playing entrance restarts it once.
+   - After `destroy()`, it does nothing.
+3. Tests in `replay-entrance.test.ts`, following `entrance-lifecycle-mounts.test.ts` for setup:
+   - A chart mounted with `interaction: 'edit'` and an entrance: after `replayEntrance()` the entrance is armed or playing (assert the same signal the existing mount tests use). `getInteraction()` is still `'edit'`, and a selected element is still selected.
+   - Read mode: the same.
+   - `animation: false`: no entrance, and no re-render (same SVG node).
+   - Reduced motion: no animation classes, and it settles.
+   - After `destroy()`: nothing happens and nothing throws.
+   - Called twice during one entrance: one entrance plays.
+4. `docs/reference/vanilla.md`: document `replayEntrance`. Root `CHANGELOG.md`: `## [Unreleased]` Added. The orchestrator renames it to 9.6.0 at release. Run `bun run generate` if `check:generated` covers the instance API docs.
+- Out of scope: table, map, graph and sankey instances (they have no edit mode, so a host remount already replays them). Framework wrappers expose the instance and need nothing.
+- Done when: build, typecheck, lint, `check:generated` and `bun run test -- replay-entrance entrance-lifecycle` pass, plus the CI invariant Playwright projects.
+
+**Lane 9/c brief** (after 9.6.0 is published)
+1. Bump the three `@opendata-ai/openchart-*` dependencies to 9.6.0 and run a real `bun install`.
+2. `Preview.tsx`:
+   - A `replay` change on a chart instance calls `instance.replayEntrance()` instead of remounting.
+   - Tables and maps keep remounting on `replay`.
+   - Move `replay` out of the mount effect's dependencies for charts only. Keep the existing `biome-ignore` comment accurate, or drop it if the dependency list no longer needs it.
+3. `replay.browser.test.tsx`, through `renderStudio`:
+   - On Annotate with a note selected: wait for the entrance to end, hold the `svg`, then press Replay. `.oc-animate` appears on the same `svg`, and the note is still selected and outlined.
+   - On Refine: the same, without a selection.
+   - On a table chart: Replay still replays (`.oc-animate` appears).
+   - Near miss: pressing nothing for a while after the entrance ends shows no `.oc-animate`.
+- Done when: `bun run test -- src/editor` and `bun run typecheck` pass and the full suite has no new failures.
+
+**phase 9 conflicts**
+- 9/a and 9/c own disjoint files. 9/b is in OpenChart.
+- 9/a's callers were last edited by 6/a (`AxisSection`), 7/b (`AnnotationSettings`) and 8/c. Phase 9 starts after phase 8 is tagged, so it builds on their merged versions.
 
 
 ## Files two lanes would both need (RFC 06), and the fix
