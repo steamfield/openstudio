@@ -150,7 +150,7 @@ Section order and density follow `Main.dc.html`; rows follow DESIGN.md's field r
 | Axis range invalid; the 12-category and low-contrast notes | `RefineVariants.dc.html` |
 | An axis selected on the chart, its section opened and marked | `Selected.dc.html` |
 | A series selected on the chart opening its color row | `RefineHighlight.dc.html` |
-| Refine in the phone sheet | `Phone.dc.html` |
+| Refine in the phone sheet (editor phone layout: out of scope, see README decision 2026-11-30) | `Phone.dc.html` |
 
 `NumberField` gains a `placeholder` for the automatic value (it has none, `src/ui/NumberField.tsx:12-33`); the value comes from the compiled axis ticks (`AxisLayout.ticks`, `index.d.ts:675`). The palette picker lists the theme's categorical palette (scheme cleared) and the engine's named schemes until RFC 10 adds theme palettes.
 
