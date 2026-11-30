@@ -24,7 +24,7 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 | Order | Spec | State (2026-11-29) | Next action | Starts after |
 | --- | --- | --- | --- | --- |
 | 1 | 04 Data input and grid | Done, merged to main 2026-11-29 (`grid-phase-4`) | Write the data best-practices page in `docs/` (see Decisions); fix column order following JS key order (sprint-data-grid.md Log) | 02, 20 (done) |
-| 1a | 09 Tables | Delivering on `deliver/tables`: phase 1 tagged (Show as, alignment, width, sort, sticky, totals); phase 2 released as OpenChart 9.3.0 (static SVG/PNG export, select mode); phase 3 tagged (column list with drag reorder and show/hide, settings from the list, phone-width hint, image link check); phase 4 tagged (OpenChart 9.3.0, header click to select, table PNG export, date formats) | Merge `deliver/tables` to main on approval | 02, 20 (done); alongside 04 |
+| 1a | 09 Tables | Done, merged to main 2026-11-29 (`tables-phase-1` to `tables-phase-4`; OpenChart 9.3.0) | Open items in sprint-tables.md Log (2026-11-29, final review): image check at Phone width, Preview.tsx size, OpenChart wide-table PNG parity and sparkline formatting | 02, 20 (done); alongside 04 |
 | 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
 | 4 | 07 Annotations and text | Technical RFC reviewed | Execution plan from the RFC. Phases 4 and 5 wait on RFC 21's placement tools | 05 (`carryOver`) |
@@ -50,7 +50,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 06 | [Refine: axes, colors, labels and sorting](06-refine-controls.md) | [RFC](technical/06-refine-controls.md) | not written | `Main`, `Selected`, `RenderError`, `Phone`, `Pickers`, `RefineHighlight`, `RefineBars`, `RefineVariants` | RFC reviewed |
 | 07 | [Annotate: text, annotations and tooltips](07-annotations-and-text.md) | [RFC](technical/07-annotations-and-text.md) | not written | `Annotate`, `Publish`, `AnnotatePhone`, `AnnotateVariants`, `PhoneSheets` | RFC reviewed |
 | 08 | [Maps: choropleth and symbol](08-maps.md) | not written | not written | none yet | Product plan only |
-| 09 | [Tables](09-tables.md) | in the execution plan | [sprint-tables.md](sprint-tables.md) | `TableColumn`, `TableShowAs`, `TableList` | Planned |
+| 09 | [Tables](09-tables.md) | in the execution plan | [sprint-tables.md](sprint-tables.md) | `TableColumn`, `TableShowAs`, `TableList` | Done |
 | 10 | [Themes, branding and locale](10-themes-and-branding.md) | [RFC](technical/10-themes-and-branding.md) | not written | `Layout`, `ThemeColors`, `ThemeType`, `ThemeDialogs`, `ThemeChecks`, `ThemePhone` | RFC reviewed |
 | 11 | [Export and the self-contained embed](11-export-and-embed-bundle.md) | [RFC](technical/11-export-and-embed-bundle.md) | not written | `Publish`, `PublishHosted`, `RenderError`, `PublishSized`, `PublishVariants`, `EmbedPage`, `PhoneSheets` | RFC reviewed |
 | 12 | [Self-hosted server](12-self-hosted-server.md) | not written | not written | none yet | Product plan only |
