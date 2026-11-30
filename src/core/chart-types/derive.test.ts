@@ -119,13 +119,33 @@ describe('Parts of a whole', () => {
     ['donut', { type: 'arc', innerRadius: 0.6 }],
     ['pie', { type: 'arc', startAngle: -Math.PI, endAngle: Math.PI }],
     ['custom', { type: 'arc', startAngle: -Math.PI / 2, endAngle: Math.PI / 2 }],
-    ['custom', { type: 'arc', innerRadius: 0.6, endAngle: Math.PI }],
+    ['election-donut', { type: 'arc', innerRadius: 0.6, endAngle: Math.PI }],
   ] satisfies [
     string,
     ChartSpec['mark'],
   ][])('reads %s from the arc sweep and hole', (type, mark) => {
     expect(deriveType(chart(mark, { theta: values, color: labels }))).toBe(type);
   });
+});
+
+it('distinguishes a half donut from a quarter sweep', () => {
+  const encoding = { theta: values, color: labels };
+  expect(
+    deriveType(
+      chart(
+        { type: 'arc', innerRadius: 0.6, startAngle: -Math.PI / 2, endAngle: Math.PI / 2 },
+        encoding,
+      ),
+    ),
+  ).toBe('election-donut');
+  expect(
+    deriveType(chart({ type: 'arc', startAngle: -Math.PI / 2, endAngle: Math.PI / 2 }, encoding)),
+  ).toBe('custom');
+  expect(
+    deriveType(
+      chart({ type: 'arc', innerRadius: 0.6, startAngle: 0, endAngle: Math.PI / 2 }, encoding),
+    ),
+  ).toBe('custom');
 });
 
 describe('Distribution', () => {
@@ -164,6 +184,7 @@ describe('Tables and maps', () => {
       stacked: false,
       facet: null,
       fullSweep: false,
+      halfSweep: false,
       hole: false,
       categoryAxis: false,
     });
@@ -184,6 +205,7 @@ describe('shape facts', () => {
       stacked: false,
       facet: 'column',
       fullSweep: false,
+      halfSweep: false,
       hole: false,
       categoryAxis: false,
     });

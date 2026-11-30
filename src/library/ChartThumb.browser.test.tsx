@@ -100,6 +100,7 @@ const sketchByType: Record<ChartTypeId, ThumbnailKind> = {
   'stacked-area': 'stacked-area',
   pie: 'pie',
   donut: 'donut',
+  'election-donut': 'election-donut',
   line: 'line',
   area: 'area',
   point: 'point',

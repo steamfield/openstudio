@@ -149,7 +149,7 @@ export function readAssignment(
   }
   const group =
     assignment.groupBy?.[0] ??
-    (def.id === 'pie' || def.id === 'donut' ? chart.encoding.facet?.field : undefined);
+    (def.group === 'Parts of a whole' ? chart.encoding.facet?.field : undefined);
   const stack = recipe.find(
     (step) =>
       step.kind === 'stack' &&

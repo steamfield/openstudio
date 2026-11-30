@@ -4,7 +4,7 @@ import type { FieldType } from '../document';
 import type { OperationName } from '../operations/types';
 import type { SupportedSpec } from '../spec-kind';
 
-/** The 18 named chart types in the gallery. */
+/** The 19 named chart types in the gallery. */
 export type GalleryTypeId =
   | 'bar'
   | 'stacked-bar'
@@ -21,6 +21,7 @@ export type GalleryTypeId =
   | 'stacked-area'
   | 'pie'
   | 'donut'
+  | 'election-donut'
   | 'histogram'
   | 'point'
   | 'table';
@@ -70,6 +71,8 @@ export interface ChartShape {
   facet: 'column' | 'facet' | 'row' | null;
   /** An arc has no sweep limits or spans a full circle. */
   fullSweep: boolean;
+  /** An arc spans a half circle. */
+  halfSweep: boolean;
   /** An arc has an innerRadius above zero. */
   hole: boolean;
   /** A point mark has a nominal or ordinal positional axis. */

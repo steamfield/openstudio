@@ -18,6 +18,7 @@ function sketchFor(typeLabel: string): ThumbnailKind {
     case 'dot':
     case 'pie':
     case 'donut':
+    case 'election-donut':
     case 'bar':
     case 'line':
     case 'area':

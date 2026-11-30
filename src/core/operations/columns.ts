@@ -123,7 +123,7 @@ export function buildColumnAssignment(
   const faceted =
     chart &&
     facet &&
-    ((def.smallMultiples && chart.encoding.facet) || def.id === 'pie' || def.id === 'donut');
+    ((def.smallMultiples && chart.encoding.facet) || def.group === 'Parts of a whole');
   const facetField = faceted ? facet : undefined;
   const built = def.build(withFacet(spec, facetField), columns);
   return updateSpec({ ...project, recipe }, withFacet(built, facetField));

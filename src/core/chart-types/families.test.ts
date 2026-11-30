@@ -48,6 +48,7 @@ const builds: [GalleryGroup, GalleryTypeId, ColumnAssignment][] = [
   ['Lines and areas', 'stacked-area', grouped],
   ['Parts of a whole', 'pie', basic],
   ['Parts of a whole', 'donut', basic],
+  ['Parts of a whole', 'election-donut', basic],
   ['Distribution', 'histogram', { values: ['amount'] }],
   ['Correlation', 'point', { x: ['amount'], y: ['end'], groupBy: ['group'] }],
   ['Tables and maps', 'table', {}],

@@ -19,7 +19,7 @@ const donut: ChartSpec = {
 };
 const custom: ChartSpec = {
   ...donut,
-  mark: { type: 'arc', innerRadius: 0.65, startAngle: 0, endAngle: Math.PI },
+  mark: { type: 'arc', innerRadius: 0.65, startAngle: -Math.PI / 2, endAngle: 0 },
 };
 const noticeText =
   'This chart was made outside the chart types here. It draws as it is, and the Annotate and Layout settings work. Choose a type to get its settings.';

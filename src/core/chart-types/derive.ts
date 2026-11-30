@@ -29,6 +29,7 @@ export function typeOfShape(shape: ChartShape): ChartTypeId {
     return shape.mark;
   if (shape.mark === 'point' || shape.mark === 'circle' || shape.mark === 'beeswarm')
     return shape.categoryAxis ? 'dot' : 'point';
+  if (shape.mark === 'arc' && shape.halfSweep && shape.hole) return 'election-donut';
   if (shape.mark === 'arc' && shape.fullSweep) return shape.hole ? 'donut' : 'pie';
   return 'custom';
 }

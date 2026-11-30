@@ -102,3 +102,39 @@ describe('Parts of a whole', () => {
     });
   });
 });
+
+it('builds and compiles an election donut in party order', () => {
+  const parties = [
+    { party: 'A', seats: 220 },
+    { party: 'B', seats: 100 },
+    { party: 'C', seats: 60 },
+    { party: 'D', seats: 35 },
+    { party: 'E', seats: 20 },
+  ];
+  const input = {
+    mark: 'arc',
+    data: parties,
+    encoding: {
+      theta: { field: 'seats', type: 'quantitative' },
+      color: { field: 'party', type: 'nominal' },
+    },
+  } satisfies ChartSpec;
+  const chart = chartOf(
+    partBehaviors['election-donut'].build(input, { labels: ['party'], values: ['seats'] }),
+  );
+  if (!chart) throw new Error('Expected a chart');
+  expect(chart.mark).toEqual({
+    type: 'arc',
+    innerRadius: 0.6,
+    startAngle: -Math.PI / 2,
+    endAngle: Math.PI / 2,
+  });
+  expect(chart.encoding).toEqual({
+    color: { field: 'party', type: 'nominal' },
+    theta: { field: 'seats', type: 'quantitative' },
+  });
+  expect(chart.data).toEqual(parties);
+  expect(validateSpec(chart).errors).toEqual([]);
+  expect(compileChart(chart, viewport).marks).toHaveLength(5);
+  expect(deriveType(chart)).toBe('election-donut');
+});
