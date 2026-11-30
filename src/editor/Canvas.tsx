@@ -1,5 +1,5 @@
 /** The chart canvas, preview controls and observation details. */
-import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
+import type { EditTransaction, ElementRef, ReaderSelection } from '@opendata-ai/openchart-core';
 import { type JSX, type RefObject, useRef, useState } from 'react';
 import { type ChartRef, formatRef, refFromElement } from '../core/chart-ref';
 import { ANNOTATION_APPEND_PATH } from '../core/edit';
@@ -12,6 +12,7 @@ import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
+import { EMPTY_SELECTION } from './state/selection';
 import type { TableColumnSelection } from './state/state';
 import { selectedColumnIndex } from './state/table-column-selection';
 
@@ -121,10 +122,11 @@ function useColumnSelect(spec: SupportedSpec, isHidden: boolean): ColumnSelect {
 interface PaperProps {
   paperRef: RefObject<HTMLElement | null>;
   isHidden: boolean;
+  onInspect: (selection: ReaderSelection) => void;
 }
 
 /** The paper: the chart at the preview width, as the reader will see it. */
-function Paper({ paperRef, isHidden }: PaperProps): JSX.Element {
+function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
   const {
     state,
     dispatch,
@@ -159,7 +161,7 @@ function Paper({ paperRef, isHidden }: PaperProps): JSX.Element {
             editSource={spec}
             replay={state.replay}
             onEdit={edit}
-            onInspect={(selection) => dispatch({ type: 'selectionChanged', selection })}
+            onInspect={onInspect}
             onError={(message) =>
               dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
             }
@@ -181,11 +183,25 @@ function EditHint(): JSX.Element {
   );
 }
 
+/**
+ * The reader's previewed or pinned observation. It lives here rather than in the editor state, so
+ * a hover re-renders the canvas alone. It clears whenever `resets` changes.
+ */
+function useReaderSelection(resets: number): {
+  current: ReaderSelection;
+  set: (selection: ReaderSelection) => void;
+} {
+  const [held, setHeld] = useState({ resets, selection: EMPTY_SELECTION });
+  const current = held.resets === resets ? held.selection : EMPTY_SELECTION;
+  return { current, set: (selection) => setHeld({ resets, selection }) };
+}
+
 /** The desk with its toolbar, the paper holding the chart, and the observation details. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
   const { state, spec, isChart, hasData, previewRef } = useEditor();
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
+  const selection = useReaderSelection(state.selectionResets);
   useRevealInView(canvasRef, isHidden);
   const closeObservationDetails = (): void => {
     previewRef.current?.clearSelection();
@@ -202,10 +218,10 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
     >
       <CanvasToolbar />
       <div className={DESK_CLASSES}>
-        <Paper paperRef={paperRef} isHidden={isHidden} />
+        <Paper paperRef={paperRef} isHidden={isHidden} onInspect={selection.set} />
         {isChart && hasData && <EditHint />}
         <ObservationDetails
-          selection={state.selection}
+          selection={selection.current}
           spec={spec}
           onClose={closeObservationDetails}
         />

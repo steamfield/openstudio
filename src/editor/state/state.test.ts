@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { newProject, updateSpec } from '../../core/project';
 import { revenueSpec } from '../../samples/patterns';
-import { pinned, run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
-import { type EditorAction, type EditorState, EMPTY_SELECTION, initialEditorState } from './state';
+import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
+import { type EditorAction, type EditorState, initialEditorState } from './state';
 
 describe('editor state: document and history', () => {
   it('starts on the revenue sample with the documented defaults', () => {
@@ -18,7 +18,7 @@ describe('editor state: document and history', () => {
       replay: 0,
       editing: false,
       previewYear: null,
-      selection: EMPTY_SELECTION,
+      selectionResets: 0,
       diagnostics: [],
       tableColumn: null,
       renderError: null,
@@ -57,7 +57,7 @@ describe('editor state: document and history', () => {
   });
 
   it('applies a spec edit within the present project and keeps the selection', () => {
-    const start = { ...initialEditorState(), selection: pinned };
+    const start = initialEditorState();
     const spec = { ...revenueSpec, chrome: { ...revenueSpec.chrome, title: 'Changed' } };
     const project = updateSpec(start.history.present, spec);
     const state = run(start, { type: 'operationApplied', project, label: 'Rename to “Changed”' });
@@ -66,7 +66,7 @@ describe('editor state: document and history', () => {
       { project: start.history.present, label: 'Rename to “Changed”' },
     ]);
     expect(state.autosaveArmed).toBe(true);
-    expect(state.selection).toBe(pinned);
+    expect(state.selectionResets).toBe(start.selectionResets);
   });
 
   it('keeps at most 100 undo steps', () => {
@@ -104,7 +104,6 @@ describe('editor state: document and history', () => {
       ...initialEditorState(),
       roles: { measure: 'revenue' },
       previewYear: '2021',
-      selection: pinned,
       dialog: 'import',
       visualizeTab: 'layout',
     };
@@ -115,7 +114,7 @@ describe('editor state: document and history', () => {
       dialog: null,
       visualizeTab: 'layout',
     });
-    expect(state.selection).toEqual(EMPTY_SELECTION);
+    expect(state.selectionResets).toBe(start.selectionResets + 1);
   });
 
   it('starts as owner with no unsaved edit time', () => {

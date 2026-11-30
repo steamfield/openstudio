@@ -13,7 +13,7 @@ import {
 } from '../../core/project';
 import { revenueSpec } from '../../samples/patterns';
 import { createMemoryStore } from '../../store/memory-store';
-import { pinned, titled } from '../../test/fixtures/editor-state-fixtures';
+import { titled } from '../../test/fixtures/editor-state-fixtures';
 import {
   type EditorAction,
   type EditorState,
@@ -388,23 +388,12 @@ describe('editor commands: refused edits', () => {
 describe('editor commands: JSON edits', () => {
   it('keeps pinned evidence when applying unchanged JSON', async () => {
     const original = newProject(revenueSpec);
-    const selection: EditorState['selection'] = {
-      ...pinned,
-      pinned: [
-        {
-          observation: 'amazon_20190101',
-          datum: original.source[0],
-          persistent: true,
-          state: 'visible',
-        },
-      ],
-    };
-    const open: EditorState = { ...stateWith(original), dialog: 'json', selection };
+    const open: EditorState = { ...stateWith(original), dialog: 'json' };
     const { commands, dispatched } = commandsOver(open);
     await commands.applyJson(JSON.stringify(original.spec));
     const edited = dispatched.reduce(editorReducer, open);
     expect(edited.history).toEqual(open.history);
-    expect(edited.selection).toEqual(selection);
+    expect(edited.selectionResets).toBe(open.selectionResets);
     expect(edited.dialog).toBeNull();
   });
 

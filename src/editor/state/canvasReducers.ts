@@ -1,4 +1,3 @@
-import { EMPTY_SELECTION } from './selection';
 import type { ActionReducers } from './state';
 
 /**
@@ -16,10 +15,9 @@ export const canvasReducers = {
     ...state,
     editing,
     previewYear: null,
-    selection: EMPTY_SELECTION,
+    selectionResets: state.selectionResets + 1,
   }),
   previewYearChanged: (state, { year }) => ({ ...state, previewYear: year, editing: false }),
-  selectionChanged: (state, { selection }) => ({ ...state, selection }),
   diagnosticsChanged: (state, { diagnostics }) => ({ ...state, diagnostics }),
   renderFailed: (state, { message }) => ({ ...state, renderError: message }),
   // The preview reports every successful draw, so an unchanged state keeps its identity.
