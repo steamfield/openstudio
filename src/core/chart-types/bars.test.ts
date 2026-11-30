@@ -1,7 +1,7 @@
 import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
-import { CompositionError } from '../composition';
+import { CompositionError, RepeatedObservationsError } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
 import { deriveType } from './derive';
 import { chartTypeDef } from './registry';
@@ -51,8 +51,6 @@ const rows: [GalleryTypeId, ColumnAssignment, string, object][] = [
     { key, x: values, y: labels, x2: { field: 'end', type: 'quantitative' } },
   ],
 ];
-const repeats =
-  'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.';
 
 describe('Bars', () => {
   it.each(
@@ -95,7 +93,7 @@ describe('Bars', () => {
     if (!isChartSpec(spec)) throw new Error('Expected revenue chart');
     const assignment = { labels: ['year'], values: ['revenue'] };
     expect(() => chartTypeDef('bar')?.build(spec, assignment)).toThrow(
-      new CompositionError(repeats),
+      new RepeatedObservationsError(6, ['year'], 'revenue'),
     );
     const result = chartTypeDef('grouped-bar')?.build(spec, {
       ...assignment,
@@ -124,7 +122,13 @@ describe('Bars', () => {
     const repeated: ChartSpec = { ...input, data: [input.data[0], input.data[0]] };
     const build = () => chartTypeDef(id)?.build(repeated, assignment);
     expect(build).toThrow(CompositionError);
-    expect(build).toThrow(new CompositionError(repeats));
+    expect(build).toThrow(
+      new RepeatedObservationsError(
+        1,
+        id === 'bar' || id === 'range' ? ['region'] : ['region', 'group'],
+        'amount',
+      ),
+    );
   });
 
   it('a split can show repeated labels when the panels differ', () => {

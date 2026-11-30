@@ -248,8 +248,7 @@ describe('Columns recipe transitions', () => {
     expect(run(donut, 'columns.setSmallMultiples', { on: false })).toEqual({
       ok: false,
       reason: 'refused',
-      message:
-        'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
+      message: '2 categories repeat. Sum them, average them, or show a table.',
     });
   });
 });

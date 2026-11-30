@@ -7,8 +7,7 @@ import { chartTypeDef } from '../chart-types/registry';
 import { CompositionError } from '../composition';
 import { newProject, updateSpec } from '../project';
 
-const repeats =
-  'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.';
+const repeats = '6 categories repeat. Sum them, average them, or show a table.';
 
 describe('Chart type operations', () => {
   it('chooses Lines from the gallery with the current roles and records the type', () => {

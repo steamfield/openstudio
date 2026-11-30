@@ -1,4 +1,8 @@
+/** Records refusals for the chart type tab and retains their repeat recovery. */
+
 import { useState } from 'react';
+import type { RepeatedObservationsError } from '../../../core/composition';
+import { type RepeatRetry, repeatsCause } from '../../../core/operations/repeat-fixes';
 import type { OperationResult } from '../../../core/operations/types';
 import type { SupportedSpec } from '../../../editor/canvas/Preview';
 
@@ -9,12 +13,17 @@ import type { SupportedSpec } from '../../../editor/canvas/Preview';
  * alert can be re-mounted and announced even when the message repeats.
  */
 
-/** A failed attempt's message and its number. */
+/**
+ * A failed attempt's message, number and repeat recovery.
+ * @throws Never.
+ */
 export interface CommitFailure {
   /** What went wrong, from the refused operation. */
   message: string;
   /** Counts failed attempts; a new number re-announces the alert. */
   attempt: number;
+  /** The repeated categories and attempted change, when the refusal has them. */
+  repeats?: { error: RepeatedObservationsError; retry?: RepeatRetry };
 }
 
 interface RecordedFailure extends CommitFailure {
@@ -24,18 +33,25 @@ interface RecordedFailure extends CommitFailure {
 /**
  * The failure to show for `spec`, or null, and `attempt`, which runs an edit
  * and records a refusal against `spec`.
+ * @throws {Error} When the supplied edit throws instead of returning a result.
  */
 export function useCommitFailure(spec: SupportedSpec): {
   failure: CommitFailure | null;
-  attempt(edit: () => OperationResult): void;
+  attempt(edit: () => OperationResult, retry?: RepeatRetry): void;
 } {
   const [recorded, setRecorded] = useState<RecordedFailure | null>(null);
 
-  const attempt = (edit: () => OperationResult) => {
+  const attempt = (edit: () => OperationResult, retry?: RepeatRetry) => {
     const result = edit();
     if (result.ok) return;
     const { message } = result;
-    setRecorded((previous) => ({ message, spec, attempt: (previous?.attempt ?? 0) + 1 }));
+    const error = repeatsCause(result.cause);
+    setRecorded((previous) => ({
+      message,
+      spec,
+      attempt: (previous?.attempt ?? 0) + 1,
+      ...(error && { repeats: { error, ...(retry && { retry }) } }),
+    }));
   };
 
   return { failure: recorded?.spec === spec ? recorded : null, attempt };

@@ -51,7 +51,7 @@ describe('Group by a date column', () => {
         { ...spec, data: [...rows, rows[0]] },
         { labels: ['place'], values: ['value'], groupBy: ['year'] },
       ),
-    ).toThrow('Several observations share a category and series.');
+    ).toThrow('1 category repeats. Sum them, average them, or show a table.');
   });
 });
 

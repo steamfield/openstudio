@@ -517,8 +517,12 @@ export function repeatedObservations(spec: SupportedSpec): RepeatedObservationsE
 // src/core/operations/repeat-fixes.ts
 export interface RepeatFix { label: 'Sum' | 'Average' | 'Show a table'; calls: TypedOperationCall[]; undoLabel: string }
 export function repeatFixes(error: RepeatedObservationsError, retry?: TypedOperationCall): RepeatFix[];
-// Sum: [data.setSummary {groupby, field, op:'sum'}, retry?], undo "Sum repeated categories"; Average: op 'mean', "Average repeated categories";
-// Show a table: retry is a chartType.choose: [chartType.choose {type:'table'}]; otherwise [chartType.choose {type:'table'}, retry?], undo "Show a table".
+// retry is a data edit (data.*) or a chartType.choose; Columns callers pass a choose of the current type with the full intended assignment.
+// Sum (undo "Sum repeated categories"), Average (op 'mean', "Average repeated categories"):
+//   choose retry: [chartType.choose {type:'table'}, data.setSummary {groupby, field, op}, retry] (the summary never validates against the chart being left)
+//   data-edit retry: [data.setSummary, retry]; no retry: [data.setSummary]
+// Show a table (undo "Show a table"): choose retry or none: [chartType.choose {type:'table'}]; data-edit retry: [chartType.choose {type:'table'}, retry].
+// columns.setSmallMultiples refusals carry no repeats. repeatedObservations propagates what encodingRows throws; RepeatsBanner catches it and renders nothing.
 
 // src/core/chart-types/carry-over.ts
 export function carryOver(previous: SupportedSpec, next: SupportedSpec): SupportedSpec;
@@ -542,7 +546,7 @@ Scaffold brief (`gpt-6.1-sol`):
 Test cases (T1 node, `gpt-6.1-terra`; T2 browser, `gpt-6.1-sol`):
 - carryOver (T1, `src/core/chart-types/carry-over.test.ts`): through `chartType.choose` on a project made with real operations: a text note on 2019 and a refline at y=100 survive Line → Stacked area (whole `annotations`); a note on a category that Bar's Labels lack is dropped while one on a present category stays; Line → Pie drops all notes and keeps `chrome` and `a11y`; temporal note outside the new range dropped, inside kept; series colors set on Line carry to Stacked area (whole `color.scale`) and, after Group by changes to a field sharing two of three values, only those two pairs carry; Undo of the switch restores every dropped note (editor command test).
 - Question (T1, `suggest.test.ts`): each question's whole list on the revenue fixture and on a category-plus-number profile, the fits filter dropping a candidate, geography empty, no question equal to today's ranking.
-- Repeats (T1, `composition-repeats.test.ts`, `repeat-fixes.test.ts`): the count over categories, facets and series (two series repeating in one category counts one); singular sentence; `repeatedObservations` matches the thrown error and returns undefined on clean data; each fix's whole calls and undo labels with and without retry and with a retry that is a table choose; Sum through `applyAll` after a refused `data.setCells` gives one undo step whose undo restores the original project.
+- Repeats (T1, `composition-repeats.test.ts`, `repeat-fixes.test.ts`): the count over categories, facets and series (two series repeating in one category counts one); singular sentence; `repeatedObservations` matches the thrown error and returns undefined on clean data; each fix's whole calls and undo labels with a data-edit retry, a choose retry and none; Sum after a refused Line → Bar choose (revenue fixture) through `applyAll` builds the bar on summed rows in one undo step; Sum through `applyAll` after a refused `data.setCells` gives one undo step whose undo restores the original project.
 - Browser (T2): switch keeps notes and colors and the caption's Undo restores a dropped note (`ChartTypeTab.browser.test.tsx`); the question select lists its six options and "Parts of a whole" narrows the row to Donut, Pie, Stacked column, "Anything" restores the ranking, and pressing a narrowed suggestion applies it with its undo label and keeps `chrome` (restores the two cases dropped in phase 2, rewritten for tiles); a refused pick on the tab shows the three buttons and Sum applies the summary and the pick as one step; a Data cell edit that repeats a year shows the notice with the buttons and Average applies both, Show a table switches to a table and keeps the edit; a saved file with repeats shows the banner and Sum clears it (`src/editor/canvas/repeats-banner.browser.test.tsx`, opening the file through the library import); Publish lists "14 series compete for color…" for a 14-slice pie (`publish.browser.test.tsx`).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |

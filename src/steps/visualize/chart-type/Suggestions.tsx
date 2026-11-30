@@ -6,6 +6,7 @@ import { suggestChartTypes } from '../../../core/chart-types/suggest';
 import type { ColumnProfile } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
 import { columnInputSpec } from '../../../core/operations/columns';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { useEditor } from '../../../editor/EditorProvider';
@@ -50,12 +51,11 @@ export function Suggestions({ spec, commands, commit }: SuggestionsProps) {
             encodingRows(input),
             readAssignment(spec, project.recipe),
           );
-          commit.attempt(() =>
-            commands.applyInDialog({
-              name: 'chartType.choose',
-              input: type === current ? { type } : { type, assignment },
-            }),
-          );
+          const call = {
+            name: 'chartType.choose',
+            input: type === current ? { type } : { type, assignment },
+          } satisfies TypedOperationCall;
+          commit.attempt(() => commands.applyInDialog(call), call);
         }}
       />
     </section>

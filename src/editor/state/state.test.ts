@@ -12,7 +12,7 @@ describe('editor state: document and history', () => {
       autosaveArmed: false,
       saveStatus: 'idle',
       visualizeTab: 'refine',
-      question: 'comparison',
+      question: null,
       roles: {},
       width: 768,
       replay: 0,

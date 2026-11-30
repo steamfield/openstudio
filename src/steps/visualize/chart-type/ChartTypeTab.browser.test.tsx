@@ -18,8 +18,7 @@ const groups = [
   ['Correlation', ['Scatter']],
   ['Tables and maps', ['Table']],
 ] as const;
-const repeats =
-  'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.';
+const repeats = '6 categories repeat. Sum them, average them, or show a table.';
 
 function gallery(studio: Studio, group: string) {
   return studio.getByRole('tabpanel').getByRole('grid', { name: group, exact: true });

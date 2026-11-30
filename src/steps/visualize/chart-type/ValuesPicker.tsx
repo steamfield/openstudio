@@ -6,6 +6,7 @@ import { chartTypeDef } from '../../../core/chart-types/registry';
 import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
 import { columnInputSpec } from '../../../core/operations/columns';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import type { RecipeStep } from '../../../core/recipe/types';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
@@ -42,13 +43,16 @@ export function ValuesPicker({ spec, recipe, commands, commit }: ValuesPickerPro
     assignment,
   );
   const selected = assignment.values ?? [];
-  const choose = (columns: string[]) =>
-    commit.attempt(() =>
-      commands.applyInDialog({
-        name: 'columns.set',
-        input: { role: 'values', columns },
-      }),
-    );
+  const choose = (columns: string[]) => {
+    const call = {
+      name: 'columns.set',
+      input: { role: 'values', columns },
+    } satisfies TypedOperationCall;
+    commit.attempt(() => commands.applyInDialog(call), {
+      name: 'chartType.choose',
+      input: { type: deriveChartType(spec), assignment: { ...assignment, values: columns } },
+    });
+  };
   if (role.stacks && !assignment.groupBy?.length)
     return (
       <MultiSelect

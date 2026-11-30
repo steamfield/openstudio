@@ -2,7 +2,7 @@ import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
-import { CompositionError } from '../composition';
+import { CompositionError, RepeatedObservationsError } from '../composition';
 import revenue from '../evaluation/fixtures/revenue.studio.json';
 import revenueBars from '../evaluation/fixtures/revenue-bars.studio.json';
 import visits from '../evaluation/fixtures/visits.studio.json';
@@ -122,11 +122,7 @@ describe('Assignment fixtures', () => {
     };
     if (name.includes('repeat')) {
       expect(build).toThrow(CompositionError);
-      expect(build).toThrow(
-        new CompositionError(
-          'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
-        ),
-      );
+      expect(build).toThrow(new RepeatedObservationsError(1, ['region'], 'sales'));
     } else {
       expect(validateSpec(build()).errors).toEqual([]);
     }

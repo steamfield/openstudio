@@ -1,7 +1,7 @@
 import { type ChartSpec, clarity } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
-import { CompositionError } from '../composition';
+import { CompositionError, RepeatedObservationsError } from '../composition';
 import { chartOf } from '../spec-kind';
 import { deriveType } from './derive';
 
@@ -79,11 +79,7 @@ describe('Parts of a whole', () => {
     };
     expect(() =>
       partBehaviors[id].build(repeated, { labels: ['category'], values: ['value'] }),
-    ).toThrow(
-      new CompositionError(
-        'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
-      ),
-    );
+    ).toThrow(new RepeatedObservationsError(1, ['category'], 'value'));
   });
   it('pie uses newly assigned Values without the previous measure settings', () => {
     const chart = chartOf(

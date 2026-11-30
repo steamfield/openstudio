@@ -168,7 +168,9 @@ describe('project fidelity at authoring boundaries', () => {
     );
     const project = newProject(chart);
     const replacement = importDelimited('place,year,value,upper\nC,2024,10,12\nC,2025,20,22');
-    expect(() => replaceSource(project, replacement, {})).toThrow('filter or summarize');
+    expect(() => replaceSource(project, replacement, {})).toThrow(
+      '1 category repeats. Sum them, average them, or show a table.',
+    );
     expect(() =>
       prepareProject(
         {
@@ -177,7 +179,7 @@ describe('project fidelity at authoring boundaries', () => {
         },
         stepsFromPreparation({}),
       ),
-    ).toThrow('filter or summarize');
+    ).toThrow('1 category repeats. Sum them, average them, or show a table.');
     // Recovering an explicitly authored aggregate chart must still preserve it.
     const authored = newProject({ ...chart, data: [...chart.data, chart.data[0]] });
     expect(parseProject(JSON.stringify(authored)).spec.data).toEqual(authored.spec.data);
@@ -194,7 +196,7 @@ describe('project fidelity at authoring boundaries', () => {
         project,
         stepsFromPreparation({ summary: { ...preparation.summary, groupby: ['place', 'year'] } }),
       ),
-    ).toThrow('filter or summarize');
+    ).toThrow('2 categories repeat. Sum them, average them, or show a table.');
   });
   it('rejects unsupported lollipop axes and keeps one observation per category and series', () => {
     const input = { ...table, data: table.data.filter((row) => row.year === '2024') };
@@ -214,7 +216,7 @@ describe('project fidelity at authoring boundaries', () => {
         { ...table, data: [...table.data, table.data[0]] },
         { labels: ['place'], values: ['value'], groupBy: ['year'] },
       ),
-    ).toThrow('filter or summarize');
+    ).toThrow('1 category repeats. Sum them, average them, or show a table.');
   });
   it('offers transform outputs for chart composition while table conversion keeps source rows', () => {
     const source: ChartSpec = {
@@ -405,14 +407,14 @@ describe('project fidelity at authoring boundaries', () => {
       encoding: { ...chart.encoding, color: { field: 'value', type: 'quantitative' } },
     } as ChartSpec);
     expect(() => prepareProject(quantitative, stepsFromPreparation({}))).toThrow(
-      'filter or summarize',
+      '2 categories repeat. Sum them, average them, or show a table.',
     );
     expect(() =>
       prepareProject(
         { ...faceted, source: [...faceted.source, faceted.source[0]] },
         stepsFromPreparation({}),
       ),
-    ).toThrow('filter or summarize');
+    ).toThrow('1 category repeats. Sum them, average them, or show a table.');
   });
   it('does not turn a mean comparison into implicit sums when source rows are restored', () => {
     const prepared = prepareProject(
@@ -425,7 +427,9 @@ describe('project fidelity at authoring boundaries', () => {
       prepared,
       chartTypeDef('bar')!.build(prepared.spec, { labels: ['place'], values: ['value'] }),
     );
-    expect(() => prepareProject(chart, stepsFromPreparation({}))).toThrow('filter or summarize');
+    expect(() => prepareProject(chart, stepsFromPreparation({}))).toThrow(
+      '2 categories repeat. Sum them, average them, or show a table.',
+    );
     const asTable = updateSpec(chart, chartTypeDef('table')!.build(chart.spec, {}));
     expect(prepareProject(asTable, stepsFromPreparation({})).spec.data).toEqual(table.data);
   });
@@ -480,7 +484,7 @@ describe('project fidelity at authoring boundaries', () => {
   it('requires an explicit preparation choice before drawing overlapping category observations', () => {
     expect(() =>
       chartTypeDef('bar')!.build(table, { labels: ['place'], values: ['value'] }),
-    ).toThrow('filter or summarize');
+    ).toThrow('2 categories repeat. Sum them, average them, or show a table.');
     expect(() =>
       prepareProject(
         newProject(

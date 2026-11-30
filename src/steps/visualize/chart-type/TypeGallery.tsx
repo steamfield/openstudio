@@ -4,6 +4,7 @@ import { profileColumns } from '../../../core/chart-types/assign';
 import { chartTypeDef, GALLERY_GROUPS } from '../../../core/chart-types/registry';
 import type { ColumnProfile, GalleryTypeId } from '../../../core/chart-types/types';
 import { columnInputSpec } from '../../../core/operations/columns';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { useEditor } from '../../../editor/EditorProvider';
@@ -38,14 +39,13 @@ export function Gallery({ spec, commands, commit }: GalleryProps) {
             label={group.name}
             tiles={galleryTiles(group.types, profile)}
             selected={group.types.find((type) => type === current) ?? null}
-            onSelect={(type) =>
-              commit.attempt(() =>
-                commands.applyInDialog({
-                  name: 'chartType.choose',
-                  input: { type },
-                }),
-              )
-            }
+            onSelect={(type) => {
+              const call = {
+                name: 'chartType.choose',
+                input: { type },
+              } satisfies TypedOperationCall;
+              commit.attempt(() => commands.applyInDialog(call), call);
+            }}
           />
         </section>
       ))}

@@ -256,8 +256,7 @@ describe('Columns operations', () => {
     expect(result).toEqual({
       ok: false,
       reason: 'refused',
-      message:
-        'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
+      message: '1 category repeats. Sum them, average them, or show a table.',
     });
     if (result.ok) throw new Error('Expected refusal');
     expect(result.cause).toBeInstanceOf(Error);
@@ -611,8 +610,7 @@ describe('Small multiples', () => {
     expect(run(stackedPie(), 'columns.setSmallMultiples', { on: false })).toEqual({
       ok: false,
       reason: 'refused',
-      message:
-        'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
+      message: '2 categories repeat. Sum them, average them, or show a table.',
     });
   });
 

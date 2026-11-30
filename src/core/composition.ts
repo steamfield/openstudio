@@ -42,8 +42,27 @@ export class CompositionError extends Error {
 }
 
 /**
+ * Repeated categories that a summary or table can represent.
+ * @throws Never.
+ */
+export class RepeatedObservationsError extends CompositionError {
+  override name = 'RepeatedObservationsError';
+
+  constructor(
+    readonly count: number,
+    readonly groupby: readonly string[],
+    readonly field: string,
+  ) {
+    super(
+      `${count === 1 ? '1 category repeats' : `${count} categories repeat`}. Sum them, average them, or show a table.`,
+    );
+  }
+}
+
+/**
  * Checks that a categorical mark represents its observations without aggregation.
- * @throws {CompositionError} When Lollipop has incompatible axes or observations repeat a category and series.
+ * @throws {CompositionError} When Lollipop has incompatible axes.
+ * @throws {RepeatedObservationsError} When observations repeat a category and series.
  */
 export function assertCompositionObservations(
   kind: string,
@@ -56,31 +75,63 @@ export function assertCompositionObservations(
       !['nominal', 'ordinal'].includes(encoding.y?.type ?? ''))
   )
     throw new CompositionError('Lollipops require a numeric X field and a category Y field.');
+  const repeats = observationRepeats(kind, encoding, observations);
+  if (repeats) throw repeats;
+}
+
+/**
+ * Finds repeated categories in the chart's plotted rows, or undefined when none repeat.
+ * @throws {Error} When OpenChart cannot run authored transforms.
+ * @throws {TypeError} When a plotted value cannot be converted or serialized.
+ */
+export function repeatedObservations(spec: SupportedSpec): RepeatedObservationsError | undefined {
+  if ('type' in spec) return undefined;
+  const kind = typeof spec.mark === 'string' ? spec.mark : spec.mark.type;
+  return observationRepeats(kind, spec.encoding, encodingRows(spec));
+}
+
+function observationSeries(kind: string, encoding: Encoding): string | undefined {
   const color = encoding.color;
-  const series =
-    kind !== 'arc' &&
+  return kind !== 'arc' &&
+    kind !== 'range' &&
     color &&
     'field' in color &&
     (color.type === 'nominal' ||
       color.type === 'ordinal' ||
       (kind === 'point' && color.type === 'temporal'))
-      ? color.field
-      : undefined;
+    ? color.field
+    : undefined;
+}
+
+function observationRepeats(
+  kind: string,
+  encoding: Encoding,
+  observations: DataRow[],
+): RepeatedObservationsError | undefined {
+  const category = observationCategory(kind, encoding);
+  if (!category) return undefined;
   const facet = encoding.facet ?? encoding.row ?? encoding.column;
-  const categoryField = observationCategory(kind, encoding);
-  if (categoryField) {
-    const identities = observations.map((row) =>
-      JSON.stringify([
-        row[categoryField],
-        facet ? row[facet.field] : null,
-        kind === 'range' ? null : series ? row[series] : null,
-      ]),
-    );
-    if (new Set(identities).size !== identities.length)
-      throw new CompositionError(
-        'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
-      );
+  const series = observationSeries(kind, encoding);
+  const groupby = [
+    ...new Set([category, facet?.field, series].filter((field) => field !== undefined)),
+  ];
+  const identities = new Set<string>();
+  const repeatedCategories = new Set<string>();
+  for (const row of observations) {
+    const categoryKey = [row[category], facet ? row[facet.field] : null];
+    const identity = JSON.stringify([...categoryKey, series ? row[series] : null]);
+    if (identities.has(identity)) repeatedCategories.add(JSON.stringify(categoryKey));
+    identities.add(identity);
   }
+  if (!repeatedCategories.size) return undefined;
+  const field =
+    kind === 'arc'
+      ? encoding.theta?.field
+      : encoding.x?.field === category
+        ? encoding.y?.field
+        : encoding.x?.field;
+  if (!field) return undefined;
+  return new RepeatedObservationsError(repeatedCategories.size, groupby, field);
 }
 
 function observationCategory(kind: string, encoding: Encoding): string | undefined {

@@ -3,7 +3,9 @@
 import type { DesignDiagnostic, DesignQuestion, SpecPatch } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
+import type { RepeatedObservationsError } from '../../core/composition';
 import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../../core/history';
+import type { RepeatRetry } from '../../core/operations/repeat-fixes';
 import { newProject, type StudioProject } from '../../core/project';
 import { revenueSpec } from '../../samples/patterns';
 import type { ChartMeta } from '../../store/types';
@@ -45,6 +47,8 @@ export interface EditorNotice {
   source: NoticeSource;
   /** The reason a write failed, when the source is save. */
   kind?: SaveFailureKind;
+  /** The repeated categories and refused change offered for recovery. */
+  repeats?: { error: RepeatedObservationsError; retry?: RepeatRetry };
 }
 
 /** A source cell the Data grid should bring into view and focus: the row's identity value and the column. */
@@ -82,7 +86,7 @@ export interface EditorState {
   visualizeTab: VisualizeTab;
 
   /** The question the chart type suggestions answer. */
-  question: DesignQuestion;
+  question: DesignQuestion | null;
   /** The fields chosen for the suggestions' roles. */
   roles: RecommendationRoles;
 
@@ -138,7 +142,7 @@ export function initialEditorState(): EditorState {
     access: 'owner',
     unavailableReason: null,
     visualizeTab: 'refine',
-    question: 'comparison',
+    question: null,
     roles: {},
     width: 768,
     replay: 0,
@@ -171,7 +175,7 @@ export type EditorAction =
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
-  | { type: 'questionChanged'; question: DesignQuestion }
+  | { type: 'questionChanged'; question: DesignQuestion | null }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
   | { type: 'replayed' }
@@ -191,7 +195,12 @@ export type EditorAction =
   | { type: 'dialogOpened'; dialog: 'import' | 'json'; importDraft?: string | null }
   | { type: 'fixPreviewed'; patch: SpecPatch }
   | { type: 'dialogClosed' }
-  | { type: 'noticeShown'; message: string; tone?: EditorNotice['tone'] }
+  | {
+      type: 'noticeShown';
+      message: string;
+      tone?: EditorNotice['tone'];
+      repeats?: EditorNotice['repeats'];
+    }
   | { type: 'noticeDismissed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }

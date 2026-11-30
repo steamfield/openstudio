@@ -6,8 +6,7 @@ import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
 
-const repeats =
-  'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.';
+const repeats = '6 categories repeat. Sum them, average them, or show a table.';
 const roleNames = /(^|\s)(Labels|Values|Group by|X|Y|Size|Start|End)$/;
 const rows = [
   ...rates.data,

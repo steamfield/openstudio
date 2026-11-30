@@ -5,6 +5,7 @@ import { chartTypeDef } from '../../../core/chart-types/registry';
 import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
 import { columnInputSpec } from '../../../core/operations/columns';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import { chartOf, type SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { useEditor } from '../../../editor/EditorProvider';
@@ -56,11 +57,13 @@ export function ColumnsSection({ spec, commands, commit }: ColumnsSectionProps) 
         <Switch
           label="Small multiples"
           value={Boolean(chartOf(spec)?.encoding.facet)}
-          onChange={(on) =>
-            commit.attempt(() =>
-              commands.applyInDialog({ name: 'columns.setSmallMultiples', input: { on } }),
-            )
-          }
+          onChange={(on) => {
+            const call = {
+              name: 'columns.setSmallMultiples',
+              input: { on },
+            } satisfies TypedOperationCall;
+            commit.attempt(() => commands.applyInDialog(call));
+          }}
         />
       )}
     </div>
@@ -86,16 +89,22 @@ function ColumnPicker({
     value: COLUMN_KEY_PREFIX + option.value,
   }));
   const selected = assignment[role.id]?.[0];
-  const choose = (value: string) =>
-    commit.attempt(() =>
-      commands.applyInDialog({
-        name: 'columns.set',
-        input: {
-          role: role.id,
-          columns: value === NONE ? [] : [value.slice(COLUMN_KEY_PREFIX.length)],
-        },
-      }),
-    );
+  const choose = (value: string) => {
+    const call = {
+      name: 'columns.set',
+      input: {
+        role: role.id,
+        columns: value === NONE ? [] : [value.slice(COLUMN_KEY_PREFIX.length)],
+      },
+    } satisfies TypedOperationCall;
+    commit.attempt(() => commands.applyInDialog(call), {
+      name: 'chartType.choose',
+      input: {
+        type: deriveChartType(spec),
+        assignment: { ...assignment, [role.id]: call.input.columns },
+      },
+    });
+  };
   return (
     <Field label={role.label}>
       <Select

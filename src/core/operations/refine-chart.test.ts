@@ -240,8 +240,7 @@ describe('chart Refine operations', () => {
     expect(run(project, 'axis.setField', { axis: 'x', field: 'Region' })).toMatchObject({
       ok: false,
       reason: 'refused',
-      message:
-        'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
+      message: '1 category repeats. Sum them, average them, or show a table.',
     });
   });
 });

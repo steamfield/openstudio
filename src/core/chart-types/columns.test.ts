@@ -1,7 +1,7 @@
 import { type ChartSpec, isChartSpec } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
-import { CompositionError } from '../composition';
+import { CompositionError, RepeatedObservationsError } from '../composition';
 import { deriveType } from './derive';
 import { chartTypeDef } from './registry';
 import { markOf } from './shape';
@@ -92,8 +92,10 @@ describe('Columns', () => {
     const build = () => chartTypeDef(id)?.build(repeated, assignment);
     expect(build).toThrow(CompositionError);
     expect(build).toThrow(
-      new CompositionError(
-        'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
+      new RepeatedObservationsError(
+        1,
+        id === 'column' ? ['region'] : ['region', 'group'],
+        'amount',
       ),
     );
   });

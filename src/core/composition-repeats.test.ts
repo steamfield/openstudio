@@ -6,12 +6,14 @@ import type { DataRow, Encoding } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../samples/patterns';
 import { markOf } from './chart-type';
-import { assertCompositionObservations, CompositionError, encodingRows } from './composition';
+import {
+  assertCompositionObservations,
+  encodingRows,
+  RepeatedObservationsError,
+} from './composition';
 import { parseProject } from './project';
 import { chartOf, isSupported, type SupportedSpec } from './spec-kind';
 
-const sentence =
-  'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.';
 const rows: DataRow[] = [
   { region: 'West', amount: 12, group: 'A' },
   { region: 'West', amount: 18, group: 'B' },
@@ -30,7 +32,7 @@ describe('Parts of a whole', () => {
   it('refuses a repeated pie label with the existing repeats sentence', () => {
     expect(() =>
       assertCompositionObservations('arc', { theta: value, color: category }, rows),
-    ).toThrow(new CompositionError(sentence));
+    ).toThrow(new RepeatedObservationsError(1, ['region'], 'amount'));
   });
 
   it('accepts distinct slices and distinct facet panels', () => {
@@ -50,12 +52,12 @@ describe('Bars', () => {
   ] as const)('refuses repeated dot categories on a %s y axis', (type) => {
     expect(() =>
       assertCompositionObservations('point', { ...dot, y: { ...category, type } }, rows),
-    ).toThrow(new CompositionError(sentence));
+    ).toThrow(new RepeatedObservationsError(1, ['region'], 'amount'));
   });
 
   it('refuses repeated dot categories on the x axis too', () => {
     expect(() => assertCompositionObservations('point', { x: category, y: value }, rows)).toThrow(
-      new CompositionError(sentence),
+      new RepeatedObservationsError(1, ['region'], 'amount'),
     );
   });
 
@@ -63,7 +65,7 @@ describe('Bars', () => {
     const encoding = { ...dot, color: series };
     expect(() => assertCompositionObservations('point', encoding, rows)).not.toThrow();
     expect(() => assertCompositionObservations('point', encoding, [rows[0], rows[0]])).toThrow(
-      new CompositionError(sentence),
+      new RepeatedObservationsError(1, ['region', 'group'], 'amount'),
     );
   });
 
@@ -76,7 +78,7 @@ describe('Bars', () => {
     expect(() => assertCompositionObservations('point', encoding, datedRows)).not.toThrow();
     expect(() =>
       assertCompositionObservations('point', encoding, [datedRows[0], datedRows[0]]),
-    ).toThrow(new CompositionError(sentence));
+    ).toThrow(new RepeatedObservationsError(1, ['region', 'date'], 'amount'));
   });
 
   it('does not mistake a constant color or detail for a dot series', () => {
@@ -86,7 +88,7 @@ describe('Bars', () => {
         { ...dot, color: { value: 'black' }, detail: series },
         rows,
       ),
-    ).toThrow(new CompositionError(sentence));
+    ).toThrow(new RepeatedObservationsError(1, ['region'], 'amount'));
   });
 });
 
