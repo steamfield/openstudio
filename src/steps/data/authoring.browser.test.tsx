@@ -154,7 +154,9 @@ test('removing series grouping requires a data decision and keeps the current gr
   const panel = studio.getByRole('tabpanel', { name: 'Refine' });
   await expect
     .element(panel.getByRole('alert'))
-    .toMatchTextContent('6 categories repeat. Sum them, average them, or show a table.');
+    .toMatchTextContent(
+      '6 categories repeat. Choose fields that tell them apart, or set a Summary on the Data step.',
+    );
   await expect.element(select(panel, 'Color by')).toHaveTextContent('company');
   expect((await downloadProject(studio)).spec.encoding.color.field).toBe('company');
 });

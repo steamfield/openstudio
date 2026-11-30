@@ -2,7 +2,11 @@
 
 import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
-import { assertCompositionObservations, encodingRows } from '../composition';
+import {
+  assertCompositionObservations,
+  encodingRows,
+  RepeatedObservationsError,
+} from '../composition';
 import { OperationRefusedError } from './types';
 
 const ROLE_KEYS = ['x', 'y', 'color', 'facet', 'row', 'column'] as const;
@@ -26,7 +30,10 @@ export function checkedEncoding(chart: ChartSpec, encoding: Encoding): ChartSpec
       assertCompositionObservations(markOf(chart), encoding, rows);
     } catch (cause) {
       if (!(cause instanceof Error)) throw cause;
-      throw new OperationRefusedError(cause.message, { cause });
+      // Refine offers no repeat fixes, so its sentence names what the author can do instead.
+      const message =
+        cause instanceof RepeatedObservationsError ? cause.messageWithoutFixes : cause.message;
+      throw new OperationRefusedError(message, { cause });
     }
   }
   return { ...chart, encoding } as ChartSpec;

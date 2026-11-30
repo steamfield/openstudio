@@ -2,6 +2,14 @@
 
 import { expect, test } from 'vitest';
 import { newProject } from '../../../core/project';
+import {
+  choose,
+  downloadProject,
+  goToTab,
+  importData,
+  openSection,
+  select as pickerOf,
+} from '../../../test/data-step';
 import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import { readDocument, select } from '../../../test/visualize-step';
@@ -31,7 +39,9 @@ test('refusing one color keeps the chart and leaves Undo disabled', async () => 
   const colors = studio.getByRole('group', { name: 'Colors', exact: true });
   await expect
     .element(colors.getByRole('alert'))
-    .toHaveTextContent('6 categories repeat. Sum them, average them, or show a table.');
+    .toHaveTextContent(
+      '6 categories repeat. Choose fields that tell them apart, or set a Summary on the Data step.',
+    );
   await expect.element(undo).toBeDisabled();
   expect(await readDocument(studio)).toEqual(before);
 });
@@ -77,4 +87,24 @@ test('a series with an empty name still has an undoable color', async () => {
   await expect.element(swatch).toHaveValue(edited);
   await undo.click();
   expect(await readDocument(studio)).toEqual(original);
+});
+
+test('a column named __none__ can be chosen as Color by', async () => {
+  const studio = await renderStudio();
+  await importData(
+    studio,
+    'year,team,__none__,revenue\n2020,A,x,1\n2020,B,y,2\n2021,A,x,3\n2021,B,y,4',
+  );
+  await goToTab(studio, 'Refine');
+  await openSection(studio, /^Colors\b/);
+  const colors = studio.getByRole('group', { name: 'Colors', exact: true });
+  await choose(studio, 'Color by', 'team', colors);
+  await expect.element(pickerOf(colors, 'Color by')).toHaveTextContent('team');
+
+  await choose(studio, 'Color by', '__none__', colors);
+  await expect.element(pickerOf(colors, 'Color by')).toHaveTextContent('__none__');
+  await expect.element(colors.getByRole('alert')).not.toBeInTheDocument();
+  expect((await downloadProject(studio)).spec.encoding.color).toMatchObject({
+    field: '__none__',
+  });
 });

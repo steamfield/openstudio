@@ -53,10 +53,17 @@ export class RepeatedObservationsError extends CompositionError {
     readonly groupby: readonly string[],
     readonly field: string,
   ) {
-    super(
-      `${count === 1 ? '1 category repeats' : `${count} categories repeat`}. Sum them, average them, or show a table.`,
-    );
+    super(`${repeatCount(count)}. Sum them, average them, or show a table.`);
   }
+
+  /** The sentence for a surface that offers no Sum, Average or Show a table buttons. */
+  get messageWithoutFixes(): string {
+    return `${repeatCount(this.count)}. Choose fields that tell them apart, or set a Summary on the Data step.`;
+  }
+}
+
+function repeatCount(count: number): string {
+  return count === 1 ? '1 category repeats' : `${count} categories repeat`;
 }
 
 /**
