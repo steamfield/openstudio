@@ -16,12 +16,7 @@ import type {
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import { messageOf } from '../../core/errors';
 import { type SupportedSpec, tableOf } from '../../core/spec-kind';
-
-/** A table column the preview marks selected: its data field and its position in the spec's `columns`. */
-export interface PreviewColumnSelection {
-  field: string;
-  index: number;
-}
+import type { TableColumnSelection } from '../state/state';
 
 /** What {@link useTableColumnSelect} reads from the Preview. */
 export interface TableColumnSelectInput {
@@ -33,9 +28,9 @@ export interface TableColumnSelectInput {
   spec: SupportedSpec;
   /** Whether the preview is a table in select mode. */
   enabled: boolean;
-  selected: PreviewColumnSelection | null;
+  selected: TableColumnSelection | null;
   /** Receives the column a header press selects, or null when the reader clears it with Escape. */
-  onSelect: ((selection: PreviewColumnSelection | null) => void) | undefined;
+  onSelect: ((selection: TableColumnSelection | null) => void) | undefined;
   /** Receives the engine's message when drawing a selection fails. */
   onFailure: (message: string) => void;
 }
@@ -49,12 +44,12 @@ export interface TableColumnSelect {
 }
 
 /** OpenChart's reference to the column `selection` names; null when none is selected. */
-function columnElement(selection: PreviewColumnSelection | null): ElementRef | null {
+function columnElement(selection: TableColumnSelection | null): ElementRef | null {
   return selection ? { type: 'column', key: selection.field, index: selection.index } : null;
 }
 
 /** A selection's identity, compared to skip drawing a selection the table already shows. */
-function selectionKey(selection: PreviewColumnSelection | null): string | null {
+function selectionKey(selection: TableColumnSelection | null): string | null {
   return selection ? `${selection.index}:${selection.field}` : null;
 }
 
@@ -83,7 +78,7 @@ export function useTableColumnSelect(input: TableColumnSelectInput): TableColumn
 
   // Stable while `enabled` holds, so the Preview's effects can depend on it.
   return useMemo(() => {
-    const forward = (selection: PreviewColumnSelection | null): void => {
+    const forward = (selection: TableColumnSelection | null): void => {
       drawn.current = selectionKey(selection);
       latest.current.onSelect?.(selection);
     };

@@ -11,8 +11,8 @@ import { ObservationDetails } from './canvas/ObservationDetails';
 import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { useRevealInView } from './canvas/useRevealInView';
-import type { PreviewColumnSelection } from './canvas/useTableColumnSelect';
 import { useEditor } from './EditorProvider';
+import type { TableColumnSelection } from './state/state';
 import { selectedColumnIndex } from './state/table-column-selection';
 
 /**
@@ -95,8 +95,8 @@ function useShownValue<T>(value: T, isHidden: boolean): T | undefined {
 /** What the Preview needs to select table columns from their headers. */
 interface ColumnSelect {
   selectColumns: boolean;
-  selectedColumn: PreviewColumnSelection | null;
-  onColumnSelect: (selection: PreviewColumnSelection | null) => void;
+  selectedColumn: TableColumnSelection | null;
+  onColumnSelect: (selection: TableColumnSelection | null) => void;
 }
 
 /**
@@ -110,7 +110,7 @@ function useColumnSelect(spec: SupportedSpec, isHidden: boolean): ColumnSelect {
   const index = table ? selectedColumnIndex(table, state.tableColumn) : null;
   const selectedColumn =
     index === null || !state.tableColumn ? null : { field: state.tableColumn.field, index };
-  const onColumnSelect = (selection: PreviewColumnSelection | null): void => {
+  const onColumnSelect = (selection: TableColumnSelection | null): void => {
     dispatch({ type: 'tableColumnSelected', selection });
     if (selection && route.name === 'visualize' && route.tab !== 'refine')
       navigate({ name: 'visualize', tab: 'refine' });

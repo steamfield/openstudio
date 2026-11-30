@@ -9,7 +9,6 @@ import type {
   EditTransaction,
   ElementRef,
   ReaderSelection,
-  TableSpec,
 } from '@opendata-ai/openchart-core';
 import { diagnoseChart } from '@opendata-ai/openchart-engine';
 import {
@@ -21,14 +20,15 @@ import {
   type GeoMapInstance,
   type ReaderController,
   type TableInstance,
-  type TableUpdateOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
+import type { TableColumnSelection } from '../state/state';
 import { exportPreview } from './preview-export';
-import { type PreviewColumnSelection, useTableColumnSelect } from './useTableColumnSelect';
+import { useTableColumnSelect } from './useTableColumnSelect';
+import { useTableDefaultSort } from './useTableDefaultSort';
 
 /** The supported spec guard and type used by preview callers. */
 export { isSupported, type SupportedSpec } from '../../core/spec-kind';
@@ -59,27 +59,9 @@ interface PreviewProps {
   /** Mounts a table in select mode, where each header label is a button that selects its column. */
   selectColumns?: boolean;
   /** The table column drawn as selected; null or omitted selects none. */
-  selectedColumn?: PreviewColumnSelection | null;
+  selectedColumn?: TableColumnSelection | null;
   /** Receives the column a header press selects, or null when the reader clears it with Escape. */
-  onColumnSelect?: (selection: PreviewColumnSelection | null) => void;
-}
-
-function tableSortOf(spec: SupportedSpec): TableSpec['sort'] {
-  return 'type' in spec && spec.type === 'table' ? spec.sort : undefined;
-}
-
-/** Updates the table, and resets its sort state when the default sort changed so a reader's header sort cannot hide it. */
-function updateTable(
-  table: TableInstance,
-  spec: TableSpec,
-  applied: { current: TableSpec['sort'] },
-  options: TableUpdateOptions,
-): void {
-  table.update(spec, options);
-  const previous = applied.current;
-  if (spec.sort?.column !== previous?.column || spec.sort?.direction !== previous?.direction)
-    table.setState({ sort: spec.sort ?? null });
-  applied.current = spec.sort;
+  onColumnSelect?: (selection: TableColumnSelection | null) => void;
 }
 
 /** Renders the visualization and makes its export available through a ref. */
@@ -108,7 +90,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mountedSpec = useRef<SupportedSpec | null>(spec);
-  const appliedSort = useRef(tableSortOf(spec));
+  const defaultSort = useTableDefaultSort(spec);
   const retryMount = useRef<(() => void) | null>(null);
   // Only a table has columns to select, so a chart or map never remounts when this changes.
   const selectsColumns = selectColumns && kind === 'table';
@@ -216,7 +198,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
             );
         }
         mountedSpec.current = authored;
-        appliedSort.current = tableSortOf(authored);
+        defaultSort.mounted(authored);
         setError('');
         review();
       } catch (reason) {
@@ -240,7 +222,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       instance.current?.destroy();
       instance.current = null;
     };
-  }, [kind, replay, editing, review, selectsColumns]);
+  }, [kind, replay, editing, review, selectsColumns, defaultSort]);
   useEffect(() => {
     if (spec === mountedSpec.current) return;
     if (!instance.current) {
@@ -250,10 +232,9 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     try {
       const current = structuredClone(spec);
       if ('type' in current && current.type === 'table')
-        updateTable(
+        defaultSort.update(
           instance.current as TableInstance,
           current,
-          appliedSort,
           columnSelect.updateOptions(),
         );
       else if ('type' in current && current.type === 'map')
@@ -282,7 +263,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       mountedSpec.current = null;
       setError(messageOf(reason));
     }
-  }, [spec, review, columnSelect]);
+  }, [spec, review, columnSelect, defaultSort]);
   return (
     <>
       {error && !onError && (

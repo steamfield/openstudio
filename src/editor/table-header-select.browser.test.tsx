@@ -172,6 +172,22 @@ test('moving the selected Price column, and undoing the move, keeps its header p
   await expectSettingsOn(studio, 'Price');
 });
 
+test('Escape on the canvas closes the column settings', async () => {
+  const studio = await openStockTable();
+  await headerButton(studio, 'Price').click();
+  await expectSettingsOn(studio, 'Price');
+  await expectHeaderPressed(studio, 'Price');
+
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(sectionHead(studio, 'Price Column')).not.toBeInTheDocument();
+  await expect.element(listRow(studio, 'Price')).toHaveAttribute('aria-selected', 'false');
+  await expectHeaderPressed(studio, '');
+
+  await listRow(studio, 'Price').getByRole('button', { name: 'Price', exact: true }).click();
+  await expectSettingsOn(studio, 'Price');
+  await expectHeaderPressed(studio, 'Price');
+});
+
 test('at the Phone preview only priority columns have header buttons and the list still opens settings', async () => {
   const studio = await openStockTable('Phone');
   // The stock sample gives Ticker, Price and YTD change priority 1; the rest fold into details.
