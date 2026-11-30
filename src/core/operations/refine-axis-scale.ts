@@ -1,4 +1,157 @@
-/** Refine operation definitions for refine-axis-scale. */
-import type { AnyOperationDef } from './types';
-/** Operations supplied by the owning lane. @throws Never. */
-export const refineAxisScaleOperations = [] as const satisfies readonly AnyOperationDef[];
+/** Edits axis ranges, ticks, grids and affixes, or exchanges Cartesian channels. */
+import type { EncodingChannel } from '@opendata-ai/openchart-core';
+import { requireRefineOperation } from '../refine/controls';
+import {
+  callInput,
+  defineOperation,
+  readNullable,
+  readNumber,
+  readObject,
+  readOneOf,
+  readString,
+} from './define';
+import { AXIS_NAMES, type Axis, axisEdit, axisInput, chartEdit } from './refine-chart-edit';
+import { checkedEncoding } from './refine-chart-spec';
+import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
+
+function rangeInput(input: unknown) {
+  const axis = axisInput(input);
+  const min = readNullable(input, 'min', readNumber);
+  const max = readNullable(input, 'max', readNumber);
+  if (min !== null && max !== null && min >= max)
+    throw new OperationInputError(`The minimum has to be below the maximum, ${max}.`);
+  return { axis, min, max };
+}
+
+function withAxisRange(channel: EncodingChannel, min: number | null, max: number | null) {
+  if (channel.type !== 'quantitative')
+    throw new OperationRefusedError('Axis ranges apply to number axes.');
+  const scale = { ...channel.scale };
+  delete scale.domain;
+  if (min === null) delete scale.domainMin;
+  else scale.domainMin = min;
+  if (max === null) delete scale.domainMax;
+  else scale.domainMax = max;
+  const next: EncodingChannel = { ...channel, scale };
+  if (!Object.keys(scale).length) delete next.scale;
+  return next;
+}
+
+function axisConfig(channel: EncodingChannel, axis: Axis) {
+  if (channel.axis === false || channel.axis === null)
+    throw new OperationRefusedError(`Show the ${AXIS_NAMES[axis]} first.`);
+  return typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
+}
+
+function tickCountInput(input: unknown) {
+  const axis = axisInput(input);
+  const { count } = readObject(input, []);
+  if (count === null || (typeof count === 'number' && Number.isInteger(count) && count >= 2))
+    return { axis, count };
+  throw new OperationInputError('“count” must be a whole number of at least 2.');
+}
+
+function withTickCount(channel: EncodingChannel, axis: Axis, count: number | null) {
+  const config = { ...axisConfig(channel, axis) };
+  if (count === null) delete config.tickCount;
+  else config.tickCount = count;
+  return { ...channel, axis: config };
+}
+
+function withGrid(channel: EncodingChannel, axis: Axis, choice: 'auto' | 'on' | 'off') {
+  const config = { ...axisConfig(channel, axis) };
+  if (choice === 'auto') delete config.grid;
+  else config.grid = choice === 'on';
+  return { ...channel, axis: config };
+}
+
+function withAxisAffixes(channel: EncodingChannel, axis: Axis, prefix: string, suffix: string) {
+  const config = { ...axisConfig(channel, axis) };
+  if (prefix) config.labelPrefix = prefix;
+  else delete config.labelPrefix;
+  if (suffix) config.labelSuffix = suffix;
+  else delete config.labelSuffix;
+  return { ...channel, axis: config };
+}
+
+/** Axis operations preserve unrelated channel settings. @throws Through each operation's parse and run. */
+export const refineAxisScaleOperations = [
+  defineOperation({
+    name: 'axis.setRange',
+    callInput: callInput<{ axis: Axis; min: number | null; max: number | null }>(),
+    parse: rangeInput,
+    label: ({ axis, min, max }) => {
+      if (min === null && max === null) return 'Use an automatic range';
+      if (min === null) return `End the ${AXIS_NAMES[axis]} at ${max}`;
+      if (max === null) return `Start the ${AXIS_NAMES[axis]} at ${min}`;
+      return `Set the ${AXIS_NAMES[axis]} range to ${min} to ${max}`;
+    },
+    run: (project, { axis, min, max }) => {
+      requireRefineOperation(project, 'axis.setRange');
+      return axisEdit(project, axis, (channel) => withAxisRange(channel, min, max));
+    },
+  }),
+  defineOperation({
+    name: 'axis.setTickCount',
+    callInput: callInput<{ axis: Axis; count: number | null }>(),
+    parse: tickCountInput,
+    label: ({ axis, count }) =>
+      count === null
+        ? `Use automatic ticks on the ${AXIS_NAMES[axis]}`
+        : `Show about ${count} ticks on the ${AXIS_NAMES[axis]}`,
+    run: (project, { axis, count }) => {
+      requireRefineOperation(project, 'axis.setTickCount');
+      return axisEdit(project, axis, (channel) => withTickCount(channel, axis, count));
+    },
+  }),
+  defineOperation({
+    name: 'axis.setGrid',
+    callInput: callInput<{ axis: Axis; choice: 'auto' | 'on' | 'off' }>(),
+    parse: (input) => ({
+      axis: axisInput(input),
+      choice: readOneOf(input, 'choice', ['auto', 'on', 'off']),
+    }),
+    label: ({ axis, choice }) =>
+      choice === 'auto'
+        ? `Use automatic gridlines on the ${AXIS_NAMES[axis]}`
+        : `${choice === 'on' ? 'Show' : 'Hide'} gridlines on the ${AXIS_NAMES[axis]}`,
+    run: (project, { axis, choice }) => {
+      requireRefineOperation(project, 'axis.setGrid');
+      return axisEdit(project, axis, (channel) => withGrid(channel, axis, choice));
+    },
+  }),
+  defineOperation({
+    name: 'axis.setAffixes',
+    callInput: callInput<{ axis: Axis; prefix: string; suffix: string }>(),
+    parse: (input) => ({
+      axis: axisInput(input),
+      prefix: readString(input, 'prefix'),
+      suffix: readString(input, 'suffix'),
+    }),
+    label: ({ axis, prefix, suffix }) => {
+      if (!prefix && !suffix) return `Clear the ${AXIS_NAMES[axis]} prefix and suffix`;
+      const affixes = [prefix && `prefix to “${prefix}”`, suffix && `suffix to “${suffix}”`];
+      return `Set the ${AXIS_NAMES[axis]} ${affixes.filter(Boolean).join(' and ')}`;
+    },
+    run: (project, { axis, prefix, suffix }) => {
+      requireRefineOperation(project, 'axis.setAffixes');
+      return axisEdit(project, axis, (channel) => withAxisAffixes(channel, axis, prefix, suffix));
+    },
+  }),
+  defineOperation({
+    name: 'axis.swap',
+    callInput: callInput<Record<string, never>>(),
+    parse: () => ({}),
+    label: () => 'Swap the axes',
+    run: (project) => {
+      requireRefineOperation(project, 'axis.swap');
+      return chartEdit(project, (chart) =>
+        checkedEncoding(chart, {
+          ...chart.encoding,
+          x: chart.encoding.y,
+          y: chart.encoding.x,
+        }),
+      );
+    },
+  }),
+] as const satisfies readonly AnyOperationDef[];

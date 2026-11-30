@@ -1,6 +1,7 @@
 /** Legend placement, visibility and value-label edits for Refine. */
-import { buildD3Formatter, type LegendPosition } from '@opendata-ai/openchart-core';
+import type { LegendPosition } from '@opendata-ai/openchart-core';
 import { markOf } from '../chart-type';
+import { isNumberFormat } from '../number-format';
 import { requireRefineOperation } from '../refine/controls';
 import { chartOf } from '../spec-kind';
 import { callInput, defineOperation, readOneOf, readOptional, readString } from './define';
@@ -15,12 +16,7 @@ function labelFormatInput(input: unknown) {
     const value = readOptional(input, key, readString);
     if (value !== undefined) fields[key] = value;
   }
-  // OpenChart accepts literal suffixes, so a repeated percent type needs its own rule.
-  const repeatedPercent = /^(?:.[<>=^]|[<>=^])?[+\-( ]?[$#]?0?\d*,?(?:\.\d+)?~?%%/;
-  if (
-    fields.format &&
-    (buildD3Formatter(fields.format) === null || repeatedPercent.test(fields.format))
-  )
+  if (fields.format && !isNumberFormat(fields.format))
     throw new OperationInputError(`“${fields.format}” is not a number format, such as ,.1f.`);
   return fields;
 }
