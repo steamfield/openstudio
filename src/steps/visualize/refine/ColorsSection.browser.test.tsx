@@ -105,6 +105,7 @@ test.each([13, 21])('%i categories explain color repetition and row limits', asy
     chart.data = Array.from({ length: count }, (_, index) => ({
       company: `Category ${index}`,
       revenue: index + 1,
+      _rowId: `row-${index}`,
     }));
     chart.encoding.color = { field: 'company', type: 'nominal' };
   });
