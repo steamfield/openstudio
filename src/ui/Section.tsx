@@ -47,12 +47,7 @@ function SectionHead({
   mark: SectionMark | null;
 }) {
   return (
-    <Heading
-      className={classes(
-        'flex items-center',
-        mark && 'bg-panel inset-shadow-[0_-1px_0] inset-shadow-accent',
-      )}
-    >
+    <Heading className={classes('flex items-center', mark && 'bg-panel inset-shadow-section-mark')}>
       <AriaButton slot="trigger" className={HEAD_CLASSES}>
         <span
           className={classes(

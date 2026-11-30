@@ -2,23 +2,19 @@
  * Draws chart, map and table previews, forwards chart edits to the editor, and in a table's select
  * mode forwards column header presses and draws the selected column.
  */
-import type { ChartSpec, DataRow, EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
-import {
-  type ChartInstance,
-  createChart,
-  createGeoMap,
-  createTable,
-  type GeoMapInstance,
-  type TableInstance,
-} from '@opendata-ai/openchart-vanilla';
+import type { ChartSpec, DataRow, EditTransaction } from '@opendata-ai/openchart-core';
+import type { ChartInstance, GeoMapInstance, TableInstance } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
 import { designReview } from './design-review';
+import { mountRenderer } from './mountRenderer';
 import type { PreviewHandle, PreviewProps } from './preview-contract';
 import { exportPreview } from './preview-export';
 import { useChartInteraction } from './useChartInteraction';
+import { useControlledSelection } from './useControlledSelection';
+import { useReplay } from './useReplay';
 import { useTableColumnSelect } from './useTableColumnSelect';
 import { useTableDefaultSort } from './useTableDefaultSort';
 
@@ -71,8 +67,6 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mountReplay = kind === 'chart' ? 0 : replay;
-  const lastReplay = useRef(replay);
-  const lastControlledSelection = useRef<string | null>(null);
   const mountedSpec = useRef<SupportedSpec | null>(spec);
   const { reader, startReader, stopReader } = useChartInteraction({
     interaction,
@@ -158,35 +152,21 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       try {
         // OpenChart can write scale defaults into the encoding it receives.
         const current = structuredClone(authored);
-        if ('type' in current && current.type === 'table')
-          instance.current = createTable(container.current, current, {
-            onRowClick: inspectRow,
-            darkMode: 'off',
-            ...columnSelect.mountOptions(),
-          });
-        else if ('type' in current && current.type === 'map')
-          instance.current = createGeoMap(container.current, current, {
-            onMarkClick: (event) => {
-              if (event.data)
-                inspectRow(event.name ? { Region: event.name, ...event.data } : event.data);
-            },
-            darkMode: 'off',
-          });
-        else {
-          const chart = createChart(container.current, current as ChartSpec, {
-            darkMode: 'off',
-            selectionColor:
-              getComputedStyle(container.current).getPropertyValue('--accent').trim() || undefined,
-            interaction: latest.current.interaction,
-            onEdit: edit,
-            onSelect: (element: ElementRef) => latest.current.onSelect?.(element),
-            onDeselect: (element: ElementRef) => latest.current.onDeselect?.(element),
-            selectedElement: latest.current.selectedElement ?? undefined,
-            onPlacementToolChange: (tool) => latest.current.onPlacementToolChange?.(tool),
-          });
-          instance.current = chart;
-          if (latest.current.interaction === 'read') startReader(chart, current as ChartSpec);
-        }
+        const renderer = mountRenderer(
+          container.current,
+          current,
+          latest,
+          inspectRow,
+          edit,
+          columnSelect.mountOptions(),
+        );
+        instance.current = renderer;
+        if (
+          !('type' in current) &&
+          'replayEntrance' in renderer &&
+          latest.current.interaction === 'read'
+        )
+          startReader(renderer, current);
         mountedSpec.current = authored;
         defaultSort.mounted(authored);
         setError('');
@@ -252,30 +232,8 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       setError(messageOf(reason));
     }
   }, [spec, drawn, columnSelect, defaultSort, reader, stopReader]);
-  useEffect(() => {
-    if (lastReplay.current === replay) return;
-    lastReplay.current = replay;
-    const chart = instance.current;
-    if (!chart || !('replayEntrance' in chart)) return;
-    try {
-      chart.replayEntrance();
-      drawn();
-    } catch (reason) {
-      setError(messageOf(reason));
-    }
-  }, [replay, drawn]);
-  useEffect(() => {
-    const chart = instance.current;
-    if (interaction === 'read' || !chart || !('getSelectedElement' in chart)) return;
-    const selected = JSON.stringify(chart.getSelectedElement());
-    // Keyboard navigation can select text that the editor does not track.
-    const previous = lastControlledSelection.current;
-    lastControlledSelection.current = null;
-    if (selectedElement) {
-      if (selected !== JSON.stringify(selectedElement)) chart.select(selectedElement);
-      lastControlledSelection.current = JSON.stringify(chart.getSelectedElement());
-    } else if (selected === previous) chart.deselect();
-  });
+  useReplay(replay, instance, drawn, setError);
+  useControlledSelection(instance, interaction, selectedElement);
   return (
     <>
       {error && !onError && (

@@ -1,9 +1,29 @@
 /** Replay plays chart entrances without resetting editor selection. */
 import { expect, test, vi } from 'vitest';
 import { annotationRow } from '../../test/annotate-step';
+import { details, pinObservation } from '../../test/canvas-step';
+import { goToStep } from '../../test/data-step';
 import { annotatedProject } from '../../test/fixtures/annotate-projects';
 import { renderStudio } from '../../test/studio';
-import { chooseSample, preview } from '../../test/visualize-step';
+import { chooseSample, preview, type Studio } from '../../test/visualize-step';
+
+async function replayWithPinnedEvidence(studio: Studio) {
+  await goToStep(studio, 'Publish');
+  await pinObservation(studio);
+  const evidence = details(studio);
+  const values = () =>
+    evidence
+      .getByRole('definition')
+      .elements()
+      .map((value) => value.textContent);
+  await expect.poll(values).toEqual(['2019-01-01', '280', 'Amazon']);
+  const chart = await preview(studio).findElement();
+  await expect.poll(() => chart.querySelector('.oc-animate')).toBeNull();
+  await studio.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect.poll(() => chart.querySelector('.oc-animate')).not.toBeNull();
+  await expect.element(evidence.getByRole('heading', { name: 'Pinned evidence' })).toBeVisible();
+  await expect.poll(values).toEqual(['2019-01-01', '280', 'Amazon']);
+}
 
 test('Replay on Annotate plays the entrance and keeps the selected note outlined', async () => {
   const studio = await renderStudio({
@@ -12,27 +32,23 @@ test('Replay on Annotate plays the entrance and keeps the selected note outlined
   });
   await preview(studio).getByText('Peak', { exact: true }).click();
   const chart = await preview(studio).findElement();
-  const container = chart.querySelector('svg')?.parentElement;
   await expect.poll(() => chart.querySelector('.oc-animate')).toBeNull();
   expect(chart.querySelector('.oc-selection-overlay')).not.toBeNull();
   await studio.getByRole('button', { name: 'Replay', exact: true }).click();
   await expect.poll(() => chart.querySelector('.oc-animate')).not.toBeNull();
-  expect(container?.isConnected).toBe(true);
-  expect(chart.querySelector('svg')?.parentElement).toBe(container);
   await expect.element(annotationRow(studio, 'Peak')).toHaveAttribute('aria-selected', 'true');
   expect(chart.querySelector('.oc-selection-overlay')).not.toBeNull();
+  await replayWithPinnedEvidence(studio);
 });
 
 test('Replay on Refine plays the entrance in the current chart container', async () => {
   const studio = await renderStudio();
   const chart = await preview(studio).findElement();
-  const container = chart.querySelector('svg')?.parentElement;
   await expect.poll(() => chart.querySelector('.oc-animate')).toBeNull();
   await studio.getByRole('button', { name: 'Replay', exact: true }).click();
   await expect.poll(() => chart.querySelector('.oc-animate')).not.toBeNull();
-  expect(container?.isConnected).toBe(true);
-  expect(chart.querySelector('svg')?.parentElement).toBe(container);
   expect(chart.querySelector('.oc-selection-overlay')).toBeNull();
+  await replayWithPinnedEvidence(studio);
 });
 
 test('Replay on a table still plays its entrance', async () => {

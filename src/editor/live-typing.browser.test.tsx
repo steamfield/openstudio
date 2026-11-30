@@ -140,6 +140,26 @@ test('clearing note Text updates live without a notice and leaves one undo step'
   await expect.element(undo(studio)).toBeDisabled();
 });
 
+test('typing note Text key by key names Undo from the start of the edit group', async () => {
+  const studio = await renderStudio({ project: annotatedProject() });
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  await annotationRow(studio, 'Peak').click();
+  await textbox(studio, 'Text').click();
+  await studio.userEvent.keyboard('{End}');
+  let text = 'Peak';
+  for (const key of ' high') {
+    await studio.userEvent.keyboard(key);
+    text += key;
+    await expect.element(preview(studio).getByText(text, { exact: true })).toBeVisible();
+    await expect.element(undo(studio)).toHaveAccessibleDescription('Edit the note “Peak”');
+  }
+  await studio.userEvent.tab();
+  await expect.element(undo(studio)).toHaveAccessibleName('Undo');
+  await expect.element(undo(studio)).toHaveAccessibleDescription('Edit the note “Peak”');
+  await undo(studio).click();
+  await expect.element(textbox(studio, 'Text')).toHaveValue('Peak');
+});
+
 test('Anchored at keeps a partial numeric anchor local until blur', async () => {
   const studio = await renderStudio({
     project: annotatedProject([

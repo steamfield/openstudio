@@ -66,6 +66,7 @@
   --radius-xs: var(--radius-xs);
 
   --shadow-overlay: var(--shadow-overlay);
+  --inset-shadow-section-mark: var(--section-mark);
 
   --ease-out: var(--ease);
   --transition-duration-fast: var(--duration-fast);
