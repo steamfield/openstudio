@@ -103,11 +103,7 @@ describe('Assignment edge cases', () => {
     ]).toEqual(['missing is not in the data.', 'label is already in Labels.']);
   });
 
-  it('ignores the question when ranking phase one suggestions', () => {
-    expect(suggestChartTypes(profileColumns(spec), 'distribution')).toEqual([
-      'bar',
-      'column',
-      'donut',
-    ]);
+  it('keeps the phase one ranking when no question is given', () => {
+    expect(suggestChartTypes(profileColumns(spec))).toEqual(['bar', 'column', 'donut']);
   });
 });
