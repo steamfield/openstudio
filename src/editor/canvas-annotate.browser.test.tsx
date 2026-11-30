@@ -55,18 +55,25 @@ test('Annotate title editing has one named undo and restores reader behavior on 
   await undo.click();
   await expect.element(title).toBeVisible();
   await expect.element(undo).toBeDisabled();
+  const close = studio.getByRole('button', { name: 'Close observation details', exact: true });
   await goToStep(studio, 'Publish');
   await pinObservation(studio);
+  await close.click();
+  await expect.element(close).not.toBeInTheDocument();
+  // Switching views remounts the chart, so each screen pins afresh.
   await goToTab(studio, 'Refine');
-  await studio.getByRole('button', { name: 'Close observation details', exact: true }).click();
   await pinObservation(studio);
+  await close.click();
+  await expect.element(close).not.toBeInTheDocument();
 });
 test('toolbar hints change with Annotate and Refine', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
   const editing = await visibleHint(studio, 'Double-click text to edit. Drag notes to move them.');
   await expect.element(editing).toBeVisible();
   await goToTab(studio, 'Refine');
-  await expect.element(editing).not.toBeVisible();
+  await expect
+    .element(studio.getByText('Double-click text to edit. Drag notes to move them.'))
+    .not.toBeInTheDocument();
   await expect
     .element(
       await visibleHint(
