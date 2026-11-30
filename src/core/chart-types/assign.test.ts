@@ -314,7 +314,7 @@ describe('Assignment refusals', () => {
     ['pie', {}, 'values', ['Region'], 'Values takes numeric columns. Region is text.'],
     ['pie', {}, 'values', ['Region', 'Sales'], 'Values takes numeric columns. Region is text.'],
     ['range', {}, 'end', ['Sales', 'Profit'], 'Range plots take one end column.'],
-    ['pie', {}, 'values', ['Sales', 'Profit'], 'Pie charts take one Values column.'],
+    ['bar', {}, 'values', ['Sales', 'Profit'], 'Bar charts take one Values column.'],
     ['pie', {}, 'labels', [], 'Pie charts need Labels.'],
     ['line', {}, 'groupBy', [], undefined],
     ['pie', { values: ['Sales'] }, 'values', ['Sales'], undefined],
@@ -326,5 +326,36 @@ describe('Assignment refusals', () => {
     string | undefined,
   ][])('checks %s %s %s %s', (id, current, role, columns, expected) => {
     expect(checkAssignment(definition(id), current, role, columns, profile)).toBe(expected);
+  });
+});
+
+describe('Several Values', () => {
+  const stacked = chart('line', { ...vertical, color: group });
+  const step = {
+    id: 'stack',
+    owner: 'columns',
+    kind: 'stack',
+    columns: ['sales', 'profit'],
+    key: 'series',
+    value: 'amount',
+  } as const;
+
+  it('reads the stack columns as Values with no Group by', () => {
+    expect(readAssignment(stacked, [{ ...step, columns: [...step.columns] }])).toEqual({
+      labels: ['region'],
+      values: ['sales', 'profit'],
+    });
+  });
+
+  it.each([
+    ['Data-owned', { ...step, owner: 'data' as const }],
+    ['another key', { ...step, key: 'other' }],
+    ['another value', { ...step, value: 'other' }],
+  ])('keeps the plain reading when the stack is %s', (_, candidate) => {
+    expect(readAssignment(stacked, [{ ...candidate, columns: [...candidate.columns] }])).toEqual({
+      labels: ['region'],
+      values: ['amount'],
+      groupBy: ['series'],
+    });
   });
 });
