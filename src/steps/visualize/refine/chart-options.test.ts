@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { checkedEncoding } from '../../../core/operations/refine-chart-spec';
 import { revenueSpec } from '../../../samples/patterns';
 import {
-  AREA_COMPARISON_OPTIONS,
   CATEGORY_ORDER_OPTIONS,
-  DATA_LABEL_OPTIONS,
   ENDPOINT_LABEL_OPTIONS,
-  markSectionTitle,
+  LINE_STYLE_OPTIONS,
+  PLACEMENT_OPTIONS,
+  STACK_OPTIONS_AREAS,
+  STACK_OPTIONS_BARS,
   ZERO_BASELINE_OPTIONS,
 } from './chart-options';
 
@@ -17,12 +18,6 @@ describe('refine chart options', () => {
       'Automatic',
       'Shown',
       'Hidden · use legend',
-    ]);
-    expect(DATA_LABEL_OPTIONS.map((option) => option.label)).toEqual([
-      'Automatic',
-      'Hidden',
-      'All values',
-      'Endpoints',
     ]);
     expect(ZERO_BASELINE_OPTIONS.map((option) => option.label)).toEqual([
       'Automatic for this chart',
@@ -34,11 +29,6 @@ describe('refine chart options', () => {
       'ascending',
       'descending',
       'custom',
-    ]);
-    expect(AREA_COMPARISON_OPTIONS.map((option) => option.label)).toEqual([
-      'Stacked totals',
-      'Share of total',
-      'Overlapping series',
     ]);
   });
 
@@ -57,18 +47,22 @@ describe('refine chart options', () => {
     expect(checkedEncoding(revenueSpec, titled).encoding).toEqual(titled);
   });
 
-  it.each([
-    ['bar', 'Bars'],
-    ['line', 'Lines'],
-    ['area', 'Areas'],
-    ['point', 'Points'],
-    ['lollipop', 'Lollipops'],
-    ['range', 'Intervals'],
-    ['histogram', 'Histogram'],
-    ['arc', 'Slices'],
-    ['rule', 'Marks'],
-  ])('titles the %s mark section %s', (mark, title) => {
-    expect(markSectionTitle({ ...revenueSpec, mark } as ChartSpec)).toBe(title);
-    expect(markSectionTitle({ ...revenueSpec, mark: { type: mark } } as ChartSpec)).toBe(title);
+  it('lists the mark and placement choices in board order', () => {
+    expect(STACK_OPTIONS_BARS.map((option) => option.label)).toEqual([
+      'Grouped',
+      'Stacked',
+      'Percent',
+    ]);
+    expect(STACK_OPTIONS_AREAS.map((option) => option.label)).toEqual([
+      'Overlapping',
+      'Stacked',
+      'Percent',
+    ]);
+    expect(PLACEMENT_OPTIONS.map((option) => option.label)).toEqual([
+      'Automatic',
+      'Inside',
+      'Outside',
+    ]);
+    expect(LINE_STYLE_OPTIONS.map((option) => option.label)).toEqual(['Solid', 'Dashed', 'Dotted']);
   });
 });

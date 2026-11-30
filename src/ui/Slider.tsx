@@ -9,7 +9,7 @@ import { classes } from './classes';
 import { useFieldContext } from './Field';
 import { NumberField } from './NumberField';
 
-/** Props for {@link Slider}. */
+/** Props for {@link Slider}. @throws Never. */
 export interface SliderProps {
   /**
    * The slider's accessible name, such as "Bar spacing". The paired number's
@@ -34,8 +34,8 @@ export interface SliderProps {
   isDisabled?: boolean;
 }
 
-/** A slider with its paired number input. */
-export function Slider({ label, unit, onChange, step = 1, ...props }: SliderProps) {
+/** A slider with its paired number input. @throws Never. */
+export function Slider({ label, unit, onChange, onChangeEnd, step = 1, ...props }: SliderProps) {
   const field = useFieldContext();
   const description = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
 
@@ -47,6 +47,7 @@ export function Slider({ label, unit, onChange, step = 1, ...props }: SliderProp
         aria-label={label}
         aria-describedby={description || undefined}
         onChange={onChange}
+        onChangeEnd={onChangeEnd}
       >
         <SliderTrack className="group relative mx-2 flex h-control cursor-pointer items-center data-disabled:cursor-not-allowed">
           <div
@@ -74,7 +75,10 @@ export function Slider({ label, unit, onChange, step = 1, ...props }: SliderProp
           label={`${label} value`}
           unit={unit}
           onChange={(next) => {
-            if (next !== null) onChange(next);
+            if (next !== null) {
+              onChange(next);
+              onChangeEnd?.(next);
+            }
           }}
           isRequired
         />

@@ -16,7 +16,7 @@ test('Show values off and on', async () => {
     .toBeVisible();
   for (const name of ['Prefix', 'Suffix'])
     await expect.element(studio.getByRole('textbox', { name, exact: true })).toBeVisible();
-  await toggle.click();
+  await studio.getByText('Show values', { exact: true }).click();
   expect((await readChartDocument(studio)).labels).toBe(false);
   await expectUndo(studio, 'Hide data labels');
   await expect.element(sectionHead(studio, 'Labels Off')).toBeVisible();
@@ -27,7 +27,7 @@ test('Show values off and on', async () => {
     await expect
       .element(studio.getByRole('textbox', { name, exact: true }))
       .not.toBeInTheDocument();
-  await toggle.click();
+  await studio.getByText('Show values', { exact: true }).click();
   expect((await readChartDocument(studio)).labels).toEqual({ density: 'all' });
   await expectUndo(studio, 'Show all data labels');
   await expect

@@ -68,13 +68,13 @@ function withStack(chart: ChartSpec, choice: 'stacked' | 'grouped' | 'percent'):
   const stack = choice === 'grouped' ? null : choice === 'percent' ? 'normalize' : 'zero';
   const next = { ...channel, stack };
   const config = typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
-  if (
-    choice === 'percent' &&
-    channel.axis !== false &&
-    channel.axis !== null &&
-    config.format === undefined
-  )
-    next.axis = { ...config, format: '.0%' };
+  if (channel.axis !== false && channel.axis !== null) {
+    if (choice === 'percent') next.axis = { ...config, format: '.0%' };
+    else if (channel.stack === 'normalize' && config.format === '.0%') {
+      const { format: _, ...withoutPercent } = config;
+      next.axis = withoutPercent;
+    }
+  }
   return checkedEncoding(chart, { ...chart.encoding, [axis]: next });
 }
 
