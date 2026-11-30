@@ -72,9 +72,6 @@ export const ROLE_LABELS: Readonly<Record<keyof RecommendationRoles, string>> = 
   secondMeasure: 'Second measure',
 };
 
-/** The composition a spec is drawn as; moved to the core, re-exported for the gallery's callers. */
-export { compositionOf };
-
 /** How many numeric, text and date columns a spec shows. */
 interface ColumnCounts {
   numbers: number;
@@ -126,11 +123,6 @@ function fitOf(kind: Composition, { numbers, texts, dates }: ColumnCounts): stri
   return undefined;
 }
 
-/** Builds the composition for a newly selected tile. */
-export { pickedSpec } from '../../../core/chart-type';
-/** The roles the fields block starts from. */
-export { defaultRoles } from '../../../core/composition';
-
 /** The thumbnail for `spec`'s tile: `map` for a map, `arc` for an arc chart, else its composition, else bar. */
 export function thumbnailKind(spec: SupportedSpec): ThumbnailKind {
   if (mapOf(spec)) return 'map';
@@ -138,6 +130,3 @@ export function thumbnailKind(spec: SupportedSpec): ThumbnailKind {
   if (chart && markOf(chart) === 'arc') return 'arc';
   return compositionOf(spec) ?? 'bar';
 }
-
-/** The spec for a suggestion, with the current document settings. */
-export { suggestionSpec } from '../../../core/chart-type';

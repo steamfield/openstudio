@@ -1,22 +1,24 @@
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import {
+  checkedEncoding,
+  withAreaComparison,
+  withCategoryOrder,
+  withDataLabels,
+  withEndpointLabels,
+  withZeroBaseline,
+} from '../../../core/operations/refine-chart-spec';
 import { revenueSpec } from '../../../samples/patterns';
 import {
   AREA_COMPARISON_OPTIONS,
   areaComparisonValue,
   CATEGORY_ORDER_OPTIONS,
   categoryOrderValue,
-  checkedEncoding,
   DATA_LABEL_OPTIONS,
   dataLabelsValue,
   ENDPOINT_LABEL_OPTIONS,
   endpointLabelsValue,
   markSectionTitle,
-  withAreaComparison,
-  withCategoryOrder,
-  withDataLabels,
-  withEndpointLabels,
-  withZeroBaseline,
   ZERO_BASELINE_OPTIONS,
   zeroBaselineValue,
 } from './chart-options';

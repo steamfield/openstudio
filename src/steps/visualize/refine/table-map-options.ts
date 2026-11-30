@@ -11,13 +11,8 @@ import {
 import type { SelectOption } from '../../../ui';
 import { withNone } from '../../field-options';
 
-/** Table column types and spec edits used by the options. */
-export {
-  type CellVisualization,
-  moveColumnEarlier,
-  type TableColumn,
-  withCellVisualization,
-} from '../../../core/operations/refine-table';
+/** Table column types used by the options. */
+export type { CellVisualization, TableColumn } from '../../../core/operations/refine-table';
 export { cellVisualization } from '../../../core/table/cell-fit';
 
 /** What the join report says: the counts and the key warnings, or why the map did not compile. */

@@ -5,7 +5,13 @@ import type {
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { type Composition, compositionNames, encodingFields } from '../../../core/composition';
+import { compositionOf, pickedSpec, suggestionSpec } from '../../../core/chart-type';
+import {
+  type Composition,
+  compositionNames,
+  defaultRoles,
+  encodingFields,
+} from '../../../core/composition';
 import { newProject } from '../../../core/project';
 import type { SupportedSpec } from '../../../editor/canvas/Preview';
 import { referencePatterns, revenueSpec } from '../../../samples/patterns';
@@ -13,12 +19,8 @@ import {
   COMPOSITION_GROUPS,
   compositionFit,
   compositionFits,
-  compositionOf,
-  defaultRoles,
-  pickedSpec,
   QUESTION_OPTIONS,
   REQUIRED_ROLES,
-  suggestionSpec,
   TILE_NAMES,
   thumbnailKind,
 } from './gallery';

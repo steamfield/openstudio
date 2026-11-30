@@ -1,14 +1,10 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import {
-  cellVisualization,
-  withCellVisualization,
-} from '../../steps/visualize/refine/table-map-options';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { countriesProject, countriesTable } from '../../test/table-fixtures';
 import { newProject, updateSpec } from '../project';
-import { CELL_VISUALIZATIONS, type CellVisualization } from '../table/cell-fit';
-import type { TableColumn } from './refine-table';
+import { CELL_VISUALIZATIONS, type CellVisualization, cellVisualization } from '../table/cell-fit';
+import { type TableColumn, withCellVisualization } from './refine-table';
 
 /** A column with every feature set and every kept property, so each id must clear and keep them. */
 const loaded: TableColumn = {
@@ -95,9 +91,8 @@ describe('tableColumn.setCellVisualization', () => {
   )('%s on a column that fits writes it and is labelled for the heading', (id, heading, label) => {
     const project = countriesProject();
     const column = countriesColumn(heading);
-    const index = countriesTable.columns.indexOf(column);
-    const columns = countriesTable.columns.map((each, at) =>
-      at === index ? withCellVisualization(each, id) : each,
+    const columns = countriesTable.columns.map((each) =>
+      each === column ? { ...each, ...written[id] } : each,
     );
     expectEdit(
       project,
@@ -163,10 +158,12 @@ describe('tableColumn.setCellVisualization', () => {
     expect(result.project).toEqual(
       updateSpec(
         start,
-        withColumns(
-          countriesColumn('Country'),
-          withCellVisualization(countriesColumn('Trend'), 'sparkline'),
-        ),
+        withColumns(countriesColumn('Country'), {
+          key: 'trend',
+          label: 'Trend',
+          priority: 2,
+          sparkline: {},
+        }),
       ),
     );
   });

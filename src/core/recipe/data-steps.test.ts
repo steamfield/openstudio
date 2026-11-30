@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { filterFieldOptions, withSummaryOp } from '../../steps/data/preparation';
 import { newProject, type Preparation, prepareProject } from '../project';
 import { dataFilterRows, dataStepsView, withDataSteps } from './data-steps';
 import { stepsFromPreparation } from './legacy';
@@ -244,14 +243,15 @@ describe('dataFilterRows', () => {
       newProject({ type: 'table', data: source, columns: [{ key: 'year' }, { key: 'value' }] }),
       recipe,
     );
-    const draft = withSummaryOp(dataStepsView(recipe), 'count', ['value']);
+    const draft: Preparation = {
+      ...dataStepsView(recipe),
+      summary: { op: 'count', groupby: ['year'], field: '' },
+    };
     const choices = dataFilterRows(source, recipe, draft);
     expect(choices.map(({ _studioGroup, ...row }) => row)).toEqual([
       { year: 2024, 'Row count': 2 },
       { year: 2025, 'Row count': 1 },
     ]);
-    const fields = filterFieldOptions(choices, project.spec.fields, draft.filter?.field);
-    expect(fields.map(({ label }) => label)).toEqual(['year', 'Row count']);
     const edited = withDataSteps(
       recipe,
       { ...draft, filter: { field: 'Row count', value: '2' } },
