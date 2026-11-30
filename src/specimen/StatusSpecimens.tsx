@@ -1,5 +1,10 @@
+/** Status and feedback primitives with interactive chart-tile specimens. */
+
 import { useState } from 'react';
-import { Badge, Button, CodeBlock, Dropzone, Notice, Tile, Tooltip } from '../ui';
+import { chartTypeDef, GALLERY_GROUPS } from '../core/chart-types/registry';
+import type { GalleryTypeId } from '../core/chart-types/types';
+import { ChartThumbnail } from '../shared/ChartThumbnail';
+import { Badge, Button, CodeBlock, Dropzone, Notice, Tile, TileGrid, Tooltip } from '../ui';
 import { Echo, SpecimenSection } from './SpecimenSection';
 
 const embed = `<div data-openstudio="https://example.org/unemployment-rate/"></div>
@@ -28,7 +33,10 @@ const stacked = (
   </svg>
 );
 
-/** Notice, Badge, Tooltip, Tile, Dropzone and CodeBlock in their states. */
+/**
+ * Notice, Badge, Tooltip, Tile, TileGrid, Dropzone and CodeBlock in their states.
+ * @throws {Error} When a gallery group lists a type missing from the registry.
+ */
 export function StatusSpecimens() {
   const [chartType, setChartType] = useState('column');
   const [file, setFile] = useState('none');
@@ -96,6 +104,8 @@ export function StatusSpecimens() {
         <Echo name="Chart type" value={chartType} />
       </SpecimenSection>
 
+      <TileGridSpecimen />
+
       <SpecimenSection title="Dropzone">
         <Dropzone
           title="Paste a table or drop a file"
@@ -118,5 +128,35 @@ export function StatusSpecimens() {
         <CodeBlock title="Embed code" code={embed} />
       </SpecimenSection>
     </>
+  );
+}
+
+/** Shows all gallery groups with one selected tile and a focusable refusal. */
+function TileGridSpecimen() {
+  const [selected, setSelected] = useState<GalleryTypeId>('column');
+  return (
+    <SpecimenSection title="Tile grid">
+      {GALLERY_GROUPS.map((group) => (
+        <div key={group.name} className="grid gap-2">
+          <h3 className="type-label-strong">{group.name}</h3>
+          <TileGrid<GalleryTypeId>
+            label={group.name}
+            tiles={group.types.map((id) => {
+              const definition = chartTypeDef(id);
+              if (!definition) throw new Error(`Gallery type ${id} is missing from the registry.`);
+              return {
+                id,
+                name: definition.name,
+                thumbnail: <ChartThumbnail kind={id} />,
+                disabledReason: id === 'point' ? 'Needs two numeric columns' : undefined,
+              };
+            })}
+            selected={selected}
+            onSelect={setSelected}
+          />
+        </div>
+      ))}
+      <Echo name="Gallery chart type" value={selected} />
+    </SpecimenSection>
   );
 }
