@@ -1,5 +1,5 @@
 import type { Annotation, ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
 import { refineProject } from '../../test/fixtures/refine-projects';
@@ -232,5 +232,40 @@ it('refuses a range on a pie without numeric or date axes', () => {
     ok: false,
     reason: 'refused',
     message: 'Range and Line need an axis of numbers or dates. Text notes still work.',
+  });
+});
+
+test('range ends must increase on numeric and date axes', () => {
+  for (const [axis, start, end] of [
+    ['y', '100', '100'],
+    ['y', '300', '100'],
+    ['x', '2021-01-01', '2021-01-01'],
+    ['x', '2022-01-01', '2021-01-01'],
+  ]) {
+    expect(
+      run(newProject(rates), 'annotation.add', {
+        draft: { kind: 'range', axis, x: '', y: '', start, end, text: '' },
+      }),
+    ).toMatchObject({
+      ok: false,
+      reason: 'input',
+      message: 'The range has to end after it starts.',
+    });
+  }
+});
+
+test('range ends on a categorical axis keep their entered order', () => {
+  const project = newProject({
+    ...rates,
+    encoding: { ...rates.encoding, x: { field: 'Year', type: 'ordinal' } },
+  });
+  const result = run(project, 'annotation.add', {
+    draft: { kind: 'range', axis: 'x', x: '', y: '', start: 'Z', end: 'A', text: '' },
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    project: {
+      spec: { annotations: [{ id: 'phase-3-id', type: 'range', x1: 'Z', x2: 'A', label: '' }] },
+    },
   });
 });

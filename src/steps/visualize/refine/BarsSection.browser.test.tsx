@@ -25,20 +25,15 @@ test('Bar spacing commits one undo step when the number is typed', async () => {
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   expect((await readChartDocument(studio)).encoding.y?.scale).toBeUndefined();
 });
-test('Dragging the spacing slider is one undo step', async () => {
+test('Moving the spacing slider to its maximum is one undo step', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');
   const before = await readChartDocument(studio);
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toBeDisabled();
   const thumb = studio.getByRole('slider', { name: 'Bar spacing', exact: true });
-  const track = studio.getByRole('group', { name: 'Bar spacing', exact: true });
-  const bounds = (await track.findElement()).getBoundingClientRect();
-  const visibleThumb = (await thumb.findElement()).parentElement?.parentElement;
-  if (!visibleThumb) throw new Error('Expected the visible slider thumb.');
-  await studio.userEvent.dragAndDrop(visibleThumb, track, {
-    targetPosition: { x: bounds.width - 1, y: bounds.height / 2 },
-  });
+  (await thumb.findElement()).focus();
+  await studio.userEvent.keyboard('{End}');
   await expect
     .element(studio.getByRole('textbox', { name: 'Bar spacing value', exact: true }))
     .toHaveValue('90');

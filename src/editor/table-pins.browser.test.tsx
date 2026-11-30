@@ -1,7 +1,6 @@
 /** A pinned table row never shows stale evidence after a data correction or an import. */
 
 import { expect, test } from 'vitest';
-import { page } from 'vitest/browser';
 import { importData } from '../test/data-step';
 import { editCell } from '../test/grid';
 import { renderStudio } from '../test/studio';
@@ -77,6 +76,6 @@ test('at the Phone preview the table keeps its extra columns in a More details c
     bounds.right,
   );
   await more.click();
-  const opened = page.elementLocator((await more.findElement()).closest('details') as HTMLElement);
+  const opened = chart.getByRole('row', { name: /^AAPL\b/ });
   await expect.element(opened.getByText('Company', { exact: true })).toBeVisible();
 });

@@ -13,17 +13,22 @@ export type RefineTarget =
   | { section: 'colors'; series: string | null }
   | { section: 'legend' };
 
-/** Finds the visible inspector target for a chart part. @throws Error When chart transforms cannot prepare observations. */
+/**
+ * Finds the visible inspector target for a chart part.
+ * @param declarations - Reuses the renderer's control declarations when supplied.
+ * @throws Error When chart transforms cannot prepare observations.
+ */
 export function refineTargetOf(
   ref: ChartRef | null,
   chart: ChartSpec,
   sections: readonly RefineSection[],
+  declarations?: ReturnType<typeof refineOf>,
 ): RefineTarget | null {
   if (ref?.kind === 'axis' && sections.includes('axes')) return { section: 'axes', axis: ref.axis };
   if (ref?.kind === 'legend' && sections.includes('legend')) return { section: 'legend' };
   if (ref?.kind !== 'series' || !sections.includes('colors')) return null;
   const names = seriesNames(chart, encodingRows(chart));
-  const hasRows = refineOf(chart).some(
+  const hasRows = (declarations ?? refineOf(chart)).some(
     ({ section, operations }) =>
       section === 'colors' && operations.includes('colors.setSeriesColor'),
   );

@@ -90,6 +90,54 @@ test('an invalid draft retains both authored range ends', async () => {
     );
   expect(await readChartDocument(studio)).toEqual(before);
 });
+test.each([
+  ['linear', '10'],
+  ['log', '0'],
+] as const)('a refused %s maximum marks only the maximum invalid', async (scale, maximum) => {
+  const project = authored('line', (chart) => {
+    if (chart.encoding.y) chart.encoding.y.scale = { type: scale, domainMin: 20, domainMax: 700 };
+  });
+  const studio = await renderStudio({ project });
+  const before = await readChartDocument(studio);
+  const min = studio.getByRole('textbox', { name: 'Range minimum', exact: true });
+  const max = studio.getByRole('textbox', { name: 'Range maximum', exact: true });
+  await typeNumber(studio, 'Range maximum', maximum);
+  await expect
+    .element(studio.getByRole('alert').filter({ hasText: 'Range not applied' }))
+    .toBeVisible();
+  await expect.element(max).toHaveAttribute('aria-invalid', 'true');
+  await expect.element(min).not.toHaveAttribute('aria-invalid', 'true');
+  expect(await readChartDocument(studio)).toEqual(before);
+  await typeNumber(studio, 'Range maximum', '700');
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(max).not.toHaveAttribute('aria-invalid', 'true');
+  await expect.element(min).not.toHaveAttribute('aria-invalid', 'true');
+});
+test.each([
+  'minimum',
+  'maximum',
+] as const)('clearing a log range sibling keeps the invalid %s marked', async (end) => {
+  const project = authored('line', (chart) => {
+    if (chart.encoding.y) chart.encoding.y.scale = { type: 'log', domainMin: 20, domainMax: 700 };
+  });
+  const studio = await renderStudio({ project });
+  const before = await readChartDocument(studio);
+  const other = end === 'minimum' ? 'maximum' : 'minimum';
+  const invalid = studio.getByRole('textbox', { name: `Range ${end}`, exact: true });
+  const valid = studio.getByRole('textbox', { name: `Range ${other}`, exact: true });
+  await typeNumber(studio, `Range ${end}`, '0');
+  await expect.element(invalid).toHaveAttribute('aria-invalid', 'true');
+  await typeNumber(studio, `Range ${other}`, '');
+  await expect.element(invalid).toHaveAttribute('aria-invalid', 'true');
+  await expect.element(valid).not.toHaveAttribute('aria-invalid', 'true');
+  await expect.element(invalid).toHaveValue('0');
+  await expect.element(valid).toHaveValue('');
+  expect(await readChartDocument(studio)).toEqual(before);
+  await typeNumber(studio, `Range ${end}`, end === 'minimum' ? '20' : '700');
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+  await expect.element(invalid).not.toHaveAttribute('aria-invalid', 'true');
+  await expect.element(valid).not.toHaveAttribute('aria-invalid', 'true');
+});
 test('ticks and grid choices apply exact labels and automatic clears the authored grid', async () => {
   const studio = await renderStudio();
   await expect
@@ -168,6 +216,30 @@ test('scatter swaps complete channels and explains their field names', async () 
     x: before.encoding.y,
     y: before.encoding.x,
   });
+});
+test('cleared scatter titles still name their fields in the swap explanation', async () => {
+  const studio = await renderStudio({ project: refineProject('point') });
+  for (const [axis, title] of [
+    ['X', 'Sales'],
+    ['Y', 'Profit'],
+  ] as const) {
+    const field = studio.getByRole('textbox', { name: `${axis} axis title`, exact: true });
+    await field.fill(title);
+    await studio.userEvent.tab();
+    await field.fill('');
+    await studio.userEvent.tab();
+  }
+  const chart = await readChartDocument(studio);
+  expect(chart.encoding.x?.axis).toMatchObject({ title: '' });
+  expect(chart.encoding.y?.axis).toMatchObject({ title: '' });
+  await expect
+    .element(
+      studio.getByText(
+        'revenue is across and profit is up. Swapping exchanges X and Y in Columns.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
 });
 test('a line has no swap and keeps title, visibility and zero baseline operations', async () => {
   const studio = await renderStudio();

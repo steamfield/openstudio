@@ -1,4 +1,5 @@
 import { Radio, RadioGroup } from 'react-aria-components';
+import { classes } from './classes';
 import { useFieldContext } from './Field';
 
 /**
@@ -7,7 +8,7 @@ import { useFieldContext } from './Field';
  * keys move the selection and exactly one segment is selected.
  */
 
-/** One segment. */
+/** One segment. @throws Never. */
 export interface SegmentedOption<T extends string> {
   /** The value reported by `onChange`. */
   value: T;
@@ -17,7 +18,7 @@ export interface SegmentedOption<T extends string> {
   isDisabled?: boolean;
 }
 
-/** Props for {@link Segmented}. */
+/** Props for {@link Segmented}. @throws Never. */
 export interface SegmentedProps<T extends string> {
   /** The group's accessible name, such as "Preview width". */
   label: string;
@@ -29,14 +30,20 @@ export interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   /** Disables every segment. */
   isDisabled?: boolean;
+  /** Fills the available width with equal, centered segments. */
+  fullWidth?: boolean;
+  /** Lets segments wrap onto another row, each at least one control high. */
+  wrap?: boolean;
+  /** Reduces segment padding for controls beside a number field. */
+  compact?: boolean;
 }
 
 const FRAME_CLASSES =
-  'inline-flex min-h-control overflow-hidden rounded-xs border border-line-strong bg-canvas';
+  'min-h-control overflow-hidden rounded-xs border border-line-strong bg-canvas';
 
 const SEGMENT_CLASSES =
   // relative: React Aria's visually hidden radio is absolute and must stay inside its segment.
-  'type-label relative inline-flex cursor-pointer items-center gap-2 border-l border-line-strong px-3 ' +
+  'type-label relative inline-flex cursor-pointer items-center gap-2 border-l border-line-strong ' +
   // The frame's border sits outside the segments, so on touch each segment is the full 44px.
   'pointer-coarse:min-h-control ' +
   'text-ink-2 transition-chrome first:border-l-0 ' +
@@ -45,13 +52,21 @@ const SEGMENT_CLASSES =
   'data-disabled:cursor-not-allowed data-disabled:bg-panel data-disabled:text-muted ' +
   'data-focus-visible:focus-ring-inset';
 
-/** A segmented control; the selected segment is filled with `ink`. */
+/**
+ * A segmented control; the selected segment is filled with `ink`.
+ * `fullWidth` makes equal segments, `wrap` allows additional rows, and `compact`
+ * reduces padding. Without them, segments use their content width in one row.
+ * @throws Never.
+ */
 export function Segmented<T extends string>({
   label,
   options,
   value,
   onChange,
   isDisabled,
+  fullWidth = false,
+  wrap = false,
+  compact = false,
 }: SegmentedProps<T>) {
   const field = useFieldContext();
   const describedBy = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
@@ -65,14 +80,23 @@ export function Segmented<T extends string>({
       value={value}
       onChange={(next) => onChange(next as T)}
       isDisabled={isDisabled}
-      className={FRAME_CLASSES}
+      className={classes(
+        FRAME_CLASSES,
+        fullWidth ? 'flex w-full' : 'inline-flex',
+        wrap && 'flex-wrap',
+      )}
     >
       {options.map((option) => (
         <Radio
           key={option.value}
           value={option.value}
           isDisabled={option.isDisabled}
-          className={SEGMENT_CLASSES}
+          className={classes(
+            SEGMENT_CLASSES,
+            fullWidth && 'flex-1 justify-center',
+            wrap && 'min-h-control',
+            compact ? 'px-0.5' : 'px-3',
+          )}
         >
           {option.label}
         </Radio>

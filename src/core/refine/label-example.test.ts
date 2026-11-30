@@ -31,6 +31,54 @@ test('two numeric axes keep the horizontal values used by the existing label exa
 });
 
 test.each([
+  'bar',
+  'donut',
+])('%s examples skip blank and non-finite cells from the first row onward', (type) => {
+  const data = [null, '', '12', Number.NaN, Number.POSITIVE_INFINITY, 20, null, 30].map(
+    (value, index) => ({ value, category: String(index) }),
+  );
+  const chart: ChartSpec =
+    type === 'donut'
+      ? {
+          mark: 'arc',
+          encoding: {
+            theta: { field: 'value', type: 'quantitative' },
+            color: { field: 'category', type: 'nominal' },
+          },
+          data,
+        }
+      : {
+          mark: 'bar',
+          encoding: {
+            x: { field: 'value', type: 'quantitative' },
+            y: { field: 'category', type: 'nominal' },
+          },
+          data,
+        };
+  expect(labelValues(chart)).toEqual(type === 'donut' ? [0.4, 0.6] : [20, 30]);
+});
+
+test('percent stacks keep each finite value aligned with its category after gaps', () => {
+  const chart: ChartSpec = {
+    ...sample('bar'),
+    mark: 'bar',
+    encoding: {
+      x: { field: 'value', type: 'quantitative', stack: 'normalize' },
+      y: { field: 'category', type: 'nominal' },
+    },
+    data: [
+      { category: 'A', value: 20 },
+      { category: 'B', value: null },
+      { category: 'B', value: 30 },
+      { category: 'A', value: Number.POSITIVE_INFINITY },
+      { category: 'A', value: 30 },
+      { category: 'B', value: 70 },
+    ],
+  };
+  expect(labelValues(chart)).toEqual([0.4, 0.3, 0.6, 0.7]);
+});
+
+test.each([
   'column',
   'row',
   'facet',

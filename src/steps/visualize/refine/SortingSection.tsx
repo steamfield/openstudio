@@ -48,15 +48,15 @@ function OrderField({
 }) {
   return (
     <Field label="Order" layout="stack" help={fixed ? FIXED_ORDER_HELP : undefined} error={error}>
-      <div className="w-full [&>div]:flex [&>div]:flex-wrap [&>div>label]:min-h-control [&>div>label]:grow [&>div>label]:justify-center">
-        <Segmented
-          label={`${noun} order`}
-          options={ORDER_OPTIONS}
-          value={mode.by}
-          isDisabled={fixed}
-          onChange={onChange}
-        />
-      </div>
+      <Segmented
+        fullWidth
+        wrap
+        label={`${noun} order`}
+        options={ORDER_OPTIONS}
+        value={mode.by}
+        isDisabled={fixed}
+        onChange={onChange}
+      />
     </Field>
   );
 }

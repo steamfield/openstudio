@@ -2,6 +2,7 @@
 
 import { markOf } from '../chart-type';
 import { fieldChannel } from '../composition';
+import { isDateFormat } from '../date-format';
 import { isNumberFormat } from '../number-format';
 import { requireRefineOperation } from '../refine/controls';
 import { chartOf } from '../spec-kind';
@@ -29,7 +30,6 @@ import {
   withSortOrder,
   withZeroBaseline,
 } from './refine-chart-spec';
-import { isDateFormat } from './refine-table';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const BASELINES = {

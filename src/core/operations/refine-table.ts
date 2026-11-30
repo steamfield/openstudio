@@ -1,7 +1,9 @@
 /** Refine operations for table reading settings and individual columns. */
 
-import { resolveNumberFormatter, type TableSpec } from '@opendata-ai/openchart-core';
+import type { TableSpec } from '@opendata-ai/openchart-core';
+import { isDateFormat } from '../date-format';
 import { fieldType } from '../document';
+import { isNumberFormat } from '../number-format';
 import {
   CELL_VISUALIZATIONS,
   type CellVisualization,
@@ -108,19 +110,6 @@ function readPriority(input: unknown): 1 | 2 | 3 {
 /** The kinds of column that take a format. */
 type FormattableKind = 'number' | 'date';
 
-/** Complete d3-time-format directives and escaped percent signs. */
-const DATE_DIRECTIVE = /%%|%[-_0]?[aAbBcdefgGHIjLmMpqQsSuUVwWxXyYZ]/g;
-
-/** Whether all directives are known and at least one formats a date. @throws Never. */
-export function isDateFormat(format: string): boolean {
-  let hasDate = false;
-  const literal = format.replace(DATE_DIRECTIVE, (directive) => {
-    if (directive !== '%%') hasDate = true;
-    return '';
-  });
-  return hasDate && !literal.includes('%');
-}
-
 /** The kind of values the column holds when a format applies to them, else null. */
 function formattableKind(spec: TableSpec, { key }: TableColumn): FormattableKind | null {
   const type = fieldType(spec.data, key, spec.fields);
@@ -151,7 +140,7 @@ function requireFormatFor(kind: FormattableKind, format: string): void {
       `“format” cannot use “${format}” for dates. Choose a date format or use Automatic.`,
     );
   }
-  if (resolveNumberFormatter(format)) return;
+  if (isNumberFormat(format)) return;
   throw new OperationInputError(
     `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
   );

@@ -100,7 +100,7 @@ function SeriesLine({ chart, name }: { chart: ChartSpec; name: string }) {
   const ref = formatRef({ kind: 'series', name });
   return (
     <Field label={name}>
-      <div className="flex min-w-0 items-center gap-1 [&_label]:px-0.5">
+      <div className="flex min-w-0 items-center gap-1">
         <div className="w-16 shrink-0">
           <NumberField
             label={`${name} line width`}
@@ -117,6 +117,7 @@ function SeriesLine({ chart, name }: { chart: ChartSpec; name: string }) {
           />
         </div>
         <Segmented
+          compact
           label={`${name} line style`}
           options={LINE_STYLE_OPTIONS}
           value={lineStyleOf(chart, name)}

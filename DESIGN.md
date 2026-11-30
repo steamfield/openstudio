@@ -197,7 +197,7 @@ A panel's heading is the name of what is in it. Set a chart's source the way a p
 
 ## Do not
 
-Reviewers check a diff against this list. Items marked `design-rules` are checked by `bun run test -- design-rules` (`src/styles/design-rules.test.ts`), which scans every `.ts`, `.tsx` and `.css` file in `src` outside `*.test.ts` files and `src/test/fixtures`, and names each allowed exception with its reason. The rest are review items.
+Reviewers check a diff against this list. Items marked `design-rules` are checked by `bun run test -- design-rules` (`src/styles/design-rules.test.ts`), which scans every `.ts`, `.tsx` and `.css` file in `src` outside `*.test.ts` and `*.test.tsx` files and `src/test/fixtures`, and names each allowed exception with its reason. The rest are review items.
 
 | Do not | Check |
 | --- | --- |

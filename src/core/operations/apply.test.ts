@@ -1,4 +1,4 @@
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns, revenueSpec } from '../../samples/patterns';
@@ -32,6 +32,34 @@ function tableSpec(): StudioProject['spec'] {
 }
 
 describe('applying an operation', () => {
+  it('labels a continuing edit against its original project while editing the present project', () => {
+    const note: Annotation = { id: 'note', type: 'text', x: '2024-01-01', y: 1, text: 'Original' };
+    const original = frozenProject({ ...revenueSpec, annotations: [note] });
+    const present = updateSpec(original, {
+      ...revenueSpec,
+      chrome: { ...revenueSpec.chrome, title: 'Keep this title' },
+      annotations: [{ ...note, text: 'Intermediate' }],
+    });
+    expect(
+      applyOperation(
+        present,
+        {
+          name: 'annotation.update',
+          input: { ref: 'annotation:note', changes: { text: 'Final' } },
+        },
+        context,
+        original,
+      ),
+    ).toEqual({
+      ok: true,
+      project: updateSpec(present, {
+        ...present.spec,
+        annotations: [{ ...note, text: 'Final' }],
+      }),
+      label: 'Edit the note “Original”',
+    });
+  });
+
   it('returns the changed project and the label', () => {
     const project = frozenProject();
     expect(applyOperation(project, motionOff, context)).toEqual({

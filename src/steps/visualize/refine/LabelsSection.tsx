@@ -154,7 +154,11 @@ function LabelAffixes({
 }) {
   const { applyInDialog, state } = useEditor();
   const project = state.history.present;
-  const [error, setError] = useState<{ project: typeof project; message: string } | null>(null);
+  const [error, setError] = useState<{
+    project: typeof project;
+    message: string;
+    affix: 'prefix' | 'suffix';
+  } | null>(null);
   if (error && error.project !== project) setError(null);
   const affixes = endpoints
     ? typeof chart.endpointLabels === 'object'
@@ -170,7 +174,7 @@ function LabelAffixes({
           }
         : { name: 'labels.setFormat', input: { [key]: value } },
     );
-    setError(outcome.ok ? null : { project, message: outcome.message });
+    setError(outcome.ok ? null : { project, message: outcome.message, affix: key });
   };
   const help = `Prefix and suffix. Labels read ${labelExample(chart)}.${placement ? ' Automatic puts a label inside each part tall enough to hold it.' : ''}`;
   return (
@@ -180,6 +184,7 @@ function LabelAffixes({
         placeholder={endpoints ? 'Endpoint prefix' : 'Prefix'}
         width="short"
         value={affixes.prefix ?? ''}
+        error={error?.affix === 'prefix' ? error.message : undefined}
         onCommit={(value) => commit('prefix', value)}
       />
       <DraftTextField
@@ -187,6 +192,7 @@ function LabelAffixes({
         placeholder={endpoints ? 'Endpoint suffix' : 'Suffix'}
         width="short"
         value={affixes.suffix ?? ''}
+        error={error?.affix === 'suffix' ? error.message : undefined}
         onCommit={(value) => commit('suffix', value)}
       />
     </Field>

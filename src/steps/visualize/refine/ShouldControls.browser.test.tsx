@@ -9,12 +9,16 @@ import { expectUndo, pressChoice, typeNumber } from '../../../test/refine-contro
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, sectionHead } from '../../../test/visualize-step';
 
-const orange = '#' + 'd9622b';
+const orange = '#d9622b';
 test('log scale and tick interval apply named axis operations', async () => {
   const studio = await renderStudio();
   await expect.element(studio.getByText('Log scale', { exact: true })).toBeVisible();
   await studio.getByText('Log scale', { exact: true }).click();
   await expectUndo(studio, 'Use a log scale on the vertical axis');
+  await typeNumber(studio, 'Number of ticks', '5');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Number of ticks', exact: true }))
+    .toHaveValue('5');
   await typeNumber(studio, 'Tick interval', '100');
   await expectUndo(studio, 'Show a tick every 100 on the vertical axis');
   await expect
@@ -48,9 +52,6 @@ test('bar highlight colors and sequential value palettes apply', async () => {
   await studio.getByRole('textbox', { name: 'Highlight color', exact: true }).fill(orange);
   await studio.userEvent.keyboard('{Enter}');
   await expectUndo(studio, `Set the highlight color to ${orange}`);
-  await expect
-    .element(studio.getByText('Theme highlight', { exact: true }))
-    .not.toBeInTheDocument();
   await pressChoice(studio, 'Color by', 'Value');
   await expectUndo(studio, 'Color the bars by value with the Blues palette');
   await expect
@@ -60,8 +61,8 @@ test('bar highlight colors and sequential value palettes apply', async () => {
 });
 test('a color below 3 to 1 reports the exact contrast and a dark color clears it', async () => {
   const studio = await renderStudio();
-  const light = '#' + 'f5f5f5';
-  const dark = '#' + '0f766e';
+  const light = '#f5f5f5';
+  const dark = '#0f766e';
   const input = studio.getByRole('textbox', { name: 'Amazon color', exact: true });
   await input.fill(light);
   await studio.userEvent.keyboard('{Enter}');

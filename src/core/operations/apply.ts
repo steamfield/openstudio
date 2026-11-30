@@ -83,11 +83,14 @@ function validationFailure(project: StudioProject): OperationFailure | null {
  * operation's sentence), `invalid` (the engine's messages joined, or the
  * project-size or unsupported-type message) or `unexpected` (a bug, with a
  * fixed sentence and the original error as `cause`). Never mutates `project`.
+ * `labelBefore` names a continuing edit from the project at the start of its group.
+ * @throws Never.
  */
 export function applyOperation(
   project: StudioProject,
   call: OperationCall,
   context: OperationContext,
+  labelBefore: StudioProject = project,
 ): OperationResult {
   const { name, input } = call;
   if (!Object.hasOwn(operations, name))
@@ -101,7 +104,7 @@ export function applyOperation(
       validationFailure(ran.project) ?? {
         ok: true,
         ...ran,
-        label: operation.label(parsed, project, ran.project),
+        label: operation.label(parsed, labelBefore, ran.project),
       }
     );
   } catch (cause) {

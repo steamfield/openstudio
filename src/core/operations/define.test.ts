@@ -1,7 +1,19 @@
 /** Shared list and nullable input readers preserve field errors. */
 import { expect, it } from 'vitest';
+import { run } from '../../test/fixtures/operation-assertions';
+import { refineProject } from '../../test/fixtures/refine-projects';
 import { readNullable, readString, readStringList } from './define';
 import { OperationInputError } from './types';
+
+it('highlight keeps its saved values when the caller mutates the input list', () => {
+  const values = ['Acme'];
+  const applied = run(refineProject('bar'), 'colors.setHighlight', { values });
+  if (!applied.ok) throw new Error(applied.message);
+  const saved = structuredClone(applied);
+  values.push('Beta');
+  values[0] = 'Core';
+  expect(applied).toEqual(saved);
+});
 
 it('reads lists of text including empty and nested lists', () => {
   expect(readStringList({ values: ['A', 'B'] }, 'values')).toEqual(['A', 'B']);

@@ -21,8 +21,8 @@ describe('annotations', () => {
   ] as const)('chooses a placement axis and hint word for %s', (type) => {
     const chart = chartOf(refineProject(type).spec);
     if (!chart) throw new Error('Expected chart');
-    expect(placementAxis(chart, 'range')).toBe(type === 'donut' ? null : 'x');
-    expect(placementAxis(chart, 'refline')).toBe(type === 'donut' ? null : 'x');
+    expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');
+    expect(placementAxis(chart)).toBe(type === 'donut' ? null : 'x');
     expect(placementWords(chart)).toBe(type === 'line' ? 'years' : 'chart');
   });
   it('offers Text, Range and Line', () => {

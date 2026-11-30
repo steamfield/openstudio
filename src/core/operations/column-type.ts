@@ -4,6 +4,7 @@
  * column's current format, so a change of format never loses what the author typed.
  */
 
+import { isDateFormat } from '../date-format';
 import { type FieldType, fieldType } from '../document';
 import { ProjectFormatError } from '../errors';
 import type { StudioProject } from '../project';
@@ -14,7 +15,6 @@ import { isPercentFormat, numberText, PLAIN_NUMBER } from '../reading/numbers';
 import type { ColumnFormat, NumberFormat } from '../reading/types';
 import { tableOf } from '../spec-kind';
 import { type FieldPath, readObject, readOneOf, readOptional, readString } from './define';
-import { isDateFormat } from './refine-table';
 import { OperationInputError } from './types';
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;

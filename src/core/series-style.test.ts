@@ -5,6 +5,37 @@ import { categoryField, changeSeriesColor, seriesColors, singleColorOf } from '.
 import { chartOf } from './spec-kind';
 
 describe('series color editing', () => {
+  it('keeps only resolved colors when an authored domain extends past its range', () => {
+    const chart = structuredClone(revenueSpec);
+    chart.encoding.color = {
+      field: 'company',
+      type: 'nominal',
+      scale: {
+        domain: ['Unplotted', 'Acme', 'Missing', 'Beta'],
+        range: ['#123456', '#654321'],
+        scheme: 'green',
+      },
+    };
+    const colors = new Map([
+      ['Acme', '#654321'],
+      ['Beta', '#abcdef'],
+    ]);
+    expect(changeSeriesColor(chart, colors, 'Acme', '#ff0000')).toEqual({
+      ...chart,
+      encoding: {
+        ...chart.encoding,
+        color: {
+          ...chart.encoding.color,
+          scale: {
+            domain: ['Unplotted', 'Acme', 'Beta'],
+            range: ['#123456', '#ff0000', '#abcdef'],
+            scheme: 'green',
+          },
+        },
+      },
+    });
+  });
+
   it('shows compiled colors and preserves unedited colors across data reorder', () => {
     const before = seriesColors(revenueSpec);
     expect(before.size).toBeGreaterThan(2);

@@ -1,12 +1,12 @@
 /** Parses the authored list of tooltip columns. */
 import type { EncodingChannel } from '@opendata-ai/openchart-core';
 import { encodingFields, fieldChannel } from '../composition';
+import { isDateFormat } from '../date-format';
 import { isNumberFormat } from '../number-format';
 import { updateSpec } from '../project';
 import { namesText } from '../replace-notice';
 import { chartOf } from '../spec-kind';
 import { callInput, defineOperation, readObject, readOptional, readString } from './define';
-import { isDateFormat } from './refine-table';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 function readFields(input: unknown) {

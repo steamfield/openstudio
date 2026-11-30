@@ -10,6 +10,7 @@ import {
   callInput,
   defineOperation,
   readBoolean,
+  readObject,
   readOneOf,
   readOptional,
   readString,
@@ -20,11 +21,14 @@ import { type AnyOperationDef, OperationInputError, OperationRefusedError } from
 const LABEL_FIELDS = ['format', 'prefix', 'suffix'] as const;
 
 function labelFormatInput(input: unknown) {
+  readObject(input, []);
   const fields: { format?: string; prefix?: string; suffix?: string } = {};
   for (const key of LABEL_FIELDS) {
     const value = readOptional(input, key, readString);
     if (value !== undefined) fields[key] = value;
   }
+  if (!Object.keys(fields).length)
+    throw new OperationInputError('“format”, “prefix” or “suffix” is required.');
   if (fields.format && !isNumberFormat(fields.format))
     throw new OperationInputError(`“${fields.format}” is not a number format, such as ,.1f.`);
   return fields;
@@ -176,7 +180,7 @@ export const refineLegendLabelOperations = [
     label: ({ placement }, project) => {
       if (placement === 'adaptive') return 'Place labels automatically';
       const chart = chartOf(project.spec);
-      const noun = chart?.encoding.x?.type === 'quantitative' ? 'bars' : 'columns';
+      const noun = itemNoun(chart, true);
       return `Place labels ${placement} the ${noun}`;
     },
     run: (project, { placement }) => {

@@ -107,20 +107,20 @@ export function ColumnHeader({
   rows,
   onApply,
 }: ColumnHeaderProps): JSX.Element {
-  const { current, texts, reading } = useMemo(() => {
+  const { current, texts, reading, samples, summary } = useMemo(() => {
     const current = columnFormat(type, format);
     const texts = rows.map((row) => cellText(row[column], current));
-    return { current, texts, reading: readColumn(column, texts) };
+    const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
+    const summary = columnSummary(
+      type,
+      rows.map((row) => row[column]),
+      texts,
+    );
+    return { current, texts, reading: readColumn(column, texts), samples, summary };
   }, [rows, column, type, format]);
   const hidden = useColumnHidden(column);
   const [renaming, setRenaming] = useState(false);
   const label = headerLabel(type, current, reading);
-  const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
-  const summary = columnSummary(
-    type,
-    rows.map((row) => row[column]),
-    texts,
-  );
   const trigger = (
     <HoverCard
       content={<HeaderCard label={label} summary={summary} samples={samples} type={type} />}

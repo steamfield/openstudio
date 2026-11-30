@@ -165,6 +165,14 @@ const cases: RefineCase[] = [
 ];
 
 describe('table and map Refine operations', () => {
+  it('refuses a repeated percent type on a numeric table column', () => {
+    expect(run(newProject(table), 'tableColumn.setFormat', { ref, format: '.1%%' })).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“format” cannot use “.1%%”. Choose a number format or use Automatic.',
+    });
+  });
+
   it.each(cases)('$label and preserves the rest of the design', ({
     name,
     input,

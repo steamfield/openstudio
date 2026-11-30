@@ -1,5 +1,5 @@
 /** Drafted text with blur and Enter commits or frame-coalesced live operations. */
-import { type JSX, useEffect, useRef, useState } from 'react';
+import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import type { TypedOperationCall } from '../core/operations/registry';
 import { useEditor } from '../editor/EditorProvider';
 import { TextArea, TextField } from '../ui';
@@ -84,22 +84,23 @@ function useLiveFrames(operation: (value: string) => TypedOperationCall, draft: 
   const { applyLive, apply, closeEditGroup } = useEditor();
   const pending = useRef<number | null>(null);
   const group = useRef('');
-  const latest = useRef({ draft, operation, applyLive });
-  latest.current = { draft, operation, applyLive };
+  const latest = useRef({ draft, operation, applyLive, closeEditGroup });
+  latest.current = { draft, operation, applyLive, closeEditGroup };
   const accepted = useRef(true);
-  useEffect(
-    () => () => {
-      if (pending.current !== null) cancelAnimationFrame(pending.current);
-    },
-    [],
-  );
-  const flush = () => {
+  const flush = useCallback(() => {
     if (pending.current === null) return;
     cancelAnimationFrame(pending.current);
     pending.current = null;
     const { draft, operation, applyLive } = latest.current;
     accepted.current = applyLive(operation(draft), group.current);
-  };
+  }, []);
+  useEffect(
+    () => () => {
+      flush();
+      latest.current.closeEditGroup();
+    },
+    [flush],
+  );
   const schedule = (value: string) => {
     latest.current.draft = value;
     if (pending.current === null) pending.current = requestAnimationFrame(flush);

@@ -1,16 +1,19 @@
 /** Reviews the rendered geometry against the authored document. */
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { diagnoseChart } from '@opendata-ai/openchart-engine';
-import type { ChartInstance, GeoMapInstance, TableInstance } from '@opendata-ai/openchart-vanilla';
-import type { SupportedSpec } from '../../core/spec-kind';
+import { chartOf, type SupportedSpec } from '../../core/spec-kind';
+
+import type { PreviewRenderer } from './mountRenderer';
 
 /** Reports chart diagnostics or the review scope for tables and maps. @throws {Error} When chart diagnosis fails. */
 export function designReview(
   spec: SupportedSpec,
-  instance: ChartInstance | TableInstance | GeoMapInstance,
+  renderer: PreviewRenderer,
   container: HTMLElement,
 ): DesignDiagnostic[] {
-  if (!('type' in spec)) return diagnoseChart(spec, (instance as ChartInstance).layout);
+  const chart = chartOf(spec);
+  if (chart) return renderer.kind === 'chart' ? diagnoseChart(chart, renderer.instance.layout) : [];
+  if (!('type' in spec) || renderer.kind !== spec.type) return [];
   return [
     {
       code: 'review.scope',

@@ -117,6 +117,7 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
             key={key}
             anchor={{ key, label, value }}
             showTo={note.type === 'range' && index === 1}
+            error={message('anchors')}
             onCommit={(value) => commit('anchors', { [key]: value })}
           />
         ))}
@@ -129,10 +130,12 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
 function AnchorField({
   anchor,
   showTo,
+  error,
   onCommit,
 }: {
   anchor: Anchor;
   showTo: boolean;
+  error?: string;
   onCommit: (value: string) => void;
 }) {
   return (
@@ -141,6 +144,7 @@ function AnchorField({
       <DraftTextField
         label={anchor.label}
         value={anchor.value}
+        error={error}
         width="short"
         isMono
         onCommit={onCommit}

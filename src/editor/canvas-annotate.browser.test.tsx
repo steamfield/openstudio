@@ -1,38 +1,15 @@
 /** Route-driven direct editing and reader behavior. */
 
-import { expect, onTestFinished, test } from 'vitest';
-import { cleanup, render } from 'vitest-browser-react/pure';
+import { expect, test } from 'vitest';
 import { annotationRow } from '../test/annotate-step';
 import { pinObservation } from '../test/canvas-step';
 import { goToStep, goToTab } from '../test/data-step';
 import { SAMPLE_TITLE } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
-import type { Studio } from '../test/visualize-step';
 import { preview, readDocument } from '../test/visualize-step';
 
-async function visibleHint(scope: Pick<Studio, 'getByText'>, text: string) {
-  const matches = scope.getByText(text, { exact: true });
-  await expect
-    .poll(() => matches.elements().filter((element) => element.checkVisibility()).length)
-    .toBe(1);
-  const index = matches.elements().findIndex((element) => element.checkVisibility());
-  return matches.nth(index);
-}
-
-test('the desktop hint locator ignores its hidden responsive copy', async () => {
-  onTestFinished(cleanup);
-  const text = 'Double-click text to edit. Drag notes to move them.';
-  const view = await render(
-    <>
-      <span className="hidden">{text}</span>
-      <span>{text}</span>
-    </>,
-  );
-  await expect.element(await visibleHint(view, text)).toBeVisible();
-});
-
-test.each([1280])('no route exposes an Edit chart elements switch at %ipx', async (width) => {
-  const studio = await renderStudio({ viewport: { width, height: 900 } });
+test('no route exposes an Edit chart elements switch', async () => {
+  const studio = await renderStudio();
   for (const step of ['Visualize', 'Publish', 'Data'] as const) {
     await goToStep(studio, step);
     await expect
@@ -66,22 +43,17 @@ test('Annotate title editing has one named undo and restores reader behavior on 
 });
 test('toolbar hints change with Annotate and Refine', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
-  const editing = await visibleHint(studio, 'Double-click text to edit. Drag notes to move them.');
+  const editing = studio.getByText('Double-click text to edit. Drag notes to move them.');
   await expect.element(editing).toBeVisible();
   await goToTab(studio, 'Refine');
   await expect
     .element(studio.getByText('Double-click text to edit. Drag notes to move them.'))
     .not.toBeInTheDocument();
-  await expect
-    .element(await visibleHint(studio, 'Click any part of the chart to change it.'))
-    .toBeVisible();
+  await expect.element(studio.getByText('Click any part of the chart to change it.')).toBeVisible();
   await goToStep(studio, 'Publish');
   await expect
     .element(
-      await visibleHint(
-        studio,
-        'Inspect values below. Open Annotate to edit text and notes on the chart.',
-      ),
+      studio.getByText('Inspect values below. Open Annotate to edit text and notes on the chart.'),
     )
     .toBeVisible();
 });
