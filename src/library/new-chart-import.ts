@@ -34,7 +34,7 @@ export type ChartImport =
  * The format of `file` by its extension, else its media type.
  * @throws {ImportRefusedError} When it is none of the accepted formats.
  */
-function importFormat(file: File): 'json' | 'delimited' | 'workbook' {
+export function importFormat(file: File): 'json' | 'delimited' | 'workbook' {
   const name = file.name.toLowerCase();
   if (name.endsWith('.json')) return 'json';
   if (name.endsWith('.csv') || name.endsWith('.tsv')) return 'delimited';

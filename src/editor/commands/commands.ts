@@ -49,7 +49,7 @@ export interface CommandDeps {
     route: EditorRoute;
     isOpen: boolean;
     currentHash(): string;
-    openHash(hash: string, showChartType: boolean): void;
+    openHash(hash: string, options: { showChartType: boolean; firstSuggestion: boolean }): void;
     openLibrary(notice: { message: string; undoChartId?: string }): void;
     reload(): Promise<void>;
     save(overwrite?: boolean): Promise<boolean>;

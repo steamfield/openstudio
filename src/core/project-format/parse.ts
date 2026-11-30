@@ -4,7 +4,7 @@
  */
 
 import { type ValidationResult, validateSpec } from '@opendata-ai/openchart-engine';
-import { CHART_TYPE_LABELS } from '../chart-type';
+import { deriveChartType } from '../chart-type';
 import { MAX_IMPORT_ROWS } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { isSupported, type SupportedSpec } from '../spec-kind';
@@ -66,13 +66,9 @@ export function checkSource(
 function checkV2Fields(
   project: Record<string, unknown>,
 ): asserts project is Record<string, unknown> & Omit<StudioProjectV2, 'format' | 'version'> {
-  const { writtenBy, chartType, recipe } = project;
+  const { writtenBy, recipe } = project;
   if (typeof writtenBy !== 'string')
     throw new ProjectFormatError(`The project's "writtenBy" field must be text.`);
-  if (typeof chartType !== 'string' || !Object.hasOwn(CHART_TYPE_LABELS, chartType))
-    throw new ProjectFormatError(
-      `The project's "chartType" field must name a supported chart type.`,
-    );
   checkRecipe(recipe);
   checkProjectExtensions(project);
   readAnnotationLists(checkedSpec(validateSpec(project.spec)));
@@ -98,7 +94,12 @@ function readEnvelope(value: unknown): StudioProjectV2 {
   if (version === 1) return migrateV1(value);
   if (version === 2) {
     checkV2Fields(value);
-    return { ...value, format: 'openchart-studio', version };
+    return {
+      ...value,
+      format: 'openchart-studio',
+      version,
+      chartType: deriveChartType(value.spec),
+    };
   }
   if (typeof version === 'number' && Number.isInteger(version) && version > 2)
     throw new NewerProjectError(typeof writtenBy === 'string' ? writtenBy : undefined);
@@ -108,7 +109,7 @@ function readEnvelope(value: unknown): StudioProjectV2 {
 }
 
 /**
- * The version 2 project `value` holds: a version 2 envelope as it is (unknown
+ * The version 2 project `value` holds: a version 2 envelope with its chart type derived (unknown
  * top-level keys and reserved fields kept verbatim), a version 1 envelope
  * migrated, or a plain OpenChart spec wrapped as a new project with a derived
  * `chartType`. Whatever the version, every annotation in the base chart and
