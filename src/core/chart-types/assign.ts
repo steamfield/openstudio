@@ -6,6 +6,7 @@ import { type FieldType, fieldType } from '../document';
 import type { RecipeStep } from '../recipe/types';
 import { chartOf, type SupportedSpec } from '../spec-kind';
 import { rowKeyOf } from './build-base';
+import { columnsFold } from './columns-fold';
 import { deriveType } from './derive';
 import { chartTypeDef } from './registry';
 import { seriesField } from './shape';
@@ -123,7 +124,7 @@ export function autoAssign(
 
 /**
  * Reads roles through the derived type's channels, or returns an empty assignment for table, map and custom.
- * A matching Columns-owned stack is read as its original Values columns with no Group by
+ * A matching Columns stack or final fold is read as its original Values columns with no Group by
  * when its key and value match the chart's Group by and Values fields.
  * @throws Never.
  */
@@ -157,8 +158,9 @@ export function readAssignment(
       step.key === group &&
       step.value === assignment.values?.[0],
   );
-  if (stack?.kind === 'stack') {
-    assignment.values = [...stack.columns];
+  const columns = stack?.kind === 'stack' ? stack.columns : columnsFold(spec)?.fold;
+  if (columns) {
+    assignment.values = [...columns];
     delete assignment.groupBy;
   }
   return assignment;
