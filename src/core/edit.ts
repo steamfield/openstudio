@@ -11,7 +11,7 @@ import { CHROME_KEYS, type ChartRef } from './chart-ref';
 import { OperationInputError, OperationRefusedError } from './operations/types';
 import { isPlainObject } from './project-format/fields';
 
-/** The pointer OpenChart emits when the author adds a note on the canvas. */
+/** The pointer OpenChart emits when the author adds a note on the canvas. @throws Never. */
 export const ANNOTATION_APPEND_PATH = '/annotations/-';
 
 function isExpectation(input: unknown): boolean {
@@ -51,7 +51,7 @@ export function readEditTransaction(input: unknown): EditTransaction {
   throw new OperationInputError('“transaction” must contain chart edits with paths and values.');
 }
 
-/** Identify the edited chart element from a source pointer emitted by OpenChart. */
+/** Identify the edited chart element from a source pointer emitted by OpenChart. @throws Never. */
 export function elementFromEdit(chart: ChartSpec, edit: EditOp): ElementRef | null {
   const { path } = edit;
   if (path === ANNOTATION_APPEND_PATH && edit.op === 'add')
@@ -79,28 +79,30 @@ function canvasAnchor(chart: ChartSpec, axis: 'x' | 'y', value: unknown): unknow
     !Number.isFinite(value)
   )
     return value;
-  // OpenChart issue 141 tracks numeric anchors from time and UTC edits. Placement reads date strings.
   const date = new Date(value);
   if (!Number.isFinite(date.getTime()))
     throw new OperationRefusedError('Use a valid date for the note anchor.');
   return date.toISOString();
 }
 
+const ANCHOR_KEYS = ['x', 'y', 'x1', 'x2', 'y1', 'y2'];
+
+function placedAnnotation(chart: ChartSpec, value: unknown, id: string) {
+  if (!isPlainObject(value) || !['text', 'range', 'refline'].includes(String(value.type)))
+    throw new OperationRefusedError('Notes on the canvas are text, ranges or lines.');
+  if (value.type === 'text' && (typeof value.text !== 'string' || !value.text.trim()))
+    throw new OperationRefusedError('Enter text to add a note on the canvas.');
+  const anchors = Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => ANCHOR_KEYS.includes(key))
+      .map(([key, anchor]) => [key, canvasAnchor(chart, key.startsWith('x') ? 'x' : 'y', anchor)]),
+  );
+  return { ...value, ...anchors, id };
+}
+
 function annotationEdit(chart: ChartSpec, edit: EditOp, id: string): EditOp {
-  if (edit.op === 'add' && edit.path === ANNOTATION_APPEND_PATH) {
-    const { value } = edit;
-    if (!isPlainObject(value) || value.type !== 'text' || typeof value.text !== 'string')
-      throw new OperationRefusedError('Enter text to add a note on the canvas.');
-    return {
-      ...edit,
-      value: {
-        ...value,
-        id,
-        x: canvasAnchor(chart, 'x', value.x),
-        y: canvasAnchor(chart, 'y', value.y),
-      },
-    };
-  }
+  if (edit.op === 'add' && edit.path === ANNOTATION_APPEND_PATH)
+    return { ...edit, value: placedAnnotation(chart, edit.value, id) };
   const element = elementFromEdit(chart, edit);
   if (element?.type !== 'annotation' || !element.path) throw wrongTarget();
   if (edit.path === element.path && edit.op !== 'remove') throw wrongTarget();
@@ -109,8 +111,8 @@ function annotationEdit(chart: ChartSpec, edit: EditOp, id: string): EditOp {
   if (edit.expect?.id !== undefined && edit.expect.id !== id)
     throw new OperationRefusedError('Annotation id changed; discard the stale edit.');
   const bound = { ...edit, expect: { ...edit.expect, id } };
-  return edit.op !== 'remove' && (field === 'x' || field === 'y')
-    ? { ...bound, value: canvasAnchor(chart, field, edit.value) }
+  return edit.op !== 'remove' && ANCHOR_KEYS.includes(field)
+    ? { ...bound, value: canvasAnchor(chart, field.startsWith('x') ? 'x' : 'y', edit.value) }
     : bound;
 }
 
@@ -173,10 +175,15 @@ function checkAnnotation(note: Annotation): void {
       break;
     case 'refline':
       if (isAnchor(note.y === undefined ? note.x : note.y)) return;
-      break;
+      throw new OperationRefusedError('A line needs a position on the chart.');
     case 'range':
-      if (isAnchorPair(note.x1, note.x2) && isAnchorPair(note.y1, note.y2)) return;
-      break;
+      if (
+        (note.x1 !== undefined || note.y1 !== undefined) &&
+        isAnchorPair(note.x1, note.x2) &&
+        isAnchorPair(note.y1, note.y2)
+      )
+        return;
+      throw new OperationRefusedError('A range needs a start and an end.');
   }
   throw new OperationRefusedError('A note must have a valid type and anchors.');
 }

@@ -5,6 +5,7 @@ import { Section } from '../../../ui';
 import { AddWithValues } from './AddWithValues';
 import { AnnotationList } from './AnnotationList';
 import { AnnotationSettings } from './AnnotationSettings';
+import { PlacementTools } from './PlacementTools';
 
 /** Props for {@link AnnotationsSection}. @throws Never. */
 export interface AnnotationsSectionProps {
@@ -19,12 +20,7 @@ export function AnnotationsSection({ chart }: AnnotationsSectionProps): JSX.Elem
       title="Annotations"
       meta={chart.annotations?.length ? String(chart.annotations.length) : 'None'}
     >
-      <p className="type-body text-ink-2">
-        <span className="pointer-coarse:hidden">Double-click the chart where the note goes.</span>
-        <span className="hidden pointer-coarse:inline">
-          Double-tap the chart where the note goes.
-        </span>
-      </p>
+      <PlacementTools chart={chart} />
       <AddWithValues chart={chart} />
       <AnnotationList chart={chart} />
       <AnnotationSettings chart={chart} />

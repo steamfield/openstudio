@@ -14,6 +14,7 @@ import {
 } from '../edit';
 import { type StudioProject, updateSpec } from '../project';
 import { withAnnotationIds } from '../project-format/annotation-ids';
+import { isPlainObject } from '../project-format/fields';
 import {
   anchorOf,
   findNote,
@@ -112,8 +113,15 @@ function canvasLabel(
   const first = transaction.ops[0];
   if (first.path === ANNOTATION_APPEND_PATH) {
     const { value } = first;
-    if (typeof value === 'object' && value && 'text' in value && typeof value.text === 'string')
-      return `Add ${noteLabel(value.text)}`;
+    if (isPlainObject(value)) {
+      if (value.type === 'text' && typeof value.text === 'string')
+        return `Add ${noteLabel(value.text)}`;
+      if (value.type === 'range')
+        return typeof value.label === 'string' && value.label
+          ? `Add the range “${value.label}”`
+          : 'Add the range';
+      if (value.type === 'refline') return `Add a line at ${value.x ?? value.y}`;
+    }
   }
   const chart = requireChart(project);
   if (
