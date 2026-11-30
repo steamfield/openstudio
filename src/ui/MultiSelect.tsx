@@ -1,5 +1,17 @@
 /** The shared multiple-choice field contract. */
 
+import {
+  Select as AriaSelect,
+  Button,
+  ListBox,
+  ListBoxItem,
+  Popover,
+  SelectValue,
+  Text,
+} from 'react-aria-components';
+import { Field, useFieldContext } from './Field';
+import { Icon } from './Icon';
+
 /**
  * The choices, current selection and change callback for MultiSelect.
  * @throws Never.
@@ -13,11 +25,90 @@ export interface MultiSelectProps {
 }
 
 /**
- * The multiple-choice picker stub for lane 3/b.
- * Lane 3/b must use React Aria Select with selectionMode="multiple",
- * supported by the installed react-aria-components SelectProps declarations.
+ * A labelled React Aria Select with multiple selection and help below its trigger.
  * @throws Never.
  */
-export function MultiSelect(_props: MultiSelectProps) {
-  return null;
+export function MultiSelect(props: MultiSelectProps) {
+  return (
+    <Field label={props.label} help={props.description}>
+      <MultiSelectControl {...props} />
+    </Field>
+  );
+}
+
+const TRIGGER_CLASSES =
+  'type-body flex h-control w-full cursor-pointer items-center justify-between gap-2 ' +
+  'rounded-xs border border-line-control bg-canvas px-2 text-left text-ink transition-chrome ' +
+  'data-hovered:border-line-strong aria-expanded:border-line-strong ' +
+  'group-data-invalid:border-danger data-focus-visible:focus-ring';
+const OPTION_CLASSES =
+  'option-row text-ink-2 data-focused:text-ink data-selected:border-accent ' +
+  'data-selected:bg-panel data-selected:text-ink';
+
+/** A short summary in selection order, with the full selection available on hover. */
+function selectionText(names: string[]): string {
+  if (!names.length) return 'None';
+  const first = names.slice(0, 2).join(', ');
+  return names.length > 2 ? `${first} and ${names.length - 2} more` : first;
+}
+
+/** Reads the field context so its help and error describe the trigger. */
+function MultiSelectControl({ label, options, selected, onChange }: MultiSelectProps) {
+  const field = useFieldContext();
+  const names = selected.flatMap((id) => options.find((option) => option.id === id)?.name ?? []);
+  const describedBy = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
+  return (
+    <AriaSelect
+      aria-label={label}
+      aria-describedby={describedBy || undefined}
+      isInvalid={field?.isInvalid}
+      selectionMode="multiple"
+      value={[...selected]}
+      onChange={(keys) =>
+        onChange(options.filter((option) => keys.includes(option.id)).map((option) => option.id))
+      }
+      className="group min-w-0 w-full"
+    >
+      <MultiSelectTrigger names={names} />
+      <Popover className="min-w-(--trigger-width) overlay-frame">
+        <ListBox className="grid py-1 outline-none">
+          {options.map((option) => (
+            <MultiSelectOption key={option.id} option={option} />
+          ))}
+        </ListBox>
+      </Popover>
+    </AriaSelect>
+  );
+}
+
+/** The trigger truncates the summary while retaining every chosen name on hover. */
+function MultiSelectTrigger({ names }: { names: string[] }) {
+  return (
+    <Button className={TRIGGER_CLASSES}>
+      <SelectValue className="min-w-0 truncate" title={names.join(', ') || 'None'}>
+        {selectionText(names)}
+      </SelectValue>
+      <span className="flex shrink-0 text-muted">
+        <Icon name="caret-down" />
+      </span>
+    </Button>
+  );
+}
+
+/** An option keeps its check while other options are toggled. */
+function MultiSelectOption({ option }: { option: MultiSelectProps['options'][number] }) {
+  return (
+    <ListBoxItem id={option.id} textValue={option.name} className={OPTION_CLASSES}>
+      {({ isSelected }) => (
+        <>
+          <Text slot="label">{option.name}</Text>
+          {isSelected && (
+            <span className="ml-auto flex text-ink">
+              <Icon name="check" />
+            </span>
+          )}
+        </>
+      )}
+    </ListBoxItem>
+  );
 }
