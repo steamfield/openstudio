@@ -3,10 +3,20 @@
 import { markOf } from '../chart-type';
 import { fieldChannel } from '../composition';
 import { requireRefineOperation } from '../refine/controls';
-import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
+import { chartOf } from '../spec-kind';
+import {
+  callInput,
+  defineOperation,
+  readBoolean,
+  readOneOf,
+  readOptional,
+  readString,
+  readStringList,
+} from './define';
 import { AXIS_NAMES, type Axis, axisEdit, axisInput, chartEdit } from './refine-chart-edit';
 import {
   checkedEncoding,
+  sortNoun,
   withAreaComparison,
   withAxisFormat,
   withAxisShown,
@@ -16,9 +26,10 @@ import {
   withEndpointLabels,
   withIntervalEndpoint,
   withNominalField,
+  withSortOrder,
   withZeroBaseline,
 } from './refine-chart-spec';
-import { type AnyOperationDef, OperationRefusedError } from './types';
+import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const BASELINES = {
   auto: 'Set an automatic baseline',
@@ -42,7 +53,7 @@ const AREA_COMPARISONS = {
   overlap: 'Compare overlapping areas',
 };
 
-/** Every chart Refine operation, in the order the registry lists them. */
+/** Every chart Refine operation, in the order the registry lists them. @throws Through each operation's parse and run. */
 export const refineChartOperations = [
   defineOperation({
     name: 'axis.setField',
@@ -194,19 +205,32 @@ export const refineChartOperations = [
       descending: boolean;
       order?: string[];
     }>(),
-    parse(_input: unknown): {
-      axis: Axis;
-      by: 'data' | 'value' | 'name' | 'manual';
-      descending: boolean;
-      order?: string[];
-    } {
-      throw new Error('not implemented');
+    parse: (input) => {
+      const axis = axisInput(input);
+      const by = readOneOf(input, 'by', ['data', 'value', 'name', 'manual']);
+      const descending = readBoolean(input, 'descending');
+      if ((by === 'data' || by === 'manual') && descending)
+        throw new OperationInputError(`“descending” must be false for ${by} order.`);
+      const order = by === 'manual' ? readOptional(input, 'order', readStringList) : undefined;
+      return { axis, by, descending, ...(order !== undefined && { order }) };
     },
-    label() {
-      throw new Error('not implemented');
+    label: ({ by, descending }, project) => {
+      const noun = sortNoun(chartOf(project.spec));
+      if (by === 'data') return `Use data order for the ${noun}`;
+      if (by === 'manual') return `Put the ${noun} in a hand-set order`;
+      const direction =
+        by === 'name'
+          ? descending
+            ? 'Z to A'
+            : 'A to Z'
+          : descending
+            ? 'largest first'
+            : 'smallest first';
+      return `Sort the ${noun} by ${by}, ${direction}`;
     },
-    run() {
-      throw new Error('not implemented');
+    run: (project, input) => {
+      requireRefineOperation(project, 'sorting.setOrder');
+      return chartEdit(project, (chart) => withSortOrder(chart, input));
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];

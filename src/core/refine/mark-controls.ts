@@ -1,37 +1,47 @@
-/** Refine controls for mark-controls. */
+/** Read-back values and edit boundaries for mark operations. */
+
+import type { ChartRef } from '../chart-ref';
 import type { RefineControl } from './controls';
-/** Controls supplied by the owning lane. @throws Never. */
+import { lineStyleOf, lineWidthOf, spacingOf, stackOf } from './readers';
+/** Reads mark operation inputs and bounds their edits. @throws Never. */
 export const MARK_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
   'mark.setStack': {
-    read() {
-      throw new Error('not implemented');
-    },
-    touches() {
-      throw new Error('not implemented');
+    read: (chart) => ({ choice: stackOf(chart) }),
+    touches: (chart) => {
+      const axis =
+        chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
+          ? 'x'
+          : 'y';
+      return [`/encoding/${axis}/stack`, `/encoding/${axis}/axis/format`];
     },
   },
   'bars.setSpacing': {
-    read() {
-      throw new Error('not implemented');
-    },
-    touches() {
-      throw new Error('not implemented');
+    read: (chart) => ({ percent: spacingOf(chart) }),
+    touches: (chart) => {
+      const axis =
+        chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
+          ? 'y'
+          : 'x';
+      return [`/encoding/${axis}/scale/paddingInner`, `/encoding/${axis}/scale/padding`];
     },
   },
   'lines.setWidth': {
-    read() {
-      throw new Error('not implemented');
-    },
-    touches() {
-      throw new Error('not implemented');
-    },
+    read: (chart) => ({ width: lineWidthOf(chart) }),
+    touches: () => ['/mark'],
   },
   'lines.setSeriesStyle': {
-    read() {
-      throw new Error('not implemented');
+    read: (chart, input) => ({
+      ref: input.ref,
+      ...(input.lineStyle !== undefined && { lineStyle: lineStyleOf(chart, input.ref.name) }),
+      ...(input.strokeWidth !== undefined && { strokeWidth: lineWidthOf(chart, input.ref.name) }),
+    }),
+    touches: (_chart, { ref }) => {
+      const name = ref.name.replaceAll('~', '~0').replaceAll('/', '~1');
+      return [`/seriesStyles/${name}`];
     },
-    touches() {
-      throw new Error('not implemented');
-    },
-  },
+  } satisfies RefineControl<{
+    ref: Extract<ChartRef, { kind: 'series' }>;
+    lineStyle?: 'solid' | 'dashed' | 'dotted';
+    strokeWidth?: number;
+  }>,
 };

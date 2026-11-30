@@ -1,9 +1,37 @@
-/** Refine operation definitions for refine-legend-labels. */
-import type { LegendPosition } from '@opendata-ai/openchart-core';
+/** Legend placement, visibility and value-label edits for Refine. */
+import { buildD3Formatter, type LegendPosition } from '@opendata-ai/openchart-core';
+import { markOf } from '../chart-type';
 import { requireRefineOperation } from '../refine/controls';
-import { callInput, defineOperation, readOneOf } from './define';
+import { chartOf } from '../spec-kind';
+import { callInput, defineOperation, readOneOf, readOptional, readString } from './define';
 import { chartEdit } from './refine-chart-edit';
-import type { AnyOperationDef } from './types';
+import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
+
+const LABEL_FIELDS = ['format', 'prefix', 'suffix'] as const;
+
+function labelFormatInput(input: unknown) {
+  const fields: { format?: string; prefix?: string; suffix?: string } = {};
+  for (const key of LABEL_FIELDS) {
+    const value = readOptional(input, key, readString);
+    if (value !== undefined) fields[key] = value;
+  }
+  // OpenChart accepts literal suffixes, so a repeated percent type needs its own rule.
+  const repeatedPercent = /^(?:.[<>=^]|[<>=^])?[+\-( ]?[$#]?0?\d*,?(?:\.\d+)?~?%%/;
+  if (
+    fields.format &&
+    (buildD3Formatter(fields.format) === null || repeatedPercent.test(fields.format))
+  )
+    throw new OperationInputError(`“${fields.format}” is not a number format, such as ,.1f.`);
+  return fields;
+}
+
+function labelFormatLabel(fields: { format?: string; prefix?: string; suffix?: string }): string {
+  const present = LABEL_FIELDS.filter((key) => fields[key] !== undefined);
+  if (present.length === 1 && fields[present[0]] === '') return `Clear the label ${present[0]}`;
+  const parts = present.map((key) => (fields[key] ? `${key} to “${fields[key]}”` : `no ${key}`));
+  const last = parts.pop();
+  return `Set label ${parts.length ? `${parts.join(', ')} and ` : ''}${last}`;
+}
 
 /** Legend operations preserve unrelated chart and legend settings. @throws Through each operation's parse and run. */
 export const refineLegendLabelOperations = [
@@ -66,27 +94,46 @@ export const refineLegendLabelOperations = [
   defineOperation({
     name: 'labels.setFormat',
     callInput: callInput<{ format?: string; prefix?: string; suffix?: string }>(),
-    parse(_input: unknown): { format?: string; prefix?: string; suffix?: string } {
-      throw new Error('not implemented');
-    },
-    label() {
-      throw new Error('not implemented');
-    },
-    run() {
-      throw new Error('not implemented');
+    parse: labelFormatInput,
+    label: labelFormatLabel,
+    run: (project, fields) => {
+      requireRefineOperation(project, 'labels.setFormat');
+      return chartEdit(project, (chart) => {
+        if (chart.labels === false) throw new OperationRefusedError('Show value labels first.');
+        if (markOf(chart) === 'arc' && (fields.prefix !== undefined || fields.suffix !== undefined))
+          throw new OperationRefusedError(
+            'Slice labels take a number format only, not a prefix or suffix.',
+          );
+        const labels = { ...(typeof chart.labels === 'object' ? chart.labels : {}) };
+        for (const key of LABEL_FIELDS) {
+          if (fields[key] === '') delete labels[key];
+          else if (fields[key] !== undefined) labels[key] = fields[key];
+        }
+        return { ...chart, labels };
+      });
     },
   }),
   defineOperation({
     name: 'labels.setPlacement',
     callInput: callInput<{ placement: 'adaptive' | 'inside' | 'outside' }>(),
-    parse(_input: unknown): { placement: 'adaptive' | 'inside' | 'outside' } {
-      throw new Error('not implemented');
+    parse: (input) => ({
+      placement: readOneOf(input, 'placement', ['adaptive', 'inside', 'outside']),
+    }),
+    label: ({ placement }, project) => {
+      if (placement === 'adaptive') return 'Place labels automatically';
+      const chart = chartOf(project.spec);
+      const noun = chart?.encoding.x?.type === 'quantitative' ? 'bars' : 'columns';
+      return `Place labels ${placement} the ${noun}`;
     },
-    label() {
-      throw new Error('not implemented');
-    },
-    run() {
-      throw new Error('not implemented');
+    run: (project, { placement }) => {
+      requireRefineOperation(project, 'labels.setPlacement');
+      return chartEdit(project, (chart) => {
+        if (chart.labels === false) throw new OperationRefusedError('Show value labels first.');
+        return {
+          ...chart,
+          labels: { ...(typeof chart.labels === 'object' ? chart.labels : {}), placement },
+        };
+      });
     },
   }),
 ] as const satisfies readonly AnyOperationDef[];
