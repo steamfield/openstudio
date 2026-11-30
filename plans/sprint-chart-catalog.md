@@ -86,7 +86,7 @@ Error model:
 - Fit counts the columns an author could assign: `profileColumns(spec)` profiles the visible fields of `encodingRows(spec)` typed by `fieldType`, today's `columnCounts` (`gallery.ts:84-92`), so authored transform outputs count (the browser case "suggestions can use an authored transform output", `src/steps/data/authoring.browser.test.tsx:91`). It is pure and never throws; it does not call `prepareSpec`, whose `checkVisualization` throws when a step is left out (`src/core/prepare-spec.ts:118-150`). Until phase 3 no Columns-owned step exists, so the prepared rows are the author's columns. Phase 3, which adds the Columns stack, changes it to profile `runRecipe(project.source, Data-owned steps)` with the spec's authored transform, so the stack's key and value columns never count; `runRecipe` is the recipe's own runner and runs no visualization checks.
 - Suggestions (phase 2) are the row from the `ChartType` board, from `suggestChartTypes`; the question select arrives in phase 4 with `suggest.ts`'s question filter. `Suggestions.tsx` is rewritten in phase 2, not phase 3 as the RFC lists, because phase 2 retires `chartType.applySuggestion` and `recommendCompositions`, which it calls today (`Suggestions.tsx:36-39`).
 - The e2e rewrites move to phase 2. `e2e/studio.spec.ts:96-98` chooses the "Categories" and "Measure" role selects and `:170-179` the "Date" select, which phase 2 removes, so they break in phase 2, not phase 3.
-- `columns.sumRepeats` (phase 4) lives in `src/core/operations/columns-repeats.ts`, not `columns.ts`, so phase 3 (which owns `columns.ts`) and phase 4 share no file and run side by side.
+- Repeated-category fixes (phase 4) are lists of existing operations run through `applyAll` (`src/core/operations/repeat-fixes.ts`); the earlier `columns.sumRepeats` operation was dropped when phase 4 was re-checked.
 - Thumbnails copy the path data from the `ChartType` board (`plans/design/mocks/ChartType.dc.html`, one SVG per tile), so they are not a new batch of drawings.
 - `chartTypeDef('map' | 'custom')` returns undefined; `chartType.choose` refuses those ids with "Choose a chart type from the gallery."
 - Engine facts the RFC checked against 9.2.2 hold on 9.2.3 (a patch with the watermark rebrand and bar label timing); phase 1's build test validates and compiles each type on the installed engine.
@@ -98,7 +98,7 @@ Phase 3 (several Values) builds on RFC 04 phase 4's stack step. `plans/sprint-da
 1. `recipe.stack` (grid 4/b) accepts `owner: 'columns'`; a Columns-owned stack always sits after every other non-summary step and before the summary; `recipe.moveStep` (4/c) refuses to move it, and `recipe.removeStep` refuses to remove it, with "This step is managed in Columns." Pending (grid phase 4).
 2. `data.deleteColumn` and `data.setColumnHidden` refuse a column a Columns-owned step reads with "Rate is a value in Columns. Remove it there first." Done in grid 3/c (`src/core/operations/source-columns.ts:106` on that branch).
 3. `brokenSteps` reports a broken Columns-owned step, and the replace notice says "1 column in Columns is missing: Rate. Choose its values again in Chart type." Pending (grid scaffold 4).
-4. 4/a's `withDataSteps` change keeps refusing a second summary (`src/core/project-format/parse.ts:53-54` allows one); `columns.sumRepeats` relies on it. Pending (grid 4/a).
+4. 4/a's `withDataSteps` change keeps refusing a second summary (`src/core/project-format/parse.ts:53-54` allows one); the phase 4 Sum and Average fixes rely on it. Pending (grid 4/a).
 5. New, not yet in the grid plan: the placement rule in item 1 is a pure exported function in `src/core/recipe/` (for example `withColumnsStack(recipe, step | null): RecipeStep[]`, which inserts, replaces or removes the one Columns-owned stack at its position), called by both `recipe.stack` and this plan's `columns.set`, so the rule has one owner and `columns.set` never calls another operation.
 6. New, not yet in the grid plan: `renameColumn` (`src/core/rename-column.ts`) renames a column inside a Columns-owned stack's `columns`. The grid's 3/c log already notes the stack step must be renamed; this makes Columns-owned stacks part of it.
 7. New, not yet in the grid plan: grid 4/b's `StackStep` contract keeps `{ kind: 'stack'; columns; key; value }` as scaffold 4 states, since phase 3 writes it directly.
@@ -129,7 +129,7 @@ Layout after this run. Each scaffold adds its own stubs; lanes own the files nam
       core/composition.ts                keeps visibleFields, encodingRows, encodingFields, fieldChannel, CompositionError, assertCompositionObservations; compose, compositionNames, CompositionRoles, defaultRoles go after phase 2 lands (phase 2 inline cleanup); phase 4 adds RepeatedObservationsError
       core/operations/chart-type.ts      chartType.choose (widened), chartType.applyFirstSuggestion (scaffold 2, implemented)
       core/operations/columns.ts         columns.set (scaffold 2, implemented for one column per role); columns.setSmallMultiples and stacked Values (phase 3)
-      core/operations/columns-repeats.ts columns.sumRepeats (phase 4)
+      core/operations/repeat-fixes.ts    repeatFixes (phase 4): Sum, Average and Show a table as operation lists
       core/project-format/parse.ts       re-derives chartType on every v2 read (2/c)
       ui/TileGrid.tsx                    one React Aria GridList per group of tiles (1/d)
       shared/ChartThumbnail.tsx          the 18 tile drawings and map and arc (1/d)
@@ -491,17 +491,64 @@ Test cases:
 
 ### Phase 4: safe switching, the question, and repeated categories
 
-Demo: a line with a title, series colors, a description and a note on 2019; switch to Stacked area: title, colors, description and the note stay. Choose "Parts of a whole" in "What do you want to show?": the row shows Donut and Pie. Make a Data cell edit that repeats a year: the notice row says "12 categories repeat. Sum them, average them, or show a table." with Sum, Average and Show a table; Sum applies the edit and the summary as one undo step. Open a saved file whose rows repeat: the canvas banner offers the same fixes. Publish shows a check for a pie with 14 slices.
+Demo: a line with a title, series colors, a description and a note on 2019; switch to Stacked area: title, colors, description and the note stay; switch to Pie: the note goes and the caption's Undo brings it back. Choose "Parts of a whole" in "What do you want to show?": the row shows Donut, Pie and Stacked column. Make a Data cell edit that repeats a year: the notice row says "2 categories repeat. Sum them, average them, or show a table." with Sum, Average and Show a table; Sum applies the edit and the summary as one undo step. Open a saved file whose rows repeat: the canvas banner offers the same fixes. Publish shows a check for a pie with 14 slices.
 Depends on: phase 2
 
-Files, none owned by phase 3: `src/core/chart-types/carry-over.ts`, `src/core/chart-types/suggest.ts` (question filter), `src/core/operations/columns-repeats.ts` (`columns.sumRepeats`, registered by phase 4's scaffold), `src/core/composition.ts` (`RepeatedObservationsError extends CompositionError` with the count, and the new sentence), `src/steps/visualize/chart-type/Suggestions.tsx` (question select), `src/steps/visualize/chart-type/CommitAlert.tsx` (fixes), `src/editor/EditorNotice.tsx`, new `src/editor/canvas/RepeatsBanner.tsx`, `src/steps/publish/checks.ts`. Phases 3 and 4 run side by side once phase 2 tags; phase 4 does not wait for RFC 04.
+Re-checked at catalog-phase-3 (2f9b4b9), and these facts change the brief from the earlier sketch:
+- `chartBase` (`build-base.ts:9-21`) already copies `chrome`, so title, description (`chrome.subtitle`) and source survive every switch; it drops `annotations` and `a11y`. `roleChannel` and `groupChannel` reuse the previous channel object, so series colors (`encoding.color.scale`) already carry when Group by keeps its field. `carryOver` (`carry-over.ts:8`) is still the phase 2 stub; the caption "Notes that no longer fit the chart are removed. Undo brings them back." (`TypeGallery.tsx:52-54`) has nothing behind it.
+- Editor state keeps `question: DesignQuestion` (OpenChart's type) defaulting to `'comparison'` with a `questionChanged` action (`state.ts:85,141,174`), but nothing renders or reads it since phase 2.
+- `assertCompositionObservations` (`composition.ts:48-83`) throws one sentence and counts nothing. A Data cell edit that repeats rows is refused into the notice row with only Dismiss; a saved file with repeats opens with no warning (`prepare-spec.ts:160-165` skips the check when data is unchanged).
+- `EditorCommands.applyAll(calls, label)` already records several operations as one undo step, all or nothing, each call validated in turn.
+- The engine's `diagnoseChart` already emits `color.crowded` ("14 series compete for color. Highlight an authored focus or use small multiples.") for more than six nominal colors, which covers a pie with 14 slices; Publish lists it.
+- So `columns.sumRepeats` and `columns-repeats.ts` are dropped: each fix is a list of existing operations (`data.setSummary`, `chartType.choose`, and the change the author tried) run through `applyAll`, so Sum and Average are a Data summary the author can remove like any other.
+
+Contracts (the scaffold writes them, signatures final):
+
+```ts
+// src/core/composition.ts
+export class RepeatedObservationsError extends CompositionError {
+  readonly count: number;            // categories (category + facet) with more than one row per series
+  readonly groupby: readonly string[]; // category, then facet, then series fields that exist
+  readonly field: string;            // the value field to summarize
+}
+// assertCompositionObservations throws it, message `${n} categories repeat. Sum them, average them, or show a table.` ("1 category repeats. ..." for one); the lollipop sentence is unchanged.
+export function repeatedObservations(spec: SupportedSpec): RepeatedObservationsError | undefined; // the same check without throwing
+
+// src/core/operations/repeat-fixes.ts
+export interface RepeatFix { label: 'Sum' | 'Average' | 'Show a table'; calls: TypedOperationCall[]; undoLabel: string }
+export function repeatFixes(error: RepeatedObservationsError, retry?: TypedOperationCall): RepeatFix[];
+// Sum: [data.setSummary {groupby, field, op:'sum'}, retry?], undo "Sum repeated categories"; Average: op 'mean', "Average repeated categories";
+// Show a table: retry is a chartType.choose: [chartType.choose {type:'table'}]; otherwise [chartType.choose {type:'table'}, retry?], undo "Show a table".
+
+// src/core/chart-types/carry-over.ts
+export function carryOver(previous: SupportedSpec, next: SupportedSpec): SupportedSpec;
+// keeps previous `a11y`; keeps each annotation whose anchors fit next's axes (below); copies previous color scale pairs whose domain value is among next's color field values when next's color channel has no scale.
+// suggest.ts
+export function suggestChartTypes(profile: ColumnProfile, question?: DesignQuestion): GalleryTypeId[];
+```
+
+Anchor fit (carryOver): a chart without `x`/`y` channels (pie, donut, table) keeps no annotation. Otherwise each anchor value an annotation sets (`x`, `y`, `x1`, `x2`, `y1`, `y2`) must fit the channel of that axis in `next`: nominal or ordinal, the value is among that field's values in `encodingRows(next)` (compared as strings); temporal, it parses as a date within the field's min and max; quantitative, a number within them. An annotation with any anchor that does not fit is dropped; Undo of the switch brings it back because the switch is one operation.
+
+Question filter (`suggestChartTypes` with a question): candidates in this order, kept when `chartTypeDef(id).fits(profile)` is undefined, first three: comparison `bar, column, grouped-bar, dot, lollipop`; change `line, area, column, stacked-area`; distribution `histogram, dot, range`; composition `donut, pie, stacked-column, stacked-bar`; relationships `point`; geography gives none. With no question, today's ranking. Editor state `question` becomes `DesignQuestion | null`, default `null`. The select "What do you want to show?" above the suggestion row offers "Anything" (null) then Comparison, Change over time, Distribution, Parts of a whole, Relationship; geography is not offered. The question is editor state, not saved.
+
+Where the fixes appear: (1) Chart type tab: a refusal whose cause chain holds a `RepeatedObservationsError` shows the sentence and three buttons on the alert line; `retry` is the call that was refused. (2) Data notice row: `commands.apply`'s refusal notice carries the error and the refused call, and `EditorNotice` shows the buttons. (3) Canvas banner (`src/editor/canvas/RepeatsBanner.tsx`): when `repeatedObservations(present.spec)` finds repeats (a saved file), a notice above the paper with the buttons and no retry. Each button runs `commands.applyAll(fix.calls, fix.undoLabel)`; a refusal from that shows on the same surface.
+
+Scaffold brief (`gpt-6.1-sol`):
+1. `composition.ts`: `RepeatedObservationsError` with the count and sentence, thrown by `assertCompositionObservations`; `repeatedObservations(spec)` implemented. Update every test that asserts the old sentence to the new one with its real count (list them).
+2. `repeat-fixes.ts` implemented as the contract says (pure). `carryOver` and the question filter stay stubs (`carryOver` returns `next`; `suggestChartTypes` ignores the question).
+3. Editor state: `question: DesignQuestion | null`, default `null`. `CommitFailure` gains `repeats?: { error: RepeatedObservationsError; retry?: TypedOperationCall }`, filled by `useCommitFailure.attempt` from the result's cause chain (the attempted call passed in by callers); `EditorNotice` state gains the same `repeats`, set by `commands.apply`'s refusal path. `RepeatsBanner.tsx` is a stub returning `null`, mounted in `Canvas.tsx`.
+4. Typecheck and lint; existing tests green.
+
+Test cases (T1 node, `gpt-6.1-terra`; T2 browser, `gpt-6.1-sol`):
+- carryOver (T1, `src/core/chart-types/carry-over.test.ts`): through `chartType.choose` on a project made with real operations: a text note on 2019 and a refline at y=100 survive Line → Stacked area (whole `annotations`); a note on a category that Bar's Labels lack is dropped while one on a present category stays; Line → Pie drops all notes and keeps `chrome` and `a11y`; temporal note outside the new range dropped, inside kept; series colors set on Line carry to Stacked area (whole `color.scale`) and, after Group by changes to a field sharing two of three values, only those two pairs carry; Undo of the switch restores every dropped note (editor command test).
+- Question (T1, `suggest.test.ts`): each question's whole list on the revenue fixture and on a category-plus-number profile, the fits filter dropping a candidate, geography empty, no question equal to today's ranking.
+- Repeats (T1, `composition-repeats.test.ts`, `repeat-fixes.test.ts`): the count over categories, facets and series (two series repeating in one category counts one); singular sentence; `repeatedObservations` matches the thrown error and returns undefined on clean data; each fix's whole calls and undo labels with and without retry and with a retry that is a table choose; Sum through `applyAll` after a refused `data.setCells` gives one undo step whose undo restores the original project.
+- Browser (T2): switch keeps notes and colors and the caption's Undo restores a dropped note (`ChartTypeTab.browser.test.tsx`); the question select lists its six options and "Parts of a whole" narrows the row to Donut, Pie, Stacked column, "Anything" restores the ranking, and pressing a narrowed suggestion applies it with its undo label and keeps `chrome` (restores the two cases dropped in phase 2, rewritten for tiles); a refused pick on the tab shows the three buttons and Sum applies the summary and the pick as one step; a Data cell edit that repeats a year shows the notice with the buttons and Average applies both, Show a table switches to a table and keeps the edit; a saved file with repeats shows the banner and Sum clears it (`src/editor/canvas/repeats-banner.browser.test.tsx`, opening the file through the library import); Publish lists "14 series compete for color…" for a 14-slice pie (`publish.browser.test.tsx`).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | src/core/chart-types/carry-over.ts, src/core/chart-types/suggest.ts, src/steps/visualize/chart-type/Suggestions.tsx | contracts | | gpt-6.1-sol | pending | | |
-| b | M | src/core/operations/columns-repeats.ts, src/core/composition.ts, src/steps/visualize/chart-type/CommitAlert.tsx, src/editor/EditorNotice.tsx, src/editor/canvas/RepeatsBanner.tsx, src/steps/publish/checks.ts | contracts | | gpt-6.1-sol | pending | | |
-
-(Test cases and briefs written during phase 2.)
+| a | M | src/core/chart-types/carry-over.ts, src/core/chart-types/suggest.ts, src/steps/visualize/chart-type/Suggestions.tsx | contracts | src/core/chart-types/carry-over.test.ts, src/core/chart-types/suggest.test.ts, src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx | gpt-6.1-sol | pending | | T1's carry-over and suggest files, T2's tab cases and the typecheck pass |
+| b | M | src/steps/visualize/chart-type/CommitAlert.tsx, src/steps/visualize/chart-type/useCommitFailure.ts, src/editor/EditorNotice.tsx, src/editor/canvas/RepeatsBanner.tsx | contracts | src/editor/canvas/repeats-banner.browser.test.tsx, src/steps/data/data-edits.browser.test.tsx, src/steps/visualize/chart-type/chart-type-operations.browser.test.tsx | gpt-6.1-sol | pending | | T2's repeats cases and the typecheck pass |
 
 ### Phase 5: Should types
 
