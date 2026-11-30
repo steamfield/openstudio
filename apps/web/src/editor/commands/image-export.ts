@@ -13,7 +13,7 @@ import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
 
 /** Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds. */
-async function withImage<T>(
+export async function withImage<T>(
   spec: SupportedSpec,
   options: ImageOptions,
   previewWidth: number,
