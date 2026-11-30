@@ -2,7 +2,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { RefineControl } from './controls';
 /** Controls supplied by the owning lane. @throws Never. */
-export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<never>>> = {};
+export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {};
 
 /** Reads the color mode. @throws Error Until implemented. */
 export function colorModeOf(_chart: ChartSpec): 'single' | 'category' | 'series' | 'highlight' {

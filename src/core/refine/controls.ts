@@ -69,7 +69,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   'colors.setHighlightColor': 'Highlight color',
 };
 /** Every listed operation's read-back control. @throws Never. */
-export const REFINE_CONTROLS: Readonly<Record<string, RefineControl<never>>> = {
+export const REFINE_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
   ...CHART_CONTROLS,
   ...COLOR_CONTROLS,
   ...LEGEND_LABEL_CONTROLS,

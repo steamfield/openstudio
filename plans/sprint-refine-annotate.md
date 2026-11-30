@@ -348,7 +348,7 @@ export const SECTION_ORDER: readonly RefineSection[] =
 export const SETTING_NAMES: Readonly<Record<string, string>>;
 
 /** Every listed operation's control, keyed by name. */
-export const REFINE_CONTROLS: Readonly<Record<string, RefineControl<never>>> = {
+export const REFINE_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
   ...CHART_CONTROLS, ...COLOR_CONTROLS, ...LEGEND_LABEL_CONTROLS, ...MARK_CONTROLS, ...AXIS_SCALE_CONTROLS,
 };
 
@@ -484,7 +484,7 @@ RFC 07 items, then RFC 06 items. Typecheck and lint pass; the listed tests fail 
 2. `src/core/operations/refine-colors.ts`: `export const refineColorOperations = [ <colors.setField>, <colors.setSeriesColor> ] as const satisfies readonly AnyOperationDef[];` moved from `refine-chart.ts` with `seriesColorInput`, unchanged. Stub files with empty arrays: `refine-legend-labels.ts` (`refineLegendLabelOperations`), `refine-marks.ts` (`refineMarkOperations`), `refine-axis-scale.ts` (`refineAxisScaleOperations`).
 3. `registry.ts`: append `refineColorOperations, refineLegendLabelOperations, refineMarkOperations, refineAxisScaleOperations` after `refineChartOperations` in `AREA_OPERATIONS`.
 4. `src/core/operations/define.ts`: add `readStringList(input, field): string[]` (“values” must be a list of text.) and `readNullable<T>(input, field, reader): T | null` (null when the field holds null, else `reader`).
-5. `src/core/refine/controls.ts` (above, implemented). Control modules as stubs exporting empty records typed `Readonly<Record<string, RefineControl<never>>>`: `chart-controls.ts` (`CHART_CONTROLS`), `color-controls.ts` (`COLOR_CONTROLS`), `legend-label-controls.ts` (`LEGEND_LABEL_CONTROLS`), `mark-controls.ts` (`MARK_CONTROLS`), `axis-scale-controls.ts` (`AXIS_SCALE_CONTROLS`). `readers.ts` and `palettes.ts` as stubs with full signatures throwing `new Error('not implemented')`.
+5. `src/core/refine/controls.ts` (above, implemented). Control modules as stubs exporting empty records typed `Readonly<Record<string, RefineControl<unknown>>>`: `chart-controls.ts` (`CHART_CONTROLS`), `color-controls.ts` (`COLOR_CONTROLS`), `legend-label-controls.ts` (`LEGEND_LABEL_CONTROLS`), `mark-controls.ts` (`MARK_CONTROLS`), `axis-scale-controls.ts` (`AXIS_SCALE_CONTROLS`). `readers.ts` and `palettes.ts` as stubs with full signatures throwing `new Error('not implemented')`.
 6. `metadata.ts`: the phase 1 declaration table above. Update `types.ts:116` JSDoc to "Refine membership; order comes from SECTION_ORDER in core/refine/controls.ts."
 7. `src/test/fixtures/refine-projects.ts` (above).
 8. Tests the scaffold writes: `src/core/refine/controls.test.ts` (passing), and failing `src/core/refine/readers.test.ts`, `src/core/operations/refine-guard.test.ts`, `src/core/operations/refine-colors.test.ts`, `src/core/operations/refine-legend-labels.test.ts`. Typecheck and `bun run test -- src/core/operations src/core/refine/controls src/core/evaluation` pass except the failing files.

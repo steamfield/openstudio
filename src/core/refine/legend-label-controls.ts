@@ -2,7 +2,7 @@
 import type { ChartSpec, LegendPosition } from '@opendata-ai/openchart-core';
 import type { RefineControl } from './controls';
 /** Controls supplied by the owning lane. @throws Never. */
-export const LEGEND_LABEL_CONTROLS: Readonly<Record<string, RefineControl<never>>> = {};
+export const LEGEND_LABEL_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {};
 
 /** Reads legend placement. @throws Error Until implemented. */
 export function legendPositionOf(_chart: ChartSpec): LegendPosition | 'auto' {
