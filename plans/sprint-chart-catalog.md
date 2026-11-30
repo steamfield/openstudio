@@ -419,6 +419,7 @@ Order: all four start from the scaffold and share no file, and no lane's tests n
 Demo: `bun run dev`, New chart, paste `year,company,revenue` rows for two companies over three years: the chart opens as a Line grouped by company; Undo shows the table. Visualize, Chart type: Columns shows Labels year, Values revenue, Group by company; the suggestion row shows Line (In use), Area, Column; the gallery shows seven groups with Line selected; arrow to Stacked bar and press Enter: "Change chart type to Stacked bar" in Undo. Press Bar: refused on the tab's alert line with the repeats sentence, because Bar has no Group by and the years repeat. Back on Line, set Group by to None: refused with the same sentence. Scatter is dimmed with "Needs two numeric columns" and Tab and arrow keys reach it.
 Depends on: phase 1
 Scaffold: 1a643b4
+Tag: catalog-phase-2
 
 **Scaffold brief.** Kept to the operations and the wiring; everything else is a lane.
 1. Implement the three operations in Contracts, Operations: `src/core/operations/chart-type.ts` rewritten (`chartType.compose` and `chartType.applySuggestion` removed) and new `src/core/operations/columns.ts` (`columnOperations`, registered in `AREA_OPERATIONS` after `chartTypeOperations`), with `carry-over.ts`'s stub returning `next`. Switch `deriveChartType` in `src/core/chart-type.ts` to `deriveType` and delete `pickedSpec`, `suggestionSpec`, `TILE_NAMES` and `compositionOf` there.
