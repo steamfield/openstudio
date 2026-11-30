@@ -1,5 +1,6 @@
 /** The grouped gallery and ranked suggestions through the real editor. */
 import { expect, test } from 'vitest';
+import { chartOf } from '../../../core/spec-kind';
 import { choose, goToStep, goToTab, importData, select } from '../../../test/data-step';
 import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
@@ -254,3 +255,132 @@ for (const [profile, contents, names] of [
     }
   });
 }
+
+async function addSwitchNote(studio: Studio, x: string, y: string) {
+  await goToTab(studio, 'Annotate');
+  const callout = studio.getByRole('radio', { name: 'Text callout', exact: true });
+  (await callout.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  for (const [name, value] of [
+    ['X anchor', x],
+    ['Y anchor', y],
+    ['Annotation text', 'Keep this note'],
+  ])
+    await studio.getByRole('textbox', { name, exact: true }).fill(value);
+  await studio.getByRole('button', { name: 'Add annotation', exact: true }).click();
+  await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
+  await goToTab(studio, 'Chart type');
+}
+
+test('switch keeps notes and colors: Line to Stacked area', async () => {
+  const studio = await renderStudio();
+  const color = studio.getByRole('textbox', { name: 'Color for Amazon', exact: true });
+  const input = await color.findElement();
+  if (!(input instanceof HTMLInputElement)) throw new Error('Expected a series color input');
+  const edited = input.value.slice(0, -1) + (input.value.endsWith('0') ? 'f' : '0');
+  await color.fill(edited);
+  await studio.userEvent.keyboard('{Enter}');
+  await addSwitchNote(studio, '2019-01-01', '100');
+  const before = await readDocument(studio);
+  await tile(studio, 'Lines and areas', 'Stacked area').click();
+  await expect
+    .element(tile(studio, 'Lines and areas', 'Stacked area'))
+    .toHaveAttribute('aria-selected', 'true');
+  const after = chartOf(await readDocument(studio));
+  expect(after?.encoding.color).toEqual(chartOf(before)?.encoding.color);
+  expect(after?.annotations).toEqual(chartOf(before)?.annotations);
+  expect(after?.chrome).toEqual(before.chrome);
+  await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
+});
+
+test('the caption’s Undo restores a dropped note after switching to Pie', async () => {
+  const studio = await renderStudio({ hash: chartType });
+  await importData(studio, 'Label,Value\nA,10\nB,20\nC,30');
+  await goToTab(studio, 'Chart type');
+  await tile(studio, 'Lines and areas', 'Line').click();
+  await addSwitchNote(studio, 'B', '20');
+  const before = await readDocument(studio);
+  await tile(studio, 'Parts of a whole', 'Pie').click();
+  await expect
+    .element(tile(studio, 'Parts of a whole', 'Pie'))
+    .toHaveAttribute('aria-selected', 'true');
+  expect(chartOf(await readDocument(studio))?.annotations ?? []).toEqual([]);
+  await expect
+    .element(preview(studio).getByText('Keep this note', { exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(
+      studio
+        .getByRole('tabpanel')
+        .getByText('Notes that no longer fit the chart are removed. Undo brings them back.', {
+          exact: true,
+        }),
+    )
+    .toBeVisible();
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Change chart type to Pie');
+  await undo.click();
+  expect(await readDocument(studio)).toEqual(before);
+  await expect.element(preview(studio).getByText('Keep this note', { exact: true })).toBeVisible();
+});
+
+test('the question select lists its six options; Parts of a whole narrows the row and Anything restores the ranking', async () => {
+  const studio = await renderStudio({ hash: chartType });
+  const before = await readDocument(studio);
+  const question = select(studio, 'What do you want to show?');
+  await expect.element(question).toHaveTextContent('Anything');
+  await question.click();
+  const options = studio.getByRole('listbox').getByRole('option');
+  await expect.element(options).toHaveLength(6);
+  for (const [index, name] of [
+    'Anything',
+    'Comparison',
+    'Change over time',
+    'Distribution',
+    'Parts of a whole',
+    'Relationship',
+  ].entries())
+    await expect.element(options.nth(index)).toHaveAccessibleName(name);
+  await studio.getByRole('option', { name: 'Parts of a whole', exact: true }).click();
+  await expect.element(suggestions(studio).getByRole('row')).toHaveLength(3);
+  for (const [index, name] of ['Donut', 'Pie', 'Stacked column'].entries())
+    await expect
+      .element(suggestions(studio).getByRole('row').nth(index))
+      .toHaveAccessibleName(name);
+  await choose(studio, 'What do you want to show?', 'Anything');
+  await expect
+    .element(suggestions(studio).getByRole('row', { name: 'Line', exact: true }))
+    .toBeVisible();
+  await expect.element(suggestions(studio).getByRole('row')).toHaveLength(3);
+  for (const [index, name] of ['Line', 'Area', 'Column'].entries())
+    await expect
+      .element(suggestions(studio).getByRole('row').nth(index))
+      .toHaveAccessibleName(name);
+  expect(await readDocument(studio)).toEqual(before);
+  await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await choose(studio, 'What do you want to show?', 'Parts of a whole');
+  await suggestions(studio).getByRole('row', { name: 'Stacked column', exact: true }).click();
+  const after = await readDocument(studio);
+  expect(after).toMatchObject({
+    mark: 'bar',
+    encoding: {
+      x: { field: 'year' },
+      y: { field: 'revenue', stack: 'zero' },
+      color: { field: 'company' },
+    },
+  });
+  expect(after.chrome).toEqual(before.chrome);
+});
+
+test('Relationship with only one numeric column offers no suggestion and keeps the gallery available', async () => {
+  const studio = await renderStudio({ hash: chartType });
+  await importData(studio, 'Label,Value\nA,10\nB,20');
+  await goToTab(studio, 'Chart type');
+  const before = await readDocument(studio);
+  await expect.element(suggestions(studio).getByRole('row')).toHaveLength(3);
+  await choose(studio, 'What do you want to show?', 'Relationship');
+  await expect.element(suggestions(studio).getByRole('row')).not.toBeInTheDocument();
+  await expect.element(tile(studio, 'Bars', 'Bar')).toHaveAttribute('aria-selected', 'true');
+  await expect.element(tile(studio, 'Tables and maps', 'Table')).toBeVisible();
+  expect(await readDocument(studio)).toEqual(before);
+});
