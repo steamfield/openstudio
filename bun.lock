@@ -30,6 +30,7 @@
         "@opendata-ai/openchart-engine": "catalog:",
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@openstudio/core": "workspace:*",
+        "@openstudio/mount": "workspace:*",
         "d3-dsv": "catalog:",
         "fflate": "catalog:",
         "idb": "catalog:",
@@ -69,6 +70,19 @@
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@types/d3-dsv": "catalog:",
         "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/mount": {
+      "name": "@openstudio/mount",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opendata-ai/openchart-core": "catalog:",
+        "@opendata-ai/openchart-vanilla": "catalog:",
+        "@openstudio/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@vitest/browser-playwright": "catalog:",
         "vitest": "catalog:",
       },
     },
@@ -150,6 +164,8 @@
     "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@9.6.1", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "9.6.1", "@opendata-ai/openchart-engine": "9.6.1", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0" }, "optionalPeers": ["3d-force-graph", "gifenc", "three", "three-spritetext"] }, "sha512-qSiCksQBDzRs/reTtKXbKJOkPx/63PB8EIf0ckQJDTCS/47NQjr2wPSH5uuMpPXMb3kMdRJc2wp0z6oX4v9PQg=="],
 
     "@openstudio/core": ["@openstudio/core@workspace:packages/core"],
+
+    "@openstudio/mount": ["@openstudio/mount@workspace:packages/mount"],
 
     "@openstudio/web": ["@openstudio/web@workspace:apps/web"],
 

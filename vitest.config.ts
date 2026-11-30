@@ -3,6 +3,6 @@ import { projects as webProjects } from './apps/web/vitest.config';
 
 export default defineConfig({
   test: {
-    projects: ['packages/core/vitest.config.ts', ...webProjects],
+    projects: ['packages/core/vitest.config.ts', 'packages/mount/vitest.config.ts', ...webProjects],
   },
 });
