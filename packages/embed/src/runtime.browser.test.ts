@@ -1,8 +1,8 @@
 /** Reader behavior through an inline embed document and real OpenChart. */
 import '@opendata-ai/openchart-vanilla/styles.css';
 import type { EmbedDocument } from '@openstudio/core/embed-document';
-import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
-import { isSupported } from '@openstudio/core/spec-kind';
+import { readEmbedDocument } from '@openstudio/core/read-embed-document';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { type HeightMessage, startEmbed } from './runtime';
@@ -22,6 +22,9 @@ function inline(
   host.style.width = '640px';
   const fallback = document.createElement('img');
   fallback.alt = 'The chart fallback';
+  fallback.width = 640;
+  fallback.height = 397;
+  fallback.style.display = 'block';
   host.append(fallback);
   const script = document.createElement('script');
   script.id = 'openstudio-chart';
@@ -41,12 +44,17 @@ function inline(
   document.body.append(host, script);
   const margin = document.body.style.margin;
   onTestFinished(() => {
-    window.dispatchEvent(new Event('pagehide'));
     host.remove();
     script.remove();
     document.body.style.margin = margin;
   });
   return { host, script, fallback };
+}
+
+async function boot() {
+  const stop = await startEmbed();
+  onTestFinished(stop);
+  return stop;
 }
 
 function heights() {
@@ -68,18 +76,19 @@ test('draws the authored chart, replaces the fallback, resizes and shows only th
   ];
   const { host, fallback } = inline(authored);
   const messages = heights();
-  const starting = startEmbed();
+  const starting = boot();
   expect(fallback.isConnected).toBe(true);
+  expect(host.getBoundingClientRect().height).toBe(397);
   await starting;
   expect(fallback.isConnected).toBe(false);
   const plot = page.getByLabelText('Amazon: line with 6 data points', { exact: true });
   await expect.element(plot).toBeVisible();
   await expect
-    .poll(() => messages.at(-1))
-    .toEqual({
-      type: 'openstudio:height',
-      height: Math.ceil(host.getBoundingClientRect().height),
-    });
+    .poll(() => messages)
+    .toEqual([
+      { type: 'openstudio:height', height: 397 },
+      { type: 'openstudio:height', height: Math.ceil(host.getBoundingClientRect().height) },
+    ]);
   const bounds = plot.element().getBoundingClientRect();
   const area = host.getBoundingClientRect();
   await page
@@ -87,6 +96,7 @@ test('draws the authored chart, replaces the fallback, resizes and shows only th
     .hover({ position: { x: bounds.right - 1 - area.left, y: bounds.top + 1 - area.top } });
   await expect.element(page.getByRole('tooltip')).toMatchTextContent(/^2024Revenue \(\$bn\)638$/);
   const before = host.getBoundingClientRect().height;
+  window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
   host.style.width = '320px';
   await expect.poll(() => host.querySelector('svg')?.getBoundingClientRect().width).toBe(320);
   await expect.poll(() => host.getBoundingClientRect().height).not.toBe(before);
@@ -98,31 +108,93 @@ test('draws the authored chart, replaces the fallback, resizes and shows only th
     });
 });
 
-test.each(['table', 'map'])('draws a %s from the same inline document interface', async (kind) => {
-  const spec = referencePatterns.find((pattern) => pattern.id === kind)?.spec;
-  if (!spec || !isSupported(spec)) throw new Error(`Missing ${kind} sample.`);
-  const { host, fallback } = inline(spec);
+test('draws the complete first table page from the inline document', async () => {
+  const { host, fallback } = inline({
+    type: 'table',
+    columns: [
+      { key: 'company', label: 'Company' },
+      { key: 'rate', label: 'Rate' },
+    ],
+    data: [
+      { company: 'Alpha', rate: 2 },
+      { company: 'Beta', rate: 4 },
+      { company: 'Gamma', rate: 6 },
+    ],
+    pagination: { pageSize: 2 },
+  });
   const messages = heights();
-  await startEmbed();
+  await boot();
   expect(fallback.isConnected).toBe(false);
+  expect(
+    page
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['CompanyRate', 'Alpha2', 'Beta4']);
   await expect
     .poll(() => messages.at(-1))
     .toEqual({ type: 'openstudio:height', height: Math.ceil(host.getBoundingClientRect().height) });
-  if (kind === 'table') {
-    expect(
-      page
-        .getByRole('columnheader')
-        .elements()
-        .map((cell) => cell.textContent),
-    ).toEqual(
-      'type' in spec && spec.type === 'table'
-        ? spec.columns.map((column) => column.label ?? column.key)
-        : [],
-    );
-  } else {
-    expect(host.querySelector('svg')?.getBoundingClientRect().width).toBe(640);
-    expect(host.getBoundingClientRect().height).toBeGreaterThan(0);
-  }
+});
+
+const places: EmbedDocument['spec'] = {
+  type: 'map',
+  geo: {
+    features: {
+      type: 'Topology',
+      objects: {
+        places: {
+          type: 'GeometryCollection',
+          geometries: [
+            { type: 'Polygon', id: 'A', properties: { name: 'Alpha' }, arcs: [[0]] },
+            { type: 'Polygon', id: 'B', properties: { name: 'Beta' }, arcs: [[1]] },
+          ],
+        },
+      },
+      arcs: [
+        [
+          [0, 0],
+          [0, 10],
+          [10, 10],
+          [10, 0],
+          [0, 0],
+        ],
+        [
+          [20, 0],
+          [20, 10],
+          [30, 10],
+          [30, 0],
+          [20, 0],
+        ],
+      ],
+    },
+    objectKey: 'places',
+  },
+  data: [
+    { id: 'A', rate: 2 },
+    { id: 'B', rate: 4 },
+  ],
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'rate', type: 'quantitative' },
+  },
+};
+
+test('draws every map feature with its observation label', async () => {
+  const { host, fallback } = inline(places);
+  const messages = heights();
+  await boot();
+  expect(fallback.isConnected).toBe(false);
+  expect(
+    page
+      .getByLabelText(/: (?:[0-9]|No data)/)
+      .elements()
+      .map((el) => el.getAttribute('aria-label')),
+  ).toEqual(['Alpha: 2', 'Beta: 4']);
+  expect(host.querySelector('svg')?.getBoundingClientRect().width).toBe(640);
+  expect(host.getBoundingClientRect().height).toBeGreaterThan(0);
+  await expect
+    .poll(() => messages.at(-1))
+    .toEqual({ type: 'openstudio:height', height: Math.ceil(host.getBoundingClientRect().height) });
 });
 
 test.each([
@@ -134,17 +206,17 @@ test.each([
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());
   const messages = heights();
-  await startEmbed();
+  await boot();
   expect([...host.childNodes]).toEqual([fallback]);
   expect(log.mock.calls).toEqual([['OpenStudio embed:', expect.any(Error)]]);
-  expect(messages).toEqual([]);
+  await expect.poll(() => messages).toEqual([{ type: 'openstudio:height', height: 397 }]);
 });
 
 test('auto dark mode follows changes in the reader system preference', async () => {
   await commands.setEmbedColorScheme('light');
   onTestFinished(() => commands.setEmbedColorScheme('light'));
   const { host } = inline(revenueSpec, 'auto');
-  await startEmbed();
+  await boot();
   const background = () => host.querySelector('svg rect')?.getAttribute('fill');
   await expect.poll(background).toBe('#ffffff');
   await commands.setEmbedColorScheme('dark');
@@ -153,4 +225,69 @@ test('auto dark mode follows changes in the reader system preference', async () 
   expect(dark).toBeTruthy();
   await commands.setEmbedColorScheme('light');
   await expect.poll(background).toBe('#ffffff');
+});
+
+test('posts the fallback height again after its image loads even when the document is broken', async () => {
+  const { host, script, fallback } = inline();
+  script.textContent = '{';
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const messages = heights();
+  await boot();
+  await expect.poll(() => messages).toEqual([{ type: 'openstudio:height', height: 397 }]);
+  const image = URL.createObjectURL(
+    new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="640" height="430"></svg>'], {
+      type: 'image/svg+xml',
+    }),
+  );
+  onTestFinished(() => URL.revokeObjectURL(image));
+  fallback.removeAttribute('width');
+  fallback.removeAttribute('height');
+  fallback.src = image;
+  await expect.poll(() => fallback.naturalHeight).toBe(430);
+  await expect.poll(() => messages.at(-1)).toEqual({ type: 'openstudio:height', height: 430 });
+  expect([...host.childNodes]).toEqual([fallback]);
+  expect(log.mock.calls).toEqual([['OpenStudio embed:', expect.any(Error)]]);
+});
+
+test('keeps the fallback and posts its height when a valid map document cannot draw', async () => {
+  const { host, script, fallback } = inline({
+    ...places,
+    geo: { features: { type: 'Topology', objects: {}, arcs: [] }, objectKey: 'missing' },
+  });
+  const parsed = readEmbedDocument(script.textContent ?? '');
+  expect(parsed.spec).toEqual(JSON.parse(script.textContent ?? '').spec);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const messages = heights();
+  await boot();
+  expect([...host.childNodes]).toEqual([fallback]);
+  expect(log.mock.calls).toEqual([['OpenStudio embed:', expect.any(Error)]]);
+  await expect.poll(() => messages.at(-1)).toEqual({ type: 'openstudio:height', height: 397 });
+});
+
+test('a failure after the first draw destroys the mount and deliberately keeps the fallback', async () => {
+  await commands.setEmbedColorScheme('light');
+  onTestFinished(() => commands.setEmbedColorScheme('light'));
+  const { host, fallback } = inline(revenueSpec, 'auto');
+  const messages = heights();
+  await boot();
+  expect(fallback.isConnected).toBe(false);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation(() => {
+    throw new Error('System preference is unavailable.');
+  });
+  onTestFinished(() => {
+    media.mockRestore();
+    log.mockRestore();
+  });
+  await commands.setEmbedColorScheme('dark');
+  await expect.poll(() => [...host.childNodes]).toEqual([fallback]);
+  await expect.poll(() => messages.at(-1)).toEqual({ type: 'openstudio:height', height: 397 });
+  expect(log.mock.calls).toEqual([
+    ['OpenStudio embed:', new Error('System preference is unavailable.')],
+  ]);
+  media.mockRestore();
+  await commands.setEmbedColorScheme('light');
+  expect([...host.childNodes]).toEqual([fallback]);
 });

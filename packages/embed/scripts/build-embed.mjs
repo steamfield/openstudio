@@ -1,7 +1,6 @@
 // Standalone runtime and classic loader. Usage: build-embed.mjs <outDir>
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -9,15 +8,14 @@ import { build } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** Builds the folder and returns the source files Vite read, for dev invalidation. */
-export async function buildEmbed(outDir) {
-  const output = path.resolve(outDir);
+async function buildRuntime(output) {
   const dependencies = new Set();
   await build({
     configFile: false,
     root,
     base: './',
     logLevel: 'warn',
+    // Vite builds workers separately: keep them in the runtime folder the author downloads.
     worker: { rollupOptions: { output: { entryFileNames: 'runtime/[name]-[hash].js' } } },
     plugins: [
       {
@@ -33,6 +31,8 @@ export async function buildEmbed(outDir) {
       outDir: output,
       emptyOutDir: true,
       minify: true,
+      // The entry measured 723 kB before splitting reader and document parsing code.
+      chunkSizeWarningLimit: 750,
       rollupOptions: {
         input: path.join(root, 'src/runtime.ts'),
         output: {
@@ -43,6 +43,10 @@ export async function buildEmbed(outDir) {
       },
     },
   });
+  return [...dependencies];
+}
+
+async function buildLoader(output) {
   await build({
     configFile: false,
     root,
@@ -52,33 +56,33 @@ export async function buildEmbed(outDir) {
       emptyOutDir: false,
       minify: true,
       lib: {
-        entry: path.join(root, 'src/loader.ts'),
+        // Vite requires a name for IIFE; this entry has no exports, so no global is emitted.
         name: 'OpenStudioEmbed',
+        entry: path.join(root, 'src/embed.ts'),
         formats: ['iife'],
         fileName: () => 'embed.js',
       },
     },
   });
-  dependencies.add(path.join(root, 'src/loader.ts'));
-  const vanilla = import.meta.resolve('@opendata-ai/openchart-vanilla');
-  const styles = createRequire(vanilla).resolve('@opendata-ai/openchart-core/styles.css');
-  dependencies.add(styles);
+  return [path.join(root, 'src/embed.ts'), path.join(root, 'src/loader.ts')];
+}
+
+async function copyStyles(output) {
+  const styles = fileURLToPath(import.meta.resolve('@opendata-ai/openchart-vanilla/styles.css'));
   await mkdir(path.join(output, 'runtime'), { recursive: true });
   await copyFile(styles, path.join(output, 'runtime/openchart.css'));
-  const paths = async (directory) =>
-    (
-      await Promise.all(
-        (
-          await readdir(directory, { withFileTypes: true })
-        ).map(async (entry) => {
-          const file = path.join(directory, entry.name);
-          return entry.isDirectory() ? paths(file) : [file];
-        }),
-      )
-    ).flat();
+  return [styles];
+}
+
+async function writeManifest(output) {
+  const entries = await readdir(output, { recursive: true, withFileTypes: true });
+  const paths = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort();
   const hash = createHash('sha256');
   const files = [];
-  for (const file of (await paths(output)).sort()) {
+  for (const file of paths) {
     const name = path.relative(output, file).split(path.sep).join('/');
     const bytes = await readFile(file);
     if (name.startsWith('runtime/')) hash.update(name).update('\0').update(bytes);
@@ -98,7 +102,18 @@ export async function buildEmbed(outDir) {
       2,
     )}\n`,
   );
-  return [...dependencies];
+}
+
+/** Builds the folder and returns the source files Vite read, for dev invalidation. */
+export async function buildEmbed(outDir) {
+  const output = path.resolve(outDir);
+  const dependencies = [
+    ...(await buildRuntime(output)),
+    ...(await buildLoader(output)),
+    ...(await copyStyles(output)),
+  ];
+  await writeManifest(output);
+  return dependencies;
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

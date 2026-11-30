@@ -72,7 +72,7 @@ it.each([
     ],
     snippets: {
       responsive:
-        '<div data-openstudio="https://YOUR-SITE/rates/"></div>\n<script async src="https://YOUR-SITE/rates/embed.js"></script>',
+        '<div data-openstudio="https://YOUR-SITE/rates/" title="Rates"></div>\n<script async src="https://YOUR-SITE/rates/embed.js"></script>',
       iframe:
         '<iframe src="https://YOUR-SITE/rates/index.html" title="Rates" width="100%" height="397" style="border:0"></iframe>',
     },
@@ -135,7 +135,7 @@ it('uses the site address and measured fallback height in escaped snippets', () 
     embedFolder({ ...input, siteAddress: ' https://example.com/charts/// ' }).snippets,
   ).toEqual({
     responsive:
-      '<div data-openstudio="https://example.com/charts/rates/"></div>\n<script async src="https://example.com/charts/rates/embed.js"></script>',
+      '<div data-openstudio="https://example.com/charts/rates/" title="Rates &lt; &quot;2025&quot;"></div>\n<script async src="https://example.com/charts/rates/embed.js"></script>',
     iframe:
       '<iframe src="https://example.com/charts/rates/index.html" title="Rates &lt; &quot;2025&quot;" width="100%" height="519" style="border:0"></iframe>',
   });

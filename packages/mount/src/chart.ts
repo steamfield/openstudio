@@ -1,5 +1,5 @@
 /** Chart mounting, interaction and the optional observation reader. */
-import { createChart, createReader, type ReaderController } from '@opendata-ai/openchart-vanilla';
+import { createChart, type ReaderController } from '@opendata-ai/openchart-vanilla';
 import { chartOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
 
@@ -17,15 +17,25 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     onPlacementToolChange: options.onPlacementToolChange,
   });
   let reader: ReaderController | null = null;
+  let readerGeneration = 0;
   const stopReader = () => {
+    readerGeneration++;
     if (!reader) return;
     reader.destroy();
     reader = null;
     options.onInspect?.({ preview: null, pinned: [], announcement: '' });
   };
   const startReader = () => {
-    if (options.reader && current)
-      reader = createReader(container, chart, current, (state) => options.onInspect?.(state));
+    if (!options.reader || !current) return;
+    const generation = ++readerGeneration;
+    void import('@opendata-ai/openchart-vanilla')
+      .then(({ createReader }) => {
+        if (generation !== readerGeneration || !current) return;
+        reader = createReader(container, chart, current, (state) => options.onInspect?.(state));
+      })
+      .catch((cause: unknown) => {
+        if (generation === readerGeneration) options.failed(cause);
+      });
   };
   if (options.interaction === 'read') startReader();
   return {

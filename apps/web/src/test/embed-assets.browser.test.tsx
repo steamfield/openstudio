@@ -1,6 +1,8 @@
 /** Exercises the dev/Vitest middleware through the editor's actual document base. */
+
 import type { EmbedManifest } from '@openstudio/core/embed-folder';
-import { expect, test } from 'vitest';
+import loaderUrl from '@openstudio/embed/loader?url';
+import { expect, onTestFinished, test } from 'vitest';
 
 test('serves the standalone manifest and every listed asset at editor and nested embed URLs', async () => {
   const url = new URL('embed/files.json', document.baseURI);
@@ -34,6 +36,36 @@ test('serves the standalone manifest and every listed asset at editor and nested
   const nested = await fetch(new URL('a/subpath/embed/files.json', document.baseURI));
   expect(nested.status).toBe(200);
   expect(await nested.json()).toEqual(manifest);
-  const missing = await fetch(new URL('embed/missing.js', document.baseURI));
-  expect(missing.status).toBe(404);
+  const fallback = await (await fetch(new URL('index.html', document.baseURI))).text();
+  for (const candidate of ['embed/missing.js', 'embed/runtime/']) {
+    const response = await fetch(new URL(candidate, document.baseURI));
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(await response.text()).toBe(fallback);
+  }
+});
+
+test('leaves a Vite module URL containing embed to Vite and rejects encoded traversal', async () => {
+  const host = document.createElement('div');
+  host.dataset.openstudio = '/chart/';
+  host.title = 'Module import does not mount';
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const module = await fetch(loaderUrl);
+  expect(loaderUrl).toContain('/@fs/');
+  expect(loaderUrl).toContain('/embed/');
+  expect(module.status).toBe(200);
+  const api = await import(/* @vite-ignore */ loaderUrl);
+  expect(Object.keys(api).sort()).toEqual(['MAX_EMBED_HEIGHT', 'loadEmbeds']);
+  expect(host.outerHTML).toBe(
+    '<div data-openstudio="/chart/" title="Module import does not mount"></div>',
+  );
+  const escaped = await fetch(
+    new URL(
+      'embed/..%2f..%2f..%2f..%2f..%2f..%2fpackages%2fembed%2fsrc%2floader.ts',
+      document.baseURI,
+    ),
+  );
+  const fallback = await fetch(new URL('index.html', document.baseURI));
+  expect(escaped.headers.get('content-type')).toContain('text/html');
+  expect(await escaped.text()).toBe(await fallback.text());
 });

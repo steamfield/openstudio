@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@openstudio/core": "workspace:*",
-    "@openstudio/embed": "workspace:*",
     "@openstudio/mount": "workspace:*",
     "@opendata-ai/openchart-core": "catalog:",
     "@opendata-ai/openchart-engine": "catalog:",
@@ -26,6 +25,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
+    "@openstudio/embed": "workspace:*",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/d3-dsv": "catalog:",
