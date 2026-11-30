@@ -99,7 +99,7 @@ export interface EditorApi extends EditorCommands {
   undoLabel: string | null;
   /** The label of the change Redo applies again; null when there is none. */
   redoLabel: string | null;
-  /** The canvas preview, for image exports and clearing a pinned observation. */
+  /** The canvas preview, for selection and clearing a pinned observation. */
   previewRef: RefObject<PreviewHandle | null>;
   /** Flushes the owning tab if possible, steals the edit lock and reloads the chart. */
   takeOver(): Promise<void>;
@@ -215,7 +215,6 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
         getState: () => latestState.current,
         dispatch,
         navigate,
-        preview: previewRef,
         chart: {
           store,
           id: chartId,

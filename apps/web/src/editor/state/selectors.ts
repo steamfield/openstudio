@@ -1,6 +1,7 @@
 /** Values derived from editor state for the canvas and controls. */
 
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
+import type { ImageOptions } from '@openstudio/core/export-options';
 import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
@@ -110,6 +111,25 @@ export function selectSaveBadge(state: EditorState): SaveBadge {
   return SAVE_BADGES[state.unavailableReason ? 'failed' : state.saveStatus];
 }
 
+/** A table's effective image options, without rewriting the session's chart settings. */
+export function effectiveImageOptions(options: ImageOptions, isTable: boolean): ImageOptions {
+  if (
+    !isTable ||
+    (options.format !== 'jpg' &&
+      options.size.preset !== 'social' &&
+      options.size.preset !== 'square')
+  )
+    return options;
+  return {
+    ...options,
+    format: options.format === 'jpg' ? 'png' : options.format,
+    size:
+      options.size.preset === 'social' || options.size.preset === 'square'
+        ? { preset: 'chart' }
+        : options.size,
+  };
+}
+
 /** Whether the visualization has any rows to draw. */
 export function selectHasData(spec: SupportedSpec): boolean {
   return spec.data.length > 0;
@@ -129,7 +149,8 @@ export function selectSaveIsFailing(state: EditorState): boolean {
  * - `goToData`, the no-data screen's button, on Visualize and Publish without rows.
  * - `none` while the paper shows a render error, whose own action leads, as the
  *   RenderError mock shows.
- * - `export` on Publish and `proceed` on Visualize otherwise.
+ * - `export` on Publish and `proceed` on Visualize otherwise. No button reads `export`
+ *   until Download embed lands in phase 4; Export image stays secondary.
  */
 export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
   if (

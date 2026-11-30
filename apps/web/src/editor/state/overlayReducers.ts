@@ -42,8 +42,6 @@ function exportOutcome(
 /** Export progress, dialogs, the revealed Data cell, notices and the save status. */
 export const overlayReducers = {
   imageOptionsChanged: (state, { options }) => ({ ...state, imageOptions: options }),
-  previewWidthChanged: (state, { width }) =>
-    state.previewWidth === width ? state : { ...state, previewWidth: width },
   exportStarted: (state) => ({ ...state, exporting: true }),
   exportEnded: (state, { message }) => exportOutcome(state, message, 'info'),
   exportFailed: (state, { message }) => exportOutcome(state, message, 'danger'),

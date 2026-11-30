@@ -117,12 +117,22 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
   useEffect(() => {
     const paper = paperRef.current;
     if (!paper || isHidden) return;
+    let frame: number | null = null;
+    let width = 0;
     const observer = new ResizeObserver(([entry]) => {
-      if (entry && entry.contentRect.width > 0)
-        dispatch({ type: 'previewWidthChanged', width: entry.contentRect.width });
+      if (!entry || entry.contentRect.width <= 0) return;
+      width = Math.round(entry.contentRect.width);
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        dispatch({ type: 'previewWidthChanged', width });
+      });
     });
     observer.observe(paper);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
   }, [paperRef, isHidden, dispatch]);
   const shownSpec = useShownValue(currentSpec, isHidden);
   const shownPreview = useShownValue(currentPreview, isHidden);

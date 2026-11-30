@@ -1,75 +1,53 @@
 /** Image controls for a separate, sized render of the current preview. */
 import {
-  fileName,
   type ImageOptions,
+  imageFileName,
   largestScale,
   SIZE_PRESETS,
 } from '@openstudio/core/export-options';
-import { type JSX, useEffect, useState } from 'react';
-import { measureImage } from '../../editor/commands/image-export';
+import { type JSX, useMemo } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
+import { effectiveImageOptions } from '../../editor/state/selectors';
 import { Button, Checkbox, Field, NumberField, Section, Segmented } from '../../ui';
+import { useImageMeasurement } from './useImageMeasurement';
+
+/** Explains a measured raster limit, including a figure that exceeds the limit at 1x. */
+function scaleLimitText(maximum: number): string | undefined {
+  if (maximum >= 3) return undefined;
+  return maximum === 0
+    ? 'Too large at 1x. Choose a smaller size.'
+    : `Too large at ${maximum + 1}x. Largest available: ${maximum}x`;
+}
 
 /** The image section; settings belong to the editor session, rather than the chart. */
 export function ImageSection(): JSX.Element {
-  const { state, dispatch, isTable, previewSpec, hasData, exportAs } = useEditor();
-  const options = state.imageOptions;
-  const title = state.history.present.spec.chrome?.title;
-  const name = fileName(typeof title === 'string' ? title : (title?.text ?? ''), options.format);
-  const [measurement, setMeasurement] = useState<{ width: number; height: number } | null>(null);
+  const { state, dispatch, isTable, previewSpec, hasData, exportImage } = useEditor();
+  const stored = state.imageOptions;
+  const options = useMemo(() => effectiveImageOptions(stored, isTable), [stored, isTable]);
+  const name = imageFileName(state.history.present, options.format);
   const change = (patch: Partial<ImageOptions>) =>
     dispatch({ type: 'imageOptionsChanged', options: { ...options, ...patch } });
-  useEffect(() => {
-    if (!isTable) return;
-    if (
-      options.format === 'jpg' ||
-      options.size.preset === 'social' ||
-      options.size.preset === 'square'
-    ) {
-      dispatch({
-        type: 'imageOptionsChanged',
-        options: {
-          ...options,
-          format: options.format === 'jpg' ? 'png' : options.format,
-          size:
-            options.size.preset === 'social' || options.size.preset === 'square'
-              ? { preset: 'chart' }
-              : options.size,
-        },
-      });
-    }
-  }, [isTable, options, dispatch]);
-  useEffect(() => {
-    let active = true;
-    setMeasurement(null);
-    if (!hasData || state.renderError !== null) return;
-    void measureImage(previewSpec, options, state.previewWidth).then(
-      (size) => {
-        if (active) setMeasurement(size);
-      },
-      (error: unknown) => {
-        if (!active) return;
-        console.error('Export failed.', error);
-        dispatch({ type: 'exportFailed', message: 'The image could not be made. Try again.' });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [previewSpec, options, state.previewWidth, state.renderError, hasData, dispatch]);
-  const maximum = measurement ? largestScale(measurement.width, measurement.height) : 0;
+  const { measurement, finished, current } = useImageMeasurement(
+    previewSpec,
+    options,
+    state.previewWidth,
+    hasData && state.renderError === null,
+    dispatch,
+  );
+  const vector = options.format === 'svg';
+  const maximum = vector || !measurement ? 3 : largestScale(measurement.width, measurement.height);
   const disabled =
     state.exporting ||
     !hasData ||
     state.renderError !== null ||
-    !measurement ||
-    options.scale > maximum;
-  const tooLarge =
-    measurement && maximum < 3
-      ? maximum === 0
-        ? 'Too large at 1x. Choose a smaller size.'
-        : `Too large at ${maximum + 1}x. Largest available: ${maximum}x`
+    !finished ||
+    (current && !vector && options.scale > maximum);
+  const tooLarge = vector
+    ? 'SVG is vector; scale applies to PNG and JPG.'
+    : measurement
+      ? scaleLimitText(maximum)
       : undefined;
+  const scale = vector ? 1 : options.scale;
   return (
     <Section title="Image">
       <Field label="Format" help={isTable ? 'Tables export as PNG or SVG.' : undefined}>
@@ -116,6 +94,7 @@ export function ImageSection(): JSX.Element {
             label="Width"
             value={options.size.width}
             minValue={1}
+            maxValue={16_384}
             step={1}
             isRequired
             unit="px"
@@ -128,14 +107,15 @@ export function ImageSection(): JSX.Element {
       <Field label="Scale" help={tooLarge}>
         <Segmented
           label="Scale"
+          isDisabled={vector}
           value={String(options.scale)}
           options={([1, 2, 3] as const).map((scale) => ({
             value: String(scale),
             label: `${scale}x`,
-            isDisabled: Boolean(measurement) && scale > maximum,
+            isDisabled: !vector && Boolean(measurement) && scale > maximum,
           }))}
           onChange={(value) => {
-            const scale = [1, 2, 3].find((scale) => String(scale) === value);
+            const scale = Number(value);
             if (scale === 1 || scale === 2 || scale === 3) change({ scale });
           }}
         />
@@ -160,7 +140,7 @@ export function ImageSection(): JSX.Element {
         onChange={(chartOnly) => change({ chartOnly })}
       />
       <div className="flex">
-        <Button variant="secondary" isDisabled={disabled} onPress={() => void exportAs()}>
+        <Button variant="secondary" isDisabled={disabled} onPress={() => void exportImage()}>
           {state.exporting ? 'Exporting…' : 'Export image'}
         </Button>
       </div>
@@ -169,8 +149,8 @@ export function ImageSection(): JSX.Element {
       ) : (
         measurement && (
           <p className="type-caption text-muted">
-            {name} · {Math.round(measurement.width * options.scale)} by{' '}
-            {Math.round(measurement.height * options.scale)} px
+            {name} · {vector ? measurement.width : Math.floor(measurement.width * scale)} by{' '}
+            {vector ? measurement.height : Math.floor(measurement.height * scale)} px
           </p>
         )
       )}

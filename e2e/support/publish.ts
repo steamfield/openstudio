@@ -16,9 +16,14 @@ async function openPublish(page: Page): Promise<void> {
 /** Downloads an image from Image, or the shipped rows through Download data. */
 export async function exportAs(page: Page, format: 'svg' | 'png' | 'csv'): Promise<Download> {
   await openPublish(page);
-  if (format === 'csv') return downloadOf(page, () => page.getByRole('button', { name: 'Download data', exact: true }).click());
+  if (format === 'csv')
+    return downloadOf(page, () =>
+      page.getByRole('button', { name: 'Download data', exact: true }).click(),
+    );
   await choose(page, 'Format', format.toUpperCase());
-  return downloadOf(page, () => page.getByRole('button', { name: 'Export image', exact: true }).click());
+  return downloadOf(page, () =>
+    page.getByRole('button', { name: 'Export image', exact: true }).click(),
+  );
 }
 
 /** The Publish step's checks: heading "Checks" with its "N open" count and the list under it. */

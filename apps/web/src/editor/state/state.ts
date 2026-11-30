@@ -136,7 +136,7 @@ export interface EditorState {
 
   /** Image settings for this editor session, never saved with the project. */
   imageOptions: ImageOptions;
-  /** Actual paper width, after fitting the available desk. */
+  /** Rounded DOM measurement of the paper, kept for Publish's Chart size and table default. */
   previewWidth: number;
   /** True while an export is being produced. */
   exporting: boolean;

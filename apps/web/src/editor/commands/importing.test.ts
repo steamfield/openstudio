@@ -32,7 +32,6 @@ function commandsOver(project: EditorState['history']['present']) {
     getState: () => state,
     dispatch: (action) => dispatched.push(action),
     navigate: (next) => navigated.push(next),
-    preview: { current: null },
     chart: {
       store,
       id: 'open',

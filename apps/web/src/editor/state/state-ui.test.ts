@@ -159,6 +159,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
 
   it.each<[keyof EditorState, EditorAction, unknown]>([
     ['width', { type: 'widthChanged', width: 500 }, 500],
+    ['previewWidth', { type: 'previewWidthChanged', width: 501 }, 501],
     ['replay', { type: 'replayed' }, 1],
     ['dataView', { type: 'dataViewChanged', view: 'prepared' }, 'prepared'],
     [
@@ -190,6 +191,11 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     expect(run(start, action)).toEqual({ ...start, [field]: value });
   });
 
+  it('keeps the same state object when the measured preview width is unchanged', () => {
+    const state = initialEditorState();
+    expect(run(state, { type: 'previewWidthChanged', width: state.previewWidth })).toBe(state);
+  });
+
   it('counts replays up', () => {
     expect(run(initialEditorState(), { type: 'replayed' }, { type: 'replayed' }).replay).toBe(2);
   });
@@ -212,6 +218,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       { type: 'questionChanged', question: 'change' },
       { type: 'rolesChanged', roles: { time: 'year' } },
       { type: 'widthChanged', width: 320 },
+      { type: 'previewWidthChanged', width: 501 },
       { type: 'replayed' },
       { type: 'previewYearChanged', year: '2021' },
       { type: 'diagnosticsChanged', diagnostics: [diagnostic] },

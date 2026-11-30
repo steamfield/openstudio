@@ -1,22 +1,35 @@
 /** Writes the editor's exports to the browser and reports the outcome. */
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
-import { fileName } from '@openstudio/core/export-options';
-import type { StudioProject } from '@openstudio/core/project';
+import { imageFileName } from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { downloadBlob } from '../../shared/download';
-import { selectPreviewSpec, selectSpec } from '../state/selectors';
+import {
+  effectiveImageOptions,
+  selectIsTable,
+  selectPreviewSpec,
+  selectSpec,
+} from '../state/selectors';
 import type { CommandDeps } from './commands';
-import { exportImage } from './image-export';
+import { exportImage as downloadImage } from './image-export';
 
-/** Downloads precisely the rows and columns that leave with the chart. */
-export function downloadData(project: StudioProject): void {
-  const title = project.spec.chrome?.title;
-  saveFile(
-    exportCSV(shippedData(project).rows),
-    fileName(typeof title === 'string' ? title : (title?.text ?? ''), 'csv'),
-    'text/csv;charset=utf-8',
-  );
+/** Downloads the shipped rows as CSV; the notice reports a browser refusal once. */
+export function downloadData(deps: CommandDeps): void {
+  try {
+    const project = deps.getState().history.present;
+    saveFile(
+      exportCSV(shippedData(project).rows),
+      imageFileName(project, 'csv'),
+      'text/csv;charset=utf-8',
+    );
+    deps.dispatch({ type: 'exportEnded', message: 'Your CSV export is ready.' });
+  } catch (error) {
+    console.error('Data download failed.', error);
+    deps.dispatch({
+      type: 'exportFailed',
+      message: 'The data could not be downloaded. Try again.',
+    });
+  }
 }
 
 /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
@@ -25,18 +38,18 @@ export function saveFile(contents: string, name: string, type = 'application/jso
 }
 
 /**
- * Downloads the export in the current format. Never rejects: a failure ends the
- * export and its message shows in the notice row.
+ * Downloads a sized image of the preview. Never rejects: failures show in the notice row.
  */
-export async function exportAs(deps: CommandDeps): Promise<void> {
+export async function exportImage(deps: CommandDeps): Promise<void> {
   deps.dispatch({ type: 'exportStarted' });
   try {
     const state = deps.getState();
-    const { format } = state.imageOptions;
-    await exportImage(
+    const options = effectiveImageOptions(state.imageOptions, selectIsTable(selectSpec(state)));
+    const { format } = options;
+    await downloadImage(
       state.history.present,
       selectPreviewSpec(selectSpec(state), state.previewYear),
-      state.imageOptions,
+      options,
       state.previewWidth,
     );
     deps.dispatch({

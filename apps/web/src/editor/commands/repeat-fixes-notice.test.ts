@@ -19,7 +19,6 @@ it('keeps Refine refusals plain while Data refusals carry the edit to retry', ()
       state = editorReducer(state, action);
     },
     navigate: () => {},
-    preview: { current: null },
   });
   expect(
     commands.apply({

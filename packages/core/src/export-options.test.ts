@@ -4,11 +4,15 @@ import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
 import {
   DEFAULT_IMAGE_OPTIONS,
   fileName,
+  imageFileName,
+  imageSize,
   imageSpec,
+  imageTitle,
   largestScale,
   MAX_CANVAS_AREA,
   SIZE_PRESETS,
 } from './export-options';
+import { newProject } from './project';
 
 it('lists the agreed presets and keeps chart size free of size overrides', () => {
   expect(SIZE_PRESETS).toEqual([
@@ -144,4 +148,36 @@ it('refuses invalid measured dimensions', () => {
     largestScale(Infinity, 10),
     largestScale(10, NaN),
   ]).toEqual([0, 0, 0, 0]);
+});
+
+it('resolves each requested image size without leaking preset metadata', () => {
+  expect([
+    ...SIZE_PRESETS.map(({ id }) => imageSize({ ...DEFAULT_IMAGE_OPTIONS, size: { preset: id } })),
+    imageSize({ ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'custom', width: 875.5 } }),
+  ]).toEqual([
+    {},
+    { width: 320 },
+    { width: 768 },
+    { width: 1280 },
+    { width: 1200, height: 630 },
+    { width: 1080, height: 1080 },
+    { width: 876 },
+  ]);
+});
+
+it('uses authored string, object and empty titles consistently for image and data names', () => {
+  const projects = ['Revenue: 2026!', { text: '東京の売上' }, ''].map((title) =>
+    newProject({ ...rates, chrome: { title } }),
+  );
+  expect(
+    projects.map((project) => ({
+      title: imageTitle(project),
+      png: imageFileName(project, 'png'),
+      csv: imageFileName(project, 'csv'),
+    })),
+  ).toEqual([
+    { title: 'Revenue: 2026!', png: 'revenue-2026.png', csv: 'revenue-2026.csv' },
+    { title: '東京の売上', png: '東京の売上.png', csv: '東京の売上.csv' },
+    { title: '', png: 'chart.png', csv: 'chart.csv' },
+  ]);
 });

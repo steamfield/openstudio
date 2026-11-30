@@ -75,11 +75,11 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 | Document menu → **Download project** | A version 2 `.studio.json` with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
 | Document menu → **View JSON** → **Download JSON** | The OpenChart spec and the data it uses |
 | Data step → **Download source CSV** | Complete source rows |
-| Publish step → **Export** with **Export format** CSV | The published columns from all prepared rows, independent of the year preview and table pagination |
-| Publish step → **Export** with SVG or PNG | Displayed chart or map, using terminal geometry even during an update |
-| Publish step → **Export** with PNG, for a table | The table's first page in the spec's sort, with no reader search or sort, at the preview width at 2x; below 400 px only the priority 1 columns, because OpenStudio composes tables with `mobileLayout` `priority` |
+| Publish step → **Download data** | The published columns from all prepared rows, independent of the year preview and table pagination |
+| Publish step → **Image**, then **Export image** with SVG, PNG or JPG | The previewed chart or map, drawn off-screen at the chosen size, scale and background, optionally without title and footer |
+| Publish step → **Image**, then **Export image** with PNG or SVG, for a table | The table's first page in the spec's sort, with no reader search or sort, at the preview width at 2x; below 400 px only the priority 1 columns, because OpenStudio composes tables with `mobileLayout` `priority` |
 
-Tables export PNG or CSV. The PNG holds the table's first page, sorted as the spec sorts it and without any search, at the preview width and 2x. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
+Tables export PNG or SVG; Download data exports CSV. The image holds the table's first page, sorted as the spec sorts it and without any search. Image defaults to Chart size at the preview width and 2x PNG. SVG is vector, so scale applies only to PNG and JPG. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
 
 By default, the CSV from Publish includes the columns the chart reads. Publish lists the columns and row count, along with any columns held back from the download.
 

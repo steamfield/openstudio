@@ -1,8 +1,10 @@
 /** Sized downloads use real OpenChart renders and browser image decoding. */
 import type { ChartSpec, TableSpec } from '@opendata-ai/openchart-core';
+import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { exportImage, measureImage } from '../../editor/commands/image-export';
 import { captureProjectDownload } from '../../test/document-menu';
 import { pressChoice, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -69,6 +71,28 @@ test('Social card PNG at 2x includes notes and downloads at the captioned size',
   await pressChoice(studio, 'Format', 'SVG');
   const svg = await exportedSvg(studio);
   expect(svg.documentElement.textContent).toContain('A note in the image');
+  const [, , width, height] = (svg.documentElement.getAttribute('viewBox') ?? '')
+    .split(' ')
+    .map(Number);
+  expect([width, height]).toEqual([1200, 630]);
+  await expect
+    .element(
+      studio.getByText(`amazon-pulls-away-from-its-peers.svg · ${width} by ${height} px`, {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  for (const name of ['1x', '2x', '3x'])
+    await expect
+      .element(
+        studio
+          .getByRole('radiogroup', { name: 'Scale', exact: true })
+          .getByRole('radio', { name, exact: true }),
+      )
+      .toBeDisabled();
+  await expect
+    .element(studio.getByText('SVG is vector; scale applies to PNG and JPG.', { exact: true }))
+    .toBeVisible();
 });
 
 test('Chart only removes title and footer while transparent SVG keeps legible axis labels', async () => {
@@ -93,12 +117,36 @@ test('Chart only removes title and footer while transparent SVG keeps legible ax
       ].includes(value ?? ''),
   );
   expect(text(after)).toEqual(expected);
-  const axis = Array.from(after.querySelectorAll('text')).find(
-    (node) => node.textContent === 'Revenue · $ billions',
-  );
-  expect(axis).toBeDefined();
-  expect(axis?.getAttribute('fill')).not.toBe('transparent');
-  expect(after.documentElement.outerHTML).toContain('transparent');
+  const axisFill = (svg: Document) => {
+    const drawn = document.importNode(svg.documentElement, true);
+    document.body.append(drawn);
+    try {
+      const axis = Array.from(drawn.querySelectorAll('text')).find(
+        (node) => node.textContent === 'Revenue · $ billions',
+      );
+      if (!axis) throw new Error('The exported image has no revenue axis title.');
+      return getComputedStyle(axis).fill;
+    } finally {
+      drawn.remove();
+    }
+  };
+  const themeFill = axisFill(before);
+  expect(themeFill).toMatch(/^rgb\(/);
+  expect(themeFill).not.toBe('rgb(255, 255, 255)');
+  expect(axisFill(after)).toBe(themeFill);
+  await pressChoice(studio, 'Format', 'PNG');
+  const files = captureImages();
+  await imageButton(studio).click();
+  await expect.poll(() => files.length).toBe(1);
+  const image = await createImageBitmap(await files[0].blob);
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('The browser has no 2D canvas context.');
+  context.drawImage(image, 0, 0);
+  expect(Array.from(context.getImageData(1, 1, 1, 1).data)).toEqual([0, 0, 0, 0]);
+  image.close();
 });
 
 const table: TableSpec = {
@@ -144,6 +192,19 @@ test('Table SVG contains every first-page cell and unavailable formats and heigh
     '20',
     'OpenChart',
   ]);
+  const [, , width, height] = (svg.documentElement.getAttribute('viewBox') ?? '')
+    .split(' ')
+    .map(Number);
+  await expect
+    .element(studio.getByText(`first-page.svg · ${width} by ${height} px`, { exact: true }))
+    .toBeVisible();
+  await pressChoice(studio, 'Format', 'PNG');
+  const files = captureImages();
+  await imageButton(studio).click();
+  await expect.poll(() => files.length).toBe(1);
+  const png = await createImageBitmap(await files[0].blob);
+  expect([png.width, png.height]).toEqual([width * 2, height * 2]);
+  png.close();
 });
 
 test('An image uses the preview year changed after selecting its size', async () => {
@@ -198,7 +259,7 @@ test('Custom width measures its scale limit and JPG requires the theme backgroun
   image.close();
 });
 
-test('An off-screen font readiness failure shows the image failure once and a later size recovers', async () => {
+test('An off-screen measurement failure logs once and Export image retries the same options', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   await expect.element(imageButton(studio)).toBeEnabled();
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -214,12 +275,159 @@ test('An off-screen font readiness failure shows the image failure once and a la
   await expect
     .element(studio.getByRole('alert'))
     .toHaveTextContent('The image could not be made. Try again.');
-  expect(log.mock.calls).toEqual([['Export failed.', failure]]);
-  await expect.element(imageButton(studio)).toBeDisabled();
-  ready.mockRestore();
-  await pressChoice(studio, 'Size', 'Tablet');
+  expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
   await expect.element(imageButton(studio)).toBeEnabled();
+  ready.mockRestore();
+  const files = captureImages();
+  await imageButton(studio).click();
+  await expect
+    .poll(() => files.map(({ name }) => name))
+    .toEqual(['amazon-pulls-away-from-its-peers.png']);
+  const png = await createImageBitmap(await files[0].blob);
+  expect(png.width).toBe(640);
+  png.close();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Your PNG export is ready.', { exact: true }),
+    )
+    .toBeVisible();
+});
+
+test('A pending measurement keeps the previous caption and a new option cancels it', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await expect.element(imageButton(studio)).toBeEnabled();
+  const section = studio.getByRole('group', { name: 'Image', exact: true });
+  const caption = section.getByText(/^amazon-pulls-away-from-its-peers.png ·/);
+  const previous = (await caption.findElement()).textContent;
+  const hosts: Node[] = [];
+  const append = document.body.append.bind(document.body);
+  const appendSpy = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
+    for (const node of nodes) if (node instanceof Node) hosts.push(node);
+    append(...nodes);
+  });
+  const ready = vi
+    .spyOn(document.fonts, 'ready', 'get')
+    .mockImplementation(() => new Promise(() => {}));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => {
+    ready.mockRestore();
+    log.mockRestore();
+    appendSpy.mockRestore();
+  });
+  await pressChoice(studio, 'Size', 'Phone');
+  await expect.element(caption).toHaveTextContent(previous ?? 'missing caption');
+  await expect.element(imageButton(studio)).toBeEnabled();
+  ready.mockRestore();
+  await pressChoice(studio, 'Size', 'Social card');
+  await expect
+    .element(
+      section.getByText('amazon-pulls-away-from-its-peers.png · 2400 by 1260 px', { exact: true }),
+    )
+    .toBeVisible();
+  expect(log.mock.calls).toEqual([]);
+  expect(hosts.map((host) => host.isConnected)).toEqual([false, false]);
+});
+
+test('Cancelling or timing out a draw releases its off-screen host', async () => {
+  const appended: Node[] = [];
+  const append = document.body.append.bind(document.body);
+  const spy = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
+    for (const node of nodes) if (node instanceof Node) appended.push(node);
+    append(...nodes);
+  });
+  const ready = vi
+    .spyOn(document.fonts, 'ready', 'get')
+    .mockImplementation(() => new Promise(() => {}));
+  onTestFinished(() => {
+    spy.mockRestore();
+    ready.mockRestore();
+    vi.useRealTimers();
+  });
+  const controller = new AbortController();
+  const cancelled = measureImage(revenueSpec, DEFAULT_IMAGE_OPTIONS, 768.4, controller.signal);
+  const rejected = expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+  controller.abort();
+  await rejected;
+  expect(appended.map((node) => node.isConnected)).toEqual([false]);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const timed = measureImage(
+    revenueSpec,
+    DEFAULT_IMAGE_OPTIONS,
+    768.4,
+    new AbortController().signal,
+  );
+  const timeout = expect(timed).rejects.toMatchObject({
+    name: 'TimeoutError',
+    message: 'Image rendering timed out after 10 seconds.',
+  });
+  await vi.advanceTimersByTimeAsync(10_000);
+  await timeout;
+  expect(appended.map((node) => node.isConnected)).toEqual([false, false]);
+  expect(appended.map((node) => (node instanceof HTMLElement ? node.style.width : ''))).toEqual([
+    '768px',
+    '768px',
+  ]);
+});
+
+test('A render error disables image export and replaces its caption with the reason', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const section = studio.getByRole('group', { name: 'Image', exact: true });
+  const caption = section.getByText(/^amazon-pulls-away-from-its-peers.png ·/);
+  await expect.element(caption).toBeVisible();
+  const bounds = SVGSVGElement.prototype.getBoundingClientRect;
+  const broken = vi
+    .spyOn(SVGSVGElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: SVGSVGElement) {
+      throw new Error('SVG measurement unavailable');
+    });
+  onTestFinished(() => broken.mockRestore());
+  await studio.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect
+    .element(section.getByText('Fix the chart in Visualize to export it.', { exact: true }))
+    .toBeVisible();
+  await expect.element(imageButton(studio)).toBeDisabled();
+  await expect.element(caption).not.toBeInTheDocument();
+  broken.mockImplementation(bounds);
+});
+
+test('Custom width is capped at 16384 and an oversized raster can still export SVG', async () => {
+  const project = newProject({
+    ...table,
+    data: Array.from({ length: 60 }, (_, index) => ({
+      Name: `Row ${index + 1}`,
+      Value: index + 1,
+    })),
+    pagination: false,
+  });
+  const studio = await renderStudio({ hash: '#/publish', project });
+  await pressChoice(studio, 'Size', 'Custom width');
+  await typeNumber(studio, 'Width', '20000');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Width', exact: true }))
+    .toHaveValue('16384');
+  await expect
+    .element(studio.getByText('Too large at 1x. Choose a smaller size.', { exact: true }))
+    .toBeVisible();
+  await expect.element(imageButton(studio)).toBeDisabled();
   await pressChoice(studio, 'Format', 'SVG');
   const svg = await exportedSvg(studio);
-  expect(svg.documentElement.textContent).toContain('Amazon pulls away from its peers');
+  const [, , width, height] = (svg.documentElement.getAttribute('viewBox') ?? '')
+    .split(' ')
+    .map(Number);
+  expect(width).toBe(16384);
+  await expect
+    .element(studio.getByText(`first-page.svg · ${width} by ${height} px`, { exact: true }))
+    .toBeVisible();
+  await expect(
+    exportImage(
+      project,
+      project.spec,
+      { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'custom', width: 16384 }, scale: 1 },
+      768,
+    ),
+  ).rejects.toThrow(
+    `Image ${width} by ${height} at 1x exceeds the 16777216 pixel limit. Largest available scale: 0x.`,
+  );
 });

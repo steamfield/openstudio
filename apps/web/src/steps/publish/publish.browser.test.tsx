@@ -99,8 +99,34 @@ test('charts offer PNG, SVG and JPG while tables disable JPG', async () => {
   for (const name of ['PNG', 'SVG', 'JPG'])
     await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeVisible();
 
-  await publishTable(studio);
-  // A table keeps PNG selected and explains its unavailable format.
+  await formats(studio).getByText('JPG', { exact: true }).click();
+  await studio
+    .getByRole('radiogroup', { name: 'Size', exact: true })
+    .getByText('Social card', { exact: true })
+    .click();
+  await expect
+    .element(formats(studio).getByRole('radio', { name: 'JPG', exact: true }))
+    .toBeChecked();
+  await expect
+    .element(
+      studio
+        .getByRole('radiogroup', { name: 'Size', exact: true })
+        .getByRole('radio', { name: 'Social card', exact: true }),
+    )
+    .toBeChecked();
+  await goToTab(studio, 'Chart type');
+  await studio
+    .getByRole('grid', { name: 'Tables and maps', exact: true })
+    .getByRole('row', { name: 'Table', exact: true })
+    .click();
+  await step(studio, /^Publish(, \d+ checks?)?$/).click();
+  await expect
+    .element(
+      studio
+        .getByRole('radiogroup', { name: 'Size', exact: true })
+        .getByRole('radio', { name: 'Chart size', exact: true }),
+    )
+    .toBeChecked();
   await expect.element(radios).toHaveLength(3);
   await expect.element(radios.nth(0)).toHaveAccessibleName('PNG');
   await expect.element(radios.nth(1)).toHaveAccessibleName('SVG');

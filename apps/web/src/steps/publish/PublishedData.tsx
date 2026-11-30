@@ -2,7 +2,6 @@
 
 import { publishedSentence, shippedData } from '@openstudio/core/shipped-data';
 import { type JSX, useMemo } from 'react';
-import { downloadData } from '../../editor/commands/downloads';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button } from '../../ui';
 
@@ -11,7 +10,7 @@ export type PublishedDataProps = Record<never, never>;
 
 /** States which columns and rows leave with the chart. */
 export function PublishedData(_props: PublishedDataProps = {}): JSX.Element {
-  const { state, dispatch } = useEditor();
+  const { state, downloadData } = useEditor();
   const project = state.history.present;
   const { lead, text } = useMemo(() => publishedSentence(shippedData(project)), [project]);
   return (
@@ -20,14 +19,7 @@ export function PublishedData(_props: PublishedDataProps = {}): JSX.Element {
         <strong className="type-body-strong text-ink">{lead}</strong> {text}
       </p>
       <div className="flex">
-        <Button
-          variant="ghost"
-          isDisabled={state.exporting}
-          onPress={() => {
-            downloadData(project);
-            dispatch({ type: 'exportEnded', message: 'Your CSV export is ready.' });
-          }}
-        >
+        <Button variant="text" isDisabled={state.exporting} onPress={downloadData}>
           Download data
         </Button>
       </div>
