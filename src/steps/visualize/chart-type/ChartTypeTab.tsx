@@ -23,7 +23,11 @@ export function ChartTypeTab(): JSX.Element {
       <ColumnsSection {...props} />
       <Suggestions {...props} />
       <Gallery {...props} />
-      <CommitAlert failure={commit.failure} />
+      <CommitAlert
+        failure={commit.failure}
+        onApplied={commit.clear}
+        onRefused={(message) => commit.attempt(() => ({ ok: false, reason: 'refused', message }))}
+      />
     </div>
   );
 }
