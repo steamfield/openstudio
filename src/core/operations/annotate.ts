@@ -14,8 +14,15 @@ import {
 } from '../edit';
 import { type StudioProject, updateSpec } from '../project';
 import { withAnnotationIds } from '../project-format/annotation-ids';
-import type { SupportedSpec } from '../spec-kind';
-import { anchorOf, findNote, noteLabel, readAnnotationRef, requireChart } from './annotation-input';
+import { chartOf, type SupportedSpec } from '../spec-kind';
+import {
+  anchorOf,
+  findNote,
+  noteAxes,
+  noteLabel,
+  readAnnotationRef,
+  requireChart,
+} from './annotation-input';
 import {
   callInput,
   defineOperation,
@@ -41,9 +48,29 @@ export interface AnnotationDraft {
 /**
  * Build the annotation with authored anchors and a stable id.
  * @throws {OperationRefusedError} When an anchor is blank or a quantitative anchor is not numeric.
+ * @throws {OperationInputError} When a numeric or temporal range does not increase.
  */
 export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: string): Annotation {
-  if (draft.kind === 'range') throw new Error('not implemented');
+  if (draft.kind === 'range') {
+    const start = draft.start ?? '';
+    const end = draft.end ?? '';
+    if (!start.trim() || !end.trim())
+      throw new OperationRefusedError('Enter both ends of the range.');
+    const first = anchorOf(chart, draft.axis, start);
+    const last = anchorOf(chart, draft.axis, end);
+    const type = chart.encoding[draft.axis]?.type;
+    const a = type === 'temporal' ? Date.parse(start) : first;
+    const b = type === 'temporal' ? Date.parse(end) : last;
+    if ((type === 'quantitative' || type === 'temporal') && a >= b)
+      throw new OperationInputError('The range has to end after it starts.');
+    return {
+      id,
+      type: 'range',
+      [`${draft.axis}1`]: first,
+      [`${draft.axis}2`]: last,
+      label: draft.text,
+    };
+  }
   if (draft.kind === 'text') {
     return {
       id,
@@ -51,7 +78,6 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
       x: anchorOf(chart, 'x', draft.x),
       y: anchorOf(chart, 'y', draft.y),
       text: draft.text,
-      responsive: false,
     };
   }
   return {
@@ -60,18 +86,21 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
     [draft.axis]: anchorOf(chart, draft.axis, draft[draft.axis]),
     label: draft.text,
     style: 'dashed',
-    responsive: false,
   };
 }
 
 function readDraft(input: unknown): AnnotationDraft {
   readObject(input, 'draft');
+  const kind = readOneOf(input, ['draft', 'kind'], ['text', 'range', 'refline']);
   return {
-    kind: readOneOf(input, ['draft', 'kind'], ['text', 'refline']),
+    kind,
     axis: readOneOf(input, ['draft', 'axis'], ['x', 'y']),
     x: readString(input, ['draft', 'x']),
     y: readString(input, ['draft', 'y']),
     text: readString(input, ['draft', 'text']),
+    ...(kind === 'range'
+      ? { start: readString(input, ['draft', 'start']), end: readString(input, ['draft', 'end']) }
+      : {}),
   };
 }
 
@@ -121,22 +150,43 @@ export const annotateOperations = [
   defineOperation({
     name: 'text.setAltText',
     callInput: callInput<{ text: string }>(),
-    parse: (input) => ({ text: readString(input, 'text') }),
-    label: () => {
-      throw new Error('not implemented');
-    },
-    run: () => {
-      throw new Error('not implemented');
+    parse: (input) => ({ text: readString(input, 'text').trim() }),
+    label: ({ text }) => (text ? 'Set the alt text' : 'Use automatic alt text'),
+    run(project, { text }) {
+      const chart = chartOf(project.spec);
+      if (!chart)
+        throw new OperationRefusedError(
+          'Alt text applies to charts. Tables and maps describe themselves.',
+        );
+      const { description: _description, a11y, ...rest } = chart;
+      const { description: _alt, ...otherA11y } = a11y ?? {};
+      const nextA11y = text ? { ...otherA11y, description: text } : otherA11y;
+      return updateSpec(project, {
+        ...rest,
+        ...(Object.keys(nextA11y).length ? { a11y: nextA11y } : {}),
+      });
     },
   }),
   defineOperation({
     name: 'annotation.add',
     callInput: callInput<{ draft: AnnotationDraft }>(),
     parse: readDraft,
-    label: ({ text }) => `Add ${noteLabel(text)}`,
+    label: (draft) =>
+      draft.kind === 'text'
+        ? `Add ${noteLabel(draft.text)}`
+        : draft.kind === 'range'
+          ? draft.text
+            ? `Add the range “${draft.text}”`
+            : 'Add the range'
+          : `Add a line at ${draft[draft.axis].trim()}`,
     run(project, draft, context) {
       const chart = requireChart(project);
-      if (!draft.text.trim()) throw new OperationRefusedError('Enter text for the annotation.');
+      if (draft.kind === 'text' && !draft.text.trim())
+        throw new OperationRefusedError('Enter text for the annotation.');
+      if (draft.kind !== 'text' && !noteAxes(chart)[draft.kind === 'range' ? 'range' : 'line'])
+        throw new OperationRefusedError(
+          'Range and Line need an axis of numbers or dates. Text notes still work.',
+        );
       const id = context.newId();
       const annotation = annotationFrom(chart, draft, id);
       const repaired = withAnnotationIds(chart, id);
@@ -177,6 +227,7 @@ export const annotateOperations = [
 ] as const satisfies readonly AnyOperationDef[];
 
 /** Reads authored alt text. @throws Never. */
-export function altTextOf(_spec: SupportedSpec): string {
-  return '';
+export function altTextOf(spec: SupportedSpec): string {
+  const chart = chartOf(spec);
+  return chart ? (chart.a11y?.description ?? chart.description ?? '') : '';
 }

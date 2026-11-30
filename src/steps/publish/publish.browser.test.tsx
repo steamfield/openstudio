@@ -157,18 +157,32 @@ for (const slices of [14, 6]) {
       .toHaveAttribute('aria-selected', 'true');
     await step(studio, /^Publish(, \d+ checks?)?$/).click();
     const crowded = checks(studio).getByText(/^\d+ series compete for color\./);
+    const checkRows = checks(studio).getByRole('listitem');
+    const advice = 'Alt text is automatic. Write one in Annotate.';
     if (slices === 14) {
       await expect
         .element(crowded)
         .toHaveTextContent(
           '14 series compete for color. Highlight an authored focus or use small multiples.',
         );
-      await expect.element(checks(studio).getByRole('listitem')).toHaveLength(1);
+      await expect.element(checkRows).toHaveLength(2);
+      await expect
+        .element(
+          checkRows
+            .nth(0)
+            .getByText(
+              '14 series compete for color. Highlight an authored focus or use small multiples.',
+              { exact: true },
+            ),
+        )
+        .toBeVisible();
+      await expect.element(checkRows.nth(1).getByText(advice, { exact: true })).toBeVisible();
       await expect.element(checks(studio).getByText('1 open', { exact: true })).toBeVisible();
       await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish, 1 check');
     } else {
       await expect.element(crowded).not.toBeInTheDocument();
-      await expect.element(checks(studio).getByRole('listitem')).not.toBeInTheDocument();
+      await expect.element(checkRows).toHaveLength(1);
+      await expect.element(checkRows.nth(0).getByText(advice, { exact: true })).toBeVisible();
       await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
       await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish');
     }
