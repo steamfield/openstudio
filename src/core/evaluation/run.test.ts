@@ -31,14 +31,14 @@ it('reports the differing pointer, expected value, and actual value', () => {
   };
   expect(runEvaluationCase(testCase, loadFixture)).toEqual({
     pass: false,
-    pointer: '/spec/mark',
-    expected: 'line',
-    actual: 'bar',
+    pointer: '/chartType',
+    expected: 'bar',
+    actual: 'grouped-bar',
   });
 });
 
 const REVENUE = 'revenue.studio.json';
-const CHOOSE_BARS = { name: 'chartType.choose', input: { type: 'bar' } } as const;
+const CHOOSE_BARS = { name: 'chartType.choose', input: { type: 'grouped-bar' } } as const;
 const COLOR_ACME = {
   name: 'colors.setSeriesColor',
   input: { ref: 'series:Acme', color: '#c0392b' },
@@ -51,7 +51,7 @@ it.each([
     name: 'Choose Bars',
     operation: CHOOSE_BARS,
     refused: MISSING_ACME,
-    message: `Choose Bars: Expected refusal "${MISSING_ACME}", but the operations succeeded ("Change chart type to Bars").`,
+    message: `Choose Bars: Expected refusal "${MISSING_ACME}", but the operations succeeded ("Change chart type to Grouped bar").`,
   },
   {
     name: 'Wrong refusal',

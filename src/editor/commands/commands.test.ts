@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorRoute } from '../../app/routes';
-import { compose } from '../../core/composition';
+import { chartTypeDef } from '../../core/chart-types/registry';
 import type { TypedOperationCall } from '../../core/operations/registry';
 import { OperationRefusedError } from '../../core/operations/types';
 import { MAX_PROJECT_BYTES, newProject, prepareProject } from '../../core/project';
@@ -297,17 +297,15 @@ describe('editor commands: chart type edits', () => {
     const original = newProject(revenueSpec);
     const start = stateWith(original);
     const { commands, dispatched } = commandsOver(start);
-    const roles = {
-      x: 'year',
-      y: 'revenue',
-      series: 'company',
-      end: '',
-    };
-    const spec = compose(original.spec, 'area', roles);
+    const spec = chartTypeDef('stacked-area')!.build(original.spec, {
+      labels: ['year'],
+      values: ['revenue'],
+      groupBy: ['company'],
+    });
     const composition: TypedOperationCall = {
       name: 'chartType.choose',
       input: {
-        type: 'area',
+        type: 'stacked-area',
         assignment: { labels: ['year'], values: ['revenue'], groupBy: ['company'] },
       },
     };
@@ -315,7 +313,7 @@ describe('editor commands: chart type edits', () => {
     const changed = dispatched.reduce(editorReducer, start);
     expect(changed.history.present).toMatchObject({
       spec,
-      chartType: 'area',
+      chartType: 'stacked-area',
       source: original.source,
     });
   });

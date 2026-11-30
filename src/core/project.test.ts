@@ -12,7 +12,9 @@ import {
 } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../samples/patterns';
-import { compose, encodingFields } from './composition';
+import { deriveChartType } from './chart-type';
+import { chartTypeDef } from './chart-types/registry';
+import { encodingFields } from './composition';
 import { importDelimited } from './document';
 import { newProject, parseProject, prepareProject, replaceSource, updateSpec } from './project';
 import { stepsFromPreparation } from './recipe/legacy';
@@ -84,19 +86,16 @@ describe('authoring with public package artifacts', () => {
     const input = ['bar', 'lollipop', 'range'].includes(kind)
       ? { ...table, data: table.data.map((row) => ({ ...row, place: `${row.place} ${row.year}` })) }
       : table;
-    const spec = compose(input, kind, {
-      x:
-        kind === 'bar' ||
-        kind === 'point' ||
-        kind === 'histogram' ||
-        kind === 'range' ||
-        kind === 'lollipop'
-          ? 'value'
-          : 'year',
-      y: kind === 'bar' || kind === 'range' || kind === 'lollipop' ? 'place' : 'value',
-      series: kind === 'line' || kind === 'area' ? 'place' : '',
-      end: 'upper',
-    });
+    const assignment =
+      kind === 'point'
+        ? { x: ['value'], y: ['value'] }
+        : kind === 'histogram'
+          ? { values: ['value'] }
+          : kind === 'line' || kind === 'area'
+            ? { labels: ['year'], values: ['value'], groupBy: ['place'] }
+            : { labels: ['place'], values: ['value'], end: ['upper'] };
+    const spec = chartTypeDef(kind === 'area' ? 'stacked-area' : kind)!.build(input, assignment);
+    if (kind === 'area') expect(deriveChartType(spec)).toBe('stacked-area');
     expect(spec.chrome).toEqual(table.chrome);
     expect(spec.data).toBe(input.data);
     const layout = compileChart(spec, viewport);
@@ -104,15 +103,9 @@ describe('authoring with public package artifacts', () => {
     expect(JSON.stringify(layout.marks)).not.toContain('NaN');
   });
   it('compiles data format, refline and table visualization settings', () => {
-    const chart = compose(
+    const chart = chartTypeDef('bar')!.build(
       { ...table, data: table.data.filter((row) => row.year === '2024') },
-      'bar',
-      {
-        x: 'value',
-        y: 'place',
-        series: '',
-        end: '',
-      },
+      { labels: ['place'], values: ['value'] },
     ) as ChartSpec;
     const layout = compileChart(
       {
@@ -169,15 +162,9 @@ describe('authoring with public package artifacts', () => {
 
 describe('project fidelity at authoring boundaries', () => {
   it('rejects replacement or edited source rows that introduce implicit category aggregation', () => {
-    const chart = compose(
+    const chart = chartTypeDef('bar')!.build(
       { ...table, data: table.data.filter((row) => row.year === '2024') },
-      'bar',
-      {
-        x: 'value',
-        y: 'place',
-        series: '',
-        end: '',
-      },
+      { labels: ['place'], values: ['value'] },
     );
     const project = newProject(chart);
     const replacement = importDelimited('place,year,value,upper\nC,2024,10,12\nC,2025,20,22');
@@ -200,12 +187,7 @@ describe('project fidelity at authoring boundaries', () => {
     const prepared = prepareProject(newProject(table), stepsFromPreparation(preparation));
     const project = updateSpec(
       prepared,
-      compose(prepared.spec, 'bar', {
-        x: 'value',
-        y: 'place',
-        series: '',
-        end: '',
-      }),
+      chartTypeDef('bar')!.build(prepared.spec, { labels: ['place'], values: ['value'] }),
     );
     expect(() =>
       prepareProject(
@@ -217,29 +199,25 @@ describe('project fidelity at authoring boundaries', () => {
   it('rejects unsupported lollipop axes and keeps one observation per category and series', () => {
     const input = { ...table, data: table.data.filter((row) => row.year === '2024') };
     expect(() =>
-      compose(input, 'lollipop', {
-        x: 'place',
-        y: 'value',
-        series: '',
-        end: '',
-      }),
+      chartTypeDef('lollipop')!.build(input, { labels: ['value'], values: ['place'] }),
     ).toThrow('numeric X');
-    const grouped = compose(table, 'lollipop', {
-      x: 'value',
-      y: 'place',
-      series: 'year',
-      end: '',
+    const categoricalYears = {
+      ...table,
+      fields: { ...table.fields, year: { type: 'text' as const } },
+    };
+    const grouped = chartTypeDef('lollipop')!.build(categoricalYears, {
+      labels: ['place'],
+      values: ['value'],
+      groupBy: ['year'],
     });
     expect(
       compileChart(grouped, viewport).marks.filter((mark) => mark.type === 'point'),
     ).toHaveLength(3);
     expect(() =>
-      compose({ ...table, data: [...table.data, table.data[0]] }, 'lollipop', {
-        x: 'value',
-        y: 'place',
-        series: 'year',
-        end: '',
-      }),
+      chartTypeDef('lollipop')!.build(
+        { ...categoricalYears, data: [...table.data, table.data[0]] },
+        { labels: ['place'], values: ['value'], groupBy: ['year'] },
+      ),
     ).toThrow('filter or summarize');
   });
   it('offers transform outputs for chart composition while table conversion keeps source rows', () => {
@@ -255,10 +233,13 @@ describe('project fidelity at authoring boundaries', () => {
       },
     };
     expect(encodingFields(source)).toEqual(['place', 'average']);
-    const composed = compose(source, 'line', { x: 'place', y: 'average', series: '', end: '' });
+    const composed = chartTypeDef('line')!.build(source, {
+      labels: ['place'],
+      values: ['average'],
+    });
     expect(composed).toMatchObject({ transform: source.transform, data: source.data });
     expect(compileChart(composed, viewport).marks.some((mark) => mark.type === 'line')).toBe(true);
-    const asTable = compose(source, 'table', { x: '', y: '', series: '', end: '' }) as TableSpec;
+    const asTable = chartTypeDef('table')!.build(source, {}) as TableSpec;
     expect(asTable.data).toEqual(source.data);
     expect(asTable.columns.map((column) => column.key)).not.toContain('average');
   });
@@ -321,7 +302,7 @@ describe('project fidelity at authoring boundaries', () => {
     );
     const chart = updateSpec(
       prepared,
-      compose(prepared.spec, 'bar', { x: 'Row count', y: 'place', series: '', end: '' }),
+      chartTypeDef('bar')!.build(prepared.spec, { labels: ['place'], values: ['Row count'] }),
     );
     const imported = importDelimited(
       'place,year,value,upper\nC,2024,10,12\nC,2025,20,22\nC,2026,30,32',
@@ -414,11 +395,9 @@ describe('project fidelity at authoring boundaries', () => {
         filter: { field: 'year', value: '2024' },
       }),
     );
-    const chart = compose(filtered.spec, 'bar', {
-      x: 'value',
-      y: 'place',
-      series: '',
-      end: '',
+    const chart = chartTypeDef('bar')!.build(filtered.spec, {
+      labels: ['place'],
+      values: ['value'],
     }) as ChartSpec;
     const faceted = updateSpec(filtered, {
       ...chart,
@@ -448,13 +427,10 @@ describe('project fidelity at authoring boundaries', () => {
     );
     const chart = updateSpec(
       prepared,
-      compose(prepared.spec, 'bar', { x: 'value', y: 'place', series: '', end: '' }),
+      chartTypeDef('bar')!.build(prepared.spec, { labels: ['place'], values: ['value'] }),
     );
     expect(() => prepareProject(chart, stepsFromPreparation({}))).toThrow('filter or summarize');
-    const asTable = updateSpec(
-      chart,
-      compose(chart.spec, 'table', { x: '', y: '', series: '', end: '' }),
-    );
+    const asTable = updateSpec(chart, chartTypeDef('table')!.build(chart.spec, {}));
     expect(prepareProject(asTable, stepsFromPreparation({})).spec.data).toEqual(table.data);
   });
   it('migrates v8 saved specs and studio projects to valid v9 documents', () => {
@@ -506,18 +482,16 @@ describe('project fidelity at authoring boundaries', () => {
     expect(validateSpec(reopenedChart).valid).toBe(true);
   });
   it('requires an explicit preparation choice before drawing overlapping category observations', () => {
-    expect(() => compose(table, 'bar', { x: 'value', y: 'place', series: '', end: '' })).toThrow(
-      'filter or summarize',
-    );
+    expect(() =>
+      chartTypeDef('bar')!.build(table, { labels: ['place'], values: ['value'] }),
+    ).toThrow('filter or summarize');
     expect(() =>
       prepareProject(
         newProject(
-          compose({ ...table, data: table.data.slice(0, 1) }, 'bar', {
-            x: 'value',
-            y: 'place',
-            series: '',
-            end: '',
-          }),
+          chartTypeDef('bar')!.build(
+            { ...table, data: table.data.slice(0, 1) },
+            { labels: ['place'], values: ['value'] },
+          ),
         ),
         stepsFromPreparation({ summary: { groupby: ['year'], field: 'value', op: 'mean' } }),
       ),
