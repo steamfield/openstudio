@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 import type { RepeatedObservationsError } from '../core/composition';
-import { type RepeatRetry, repeatFixes } from '../core/operations/repeat-fixes';
+import { availableRepeatFixes, type RepeatRetry } from '../core/operations/repeat-fixes';
 import { Button } from '../ui';
 import { useEditor } from './EditorProvider';
 
@@ -24,7 +24,7 @@ export function RepeatFixes({
   const commands = useEditor();
   return (
     <>
-      {repeatFixes(error, retry).map((fix) => (
+      {availableRepeatFixes(commands.state.history.present, error, retry).map((fix) => (
         <Button
           key={fix.label}
           onPress={() => {

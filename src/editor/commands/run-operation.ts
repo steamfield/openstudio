@@ -1,4 +1,8 @@
+/** Runs editor operations and dispatches their changes and refusal notices. */
+
 import { applyOperation, applyOperations } from '../../core/operations/apply';
+import type { TypedOperationCall } from '../../core/operations/registry';
+import { isRepeatRetry, repeatsCause } from '../../core/operations/repeat-fixes';
 import type { OperationCall, OperationResult } from '../../core/operations/types';
 import type { StudioProject } from '../../core/project';
 import type { CommandDeps } from './commands';
@@ -68,6 +72,22 @@ export function runOperation(
   const result = applyOperationResult(deps, call);
   if (!result.ok) report(result.message);
   return result.ok;
+}
+
+/**
+ * Applies a change and offers repeat recovery only when it can retry the refused call.
+ * @throws Never.
+ */
+export function applyWithNotice(deps: CommandDeps, call: TypedOperationCall): boolean {
+  const result = applyOperationResult(deps, call);
+  if (result.ok) return true;
+  const error = repeatsCause(result.cause);
+  deps.dispatch({
+    type: 'noticeShown',
+    message: result.message,
+    ...(error && isRepeatRetry(call) && { repeats: { error, retry: call } }),
+  });
+  return false;
 }
 
 /**

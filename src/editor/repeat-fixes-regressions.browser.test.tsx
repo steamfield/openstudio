@@ -1,4 +1,4 @@
-/** Refused repeat fixes report on the surface where the author pressed them. */
+/** Repeat recovery availability and cleanup on each refusal surface. */
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { expect, test } from 'vitest';
@@ -7,7 +7,6 @@ import { downloadProject, goToTab, importData } from '../test/data-step';
 import { editCell } from '../test/grid';
 import { renderStudio } from '../test/studio';
 
-const refusal = 'Choose distinct, available grouping fields and a separate summary field.';
 const repeats = '1 category repeats. Sum them, average them, or show a table.';
 
 function calculatedChart(mark: 'bar' | 'line', repeated = true): ChartSpec {
@@ -40,7 +39,7 @@ function calculatedChart(mark: 'bar' | 'line', repeated = true): ChartSpec {
   };
 }
 
-test('a refused tab fix replaces the tab alert without a global notice or partial edit', async () => {
+test('a calculated Value offers only Show a table on the tab as one undoable edit', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/chart-type',
     project: newProject(calculatedChart('line')),
@@ -52,24 +51,41 @@ test('a refused tab fix replaces the tab alert without a global notice or partia
     .click();
   const alert = studio.getByRole('tabpanel').getByRole('alert');
   await expect.element(alert.getByText(repeats, { exact: true })).toBeVisible();
-  await alert.getByRole('button', { name: 'Sum', exact: true }).click();
-  await expect.element(alert).toHaveTextContent(refusal);
-  await expect.element(alert.getByRole('button')).not.toBeInTheDocument();
+  await expect.element(alert.getByRole('button')).toHaveLength(1);
+  await expect.element(alert.getByRole('button')).toHaveAccessibleName('Show a table');
+  for (const name of ['Sum', 'Average'])
+    await expect.element(alert.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
   await expect.element(studio.getByRole('alert')).toHaveLength(1);
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
     .not.toBeInTheDocument();
   expect(await downloadProject(studio)).toEqual(before);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await alert.getByRole('button', { name: 'Show a table', exact: true }).click();
+  await expect.element(alert).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
+    .not.toBeInTheDocument();
+  const after = await downloadProject(studio);
+  expect(after.chartType).toBe('table');
+  expect(after.source).toEqual(before.source);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Show a table');
+  await undo.click();
+  expect(await downloadProject(studio)).toEqual(before);
+  await expect.element(undo).toBeDisabled();
 });
 
-test('a refused saved-chart fix stays on the banner and leaves the other fixes available', async () => {
+test('a calculated Value offers only Show a table on the canvas as one undoable edit', async () => {
   const studio = await renderStudio({ project: newProject(calculatedChart('bar')) });
   const before = await downloadProject(studio);
   const canvas = studio.getByRole('main', { name: 'Canvas', exact: true });
   await expect.element(canvas.getByText(repeats, { exact: true })).toBeVisible();
-  await canvas.getByRole('button', { name: 'Average', exact: true }).click();
-  await expect.element(canvas.getByRole('alert').getByText(refusal, { exact: true })).toBeVisible();
+  const fixes = canvas.getByRole('button', { name: /^(Sum|Average|Show a table)$/ });
+  await expect.element(fixes).toHaveLength(1);
+  await expect.element(fixes).toHaveAccessibleName('Show a table');
+  for (const name of ['Sum', 'Average'])
+    await expect.element(canvas.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('region', { name: 'Notification', exact: true }))
     .not.toBeInTheDocument();
@@ -80,12 +96,15 @@ test('a refused saved-chart fix stays on the banner and leaves the other fixes a
   const after = await downloadProject(studio);
   expect(after.chartType).toBe('table');
   expect(after.source).toEqual(before.source);
-  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Show a table');
+  await undo.click();
   expect(await downloadProject(studio)).toEqual(before);
+  await expect.element(undo).toBeDisabled();
   await expect.element(canvas.getByText(repeats, { exact: true })).toBeVisible();
 });
 
-test('a refused Data fix replaces the notice and keeps the source edit unapplied', async () => {
+test('a calculated Value offers only Show a table in the Data notice with the refused edit', async () => {
   const studio = await renderStudio({
     hash: '#/data',
     project: newProject(calculatedChart('bar', false)),
@@ -94,12 +113,34 @@ test('a refused Data fix replaces the notice and keeps the source edit unapplied
   await editCell(studio, 'Region', 2, 'North');
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect.element(notice.getByText(repeats, { exact: true })).toBeVisible();
-  await notice.getByRole('button', { name: 'Sum', exact: true }).click();
-  await expect.element(notice.getByText(refusal, { exact: true })).toBeVisible();
-  for (const name of ['Sum', 'Average', 'Show a table'])
+  await expect
+    .element(notice.getByRole('button', { name: /^(Sum|Average|Show a table)$/ }))
+    .toHaveLength(1);
+  await expect
+    .element(notice.getByRole('button', { name: 'Show a table', exact: true }))
+    .toBeVisible();
+  await expect.element(notice.getByRole('button')).toHaveLength(2);
+  await expect
+    .element(notice.getByRole('button', { name: 'Dismiss notification', exact: true }))
+    .toBeVisible();
+  for (const name of ['Sum', 'Average'])
     await expect.element(notice.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
   expect(await downloadProject(studio)).toEqual(before);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+  await notice.getByRole('button', { name: 'Show a table', exact: true }).click();
+  await expect.element(notice).not.toBeInTheDocument();
+  const after = await downloadProject(studio);
+  expect(after.chartType).toBe('table');
+  expect(after.source).toEqual([
+    before.source[0],
+    { ...before.source[1], Region: 'North' },
+    before.source[2],
+  ]);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription('Show a table');
+  await undo.click();
+  expect(await downloadProject(studio)).toEqual(before);
+  await expect.element(undo).toBeDisabled();
 });
 
 test('Sum clears a Data repeat notice after applying the edit and summary', async () => {

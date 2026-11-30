@@ -1,12 +1,11 @@
 /** Operations for choosing a gallery type or the first buildable suggestion. */
 import { CHART_TYPE_LABELS, type ChartTypeId, deriveChartType } from '../chart-type';
 import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
-import { carryOver } from '../chart-types/carry-over';
 import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
 import { suggestChartTypes } from '../chart-types/suggest';
 import type { ColumnAssignment, RoleId } from '../chart-types/types';
 import { CompositionError, encodingRows } from '../composition';
-import { type StudioProject, updateSpec } from '../project';
+import type { StudioProject } from '../project';
 import { buildColumnAssignment, columnInputSpec } from './columns';
 import {
   callInput,
@@ -48,8 +47,7 @@ function choose(
     assignment ??
     autoAssign(def, profile, encodingRows(inputSpec), readAssignment(project.spec, project.recipe));
   try {
-    const next = buildColumnAssignment(project, def, columns, context);
-    return updateSpec(next, carryOver(project.spec, next.spec));
+    return buildColumnAssignment(project, def, columns, context);
   } catch (cause) {
     if (!(cause instanceof CompositionError)) throw cause;
     throw new OperationRefusedError(cause.message, { cause });
@@ -101,8 +99,8 @@ export const chartTypeOperations = [
       readObject(input, []);
       return {};
     },
-    label: (_input, project) =>
-      `Change chart type to ${chartTypeDef(firstSuggestion(project, { now: () => 0, newId: () => '' }).chartType)?.name}`,
+    label: (_input, _before, after) =>
+      `Change chart type to ${chartTypeDef(deriveChartType(after.spec))?.name}`,
     run: (project, _input, context) => firstSuggestion(project, context),
   }),
 ] as const satisfies readonly AnyOperationDef[];
