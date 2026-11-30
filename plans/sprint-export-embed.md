@@ -126,12 +126,13 @@ Checkpoint: none
 Demo: on Publish, export a Social card PNG at 2x of a chart with notes (2400 × 1260, named from the title), a table's SVG, and "Download data"; `bun run build` writes `apps/web/dist/embed/files.json` and the runtime.
 Depends on: phase 2
 Scaffold: 16a61d1
+Tag: export-embed-phase-3
 Checkpoint: none
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | L | apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/Canvas.tsx, apps/web/src/editor/EditorProvider.tsx, apps/web/src/steps/publish/, apps/web/src/editor/state/, apps/web/src/styles/design-rules.test.ts, e2e/support/publish.ts, e2e/studio.spec.ts, e2e/table-export.spec.ts | RFC 11 Interface, Errors, Testing (Image, Download data, migrated) | | gpt-6.1-sol | merged | foreman/ee-p3a-image | image and data browser tests and migrated e2e pass |
-| b | M | packages/embed/src/, packages/embed/scripts/, apps/web/vite.config.ts, apps/web/package.json | RFC 11 Bundle build and output contract, runtime paragraph | | gpt-6.1-sol | running | foreman/ee-p3b-runtime | runtime browser tests and files.json fetch test pass |
+| b | M | packages/embed/src/, packages/embed/scripts/, apps/web/vite.config.ts, apps/web/package.json | RFC 11 Bundle build and output contract, runtime paragraph | | gpt-6.1-sol | merged | foreman/ee-p3b-runtime | runtime browser tests and files.json fetch test pass |
 
 #### Lane a brief
 
@@ -231,3 +232,4 @@ Checkpoint: none
 - 2026-11-30: lane 3/b opus review: 23 findings, all accepted and sent to the lane (plugin captured every /embed/ path including Vite module URLs; awaited first build; uncoalesced and racing rebuilds; untitled responsive iframes; fallback cropped at 150px; bfcache teardown; post-draw errors leaving an empty stage; loader import side effects; weak table, map and draw-failure tests). Size cuts routed to the same lane: readEmbedDocument split out of embed-document.ts, lazy createReader in mount. Measured runtime before fixes: 351,741 bytes gzip plus 10,256 for the stylesheet. Engine packaging (d3-geo and topojson in every chart page) is an upstream OpenChart item.
 - 2026-11-30: lane 3/a q4: a table's static export layout is taller than the live mount (60 rows at 16384: 3088 vs 3102.5), so table captions and area checks measure from a 1x SVG export; charts and maps keep size().
 - 2026-11-30: lane 3/a merged (7e45514, fixes 80465dd). Spot-checked cancellation (abort and a 10 s deadline destroy the mount and remove the host) and per-frame rounded width updates. Table PNG at 2x measured at exactly twice its SVG viewBox (1538 by 1660 from 769 by 830). Contrast on transparent: axis-label fill equal to the Theme export, decoded corner alpha 0.
+- 2026-11-30: lane 3/b merged (d8669c3, fixes 4465962, merge 4402ddf). Spot-checked the plugin: Vite's /@ and /node_modules/ URLs, non-files and traversal fall through to Vite. Runtime 329,205 bytes gzip for a chart page (339,461 with the stylesheet), down 22,542 after splitting readEmbedDocument out and loading the reader lazily. First gate after the merge: 16 browser files failed to load because the changed vite.config.ts gave the gate host a cold optimizer cache and Vite discovered react-dom/client mid-run and reloaded; react-dom/client is now pre-bundled for the browser project (cold local run shows no re-optimization). Gate rr 7/7. `bun run build` writes dist/embed/files.json with 13 files. Phase 3 tagged `export-embed-phase-3`.
