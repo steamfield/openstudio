@@ -3,11 +3,11 @@ import type { JSX } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { StepFooter } from '../StepFooter';
 import { ChecksSection } from './ChecksSection';
-import { ExportSection } from './ExportSection';
+import { ImageSection } from './ImageSection';
 
 /**
- * The Publish step's aside, as the Publish mock limited to Checks and Export:
- * {@link ChecksSection}, then {@link ExportSection}, then `<StepFooter/>`, which
+ * The Publish step's aside, as the Publish mock limited to Checks and Image:
+ * {@link ChecksSection}, then {@link ImageSection}, then `<StepFooter/>`, which
  * shows Back only.
  */
 
@@ -23,7 +23,7 @@ export function PublishStep(): JSX.Element {
         onOpenAnnotate={() => navigate({ name: 'visualize', tab: 'annotate' })}
         onPreview={(patch) => dispatch({ type: 'fixPreviewed', patch })}
       />
-      <ExportSection />
+      <ImageSection />
       <StepFooter />
     </div>
   );

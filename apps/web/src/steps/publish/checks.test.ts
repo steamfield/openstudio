@@ -1,7 +1,6 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { checkContext, checkMessage } from './checks';
-import { exportFormatOptions } from './export-formats';
 
 function check(overrides: Partial<DesignDiagnostic>): DesignDiagnostic {
   return {
@@ -29,12 +28,6 @@ describe('publish checks', () => {
   it('leads a failed check with its severity', () => {
     expect(checkContext(check({}))).toBe('warning · author · At 768 px');
     expect(checkContext(check({ severity: 'error' }))).toMatch(/^error · /);
-  });
-
-  it('exports a table as PNG or CSV and a chart as SVG, PNG or CSV', () => {
-    expect(exportFormatOptions(true).map((option) => option.value)).toEqual(['png', 'csv']);
-    expect(exportFormatOptions(false).map((option) => option.value)).toEqual(['svg', 'png', 'csv']);
-    expect(exportFormatOptions(false).map((option) => option.label)).toEqual(['SVG', 'PNG', 'CSV']);
   });
 });
 

@@ -11,10 +11,10 @@ import { useTableColumnSelect } from './useTableColumnSelect';
 
 /** The supported spec guard and type used by preview callers. @throws Never. */
 export { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
-/** Imperative preview controls. @throws Through export when rendering fails. */
+/** Imperative preview controls. @throws Never. */
 export type { PreviewHandle } from './preview-contract';
 
-/** Renders the visualization and exposes export and selection. @throws Never; rendering failures reach onError. */
+/** Renders the visualization and exposes selection. @throws Never; rendering failures reach onError. */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(props, ref) {
   const {
     spec,
@@ -45,11 +45,6 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   useImperativeHandle(
     ref,
     () => ({
-      export(format) {
-        if (!instance.current || error)
-          throw new Error(error || 'The visualization has not rendered yet.');
-        return instance.current.export({ format, scale: format === 'png' ? 2 : 1 });
-      },
       select(element) {
         if (interaction !== 'read' && instance.current?.kind === 'chart')
           instance.current.select(element);
@@ -61,7 +56,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         instance.current?.setPlacementTool(tool);
       },
     }),
-    [error, interaction],
+    [interaction],
   );
   useEffect(() => {
     const host = container.current;

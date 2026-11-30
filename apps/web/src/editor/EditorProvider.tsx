@@ -26,7 +26,6 @@ import { useUndoKeys } from './shortcuts';
 import {
   type PrimaryAction,
   type SaveBadge,
-  selectExportFormat,
   selectFailedChecks,
   selectHasData,
   selectIsChart,
@@ -42,7 +41,6 @@ import {
 import {
   type EditorAction,
   type EditorState,
-  type ExportFormat,
   editorReducer,
   initialEditorState,
 } from './state/state';
@@ -93,8 +91,6 @@ export interface EditorApi extends EditorCommands {
   saveBadge: SaveBadge;
   /** The screen's one primary button; each candidate is primary only when it is this one. */
   primaryAction: PrimaryAction;
-  /** The format an export produces. */
-  exportFormat: ExportFormat;
   /** Whether there is an edit to undo. */
   canUndo: boolean;
   /** Whether there is an edit to redo. */
@@ -125,7 +121,6 @@ type DerivedValues = Pick<
   | 'failedChecks'
   | 'saveBadge'
   | 'primaryAction'
-  | 'exportFormat'
   | 'canUndo'
   | 'canRedo'
   | 'undoLabel'
@@ -149,7 +144,6 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
   const failedChecks = selectFailedChecks(diagnostics);
   const saveBadge = selectSaveBadge(state);
   const primaryAction = selectPrimaryAction(state, route);
-  const exportFormat = selectExportFormat(state);
   const undoLabel = nextUndoLabel(history);
   const redoLabel = nextRedoLabel(history);
   return {
@@ -164,7 +158,6 @@ function useDerivedValues(state: EditorState, route: EditorRoute): DerivedValues
     failedChecks,
     saveBadge,
     primaryAction,
-    exportFormat,
     undoLabel,
     redoLabel,
     canUndo: undoLabel !== null,

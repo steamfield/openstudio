@@ -91,6 +91,8 @@ const rules: Rule[] = [
       'apps/web/src/styles/tokens.css',
       'apps/web/src/styles/app.css',
       'apps/web/src/editor/canvas/Preview.tsx',
+      // Off-screen image hosts render through OpenChart with the same font as the preview.
+      'apps/web/src/editor/commands/image-export.ts',
     ],
   },
   {

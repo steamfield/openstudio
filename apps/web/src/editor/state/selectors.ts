@@ -5,7 +5,7 @@ import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import type { BadgeTone, ButtonVariant } from '../../ui';
-import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
+import type { EditorNotice, EditorState, SaveStatus } from './state';
 
 /** The button that is the screen's one primary, or `none` when no button leads. */
 export type PrimaryAction = 'proceed' | 'export' | 'goToData' | 'downloadProject' | 'none';
@@ -108,12 +108,6 @@ export function selectFailedChecks(diagnostics: DesignDiagnostic[]): number {
 /** The save badge, which shows "Not saved" while writes are only kept in memory. */
 export function selectSaveBadge(state: EditorState): SaveBadge {
   return SAVE_BADGES[state.unavailableReason ? 'failed' : state.saveStatus];
-}
-
-/** The format an export produces: for a table the chosen CSV, else PNG (a table has no SVG). */
-export function selectExportFormat(state: EditorState): ExportFormat {
-  if (!selectIsTable(selectSpec(state))) return state.exportFormat;
-  return state.exportFormat === 'csv' ? 'csv' : 'png';
 }
 
 /** Whether the visualization has any rows to draw. */

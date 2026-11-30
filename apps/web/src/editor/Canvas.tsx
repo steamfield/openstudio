@@ -114,6 +114,16 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
     hasData,
     route,
   } = useEditor();
+  useEffect(() => {
+    const paper = paperRef.current;
+    if (!paper || isHidden) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0)
+        dispatch({ type: 'previewWidthChanged', width: entry.contentRect.width });
+    });
+    observer.observe(paper);
+    return () => observer.disconnect();
+  }, [paperRef, isHidden, dispatch]);
   const shownSpec = useShownValue(currentSpec, isHidden);
   const shownPreview = useShownValue(currentPreview, isHidden);
   const spec = shownSpec ?? currentSpec;

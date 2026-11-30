@@ -11,21 +11,23 @@ test('a download the browser refuses shows a danger notice without the raw error
     throw new DOMException('Blocked by the sandbox', 'SecurityError');
   });
   const exportButton = studio
-    .getByRole('group', { name: 'Export', exact: true })
-    .getByRole('button', { name: 'Export', exact: true });
+    .getByRole('group', { name: 'Image', exact: true })
+    .getByRole('button', { name: 'Export image', exact: true });
   await exportButton.click();
 
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
     .element(notice.getByRole('alert'))
-    .toHaveTextContent('The export could not be made. Switch to preview and try again.');
+    .toHaveTextContent('The image could not be made. Try again.');
   await expect.element(notice).not.toHaveTextContent('Blocked by the sandbox');
   expect(log.mock.calls).toEqual([['Export failed.', expect.any(DOMException)]]);
 
   click.mockRestore();
   const files = captureProjectDownload();
   await exportButton.click();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.svg']);
-  await expect.element(notice.getByText('Your SVG export is ready.')).toBeVisible();
+  await expect
+    .poll(() => files.map(({ name }) => name))
+    .toEqual(['amazon-pulls-away-from-its-peers.png']);
+  await expect.element(notice.getByText('Your PNG export is ready.')).toBeVisible();
   log.mockRestore();
 });

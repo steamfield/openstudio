@@ -109,18 +109,13 @@ const explicitPublication = prepareProject(
   chartPublication.recipe,
 );
 
-async function downloadCsv(studio: Awaited<ReturnType<typeof renderStudio>>): Promise<string> {
-  const csv = studio.getByRole('radio', { name: 'CSV', exact: true });
-  (await csv.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
-  await expect.element(csv).toBeChecked();
-
+async function downloadCsv(
+  studio: Awaited<ReturnType<typeof renderStudio>>,
+  name = 'chart.csv',
+): Promise<string> {
   const files = captureProjectDownload();
-  await studio
-    .getByRole('group', { name: 'Export', exact: true })
-    .getByRole('button', { name: 'Export', exact: true })
-    .click();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['openchart.csv']);
+  await studio.getByRole('button', { name: 'Download data', exact: true }).click();
+  await expect.poll(() => files.map(({ name }) => name)).toEqual([name]);
   return files[0].text;
 }
 
@@ -135,7 +130,9 @@ test('the ranking sample publishes its country labels with every population', as
       exact: true,
     });
   await expect.element(sentence).toBeVisible();
-  expect(csvParseRows(await downloadCsv(studio))).toEqual([
+  expect(
+    csvParseRows(await downloadCsv(studio, 'two-countries-more-than-a-billion-people-each.csv')),
+  ).toEqual([
     ['country', 'population'],
     ...populationByCountry.data.map(({ country, population }) => [country, String(population)]),
   ]);
