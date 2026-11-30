@@ -1,6 +1,6 @@
 # RFC 05 technical design: chart type gallery and catalog
 
-> **Status:** REVIEWED (2026-11-29, devil's-advocate)
+> **Status:** REVIEWED (2026-11-29, devil's-advocate); IMPLEMENTED (2026-11-30); amended 2026-11-30 for calculated Values (see "The fold as a `FoldTransform`")
 > **Product plan:** [05 Chart type gallery and catalog](../05-chart-catalog.md)
 > **Execution plan:** [sprint-chart-catalog.md](../sprint-chart-catalog.md) (critiqued, not started)
 > **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `NoData` (Visualize before any data); `ChartType` (Chart type, suggestions in a row); `ChartTypeTags` (Chart type, suggestions as tags); `Phone` (Visualize on a phone); `Pickers` (Field and color pickers); `DataRecipe` (Data, a recipe step broken after a replace); `ColumnsValues` (Chart type, five series and the Values picker open); `ColumnsRoles` (Columns roles, repeated categories and tile focus); `PhoneSheets` (Chart type, Annotate and Publish on a phone).
@@ -294,7 +294,7 @@ Each cause has exactly one surface. Today's dead-end sentence (`composition.ts:2
 
 ## Alternatives considered
 
-- **The fold as a `FoldTransform` in `spec.transform`.** Rejected: `checkVisualization` refuses a summary next to an authored transform (`prepare-spec.ts:128-131`), the Data step would not show the fold, and RFC 20 settled that steps created in Visualize are recipe steps owned by Columns.
+- **The fold as a `FoldTransform` in `spec.transform`.** Rejected: `checkVisualization` refuses a summary next to an authored transform (`prepare-spec.ts:128-131`), the Data step would not show the fold, and RFC 20 settled that steps created in Visualize are recipe steps owned by Columns. Amended 2026-11-30: when a chosen Value is calculated by the chart's own authored transforms, Columns writes the stack as a fold appended after them, since the recipe runs before those transforms and cannot see the column. The three reasons don't hold there: such a chart already refuses a Data summary, and its authored pipeline is already outside the Data step. Stacks of source columns stay recipe steps.
 - **Storing the assignment as a project field.** Rejected: the spec and recipe already record it, and a second copy could disagree with charts edited by scripts.
 - **Keeping `recommendCompositions`.** Rejected: it needs a question and roles, and it names four marks.
 - **Repeats as a standing condition the engine draws through.** Rejected: the engine would draw overlapping marks, which is exactly what the "never summed silently" rule exists to stop.

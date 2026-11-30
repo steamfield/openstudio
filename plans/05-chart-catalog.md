@@ -1,6 +1,6 @@
 # 05. Chart type gallery and catalog
 
-> **Status:** PLANNED (2026-11-29). The technical RFC is reviewed and the execution plan is written and critiqued; not started. Next: run the execution plan under `ce:deliver`
+> **Status:** DONE (2026-11-30). Merged to main and pushed (`catalog-phase-1` to `catalog-phase-5`, `catalog-final`); see [sprint-chart-catalog.md](sprint-chart-catalog.md). Follow-ups land on `fix/catalog-follow-ups` (see that plan's Log)
 > **Technical RFC:** [technical/05-chart-catalog.md](technical/05-chart-catalog.md) (reviewed 2026-11-29)
 > **Execution plan:** [sprint-chart-catalog.md](sprint-chart-catalog.md) (critiqued, not started)
 > **Author:** Riley Hilliard
