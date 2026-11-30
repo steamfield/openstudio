@@ -47,6 +47,7 @@ Phase 2 contracts: `MountOptions`, `MountedVisualization` and `mountVisualizatio
 
 ### Phase 1: workspace layout (MVP)
 
+Tag: export-embed-phase-1
 Demo: `bun run dev` opens the editor at http://127.0.0.1:6007 from `apps/web`, unchanged; `bun run build` writes `apps/web/dist` with the same file list as before; `rr gate` passes.
 Checkpoint: none (no timebox)
 Test cases:
@@ -61,7 +62,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | package.json, bun.lock, tsconfig.json, tsconfig.base.json, vite.config.ts, vitest.config.ts, playwright.config.ts, biome.json, index.html, .rr.yaml, .github/, scripts/, src/, public/, apps/, packages/, docs/, AGENTS.md, README.md, .claude/rules/, .gitignore, e2e/ | plans/technical/16-local-mode.md (Phases 0; Modules and boundaries) | | gpt-6.1-sol | running | foreman/ee-p1-migration | full gate green, same dist file list |
+| a | L | package.json, bun.lock, tsconfig.json, tsconfig.base.json, vite.config.ts, vitest.config.ts, playwright.config.ts, biome.json, index.html, .rr.yaml, .github/, scripts/, src/, public/, apps/, packages/, docs/, AGENTS.md, README.md, .claude/rules/, .gitignore, e2e/ | plans/technical/16-local-mode.md (Phases 0; Modules and boundaries) | | gpt-6.1-sol | merged | foreman/ee-p1-migration | full gate green, same dist file list |
 
 #### Lane a brief
 
@@ -158,3 +159,4 @@ Checkpoint: none
 - 2026-11-30: plan critique (sonnet DA, five findings). Applied to phase 1 by steering the running lane: (1) tests that resolve paths from `import.meta.dirname` (`parse.test.ts:261`, `core-boundary.test.ts`, `one-path.test.ts`, `design-rules.test.ts`) get their depth fixed and every scanner reports files scanned before and after; (2) non-TS fixtures (`test/fixtures/v1/*.studio.json?raw`, `spreadsheets/`) move with an export entry and are confirmed byte-identical; (4) the root keeps `"version"` for the workspace-version test. Rejected: (3) build check by names only, because the `/openstudio/` e2e run exercises `base` and `serve-dist.mjs`; (5) publish operations missing from contracts, because `published.getTheData` already exists in the project format and phase 4 (operations) tags before phase 5 (the switch and link).
 - 2026-11-30: lane 1/a dispatched to Codex (`foreman/ee-p1-migration`, gpt-6.1-sol) from 526e990.
 - 2026-11-30: owner direction: reviews are opus agents (no Codex in-run review), and moves use `git mv` or scripting, never hand copies. Lane 1/a steered accordingly before it had moved any file.
+- 2026-11-30: phase 1 tagged `export-embed-phase-1` (d715cdb). Commits: 7c314eb (813 `git mv` renames only), 1cf4b2e (paths, configs, imports), 25ec968 (review fixes). Opus lane review: five findings, all fixed (e2e scanned by the boundary test with a test-helper exception; scanner count floors replaced by per-folder checks; bars import check given a cwd; REPO renamed PACKAGE; stale paths in DESIGN.md and fixtures.test.ts). Gate: rr 7/7. Tests 4,162 to 4,170; build file list unchanged (21).
