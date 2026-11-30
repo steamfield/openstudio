@@ -104,7 +104,7 @@ Checkpoint: none
   - `selectionColor` is an option; `Preview.tsx` reads `--accent` and passes it (`mountRenderer.ts:42` today).
   - `update` never remounts or replays (live typing); on a failed update it destroys the renderer and reports through `onError`, then a later good spec mounts fresh (`Preview.tsx:225-233` today).
   - `onDrawn` fires after each draw, resize and replay with `{ layout, width, height }`; for charts and maps it keys off `data-oc-render-gen`, for tables when `createTable` or `update` returns. `whenDrawn()` awaits `document.fonts.ready` and then the next draw.
-  - `export({ format, scale, fonts })`: `svg` becomes `'svg-with-fonts'`, `scale` becomes `dpi` (scale × 96), `fonts` passes through, each `onFontWarning` family is logged once with `console.warn`. A table exports with `state: 'initial'` and refuses `jpg` with an Error naming the format.
+  - `export({ format, scale, fonts })`: `svg` becomes `'svg-with-fonts'`, `scale` becomes `dpi` (OpenChart's pixel multiplier, so dpi = scale), `fonts` passes through, each `onFontWarning` family is logged once with `console.warn`. A table exports with `state: 'initial'` and refuses `jpg` with an Error naming the format.
   - `PreviewHandle.export` stays for now and delegates to the mounted instance's `export` at scale 1 (phase 3 replaces it with an off-screen render). The current export tests keep passing.
   - `reader: true` starts `createReader` only in read mode, as `useChartInteraction.ts:49-56`.
 - Decisions already made: the editor keeps the reader (`reader: true`); the embed later passes `false`. `darkMode` is `'off'` from the editor until RFC 10.
