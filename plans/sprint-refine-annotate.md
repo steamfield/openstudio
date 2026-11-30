@@ -1977,15 +1977,189 @@ The `ChartRefine` "Descending" case is already gone (5/b). Check that `grep -rn 
 
 Demo: Refine, Vertical axis: set range 0 to empty, ticks, grid, prefix "$"; Publish warns when data falls outside the range.
 Depends on: phase 5
-Briefs: outline below; written while phase 5 runs.
+
+Decisions (settled 2026-11-30): rows the boards omit (Title, Show axis, Zero baseline) stay, in the brief's order; when an authored range exists the invalid-range body ends "The chart keeps its last range until this is fixed." (otherwise "…its automatic range…"); no percent control (the parsed `%` is kept, custom mode covers it); Date labels lists Automatic first; metas as drafted ("Time axis" for temporal axes); Publish copy "N points fall outside the Y axis." with context "Data · At W px". The Refine length check runs in Vitest browser mode (no Playwright boundary).
+
+**Corrected lane table**
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | src/steps/visualize/refine/AxisSection.tsx, src/steps/visualize/refine/FormatBuilder.tsx, src/steps/visualize/refine/DateFormatSelect.tsx, src/steps/visualize/refine/NumberFormatSelect.tsx, src/steps/visualize/refine/number-formats.ts, src/steps/visualize/refine/chart-options.ts, src/ui/NumberField.tsx, src/steps/publish/checks.ts, src/steps/visualize/refine/axes-regressions.browser.test.tsx | contracts, src/core/number-format.ts, src/core/refine/axis-scale-controls.ts, plans/design/mocks/Main.dc.html, plans/design/renders/Main.png, plans/design/mocks/Selected.dc.html, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-1.png, plans/design/renders/RefineVariants-2.png, plans/design/renders/RefineVariants-4.png, plans/design/mocks/Pickers.dc.html, plans/design/renders/Pickers.png | scaffold-written AxisSection.browser.test.tsx, FormatBuilder.browser.test.tsx, src/steps/publish/checks.test.ts additions | gpt-6.1-sol | pending |  | tests and typecheck pass; screenshots against Main.png (Vertical axis), RefineVariants-1/-2/-4 |
+| a | L | src/steps/visualize/refine/AxisSection.tsx, src/steps/visualize/refine/FormatBuilder.tsx (new), src/steps/visualize/refine/AxisRangeField.tsx (new), src/steps/visualize/refine/AxisDateFormat.tsx (new), src/steps/visualize/refine/axis-summary.ts (new), src/steps/visualize/refine/date-formats.ts (adds `AXIS_DATE_FORMATS` only), src/steps/visualize/refine/chart-options.ts, src/ui/NumberField.tsx, src/core/number-format.ts, src/steps/publish/checks.ts, src/steps/visualize/refine/axes-regressions.browser.test.tsx; plus heading and group-name edits only in RefineSections.browser.test.tsx, refine-sections-regressions.browser.test.tsx, ChartRefine.browser.test.tsx and refine-operations.browser.test.tsx | contracts, src/core/refine/axis-scale-controls.ts, src/core/operations/refine-axis-scale.ts, src/core/axis-ticks.ts, Main.dc.html/png, Selected.dc.html, RefineVariants.dc.html, RefineVariants-1/-2/-4.png, RefineHighlight.png, Pickers.dc.html/png, Publish.png | scaffold-written AxisSection.browser.test.tsx, FormatBuilder.browser.test.tsx, axis-summary.test.ts, RefineLength.browser.test.tsx, checks.test.ts additions, number-format.test.ts additions | gpt-6.1-sol | pending |  | listed tests, `bun run typecheck` and `bun run lint` pass; 1440×900 screenshots against Main.png (Vertical axis), RefineVariants-1, -2 and -4 |
 
+Changes from the outline:
+- DateFormatSelect.tsx and NumberFormatSelect.tsx are removed from Owns. Tables (TableColumnSection) and maps (MapRefine), as well as LabelsSection, use them; the axis gets its own components instead.
+- number-formats.ts is removed from Owns because nothing in it changes.
+- The Playwright case moves to Vitest browser mode (see conflicts).
 
+**Scaffold for phase 6** (one commit, by the orchestrator)
+1. `src/core/axis-ticks.ts` (new):
+   - `export interface DrawnAxisTicks { first: number; last: number; count: number }`.
+   - `export type DrawnTicks = Partial<Record<'x' | 'y', DrawnAxisTicks>>`.
+   - `export function drawnTicksOf(layout: ChartLayout): DrawnTicks`: for each of `layout.axes.x` and `layout.axes.y`, take the ticks whose `value` is a finite number; when there are 2 or more, return `{first, last, count}` (first and last tick values, number of numeric ticks). Pure.
+   - Stub: `return {}`.
+2. `src/editor/state/state.ts`:
+   - EditorState gains `drawnTicks: DrawnTicks` (initial `{}`, next to `unplaced`, around :96-153).
+   - Action `| { type: 'ticksReported'; ticks: DrawnTicks }` (next to :183).
+3. `src/editor/state/selection.ts:15-24`: add the `ticksReported` reducer to `partReducers`. It returns the same `state` when JSON-equal, else `{...state, drawnTicks: ticks}`.
+4. `src/editor/canvas/useCanvasParts.ts:52-56`: in `onDrawn`, when `previewSpec === spec`, also `dispatch({ type: 'ticksReported', ticks: drawnTicksOf(layout) })`. When the specs differ, do not dispatch, so a hover preview never moves placeholders.
+5. `src/ui/NumberField.tsx`:
+   - Props gain `placeholder?: string` and `isInvalid?: boolean`.
+   - The input gets `placeholder`; `isInvalid={isInvalid ?? field?.isInvalid}` (:59).
+6. `src/core/number-format.ts`: `export function decimalsIn(values: readonly number[]): number`. It returns the largest count of fraction digits among finite values, capped at 6, and 0 for an empty list. Stub: `return 0`.
+7. `src/steps/publish/checks.ts`: `export function checkMessage(item: DesignDiagnostic): string`. Stub: `return item.message`. `ChecksSection.tsx` renders `checkMessage(item)` where it renders `item.message`.
+8. `src/steps/visualize/refine/axis-summary.ts`:
+   - `export function axisSummary(chart: ChartSpec, axis: 'x'|'y', ticks: DrawnAxisTicks | undefined, invalid: boolean): string | undefined`.
+   - Stub: `return undefined`.
+9. Empty component stubs that render `null`:
+   - `FormatBuilder({chart, axis})`
+   - `AxisRangeField({chart, axis, onInvalid(invalid: boolean): void})`
+   - `AxisDateFormat({chart, axis})`
+10. `date-formats.ts`: `export const AXIS_DATE_FORMATS: readonly { value: string; label: string; meta: string }[] = []` (stub).
+11. Failing tests written: AxisSection.browser.test.tsx, FormatBuilder.browser.test.tsx, axis-summary.test.ts, axis-ticks.test.ts, RefineLength.browser.test.tsx, checks.test.ts additions, number-format.test.ts additions. Also the reducer case in `state-ui.test.ts`; the scaffold implements and passes items 1–5 itself.
 
-Outline: Range pair "Range minimum"/"Range maximum" with the compiled ticks' ends as `placeholder` (`NumberField` gains `placeholder?: string`), unit from the format; help "Enter both ends, or clear both for the automatic range." only if E1 slips (with E1 one end may be empty: help dropped); invalid range alert "Range not applied" + "The minimum has to be below the maximum, 500. The chart keeps its automatic range until this is fixed."; "Number of ticks"; Segmented "Grid" (Automatic, On, Off); format builder rows "Decimals", checkbox "Thousands separator", "Axis prefix" (enabled; the "later engine release" help is dropped), "Axis suffix", status line "In your data, 5.3 is shown as 5.3%." with button "Write a custom format"; time axis "Date labels" select (2024 YYYY, ’24 ’YY, Jan 2024 MMM YYYY, January 2024 MMMM YYYY, 2024-01 YYYY-MM, Custom format); scatter "Swap axes" button with help "Rate, 2023 is across and Rate, 2024 is up. Swapping exchanges X and Y in Columns."; section meta per boards ("Years, 2015 to 2024", "0 to 700, automatic", "Time axis"). Publish: E4's diagnostic shows through the existing diagnostics path; `checks.ts` maps its code to the "Data" context. Playwright: one case in `e2e/specimen.spec.ts` or a new `e2e/refine-length.spec.ts` measuring the Refine panel at 900px height for every type (boundary: layout measured on the built app).
+**phase 6 test cases**
+
+- (scaffold, node `src/core/axis-ticks.test.ts`)
+  - A layout whose y ticks are values 0, 200, 400, 600 and whose x ticks are Date objects gives `{ y: {first: 0, last: 600, count: 4} }`.
+  - Near miss: one numeric tick gives `{}`.
+- (scaffold, node `state-ui.test.ts`)
+  - `ticksReported` with equal ticks returns the identical state (`toBe`).
+  - A changed `last` returns `{...state, drawnTicks}`.
+- (6/a, node `number-format.test.ts`)
+  - `decimalsIn([280, 386.5, 5.25])` = 2.
+  - `decimalsIn([])` = 0.
+  - `decimalsIn([0.1234567])` = 6.
+  - Near miss: `decimalsIn([1e21])` = 0.
+- (6/a, node `axis-summary.test.ts`; uses `refineProject('line')` for a temporal x and quantitative y, `refineProject('bar')` for a nominal axis, and authored ranges)
+  - Quantitative y with `domainMin 0, domainMax 700` → "0 to 700".
+  - Quantitative y with only `domainMax 700` and ticks `{first:0,last:600,count:4}` → "0 to 700". The missing end comes from `first`.
+  - No authored ends, ticks `{first:0,last:700,count:8}` → "0 to 700, automatic".
+  - No authored ends, no ticks → "Automatic".
+  - `invalid: true` → "Not applied".
+  - Temporal x → "Time axis".
+  - Nominal category axis on bar → "<first category> to <last category>" in `categoryOrderOf` order.
+  - Near miss: a hidden axis (`axis: false`) still summarizes its scale.
+- (6/a, node `checks.test.ts` additions)
+  - `checkMessage({code:'data.outside-domain', path:'/encoding/y/scale', message:'3 observations fall outside the y axis domain (auto to 500).', …})` → "3 points fall outside the Y axis."
+  - Count 1 → "1 point falls outside the Y axis."
+  - Path `/encoding/x/scale` → "… the X axis."
+  - Near miss: a message without a leading integer returns the engine message unchanged.
+  - Any other code returns `item.message`.
+  - `checkContext` for `data.outside-domain` at width 768 → "Data · At 768 px".
+  - Near miss: other codes keep "warning · author · At 768 px".
+- (6/a, browser `AxisSection.browser.test.tsx`; `renderStudio()` default revenue line, Refine tab)
+  1. Section heads:
+     - Head `Horizontal axis Time axis`.
+     - Head `Vertical axis ${min} to ${max}, automatic`, where min and max are read from the `placeholder` attributes of textboxes "Range minimum" and "Range maximum" inside group "Vertical axis…" (regex). The placeholders are numeric strings.
+  2. Range edits on Vertical axis:
+     - Type 0 in "Range minimum" and press Enter. Undo description "Start the vertical axis at 0".
+     - `readChartDocument` y.scale equals `{ domainMin: 0 }` and the rest of y is unchanged.
+     - The head becomes `Vertical axis 0 to ${placeholderMax}`.
+  3. Invalid range:
+     - Type 700 in "Range minimum" and 500 in "Range maximum".
+     - A notice with role alert, titled "Range not applied", reads "The minimum has to be below the maximum, 500. The chart keeps its automatic range until this is fixed."
+     - "Range minimum" has `aria-invalid="true"`; "Range maximum" does not.
+     - The head ends "Not applied".
+     - The document is unchanged from before step 3. Undo still describes the last valid edit.
+     - Clearing the minimum and pressing Enter removes the alert and applies "End the vertical axis at 500".
+  4. Ticks: type 5 in "Number of ticks" → "Show about 5 ticks on the vertical axis", and `y.axis.tickCount` is 5.
+  5. Grid:
+     - `pressChoice(studio, 'Grid', 'Off')` → "Hide gridlines on the vertical axis".
+     - Then "Automatic" → "Use automatic gridlines on the vertical axis", and `axis.grid` is absent.
+  6. Horizontal axis (temporal):
+     - It has no "Range minimum", "Number of ticks" or "Decimals".
+     - It has "Grid" and the select "Date labels" with options in this order: Automatic, 2024 (meta YYYY), ’24 (’YY), Jan 2024 (MMM YYYY), January 2024 (MMMM YYYY), 2024-01 (YYYY-MM), Custom format.
+     - The current value is "2024", since the authored `%Y` matches.
+     - Choose "Jan 2024" → "Set the horizontal axis format to “%b %Y”".
+     - Choose "Custom format" → textbox "Date format" appears, holding "%b %Y".
+     - Type "%Q%%" → error "“%Q%%” is not a date format, such as %b %Y." and the document is unchanged.
+  7. Scatter (`refineProject('point')`):
+     - Button "Swap axes" in Vertical axis, help `${xName} is across and ${yName} is up. Swapping exchanges X and Y in Columns.`
+     - Press it → Undo "Swap the axes", and the x/y channels are exchanged in full.
+     - Near miss: `refineProject('line')` has no "Swap axes".
+  8. Kept rows: "Y axis title", "Show axis" and "Zero baseline" still apply as before (one case each; the existing undo labels).
+- (6/a, browser `FormatBuilder.browser.test.tsx`; revenue line, Vertical axis)
+  1. Initial state:
+     - "Decimals" shows 0 and "Thousands separator" is checked (from `axis.format ',.0f'`).
+     - Status text "In your data, 280 is shown as 280."
+  2. Decimals 1 + Enter → "Set the vertical axis format to “,.1f”"; status "In your data, 280 is shown as 280.0."
+  3. Uncheck "Thousands separator" → "Set the vertical axis format to “.1f”".
+  4. Type "$" in "Axis prefix" and blur → "Set the vertical axis prefix to “$”"; `axis.labelPrefix` is "$"; status "…280 is shown as $280.0."
+  5. Type "bn" in "Axis suffix" + Enter → "Set the vertical axis prefix to “$” and suffix to “bn”".
+  6. Custom format:
+     - Press "Write a custom format": textbox "Number format" holds ".1f" and "Decimals" disappears.
+     - Type ".1%%" + Enter → field error "“.1%%” is not a number format, such as ,.1f." and the document is unchanged.
+     - Type "~s" + Enter → "Set the vertical axis format to “~s”"; custom mode stays.
+     - Clear it + Enter → "Use automatic formatting on the vertical axis"; builder rows return, with the "Decimals" placeholder equal to `decimalsIn` of the revenue values ("0").
+  7. Near miss: a bar sample ("A clear comparison", `axis.format '.2~s'`) opens directly in custom mode showing ".2~s".
+- (6/a, browser `RefineLength.browser.test.tsx`)
+  - `renderStudio({ project: refineProject(type), viewport: {width:1280,height:900} })` for every gallery type except table, plus the default sample.
+  - Expand every Section in the Refine tabpanel.
+  - `tabpanel.scrollHeight <= 1800`, the RFC 06 metric "two screens at 900px".
+- (6/a, browser `publish.browser.test.tsx` new case)
+  - Revenue line: set Vertical axis "Range maximum" to 500, then go to Publish.
+  - Check row text "3 points fall outside the Y axis." with context "Data · At 768 px"; the section meta reads "1 open".
+  - Near miss: maximum 700 → no such row.
+
+**Lane 6/a brief**
+1. AxisSection layout:
+   - `AxisSection.tsx:24-69`: read `operations` (passed by `RefineSections.tsx:19-27` today and ignored) and gate each new row on its op.
+   - Row order: Title, Show axis, Range, Baseline, Ticks, Grid, format rows, Swap.
+   - Keep the Title, Show axis and Zero baseline controls and names unchanged.
+2. Section meta: `meta={axisSummary(chart, axis, state.drawnTicks[axis], invalid)}`, where `invalid` is lifted from `AxisRangeField` via `onInvalid`.
+3. `AxisRangeField.tsx` (quantitative axes listing `axis.setRange`):
+   - Field "Range" holds two NumberFields, "Range minimum" and "Range maximum", with a "to" span between them (Main).
+   - Each NumberField's `value` is the authored `domainMin`/`domainMax` or null; `placeholder` is `String(ticks.first)`/`String(ticks.last)` when drawn ticks exist; `unit` is `axis.labelSuffix` when set.
+   - Commit uses `applyInDialog({name:'axis.setRange', input:{axis, min, max}})`, where the other end is the current draft.
+   - Failure:
+     - Keep both drafts in `useState<{project, min, max, message}>`, cleared when `project` changes; same pattern as `LabelsSection.tsx:151-156`.
+     - Mark only "Range minimum" `isInvalid`.
+     - Render `<Notice tone="warning" title="Range not applied">` (RefineVariants-2) with body `${message} The chart keeps its automatic range until this is fixed.`, `role="alert"`.
+     - Call `onInvalid(true)`.
+   - No help line: E1 is in 9.4.0, so one end may be empty.
+4. Ticks: Field "Ticks" with NumberField "Number of ticks":
+   - min 2, max 20, step 1.
+   - placeholder `String(ticks.count)`; value `axis.tickCount ?? null`.
+   - Applies `axis.setTickCount`; clearing sends null.
+   - Quantitative only.
+5. Grid: Field "Grid", `Segmented label="Grid"` with options Automatic/On/Off → `auto|on|off`.
+   - Value: `grid === undefined ? 'auto' : grid ? 'on' : 'off'`. Add `GRID_OPTIONS` to `chart-options.ts`.
+   - Shown on every axis whose section lists `axis.setGrid`.
+6. `FormatBuilder.tsx` (quantitative axes):
+   - Parse `numberFormatOf`/`parseNumberFormat` of `axis.format ?? channel.format ?? ''`.
+   - Builder mode applies when the result is not `{custom}`, or when the format is `''`.
+   - Builder rows:
+     - "Decimals": NumberField "Decimals", min 0, max 6; placeholder `String(decimalsIn(field values from encodingRows))`; clearing applies `axis.setFormat {format:''}`.
+     - Checkbox "Thousands separator": automatic counts as checked. Toggling from automatic writes `numberFormatOf({decimals: placeholder, thousands, percent:false})`.
+     - The parsed `percent` flag is kept on every write; there is no percent control.
+     - "Prefix" row: TextField "Axis prefix". "Suffix" row: TextField "Axis suffix". Each commits on blur or Enter (the `AffixInput` pattern) via `applyInDialog` `axis.setAffixes {axis, prefix, suffix}`; the error shows as the Field error.
+     - Status `<p role="status">`: "In your data, {v} is shown as <code class="type-mono">{s}</code>." Here `v` is the first finite field value printed with `String(v)`, and `s = prefix + (resolveNumberFormatter(fmt, ctx) ?? defaultNumberFormatter(ctx))(v) + suffix`, with `ctx = computeFieldFormatContext(...)` as in `LabelsSection.tsx:33-45`.
+     - `<Button variant="text">` "Write a custom format".
+   - Custom mode: Field "Number format" with TextField "Number format" (mono). Commit uses `applyInDialog axis.setFormat`; the op's message is the Field error. Committing `''` returns to builder mode.
+7. `AxisDateFormat.tsx` (temporal axes):
+   - Field "Date labels", Select "Date labels".
+   - Options: `{value:'__auto__', label:'Automatic'}`, then `AXIS_DATE_FORMATS` = `%Y` 2024/YYYY, `’%y` ’24/’YY, `%b %Y` Jan 2024/MMM YYYY, `%B %Y` January 2024/MMMM YYYY, `%Y-%m` 2024-01/YYYY-MM (labels and metas from RefineVariants-1), then `{value:'__custom__', label:'Custom format'}`.
+   - An unknown authored format selects Custom.
+   - Custom shows Field and TextField "Date format", committing `axis.setFormat`; the error shows inline.
+   - Automatic sends `format:''`.
+8. Swap:
+   - In the `axis === 'y'` section, when `axis.swap` is listed: `<Button>` "Swap axes", help `${name(x)} is across and ${name(y)} is up. Swapping exchanges X and Y in Columns.` (RefineVariants-4).
+   - `name` = `axis.title`, else `channel.title`, else `field`.
+9. `checks.ts`: implement `checkMessage` and the "Data" context per the test cases; parse the axis from `/encoding/(x|y)/`.
+10. Rewrite the exact section names in the four listed test files to regex heads (`/^Vertical axis/`); change nothing else in them.
+11. Add regressions in `axes-regressions.browser.test.tsx` for any bug found.
+- Out of scope:
+  - Log scale and tick interval (8/a, 8/c).
+  - DateFormatSelect and NumberFormatSelect (shared).
+  - Axis position.
+  - Selection routing (phase 7).
+  - Any `src/core/operations` change.
+- Done when: `bun run test -- src/steps/visualize/refine/AxisSection src/steps/visualize/refine/FormatBuilder src/steps/visualize/refine/axis-summary src/steps/visualize/refine/RefineLength src/steps/visualize/refine/axes-regressions src/steps/publish src/core/number-format src/core/axis-ticks`, the four rewritten files pass, `bun run typecheck` and `bun run lint` pass, and the screenshots are taken. If RefineLength fails for a type, run `foreman defer` with the type and its height; do not loosen the bound.
+
+**phase 6 conflicts**
+- Single lane.
+- `state.ts`, `selection.ts`, `useCanvasParts.ts` and `ChecksSection.tsx` are scaffold-only.
+- Phase 7/c later owns `RefineSections.tsx`; 6/a does not touch it.
 
 
 ### Phase 7: placement tools, source link, hide on phones; click a chart part to open its Refine controls (OpenChart 9.5.0)
@@ -1995,67 +2169,588 @@ Depends on: phase 6, phase 4
 Alt text for tables and maps: phase 4 adds `TableSpec.a11y` and `GeoMapSpec.a11y`, so lane 7/b also makes `text.setAltText` write `a11y.description` on tables and maps and deletes the refusal "Tables and maps describe themselves." (its test case is rewritten in the phase 7 scaffold).
 Engine API: the names and behavior in phase 4's EB contracts are binding (`AnnotationPlacementTool` is an object `{ type, axis? }`; `onPlacementToolChange` fires only when the engine changes the tool, never for the host's own `setPlacementTool`, so the host updates its own state when it calls it; `ChromeText.href` works on any chrome text; `responsive: 'hide'`). Where the RFC 07 items below say otherwise, phase 4 wins.
 
-| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | src/core/edit.ts, src/core/operations/annotate.ts, src/steps/visualize/annotate/AnnotationsSection.tsx, src/steps/visualize/annotate/PlacementTools.tsx, src/steps/visualize/annotate/annotations.ts, src/ui/ToolButtons.tsx, src/steps/visualize/annotate/placement-regressions.browser.test.tsx | contracts, phase 4 EB contracts, plans/design/mocks/AnnotateVariants.dc.html, plans/design/renders/AnnotateVariants-2.png, plans/design/renders/AnnotateVariants-3.png | src/core/edit.test.ts, src/core/operations/annotate.test.ts, src/steps/visualize/annotate/PlacementTools.browser.test.tsx | gpt-6.1-sol | pending |  | listed tests and `bun run typecheck` pass; 1440×900 screenshots (Range armed; donut) checked against AnnotateVariants-2.png and -3.png |
-| b | S | src/core/operations/annotation-update.ts, src/core/operations/source-link.ts, src/steps/visualize/annotate/AnnotationSettings.tsx, src/steps/visualize/annotate/TextSection.tsx, src/steps/visualize/annotate/source-link-regressions.browser.test.tsx | contracts, phase 4 EB contracts, plans/design/mocks/AnnotateVariants.dc.html, plans/design/renders/AnnotateVariants-6.png | src/core/operations/annotation-update.test.ts, src/core/operations/source-link.test.ts, src/steps/visualize/annotate/source-link.browser.test.tsx | gpt-6.1-terra | pending |  | listed tests and `bun run typecheck` pass; screenshot of Text open checked against AnnotateVariants-6.png |
-| c | M | src/core/chart-ref.ts, src/core/chart-ref.test.ts, src/steps/visualize/refine/refine-target.ts, src/steps/visualize/refine/RefineSections.tsx, src/steps/visualize/refine/useRefineTarget.ts, src/steps/visualize/refine/select-regressions.browser.test.tsx | contracts, src/editor/state/selection.ts, the 07 phase 7 routing module, plans/design/mocks/Selected.dc.html, plans/design/renders/Selected.png, plans/design/renders/RefineHighlight.png | scaffold-written refine-target.test.ts, RefineSelect.browser.test.tsx | gpt-6.1-sol | pending |  | tests and typecheck pass; screenshot against Selected.png |
+Decisions (settled 2026-11-30, user): select mode on Chart type, Refine and Layout (pinning values happens on Publish; hover tooltips everywhere); on donuts all three placement tools are disabled with "Notes need an axis to anchor to, and a donut has none." and "Add with values" stays. Settled by the orchestrator on the drafts' recommendations: a series click with no color field selects nothing; a note click on a Refine-side tab switches to Annotate; chrome clicks route nowhere; alt-text help "Screen readers read this before the table." / "…before the map."; head mark per Selected.png (meta hidden, "Clear the selection"), row mark per RefineHighlight; only a new part re-reveals a collapsed section; coarse pointers read "Tap…" and "Press X again to turn it off."; source links http/https only. Phase 6 and phase 7 lanes run at the same time (disjoint files); both scaffolds land first, phase 6's then phase 7's.
 
-#### Scaffold for phase 7 (one commit, the orchestrator)
+#### Lanes
 
-#### phase 7 scaffold (07 part)
-1. OpenChart 9.5.0 bump (shared with RFC 06 phase 7).
-2. `Preview.tsx`: `PreviewHandle.setPlacementTool(tool: AnnotationPlacementTool | null): void` (forwards to the chart in edit mode, else no-op); prop `onPlacementToolChange?` passed on the edit mount. `state.ts`: `placementTool: AnnotationPlacementTool | null` (initial null) and action `{ type: 'placementToolChanged'; tool: AnnotationPlacementTool | null }` (in `partReducers`); `routeChanged` sets it null unless the route is visualize/annotate; `Canvas.tsx` passes `onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}`.
-3. Registry: `src/core/operations/source-link.ts` exporting `sourceLinkOperations` (stub run) appended after `tooltipOperations`. `src/ui/ToolButtons.tsx` stub + export (React Aria `ToggleButtonGroup`, `selectionMode="single"`, empty selection allowed, per-option `isDisabled`): `{ label: string; options: readonly { value: T; label: string; isDisabled?: boolean }[]; value: T | null; onChange(value: T | null): void }`.
-4. `selection-route.ts` belongs to RFC 06's phase 7 lane in this phase (it extends `routeSelection` for axis/series/legend and tab switching); no 07 lane touches it, `chart-ref.ts` or `selectors.ts`.
+The phase 7 scaffold (the orchestrator, one commit) owns: `package.json`, `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/preview-contract.ts`, `src/editor/canvas/preview-contract.browser.test.tsx`, `src/editor/Canvas.tsx`, `src/editor/state/{state.ts,selection.ts,canvasReducers.ts,selectors.ts,selectors.test.ts}`, `src/core/operations/index` registry file, `src/core/operations/alt-text.ts` (moved code only), `src/core/operations/source-link.ts` (stub), `src/ui/ToolButtons.tsx` (stub + export), `src/ui/Section.tsx`, `src/ui/index.ts`, `src/steps/visualize/refine/refine-mark.ts` (new), the marking hooks in `ColorsSection.tsx` and `HighlightRows.tsx`, `src/steps/publish/PublishStep.tsx` (import path only), `src/steps/visualize/annotate/text-summary.ts` (import path only), `src/editor/canvas.browser.test.tsx`, `src/editor/canvas-annotate.browser.test.tsx`, `src/editor/canvas-regressions.browser.test.tsx`, `src/steps/visualize/refine/sorting-regressions.browser.test.tsx`, `annotation-placement.test.ts` (hide case).
 
-#### phase 7 test cases
-- (7/a, node `src/core/edit.test.ts` / `annotate.test.ts`) `canvas.edit` accepts a range append with numeric temporal `x1`/`x2` rewritten to ISO strings, label "Add the range “Recession”"; a refline append at `y: 300` labelled "Add a line at 300", at a temporal x labelled "Add a line at 2021-03-01"; a range append with no anchors refused "A range needs a start and an end." (near miss: range with only `x1`/`x2` accepted); a `{ type: 'point' }` append refused "Notes on the canvas are text, ranges or lines.".
-- (7/a, browser `PlacementTools.browser.test.tsx`) group "Add a note" with Text/Range/Line, none pressed; disarmed hint "Press one, then click the chart where it goes. For a range, drag across the years."; press Range: pressed, status "Drag across the years on the chart to place the range. Esc turns Range off.", Escape unpresses it; Range by drag adds a range with "Add the range" undo label; Line by click "Add a line at …"; Text by single click opens the engine text box, typing "Peak" + Enter gives "Add the note “Peak”"; leaving Annotate disarms; on a donut Range and Line are disabled and "Range and Line need an axis of numbers or dates, and a donut has none. Text notes still work." shows; "Add with values" still present.
-- (7/b, node `annotation-update.test.ts`, `source-link.test.ts`) `phone: 'hide'` writes `responsive: 'hide'`, label "Hide the note “…” on phones"; `text.setSourceLink` writes `chrome.source = { text, href }` keeping style, empty url removes `href` (string source stays a string when nothing else is set), refusals per table.
-- (7/b, browser `source-link.browser.test.tsx`) "Source link" field after Source name with help "Readers can follow the source name to this page.", commits one step "Set the source link", the preview's source line is a link with that href; the Show on phones control becomes `Select` "On phones" with options "Show", "Move to the notes below", "Hide" (replaces the checkbox; help text unchanged for "Move to the notes below"); at the Phone preset a hidden note is absent from the chart and from the numbered notes.
+| Lane | Size | Model | Owns files | Status | Branch |
+| --- | --- | --- | --- | --- | --- |
+| a | M | gpt-6.1-sol | `src/core/edit.ts`, `src/core/edit.test.ts`, `src/core/operations/annotate.ts`, `src/core/operations/annotate.test.ts`, `src/ui/ToolButtons.tsx` (body), `src/ui/ToolButtons.browser.test.tsx`, `src/steps/visualize/annotate/AnnotationsSection.tsx`, `AnnotationsSection.browser.test.tsx`, `PlacementTools.tsx` (new), `annotations.ts`, `annotations.test.ts`, `placement-regressions.browser.test.tsx` (new) | pending |  |
+| b | S | gpt-6.1-terra | `src/core/operations/alt-text.ts` (behavior), `alt-text.test.ts`, `src/core/operations/annotation-update.ts`, `annotation-update.test.ts`, `src/core/operations/source-link.ts` (body), `source-link.test.ts`, `src/steps/visualize/annotate/AnnotationSettings.tsx`, `TextSection.tsx`, their browser tests, `source-link-regressions.browser.test.tsx` (new) | pending |  |
+| c | M | gpt-6.1-sol | `src/core/chart-ref.ts`, `src/core/chart-ref.test.ts`, `src/editor/canvas/selection-route.ts`, `selection-route.test.ts`, `src/editor/canvas/useCanvasParts.ts`, `src/steps/visualize/refine/refine-target.ts` (new), `refine-target.test.ts`, `RefineSections.tsx`, `select-regressions.browser.test.tsx` (new) | pending |  |
 
+Lanes keep away from phase 6's files: `AxisSection.tsx`, `FormatBuilder.tsx`, `DateFormatSelect.tsx`, `NumberFormatSelect.tsx`, `number-formats.ts`, `chart-options.ts`, `ui/NumberField.tsx`, `publish/checks.ts`. 7/c marks the axis section through the Section context, so it never edits AxisSection.tsx.
 
+#### 1. Scaffold for phase 7 (RFC 07 and RFC 06 parts merged)
 
+Do the steps in this order. Run `bun run check` after each numbered step.
 
+##### S1. OpenChart 9.5.0 bump and migration
+1. In `package.json`, set `@opendata-ai/openchart-core`, `-engine` and `-vanilla` to `9.5.0`. Run a real `bun install` in the landing worktree and commit `bun.lock`.
+2. Categorical y now draws `domain[0]` at the top. Ticks keep domain order with ascending pixel position. Nothing in `src` compensated, so no code changes. Add these cases to `src/steps/visualize/refine/sorting-regressions.browser.test.tsx` (deferred from the phase 5 log):
+   - "Value sort draws the largest bar at the top": bar sample, Sorting set to Value. Of the ten bar rects, India's has the smallest `y`.
+   - "The first listed bar is drawn on top": after the keyboard reorder moves Bangladesh first, Bangladesh's rect has the smallest `y`.
+   - Near miss in the same file: before the reorder, Bangladesh's rect does not have the smallest `y`.
+3. In `annotation-placement.test.ts`, add the case deferred from phase 5: a note with `responsive: 'hide'` drawn below 400px is not in `layout.unplacedAnnotations`, and `unplacedAnnotationIds` returns `[]` for it. Near miss: the same note with `responsive: true` at the same width keeps its place and is not reported either. The `false` note that phase 5 already covers stays.
+4. Run the full `core` and `app` vitest projects. Fix any test that assumed bottom-first categorical order by comparing tick order, never pixel constants.
 
-##### Lane 7/a brief
-1. `edit.ts` `annotationEdit` (`:89-103`): accept `value.type` `'text'` (text required, today's message), `'range'` (label string or absent), `'refline'`; otherwise refuse "Notes on the canvas are text, ranges or lines."; rewrite each present anchor among `x`, `y`, `x1`, `x2`, `y1`, `y2` through `canvasAnchor` (axis from the key's letter); widen the existing-note field rewrite (`:112-114`) to the same six keys. `checkAnnotation` (`:168-182`): a range whose four anchors are all undefined throws "A range needs a start and an end.".
-2. `annotate.ts` `canvasLabel` (`:99-120`): append of `range` → `Add the range “${label}”` / `Add the range`; `refline` → `Add a line at ${anchorText(x ?? y)}`.
-3. `PlacementTools.tsx`: "Add" `Field` with `ToolButtons label="Add a note"` (option values the strings 'text', 'range', 'refline' labelled Text/Range/Line; value `state.placementTool?.type ?? null`; Range and Line disabled when `rangeLineReason(spec)`); onChange maps the value to `tool = value ? { type: value } : null` (an `AnnotationPlacementTool`), calls `previewRef.current?.setPlacementTool(tool)` and dispatches `placementToolChanged` itself, because the engine does not report the host's own calls; below it a `role="status"` paragraph: disabled reason, or armed text ("Click the chart where the note goes. Esc turns Text off." / Range: "Drag across the years on the chart to place the range. Esc turns Range off." when x is temporal, else "Drag across the chart to place the range. Esc turns Range off." / "Click the chart where the line goes. Esc turns Line off."), or the disarmed hint. `AnnotationsSection` replaces its double-click hint with `PlacementTools`; "Add with values" stays.
-4. `ToolButtons.tsx` implemented (choices report line).
-- Out of scope: selection routing, the phone and source link controls (7/b).
-- Done when: `bun run test -- src/core/edit src/core/operations/annotate src/steps/visualize/annotate/PlacementTools`, `bun run typecheck`, screenshots. A WebKit touch case (Range by touch drag) is the one Playwright boundary RFC 07 allows; add `e2e/annotate-touch.spec.ts` only if the orchestrator asks (it names the boundary: touch in WebKit).
+##### S2. Interaction policy (selectors)
+In `src/editor/state/selectors.ts`:
+- Replace `isCanvasEditing` (179-185) with:
+  ```ts
+  /** How the canvas chart responds to the pointer on this route. @throws Never. */
+  export function canvasInteraction(route: EditorRoute, previewSpec: SupportedSpec, spec: SupportedSpec): 'read' | 'select' | 'edit'
+  ```
+  Rules:
+  - Return `'read'` when `previewSpec !== spec` (a year-filtered preview), when the spec is a table or map, or when the step is not visualize.
+  - Return `'edit'` on visualize/annotate.
+  - Return `'select'` on visualize/chart-type, refine and layout.
+- Change `deskHint(route)` (188-192):
+  - annotate: "Double-click text to edit. Drag notes to move them." (unchanged)
+  - other visualize tabs: "Click any part of the chart to change it."
+  - everywhere else: "Inspect values below. Open Annotate to edit text and notes on the chart."
+- Update `selectors.test.ts` (around :351). Cover each of the three hints, and cover `canvasInteraction` for chart-type, refine, layout, annotate and publish, for a filtered preview on refine (read), and for a table on refine (read).
 
-##### Lane 7/b brief
-1. `annotation-update.ts`: `phone` accepts `'hide'` → `responsive: 'hide'`; label "Hide the note “…” on phones".
-2. `source-link.ts`: `text.setSourceLink` per the operations table; validate with `URL` parse and protocol `http:`/`https:`.
-3. `AnnotationSettings.tsx`: replace the "Show on phones" checkbox with `Select label="On phones"` options `show` "Show", `notes` "Move to the notes below", `hide` "Hide"; the help paragraph shows for "Move to the notes below". (Board AnnotateVariants still draws the phase 3 checkbox; the third state needs a choice of three, so the Select is the deviation.)
-4. `TextSection.tsx`: "Source link" row after Source name, help "Readers can follow the source name to this page.", value `chrome.source.href ?? ''`, commits `text.setSourceLink`.
-- Done when: `bun run test -- src/core/operations/annotation-update src/core/operations/source-link src/steps/visualize/annotate/source-link`, `bun run typecheck`, screenshot.
+##### S3. Preview: switch modes in place, placement tool plumbing
+`src/editor/canvas/preview-contract.ts`:
+- `PreviewProps`: replace `editing?: boolean` with `interaction?: 'read' | 'select' | 'edit'` (default `'read'`). Add `onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void`.
+- `PreviewHandle`: add `setPlacementTool(tool: AnnotationPlacementTool | null): void`, documented as "No-op unless the chart is in edit mode."
 
-phase 7 conflicts: `AnnotationsSection.tsx`/`annotations.ts` (7/a) vs `AnnotationSettings.tsx`/`TextSection.tsx` (7/b) are disjoint. `Preview.tsx`, `Canvas.tsx`, `state.ts`, `registry.ts`, `src/ui/index.ts` go in the phase 7 scaffold, shared with RFC 06's phase 7 needs (its `select` interaction mode on other tabs also belongs in that scaffold). `selection-route.ts` and `chart-ref.ts` are RFC 06's in phase 7.
+`src/editor/canvas/Preview.tsx`:
+- Remove `editing` from the mount effect deps (line 204).
+- Mount with `interaction` and always pass `onSelect`, `onDeselect`, `selectedElement`, `onPlacementToolChange` and `onEdit`. The engine ignores `onEdit` outside edit, so the `edit` closure is always safe. Read every callback through `latest`.
+- Create the reader only when the mounted interaction is `'read'`.
+- Add an effect on `[interaction]`:
+  - When the instance is a chart and `getInteraction() !== interaction`:
+    - If the new mode is not read, destroy the reader and set it to null first.
+    - Call `setInteraction(interaction)`.
+    - If the new mode is read, create the reader with `mountedSpec.current`.
+  - Leaving edit makes the engine fire `onPlacementToolChange(null)` itself (`mount.ts:732-735`). Do not dispatch it a second time.
+- `select()` returns early when `interaction === 'read'`, instead of `!editing`.
+- `setPlacementTool(tool)` calls `(instance as ChartInstance).setPlacementTool(tool)` only for charts. Add `interaction` to the handle deps.
+- Update the comment at line 119. It now applies only to tables.
 
+Update `preview-contract.browser.test.tsx` to use the `interaction` prop. Add these cases:
+- "Switching from edit to read keeps the same SVG node and observation pins work again": `interaction='edit'` → `'read'`. The `svg` element is identical, then click a bar and the pinned details appear.
+- "Select mode reports a clicked axis": with `interaction='select'`, clicking the x-axis calls `onSelect` with `{type:'axis', axis:'x'}`. Near miss: with `'read'`, it is not called.
 
+File size: Preview.tsx is already 260 lines. Move the mode-switch effect and the reader lifecycle into a new `src/editor/canvas/useChartInteraction.ts` (scaffold-owned) so Preview stays near 250.
 
-Outline: `refFromElement` maps the 9.5.0 `ElementRef` variants `{ type: 'axis'; axis: 'x' | 'y' }` to `{kind:'axis'}` and `{ type: 'series'; series: string }` to `{kind:'series'}` (names to match the engine plan). `refineTargetOf(ref): { section: RefineSection; axis?: 'x'|'y'; series?: string } | null` (axis to that axis section, series to Colors with its row, legend to Legend). `RefineSections` reads `selectedPart`, expands and scrolls to the target section, marks the row (`aria-current="true"`, as RefineHighlight), and shows "Clear the selection" (Selected board) dispatching `partDeselected`. Switching tabs to Refine on Chart type and Layout, not on Annotate, lives in 07's onSelect routing module, which 7/c only reads; if 07 places the tab rule elsewhere, 7/c adds nothing to it. Depends on 07 phase 3's mount contract and `selectedPart` state.
+##### S4. Canvas
+`src/editor/Canvas.tsx`:
+- `Paper`: `interaction = useShownValue(canvasInteraction(route, previewSpec, spec), isHidden)`. Pass it as `interaction`.
+- Pass `onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}`.
+- Render `ObservationDetails` only when `interaction === 'read'`, which already covers tables and maps (they are always read).
+- `EditHint` keeps using `deskHint(route)`.
+
+##### S5. State
+- `state.ts`: add `placementTool: AnnotationPlacementTool | null` (JSDoc "The note tool armed on the canvas, or null.") with initial `null`. Add the action `{ type: 'placementToolChanged'; tool: AnnotationPlacementTool | null }`. Set `placementTool: null` in `chartOpened` and `imported`. Also add the missing JSDoc on `selectedPart` and `unplaced` (111-112).
+- `selection.ts`: add the reducer `placementToolChanged: (state, { tool }) => state.placementTool === tool ? state : { ...state, placementTool: tool }`.
+- `canvasReducers.ts` `routeChanged`: set `placementTool: null` unless the route is visualize/annotate.
+- Tests in `state.test.ts`:
+  - The tool is stored.
+  - It is cleared by routeChanged to refine.
+  - It is kept by routeChanged to annotate (near miss).
+  - It is cleared by chartOpened.
+
+##### S6. Registry, moves and stubs
+1. Create `src/core/operations/alt-text.ts`. Move `text.setAltText` (`annotate.ts:150-169`) and `altTextOf` (`annotate.ts:229-233`) into it unchanged, exporting `altTextOperations` and `altTextOf`. Register it next to the annotate operations. Update the importers:
+   - `src/steps/visualize/annotate/TextSection.tsx`
+   - `src/steps/visualize/annotate/text-summary.ts`
+   - `src/steps/publish/PublishStep.tsx:2`
+   Move the alt cases from `annotate.test.ts:135-159` to `alt-text.test.ts` unchanged.
+2. Create `src/core/operations/source-link.ts` exporting `sourceLinkOperations = {}`, with JSDoc. Register it after `tooltipOperations`.
+3. Create `src/ui/ToolButtons.tsx` and export it from `src/ui/index.ts`:
+   ```ts
+   export interface ToolButtonsProps<T extends string> { label: string; options: readonly { value: T; label: string; isDisabled?: boolean }[]; value: T | null; onChange(value: T | null): void }
+   ```
+   The stub body renders nothing. 7/a implements it with React Aria `ToggleButtonGroup` (`selectionMode="single"`, `disallowEmptySelection={false}`, `aria-label={label}`).
+4. `src/ui/Section.tsx`: add `SectionMarkContext` (exported):
+   ```ts
+   export interface SectionMark { clearLabel: string; onClear(): void; revealKey: string }
+   export const SectionMarkContext = createContext<SectionMark | null>(null)
+   ```
+   When a Section reads a non-null mark:
+   - The head gets the panel fill and `shadow-[inset_0_-1px_0_var(--accent)]` (or the existing accent token).
+   - The meta is hidden.
+   - An icon button named `clearLabel` (X icon) is shown in the head, outside the trigger button.
+   - The Disclosure becomes controlled: expanded is forced to true and the section scrolls into view (`scrollIntoView({block:'nearest'})`) whenever `revealKey` changes. It is not re-forced when `revealKey` stays the same.
+   - Every Section wraps its children in `SectionMarkContext.Provider value={null}`, so the mark does not leak into nested Sections.
+   - With no mark, Section behaves exactly as today.
+   - Add `Section.browser.test.tsx` cases: marked, collapsed, then revealKey changes → expanded; clear button calls onClear; unmarked section has no clear button (near miss).
+5. Create `src/steps/visualize/refine/refine-mark.ts` exporting `RefineRowMarkContext = createContext<string | null>(null)`, with JSDoc "The series whose color row the canvas selection marks."
+   - In `ColorsSection.tsx`, the series `Field` (around lines 152-164) is wrapped in a `div` with `aria-current="true"` and the classes HighlightRows uses for a checked row (`border-l-2` accent, panel fill) when the context equals `name`.
+   - Do the same for the row div in `HighlightRows.tsx`.
+   - Neither file changes in any other way.
+6. Rewrite the pin tests. Select mode drops the reader on Visualize, so pins are made on Publish.
+   - `src/editor/canvas.browser.test.tsx:13-95`: pin on `#/publish`. The survival case becomes Publish→Data→Publish.
+   - `src/editor/canvas-annotate.browser.test.tsx:46-68`: pin on Publish, then go to Annotate and back. Drop the "Switching views remounts the chart" comment.
+   - `:69-85`: the hint case asserts "Click any part of the chart to change it." on Refine and the Inspect text on Publish.
+   - `src/test/canvas-step.ts` helpers stay.
+   - `canvas-regressions.browser.test.tsx`: keep the "same SVG node from Annotate to Data" case and add "same SVG node from Refine to Annotate", now that modes switch in place.
+
+Scaffold done when: `bun run check`, the core project and the full app project are green, and the lanes can import every name above.
+
+#### 2. Test cases
+
+Use `renderStudio` in browser tests. Never mock `src/`. Query by role and name and assert full results. Near misses are marked (NM). No Playwright in this phase.
+
+##### 7/a (node)
+`edit.test.ts`:
+- An append of `{type:'range', x1:'2008', x2:'2009', label:''}` from a canvas placement is accepted. The anchors go through `canvasAnchor`, so a temporal x stays the field's source string.
+- An append of `{type:'refline', y: 5}` is accepted.
+- An append of `{type:'range'}` with no anchors is refused with "A range needs a start and an end."
+- (NM) An append of `{type:'range', x1:'2008'}` with only one end is refused with the same message.
+- (NM) A text append with empty text is still refused with "Enter text to add a note on the canvas."
+- An `annotationEdit` field write of `x1` on a range rewrites the anchor. `annotationEdit`'s rewrite (`edit.ts:112-114`) is extended from `x|y` to `x|y|x1|x2|y1|y2`.
+
+`annotate.test.ts`:
+- The `canvas.edit` append labels are "Add a range" and "Add a line".
+- (NM) The text append label is unchanged.
+
+`annotations.test.ts`, for `placementAxis(chart, type)`:
+- A line chart with temporal x gives range → `'x'`.
+- A horizontal bar with quantitative x gives `'x'`.
+- (NM) A donut gives null.
+- `placementWords(chart)` returns `'years'` only for temporal x and `'chart'` otherwise.
+
+##### 7/a (browser) — `placement-regressions.browser.test.tsx`, `AnnotationsSection.browser.test.tsx`
+- On Annotate for a line sample, the group "Add a note" has exactly the buttons Text, Range and Line, none pressed.
+- Press Range:
+  - Range is pressed.
+  - The status reads "Drag across the years on the chart to place the range. Esc turns Range off."
+  - The chart's `getPlacementTool()` is `{type:'range', axis:'x'}` (read through the chart container's data attribute or a drag that creates a note, whichever the engine exposes; prefer the drag).
+- Drag across the plot: one new note, list row "Range", and the status falls back to the disarmed hint. The engine disarms after placement and onPlacementToolChange(null) unpresses Range.
+- Press Range, then press Escape: Range is unpressed, the status is the disarmed hint, and the notes list is unchanged.
+- Press Range, then go to Refine and back: Range is unpressed.
+- Press Line, then click the plot: one refline note is added.
+- (NM) Press Text, then click the plot: one text note. Then press Text twice: unpressed, and a click adds nothing.
+- For a bar sample with categorical x: the status for Range reads "Drag across the chart to place the range. Esc turns Range off." (NM to "years").
+- For a donut: all three buttons are disabled, with help "Notes need an axis to anchor to, and a donut has none." and "No notes yet." (See Open decision D5. If the board copy is kept, use the board's two sentences and leave Text enabled.)
+- Coarse pointer (`matchMedia('(pointer: coarse)')` via the existing test helper): the Range status reads "Drag across the years on the chart to place the range. Press Range again to turn it off."
+- `AnnotationsSection.browser.test.tsx:13-19`: the disarmed hint stays "Double-click the chart where the note goes.". Keep it.
+- Undo after a range placement removes exactly that note.
+
+##### 7/b (node)
+`annotation-update.test.ts`:
+- `phone:'hide'` writes `responsive:'hide'`, label "Hide the note “Peak” on phones".
+- `phone:'show'` writes `responsive: true`.
+- `phone:'notes'` deletes `responsive`. Keep the current mapping at `annotation-update.ts:96-97`.
+- (NM) `phone:'off'` is refused by readOneOf with the existing message.
+
+`source-link.test.ts`, for `text.setSourceLink {href}`:
+- `https://ex.org/a` with source name "BLS" writes `chrome.source = {text:'BLS', href:'https://ex.org/a'}`, label "Link the source to https://ex.org/a".
+- A string source is upgraded to an object.
+- `href:''` removes `href` and collapses back to the string. Label "Remove the source link".
+- `mailto:a@b.c` is refused with "Enter a link that starts with http:// or https://."
+- (NM) `javascript:alert(1)` gets the same refusal.
+- (NM) `ex.org` gets the same refusal.
+- With no source name: refused with "Add a source name first, then its link."
+
+`alt-text.test.ts`:
+- Charts behave as before.
+- A table writes `a11y.description`, label "Set the alt text".
+- A map writes `a11y.description`.
+- An empty string deletes `description` and drops an empty `a11y`.
+- The old refusal "Alt text applies to charts. Tables and maps describe themselves." is gone. Delete the case at old `annotate.test.ts:150-153`.
+- `altTextOf` reads `a11y.description` for tables and maps.
+
+##### 7/b (browser)
+- AnnotationSettings: the select "On phones" offers exactly "Keep on the chart", "Move to the numbered list" and "Hide on phones". Picking "Hide on phones" writes and undoes as one step.
+- (NM) The help under the select matches the chosen option. See copy in the 7/b brief.
+- TextSection:
+  - The textbox "Source link" sits after "Source name", with help "Readers can follow the source name to this page."
+  - Type a link and blur: the publish preview's source text is a link with that `href`.
+  - Type `ftp://x` and blur: role alert "Enter a link that starts with http:// or https://."
+- TextSection on a table: the textbox "Alt text" is present with no placeholder. Typing writes, and Publish's automatic-alt check (`PublishStep.tsx:22`) is unaffected for tables.
+- `source-link-regressions.browser.test.tsx`: after undoing the link, the source renders as plain text again (no `a` element).
+
+##### 7/c (node)
+`chart-ref.test.ts`:
+- `refFromElement({type:'axis', axis:'x'})` → `{kind:'axis', axis:'x'}`.
+- `y2` → null.
+- `{type:'series', series:'Amazon'}` → `{kind:'series', name:'Amazon'}`.
+- `{type:'series', series:null}` → null.
+- `{type:'series', series:''}` → `{kind:'series', name:''}` (NM to null).
+- `elementFromRef({kind:'axis', axis:'y'})` → `{type:'axis', axis:'y', path:'/encoding/y/axis'}`.
+- `elementFromRef` for series `Amazon` → `{type:'series', series:'Amazon', path:'/encoding/color'}`.
+- Round trip through both functions for axis, series, legend and annotation.
+
+`selection-route.test.ts`:
+- On refine: axis/series/legend → `{part, tab:'refine'}`.
+- On chart-type: axis → `{part, tab:'refine'}`.
+- On refine: annotation → `{part, tab:'annotate'}`.
+- On annotate: annotation → `{part}`.
+- On annotate: axis → `{part}` with no tab (NM).
+- Chrome on any tab → null.
+- On publish: anything → null.
+- y2 → null.
+
+`refine-target.test.ts`:
+- Axis x on a line chart → `{section:'axes', axis:'x'}`.
+- Series Amazon on a multi-series line → `{section:'colors', series:'Amazon'}`.
+- A legend ref → `{section:'legend'}`.
+- (NM) A series on a chart whose Colors section lists no rows (more than 20 series) → `{section:'colors', series:null}`, so the section is marked but no row is.
+- A ref for a section not in this chart type's list → null.
+
+##### 7/c (browser) — `select-regressions.browser.test.tsx`
+- On Refine, click the x-axis:
+  - The "Horizontal axis" section head shows the button "Clear the selection".
+  - The other sections have none.
+  - The desk hint is "Click any part of the chart to change it."
+- Click "Clear the selection": the button is gone and the engine selection is cleared (no element carries the selection outline attribute).
+- Click the Amazon line on a multi-series sample:
+  - The "Colors" section is marked.
+  - The row containing the "Amazon color" field has `aria-current="true"`.
+  - The meta is hidden while marked.
+  - (NM) the "Google color" row has no `aria-current`.
+- Collapse Colors, click Amazon: Colors expands. Collapse it again and click Amazon again: it stays collapsed (no re-reveal on the same part).
+- From Layout, click the y-axis: the route is `#/visualize/refine` and "Vertical axis" is marked.
+- From Refine, click a note: the route is `#/visualize/annotate` and that note's row is selected.
+- On Annotate, click the x-axis: the route stays annotate (NM).
+- On Publish, clicking a bar pins an observation and the route is unchanged (read mode).
+- Clicking a title selects nothing on Refine (chrome → null), and no section is marked.
+
+#### 3. 7/a brief (corrected)
+
+Goal: Text, Range and Line placement tools on Annotate, plus range and line appends from the canvas.
+
+Steps:
+1. `src/ui/ToolButtons.tsx`: implement the stub with React Aria `ToggleButtonGroup`/`ToggleButton` and the existing segment tokens (copy classes from `Segmented`). `onSelectionChange` maps an empty set to `null`. Add JSDoc. Add `ToolButtons.browser.test.tsx`:
+   - One pressed at a time.
+   - Pressing the pressed one clears it.
+   - A disabled option cannot be pressed.
+2. `annotations.ts`: add
+   ```ts
+   export function placementAxis(chart: ChartSpec, type: 'range' | 'refline'): 'x' | 'y' | null
+   ```
+   - It returns x when the x encoding is temporal or quantitative.
+   - Otherwise it returns y when y is quantitative or temporal.
+   - Otherwise it returns null.
+   Also add `placementWords(chart): 'years' | 'chart'`. Keep `rangeLineReason` and adjust its text per step 3.
+3. `PlacementTools.tsx` (new, at most about 90 lines):
+   - Reads `state.placementTool` and gets `previewRef` from the editor context. Use the handle the Canvas registers; if none is exposed to steps, the scaffold must add `usePreviewHandle()`. Check `EditorProvider` first; `useCanvasEdit` already reaches the preview.
+   - Renders `<ToolButtons label="Add a note" options=[Text, Range, Line]>`.
+   - `onChange(v)` builds `v === 'text' ? {type:'text'} : {type:v, axis: placementAxis(chart, v)}` and calls `handle.setPlacementTool(tool)`. Then it dispatches `placementToolChanged`, because the engine does not echo host calls.
+   - Status `<p role="status" className="type-caption text-muted">`:
+     - text: "Click the chart where the note goes. Esc turns Text off."
+     - range: "Drag across the {years|chart} on the chart to place the range. Esc turns Range off." For the 'chart' word, render "Drag across the chart to place the range." with no "on the chart".
+     - refline: "Click the chart where the line goes. Esc turns Line off."
+     - On a coarse pointer, "Click" becomes "Tap" and "Esc turns X off." becomes "Press X again to turn it off."
+     - When disarmed, the existing hint from `AnnotationsSection.tsx:22-27`.
+   - Arc charts (`markOf(chart)==='arc'`): every option is disabled and the help is "Notes need an axis to anchor to, and a donut has none." (D5).
+   - Non-arc charts where `placementAxis` is null: Range and Line are disabled with the `rangeLineReason` help.
+4. `AnnotationsSection.tsx`: replace the hint spans (22-27) with `<PlacementTools chart>`. Keep AddWithValues, AnnotationList and AnnotationSettings in order.
+5. `edit.ts`:
+   - `annotationEdit` append check (90-103): accept `type` text (existing string-text rule, same refusal), `range` and `refline`. Pass the six anchor keys `x,y,x1,x2,y1,y2` through `canvasAnchor` (75-87).
+   - Field rewrite (112-114): extend to the same six keys.
+   - `checkAnnotation` (168-182): for a range, at least one complete pair (`x1`+`x2` or `y1`+`y2`) is required, else return "A range needs a start and an end.". Keep `isAnchorPair` (177-178).
+   - A refline needs `x` or `y`, else "A line needs a position on the chart."
+   - `applyCanvasEdit` (188-199) is unchanged.
+6. `annotate.ts` `canvasLabel` (107-128): the append branch gains range → "Add a range" and refline → "Add a line". `useCanvasEdit` already assigns ids and selects the new part, so do not change it.
+7. Tests per section 2.
+
+Do not touch: Preview, Canvas, state and the alt text.
+
+#### 4. 7/b brief (corrected)
+
+1. `annotation-update.ts`:
+   - `AnnotationChanges.phone` (line 30) becomes `'show' | 'notes' | 'hide'`.
+   - `readChanges` (41-43) adds 'hide'.
+   - `applyChanges` (96-97): 'hide' sets `responsive: 'hide'`.
+   - `updateLabel` (108-109): 'hide' gives "Hide the note “{name}” on phones".
+   - Keep functions under 40 lines; split `phoneOf(annotation)` out if needed.
+2. `AnnotationSettings.tsx` `NoteStyleFields` (60-87): replace the Checkbox and help (72-84) with `<Select label="On phones">`. The value is read from `responsive` (`'hide'` → hide, `false`/undefined → notes, `true` → show). Help per value:
+   - show: "The note stays on the chart at every width."
+   - notes: "A narrow chart can move the note to the numbered list below; below 400px one note stays on the chart."
+   - hide: "Phones and other narrow screens leave this note out."
+   Writes go through `applyInDialog({name:'annotation.update', ...})` as today.
+3. `source-link.ts`: implement `text.setSourceLink` with input `{href: string}`.
+   - Validate: trim, `new URL()` parses, protocol is `http:` or `https:`, and `isSafeLink` from core agrees. Otherwise refuse with "Enter a link that starts with http:// or https://."
+   - Refuse "Add a source name first, then its link." when the source text is empty.
+   - Write `{text, href}`. An empty href removes the link and collapses to the string.
+   - Labels as in the tests.
+4. `alt-text.ts`: tables and maps write and delete `a11y.description` (an empty `a11y` is deleted). Charts keep their current field. Remove the refusal (old 157-160). `altTextOf` reads the right field per kind.
+5. `TextSection.tsx`:
+   - Add the "Source link" text field after `source` in `TEXT_FIELDS` (11-33). Its help is "Readers can follow the source name to this page." It commits on blur through `text.setSourceLink` and shows the refusal as role alert. The value is read from `chrome.source.href`.
+   - The Alt text field (64-84) renders for every kind. The generated placeholder and its help are charts only. For a table the help is "Screen readers read this before the table."; for a map, "Screen readers read this before the map." (D6).
+6. Tests per section 2.
+
+#### 5. 7/c brief (full)
+
+Goal: clicking an axis, series or legend on the canvas in select mode marks the matching Refine section (and the color row), switching to Refine from other visualize tabs.
+
+1. `chart-ref.ts`:
+   - `refFromElement` (148-168): add `case 'axis'` (x and y map; y2 returns null; comment "Studio has no y2 axis section.") and `case 'series'` (a string maps to `{kind:'series', name}`, null returns null, D2).
+   - `elementFromRef` (201-210): add axis `{type:'axis', axis, path:`/encoding/${axis}/axis`}` and series `{type:'series', series:name, path:'/encoding/color'}`.
+   - Keep `ChartRef` unchanged: series uses `name`, and axis is `'x'|'y'` only.
+2. `selection-route.ts`: extend `routeSelection(element, spec, route)` per the section 2 table. Keep `PartRoute`. The file stays small.
+3. `useCanvasParts.ts`:
+   - `onSelect` already dispatches `partSelected` and navigates on `tab`.
+   - `selectedElement` now resolves axis and series through `elementFromRef`.
+   - Add `clearPart()`: calls `previewRef.current?.select(null)` and dispatches `partDeselected` with the current part. Expose it through the hook's return value.
+   - If steps cannot reach it, put it on the editor context in the same file's provider glue. It is only added if `EditorProvider` already exposes canvas helpers; otherwise expose `useClearPart()` from this file.
+4. `refine-target.ts` (new): `refineTargetOf(ref: ChartRef | null, chart: ChartSpec, sections: readonly RefineSectionId[]): RefineTarget | null`, with
+   ```ts
+   type RefineTarget = { section: 'axes'; axis: 'x'|'y' } | { section: 'colors'; series: string | null } | { section: 'legend' }
+   ```
+   - `series` is null when the Colors section shows no per-series rows (more than 20 names, or no `colors.setSeriesColor`).
+   - Return null when the section is not in `sections`.
+5. `RefineSections.tsx`: keep the signature `RefineSections({chart})`.
+   - Read `state.selectedPart`, compute the target, and build `mark = { clearLabel:'Clear the selection', onClear: clearPart, revealKey: formatRef(selectedPart) }`.
+   - Wrap only the targeted section in `SectionMarkContext.Provider`. For axes, wrap the single AxisSection for that axis. The axes are rendered as two siblings (current `<div key><AxisSection axis="x"/><AxisSection axis="y"/></div>`), so wrap each individually.
+   - Wrap Colors additionally in `RefineRowMarkContext.Provider value={target.series}`.
+   - Do not edit AxisSection, ColorsSection, HighlightRows or LegendSection.
+6. Tests per section 2. Use the scaffold's Section tests as the contract; do not re-test Section internals.
+
+Copy: the clear button is "Clear the selection". While a section is marked its meta is hidden (D7, D8).
+
+#### 6. Conflicts note
+- Phase 6 runs concurrently. No phase 7 lane touches its files, and 7/c marks AxisSection only through `SectionMarkContext`. The scaffold touches `ui/Section.tsx`; phase 6's `FormatBuilder` and `AxisSection` render Section but do not edit it. Land the scaffold before phase 6 lands, or rebase phase 6 on it; the conflict risk is only an import line.
+- Phase 8/c owns `ColorsSection.tsx` and `HighlightRows.tsx`, and phase 8 follows phase 6, so it can overlap phase 7. The scaffold's row-mark edits there are small (one wrapper div each). Phase 8/c must start from the phase 7 scaffold commit (D9).
+- `selection-route.ts`: the plan contradicts itself (line 2010 gives it to RFC 06's phase 7 lane; line 2075 says "07 owns routing; 7/c reads it"). The code settles it: routing and tab switching both live in `routeSelection` plus `useCanvasParts.onSelect` via `PartRoute.tab`, so 7/c owns both files and 7/a touches neither.
+- `annotate.ts` holds `text.setAltText` and `altTextOf`, which 7/b must change while 7/a owns the file. The scaffold moves them to `alt-text.ts`.
+- `state.ts`, `selection.ts`, `canvasReducers.ts`, `selectors.ts`, `Preview.tsx`, `preview-contract.ts`, `Canvas.tsx` and the pin tests are scaffold-only. No lane edits them.
+- `PublishStep.tsx` is touched only for the altTextOf import path; it is not in `publish/checks.ts`, so there is no phase 6 overlap.
+
+#### 7. Decisions considered (settled in the Decisions paragraph above)
+- D1 (U-A). Select mode turns off the observation reader on Visualize: on chart-type, refine and layout, clicking a bar selects instead of pinning, and "Inspect the evidence" disappears there. Engine tooltips still work without a reader.
+  - Recommendation: accept this. Pins stay on Publish (and on Annotate? no: edit mode also has no reader), and the hint on Publish says so.
+  - Alternative: keep read on chart-type and only select on refine and layout.
+- D2. Clicking a series mark on a chart with no color field gives `series: null`. Recommendation: no selection (null ref), no route change.
+- D3. Clicking a note on chart-type, refine or layout. Recommendation: switch to Annotate with the note selected.
+- D4. Chrome clicks (title, source) in select mode. Recommendation: route to nothing for now; the text fields live on Annotate, so a later phase could route to the Text section.
+- D5. The Text tool on donuts. 9.5.0 `placementAnnotation` needs both `xInvert` and `yInvert`, and arcs have neither, so a text note cannot be placed. The AnnotateVariants-3 board says "Text notes still work".
+  - Recommendation: disable all three tools with "Notes need an axis to anchor to, and a donut has none." "Add with values" stays available.
+  - Or ask OpenChart for arc placement and keep the board copy.
+- D6. Alt-text help for tables and maps. Recommendation: "Screen readers read this before the table." / "…before the map."
+- D7. The board shows two head treatments: Selected.png (inset 1px accent rule, meta hidden, X button) and RefineHighlight.png (row mark plus a head meta "Amazon selected"). Recommendation: use Selected.png for the head and RefineHighlight for the row. Hide the meta rather than rewriting it to "Amazon selected"; the marked row already says which series.
+- D8. If D7 goes the other way, the Colors meta changes from "N highlighted" to "Amazon selected" while a series is selected. That would need ColorsSection to read the selection (phase 8 conflict). Recommendation: no.
+- D9. Phase 8 sequencing: phase 8/c must branch from the phase 7 scaffold. Recommendation: gate phase 8 on the phase 7 scaffold commit, not on all of phase 7.
+- D10. Re-clicking the same part re-reveals a section the user collapsed. Recommendation: no. Only a new part re-reveals (revealKey).
+- D11. Touch copy. Recommendation: "Tap…" and "Press Range again to turn it off." on coarse pointers, because phones have no Esc.
+- D12. Source link schemes. Engine `isSafeLink` allows mailto; the plan says http/https. Recommendation: http/https only.
+
+#### 8. Places where the plan's phase 7 text was wrong against the code or 9.5.0
+1. The `canvasLabel` ref `annotate.ts:99-120` is now `:107-128`. `annotationEdit` is `edit.ts:89-115`, with the append check at 90-103 and the anchor rewrite at 112-114. `checkAnnotation` is at 168-182.
+2. The plan quotes the text-append refusal as "Enter text for the annotation."; the code says "Enter text to add a note on the canvas."
+3. The plan assumes ranges without anchors are refused; `checkAnnotation` accepts a range with no anchors (it only checks pairs that are present).
+4. `ChartRef` series is `{kind:'series', name}`, not `series`. The 7/c outline's "names to match the engine" would break `formatRef`, `parseRef`, `isChartRef` and `colors.setSeriesColor` (`ColorsSection.tsx:160`).
+5. Engine `ElementRef` axis includes `'y2'` and series may be `null`; the outline maps them one-to-one. Studio's axis ref is only x and y.
+6. `onPlacementToolChange` fires when the chart leaves edit (`mount.ts:732-735`) as well as on Escape and after a placement. It does not fire for the host's own `setPlacementTool`, so the host must dispatch its own change.
+7. `text.setAltText` and `altTextOf` live in `annotate.ts`, which the lane table gives to 7/a, yet 7/b must change them. Also, `altTextOf` is imported by `PublishStep.tsx:2,22`, which the plan does not list.
+8. `selection-route.ts` ownership: line 2010 and the line-2075 table row contradict each other. In code, tab switching already exists via `PartRoute.tab` in `useCanvasParts.onSelect`.
+9. The plan says `src/editor/canvas/Canvas.tsx`; the file is `src/editor/Canvas.tsx`.
+10. Preview does not switch modes. It recreates the chart when `editing` changes (`Preview.tsx:204`), and the reader exists only in read mode (174-177). A "select" mode was not planned at all. Engine `isEditing = selectable || isTextEditing` (`mount.ts:1066`) turns the observation reader off in select mode, which breaks the tests that pin on Refine (`canvas.browser.test.tsx:13-95`, `canvas-annotate.browser.test.tsx:46-68`). The plan does not mention this.
+11. Text placement is impossible on arc charts in 9.5.0 (it needs `xInvert` and `yInvert`), contradicting the board and the plan's "Text notes still work".
+12. Phase 8/c owns `ColorsSection.tsx` and `HighlightRows.tsx` and can overlap phase 7. The plan's 7/c needs to mark rows there and does not flag the conflict.
+13. The "Show on phones" checkbox becomes a three-way select, so the plan's checkbox help copy ("On, the note stays…") no longer fits.
+14. 9.5.0 draws categorical y `domain[0]` at the top. The phase 5 log's drawn-order cases were never added; they belong in this scaffold.
+15. The `responsive:'hide'` unplaced case deferred from phase 5 is not in the plan's phase 7 scaffold. A 9.5.0 hidden note is not reported in `layout.unplacedAnnotations`.
+16. There is no ToggleButtons primitive in `src/ui`. The plan's 7/a assumes the Add-a-note group can reuse `Segmented`, but that is a RadioGroup and cannot be empty, so a new `ToolButtons` is needed.
+17. The plan's lane models included names other than gpt-6.1-sol and gpt-6.1-terra; the table above uses only those two.
 
 
 ### Phase 8: the RFC 06 Should list
 
 Demo: Refine: log scale, tick interval, color by value, highlight color, line interpolation and points, labels on highlighted only, endpoint label affixes, low-contrast warning.
 Depends on: phase 6
-Briefs: outline below; written while phase 6 runs.
 
-| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | src/core/operations/refine-axis-scale.ts, src/core/refine/axis-scale-controls.ts, src/core/operations/refine-colors.ts, src/core/refine/color-controls.ts, src/core/operations/should-core-regressions.test.ts | contracts | scaffold-written should-core.test.ts | gpt-6.1-sol | pending |  | tests and typecheck pass |
-| b | M | src/core/operations/refine-marks.ts, src/core/refine/mark-controls.ts, src/core/operations/refine-legend-labels.ts, src/core/refine/legend-label-controls.ts, src/core/operations/should-marks-regressions.test.ts | contracts | scaffold-written should-marks.test.ts | gpt-6.1-terra | pending |  | tests and typecheck pass |
-| c | L | src/steps/visualize/refine/AxisSection.tsx, src/steps/visualize/refine/ColorsSection.tsx, src/steps/visualize/refine/HighlightRows.tsx, src/steps/visualize/refine/LinesSection.tsx, src/steps/visualize/refine/LabelsSection.tsx, src/steps/visualize/refine/should-ui-regressions.browser.test.tsx | contracts, plans/design/renders/RefineVariants-7.png, plans/design/renders/RefineHighlight.png, plans/design/renders/Main.png | scaffold-written browser cases | gpt-6.1-sol | pending |  | tests and typecheck pass; screenshots against RefineVariants-7.png and RefineHighlight.png |
+Decisions (settled 2026-11-30): the user accepted the drafted copy for controls the boards do not draw (names, undo labels, refusals as written in the test cases); color by value on bar and column only, single-hue palettes; points are chart-level `mark.point` (per-series later); tick interval on number axes only (`TimeTickStep` deferred); highlight color control on bar types only; log scale on line and point only; contrast caption below 3:1. Phase 8 starts after phase 6 lands and branches from the phase 7 scaffold commit (8/c owns `ColorsSection.tsx`/`HighlightRows.tsx`, which that scaffold touches).
 
+Phase 8 runs after phase 6 because 8/c edits `AxisSection.tsx`. It uses only 9.4.0 APIs; every field below exists in the 9.4.0 `index.d.ts`.
 
+**Corrected lane table**
+- 8/a and 8/b: as in the plan, plus the scaffold-rewritten old cases listed below.
+- 8/c adds new files:
+  - `src/steps/visualize/refine/ContrastNote.tsx`.
+  - `src/steps/visualize/refine/ValueColors.tsx`. `ColorsSection.tsx` is 208 lines.
+  - `src/steps/visualize/refine/AxisScaleRows.tsx`, so AxisSection stays small.
 
-Outline: 8/a `axis.setScaleType` (log; refused "Log scale needs values above zero. 3 values are zero or below."), `axis.setTickStep` (E3-era `AxisConfig.tickStep`), `colors.setByValue` (quantitative color with a sequential scheme), `colors.setHighlightColor` (E2), and highlight keeping range colors (E2). 8/b `lines.setInterpolation` (`MarkOptions.interpolate`), `lines.setPoints` (`SeriesStyle.showPoints`), `labels.setHighlightedOnly`, `labels.setEndpointAffixes` (E5), pie label affixes (the phase 3 refusal removed). 8/c: contrast caption "Low contrast, 1.6:1 on the background." under a swatch (`contrastRatio`), highlighted-row swatch becomes an editable `ColorField`, "Highlight color" control replaces the static row, log/tick interval rows, interpolation and point rows.
+**Scaffold for phase 8** (one commit)
+1. `metadata.ts` (:9-62):
+   - `AXES` += `'axis.setTickStep'`.
+   - New `scaleAxes = {section:'axes', operations:[...AXES,'axis.setScaleType']}` for line (:205).
+   - New `pointAxes = {..., [...AXES,'axis.swap','axis.setScaleType']}` for point (:280); dot keeps `swapAxes`.
+   - `BAR_COLORS` += `'colors.setHighlightColor'`.
+   - New `valueBarColors = [...BAR_COLORS,'colors.setByValue']` for bar (:105) and column (:135).
+   - `lines` += `'lines.setInterpolation','lines.setPoints'`.
+   - `endLabels` += `'labels.setEndpointAffixes'`.
+   - New `highlightBarLabels = [...barLabels ops,'labels.setHighlightedOnly']` for bar and column.
+2. Stub operations (registered; `run` throws `new Error('Not implemented')`), with parse fully implemented:
+   - In `refine-axis-scale.ts`:
+     - `axis.setScaleType {axis, type: readOneOf ['linear','log']}`.
+     - `axis.setTickStep {axis, step: readNullable number}`; input error "“step” must be above 0." when ≤ 0.
+   - In `refine-colors.ts`:
+     - `colors.setByValue {scheme: readNullable oneOf Object.keys(SEQUENTIAL_PALETTES)}`.
+     - `colors.setHighlightColor {color: hexColor}`.
+   - In `refine-marks.ts`:
+     - `lines.setInterpolation {curve: oneOf ['monotone','linear','step']}`.
+     - `lines.setPoints {choice: oneOf ['none','all','endpoints']}`.
+   - In `refine-legend-labels.ts`:
+     - `labels.setHighlightedOnly {on: boolean}`.
+     - `labels.setEndpointAffixes {prefix: string, suffix: string}`.
+   - Final labels are written by the scaffold (see the tests).
+3. Control stubs (`read` returns the default input shape, `touches` returns `[]`) in `axis-scale-controls.ts`, `color-controls.ts`, `mark-controls.ts` and `legend-label-controls.ts`.
+4. `src/test/fixtures/refine-inputs.ts:13-39`, new cases:
+   - `axis.setScaleType`: quantitative axes → `{axis, type:'linear'}`.
+   - `axis.setTickStep`: quantitative axes → `{axis, step: 10}`.
+   - `colors.setByValue` → `[{scheme:'blue'},{scheme:null}]`.
+   - `colors.setHighlightColor` → `first === undefined ? [] : [{color:'#d9622b'}]`; the round trip highlights `first` before the call if the harness allows, otherwise `[]`.
+   - `lines.setInterpolation` → `[{curve:'linear'}]`.
+   - `lines.setPoints` → `[{choice:'all'}]`.
+   - `labels.setHighlightedOnly` → `[{on:false}]`.
+   - `labels.setEndpointAffixes` → `[{prefix:'$', suffix:'bn'}]`.
+5. Rewrite old cases now contradicted by E2 or the plan:
+   - `refine-colors.test.ts:49-56` becomes "keeps highlight when applying a palette": result `{field:'company', type:'nominal', scale:{scheme:'blue'}, highlight:['Acme']}`, label "Use the Blues palette".
+   - `refine-colors.test.ts:100-115` becomes "highlights and keeps palette overrides": the scale keeps `range` and `scheme`.
+   - `refine-labels.test.ts:82-88`: the pie prefix refusal is removed.
+6. Failing tests written: `src/core/operations/should-core.test.ts`, `should-marks.test.ts`, `src/steps/visualize/refine/ShouldControls.browser.test.tsx`.
+
+**phase 8 test cases**
+
+- (8/a, `should-core.test.ts`; `authored`/`expectRefineEdit`)
+  - `axis.setScaleType`:
+    - Line y `{type:'log'}` → `y.scale = {type:'log'}`, label "Use a log scale on the vertical axis".
+    - `{type:'linear'}` on that result deletes `type` and the empty scale; label "Use a linear scale on the vertical axis".
+    - With rows where 3 revenue values are 0 or negative, it is refused: "Log scale needs values above zero. 3 values are zero or below."
+    - With authored `domainMin: 0` it is refused: "Log scale needs a minimum above zero. Clear the range minimum first."
+    - On a temporal x it is refused: "Log scale applies to number axes."
+    - Near miss: 1 non-positive value → "… 1 value is zero or below."
+  - Interaction with `axis.setRange`: on a log axis, `{min: 0}` is refused with "A log scale needs a minimum above zero."
+  - `axis.setTickStep`:
+    - `{axis:'y', step:100}` → `axis.tickStep = 100` and deletes `tickCount`; label "Show a tick every 100 on the vertical axis".
+    - `null` → deletes it; label "Use automatic tick spacing on the vertical axis".
+    - `axis.setTickCount` now deletes `tickStep`.
+    - Temporal axis → refused "Tick intervals apply to number axes."
+    - Hidden axis → refused "Show the vertical axis first."
+  - `colors.setByValue`:
+    - On bar `{scheme:'blue'}` → `encoding.color = {field:<value field>, type:'quantitative', scale:{scheme:'blue'}}`; mark `fill` removed; highlight gone; label "Color the bars by value with the Blues palette" ("columns" on column).
+    - `{scheme:null}` → `encoding.color` deleted; label "Stop coloring by value".
+    - `'redBlue'` → input error naming the allowed list.
+    - `colorModeOf` → `'value'`.
+    - It compiles (`compileChart`).
+  - `colors.setHighlightColor`:
+    - On bar highlighted "India", `{color:'#d9622b'}` keeps `highlight:['India']` and sets "India" to `#d9622b` in the frozen `scale.domain`/`scale.range`; the other entries are the colors rendered without highlight. Label "Set the highlight color to #d9622b".
+    - With no highlight it is refused: "Turn on highlight first."
+  - `colors.setSeriesColor` under a line highlight on Acme keeps `highlight:['Acme']` and freezes non-gray colors.
+  - `colors.setHighlight` keeps `scale.range` and `scheme`.
+  - E2 compile check: a highlighted Acme with range color `#123456` renders Acme `#123456`, and the others render `resolveTheme().colors.muted`.
+- (8/b, `should-marks.test.ts`)
+  - `lines.setInterpolation`:
+    - `{curve:'linear'}` → `mark: {type:'line', interpolate:'linear'}`, label "Draw straight lines".
+    - `'step'` → "Draw stepped lines".
+    - `'monotone'` deletes `interpolate`, label "Draw smooth lines".
+  - `lines.setPoints`:
+    - `'all'` → `mark.point = true`, label "Show points on the lines".
+    - `'endpoints'` → `'endpoints'`, label "Show points at the line ends".
+    - `'none'` deletes `point` and every `seriesStyles[*].showPoints`, label "Hide points on the lines".
+  - `labels.setHighlightedOnly`:
+    - On bar with highlight and labels shown: `{on:true}` → `labels.highlightedOnly = true`, label "Label only highlighted bars"; `false` deletes it, label "Label every bar".
+    - Labels off → refused "Show value labels first."
+    - No highlight → refused "Turn on highlight first."
+  - `labels.setEndpointAffixes`:
+    - On revenue line `{prefix:'$', suffix:'bn'}` → `endpointLabels = {format:'$,.0f', prefix:'$', suffix:'bn'}`, label "Set the endpoint label prefix to “$” and suffix to “bn”".
+    - Both empty delete both, label "Clear the endpoint label prefix and suffix".
+    - `endpointLabels: false` → refused "Show endpoint labels first."
+    - `endpointLabels: true` → `{show: true, prefix…}`.
+  - Pie `labels.setFormat {prefix:'$'}` is accepted: `labels.prefix = '$'`, with the existing label.
+- (8/c, `ShouldControls.browser.test.tsx`)
+  1. Revenue line, Vertical axis:
+     - Checkbox "Log scale" → Undo "Use a log scale on the vertical axis".
+     - NumberField "Tick interval" 100 + Enter → "Show a tick every 100 on the vertical axis", and "Number of ticks" becomes empty.
+  2. Colors:
+     - Choose Color mode Highlight, then edit ColorField "Amazon color" to `#d9622b` → Undo "Set the Amazon series color to #d9622b"; checkbox "Highlight Amazon" stays checked.
+     - Apple is still img "Apple is muted".
+  3. Bar sample ("A clear comparison"):
+     - Choose Color by Highlight, then "Highlighted bar" India.
+     - ColorField "Highlight color" `#d9622b` → "Set the highlight color to #d9622b".
+     - Static "Theme highlight" text is absent.
+     - Choose Color by Value → "Color the bars by value with the Blues palette"; PalettePicker "Value palette" shows Blues; the Colors head reads "Colors By value, Blues palette".
+  4. Contrast:
+     - Set "Amazon color" to `#f5f5f5` (Series mode) → caption "Low contrast, 1.2:1 on the background." under it (ratio computed with `contrastRatio`; the test asserts the exact string the formula gives at one decimal).
+     - Near miss: `#0f766e` shows no caption.
+  5. Lines:
+     - Segmented "Line shape" → "Straight" → "Draw straight lines".
+     - Segmented "Points" → "Ends" → "Show points at the line ends".
+  6. Labels:
+     - Line: "Endpoint prefix" "$" → the endpoint label prefix undo.
+     - Pie (`refineProject('pie')`, Show values on): "Prefix" "$" → "Set the label prefix to “$”" (the existing `labelFormatLabel` text).
+     - Bar with highlight: checkbox "Label highlighted bars only" → "Label only highlighted bars".
+
+**Lane 8/a brief**
+1. `refine-axis-scale.ts`:
+   - Implement `withScaleType`:
+     - Quantitative only: "Log scale applies to number axes."
+     - Count values ≤ 0 or non-finite-positive over `encodingRows(chart)` for the field. If any: "Log scale needs values above zero. N value(s) is/are zero or below." (RFC).
+     - Authored `domainMin <= 0` is refused with the new copy above.
+   - Linear deletes `scale.type` and an empty scale (reuse the empty-scale rule from `withAxisRange` :26-38).
+   - `withAxisRange` refuses `min <= 0` when `scale.type === 'log'`.
+   - `withTickStep` deletes `tickCount`; `withTickCount` (:54-58) deletes `tickStep`.
+2. `axis-scale-controls.ts`:
+   - Reads: `{axis, type: scale.type === 'log' ? 'log':'linear'}` and `{axis, step: typeof tickStep === 'number' ? tickStep : null}`.
+   - Touches: `/encoding/${axis}/scale/type`, and for both tick ops both `/axis/tickCount` and `/axis/tickStep`.
+3. `refine-colors.ts`:
+   - Remove the range and scheme deletion in `withHighlight` (:117-122).
+   - Remove the highlight deletion in `withPalette` (:56) and the label suffix (:163).
+   - `setSeriesColor` run (:146-149): strip `highlight`, call `withSeriesColor`, then restore `highlight`.
+   - `withByValue`: value field = the quantitative axis field; delete mark fill, stroke and color; refuse "This chart has no value axis." if there is none.
+   - `withHighlightColor`: refuse "Turn on highlight first."; for each highlighted value, apply `withSeriesColor` on the unhighlighted chart, then restore highlight.
+4. `color-controls.ts`:
+   - `colorModeOf` returns `'value'` when `color.type === 'quantitative'`.
+   - Controls for `setByValue` read `{scheme: color.scale?.scheme ?? null}` when in value mode, touches `/encoding/color`.
+   - `setHighlightColor` reads the rendered color of `highlightOf[0]` via `seriesColors`, touches `/encoding/color/scale`.
+- Out of scope: UI; marks and labels ops (8/b); time tick intervals (`TimeTickStep`).
+- Done when: `bun run test -- src/core/operations/should-core src/core/operations/refine-colors src/core/operations/refine-axis-scale src/core/refine src/core/operations/should-core-regressions` and the gallery round trip (`src/core/chart-types`) pass, and `bun run typecheck` passes.
+
+**Lane 8/b brief**
+1. `refine-marks.ts`:
+   - `lines.setInterpolation`: normalize `chart.mark` to an object, then set or delete `interpolate`.
+   - `lines.setPoints`: set or delete `mark.point`; for `'none'`, also delete `showPoints` from each `seriesStyles` entry and drop entries left empty.
+   - Both are line-only via `requireRefineOperation`.
+2. `mark-controls.ts`:
+   - Reads `{curve: interpolate ∈ {linear, step} ? it : 'monotone'}` and `{choice: point === true ? 'all' : point === 'endpoints' ? 'endpoints' : 'none'}`.
+   - Touches `/mark/interpolate`, `/mark/point` and `/seriesStyles`.
+3. `refine-legend-labels.ts`:
+   - Delete the arc refusal (:98-102).
+   - Add `labels.setHighlightedOnly`; the highlight check reads `highlightOf` from color-controls.
+   - Add `labels.setEndpointAffixes`, normalizing a boolean `endpointLabels` to `{show}`.
+4. `legend-label-controls.ts`: add reads and touches (`/labels/highlightedOnly`, `/endpointLabels/prefix`, `/endpointLabels/suffix`).
+- Out of scope: per-series point toggles (`SeriesStyle.showPoints` on one series); area interpolation; UI.
+- Done when: `bun run test -- src/core/operations/should-marks src/core/operations/refine-marks src/core/operations/refine-labels src/core/operations/refine-legend-labels src/core/operations/should-marks-regressions src/core/refine` and the gallery round trip pass, and `bun run typecheck` passes.
+
+**Lane 8/c brief**
+1. `AxisScaleRows.tsx`, rendered by `AxisSection` after Grid:
+   - Checkbox "Log scale" when `axis.setScaleType` is listed and the axis is quantitative.
+   - NumberField "Tick interval": min 0 exclusive, step any, value `tickStep` or null.
+   - Errors use the `applyInDialog` field-error pattern.
+2. `HighlightRows.tsx`:
+   - `HighlightRows` (:43-55): a checked row renders `ColorField label="${name} color"` applying `colors.setSeriesColor`; an unchecked row keeps the muted img.
+   - `BarHighlight` (:89-101): replace the static row and its help with Field "Highlight color", using `ColorField label="Highlight color"` → `colors.setHighlightColor`.
+   - `ColorModeControls` (:126-137): when `colors.setByValue` is listed, the "Color by" options are Bars, Value, Highlight. Value applies `colors.setByValue {scheme:'blue'}`; leaving Value applies `{scheme:null}` before any highlight call.
+3. `ValueColors.tsx`: Field "Value palette" with a PalettePicker over the single-hue PALETTES (blue, green, orange, purple, teal) → `colors.setByValue`.
+4. `ColorsSection.tsx`:
+   - `colorSummary` handles `'value'` → `By value, ${paletteName(scheme)} palette`.
+   - Render `ValueColors` in value mode.
+5. `ContrastNote.tsx`: `ContrastNote({color, background})` renders `<p class="type-caption">` containing `<span class="text-warning">Low contrast</span>, {ratio.toFixed(1)}:1 on the background.` when `contrastRatio(color, background) < 3` (RefineVariants-7). `background = resolveTheme(chart.theme).colors.background`. Use it under every ColorField in the Colors section.
+6. `LinesSection.tsx`:
+   - Field "Shape", Segmented "Line shape": Smooth, Straight, Steps → monotone, linear, step.
+   - Field "Points", Segmented "Points": None, All, Ends.
+7. `LabelsSection.tsx`:
+   - The arc branch (:120-131) also renders `LabelAffixes`.
+   - The line/area branch (:80-95) adds a "Around values" pair "Endpoint prefix"/"Endpoint suffix" → `labels.setEndpointAffixes` when listed and endpoints are not off.
+   - Bar labels add Checkbox "Label highlighted bars only" when listed, highlight is on and labels are shown.
+- Out of scope: core ops; the selection routing; per-series points.
+- Done when: `bun run test -- src/steps/visualize/refine` and `bun run typecheck` pass; screenshots against RefineVariants-7.png and RefineHighlight.png.
+
+**phase 8 conflicts**
+- 8/a and 8/b own disjoint op and control files. `highlightOf` (color-controls, 8/a) is only read by 8/b.
+- 8/c owns the UI files listed plus its three new files.
+- `metadata.ts`, `refine-inputs.ts`, the registry and the rewritten old tests are scaffold-only.
+- `series-style.ts` is read-only for everyone.
+- If phase 7 has landed, `RefineSections.tsx` belongs to 7/c; phase 8 does not touch it.
 
 
 ## Files two lanes would both need (RFC 06), and the fix
