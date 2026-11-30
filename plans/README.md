@@ -23,8 +23,8 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 
 | Order | Spec | State (2026-11-29) | Next action | Starts after |
 | --- | --- | --- | --- | --- |
-| 1 | 04 Data input and grid | Done, merged to main 2026-11-29 (`grid-phase-4`) | Write the data best-practices page in `docs/` (see Decisions); fix column order following JS key order (sprint-data-grid.md Log) | 02, 20 (done) |
-| 1a | 09 Tables | Done, merged to main 2026-11-29 (`tables-phase-1` to `tables-phase-4`; OpenChart 9.3.0) | Open items in sprint-tables.md Log (2026-11-29, final review): image check at Phone width, Preview.tsx size, OpenChart wide-table PNG parity and sparkline formatting | 02, 20 (done); alongside 04 |
+| 1 | 04 Data input and grid | Done, merged to main and pushed 2026-11-29 (`grid-phase-4`) | Write the data best-practices page in `docs/` (see Decisions); fix column order following JS key order (sprint-data-grid.md Log) | 02, 20 (done) |
+| 1a | 09 Tables | Done, merged to main and pushed 2026-11-29 (`tables-phase-1` to `tables-phase-4`; OpenChart 9.3.0) | Open items in sprint-tables.md Log (2026-11-29, final review): image check at Phone width, Preview.tsx size, OpenChart wide-table PNG parity and sparkline formatting | 02, 20 (done); alongside 04 |
 | 2 | 05 Chart catalog | Technical RFC reviewed | Write the execution plan from the RFC (`ce:deliver` step 1). Phase 1 can start before 04; phase 2 needs 04 phase 4 | 04 phase 4 for its phase 2 |
 | 3 | 06 Refine controls | Technical RFC reviewed | Execution plan from the RFC | 05 phase 1 |
 | 4 | 07 Annotations and text | Technical RFC reviewed | Execution plan from the RFC. Phases 4 and 5 wait on RFC 21's placement tools | 05 (`carryOver`) |
@@ -226,7 +226,7 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 | [06 Refine controls](06-refine-controls.md) | Axes, colors, labels, sorting, highlight | L | 01, 02, 05, 20 |
 | [07 Annotations and text](07-annotations-and-text.md) | Click-to-place annotations, complete text fields, alt text | M | 01, 02 |
 | [03 Local chart library](03-chart-library.md) (done 2026-11-28: every phase of `sprint-operations-library.md` merged to main; final review fixes, the structure refactor and the error-handling pass merged 2026-11-29) | Many charts, thumbnails, search, backup | M | 02 |
-| [09 Tables](09-tables.md) (planned 2026-11-29 in [sprint-tables.md](sprint-tables.md), critiqued, with the engine work it needs from 21 as its phase 2; not started; open decisions wait for the user) | Column-first table editing | S | 01, 02, 21 |
+| [09 Tables](09-tables.md) (done 2026-11-29 through [sprint-tables.md](sprint-tables.md), with the engine work it needed from 21 as its phase 2, released as OpenChart 9.3.0) | Column-first table editing | S | 01, 02, 21 |
 | [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 11, 21 |
 | [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 05, 06, 07 |
 | [16 Local mode](16-api-and-automation.md) | One command that runs the editor on one machine, keeps charts as files, holds the assistant's key and serves an MCP endpoint | Part of 16 | 03, 20 |
