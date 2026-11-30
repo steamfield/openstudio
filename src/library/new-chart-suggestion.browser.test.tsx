@@ -84,21 +84,21 @@ test.each([
 
 test('a JSON chart spec opens as its own type with no extra undo step', async () => {
   const studio = await renderStudio({ hash: '#/new' });
-  const spec = referencePatterns.find((pattern) => pattern.id === 'composition')?.spec;
-  if (!spec) throw new Error('Expected the composition sample.');
+  const spec = referencePatterns.find((pattern) => pattern.id === 'ranking')?.spec;
+  if (!spec) throw new Error('Expected the ranking sample.');
   await pasteNew(studio, JSON.stringify(spec));
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   const project = await downloadProject(studio);
-  expect(project.chartType).toBe('stacked-area');
+  expect(project.chartType).toBe('bar');
   expect(project.spec).toEqual(spec);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
 
 test('a sample opens as its own type with no extra undo step', async () => {
   const studio = await renderStudio({ hash: '#/new' });
-  await studio.getByRole('button', { name: 'Parts of the whole', exact: true }).click();
+  await studio.getByRole('button', { name: 'A clear comparison', exact: true }).click();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-  expect((await downloadProject(studio)).chartType).toBe('stacked-area');
+  expect((await downloadProject(studio)).chartType).toBe('bar');
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
 
