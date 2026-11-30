@@ -1,5 +1,5 @@
 /** Single-hue palette choices for quantitative bar colors. */
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { type ChartSpec, SEQUENTIAL_PALETTES } from '@opendata-ai/openchart-core';
 import { paletteOf } from '../../../core/refine/color-controls';
 import { PALETTES, paletteSwatches } from '../../../core/refine/palettes';
 import type { useEditor } from '../../../editor/EditorProvider';
@@ -14,7 +14,7 @@ export function ValueColors({
   change: ReturnType<typeof useEditor>['applyInDialog'];
 }) {
   const options = PALETTES.flatMap(({ scheme, name }) =>
-    scheme !== null && ['blue', 'green', 'orange', 'purple', 'teal'].includes(scheme)
+    scheme !== null && Object.hasOwn(SEQUENTIAL_PALETTES, scheme)
       ? [{ id: scheme, name, colors: paletteSwatches(chart, scheme) }]
       : [],
   );

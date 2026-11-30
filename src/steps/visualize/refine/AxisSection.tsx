@@ -130,7 +130,7 @@ function AxisSwap({ chart }: { chart: ChartSpec }) {
   const name = (axis: 'x' | 'y') => {
     const channel = chart.encoding[axis];
     const config = axisConfigOf(channel);
-    return config.title ?? channel?.title ?? channel?.field;
+    return (config.title ?? channel?.title) || channel?.field;
   };
   return (
     <div className="grid gap-1">

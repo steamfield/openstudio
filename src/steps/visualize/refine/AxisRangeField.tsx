@@ -19,6 +19,7 @@ function useRangeDraft({ chart, axis, onInvalid }: RangeProps) {
     min: number | null;
     max: number | null;
     message: string;
+    editedEnd: 'min' | 'max';
   } | null>(null);
   if (draft && draft.project !== project) setDraft(null);
   const current = draft?.project === project ? draft : null;
@@ -30,17 +31,24 @@ function useRangeDraft({ chart, axis, onInvalid }: RangeProps) {
   const domain = authoredDomainOf(channel);
   const min = current ? current.min : (domain?.min ?? null);
   const max = current ? current.max : (domain?.max ?? null);
-  const commit = (min: number | null, max: number | null) => {
+  const log = channel?.scale?.type === 'log';
+  const nonpositiveMin = log && min !== null && min <= 0;
+  const nonpositiveMax = log && max !== null && max <= 0;
+  const invalidMin =
+    current !== null && (nonpositiveMin || (!nonpositiveMax && current.editedEnd === 'min'));
+  const invalidMax =
+    current !== null && (nonpositiveMax || (!nonpositiveMin && current.editedEnd === 'max'));
+  const commit = (min: number | null, max: number | null, editedEnd: 'min' | 'max') => {
     const outcome = applyInDialog({ name: 'axis.setRange', input: { axis, min, max } });
-    setDraft(outcome.ok ? null : { project, min, max, message: outcome.message });
+    setDraft(outcome.ok ? null : { project, min, max, message: outcome.message, editedEnd });
   };
-  return { min, max, message: current?.message, commit };
+  return { min, max, message: current?.message, invalidMin, invalidMax, commit };
 }
 
 /** Edits the range and reports whether its draft was refused. @throws Never. */
 export function AxisRangeField(props: RangeProps) {
   const { state } = useEditor();
-  const { min, max, message, commit } = useRangeDraft(props);
+  const { min, max, message, invalidMin, invalidMax, commit } = useRangeDraft(props);
   const ticks = state.drawnTicks[props.axis];
   const channel = props.chart.encoding[props.axis];
   const config = axisConfigOf(channel);
@@ -53,8 +61,8 @@ export function AxisRangeField(props: RangeProps) {
           value={min}
           placeholder={ticks && String(ticks.first)}
           unit={config.labelSuffix}
-          isInvalid={message !== undefined}
-          onChange={(value) => commit(value, max)}
+          isInvalid={invalidMin}
+          onChange={(value) => commit(value, max, 'min')}
         />
         <span className="type-label text-muted">to</span>
         <NumberField
@@ -62,7 +70,8 @@ export function AxisRangeField(props: RangeProps) {
           value={max}
           placeholder={ticks && String(ticks.last)}
           unit={config.labelSuffix}
-          onChange={(value) => commit(min, value)}
+          isInvalid={invalidMax}
+          onChange={(value) => commit(min, value, 'max')}
         />
       </Field>
       {message && (

@@ -163,37 +163,36 @@ export function ColorModeControls({
   const highlighted = highlightOf(chart);
   const canHighlight = operations.includes('colors.setHighlight') && names.length > 0;
   const modeControl = (
-    <div className="w-full [&>div]:flex [&>div>label]:grow [&>div>label]:justify-center">
-      <Segmented
-        label={bar ? 'Color by' : 'Color mode'}
-        options={[
-          { value: 'normal', label: bar ? 'Bars' : 'Series' },
-          ...(operations.includes('colors.setByValue') ? [{ value: 'value', label: 'Value' }] : []),
-          { value: 'highlight', label: 'Highlight' },
-        ]}
-        value={['highlight', 'value'].includes(colorModeOf(chart)) ? colorModeOf(chart) : 'normal'}
-        onChange={(mode) => {
-          if (mode === 'value') {
-            change({ name: 'colors.setByValue', input: { scheme: 'blue' } });
-            return;
-          }
-          if (colorModeOf(chart) === 'value') {
-            if (mode === 'normal') change({ name: 'colors.setByValue', input: { scheme: null } });
-            else
-              applyAll(
-                [
-                  { name: 'colors.setByValue', input: { scheme: null } },
-                  { name: 'colors.setHighlight', input: { values: names.slice(0, 1) } },
-                ],
-                `Highlight ${names[0]}`,
-                onRefused,
-              );
-            return;
-          }
-          onChange(mode === 'highlight' ? names.slice(0, 1) : []);
-        }}
-      />
-    </div>
+    <Segmented
+      fullWidth
+      label={bar ? 'Color by' : 'Color mode'}
+      options={[
+        { value: 'normal', label: bar ? 'Bars' : 'Series' },
+        ...(operations.includes('colors.setByValue') ? [{ value: 'value', label: 'Value' }] : []),
+        { value: 'highlight', label: 'Highlight' },
+      ]}
+      value={['highlight', 'value'].includes(colorModeOf(chart)) ? colorModeOf(chart) : 'normal'}
+      onChange={(mode) => {
+        if (mode === 'value') {
+          change({ name: 'colors.setByValue', input: { scheme: 'blue' } });
+          return;
+        }
+        if (colorModeOf(chart) === 'value') {
+          if (mode === 'normal') change({ name: 'colors.setByValue', input: { scheme: null } });
+          else
+            applyAll(
+              [
+                { name: 'colors.setByValue', input: { scheme: null } },
+                { name: 'colors.setHighlight', input: { values: names.slice(0, 1) } },
+              ],
+              `Highlight ${names[0]}`,
+              onRefused,
+            );
+          return;
+        }
+        onChange(mode === 'highlight' ? names.slice(0, 1) : []);
+      }}
+    />
   );
   return (
     <>
