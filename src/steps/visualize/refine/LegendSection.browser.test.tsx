@@ -1,5 +1,6 @@
 /** Legend position, visibility and automatic endpoint-label guidance. */
 import { expect, test } from 'vitest';
+import { readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { readDocument } from '../../../test/visualize-step';
 
@@ -19,7 +20,7 @@ test('Top and Hidden each write one named legend edit', async () => {
   await expect.element(undo).toHaveAccessibleDescription('Hide the legend');
   expect(await readDocument(studio)).toMatchObject({ legend: { position: 'top', show: false } });
   await undo.click();
-  expect(await readDocument(studio)).toMatchObject({ legend: { position: 'top' } });
+  expect((await readChartDocument(studio)).legend).toEqual({ position: 'top' });
 });
 test('automatic legend guidance disappears when the legend is explicitly shown', async () => {
   const studio = await renderStudio();

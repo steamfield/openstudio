@@ -51,14 +51,14 @@ export function LegendSection({
     <Section title="Legend" meta={meta}>
       {operations.includes('legend.setPosition') && (
         <Field label="Position" layout="stack">
-          <div className="w-full [&>div]:flex [&>div]:flex-wrap [&>div>label]:min-h-control [&>div>label]:grow [&>div>label]:justify-center">
-            <Segmented
-              label="Legend position"
-              options={positions}
-              value={position}
-              onChange={(position) => apply({ name: 'legend.setPosition', input: { position } })}
-            />
-          </div>
+          <Segmented
+            fullWidth
+            wrap
+            label="Legend position"
+            options={positions}
+            value={position}
+            onChange={(position) => apply({ name: 'legend.setPosition', input: { position } })}
+          />
         </Field>
       )}
       {operations.includes('legend.setShown') && (

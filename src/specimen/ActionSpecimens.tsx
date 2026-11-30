@@ -15,7 +15,7 @@ const tabs = [
   { id: 'layout', label: 'Layout' },
 ] as const;
 
-/** Button, Segmented, Tabs, Section and Field in their states. */
+/** Button, Segmented, Tabs, Section and Field in their states. @throws Never. */
 export function ActionSpecimens() {
   const [press, setPress] = useState({ name: 'none', count: 0 });
   const pressed = (name: string) => () =>
@@ -52,6 +52,36 @@ export function ActionSpecimens() {
 
       <SpecimenSection title="Segmented">
         <Segmented label="Preview width" options={widths} value={width} onChange={setWidth} />
+        <Field label="Equal segments" layout="stack">
+          <Segmented
+            label="Equal preview widths"
+            options={widths}
+            value={width}
+            onChange={setWidth}
+            fullWidth
+          />
+        </Field>
+        <Field label="Wrapping segments" layout="stack">
+          <div className="w-40">
+            <Segmented
+              label="Wrapping preview widths"
+              options={widths}
+              value={width}
+              onChange={setWidth}
+              fullWidth
+              wrap
+            />
+          </div>
+        </Field>
+        <Field label="Compact padding" layout="stack">
+          <Segmented
+            label="Compact preview widths"
+            options={widths}
+            value={width}
+            onChange={setWidth}
+            compact
+          />
+        </Field>
         <Echo name="Preview width" value={width} />
       </SpecimenSection>
 

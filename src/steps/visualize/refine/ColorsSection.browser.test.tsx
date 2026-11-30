@@ -51,6 +51,21 @@ test('highlighting Amazon mutes the other series and Undo restores all custom co
   await undo.click();
   expect(await readDocument(studio)).toEqual(before);
 });
+test('selected series color rows are named groups with a current state', async () => {
+  const studio = await renderStudio();
+  const amazon = studio.getByRole('group', { name: 'Amazon', exact: true });
+  const apple = studio.getByRole('group', { name: 'Apple', exact: true });
+  const endpoints = preview(studio).getByRole('list', { name: 'Endpoint labels', exact: true });
+  await endpoints.getByText('Amazon', { exact: true }).click();
+  await expect.element(amazon).toHaveAttribute('aria-current', 'true');
+  await expect.element(apple).not.toHaveAttribute('aria-current', 'true');
+  await endpoints.getByText('Apple', { exact: true }).click();
+  await expect.element(apple).toHaveAttribute('aria-current', 'true');
+  await expect.element(amazon).not.toHaveAttribute('aria-current', 'true');
+  await studio.getByRole('button', { name: 'Clear the selection', exact: true }).click();
+  await expect.element(apple).not.toHaveAttribute('aria-current', 'true');
+  await expect.element(amazon).not.toHaveAttribute('aria-current', 'true');
+});
 test('bar highlighting names the chosen category', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');

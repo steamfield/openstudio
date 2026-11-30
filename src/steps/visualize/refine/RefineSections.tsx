@@ -27,6 +27,7 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
     state.selectedPart,
     chart,
     sections.map(({ section }) => section),
+    sections,
   );
   const mark = state.selectedPart
     ? {
