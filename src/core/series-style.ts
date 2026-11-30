@@ -2,10 +2,10 @@
 
 import { type ChartSpec, type DataRow, getRepresentativeColor } from '@opendata-ai/openchart-core';
 import { compileChart } from '@opendata-ai/openchart-engine';
-import { deriveChartType, markOf } from './chart-type';
+import { markOf } from './chart-type';
 import { encodingRows } from './composition';
 import { OperationRefusedError } from './operations/types';
-import { itemNoun } from './refine/orientation';
+import { colorTargetNoun } from './refine/orientation';
 
 /** Lists the distinct names in the plotted color field, in observation order. @throws Never. */
 export function seriesNames(chart: ChartSpec, rows: DataRow[]): string[] {
@@ -46,17 +46,22 @@ export function changeSeriesColor(
 ): ChartSpec {
   const color = chart.encoding.color;
   if (!color || !('field' in color)) return chart;
-  const domain = [...new Set([...(color.scale?.domain ?? []).map(String), ...colors.keys()])];
-  const range = domain.map((key) =>
-    key === name
-      ? value
-      : (colors.get(key) ??
-        color.scale?.range?.[(color.scale?.domain ?? []).map(String).indexOf(key)]),
-  );
-  return {
-    ...chart,
-    encoding: { ...chart.encoding, color: { ...color, scale: { ...color.scale, domain, range } } },
-  } as ChartSpec;
+  const authoredDomain = (color.scale?.domain ?? []).map(String);
+  const domain: string[] = [];
+  const range: string[] = [];
+  for (const key of new Set([...authoredDomain, ...colors.keys()])) {
+    const resolved =
+      key === name ? value : (colors.get(key) ?? color.scale?.range?.[authoredDomain.indexOf(key)]);
+    if (typeof resolved !== 'string') continue;
+    domain.push(key);
+    range.push(resolved);
+  }
+  const next = { ...chart };
+  next.encoding = {
+    ...chart.encoding,
+    color: { ...color, scale: { ...color.scale, domain, range } },
+  };
+  return next;
 }
 
 /**
@@ -65,8 +70,7 @@ export function changeSeriesColor(
  * @throws {Error} When the chart's observations or colors cannot be resolved.
  */
 export function withSeriesColor(chart: ChartSpec, name: string, color: string): ChartSpec {
-  const type = deriveChartType(chart);
-  const noun = ['bar', 'column', 'split-bars'].includes(type) ? itemNoun(chart) : 'series';
+  const noun = colorTargetNoun(chart);
   const series = name ? `the ${name} series` : 'the blank series';
   if (!seriesNames(chart, encodingRows(chart)).includes(name)) {
     throw new OperationRefusedError(`There is no ${name || 'blank'} ${noun} in this chart.`);

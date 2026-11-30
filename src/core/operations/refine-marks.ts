@@ -149,7 +149,7 @@ export const refineMarkOperations = [
     },
     label: ({ percent }, project) => {
       const chart = chartOf(project.spec);
-      const noun = chart && markOf(chart) === 'area' ? 'column' : itemNoun(chart);
+      const noun = itemNoun(chart);
       return `Set ${noun} spacing to ${percent}%`;
     },
     run: (project, { percent }) => {

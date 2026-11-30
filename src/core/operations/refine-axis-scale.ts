@@ -2,7 +2,7 @@
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { encodingRows } from '../composition';
 import { requireRefineOperation } from '../refine/controls';
-import { axisConfigOf } from '../refine/readers';
+import { authoredDomainOf, axisConfigOf } from '../refine/readers';
 import { AXIS_NAMES, type Axis } from './axes';
 import {
   callInput,
@@ -56,9 +56,7 @@ function withScaleType(channel: EncodingChannel, chart: ChartSpec, type: 'linear
       throw new OperationRefusedError(
         `Log scale needs values above zero. ${count} ${count === 1 ? 'value is' : 'values are'} zero or below.`,
       );
-    const { domain, domainMin, domainMax } = channel.scale ?? {};
-    const min = domainMin ?? domain?.[0];
-    const max = domainMax ?? domain?.[1];
+    const { min, max } = authoredDomainOf(channel) ?? {};
     if (typeof min === 'number' && min <= 0)
       throw new OperationRefusedError(
         'Log scale needs a minimum above zero. Clear the range minimum first.',

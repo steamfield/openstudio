@@ -19,6 +19,18 @@ it.each([
 const project = refineProject('line');
 const chart = chartOf(project.spec);
 if (!chart) throw new Error('Expected chart');
+it.each([
+  [{}, '“format”, “prefix” or “suffix” is required.'],
+  [null, '“input” must be an object.'],
+  [42, '“input” must be an object.'],
+])('rejects label formatting without fields in %j', (input, message) => {
+  expect(run(refineProject('bar'), 'labels.setFormat', input)).toEqual({
+    ok: false,
+    reason: 'input',
+    message,
+  });
+});
+
 describe('legend position', () => {
   it.each([
     ['top', 'Move the legend to the top'],

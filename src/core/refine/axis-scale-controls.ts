@@ -1,7 +1,7 @@
 /** Reads authored axis scale settings and bounds each operation's edits. */
 import type { Axis } from '../operations/axes';
 import type { RefineControl } from './controls';
-import { axisConfigOf } from './readers';
+import { authoredDomainOf, axisConfigOf } from './readers';
 
 /** Reads axis operation inputs and names the spec paths they may edit. @throws Never. */
 export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
@@ -24,14 +24,11 @@ export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>
   } satisfies RefineControl<{ axis: Axis; step: number | null }>,
   'axis.setRange': {
     read: (chart, { axis }) => {
-      const scale = chart.encoding[axis]?.scale;
-      const domain = scale?.domain;
-      const numericDomain =
-        domain?.length === 2 && domain.every((end) => typeof end === 'number') ? domain : undefined;
+      const bounds = authoredDomainOf(chart.encoding[axis]);
       return {
         axis,
-        min: scale?.domainMin ?? numericDomain?.[0] ?? null,
-        max: scale?.domainMax ?? numericDomain?.[1] ?? null,
+        min: bounds?.min ?? null,
+        max: bounds?.max ?? null,
       };
     },
     touches: (_chart, { axis }) => [`/encoding/${axis}/scale`],
