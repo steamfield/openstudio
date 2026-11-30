@@ -1,6 +1,7 @@
 /** The text and chart annotation sections of the Annotate tab. */
+
+import { chartOf } from '@openstudio/core/spec-kind';
 import type { JSX } from 'react';
-import { chartOf } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { AnnotationsSection } from './AnnotationsSection';
 import { TextSection } from './TextSection';

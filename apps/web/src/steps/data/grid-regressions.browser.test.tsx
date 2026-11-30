@@ -1,8 +1,8 @@
 /** Regressions for the Data grid's lane: the chart catches up with edits made while the canvas is hidden. */
 
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
 import { goToStep, preview, type Studio } from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';

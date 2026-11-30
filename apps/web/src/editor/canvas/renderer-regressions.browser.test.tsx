@@ -1,9 +1,9 @@
 /** Renderer identity and table disclosures survive asynchronous layout work. */
 
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { createRef } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { revenueSpec } from '../../samples/patterns';
 import { renderStudio } from '../../test/studio';
 import { chooseSample, preview } from '../../test/visualize-step';
 import { Preview } from './Preview';

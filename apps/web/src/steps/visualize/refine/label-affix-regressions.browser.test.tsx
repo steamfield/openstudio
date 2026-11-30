@@ -1,7 +1,8 @@
 /** Refused affixes can be retried by restoring their saved text. */
+
+import { MAX_PROJECT_BYTES, serializeProject } from '@openstudio/core/project';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { expect, test } from 'vitest';
-import { MAX_PROJECT_BYTES, serializeProject } from '../../../core/project';
-import { authored } from '../../../test/fixtures/refine-assertions';
 import { renderStudio } from '../../../test/studio';
 
 function projectNearSizeLimit() {

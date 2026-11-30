@@ -1,7 +1,7 @@
 /** The editor's inline notices and the actions that recover from failed saves. */
 
+import type { StudioProject } from '@openstudio/core/project';
 import { type JSX, useState } from 'react';
-import type { StudioProject } from '../core/project';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 import { RepeatFixes } from './RepeatFixes';

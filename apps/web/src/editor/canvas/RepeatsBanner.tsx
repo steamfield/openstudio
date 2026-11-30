@@ -1,8 +1,8 @@
 /** The canvas surface for repeat recovery in an opened chart. */
 
+import { repeatedObservations } from '@openstudio/core/composition';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { type JSX, useMemo, useState } from 'react';
-import { repeatedObservations } from '../../core/composition';
-import type { SupportedSpec } from '../../core/spec-kind';
 import { Notice } from '../../ui';
 import { useEditor } from '../EditorProvider';
 import { RepeatFixes } from '../RepeatFixes';

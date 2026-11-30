@@ -4,15 +4,20 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The checkable items of DESIGN.md's "Do not" list, run over every source file
- * in src. Tests (`*.test.ts` and `*.test.tsx`) and src/test/fixtures are not scanned:
+ * in the app and core. Tests (`*.test.ts` and `*.test.tsx`) and test/fixtures are not scanned:
  * they hold fixture data and the patterns these rules look for. The `data-legacy` and `studio.css`
  * rules have no allowlist: the prototype editor is gone, and nothing may bring
  * its markup or stylesheet back.
  */
 
-const root = join(import.meta.dirname, '..', '..');
-const folders = ['src'];
-const unscannedFolder = 'src/test/fixtures';
+const root = join(import.meta.dirname, '../../../..');
+const folders = [
+  'apps/web/src',
+  'packages/core/src',
+  'packages/core/samples',
+  'packages/core/test',
+];
+const unscannedFolders = ['apps/web/src/test/fixtures', 'packages/core/test/fixtures'];
 
 interface Rule {
   name: string;
@@ -32,10 +37,10 @@ const rules: Rule[] = [
     // series colors, which are chart data, not chrome. A color field holds and
     // normalizes chart colors, and its specimen shows one.
     allow: [
-      'src/styles/tokens.css',
-      'src/samples/patterns.ts',
-      'src/ui/ColorField.tsx',
-      'src/specimen/InputSpecimens.tsx',
+      'apps/web/src/styles/tokens.css',
+      'packages/core/samples/patterns.ts',
+      'apps/web/src/ui/ColorField.tsx',
+      'apps/web/src/specimen/InputSpecimens.tsx',
     ],
   },
   { name: 'a pixel font size', pattern: /font(-size)?:[^;]*\dpx|fontSize:\s*['"]?\d/ },
@@ -48,7 +53,7 @@ const rules: Rule[] = [
     name: 'a native file input',
     pattern: /type=["']file["']/,
     // Dropzone's hidden input behind its "Choose a file" button.
-    allow: ['src/ui/Dropzone.tsx'],
+    allow: ['apps/web/src/ui/Dropzone.tsx'],
   },
   {
     name: 'an arrow or other unicode glyph used as an icon',
@@ -82,17 +87,21 @@ const rules: Rule[] = [
     name: 'the chart font outside the chart',
     pattern: /\bfont-chart\b/,
     // Defined in the tokens, mapped in the theme, and set only on the element OpenChart renders into.
-    allow: ['src/styles/tokens.css', 'src/styles/app.css', 'src/editor/canvas/Preview.tsx'],
+    allow: [
+      'apps/web/src/styles/tokens.css',
+      'apps/web/src/styles/app.css',
+      'apps/web/src/editor/canvas/Preview.tsx',
+    ],
   },
   {
     name: 'a style prop',
     pattern: /\bstyle=/,
     // Runtime values only: the swatch's color and the paper's width.
     allow: [
-      'src/ui/ColorField.tsx',
-      'src/editor/Canvas.tsx',
+      'apps/web/src/ui/ColorField.tsx',
+      'apps/web/src/editor/Canvas.tsx',
       // Palette strips read authored range or theme colors at runtime.
-      'src/ui/PalettePicker.tsx',
+      'apps/web/src/ui/PalettePicker.tsx',
     ],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },
@@ -104,7 +113,7 @@ function filesUnder(folder: string): string[] {
   if (!existsSync(path)) return [];
   return readdirSync(path).flatMap((name) => {
     const child = join(folder, name);
-    if (child === unscannedFolder || /\.test\.tsx?$/.test(child)) return [];
+    if (unscannedFolders.includes(child) || /\.test\.tsx?$/.test(child)) return [];
     return statSync(join(root, child)).isDirectory() ? filesUnder(child) : [child];
   });
 }
@@ -131,7 +140,7 @@ function violations(rule: Rule): string[] {
 
 describe('design rules', () => {
   it('finds the files it checks', () => {
-    expect(files.length).toBeGreaterThan(0);
+    expect(files.length).toBeGreaterThanOrEqual(415);
   });
 
   it('tells an upstream issue reference from a hex color', () => {

@@ -1,8 +1,8 @@
 /** Shows design checks and the published-data sentence in the Publish inspector. */
 
 import type { DesignDiagnostic, SpecPatch, TableSpec } from '@opendata-ai/openchart-core';
+import { tableOf } from '@openstudio/core/spec-kind';
 import type { JSX } from 'react';
-import { tableOf } from '../../core/spec-kind';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Section } from '../../ui';
 import { checkContext, checkMessage } from './checks';

@@ -7,9 +7,9 @@
 
 import type { ElementRef } from '@opendata-ai/openchart-core';
 import type { TableMountOptions, TableUpdateOptions } from '@opendata-ai/openchart-vanilla';
+import { messageOf } from '@openstudio/core/errors';
+import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { type RefObject, useEffect, useMemo, useRef } from 'react';
-import { messageOf } from '../../core/errors';
-import { type SupportedSpec, tableOf } from '../../core/spec-kind';
 import type { TableColumnSelection } from '../state/state';
 import type { PreviewRenderer } from './mountRenderer';
 

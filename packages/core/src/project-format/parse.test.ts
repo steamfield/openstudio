@@ -258,7 +258,7 @@ describe('project format: versions this build does not read', () => {
 describe('project format: build version', () => {
   it('writes the version package.json gives', () => {
     const manifest = JSON.parse(
-      readFileSync(path.join(import.meta.dirname, '..', '..', '..', 'package.json'), 'utf8'),
+      readFileSync(path.join(import.meta.dirname, '..', '..', 'package.json'), 'utf8'),
     );
     expect(APP_VERSION).toBe(manifest.version);
   });

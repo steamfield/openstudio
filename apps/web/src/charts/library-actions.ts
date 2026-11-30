@@ -1,8 +1,8 @@
 /** Persists new charts and applies library actions to stored records. */
 
-import { ProjectFormatError } from '../core/errors';
-import { applyOperation } from '../core/operations/apply';
-import { parseProject, type StudioProject, serializeProject } from '../core/project';
+import { ProjectFormatError } from '@openstudio/core/errors';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { ChartNotFoundError } from '../store/errors';
 import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
 import { isChartOwnedElsewhere } from './chart-lock';

@@ -1,6 +1,6 @@
 /** Maps authored chart settings to the option names shown in Refine. */
 
-import type { EndpointLabelsChoice, ZeroBaselineChoice } from '../../../core/refine/readers';
+import type { EndpointLabelsChoice, ZeroBaselineChoice } from '@openstudio/core/refine/readers';
 import type { SegmentedOption, SelectOption } from '../../../ui';
 
 /** Axis grid choices in display order. @throws Never. */

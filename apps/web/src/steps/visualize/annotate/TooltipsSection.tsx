@@ -1,8 +1,8 @@
 /** Authored tooltip columns with labels and display formats. */
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
-import { encodingFields } from '../../../core/composition';
-import type { TypedOperationCall } from '../../../core/operations/registry';
-import { namesText } from '../../../core/replace-notice';
+import { encodingFields } from '@openstudio/core/composition';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { namesText } from '@openstudio/core/replace-notice';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Menu, Section } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

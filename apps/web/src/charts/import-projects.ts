@@ -1,7 +1,7 @@
 /** Imports loose project JSON files and backup zip archives into the chart store. */
 
-import { ImportRefusedError, ProjectFormatError } from '../core/errors';
-import { parseProject, type StudioProject } from '../core/project';
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { parseProject, type StudioProject } from '@openstudio/core/project';
 import { StoreFullError, StoreUnavailableError } from '../store/errors';
 import type { ChartMeta, ChartStore } from '../store/types';
 import { type ArchiveContents, isZipName, readZipArchive } from './import-archive';

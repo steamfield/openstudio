@@ -1,6 +1,6 @@
 /** Selectable annotation rows connected to the canvas selection. */
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
-import { elementFromRef, formatRef } from '../../../core/chart-ref';
+import { elementFromRef, formatRef } from '@openstudio/core/chart-ref';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, SelectList } from '../../../ui';
 import { annotationLabel, TYPE_WORDS } from './annotations';

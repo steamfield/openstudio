@@ -1,6 +1,6 @@
 /** Which build wrote a project, and the refusal for a project written by a newer one. */
 
-import { version } from '../../../package.json';
+import { version } from '../../package.json';
 import { ProjectFormatError } from '../errors';
 
 /** The version of this build, as `package.json` gives it; written into every saved project. */

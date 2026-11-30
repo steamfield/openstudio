@@ -1,9 +1,9 @@
 /** Renders the sections declared by the chart's derived type. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { formatRef } from '../../../core/chart-ref';
-import type { RefineSection } from '../../../core/chart-types/types';
-import type { OperationName } from '../../../core/operations/types';
-import { refineOf } from '../../../core/refine/controls';
+import { formatRef } from '@openstudio/core/chart-ref';
+import type { RefineSection } from '@openstudio/core/chart-types/types';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { refineOf } from '@openstudio/core/refine/controls';
 import { useClearPart } from '../../../editor/canvas/useCanvasParts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { SectionMarkContext } from '../../../ui';

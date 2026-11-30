@@ -1,7 +1,8 @@
 /** Bar spacing gestures and stack choices write named, bounded edits. */
+
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
 import { goToTab } from '../../../test/data-step';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import {
   expectUndo,
   pressChoice,

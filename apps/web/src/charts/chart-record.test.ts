@@ -1,8 +1,8 @@
+import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
+import { newProject, serializeProject } from '@openstudio/core/project';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
-import { CHART_TYPE_LABELS } from '../core/chart-type';
-import { newProject, serializeProject } from '../core/project';
-import { referencePatterns, revenueSpec } from '../samples/patterns';
 import { chartTitle, recordFor } from './chart-record';
 
 describe('chart titles', () => {

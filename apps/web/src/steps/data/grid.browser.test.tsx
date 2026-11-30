@@ -1,7 +1,7 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
 import { openStore } from '../../store/open-store';
 import { copy, paste } from '../../test/clipboard';
 import {

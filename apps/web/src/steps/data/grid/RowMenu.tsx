@@ -4,8 +4,8 @@
  * the selected range spans this row and others. Each item applies one operation.
  */
 
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { type JSX, useContext, useMemo } from 'react';
-import type { TypedOperationCall } from '../../../core/operations/registry';
 import { Button, Menu, type MenuItem } from '../../../ui';
 import { GridSelectionContext } from './GridCell';
 import { bounds } from './selection';

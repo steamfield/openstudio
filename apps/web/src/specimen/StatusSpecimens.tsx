@@ -1,9 +1,9 @@
 /** Status and feedback primitives with interactive chart-tile specimens. */
 
 import { resolveTheme } from '@opendata-ai/openchart-core';
+import { chartTypeDef, GALLERY_GROUPS } from '@openstudio/core/chart-types/registry';
+import type { GalleryTypeId } from '@openstudio/core/chart-types/types';
 import { useState } from 'react';
-import { chartTypeDef, GALLERY_GROUPS } from '../core/chart-types/registry';
-import type { GalleryTypeId } from '../core/chart-types/types';
 import { ChartThumbnail } from '../shared/ChartThumbnail';
 import {
   Badge,

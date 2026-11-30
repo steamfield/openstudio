@@ -4,7 +4,7 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { type SupportedSpec, tableOf } from '../../core/spec-kind';
+import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import type { TableColumnSelection } from './state';
 
 /**

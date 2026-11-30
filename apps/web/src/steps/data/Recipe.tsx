@@ -1,10 +1,10 @@
 /** The Data step's editable filter and summary and their row preview. */
 
+import type { DataPreparation } from '@openstudio/core/operations/data-recipe';
+import { brokenSteps } from '@openstudio/core/recipe/broken';
+import { dataFilterRows, dataStepsView, withDataSteps } from '@openstudio/core/recipe/data-steps';
+import { runRecipe } from '@openstudio/core/recipe/run';
 import { type JSX, useEffect, useState } from 'react';
-import type { DataPreparation } from '../../core/operations/data-recipe';
-import { brokenSteps } from '../../core/recipe/broken';
-import { dataFilterRows, dataStepsView, withDataSteps } from '../../core/recipe/data-steps';
-import { runRecipe } from '../../core/recipe/run';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Checkbox, Field, Select } from '../../ui';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from '../field-options';

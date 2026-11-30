@@ -1,8 +1,9 @@
 /** Regressions for refused anchors and chart-specific placement help. */
+
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
 import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 

@@ -5,9 +5,9 @@ import {
   createReader,
   type ReaderController,
 } from '@opendata-ai/openchart-vanilla';
+import { messageOf } from '@openstudio/core/errors';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
-import { messageOf } from '../../core/errors';
-import { chartOf, type SupportedSpec } from '../../core/spec-kind';
 import { EMPTY_SELECTION } from '../state/selection';
 import type { PreviewRenderer } from './mountRenderer';
 

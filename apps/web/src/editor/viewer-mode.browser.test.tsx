@@ -1,10 +1,10 @@
 /** Viewer mode when another tab holds the open chart's Web Lock. */
 
+import { parseProject, serializeProject } from '@openstudio/core/project';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { recordFor } from '../charts/chart-record';
 import { LIBRARY_CHANNEL } from '../charts/library-events';
-import { parseProject, serializeProject } from '../core/project';
 import { openStore } from '../store/open-store';
 import { holdChartLock, storedTitle } from '../test/chart-lock';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';

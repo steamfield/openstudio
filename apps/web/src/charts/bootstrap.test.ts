@@ -1,9 +1,9 @@
+import { newProject, serializeProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { expect, it, vi } from 'vitest';
-import { newProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../samples/patterns';
 import { createMemoryStore } from '../store/memory-store';
 import { chartFixture } from '../test/chart-fixtures';
-import { v1Fixture } from '../test/fixtures/v1-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
 import { bootstrapLibrary } from './bootstrap';
 

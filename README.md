@@ -36,17 +36,17 @@ bun install --frozen-lockfile
 bun run dev                    # http://127.0.0.1:6007/
 ```
 
-The interface is React with React Aria Components primitives in `src/ui`, styled with Tailwind v4. `src/styles/tokens.css` holds every design value; utilities in the TSX come first, then `@layer components` in `src/styles/app.css`, then a `style` prop only for runtime values. [DESIGN.md](DESIGN.md) has the rules, and `#/specimen` (for example `http://127.0.0.1:6007/#/specimen`) shows every primitive in its states.
+The interface is React with React Aria Components primitives in `apps/web/src/ui`, styled with Tailwind v4. `apps/web/src/styles/tokens.css` holds every design value; utilities in the TSX come first, then `@layer components` in `apps/web/src/styles/app.css`, then a `style` prop only for runtime values. [DESIGN.md](DESIGN.md) has the rules, and `#/specimen` (for example `http://127.0.0.1:6007/#/specimen`) shows every primitive in its states.
 
 OpenStudio consumes pinned public OpenChart packages. It builds independently; an OpenChart checkout or library build is not required.
 
-To add an edit, define it in its operation area under `src/core/operations/` and test its undo label. To evaluate a sequence, add a project fixture and a JSON case, then run `bun run test -- evaluation`. [Adding an operation and an evaluation case](docs/authoring.md#add-an-operation)
+To add an edit, define it in its operation area under `packages/core/src/operations/` and test its undo label. To evaluate a sequence, add a project fixture and a JSON case, then run `bun run test -- evaluation`. [Adding an operation and an evaluation case](docs/authoring.md#add-an-operation)
 
 ```sh
 bun run lint
 bun run typecheck
 bun run test
-bun run build                  # dist/
+bun run build                  # apps/web/dist/
 bun run preview                # http://127.0.0.1:6008/
 ```
 
@@ -62,7 +62,7 @@ On Linux CI, install browsers with `bunx playwright install --with-deps chromium
 
 ## GitHub Pages deployment
 
-The repository's [CI and Pages workflow](.github/workflows/ci.yml) checks pull requests and pushes to `main`. It deploys the tested `dist/` artifact after all checks pass on `main`.
+The repository's [CI and Pages workflow](.github/workflows/ci.yml) checks pull requests and pushes to `main`. It deploys the tested `apps/web/dist/` artifact after all checks pass on `main`.
 
 1. In repository **Settings → Pages → Build and deployment**, select **GitHub Actions** as the source.
 2. Allow the `github-pages` environment to deploy from `main`; retain any desired reviewer protection.
@@ -71,7 +71,7 @@ The repository's [CI and Pages workflow](.github/workflows/ci.yml) checks pull r
 
 The deploy job uses GitHub's built-in token and OIDC. No application secrets, API credentials or backend deployment are needed. See [GitHub's custom workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) for repository and environment setup.
 
-Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs. Preserve the trailing slash for nested deployments. To use another static host, serve the whole `dist/` directory over HTTPS, cache hashed assets immutably and revalidate HTML. Development, preview and QA servers are local tools. To roll back the demo, revert the affected commit on `main` and let the workflow rebuild and deploy it.
+Vite keeps `base: './'`: scripts, styles and the bundled font use relative URLs. Preserve the trailing slash for nested deployments. To use another static host, serve the whole `apps/web/dist/` directory over HTTPS, cache hashed assets immutably and revalidate HTML. Development, preview and QA servers are local tools. To roll back the demo, revert the affected commit on `main` and let the workflow rebuild and deploy it.
 
 ## License
 

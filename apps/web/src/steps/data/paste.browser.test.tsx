@@ -1,7 +1,7 @@
 /** Pasting on the Data step: outside a cell it opens the import to replace the data, inside a cell it stays there. */
 
+import { newProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
-import { newProject } from '../../core/project';
 import { openStore } from '../../store/open-store';
 import { holdChartLock } from '../../test/chart-lock';
 import { paste } from '../../test/clipboard';

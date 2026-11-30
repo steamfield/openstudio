@@ -1,7 +1,7 @@
 /** Writes the editor's exports to the browser and reports the outcome. */
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
-import { shippedData } from '../../core/shipped-data';
+import { shippedData } from '@openstudio/core/shipped-data';
 import { downloadBlob } from '../../shared/download';
 import { selectExportFormat } from '../state/selectors';
 import type { CommandDeps } from './commands';

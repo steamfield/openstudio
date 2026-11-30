@@ -4,11 +4,12 @@
  * added once a summary exists.
  */
 
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
+import { prepareProject, type StudioProject } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { after, counter } from '@openstudio/core/test/fixtures/broken-recipe';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
-import { prepareProject, type StudioProject } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
 import {
   choose,
   downloadProject,
@@ -18,7 +19,6 @@ import {
   importTable,
   summarize,
 } from '../../test/data-step';
-import { after, counter } from '../../test/fixtures/broken-recipe';
 import { notification, recipeStep, sortBy } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
 

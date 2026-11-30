@@ -4,9 +4,9 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import type { FieldType } from '../../../core/document';
-import type { TypedOperationCall } from '../../../core/operations/registry';
-import type { ColumnFormat } from '../../../core/reading/types';
+import type { FieldType } from '@openstudio/core/document';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { ColumnFormat } from '@openstudio/core/reading/types';
 
 /** View indexes: `row` in the rows shown, `column` in the visible columns, both from 0. */
 export interface CellAddress {

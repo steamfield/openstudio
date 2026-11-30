@@ -1,10 +1,10 @@
+import { ProjectFormatError } from '@openstudio/core/errors';
+import { tableFromCells } from '@openstudio/core/import/table';
+import { tableProject } from '@openstudio/core/new-chart';
+import { newProject, replaceSource } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
 import { chartHash, type EditorRoute } from '../../app/routes';
-import { ProjectFormatError } from '../../core/errors';
-import { tableFromCells } from '../../core/import/table';
-import { tableProject } from '../../core/new-chart';
-import { newProject, replaceSource } from '../../core/project';
-import { revenueSpec } from '../../samples/patterns';
 import { createMemoryStore } from '../../store/memory-store';
 import { type EditorAction, type EditorState, initialEditorState } from '../state/state';
 import { createCommands } from './commands';

@@ -1,8 +1,9 @@
 /** Axis summaries follow field kinds, authored bounds and drawn ticks. */
+
+import { chartOf } from '@openstudio/core/spec-kind';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { chartOf } from '../../../core/spec-kind';
-import { authored } from '../../../test/fixtures/refine-assertions';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { axisSummary } from './axis-summary';
 
 const ticks = { first: 0, last: 600, count: 4 };

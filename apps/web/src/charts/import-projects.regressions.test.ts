@@ -1,6 +1,6 @@
+import { serializeProject } from '@openstudio/core/project';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { serializeProject } from '../core/project';
 import { createMemoryStore } from '../store/memory-store';
 import { chartFixture, titledChart } from '../test/chart-fixtures';
 import { importProjectFiles } from './import-projects';

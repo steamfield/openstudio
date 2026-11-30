@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { DataRow, FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
-import type { Preparation } from '../../core/project';
-import type { SupportedSpec } from '../../core/spec-kind';
+import type { Preparation } from '../../src/project';
+import type { SupportedSpec } from '../../src/spec-kind';
 
 /**
  * The version 1 project files in fixtures/v1, written by `serializeProject` at

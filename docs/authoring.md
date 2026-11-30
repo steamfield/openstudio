@@ -107,35 +107,35 @@ Controls expose a supported subset of OpenChart. Existing settings can be retain
 
 | Folder | Holds |
 | --- | --- |
-| `src/ui` | The interface primitives (button, field, menu, dialog, tabs and the rest), built on React Aria Components and exported from `src/ui/index.ts` |
-| `src/editor` | The shell, top bar, document menu, canvas and its toolbar, the hash routes (`routes.ts`) and the editor state |
-| `src/steps` | One folder per step: `data`, `visualize` (a folder per tab) and `publish` |
-| `src/specimen` | The `#/specimen` page |
-| `src/styles` | `tokens.css`, the single source of design values, and `app.css`, which maps them into the Tailwind v4 theme |
-| `src/core` | Project files, recipes, chart composition, operations and evaluations |
-| `src/library`, `src/charts`, `src/store` | Library screens, chart sessions and browser persistence |
+| `apps/web/src/ui` | The interface primitives (button, field, menu, dialog, tabs and the rest), built on React Aria Components and exported from `apps/web/src/ui/index.ts` |
+| `apps/web/src/editor` | The shell, top bar, document menu, canvas and its toolbar, the hash routes (`routes.ts`) and the editor state |
+| `apps/web/src/steps` | One folder per step: `data`, `visualize` (a folder per tab) and `publish` |
+| `apps/web/src/specimen` | The `#/specimen` page |
+| `apps/web/src/styles` | `tokens.css`, the single source of design values, and `app.css`, which maps them into the Tailwind v4 theme |
+| `packages/core/src` | Project files, recipes, chart composition, operations and evaluations |
+| `apps/web/src/library`, `apps/web/src/charts`, `apps/web/src/store` | Library screens, chart sessions and browser persistence |
 
-Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, then a rule in `@layer components` in `src/styles/app.css` where a utility cannot express it, and a `style` prop only for a value computed at runtime. `src/styles/design-rules.test.ts` fails the unit tests when a file in `src` breaks one of DESIGN.md's checkable rules.
+Styling follows [DESIGN.md](../DESIGN.md): Tailwind utilities in the TSX first, then a rule in `@layer components` in `apps/web/src/styles/app.css` where a utility cannot express it, and a `style` prop only for a value computed at runtime. `apps/web/src/styles/design-rules.test.ts` checks the app and core source against DESIGN.md's checkable rules.
 
 ## Add an operation
 
-1. Use `defineOperation` in the matching `src/core/operations/` area module. Give it an `area.verb` name and add it to the area's exported operation list, which feeds the registry. See `layout.setMotion` in `src/core/operations/layout.ts`.
+1. Use `defineOperation` in the matching `packages/core/src/operations/` area module. Give it an `area.verb` name and add it to the area's exported operation list, which feeds the registry. See `layout.setMotion` in `packages/core/src/operations/layout.ts`.
 2. Parse the input, then write a label that names the edit in sentence case with no final period. In `run`, return the updated project without mutating the input. Use the supplied context for IDs and time. Throw `OperationInputError` for invalid input and `OperationRefusedError` for an edit the project cannot accept.
 3. From an editor control, call `apply({ name, input })` from `useEditor()`. Use `applyInDialog` for a dialog that displays its own error.
-4. Use `expectEdit`, `expectBadInput` and `run` from `src/test/fixtures/operation-assertions.ts` in the operation's test file beside it in `src/core/operations/`. Assert the project change and the exact undo label with real input. `src/editor/commands/one-path.test.ts` fails when a registered operation's name appears in no `*.test.ts` file in `src/core/operations/`.
+4. Use `expectEdit`, `expectBadInput` and `run` from `packages/core/test/fixtures/operation-assertions.ts` in the operation's test file beside it in `packages/core/src/operations/`. Assert the project change and the exact undo label with real input. `apps/web/src/editor/commands/one-path.test.ts` fails when a registered operation's name appears in no `*.test.ts` file in `packages/core/src/operations/`.
 
 ## Add an evaluation case
 
-Save a project under `src/core/evaluation/fixtures/`, or use a `v1/` path to an existing render fixture under `src/test/fixtures/`. In `src/core/evaluation/cases/`, add a JSON file with a non-empty `name`, a `project` filename string and an `operations` array of `{ name, input }` calls. Use exactly one `expect` form.
+Save a project under `packages/core/src/evaluation/fixtures/`, or use a `v1/` path to an existing render fixture under `packages/core/test/fixtures/`. In `packages/core/src/evaluation/cases/`, add a JSON file with a non-empty `name`, a `project` filename string and an `operations` array of `{ name, input }` calls. Use exactly one `expect` form.
 
 - `{ "pointers": { "/spec/mark": "bar" } }` checks one or more values by JSON pointer. Use `/shippedData/columns` or `/shippedData/rows` to check what Publish exports.
 - `{ "project": "expected.studio.json" }` compares the complete project with a second fixture. Both fixtures are read as version 2 projects, upgrading version 1 on load.
 - `{ "refused": "There is no Acme series in this chart." }` checks the exact refusal and verifies that the starting project stayed unchanged.
 
-The runner checks the case fields before loading any fixtures. It issues IDs starting at `id-1` and uses `0` for the clock. Run `bun run test -- evaluation` to see each case by name and the first differing pointer when values differ. [Example case](../src/core/evaluation/cases/revenue-to-bars.json)
+The runner checks the case fields before loading any fixtures. It issues IDs starting at `id-1` and uses `0` for the clock. Run `bun run test -- evaluation` to see each case by name and the first differing pointer when values differ. [Example case](../packages/core/src/evaluation/cases/revenue-to-bars.json)
 
 ## Build and verification
 
-See the [README](../README.md) for installation, deployment and rollback instructions. `vite.config.ts` retains a relative base, so the whole `dist/` directory can be served at an origin or a trailing-slash path without a rewrite router, backend or external font service.
+See the [README](../README.md) for installation, deployment and rollback instructions. `apps/web/vite.config.ts` retains a relative base, so the whole `apps/web/dist/` directory can be served at an origin or a trailing-slash path without a rewrite router, backend or external font service.
 
 `playwright.config.ts` tests the production artifact in one project, `studio-desktop` (1280px Chromium). The editor is laptop-only: below 1024px the window scrolls sideways, and narrow chart output is checked through the Phone preview preset. Set `STUDIO_TEST_PORT` to serve the build on a port of your choosing, so parallel runs do not collide; the default is 6008. CI runs it at `/openstudio/`, covering the three steps and their routes, the specimen page, patterns, fonts, imports/type correction, preparation, edits, undo/redo, draft recovery, field selections, keyboard values, selection invalidation, exports, reduced motion and resize. Unit/integration tests exercise document and preparation behavior against the actual OpenChart packages. Failure screenshots, traces and videos are attached to CI runs.

@@ -1,9 +1,9 @@
 /** Renders the controls for one chart axis. */
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { axisConfigOf, zeroBaselineValue } from '@openstudio/core/refine/readers';
 import { type JSX, useState } from 'react';
-import type { OperationName } from '../../../core/operations/types';
-import { axisConfigOf, zeroBaselineValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Checkbox, Field, NumberField, Section, Segmented, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

@@ -9,9 +9,9 @@
  * and "Cancel". A refusal stays on the dialog's error line.
  */
 
+import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { type JSX, useState } from 'react';
-import { type StudioProject, sourceIdentityField } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Checkbox, Dialog, Field, Notice, TextField } from '../../ui';
 import { gridColumns } from './grid';

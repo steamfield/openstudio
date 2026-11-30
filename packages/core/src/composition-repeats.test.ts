@@ -114,6 +114,12 @@ describe('existing documents', () => {
   });
 
   const fixtureRoot = path.join(import.meta.dirname, 'evaluation/fixtures');
+  it('finds the project fixtures it checks', () => {
+    expect(
+      readdirSync(fixtureRoot).filter((name) => name.endsWith('.studio.json')).length,
+    ).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(
     readdirSync(fixtureRoot).filter((name) => name.endsWith('.studio.json')),
   )('keeps %s valid', (name) => {

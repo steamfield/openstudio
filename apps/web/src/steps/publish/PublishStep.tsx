@@ -1,5 +1,5 @@
+import { altTextOf } from '@openstudio/core/operations/alt-text';
 import type { JSX } from 'react';
-import { altTextOf } from '../../core/operations/alt-text';
 import { useEditor } from '../../editor/EditorProvider';
 import { StepFooter } from '../StepFooter';
 import { ChecksSection } from './ChecksSection';

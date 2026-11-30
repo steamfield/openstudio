@@ -1,7 +1,8 @@
 /** Refine follows the gallery's section declarations. */
+
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
 import { goToTab } from '../../../test/data-step';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample } from '../../../test/visualize-step';
 

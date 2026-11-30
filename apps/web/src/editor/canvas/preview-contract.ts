@@ -7,7 +7,7 @@ import type {
   ElementRef,
   ReaderSelection,
 } from '@opendata-ai/openchart-core';
-import type { SupportedSpec } from '../../core/spec-kind';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { TableColumnSelection } from '../state/state';
 
 /** Controls for the rendered preview. @throws Through export when rendering fails. */

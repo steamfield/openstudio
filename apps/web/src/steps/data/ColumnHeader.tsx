@@ -8,14 +8,14 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
+import type { FieldType } from '@openstudio/core/document';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { cellText, columnFormat } from '@openstudio/core/reading/cells';
+import { columnSummary } from '@openstudio/core/reading/column-summary';
+import { readColumn } from '@openstudio/core/reading/detect';
+import { formatLabel } from '@openstudio/core/reading/format-label';
+import type { ColumnFormat, ColumnReading } from '@openstudio/core/reading/types';
 import { type JSX, useMemo, useState } from 'react';
-import type { FieldType } from '../../core/document';
-import type { TypedOperationCall } from '../../core/operations/registry';
-import { cellText, columnFormat } from '../../core/reading/cells';
-import { columnSummary } from '../../core/reading/column-summary';
-import { readColumn } from '../../core/reading/detect';
-import { formatLabel } from '../../core/reading/format-label';
-import type { ColumnFormat, ColumnReading } from '../../core/reading/types';
 import { useEditor } from '../../editor/EditorProvider';
 import { Badge, Button, HoverCard, Icon, type IconName } from '../../ui';
 import { ColumnMenu } from './ColumnMenu';

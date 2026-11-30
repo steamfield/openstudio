@@ -5,9 +5,9 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '@openstudio/core/chart-ref';
+import { type TableField, tableFields } from '@openstudio/core/table/columns';
 import type { JSX } from 'react';
-import { formatRef } from '../../../core/chart-ref';
-import { type TableField, tableFields } from '../../../core/table/columns';
 import { useEditor } from '../../../editor/EditorProvider';
 import type { TableColumnSelection } from '../../../editor/state/state';
 import {

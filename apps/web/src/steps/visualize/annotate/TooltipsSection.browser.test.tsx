@@ -1,8 +1,9 @@
 /** Tooltip columns, their labels and the publication boundary. */
+
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
-import { newProject } from '../../../core/project';
-import { chartOf } from '../../../core/spec-kind';
-import { revenueSpec } from '../../../samples/patterns';
 import { goToStep, goToTab } from '../../../test/data-step';
 import { mountPublishedChart } from '../../../test/published-chart';
 import { renderStudio } from '../../../test/studio';

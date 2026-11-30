@@ -5,11 +5,11 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
+import { newProject, prepareProject, serializeProject } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
-import { newProject, prepareProject, serializeProject } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
 import {
   columnButton,
   downloadProject,

@@ -1,10 +1,10 @@
 /** Browser navigation across the library and the editor steps. */
 
+import { newProject, serializeProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { recordFor } from '../charts/chart-record';
-import { newProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../samples/patterns';
 import { openStore } from '../store/open-store';
 import { documentTrigger, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { expectCell } from '../test/grid';

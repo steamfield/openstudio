@@ -1,12 +1,12 @@
 /** Number formatting rows for a quantitative axis. */
 import { type ChartSpec, computeFieldFormatContext } from '@opendata-ai/openchart-core';
+import { encodingRows } from '@openstudio/core/composition';
+import { decimalsIn, numberFormatOf, parseNumberFormat } from '@openstudio/core/number-format';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { formatExample } from '@openstudio/core/refine/label-example';
+import { axisConfigOf } from '@openstudio/core/refine/readers';
 import { useState } from 'react';
-import { encodingRows } from '../../../core/composition';
-import { decimalsIn, numberFormatOf, parseNumberFormat } from '../../../core/number-format';
-import type { TypedOperationCall } from '../../../core/operations/registry';
-import type { OperationName } from '../../../core/operations/types';
-import { formatExample } from '../../../core/refine/label-example';
-import { axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Checkbox, Field, NumberField } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

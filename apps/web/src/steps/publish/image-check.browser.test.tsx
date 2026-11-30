@@ -1,11 +1,11 @@
 /** The Publish check for table image links that do not load, in the rendered editor. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { newProject } from '@openstudio/core/project';
+import { BROKEN_LOGO, countriesTable } from '@openstudio/core/test/table-fixtures';
 import { expect, test } from 'vitest';
-import { newProject } from '../../core/project';
 import { editCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
-import { BROKEN_LOGO, countriesTable } from '../../test/table-fixtures';
 
 const NOT_LOADED = '1 of 8 images in the Logo column did not load. Fix the links in Data.';
 const GEOMETRY_REVIEW = /^Geometry review currently covers/;

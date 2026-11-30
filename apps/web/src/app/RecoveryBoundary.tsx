@@ -1,12 +1,12 @@
 /** Recovers a saved chart when an unexpected failure interrupts the editor. */
 
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { Component, type ReactNode } from 'react';
 import { libraryFailureDetail } from '../charts/library-failure';
-import { newProject } from '../core/project';
 import { saveFile } from '../editor/commands/downloads';
 import { startDocument } from '../editor/commands/start-chart';
 import { RecoveryScreen } from '../editor/RecoveryScreen';
-import { revenueSpec } from '../samples/patterns';
 import type { ChartStore } from '../store/types';
 import { DEFAULT_ROUTE, parseAppRoute } from './routes';
 import { useChartStore } from './StoreProvider';

@@ -1,7 +1,7 @@
 /** Single-hue palette choices for quantitative bar colors. */
 import { type ChartSpec, SEQUENTIAL_PALETTES } from '@opendata-ai/openchart-core';
-import { paletteOf } from '../../../core/refine/color-controls';
-import { PALETTES, paletteSwatches } from '../../../core/refine/palettes';
+import { paletteOf } from '@openstudio/core/refine/color-controls';
+import { PALETTES, paletteSwatches } from '@openstudio/core/refine/palettes';
 import type { useEditor } from '../../../editor/EditorProvider';
 import { Field, PalettePicker } from '../../../ui';
 

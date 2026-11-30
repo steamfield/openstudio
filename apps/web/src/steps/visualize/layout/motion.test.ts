@@ -1,7 +1,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { withMotion } from '@openstudio/core/operations/layout';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
-import { withMotion } from '../../../core/operations/layout';
-import { revenueSpec } from '../../../samples/patterns';
 import { MOTION_OPTIONS, type MotionChoice, motionValue } from './motion';
 
 function animated(animation: ChartSpec['animation']): ChartSpec {

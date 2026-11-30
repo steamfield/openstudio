@@ -1,7 +1,7 @@
 /** The chart canvas, preview controls and observation details. */
 import type { ReaderSelection } from '@opendata-ai/openchart-core';
+import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
-import { type SupportedSpec, tableOf } from '../core/spec-kind';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
 import { NoDataScreen } from './canvas/NoDataScreen';

@@ -12,16 +12,20 @@
  * error line.
  */
 
-import { type JSX, useMemo, useRef, useState } from 'react';
 import {
   filterValueText,
   MAX_CONDITIONS,
   type SetFilterInput,
-} from '../../core/operations/recipe-filter';
-import { type StudioProject, sourceIdentityField } from '../../core/project';
-import { editableFilter, filterColumnsAt, filterInsertIndex } from '../../core/recipe/data-steps';
-import type { FilterRecipeStep } from '../../core/recipe/filter';
-import type { FilterCondition } from '../../core/recipe/types';
+} from '@openstudio/core/operations/recipe-filter';
+import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
+import {
+  editableFilter,
+  filterColumnsAt,
+  filterInsertIndex,
+} from '@openstudio/core/recipe/data-steps';
+import type { FilterRecipeStep } from '@openstudio/core/recipe/filter';
+import type { FilterCondition } from '@openstudio/core/recipe/types';
+import { type JSX, useMemo, useRef, useState } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Dialog, Field, RadioGroup, type RadioOption } from '../../ui';
 import { fieldOptions } from '../field-options';

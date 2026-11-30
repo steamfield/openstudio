@@ -1,6 +1,7 @@
 /** Closing a live-edit group changes state only when a group is open. */
+
+import { applyOperation } from '@openstudio/core/operations/apply';
 import { expect, test } from 'vitest';
-import { applyOperation } from '../../core/operations/apply';
 import { editorReducer, initialEditorState } from './state';
 
 test('closing an already closed edit group preserves editor state identity', () => {

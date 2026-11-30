@@ -1,13 +1,13 @@
 /** Annotation choices and labels for the inspector. */
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
-import { deriveChartType } from '../../../core/chart-type';
-import { chartTypeMetadata } from '../../../core/chart-types/metadata';
-import type { AnnotationDraft } from '../../../core/operations/annotate';
-import { anchorText, noteAxes } from '../../../core/operations/annotation-input';
+import { deriveChartType } from '@openstudio/core/chart-type';
+import { chartTypeMetadata } from '@openstudio/core/chart-types/metadata';
+import type { AnnotationDraft } from '@openstudio/core/operations/annotate';
+import { anchorText, noteAxes } from '@openstudio/core/operations/annotation-input';
 import type { SegmentedOption } from '../../../ui';
 
 /** The inspector's annotation draft. @throws Never. */
-export type { AnnotationDraft } from '../../../core/operations/annotate';
+export type { AnnotationDraft } from '@openstudio/core/operations/annotate';
 
 /** The kinds of note an author can add. @throws Never. */
 export const ANNOTATION_KIND_OPTIONS: readonly SegmentedOption<AnnotationDraft['kind']>[] = [

@@ -1,16 +1,16 @@
 /** Editor commands for chart changes, library actions and downloads. */
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
+import type { ImportedData } from '@openstudio/core/document';
+import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { OperationResult } from '@openstudio/core/operations/types';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { Dispatch, RefObject } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
-import type { ImportedData } from '../../core/document';
-import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
-import type { TypedOperationCall } from '../../core/operations/registry';
-import type { OperationResult } from '../../core/operations/types';
-import { type StudioProject, serializeProject } from '../../core/project';
 import type { ChartStore } from '../../store/types';
 import type { PreviewHandle } from '../canvas/Preview';
 import type { EditorAction, EditorState } from '../state/state';

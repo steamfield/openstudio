@@ -1,6 +1,7 @@
 /** Optional logarithmic scales and explicit intervals on number axes. */
+
+import { axisConfigOf } from '@openstudio/core/refine/readers';
 import { useState } from 'react';
-import { axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, NumberField } from '../../../ui';
 import type { AxisSectionProps } from './AxisSection';

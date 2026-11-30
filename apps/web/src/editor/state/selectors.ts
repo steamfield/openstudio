@@ -1,9 +1,9 @@
 /** Values derived from editor state for the canvas and controls. */
 
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
-import { chartOf, type SupportedSpec, tableOf } from '../../core/spec-kind';
 import type { BadgeTone, ButtonVariant } from '../../ui';
 import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
 

@@ -3,8 +3,8 @@
  * caption that tells the author it is the data a "Preview your data" press will use.
  */
 
+import type { ImportedData } from '@openstudio/core/document';
 import type { JSX } from 'react';
-import type { ImportedData } from '../../core/document';
 import { Button } from '../../ui';
 
 /** A sheet read from a workbook and kept until the author imports, clears or changes the input. */

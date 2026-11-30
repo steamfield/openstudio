@@ -1,5 +1,5 @@
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../samples/patterns';
 import { fieldOptions, fromOption, NONE, toOption, withNone } from './field-options';
 
 describe('field options', () => {

@@ -1,9 +1,9 @@
 /** Opens stored charts and serializes the writes from one editor. */
 
-import { ImportRefusedError, ProjectFormatError } from '../core/errors';
-import { parseProject, type StudioProject, serializeProject } from '../core/project';
-import { NewerProjectError } from '../core/project-format/version';
-import type { SupportedSpec } from '../core/spec-kind';
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { NewerProjectError } from '@openstudio/core/project-format/version';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { StaleWriteError, StoreFullError, StoreUnavailableError } from '../store/errors';
 import { requestPersistence } from '../store/persistence';
 import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';

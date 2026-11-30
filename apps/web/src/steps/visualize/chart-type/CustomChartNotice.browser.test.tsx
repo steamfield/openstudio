@@ -1,7 +1,7 @@
 /** Custom charts and the recognized arc shapes beside them. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { parseProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
-import { parseProject } from '../../../core/project';
 import { goToTab, importData } from '../../../test/data-step';
 import { renderStudio } from '../../../test/studio';
 import { preview } from '../../../test/visualize-step';

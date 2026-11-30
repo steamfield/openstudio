@@ -1,9 +1,9 @@
 /** Project construction and whole-project assertions for Refine contracts. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { GalleryTypeId } from '../../core/chart-types/types';
-import { type OperationCall } from '../../core/operations/types';
-import { type StudioProject, updateSpec } from '../../core/project';
-import { chartOf } from '../../core/spec-kind';
+import type { GalleryTypeId } from '../../src/chart-types/types';
+import { type OperationCall } from '../../src/operations/types';
+import { type StudioProject, updateSpec } from '../../src/project';
+import { chartOf } from '../../src/spec-kind';
 import { expectEdit } from './operation-assertions';
 import { refineProject } from './refine-projects';
 

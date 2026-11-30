@@ -9,9 +9,9 @@ import {
   type TableInstance,
   type TableMountOptions,
 } from '@opendata-ai/openchart-vanilla';
+import { messageOf } from '@openstudio/core/errors';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import type { RefObject } from 'react';
-import { messageOf } from '../../core/errors';
-import { chartOf, mapOf, type SupportedSpec, tableOf } from '../../core/spec-kind';
 import type { PreviewProps } from './preview-contract';
 
 /** The renderer currently held by the preview, tagged independently of the requested spec. @throws Never. */

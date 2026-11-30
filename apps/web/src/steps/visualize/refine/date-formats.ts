@@ -1,4 +1,4 @@
-import { isDateFormat } from '../../../core/date-format';
+import { isDateFormat } from '@openstudio/core/date-format';
 import type { SelectOption } from '../../../ui';
 import { AUTOMATIC } from './number-formats';
 

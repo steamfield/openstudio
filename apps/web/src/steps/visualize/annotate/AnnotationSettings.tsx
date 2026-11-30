@@ -1,8 +1,8 @@
 /** Inline edits for the currently selected note. */
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '@openstudio/core/chart-ref';
+import { anchorText, findNote } from '@openstudio/core/operations/annotation-input';
 import { useState } from 'react';
-import { formatRef } from '../../../core/chart-ref';
-import { anchorText, findNote } from '../../../core/operations/annotation-input';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

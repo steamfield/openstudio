@@ -3,8 +3,8 @@
  * comparison, and the value it takes, typed in the column's format.
  */
 
+import type { FilterOp } from '@openstudio/core/recipe/types';
 import type { JSX } from 'react';
-import type { FilterOp } from '../../core/recipe/types';
 import { Button, Field, Select, type SelectOption, TextArea, TextField } from '../../ui';
 
 /** A condition as the dialog holds it while the author edits, values as typed. */

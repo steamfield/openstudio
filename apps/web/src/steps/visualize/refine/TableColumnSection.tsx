@@ -1,9 +1,9 @@
 /** The selected table column's settings panel in Refine, opened from the Columns list. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '@openstudio/core/chart-ref';
+import { fieldType } from '@openstudio/core/document';
 import type { JSX } from 'react';
-import { formatRef } from '../../../core/chart-ref';
-import { fieldType } from '../../../core/document';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

@@ -1,8 +1,9 @@
 /** Inspector targets depend on the visible section and editable series rows. */
+
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartOf } from '@openstudio/core/spec-kind';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
 import { expect, test } from 'vitest';
-import { chartOf } from '../../../core/spec-kind';
-import { revenueSpec } from '../../../samples/patterns';
-import { authored } from '../../../test/fixtures/refine-assertions';
 import { refineTargetOf } from './refine-target';
 
 test('routes axes, named series and legend to their own sections', () => {

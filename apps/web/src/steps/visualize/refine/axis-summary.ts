@@ -1,8 +1,8 @@
 /** Inspector summaries of axis ranges and field kinds. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { DrawnAxisTicks } from '../../../core/axis-ticks';
-import { categoryOrderOf } from '../../../core/refine/category-order';
-import { authoredDomainOf } from '../../../core/refine/readers';
+import type { DrawnAxisTicks } from '@openstudio/core/axis-ticks';
+import { categoryOrderOf } from '@openstudio/core/refine/category-order';
+import { authoredDomainOf } from '@openstudio/core/refine/readers';
 
 /** Summarizes the authored range using drawn bounds for automatic ends. @throws Error When chart transforms cannot prepare categories. */
 export function axisSummary(

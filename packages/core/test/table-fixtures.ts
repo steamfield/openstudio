@@ -1,7 +1,7 @@
 /** A table of countries with a column for every "Show as" kind, and a project that holds it. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { newProject, type StudioProject } from '../core/project';
+import { newProject, type StudioProject } from '../src/project';
 
 /** The one Logo link that is not a decodable image; it fails both the export fetch and an image load. */
 export const BROKEN_LOGO = 'data:image/png;base64,bm90IGFuIGltYWdl';

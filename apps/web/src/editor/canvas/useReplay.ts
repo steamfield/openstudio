@@ -1,6 +1,7 @@
 /** Replays chart entrances without replacing their renderer or reader state. */
+
+import { messageOf } from '@openstudio/core/errors';
 import { useEffect, useRef } from 'react';
-import { messageOf } from '../../core/errors';
 import type { ChartInteractionOptions } from './useChartInteraction';
 
 /** Plays each requested replay on the mounted chart; tables and maps remount separately. @throws Never; failures reach onFailure. */

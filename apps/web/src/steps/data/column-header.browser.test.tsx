@@ -1,8 +1,9 @@
 /** Column headers say how each column is read, and their menu changes the reading. */
 
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
+import { run } from '@openstudio/core/test/fixtures/operation-assertions';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
 import {
   columnButton,
   downloadProject,
@@ -11,7 +12,6 @@ import {
   readAs,
   type Studio,
 } from '../../test/data-step';
-import { run } from '../../test/fixtures/operation-assertions';
 import { editCell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 

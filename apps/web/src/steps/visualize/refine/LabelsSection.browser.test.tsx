@@ -1,6 +1,7 @@
 /** Value labels expose placement, affixes or arc formats according to the chart type. */
+
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, sectionHead, select } from '../../../test/visualize-step';

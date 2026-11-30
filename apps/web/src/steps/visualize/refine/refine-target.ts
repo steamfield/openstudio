@@ -1,11 +1,11 @@
 /** Maps canvas parts to the Refine sections that can edit them. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { ChartRef } from '../../../core/chart-ref';
-import type { RefineSection } from '../../../core/chart-types/types';
-import { encodingRows } from '../../../core/composition';
-import { refineOf } from '../../../core/refine/controls';
-import { MAX_SERIES_ROWS } from '../../../core/refine/readers';
-import { seriesNames } from '../../../core/series-style';
+import type { ChartRef } from '@openstudio/core/chart-ref';
+import type { RefineSection } from '@openstudio/core/chart-types/types';
+import { encodingRows } from '@openstudio/core/composition';
+import { refineOf } from '@openstudio/core/refine/controls';
+import { MAX_SERIES_ROWS } from '@openstudio/core/refine/readers';
+import { seriesNames } from '@openstudio/core/series-style';
 
 /** A section and optional row named by a canvas selection. @throws Never. */
 export type RefineTarget =

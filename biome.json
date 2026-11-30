@@ -2,8 +2,12 @@
   "$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
   "files": {
     "includes": [
-      "src/**",
-      "!src/test/fixtures"
+      "apps/**",
+      "packages/**",
+      "!**/test/fixtures",
+      "!**/dist",
+      "!**/.vite",
+      "!**/.vitest"
     ]
   },
   "formatter": {

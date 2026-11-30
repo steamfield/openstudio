@@ -1,8 +1,8 @@
 /** The no-series fixture matches an authored chart-type choice. */
 import { expect, test } from 'vitest';
-import { deriveChartType } from '../../core/chart-type';
-import { newChartFromText } from '../../core/new-chart';
-import { chartOf } from '../../core/spec-kind';
+import { deriveChartType } from '../../src/chart-type';
+import { newChartFromText } from '../../src/new-chart';
+import { chartOf } from '../../src/spec-kind';
 import { run } from './operation-assertions';
 import { singleLineProject } from './refine-projects';
 

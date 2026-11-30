@@ -1,9 +1,9 @@
 /** The Data step's column controls: add, rename, hide and show, and delete, as an author uses them. */
 
+import { prepareProject, type StudioProject } from '@openstudio/core/project';
+import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
-import { prepareProject, type StudioProject } from '../../core/project';
 import { columnButton, goToStep, importData, type Studio, showData } from '../../test/data-step';
-import { filteredPublication } from '../../test/fixtures/phase-3-projects';
 import { cell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 

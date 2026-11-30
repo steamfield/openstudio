@@ -3,12 +3,12 @@
  * the existing fields before the import, as they are for pasted text.
  */
 
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
+import type { StudioProject } from '@openstudio/core/project';
+import { run } from '@openstudio/core/test/fixtures/operation-assertions';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
-import type { StudioProject } from '../../core/project';
 import { choose, downloadProject, openImport, type Studio, select } from '../../test/data-step';
-import { run } from '../../test/fixtures/operation-assertions';
 import { renderStudio } from '../../test/studio';
 import { workbookFile } from '../../test/xlsx-fixture';
 

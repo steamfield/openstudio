@@ -1,7 +1,7 @@
 /** Representative operation inputs for the gallery round trip. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { OperationName } from '../../core/operations/types';
-import { categoryField, seriesNames } from '../../core/series-style';
+import type { OperationName } from '../../src/operations/types';
+import { categoryField, seriesNames } from '../../src/series-style';
 
 /** Inputs admitted by the fixture's fields and chart family. @throws {Error} When a declaration has no representative input. */
 export function refineInputs(chart: ChartSpec, name: OperationName): unknown[] {

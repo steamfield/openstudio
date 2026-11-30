@@ -1,6 +1,6 @@
 import type { ChartSpec, TableSpec } from '@opendata-ai/openchart-core';
-import { newProject, prepareProject } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
+import { newProject, prepareProject } from '../../src/project';
+import type { RecipeStep } from '../../src/recipe/types';
 
 /** A line chart with visible roles and an extra field for testing field changes. */
 export const rates = {

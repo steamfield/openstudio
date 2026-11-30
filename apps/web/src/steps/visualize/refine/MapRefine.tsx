@@ -1,8 +1,8 @@
 /** Map Refine controls and the live geographic join report. */
 
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
+import { visibleFields } from '@openstudio/core/composition';
 import { type JSX, useMemo } from 'react';
-import { visibleFields } from '../../../core/composition';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

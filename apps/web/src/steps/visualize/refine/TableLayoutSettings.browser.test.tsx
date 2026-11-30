@@ -1,8 +1,8 @@
 /** Column alignment and width, and the table's default sort, sticky first column and totals row, in the rendered editor. */
 
 import { resolveNumberFormatter } from '@opendata-ai/openchart-core';
+import { stockPerformance } from '@openstudio/core/samples/data/index';
 import { expect, test } from 'vitest';
-import { stockPerformance } from '../../../samples/data';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, select } from '../../../test/visualize-step';
 

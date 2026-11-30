@@ -1,6 +1,7 @@
 /** Synchronizes editor part selection while preserving untracked keyboard selection. */
+
+import { messageOf } from '@openstudio/core/errors';
 import { useEffect, useRef } from 'react';
-import { messageOf } from '../../core/errors';
 import type { PreviewProps } from './preview-contract';
 import type { ChartInteractionOptions } from './useChartInteraction';
 

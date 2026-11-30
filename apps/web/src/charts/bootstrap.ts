@@ -1,7 +1,7 @@
 /** Opens chart storage and runs the library's startup maintenance. */
 
-import { newProject, serializeProject } from '../core/project';
-import { revenueSpec } from '../samples/patterns';
+import { newProject, serializeProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { StaleWriteError } from '../store/errors';
 import { openStore } from '../store/open-store';
 import type { ChartStore } from '../store/types';

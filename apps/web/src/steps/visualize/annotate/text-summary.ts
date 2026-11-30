@@ -1,8 +1,8 @@
 /** Summarizes authored chart text for the Annotate section heading. */
 import type { ChromeKey } from '@opendata-ai/openchart-core';
-import { altTextOf } from '../../../core/operations/alt-text';
-import { namesText } from '../../../core/replace-notice';
-import type { SupportedSpec } from '../../../core/spec-kind';
+import { altTextOf } from '@openstudio/core/operations/alt-text';
+import { namesText } from '@openstudio/core/replace-notice';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 
 /** Summarizes filled text fields in their displayed order. @throws Never. */
 export function textSummary(spec: SupportedSpec): string {

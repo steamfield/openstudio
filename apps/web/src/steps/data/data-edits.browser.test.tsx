@@ -1,8 +1,8 @@
 /** Source validation, recipe ownership and JSON edits through the rendered editor. */
 
+import { newProject, prepareProject } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { expect, test } from 'vitest';
-import { newProject, prepareProject } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
 import {
   applyButton,
   choose,

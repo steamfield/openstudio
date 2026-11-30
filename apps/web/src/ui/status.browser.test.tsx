@@ -69,7 +69,7 @@ test('Dropzone reports the chosen file and replaces it with the dropped file', a
   await expect.poll(() => inputId, { message: 'The native file chooser opened' }).toBeDefined();
   await browser.send('DOM.setFileInputFiles', {
     backendNodeId: inputId,
-    files: [`${server.config.root}/src/test/fixtures/v1/line.studio.json`],
+    files: [`${server.config.root}/../../packages/core/test/fixtures/v1/line.studio.json`],
   });
   await expect.element(filename).toHaveTextContent('line.studio.json');
 

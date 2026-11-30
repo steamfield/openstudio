@@ -4,19 +4,19 @@ import {
   computeFieldFormatContext,
   formatPercent,
 } from '@opendata-ai/openchart-core';
-import { type JSX, useState } from 'react';
-import { deriveChartType, markOf } from '../../../core/chart-type';
-import { seriesField } from '../../../core/chart-types/shape';
-import type { OperationName } from '../../../core/operations/types';
-import { highlightOf } from '../../../core/refine/color-controls';
-import { formatExample, labelValues } from '../../../core/refine/label-example';
+import { deriveChartType, markOf } from '@openstudio/core/chart-type';
+import { seriesField } from '@openstudio/core/chart-types/shape';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { highlightOf } from '@openstudio/core/refine/color-controls';
+import { formatExample, labelValues } from '@openstudio/core/refine/label-example';
 import {
   dataLabelsValue,
   endpointLabelsValue,
   labelAffixesOf,
   labelPlacementOf,
   stackOf,
-} from '../../../core/refine/readers';
+} from '@openstudio/core/refine/readers';
+import { type JSX, useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Segmented, Select, Switch } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

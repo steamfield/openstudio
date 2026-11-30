@@ -6,13 +6,13 @@ import {
   importDelimited,
   MAX_IMPORT_ROWS,
   sameRows,
-} from '../../core/document';
-import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
-import { isJsonDocument, newChartFromText, tableProject } from '../../core/new-chart';
-import type { TypedOperationCall } from '../../core/operations/registry';
-import type { OperationResult } from '../../core/operations/types';
-import { newProject, type StudioProject, validateProjectSpec } from '../../core/project';
-import { isSupported, type SupportedSpec } from '../../core/spec-kind';
+} from '@openstudio/core/document';
+import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
+import { isJsonDocument, newChartFromText, tableProject } from '@openstudio/core/new-chart';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { OperationResult } from '@openstudio/core/operations/types';
+import { newProject, type StudioProject, validateProjectSpec } from '@openstudio/core/project';
+import { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
 
 /** The actions an import or JSON edit can take. */

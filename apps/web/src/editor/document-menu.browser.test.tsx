@@ -1,8 +1,8 @@
 /** The chart menu's name editing, navigation and project download. */
 
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
-import { newProject } from '../core/project';
-import { revenueSpec } from '../samples/patterns';
 import {
   captureProjectDownload,
   documentTrigger,

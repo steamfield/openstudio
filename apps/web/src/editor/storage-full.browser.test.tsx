@@ -1,11 +1,11 @@
 /** The editor's storage failure messages and recovery actions. */
 
+import { serializeProject } from '@openstudio/core/project';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { RecoveryBoundary } from '../app/RecoveryBoundary';
 import { parseAppRoute } from '../app/routes';
 import { StoreProvider } from '../app/StoreProvider';
-import { serializeProject } from '../core/project';
 import { openStore } from '../store/open-store';
 import { titledChart } from '../test/chart-fixtures';
 import { readAs } from '../test/data-step';

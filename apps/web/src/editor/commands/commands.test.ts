@@ -1,10 +1,10 @@
+import { chartTypeDef } from '@openstudio/core/chart-types/registry';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { OperationRefusedError } from '@openstudio/core/operations/types';
+import { MAX_PROJECT_BYTES, newProject, prepareProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorRoute } from '../../app/routes';
-import { chartTypeDef } from '../../core/chart-types/registry';
-import type { TypedOperationCall } from '../../core/operations/registry';
-import { OperationRefusedError } from '../../core/operations/types';
-import { MAX_PROJECT_BYTES, newProject, prepareProject } from '../../core/project';
-import { revenueSpec } from '../../samples/patterns';
 import { titled } from '../../test/fixtures/editor-state-fixtures';
 import {
   type EditorAction,

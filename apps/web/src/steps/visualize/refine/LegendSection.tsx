@@ -1,11 +1,11 @@
 /** Legend placement and visibility controls. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { markOf } from '../../../core/chart-type';
-import { encodingRows } from '../../../core/composition';
-import type { OperationName } from '../../../core/operations/types';
-import { legendPositionOf, legendShownOf } from '../../../core/refine/legend-label-controls';
-import { endpointLabelsValue } from '../../../core/refine/readers';
-import { seriesNames } from '../../../core/series-style';
+import { markOf } from '@openstudio/core/chart-type';
+import { encodingRows } from '@openstudio/core/composition';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { legendPositionOf, legendShownOf } from '@openstudio/core/refine/legend-label-controls';
+import { endpointLabelsValue } from '@openstudio/core/refine/readers';
+import { seriesNames } from '@openstudio/core/series-style';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Segmented } from '../../../ui';
 

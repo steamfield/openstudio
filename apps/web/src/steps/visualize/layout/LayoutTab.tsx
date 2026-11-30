@@ -1,5 +1,5 @@
+import { chartOf } from '@openstudio/core/spec-kind';
 import type { JSX } from 'react';
-import { chartOf } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Select, Switch } from '../../../ui';
 import { MOTION_OPTIONS, motionValue } from './motion';

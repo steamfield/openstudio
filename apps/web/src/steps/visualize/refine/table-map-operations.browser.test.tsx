@@ -1,8 +1,8 @@
 /** Named undo for table and map Refine controls in the rendered editor. */
 
+import { newProject } from '@openstudio/core/project';
+import { ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
-import { newProject } from '../../../core/project';
-import { ratesTable } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import {
   chooseSample,

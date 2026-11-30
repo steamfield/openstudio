@@ -1,13 +1,13 @@
 /** The ranked chart type suggestions. */
 import type { DesignQuestion } from '@opendata-ai/openchart-core';
-import { type ChartTypeId, deriveChartType } from '../../../core/chart-type';
-import { autoAssign } from '../../../core/chart-types/assign';
-import { chartTypeDef } from '../../../core/chart-types/registry';
-import { suggestChartTypes } from '../../../core/chart-types/suggest';
-import type { ColumnAssignment, ColumnProfile } from '../../../core/chart-types/types';
-import { encodingRows } from '../../../core/composition';
-import type { TypedOperationCall } from '../../../core/operations/registry';
-import type { SupportedSpec } from '../../../core/spec-kind';
+import { type ChartTypeId, deriveChartType } from '@openstudio/core/chart-type';
+import { autoAssign } from '@openstudio/core/chart-types/assign';
+import { chartTypeDef } from '@openstudio/core/chart-types/registry';
+import { suggestChartTypes } from '@openstudio/core/chart-types/suggest';
+import type { ColumnAssignment, ColumnProfile } from '@openstudio/core/chart-types/types';
+import { encodingRows } from '@openstudio/core/composition';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';

@@ -1,8 +1,8 @@
 /** Text fields for authored titles, descriptions, notes and sources. */
 import { type ChromeKey, generateAltText } from '@opendata-ai/openchart-core';
+import { altTextOf } from '@openstudio/core/operations/alt-text';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { type JSX, useState } from 'react';
-import { altTextOf } from '../../../core/operations/alt-text';
-import { chartOf, type SupportedSpec } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

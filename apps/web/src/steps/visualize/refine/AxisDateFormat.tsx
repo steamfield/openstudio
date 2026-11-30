@@ -1,7 +1,7 @@
 /** Date formatting choices for temporal axes. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { axisConfigOf } from '@openstudio/core/refine/readers';
 import { useState } from 'react';
-import { axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';

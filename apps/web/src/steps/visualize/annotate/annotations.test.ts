@@ -1,8 +1,8 @@
+import { annotationFrom } from '@openstudio/core/operations/annotate';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartOf } from '@openstudio/core/spec-kind';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { describe, expect, it } from 'vitest';
-import { annotationFrom } from '../../../core/operations/annotate';
-import { chartOf } from '../../../core/spec-kind';
-import { revenueSpec } from '../../../samples/patterns';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import {
   ANNOTATION_KIND_OPTIONS,
   type AnnotationDraft,

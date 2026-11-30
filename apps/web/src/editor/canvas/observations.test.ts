@@ -1,7 +1,7 @@
 import type { ReaderObservation } from '@opendata-ai/openchart-core';
 import { compareObservations } from '@opendata-ai/openchart-engine';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
-import { referencePatterns, revenueSpec } from '../../samples/patterns';
 import { comparisonOf, datumRows, observationsOf } from './observations';
 
 function observation(

@@ -2,18 +2,18 @@
 
 import { type GeoMapSpec, SEQUENTIAL_PALETTES, type TableSpec } from '@opendata-ai/openchart-core';
 import { compileGeoMap } from '@opendata-ai/openchart-engine';
-import { messageOf } from '../../../core/errors';
+import { messageOf } from '@openstudio/core/errors';
 import {
   type CellVisualization,
   withRowsPerPage as paginate,
   type TableColumn,
-} from '../../../core/operations/refine-table';
+} from '@openstudio/core/operations/refine-table';
 import type { SelectOption } from '../../../ui';
 import { withNone } from '../../field-options';
 
 /** Table column types used by the options. */
-export type { CellVisualization, TableColumn } from '../../../core/operations/refine-table';
-export { cellVisualization } from '../../../core/table/cell-fit';
+export type { CellVisualization, TableColumn } from '@openstudio/core/operations/refine-table';
+export { cellVisualization } from '@openstudio/core/table/cell-fit';
 
 /** What the join report says: the counts and the key warnings, or why the map did not compile. */
 export type JoinReport =

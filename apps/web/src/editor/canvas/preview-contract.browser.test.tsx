@@ -7,10 +7,10 @@ import type {
   ElementRef,
   ReaderSelection,
 } from '@opendata-ai/openchart-core';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { createRef, useState } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { revenueSpec } from '../../samples/patterns';
 import { Preview, type PreviewHandle } from './Preview';
 
 const bars: ChartSpec = {

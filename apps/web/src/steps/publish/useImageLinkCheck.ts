@@ -1,14 +1,14 @@
 /** Loads a table's image links through an injected loader and returns the Publish checks. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { useEffect, useMemo, useState } from 'react';
 import {
   type ImageColumnLinks,
   type ImageColumnResult,
   imageCheckMessages,
   imageLinks,
   type LinkStatus,
-} from '../../core/table/image-links';
+} from '@openstudio/core/table/image-links';
+import { useEffect, useMemo, useState } from 'react';
 
 /** Loads one link and reports how it loaded. */
 export type LoadImageLink = (url: string) => Promise<LinkStatus>;

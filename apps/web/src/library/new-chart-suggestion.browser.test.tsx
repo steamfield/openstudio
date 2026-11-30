@@ -1,6 +1,7 @@
 /** New charts apply a first suggestion only to imported tabular data. */
+
+import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
-import { referencePatterns } from '../samples/patterns';
 import { choose, downloadProject, openImport } from '../test/data-step';
 import { expectCell } from '../test/grid';
 import { renderStudio } from '../test/studio';

@@ -1,7 +1,8 @@
 /** Canvas tools arm, place one note, and disarm on Escape or navigation. */
+
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { goToStep, goToTab } from '../../../test/data-step';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { expectUndo, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { preview, type Studio } from '../../../test/visualize-step';

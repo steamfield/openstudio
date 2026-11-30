@@ -1,11 +1,11 @@
 /** Browser coverage for save state and its recovery notices. */
 
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { openDB, unwrap } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
-import { newProject } from '../core/project';
-import { revenueSpec } from '../samples/patterns';
 import { LIBRARY_DB } from '../store/open-store';
 import { captureProjectDownload, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';

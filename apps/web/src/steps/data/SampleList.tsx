@@ -1,8 +1,8 @@
 /** The available sample charts in the Data step. */
 
+import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { type JSX, useRef } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
-import { referencePatterns } from '../../samples/patterns';
 import { ChartThumbnail, type ThumbnailKind } from '../../shared/ChartThumbnail';
 import { Tile } from '../../ui';
 

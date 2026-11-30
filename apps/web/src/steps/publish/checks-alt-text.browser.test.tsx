@@ -1,7 +1,8 @@
 /** Automatic alt text is advice, separate from failed checks. */
+
+import { newProject } from '@openstudio/core/project';
+import { ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
-import { newProject } from '../../core/project';
-import { ratesTable } from '../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../test/studio';
 import { goToStep } from '../../test/visualize-step';
 

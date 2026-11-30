@@ -1,6 +1,6 @@
+import type { Preparation } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { describe, expect, it } from 'vitest';
-import type { Preparation } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
 import { NONE } from '../field-options';
 import {
   applyBlocker,

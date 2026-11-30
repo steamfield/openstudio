@@ -1,7 +1,7 @@
 /** Routes Refine to the current chart, table, map or custom chart notice. */
 
+import { chartOf, mapOf, tableOf } from '@openstudio/core/spec-kind';
 import type { JSX } from 'react';
-import { chartOf, mapOf, tableOf } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { CustomChartNotice } from '../chart-type/CustomChartNotice';
 import { ChartRefine } from './ChartRefine';

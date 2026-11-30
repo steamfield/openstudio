@@ -1,12 +1,12 @@
 /** Opens separate charts from imported projects, samples and copies. */
 
+import type { Result } from '@openstudio/core/errors';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { newProject, type StudioProject } from '@openstudio/core/project';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { chartHash, type EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
 import { createChart } from '../../charts/library-actions';
-import type { Result } from '../../core/errors';
-import { applyOperation } from '../../core/operations/apply';
-import { newProject, type StudioProject } from '../../core/project';
-import { referencePatterns } from '../../samples/patterns';
 import { StoreFullError } from '../../store/errors';
 import type { ChartMeta, ChartStore } from '../../store/types';
 import type { CommandDeps } from './commands';

@@ -1,8 +1,8 @@
 /** Choices and labels for the Data step's draft filter and summary. */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import type { Preparation } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
+import type { Preparation } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
 import type { SelectOption } from '../../ui';
 import { fieldOptions, NONE, withNone } from '../field-options';
 import { gridColumns } from './grid';

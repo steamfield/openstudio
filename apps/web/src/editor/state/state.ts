@@ -7,20 +7,20 @@ import type {
   SpecPatch,
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
-import type { EditorRoute, VisualizeTab } from '../../app/routes';
-import type { DrawnTicks } from '../../core/axis-ticks';
-import type { ChartRef } from '../../core/chart-ref';
-import type { RepeatedObservationsError } from '../../core/composition';
+import type { DrawnTicks } from '@openstudio/core/axis-ticks';
+import type { ChartRef } from '@openstudio/core/chart-ref';
+import type { RepeatedObservationsError } from '@openstudio/core/composition';
 import {
   closeGroup,
   type NamedHistory,
   recordOperation,
   redoHistory,
   undoHistory,
-} from '../../core/history';
-import type { RepeatRetry } from '../../core/operations/repeat-fixes';
-import { newProject, type StudioProject } from '../../core/project';
-import { revenueSpec } from '../../samples/patterns';
+} from '@openstudio/core/history';
+import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
+import { newProject, type StudioProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { EditorRoute, VisualizeTab } from '../../app/routes';
 import type { ChartMeta } from '../../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';

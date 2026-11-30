@@ -1,8 +1,9 @@
 /** Less common note selections and authored tooltip shapes. */
+
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
-import { newProject } from '../../../core/project';
-import { chartOf } from '../../../core/spec-kind';
-import { revenueSpec } from '../../../samples/patterns';
 import { annotationRow } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
 import { renderStudio } from '../../../test/studio';

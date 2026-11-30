@@ -1,6 +1,7 @@
 /** Per-series line styling, ungrouped lines and area stacking. */
+
+import { singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { singleLineProject } from '../../../test/fixtures/refine-projects';
 import {
   expectUndo,
   pressChoice,

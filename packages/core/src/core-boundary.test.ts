@@ -8,13 +8,13 @@ import { describe, expect, it } from 'vitest';
  */
 
 const CORE = import.meta.dirname;
-const REPO = path.resolve(import.meta.dirname, '../..');
+const REPO = path.resolve(import.meta.dirname, '..');
 const ALLOWED_PACKAGES = new Set([
   '@opendata-ai/openchart-core',
   '@opendata-ai/openchart-engine',
   'd3-dsv',
 ]);
-// APP_VERSION reads the version from the root manifest; nothing else outside src/core.
+// APP_VERSION reads the version from this package's manifest; nothing else outside src.
 const ALLOWED_OUTSIDE = new Set([path.join(REPO, 'package.json')]);
 
 /** Browser globals and React, as code rather than prose: `document.` must be followed by a property. */
@@ -31,7 +31,7 @@ const FORBIDDEN: readonly [string, RegExp][] = [
 ];
 
 /** Test files may also import the test runner, Node built-ins, and the fixtures and samples core tests build on. */
-const TEST_ALLOWED_OUTSIDE = [path.join(REPO, 'src/test'), path.join(REPO, 'src/samples')];
+const TEST_ALLOWED_OUTSIDE = [path.join(REPO, 'test'), path.join(REPO, 'samples')];
 
 /** Packages only test files use: the static renderer that the migration tests draw with. */
 const TEST_ALLOWED_PACKAGES = new Set(['vitest', '@opendata-ai/openchart-vanilla/static']);
@@ -89,6 +89,11 @@ function violations(file: string): string[] {
 }
 
 describe('core boundary', () => {
+  it('finds the source and test files it checks', () => {
+    expect(sourceFiles(CORE).length).toBeGreaterThanOrEqual(137);
+    expect(testFiles(CORE).length).toBeGreaterThanOrEqual(144);
+  });
+
   it('has the moved modules in src/core', () => {
     const names = sourceFiles(CORE).map((file) => path.relative(CORE, file));
     expect(names).toEqual(

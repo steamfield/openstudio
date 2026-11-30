@@ -4,9 +4,9 @@
  * and "Summarize rows" still working under the list.
  */
 
+import { newProject, prepareProject } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
 import { expect, test } from 'vitest';
-import { newProject, prepareProject } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
 import {
   downloadProject,
   goToStep,

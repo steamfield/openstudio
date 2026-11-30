@@ -11,6 +11,10 @@ import { APP_VERSION } from './version';
 /** Every version 1 file cd70c7e wrote migrates to version 2 and draws the same chart. */
 
 const RENDER = { idPrefix: 'fixture', width: 640, height: 400 } as const;
+it('finds the version 1 project fixtures it migrates', () => {
+  expect(v1Fixtures.length).toBeGreaterThanOrEqual(10);
+});
+
 // The renderer writes an annotation's id as an attribute; migration adds ids and nothing else.
 const ANNOTATION_ID_ATTRIBUTE = / data-annotation-id="[^"]*"/g;
 

@@ -1,9 +1,9 @@
 /** Repeat recovery notices distinguish retryable edits from Refine refusals. */
 
+import { RepeatedObservationsError } from '@openstudio/core/composition';
+import { newChartFromText } from '@openstudio/core/new-chart';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { expect, it } from 'vitest';
-import { RepeatedObservationsError } from '../../core/composition';
-import { newChartFromText } from '../../core/new-chart';
-import type { TypedOperationCall } from '../../core/operations/registry';
 import { type EditorState, editorReducer, initialEditorState } from '../state/state';
 import { createCommands } from './commands';
 

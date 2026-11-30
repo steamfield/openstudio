@@ -3,15 +3,15 @@
  * outside a text field creates the chart from the pasted text.
  */
 
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
+import { newProject, type StudioProject } from '@openstudio/core/project';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { chartHash, STEP_LABELS } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
-import { ImportRefusedError, ProjectFormatError } from '../core/errors';
-import { isJsonDocument, newChartFromText } from '../core/new-chart';
-import { newProject, type StudioProject } from '../core/project';
-import { referencePatterns } from '../samples/patterns';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { isTextEntry } from '../shared/text-entry';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';

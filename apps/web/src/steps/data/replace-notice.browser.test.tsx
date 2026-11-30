@@ -3,12 +3,12 @@
  * notice, and gone when the chart is opened again. Needs 4/d's replace that drops unused columns.
  */
 
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
+import type { StudioProject } from '@openstudio/core/project';
+import { run } from '@openstudio/core/test/fixtures/operation-assertions';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
-import type { StudioProject } from '../../core/project';
 import { goToStep, importData } from '../../test/data-step';
-import { run } from '../../test/fixtures/operation-assertions';
 import { notification } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';
 

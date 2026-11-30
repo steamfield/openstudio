@@ -4,13 +4,13 @@
  * column most of whose values read as one format, and the ambiguous-date picker.
  */
 
+import { fieldType } from '@openstudio/core/document';
+import { type StudioProject, sourceIdentityField } from '@openstudio/core/project';
+import { dateReadings } from '@openstudio/core/reading/alternatives';
+import { cellText } from '@openstudio/core/reading/cells';
+import { readColumn } from '@openstudio/core/reading/detect';
+import type { ColumnFormat, DatePattern } from '@openstudio/core/reading/types';
 import { Fragment, type JSX } from 'react';
-import { fieldType } from '../../core/document';
-import { type StudioProject, sourceIdentityField } from '../../core/project';
-import { dateReadings } from '../../core/reading/alternatives';
-import { cellText } from '../../core/reading/cells';
-import { readColumn } from '../../core/reading/detect';
-import type { ColumnFormat, DatePattern } from '../../core/reading/types';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Notice } from '../../ui';
 import { DateReadingPicker } from './DateReadingPicker';

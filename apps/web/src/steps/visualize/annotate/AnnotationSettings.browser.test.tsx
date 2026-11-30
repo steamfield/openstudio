@@ -1,7 +1,7 @@
 /** Each phone display choice is one undoable note operation. */
 
+import { chartOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
-import { chartOf } from '../../../core/spec-kind';
 import { annotationRow } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
 import { expectUndo, readChartDocument } from '../../../test/refine-controls';

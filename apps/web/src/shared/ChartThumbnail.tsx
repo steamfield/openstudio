@@ -1,5 +1,5 @@
+import type { GalleryTypeId } from '@openstudio/core/chart-types/types';
 import type { JSX } from 'react';
-import type { GalleryTypeId } from '../core/chart-types/types';
 
 /**
  * Monochrome chart-type drawings for tiles, in an 88 by 56 box and drawn only in

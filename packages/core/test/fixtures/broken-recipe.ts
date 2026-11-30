@@ -4,11 +4,11 @@
  * Built through the real operations so they look like what an author's steps produce.
  */
 
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
-import type { OperationName } from '../../core/operations/types';
-import { prepareProject, type StudioProject } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
+import { importDelimited } from '../../src/document';
+import { tableProject } from '../../src/new-chart';
+import type { OperationName } from '../../src/operations/types';
+import { prepareProject, type StudioProject } from '../../src/project';
+import type { RecipeStep } from '../../src/recipe/types';
 import { run } from './operation-assertions';
 
 /** Row identities with `prefix` and 1, 2 and on, so whole projects can be compared. */

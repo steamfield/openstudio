@@ -1,11 +1,11 @@
 /** Library rows show stored SVG thumbnails as empty-alt images and fall back to type drawings. */
 
+import { CHART_TYPE_LABELS, type ChartTypeId } from '@openstudio/core/chart-type';
+import { newProject } from '@openstudio/core/project';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { isSupported } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
-import { CHART_TYPE_LABELS, type ChartTypeId } from '../core/chart-type';
-import { newProject } from '../core/project';
-import { isSupported } from '../core/spec-kind';
-import { referencePatterns } from '../samples/patterns';
 import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
 import { openStore } from '../store/open-store';
 import { renameDocument } from '../test/document-menu';

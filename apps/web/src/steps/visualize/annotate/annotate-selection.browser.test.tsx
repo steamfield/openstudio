@@ -1,6 +1,7 @@
 /** Canvas/list selection and notes filtered out of the chart. */
+
+import { chartOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
-import { chartOf } from '../../../core/spec-kind';
 import { annotationRow } from '../../../test/annotate-step';
 import { filterRows, goToTab } from '../../../test/data-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';

@@ -1,7 +1,7 @@
 /** The Data step's source and prepared grids, recipe and samples. */
 
+import { sourceIdentityField } from '@openstudio/core/project';
 import { type JSX, useMemo } from 'react';
-import { sourceIdentityField } from '../../core/project';
 import { useEditor } from '../../editor/EditorProvider';
 import { Section } from '../../ui';
 import { StepFooter } from '../StepFooter';

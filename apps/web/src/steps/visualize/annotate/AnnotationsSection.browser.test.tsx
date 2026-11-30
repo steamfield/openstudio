@@ -1,9 +1,10 @@
 /** Typed annotation creation, selection and settings. */
+
+import { chartOf } from '@openstudio/core/spec-kind';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { chartOf } from '../../../core/spec-kind';
 import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, sectionHead, select } from '../../../test/visualize-step';
 

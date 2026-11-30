@@ -1,8 +1,8 @@
 import type { ChartSpec, DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { newProject } from '@openstudio/core/project';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
 import { type EditorRoute, stepFooter } from '../../app/routes';
-import { newProject } from '../../core/project';
-import { referencePatterns, revenueSpec } from '../../samples/patterns';
 import type { SupportedSpec } from '../canvas/Preview';
 import {
   canvasInteraction,

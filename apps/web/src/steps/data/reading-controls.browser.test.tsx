@@ -4,12 +4,12 @@
  * with a notice, and one undo restores the headings, the fields and the chart together.
  */
 
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
+import type { StudioProject } from '@openstudio/core/project';
+import { after, counter } from '@openstudio/core/test/fixtures/broken-recipe';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
-import type { StudioProject } from '../../core/project';
 import { downloadProject, goToStep, type Studio } from '../../test/data-step';
-import { after, counter } from '../../test/fixtures/broken-recipe';
 import {
   headerRowSwitch,
   notification,

@@ -1,10 +1,10 @@
 /** Refine's Should controls expose their operations and inline color feedback. */
 import { contrastRatio, resolveTheme } from '@opendata-ai/openchart-core';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { revenueSpec } from '../../../samples/patterns';
 import { choose } from '../../../test/data-step';
-import { authored } from '../../../test/fixtures/refine-assertions';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { expectUndo, pressChoice, typeNumber } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, sectionHead } from '../../../test/visualize-step';

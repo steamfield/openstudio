@@ -1,7 +1,7 @@
 /** Typed note drafts retained while the author visits other tabs. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { noteAxes } from '@openstudio/core/operations/annotation-input';
 import { useState } from 'react';
-import { noteAxes } from '../../../core/operations/annotation-input';
 import { useAuthoringDraft } from '../../../editor/AuthoringDrafts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Field, Section, Segmented, TextField } from '../../../ui';

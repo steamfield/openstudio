@@ -1,6 +1,6 @@
+import { stockPerformance } from '@openstudio/core/samples/data/index';
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { stockPerformance } from '../../samples/data';
 import { goToTab, importData } from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { typeNumber } from '../../test/refine-controls';

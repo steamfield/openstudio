@@ -1,7 +1,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { checkedEncoding } from '@openstudio/core/operations/refine-chart-spec';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
-import { checkedEncoding } from '../../../core/operations/refine-chart-spec';
-import { revenueSpec } from '../../../samples/patterns';
 import {
   ENDPOINT_LABEL_OPTIONS,
   LINE_STYLE_OPTIONS,

@@ -1,6 +1,7 @@
 /** Sorting lists only categories that the chart can draw. */
+
+import { newProject } from '@openstudio/core/project';
 import { expect, onTestFinished, test } from 'vitest';
-import { newProject } from '../../../core/project';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, type Studio } from '../../../test/visualize-step';

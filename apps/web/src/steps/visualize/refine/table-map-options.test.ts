@@ -1,7 +1,7 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
+import { moveColumnEarlier, withCellVisualization } from '@openstudio/core/operations/refine-table';
+import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
-import { moveColumnEarlier, withCellVisualization } from '../../../core/operations/refine-table';
-import { referencePatterns } from '../../../samples/patterns';
 import {
   CELL_VISUALIZATION_OPTIONS,
   cellVisualization,

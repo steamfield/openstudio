@@ -1,8 +1,8 @@
 /** Builds the stored metadata of readable charts: titles, sizes and thumbnails. */
 
-import { CHART_TYPE_LABELS } from '../core/chart-type';
-import { type StudioProject, serializeProject } from '../core/project';
-import type { SupportedSpec } from '../core/spec-kind';
+import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { ChartMeta } from '../store/types';
 import { thumbnailFor } from './thumbnail';
 

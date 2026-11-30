@@ -1,9 +1,9 @@
 /** Records refusals for the chart type tab and retains their repeat recovery. */
 
+import type { RepeatedObservationsError } from '@openstudio/core/composition';
+import { type RepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
+import type { OperationResult } from '@openstudio/core/operations/types';
 import { useState } from 'react';
-import type { RepeatedObservationsError } from '../../../core/composition';
-import { type RepeatRetry, repeatsCause } from '../../../core/operations/repeat-fixes';
-import type { OperationResult } from '../../../core/operations/types';
 import type { SupportedSpec } from '../../../editor/canvas/Preview';
 
 /**

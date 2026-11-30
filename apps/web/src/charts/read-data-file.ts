@@ -4,9 +4,9 @@
  * with its size and about how many rows it has; JSON keeps the project limits its importer checks.
  */
 
-import { ImportRefusedError } from '../core/errors';
-import { limitMessage, MAX_IMPORT_BYTES } from '../core/import/limits';
-import { isJsonDocument } from '../core/new-chart';
+import { ImportRefusedError } from '@openstudio/core/errors';
+import { limitMessage, MAX_IMPORT_BYTES } from '@openstudio/core/import/limits';
+import { isJsonDocument } from '@openstudio/core/new-chart';
 import { readSheets, readWorkbook, type WorkbookSheet } from './xlsx';
 
 /** A data file's contents: text to import as delimited data or JSON, or a workbook's sheets. */

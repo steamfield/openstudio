@@ -1,8 +1,8 @@
 /** Shared operation-backed actions for recovering repeated categories. */
 
+import type { RepeatedObservationsError } from '@openstudio/core/composition';
+import { availableRepeatFixes, type RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import type { JSX } from 'react';
-import type { RepeatedObservationsError } from '../core/composition';
-import { availableRepeatFixes, type RepeatRetry } from '../core/operations/repeat-fixes';
 import { Button } from '../ui';
 import { useEditor } from './EditorProvider';
 

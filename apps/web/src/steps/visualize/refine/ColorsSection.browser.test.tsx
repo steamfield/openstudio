@@ -1,11 +1,11 @@
 /** Colors offers the controls admitted by the chart family. */
 
+import { chartOf } from '@openstudio/core/spec-kind';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, onTestFinished, test } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { chartOf } from '../../../core/spec-kind';
 import { choose } from '../../../test/data-step';
-import { authored } from '../../../test/fixtures/refine-assertions';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
 import { chooseSample, preview, readDocument, sectionHead } from '../../../test/visualize-step';

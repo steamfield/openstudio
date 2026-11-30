@@ -1,5 +1,5 @@
 /** Assignable column choices for the Chart type tab's role pickers. */
-import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
+import type { ColumnAssignment, ColumnProfile, RoleDef } from '@openstudio/core/chart-types/types';
 
 /**
  * Numeric roles exclude occupied columns; category choices reach the operation's refusals.

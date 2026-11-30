@@ -1,7 +1,7 @@
 /** Presents the project's published-data policy under Checks. */
 
+import { publishedSentence, shippedData } from '@openstudio/core/shipped-data';
 import { type JSX, useMemo } from 'react';
-import { publishedSentence, shippedData } from '../../core/shipped-data';
 import { useEditor } from '../../editor/EditorProvider';
 
 /** Props for the published-data sentence, which reads the project from the editor. */

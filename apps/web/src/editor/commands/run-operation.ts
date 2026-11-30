@@ -1,10 +1,10 @@
 /** Runs editor operations and dispatches their changes and refusal notices. */
 
-import { applyOperation, applyOperations } from '../../core/operations/apply';
-import type { TypedOperationCall } from '../../core/operations/registry';
-import { isRepeatRetry, repeatsCause } from '../../core/operations/repeat-fixes';
-import type { OperationCall, OperationResult } from '../../core/operations/types';
-import type { StudioProject } from '../../core/project';
+import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
+import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
 import type { CommandDeps } from './commands';
 
 /**

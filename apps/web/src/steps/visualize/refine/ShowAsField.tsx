@@ -1,13 +1,13 @@
 /** "Show as": how the column's cells are drawn, with options its data cannot support disabled. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import type { JSX } from 'react';
-import { formatRef } from '../../../core/chart-ref';
+import { formatRef } from '@openstudio/core/chart-ref';
 import {
   type CellFit,
   type CellVisualization,
   cellVisualizationFit,
-} from '../../../core/table/cell-fit';
+} from '@openstudio/core/table/cell-fit';
+import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Select, type SelectOption } from '../../../ui';
 import { CELL_VISUALIZATION_OPTIONS, cellVisualization } from './table-map-options';

@@ -6,8 +6,8 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { tsvFormatRows, tsvParseRows } from 'd3-dsv';
-import type { TypedOperationCall } from '../../../core/operations/registry';
 import { shownText } from '../grid';
 import { bounds } from './selection';
 import type { CellAddress, CellRange, GridColumn } from './types';

@@ -1,8 +1,8 @@
 /** Copies legacy drafts into the chart library and maintains its first-run marker. */
 
-import { parseProject, type StudioProject, serializeProject } from '../core/project';
-import { ProjectUpgradeError } from '../core/project-format/migrate-v1';
-import { NewerProjectError } from '../core/project-format/version';
+import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { ProjectUpgradeError } from '@openstudio/core/project-format/migrate-v1';
+import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { StaleWriteError } from '../store/errors';
 import type { ChartRecord, ChartStore } from '../store/types';
 import { newChartMeta } from './chart-record';

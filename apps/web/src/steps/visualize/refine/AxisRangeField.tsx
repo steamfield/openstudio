@@ -1,7 +1,7 @@
 /** Optional range bounds and inline refusal for a numeric axis. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { authoredDomainOf, axisConfigOf } from '@openstudio/core/refine/readers';
 import { useEffect, useState } from 'react';
-import { authoredDomainOf, axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Notice, NumberField } from '../../../ui';
 

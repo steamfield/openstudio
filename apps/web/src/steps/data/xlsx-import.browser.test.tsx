@@ -1,8 +1,8 @@
 /** Excel workbooks on the new-chart screen and in the import dialog, and the file size limit. */
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { newProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
-import { newProject } from '../../core/project';
 import { choose, openImport, type Studio } from '../../test/data-step';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';

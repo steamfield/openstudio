@@ -1,5 +1,6 @@
 /** Provides the open chart, editor state and commands to the editor frame. */
 
+import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '@openstudio/core/history';
 import {
   createContext,
   type Dispatch,
@@ -15,7 +16,6 @@ import {
 } from 'react';
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
-import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';

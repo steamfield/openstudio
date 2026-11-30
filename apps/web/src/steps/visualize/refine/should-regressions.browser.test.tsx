@@ -1,9 +1,9 @@
 /** Transitions and refusals for the optional Refine controls. */
 import { contrastRatio, resolveTheme } from '@opendata-ai/openchart-core';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
 import { choose } from '../../../test/data-step';
-import { authored } from '../../../test/fixtures/refine-assertions';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import {
   expectUndo,
   pressChoice,

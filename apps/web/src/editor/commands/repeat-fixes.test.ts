@@ -1,14 +1,14 @@
 /** Repeat recovery through the editor as one undoable change. */
 
+import { readAssignment } from '@openstudio/core/chart-types/assign';
+import { RepeatedObservationsError } from '@openstudio/core/composition';
+import { newChartFromText } from '@openstudio/core/new-chart';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { repeatFixes } from '@openstudio/core/operations/repeat-fixes';
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartOf } from '@openstudio/core/spec-kind';
 import { expect, it } from 'vitest';
-import { readAssignment } from '../../core/chart-types/assign';
-import { RepeatedObservationsError } from '../../core/composition';
-import { newChartFromText } from '../../core/new-chart';
-import type { TypedOperationCall } from '../../core/operations/registry';
-import { repeatFixes } from '../../core/operations/repeat-fixes';
-import { newProject } from '../../core/project';
-import { chartOf } from '../../core/spec-kind';
-import { revenueSpec } from '../../samples/patterns';
 import { type EditorState, editorReducer, initialEditorState } from '../state/state';
 import { createCommands } from './commands';
 

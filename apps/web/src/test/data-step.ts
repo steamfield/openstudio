@@ -1,6 +1,6 @@
+import type { FilterCondition, FilterOp } from '@openstudio/core/recipe/types';
 import { expect, vi } from 'vitest';
 import type { Locator } from 'vitest/browser';
-import type { FilterCondition, FilterOp } from '../core/recipe/types';
 import type { renderStudio } from './studio';
 
 /** The mounted editor and browser controls. */

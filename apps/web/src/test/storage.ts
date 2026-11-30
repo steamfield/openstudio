@@ -1,8 +1,8 @@
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { openDB } from 'idb';
 import { onTestFinished } from 'vitest';
 import { recordFor } from '../charts/chart-record';
-import { newProject } from '../core/project';
-import { revenueSpec } from '../samples/patterns';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 
 const originalPut = IDBObjectStore.prototype.put;

@@ -1,6 +1,6 @@
+import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { MAX_PROJECT_BYTES } from '../core/project';
 import { createMemoryStore } from '../store/memory-store';
 import type { ChartRecord } from '../store/types';
 import { chartFixture } from '../test/chart-fixtures';

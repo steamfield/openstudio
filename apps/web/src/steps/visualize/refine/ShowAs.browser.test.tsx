@@ -1,7 +1,11 @@
+import { newProject } from '@openstudio/core/project';
+import {
+  BROKEN_LOGO,
+  countriesProject,
+  countriesTable,
+} from '@openstudio/core/test/table-fixtures';
 import { expect, test } from 'vitest';
-import { newProject } from '../../../core/project';
 import { renderStudio } from '../../../test/studio';
-import { BROKEN_LOGO, countriesProject, countriesTable } from '../../../test/table-fixtures';
 import { chooseSample, preview, type Studio, select } from '../../../test/visualize-step';
 
 const tableSample = 'The details matter';

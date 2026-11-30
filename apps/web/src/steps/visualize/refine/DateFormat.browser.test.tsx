@@ -1,8 +1,8 @@
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { updateSpec } from '@openstudio/core/project';
+import { countriesProject } from '@openstudio/core/test/table-fixtures';
 import { expect, test } from 'vitest';
-import { updateSpec } from '../../../core/project';
 import { renderStudio } from '../../../test/studio';
-import { countriesProject } from '../../../test/table-fixtures';
 import { preview, readDocument, type Studio, select } from '../../../test/visualize-step';
 
 const dateFormat = /Date format$/;

@@ -4,9 +4,9 @@
  * chunk that loads when someone opens a workbook.
  */
 
-import { ImportRefusedError } from '../core/errors';
-import { limitMessage, MAX_IMPORT_ROWS } from '../core/import/limits';
-import type { Cell } from '../core/import/types';
+import { ImportRefusedError } from '@openstudio/core/errors';
+import { limitMessage, MAX_IMPORT_ROWS } from '@openstudio/core/import/limits';
+import type { Cell } from '@openstudio/core/import/types';
 
 /** One sheet of a workbook: its name as Excel shows it, and its cells row by row. */
 export interface WorkbookSheet {

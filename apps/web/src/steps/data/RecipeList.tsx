@@ -5,13 +5,13 @@
  * buttons for a step the Columns control owns. With no steps it says how steps are added.
  */
 
+import { filterValueText } from '@openstudio/core/operations/recipe-filter';
+import { moveRefusal } from '@openstudio/core/operations/recipe-steps';
+import { brokenSteps } from '@openstudio/core/recipe/broken';
+import { stepLabel } from '@openstudio/core/recipe/labels';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { namesText } from '@openstudio/core/replace-notice';
 import type { JSX } from 'react';
-import { filterValueText } from '../../core/operations/recipe-filter';
-import { moveRefusal } from '../../core/operations/recipe-steps';
-import { brokenSteps } from '../../core/recipe/broken';
-import { stepLabel } from '../../core/recipe/labels';
-import type { RecipeStep } from '../../core/recipe/types';
-import { namesText } from '../../core/replace-notice';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button } from '../../ui';
 

@@ -3,6 +3,8 @@
  * flushes, and once more when the author leaves the chart.
  */
 
+import { ImportRefusedError } from '@openstudio/core/errors';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import {
   type Dispatch,
   type RefObject,
@@ -15,8 +17,6 @@ import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '
 import { parseAppRoute } from '../app/routes';
 import { chartTitle } from '../charts/chart-record';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
-import { ImportRefusedError } from '../core/errors';
-import { type StudioProject, serializeProject } from '../core/project';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
 

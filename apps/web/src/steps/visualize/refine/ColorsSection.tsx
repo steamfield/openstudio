@@ -1,21 +1,21 @@
 /** Color modes and palette controls admitted by the chart's type. */
 import { type ChartSpec, resolveTheme } from '@opendata-ai/openchart-core';
-import { useContext, useEffect, useMemo, useState } from 'react';
-import { formatRef } from '../../../core/chart-ref';
-import { deriveChartType, markOf } from '../../../core/chart-type';
-import { seriesField } from '../../../core/chart-types/shape';
-import { encodingRows } from '../../../core/composition';
-import type { OperationName } from '../../../core/operations/types';
-import type { StudioProject } from '../../../core/project';
-import { colorModeOf, highlightOf, paletteOf } from '../../../core/refine/color-controls';
-import { PALETTES, paletteName, paletteSwatches } from '../../../core/refine/palettes';
-import { MAX_SERIES_ROWS } from '../../../core/refine/readers';
+import { formatRef } from '@openstudio/core/chart-ref';
+import { deriveChartType, markOf } from '@openstudio/core/chart-type';
+import { seriesField } from '@openstudio/core/chart-types/shape';
+import { encodingRows } from '@openstudio/core/composition';
+import type { OperationName } from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
+import { colorModeOf, highlightOf, paletteOf } from '@openstudio/core/refine/color-controls';
+import { PALETTES, paletteName, paletteSwatches } from '@openstudio/core/refine/palettes';
+import { MAX_SERIES_ROWS } from '@openstudio/core/refine/readers';
 import {
   categoryField,
   seriesColors,
   seriesNames,
   singleColorOf,
-} from '../../../core/series-style';
+} from '@openstudio/core/series-style';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ColorField, Field, PalettePicker, Section } from '../../../ui';
 import { ContrastNote } from './ContrastNote';

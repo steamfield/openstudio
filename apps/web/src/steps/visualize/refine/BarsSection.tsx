@@ -1,9 +1,9 @@
 /** Stack choices and one-edit-per-gesture category spacing. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { sortNoun } from '@openstudio/core/operations/refine-chart-spec';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { spacingOf, stackOf } from '@openstudio/core/refine/readers';
 import { useState } from 'react';
-import { sortNoun } from '../../../core/operations/refine-chart-spec';
-import type { OperationName } from '../../../core/operations/types';
-import { spacingOf, stackOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Segmented, Slider } from '../../../ui';
 import { STACK_OPTIONS_BARS } from './chart-options';

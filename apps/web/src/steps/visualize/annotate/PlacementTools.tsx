@@ -1,7 +1,7 @@
 /** Arms one canvas note tool and explains its next gesture. */
 import type { AnnotationPlacementTool, ChartSpec } from '@opendata-ai/openchart-core';
+import { markOf } from '@openstudio/core/chart-type';
 import { useSyncExternalStore } from 'react';
-import { markOf } from '../../../core/chart-type';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ToolButtons } from '../../../ui';
 import {

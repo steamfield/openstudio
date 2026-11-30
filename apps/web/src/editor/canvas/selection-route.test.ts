@@ -1,7 +1,7 @@
 /** Selection routing before general chart-part inspectors are available. */
 import type { ElementRef } from '@opendata-ai/openchart-core';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
 import { routeSelection } from './selection-route';
 
 const spec = {

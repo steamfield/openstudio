@@ -1,6 +1,6 @@
 /** The chart part and observation selection the editor starts from and returns to. */
 import type { ReaderSelection } from '@opendata-ai/openchart-core';
-import { type ChartRef, formatRef } from '../../core/chart-ref';
+import { type ChartRef, formatRef } from '@openstudio/core/chart-ref';
 import type { ActionReducers } from './state';
 
 /** No observation previewed or pinned. @throws Never. */

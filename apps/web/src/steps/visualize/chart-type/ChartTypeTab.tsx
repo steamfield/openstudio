@@ -1,7 +1,8 @@
 /** Wires the Chart type tab's sections to one refusal state. */
+
+import { profileColumns, readAssignment } from '@openstudio/core/chart-types/assign';
+import { columnInputSpec } from '@openstudio/core/operations/columns';
 import type { JSX } from 'react';
-import { profileColumns, readAssignment } from '../../../core/chart-types/assign';
-import { columnInputSpec } from '../../../core/operations/columns';
 import { useEditor } from '../../../editor/EditorProvider';
 import { ColumnsSection } from './ColumnsSection';
 import { CommitAlert } from './CommitAlert';

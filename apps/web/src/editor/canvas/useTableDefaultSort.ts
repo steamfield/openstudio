@@ -6,8 +6,8 @@
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { TableInstance, TableUpdateOptions } from '@opendata-ai/openchart-vanilla';
+import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { useMemo, useRef } from 'react';
-import { type SupportedSpec, tableOf } from '../../core/spec-kind';
 
 /** What {@link useTableDefaultSort} gives the Preview. */
 export interface TableDefaultSort {

@@ -1,11 +1,11 @@
 import { generateAltText } from '@opendata-ai/openchart-core';
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { run } from '@openstudio/core/test/fixtures/operation-assertions';
+import { rates, ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
-import { newProject } from '../../../core/project';
-import { revenueSpec } from '../../../samples/patterns';
 import { addTypedNote, annotationList } from '../../../test/annotate-step';
 import { goToTab } from '../../../test/data-step';
-import { run } from '../../../test/fixtures/operation-assertions';
-import { rates, ratesTable } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio, sectionHead } from '../../../test/visualize-step';
 

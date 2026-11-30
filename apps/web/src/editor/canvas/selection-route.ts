@@ -1,8 +1,8 @@
 /** Routes a selected chart element to its inspector. */
 import type { ElementRef } from '@opendata-ai/openchart-core';
+import { type ChartRef, refFromElement } from '@openstudio/core/chart-ref';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-import { type ChartRef, refFromElement } from '../../core/chart-ref';
-import type { SupportedSpec } from '../../core/spec-kind';
 
 /** A stable selected part and its optional inspector destination. @throws Never. */
 export interface PartRoute {

@@ -19,7 +19,7 @@ describe('family builds', () => {
   it('can import both families directly', () => {
     for (const family of ['bars', 'columns']) {
       expect(
-        execFileSync('bun', ['-e', `import './src/core/chart-types/${family}'`], {
+        execFileSync('bun', ['-e', `import './packages/core/src/chart-types/${family}'`], {
           encoding: 'utf8',
         }),
       ).toBe('');

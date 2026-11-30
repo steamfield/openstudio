@@ -1,7 +1,8 @@
 /** Axis drafts recover from invalid input without losing authored formatting. */
+
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { authored } from '../../../test/fixtures/refine-assertions';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { expectUndo, readChartDocument, typeNumber } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { select } from '../../../test/visualize-step';

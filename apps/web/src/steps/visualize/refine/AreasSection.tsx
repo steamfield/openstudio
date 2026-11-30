@@ -1,8 +1,8 @@
 /** Area stacking, with guidance when no series column is selected. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { seriesField } from '../../../core/chart-types/shape';
-import type { OperationName } from '../../../core/operations/types';
-import { stackOf } from '../../../core/refine/readers';
+import { seriesField } from '@openstudio/core/chart-types/shape';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { stackOf } from '@openstudio/core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Segmented } from '../../../ui';
 import { STACK_OPTIONS_AREAS } from './chart-options';

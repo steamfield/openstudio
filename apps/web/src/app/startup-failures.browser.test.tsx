@@ -1,8 +1,8 @@
 /** What the author sees when the library fails to open, a draft fails to move, or a screen throws. */
 
+import { serializeProject } from '@openstudio/core/project';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
-import { serializeProject } from '../core/project';
 import { titledChart } from '../test/chart-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY } from '../test/legacy-storage';
 import { seedLegacyDraft } from '../test/storage';

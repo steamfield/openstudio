@@ -1,7 +1,8 @@
 /** Chart Refine edits, named undo and the color field refusal. */
 
+import { newProject } from '@openstudio/core/project';
+import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
-import { newProject } from '../../../core/project';
 import {
   choose,
   downloadProject,
@@ -9,7 +10,6 @@ import {
   importData,
   select as pickerOf,
 } from '../../../test/data-step';
-import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import { readDocument } from '../../../test/visualize-step';
 

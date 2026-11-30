@@ -1,8 +1,9 @@
 /** Column assignments, refusal sentences and immediate chart redraws. */
+
+import { chartOf } from '@openstudio/core/spec-kind';
+import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
-import { chartOf } from '../../../core/spec-kind';
 import { choose, goToTab, importData, select } from '../../../test/data-step';
-import { rates } from '../../../test/fixtures/phase-3-projects';
 import { renderStudio } from '../../../test/studio';
 import { preview, readDocument, type Studio } from '../../../test/visualize-step';
 

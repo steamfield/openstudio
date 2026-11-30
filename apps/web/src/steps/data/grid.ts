@@ -4,10 +4,10 @@
  */
 
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
-import { type FieldType, fieldType } from '../../core/document';
-import type { StudioProject } from '../../core/project';
-import { cellText, columnFormat, readCell } from '../../core/reading/cells';
-import type { ColumnFormat } from '../../core/reading/types';
+import { type FieldType, fieldType } from '@openstudio/core/document';
+import type { StudioProject } from '@openstudio/core/project';
+import { cellText, columnFormat, readCell } from '@openstudio/core/reading/cells';
+import type { ColumnFormat } from '@openstudio/core/reading/types';
 import type { NavigationKey } from './grid/selection';
 import type { CellAddress, GridColumn } from './grid/types';
 

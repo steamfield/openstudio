@@ -1,10 +1,10 @@
 /** Width and stroke pattern controls in plotted series order. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { formatRef } from '../../../core/chart-ref';
-import { encodingRows } from '../../../core/composition';
-import type { OperationName } from '../../../core/operations/types';
-import { lineStyleOf, lineWidthOf } from '../../../core/refine/readers';
-import { seriesNames } from '../../../core/series-style';
+import { formatRef } from '@openstudio/core/chart-ref';
+import { encodingRows } from '@openstudio/core/composition';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { lineStyleOf, lineWidthOf } from '@openstudio/core/refine/readers';
+import { seriesNames } from '@openstudio/core/series-style';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, NumberField, Section, Segmented } from '../../../ui';
 import { LINE_STYLE_OPTIONS } from './chart-options';

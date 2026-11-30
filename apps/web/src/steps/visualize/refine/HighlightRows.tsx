@@ -1,10 +1,10 @@
 /** Series highlight choices and their rendered colors. */
 import { type ChartSpec, resolveTheme } from '@opendata-ai/openchart-core';
+import { formatRef } from '@openstudio/core/chart-ref';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { colorModeOf, highlightOf } from '@openstudio/core/refine/color-controls';
+import { paletteSwatches } from '@openstudio/core/refine/palettes';
 import { type ReactNode, useContext } from 'react';
-import { formatRef } from '../../../core/chart-ref';
-import type { OperationName } from '../../../core/operations/types';
-import { colorModeOf, highlightOf } from '../../../core/refine/color-controls';
-import { paletteSwatches } from '../../../core/refine/palettes';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, ColorField, Field, Segmented, Select } from '../../../ui';
 import { ContrastNote } from './ContrastNote';

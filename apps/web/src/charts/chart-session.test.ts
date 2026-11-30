@@ -1,10 +1,10 @@
+import { parseProject, serializeProject } from '@openstudio/core/project';
+import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { parseProject, serializeProject } from '../core/project';
 import { StaleWriteError, StoreFullError } from '../store/errors';
 import { createMemoryStore } from '../store/memory-store';
 import type { ChartStore } from '../store/types';
 import { chartFixture, titledChart } from '../test/chart-fixtures';
-import { v1Fixture } from '../test/fixtures/v1-fixtures';
 import { createChartSession, type OpenedChart, openChart } from './chart-session';
 import { onLibraryChange } from './library-events';
 

@@ -1,7 +1,7 @@
+import { parseProject, serializeProject } from '@openstudio/core/project';
+import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { expect, it } from 'vitest';
-import { parseProject, serializeProject } from '../core/project';
 import { createMemoryStore } from '../store/memory-store';
-import { v1Fixture } from '../test/fixtures/v1-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
 import { migrateLegacyDraft } from './legacy-migration';
 

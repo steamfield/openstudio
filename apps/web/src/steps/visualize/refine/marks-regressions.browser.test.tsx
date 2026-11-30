@@ -1,8 +1,9 @@
 /** Label examples, keyboard commits and ungrouped area guidance. */
+
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { authored } from '@openstudio/core/test/fixtures/refine-assertions';
+import { refineProject, singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { applyOperation } from '../../../core/operations/apply';
-import { authored } from '../../../test/fixtures/refine-assertions';
-import { refineProject, singleLineProject } from '../../../test/fixtures/refine-projects';
 import { expectUndo, pressChoice, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 import { chooseSample, preview, sectionHead, select } from '../../../test/visualize-step';

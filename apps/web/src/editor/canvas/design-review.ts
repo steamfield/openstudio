@@ -1,7 +1,7 @@
 /** Reviews the rendered geometry against the authored document. */
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { diagnoseChart } from '@opendata-ai/openchart-engine';
-import { chartOf, type SupportedSpec } from '../../core/spec-kind';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 
 import type { PreviewRenderer } from './mountRenderer';
 

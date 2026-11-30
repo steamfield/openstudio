@@ -1,10 +1,10 @@
 /** Previews a check's suggested improvement before applying it to the project. */
 
 import type { SpecPatch } from '@opendata-ai/openchart-core';
+import { applyPublishFix } from '@openstudio/core/operations/publish';
+import { OperationRefusedError } from '@openstudio/core/operations/types';
+import { staticPreviewSpec } from '@openstudio/core/preview-spec';
 import { type JSX, useMemo, useState } from 'react';
-import { applyPublishFix } from '../../core/operations/publish';
-import { OperationRefusedError } from '../../core/operations/types';
-import { staticPreviewSpec } from '../../core/preview-spec';
 import { Preview, type SupportedSpec } from '../../editor/canvas/Preview';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Dialog, Notice } from '../../ui';

@@ -1,11 +1,11 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { MotionChoice } from '../../../core/operations/layout';
+import type { MotionChoice } from '@openstudio/core/operations/layout';
 import type { SelectOption } from '../../../ui';
 
 /** The chart's "Motion" choice. Pure: no editor state, no DOM. */
 
 /** The motion choices used by the Layout operation. */
-export type { MotionChoice } from '../../../core/operations/layout';
+export type { MotionChoice } from '@openstudio/core/operations/layout';
 
 /**
  * fluid "Fluid · continuous, bounded", subtle "Subtle · quick and quiet",

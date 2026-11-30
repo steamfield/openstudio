@@ -5,13 +5,13 @@
  * removing the step prepares the chart again.
  */
 
+import { importDelimited } from '@openstudio/core/document';
+import { tableProject } from '@openstudio/core/new-chart';
+import { prepareProject, type StudioProject } from '@openstudio/core/project';
+import type { RecipeStep } from '@openstudio/core/recipe/types';
+import { after, brokenFilterChart, counter } from '@openstudio/core/test/fixtures/broken-recipe';
 import { expect, test } from 'vitest';
-import { importDelimited } from '../../core/document';
-import { tableProject } from '../../core/new-chart';
-import { prepareProject, type StudioProject } from '../../core/project';
-import type { RecipeStep } from '../../core/recipe/types';
 import { downloadProject, goToStep, importData } from '../../test/data-step';
-import { after, brokenFilterChart, counter } from '../../test/fixtures/broken-recipe';
 import { editCell } from '../../test/grid';
 import { notification, recipeStep, removeStep, stackColumns } from '../../test/recipe-controls';
 import { renderStudio } from '../../test/studio';

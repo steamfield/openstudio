@@ -10,14 +10,14 @@
  * a failed one keeps it beside the reason.
  */
 
+import { type ImportedData, importDelimited } from '@openstudio/core/document';
+import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
+import { tableFromCells } from '@openstudio/core/import/table';
+import { isJsonDocument } from '@openstudio/core/new-chart';
+import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
 import { type JSX, useMemo, useState } from 'react';
 import { readDataFile, XLSX_MEDIA_TYPE } from '../../charts/read-data-file';
 import type { WorkbookSheet } from '../../charts/xlsx';
-import { type ImportedData, importDelimited } from '../../core/document';
-import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
-import { tableFromCells } from '../../core/import/table';
-import { isJsonDocument } from '../../core/new-chart';
-import { MAX_PROJECT_BYTES, type StudioProject } from '../../core/project';
 import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
 import { useSheetChoice } from '../../shared/SheetPicker';

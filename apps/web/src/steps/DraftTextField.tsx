@@ -1,6 +1,7 @@
 /** Drafted text with blur and Enter commits or frame-coalesced live operations. */
+
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
-import type { TypedOperationCall } from '../core/operations/registry';
 import { useEditor } from '../editor/EditorProvider';
 import { TextArea, TextField } from '../ui';
 

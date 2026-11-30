@@ -1,7 +1,7 @@
+import { newProject } from '@openstudio/core/project';
+import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { isSupported } from '@openstudio/core/spec-kind';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { newProject } from '../core/project';
-import { isSupported } from '../core/spec-kind';
-import { referencePatterns, revenueSpec } from '../samples/patterns';
 import { thumbnailFor } from './thumbnail';
 
 const MAX_THUMBNAIL_BYTES = 16 * 1024;

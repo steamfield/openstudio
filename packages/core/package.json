@@ -1,0 +1,25 @@
+{
+  "name": "@openstudio/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./samples/*": "./samples/*.ts",
+    "./test/*": "./test/*.ts",
+    "./test/fixtures/v1/*": "./test/fixtures/v1/*",
+    "./test/fixtures/spreadsheets/*": "./test/fixtures/spreadsheets/*"
+  },
+  "dependencies": {
+    "@opendata-ai/openchart-core": "catalog:",
+    "@opendata-ai/openchart-engine": "catalog:",
+    "d3-dsv": "catalog:",
+    "world-atlas": "catalog:"
+  },
+  "devDependencies": {
+    "vitest": "catalog:",
+    "@types/d3-dsv": "catalog:",
+    "@types/node": "catalog:",
+    "@opendata-ai/openchart-vanilla": "catalog:"
+  }
+}

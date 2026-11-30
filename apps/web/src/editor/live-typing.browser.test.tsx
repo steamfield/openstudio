@@ -1,7 +1,8 @@
 /** Live rail edits update the real chart and retain complete undo boundaries. */
+
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test, vi } from 'vitest';
-import { newProject } from '../core/project';
-import { revenueSpec } from '../samples/patterns';
 import { annotationRow } from '../test/annotate-step';
 import { storedTitle } from '../test/chart-lock';
 import { SAMPLE_TITLE } from '../test/document-menu';

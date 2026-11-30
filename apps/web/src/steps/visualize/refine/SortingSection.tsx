@@ -1,10 +1,10 @@
 /** Shows the category domain order and applies sorting through chart operations. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { type SortOrder, sortNoun } from '@openstudio/core/operations/refine-chart-spec';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { categoryOrderOf } from '@openstudio/core/refine/category-order';
+import { sortOf } from '@openstudio/core/refine/readers';
 import { type JSX, useState } from 'react';
-import { type SortOrder, sortNoun } from '../../../core/operations/refine-chart-spec';
-import type { OperationName } from '../../../core/operations/types';
-import { categoryOrderOf } from '../../../core/refine/category-order';
-import { sortOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, ReorderList, Section, Segmented } from '../../../ui';
 

@@ -2,7 +2,7 @@
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
-import { chartOf, type SupportedSpec } from '../core/spec-kind';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 
 const THUMBNAIL_WIDTH = 128;
 const THUMBNAIL_HEIGHT = 80;

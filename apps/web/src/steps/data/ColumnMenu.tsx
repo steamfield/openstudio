@@ -6,13 +6,13 @@
  * dialog.
  */
 
+import type { FieldType } from '@openstudio/core/document';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { readValue } from '@openstudio/core/reading/cells';
+import { formatExample } from '@openstudio/core/reading/format-label';
+import { numberText, PLAIN_NUMBER } from '@openstudio/core/reading/numbers';
+import type { ColumnFormat, ColumnReading, DatePattern } from '@openstudio/core/reading/types';
 import type { JSX, ReactElement } from 'react';
-import type { FieldType } from '../../core/document';
-import type { TypedOperationCall } from '../../core/operations/registry';
-import { readValue } from '../../core/reading/cells';
-import { formatExample } from '../../core/reading/format-label';
-import { numberText, PLAIN_NUMBER } from '../../core/reading/numbers';
-import type { ColumnFormat, ColumnReading, DatePattern } from '../../core/reading/types';
 import { Menu, type MenuItem, type MenuSection } from '../../ui';
 
 /** Props for {@link ColumnMenu}. */

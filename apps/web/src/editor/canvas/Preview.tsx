@@ -3,10 +3,10 @@
  * mode forwards column header presses and draws the selected column.
  */
 import type { DataRow, EditTransaction } from '@opendata-ai/openchart-core';
+import { elementFromEdit } from '@openstudio/core/edit';
+import { messageOf } from '@openstudio/core/errors';
+import { chartOf, mapOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { elementFromEdit } from '../../core/edit';
-import { messageOf } from '../../core/errors';
-import { chartOf, mapOf, type SupportedSpec, tableOf } from '../../core/spec-kind';
 import { designReview } from './design-review';
 import { mountRenderer, type PreviewRenderer } from './mountRenderer';
 import type { PreviewHandle, PreviewProps } from './preview-contract';
@@ -18,7 +18,7 @@ import { useTableColumnSelect } from './useTableColumnSelect';
 import { useTableDefaultSort } from './useTableDefaultSort';
 
 /** The supported spec guard and type used by preview callers. @throws Never. */
-export { isSupported, type SupportedSpec } from '../../core/spec-kind';
+export { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
 /** Imperative preview controls. @throws Through export when rendering fails. */
 export type { PreviewHandle } from './preview-contract';
 

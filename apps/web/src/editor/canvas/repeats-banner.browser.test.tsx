@@ -1,7 +1,7 @@
 /** Repeat recovery for saved projects opened through the library. */
 
+import { newProject, serializeProject } from '@openstudio/core/project';
 import { expect, test } from 'vitest';
-import { newProject, serializeProject } from '../../core/project';
 import { downloadProject } from '../../test/data-step';
 import { renderStudio } from '../../test/studio';
 import type { Studio } from '../../test/visualize-step';

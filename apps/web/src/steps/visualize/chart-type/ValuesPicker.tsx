@@ -1,11 +1,11 @@
 /** Values selection from the tab's current assignment and assignable columns. */
 
-import { deriveChartType } from '../../../core/chart-type';
-import { chartTypeDef } from '../../../core/chart-types/registry';
-import type { ColumnAssignment, ColumnProfile } from '../../../core/chart-types/types';
-import { encodingRows } from '../../../core/composition';
-import type { TypedOperationCall } from '../../../core/operations/registry';
-import type { SupportedSpec } from '../../../core/spec-kind';
+import { deriveChartType } from '@openstudio/core/chart-type';
+import { chartTypeDef } from '@openstudio/core/chart-types/registry';
+import type { ColumnAssignment, ColumnProfile } from '@openstudio/core/chart-types/types';
+import { encodingRows } from '@openstudio/core/composition';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { Field, MultiSelect, Select } from '../../../ui';
 import { fieldOptions } from '../../field-options';

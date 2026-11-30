@@ -1,8 +1,9 @@
 /** Refine keeps split bars independent of a series legend. */
+
+import { chartOf } from '@openstudio/core/spec-kind';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
-import { chartOf } from '../../../core/spec-kind';
 import { choose, goToTab } from '../../../test/data-step';
-import { refineProject } from '../../../test/fixtures/refine-projects';
 import { editCell } from '../../../test/grid';
 import { renderStudio } from '../../../test/studio';
 import { readDocument } from '../../../test/visualize-step';

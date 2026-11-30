@@ -8,6 +8,7 @@
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { type JSX, useCallback, useMemo, useRef, useState } from 'react';
 import {
   Cell,
@@ -18,7 +19,6 @@ import {
   TableHeader,
   Virtualizer,
 } from 'react-aria-components';
-import type { TypedOperationCall } from '../../core/operations/registry';
 import { ColumnHeader } from './ColumnHeader';
 import { cellName, isEditable, shownText } from './grid';
 import {

@@ -1,10 +1,10 @@
 /** The current chart type's column assignments. */
-import { deriveChartType } from '../../../core/chart-type';
-import { chartTypeDef } from '../../../core/chart-types/registry';
-import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
-import { encodingRows } from '../../../core/composition';
-import type { TypedOperationCall } from '../../../core/operations/registry';
-import { chartOf, type SupportedSpec } from '../../../core/spec-kind';
+import { deriveChartType } from '@openstudio/core/chart-type';
+import { chartTypeDef } from '@openstudio/core/chart-types/registry';
+import type { ColumnAssignment, ColumnProfile, RoleDef } from '@openstudio/core/chart-types/types';
+import { encodingRows } from '@openstudio/core/composition';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { Field, Select, Switch } from '../../../ui';
 import { fieldOptions, NONE, withNone } from '../../field-options';

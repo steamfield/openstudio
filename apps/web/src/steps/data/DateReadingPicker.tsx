@@ -3,9 +3,9 @@
  * whose name carries its sample dates, so the author sees what each choice would make of the column.
  */
 
+import type { DateReading } from '@openstudio/core/reading/alternatives';
+import type { DatePattern } from '@openstudio/core/reading/types';
 import type { JSX } from 'react';
-import type { DateReading } from '../../core/reading/alternatives';
-import type { DatePattern } from '../../core/reading/types';
 import { Button } from '../../ui';
 
 /** What each pattern is called on its button. */

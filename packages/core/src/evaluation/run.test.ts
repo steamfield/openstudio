@@ -6,6 +6,12 @@ import { type EvaluationCase, runEvaluationCase } from './run';
 const EVALUATION = import.meta.dirname;
 const CASES = path.join(EVALUATION, 'cases');
 
+it('finds the evaluation cases it runs', () => {
+  expect(readdirSync(CASES).filter((file) => file.endsWith('.json')).length).toBeGreaterThanOrEqual(
+    14,
+  );
+});
+
 function readCase(file: string): EvaluationCase {
   return JSON.parse(readFileSync(path.join(CASES, file), 'utf8'));
 }

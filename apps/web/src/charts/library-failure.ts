@@ -4,7 +4,7 @@
  * raw message.
  */
 
-import { ImportRefusedError, ProjectFormatError } from '../core/errors';
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import {
   ChartNotFoundError,
   StaleWriteError,

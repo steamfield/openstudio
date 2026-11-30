@@ -1,9 +1,10 @@
 /** The first suggestion on a newly opened chart. */
+
+import { profileColumns } from '@openstudio/core/chart-types/assign';
+import { suggestChartTypes } from '@openstudio/core/chart-types/suggest';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEffect } from 'react';
 import type { ChartSession } from '../charts/chart-session';
-import { profileColumns } from '../core/chart-types/assign';
-import { suggestChartTypes } from '../core/chart-types/suggest';
-import type { SupportedSpec } from '../core/spec-kind';
 import type { EditorCommands } from './commands/commands';
 
 /**

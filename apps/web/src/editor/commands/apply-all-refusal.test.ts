@@ -1,7 +1,7 @@
 /** Batch refusals stay with the control that requested the edit. */
 
+import { newProject } from '@openstudio/core/project';
 import { expect, it } from 'vitest';
-import { newProject } from '../../core/project';
 import { type EditorAction, initialEditorState } from '../state/state';
 import { createCommands } from './commands';
 

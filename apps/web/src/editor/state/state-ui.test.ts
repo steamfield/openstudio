@@ -1,6 +1,6 @@
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
-import { newProject } from '../../core/project';
-import { revenueSpec } from '../../samples/patterns';
 import {
   diagnostic,
   patch,

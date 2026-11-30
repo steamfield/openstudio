@@ -1,8 +1,9 @@
 /** Named undo for edits from the Annotate tab and the chart canvas. */
+
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartOf } from '@openstudio/core/spec-kind';
 import { expect, test } from 'vitest';
-import { newProject } from '../../../core/project';
-import { chartOf } from '../../../core/spec-kind';
-import { revenueSpec } from '../../../samples/patterns';
 import { addTypedNote, annotationList } from '../../../test/annotate-step';
 import { documentAction, goToTab, importData } from '../../../test/data-step';
 import { SAMPLE_TITLE } from '../../../test/document-menu';

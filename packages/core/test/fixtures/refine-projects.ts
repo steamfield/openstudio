@@ -1,10 +1,10 @@
 /** Gallery projects with authored extras to exercise surgical Refine edits. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { GalleryTypeId, ColumnAssignment } from '../../core/chart-types/types';
-import { newChartFromText } from '../../core/new-chart';
-import { applyOperation } from '../../core/operations/apply';
-import { type StudioProject, updateSpec } from '../../core/project';
-import { chartOf } from '../../core/spec-kind';
+import type { GalleryTypeId, ColumnAssignment } from '../../src/chart-types/types';
+import { newChartFromText } from '../../src/new-chart';
+import { applyOperation } from '../../src/operations/apply';
+import { type StudioProject, updateSpec } from '../../src/project';
+import { chartOf } from '../../src/spec-kind';
 const categoryRows = 'company,region,revenue,profit\nAcme,North,20,5\nBeta,South,30,8\nCore,North,40,12';
 const seriesRows = 'year,company,revenue,region\n2023-01-01,Acme,20,North\n2023-01-01,Beta,30,South\n2024-01-01,Acme,25,North\n2024-01-01,Beta,35,South';
 /** Builds a gallery chart with settings every setter must preserve, from `rows` (CSV) when given. @throws Error When the build is refused. */

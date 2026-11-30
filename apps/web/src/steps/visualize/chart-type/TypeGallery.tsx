@@ -1,9 +1,9 @@
 /** The grouped chart type tiles. */
-import { deriveChartType } from '../../../core/chart-type';
-import { chartTypeDef, GALLERY_GROUPS } from '../../../core/chart-types/registry';
-import type { ColumnProfile, GalleryTypeId } from '../../../core/chart-types/types';
-import type { TypedOperationCall } from '../../../core/operations/registry';
-import type { SupportedSpec } from '../../../core/spec-kind';
+import { deriveChartType } from '@openstudio/core/chart-type';
+import { chartTypeDef, GALLERY_GROUPS } from '@openstudio/core/chart-types/registry';
+import type { ColumnProfile, GalleryTypeId } from '@openstudio/core/chart-types/types';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { TileGrid } from '../../../ui';

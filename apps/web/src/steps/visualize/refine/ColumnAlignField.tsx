@@ -1,9 +1,9 @@
 /** The column's alignment: automatic, left, center or right. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '@openstudio/core/chart-ref';
+import type { Alignment } from '@openstudio/core/operations/table-columns';
 import type { JSX } from 'react';
-import { formatRef } from '../../../core/chart-ref';
-import type { Alignment } from '../../../core/operations/table-columns';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Segmented, type SegmentedOption } from '../../../ui';
 

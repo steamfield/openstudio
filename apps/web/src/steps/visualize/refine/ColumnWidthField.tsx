@@ -1,8 +1,8 @@
 /** The column's width in pixels, empty for automatic. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '@openstudio/core/chart-ref';
 import type { JSX } from 'react';
-import { formatRef } from '../../../core/chart-ref';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, NumberField } from '../../../ui';
 

@@ -1,6 +1,7 @@
 /** Browser actions and assertions shared by Refine section contracts. */
+
+import { chartOf } from '@openstudio/core/spec-kind';
 import { expect } from 'vitest';
-import { chartOf } from '../core/spec-kind';
 import { readDocument, type Studio } from './visualize-step';
 
 /** Presses a visible segmented option and checks its selected state. @throws When the option is missing or does not become checked. */

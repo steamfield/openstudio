@@ -1,10 +1,15 @@
 /** Connects chart edits, selection and drawn notes to editor operations and state. */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
-import { unplacedAnnotationIds } from '../../core/annotation-placement';
-import { drawnTicksOf } from '../../core/axis-ticks';
-import { type ChartRef, elementFromRef, formatRef, refFromElement } from '../../core/chart-ref';
-import { ANNOTATION_APPEND_PATH } from '../../core/edit';
-import { chartOf, type SupportedSpec } from '../../core/spec-kind';
+import { unplacedAnnotationIds } from '@openstudio/core/annotation-placement';
+import { drawnTicksOf } from '@openstudio/core/axis-ticks';
+import {
+  type ChartRef,
+  elementFromRef,
+  formatRef,
+  refFromElement,
+} from '@openstudio/core/chart-ref';
+import { ANNOTATION_APPEND_PATH } from '@openstudio/core/edit';
+import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import { useEditor } from '../EditorProvider';
 import type { PreviewProps } from './preview-contract';
 import { routeSelection } from './selection-route';

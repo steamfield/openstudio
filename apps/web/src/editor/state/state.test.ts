@@ -1,6 +1,6 @@
+import { newProject, updateSpec } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it, vi } from 'vitest';
-import { newProject, updateSpec } from '../../core/project';
-import { revenueSpec } from '../../samples/patterns';
 import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 

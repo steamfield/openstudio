@@ -2,13 +2,13 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { operations } from '@openstudio/core/operations/registry';
 import { expect, expectTypeOf, it } from 'vitest';
-import { operations } from '../../core/operations/registry';
 import type { EditorCommands } from './commands';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
-const RUN_OPERATION = 'src/editor/commands/run-operation.ts';
-const REGISTRY = 'src/core/operations/registry.ts';
+const ROOT = path.resolve(import.meta.dirname, '../../../../..');
+const RUN_OPERATION = 'apps/web/src/editor/commands/run-operation.ts';
+const REGISTRY = 'packages/core/src/operations/registry.ts';
 
 interface Source {
   file: string;
@@ -42,8 +42,22 @@ function projectActionWrites(source: Source): string[] {
   return matches(source, action, 'constructs operationApplied outside run-operation');
 }
 
+it('finds the editor, steps and operation tests it checks', () => {
+  expect(
+    [...sourceFiles('apps/web/src/steps'), ...sourceFiles('apps/web/src/editor')].length,
+  ).toBeGreaterThanOrEqual(152);
+  expect(
+    sourceFiles('apps/web/src/steps').filter((file) => file.endsWith('.tsx')).length,
+  ).toBeGreaterThanOrEqual(75);
+  expect(sourceFiles('apps/web/src/steps/publish').length).toBeGreaterThanOrEqual(9);
+  const tests = ['packages/core/src/operations', 'packages/core/src/recipe'].flatMap((directory) =>
+    readdirSync(path.join(ROOT, directory)).filter((file) => /\.test\.ts$/.test(file)),
+  );
+  expect(tests.length).toBeGreaterThanOrEqual(71);
+});
+
 it('constructs operationApplied only in run-operation', () => {
-  const offenders = [...sourceFiles('src/steps'), ...sourceFiles('src/editor')]
+  const offenders = [...sourceFiles('apps/web/src/steps'), ...sourceFiles('apps/web/src/editor')]
     .sort()
     .filter((file) => file !== RUN_OPERATION)
     .map(readSource)
@@ -58,7 +72,7 @@ function specSpreads(source: Source): string[] {
 }
 
 it('builds specs outside the step components', () => {
-  const offenders = sourceFiles('src/steps')
+  const offenders = sourceFiles('apps/web/src/steps')
     .filter((file) => file.endsWith('.tsx'))
     .map(readSource)
     .flatMap(specSpreads);
@@ -102,7 +116,10 @@ function publishedRowReads(source: Source): string[] {
 }
 
 it('reads published rows through shippedData', () => {
-  const offenders = ['src/editor/commands/downloads.ts', ...sourceFiles('src/steps/publish')]
+  const offenders = [
+    'apps/web/src/editor/commands/downloads.ts',
+    ...sourceFiles('apps/web/src/steps/publish'),
+  ]
     .map(readSource)
     .flatMap(publishedRowReads);
   expect(offenders).toEqual([]);
@@ -129,15 +146,15 @@ it.each([
     valid: 'const shipped = shippedData(project); exportCSV(shipped.rows);',
   },
 ])('flags $rule and permits the near miss', ({ scan, invalid, valid }) => {
-  const file = 'src/steps/example.tsx';
+  const file = 'apps/web/src/steps/example.tsx';
   expect(scan({ file, text: invalid })).toEqual([expect.stringContaining(`${file}:1:`)]);
   expect(scan({ file, text: valid })).toEqual([]);
 });
 
 it('names every registered operation in an operation test', () => {
-  // Recipe operations are tested beside their step runners in src/core/recipe.
+  // Recipe operations are tested beside their step runners in packages/core/src/recipe.
   const names = new Set(
-    ['src/core/operations', 'src/core/recipe'].flatMap((directory) =>
+    ['packages/core/src/operations', 'packages/core/src/recipe'].flatMap((directory) =>
       readdirSync(path.join(ROOT, directory))
         .filter((file) => /\.test\.ts$/.test(file))
         .flatMap((file) =>

@@ -1,8 +1,8 @@
 /** The table-wide Refine section: search, rows per page, phone layout, default sort, sticky first column and totals row. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { overflowsPhone } from '@openstudio/core/table/phone-fit';
 import type { JSX } from 'react';
-import { overflowsPhone } from '../../../core/table/phone-fit';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Segmented, Select, type SelectOption } from '../../../ui';
 import { PHONE_LAYOUT_OPTIONS, ROWS_PER_PAGE_OPTIONS, rowsPerPage } from './table-map-options';

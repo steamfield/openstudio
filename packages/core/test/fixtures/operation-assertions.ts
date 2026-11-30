@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
-import { applyOperation } from '../../core/operations/apply';
-import type { OperationCall, OperationContext, OperationName } from '../../core/operations/types';
-import type { StudioProject } from '../../core/project';
+import { applyOperation } from '../../src/operations/apply';
+import type { OperationCall, OperationContext, OperationName } from '../../src/operations/types';
+import type { StudioProject } from '../../src/project';
 
 /** Applies a single operation with deterministic time and a recognizable allocated id. */
 export function run(project: StudioProject, name: OperationName, input: unknown) {

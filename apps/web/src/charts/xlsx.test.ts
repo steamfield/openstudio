@@ -1,5 +1,5 @@
+import { ImportRefusedError } from '@openstudio/core/errors';
 import { describe, expect, it } from 'vitest';
-import { ImportRefusedError } from '../core/errors';
 import { workbookBytes } from '../test/xlsx-fixture';
 import { readWorkbook } from './xlsx';
 
