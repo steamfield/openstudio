@@ -201,11 +201,7 @@ describe('project fidelity at authoring boundaries', () => {
     expect(() =>
       chartTypeDef('lollipop')!.build(input, { labels: ['value'], values: ['place'] }),
     ).toThrow('numeric X');
-    const categoricalYears = {
-      ...table,
-      fields: { ...table.fields, year: { type: 'text' as const } },
-    };
-    const grouped = chartTypeDef('lollipop')!.build(categoricalYears, {
+    const grouped = chartTypeDef('lollipop')!.build(table, {
       labels: ['place'],
       values: ['value'],
       groupBy: ['year'],
@@ -215,7 +211,7 @@ describe('project fidelity at authoring boundaries', () => {
     ).toHaveLength(3);
     expect(() =>
       chartTypeDef('lollipop')!.build(
-        { ...categoricalYears, data: [...table.data, table.data[0]] },
+        { ...table, data: [...table.data, table.data[0]] },
         { labels: ['place'], values: ['value'], groupBy: ['year'] },
       ),
     ).toThrow('filter or summarize');
