@@ -1,8 +1,10 @@
 /**
  * One source column's header in the Data grid: the column menu button, named
  * "<column> column, <format label>. Open column menu", with the type icon and the column name,
- * then the format label, a "Hidden" marker for a column hidden from the chart and readers, and
- * the first three non-empty values as written. It owns the column's rename dialog.
+ * aligned like the column's values. Under it, the format label when it says more than the type
+ * (a format or a near miss) and a "Hidden" marker for a column hidden from the chart and readers.
+ * Hovering or focusing the button shows a card with the label, a summary of the values and the
+ * first three non-empty values as written. It owns the column's rename dialog.
  */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
@@ -10,11 +12,12 @@ import { type JSX, useMemo, useState } from 'react';
 import type { FieldType } from '../../core/document';
 import type { TypedOperationCall } from '../../core/operations/registry';
 import { cellText, columnFormat } from '../../core/reading/cells';
+import { columnSummary } from '../../core/reading/column-summary';
 import { readColumn } from '../../core/reading/detect';
 import { formatLabel } from '../../core/reading/format-label';
 import type { ColumnFormat, ColumnReading } from '../../core/reading/types';
 import { useEditor } from '../../editor/EditorProvider';
-import { Badge, Button, Icon, type IconName } from '../../ui';
+import { Badge, Button, HoverCard, Icon, type IconName } from '../../ui';
 import { ColumnMenu } from './ColumnMenu';
 import { RenameColumnDialog } from './RenameColumnDialog';
 
@@ -42,6 +45,44 @@ const TYPE_ICONS: Record<FieldType, IconName> = {
 };
 
 const SAMPLE_COUNT = 3;
+
+/** The label a column read the plain way gets; the icon already says it, so the header omits it. */
+const PLAIN_LABELS: Record<FieldType, string> = { text: 'Text', number: 'Number', date: 'Date' };
+
+/** The hover card: the label, the summary and the first values, numbers in mono and right-aligned. */
+function HeaderCard({
+  label,
+  summary,
+  samples,
+  type,
+}: {
+  label: string;
+  summary: readonly string[];
+  samples: readonly string[];
+  type: FieldType;
+}): JSX.Element {
+  return (
+    <>
+      <p className="type-label-strong">{label}</p>
+      {summary.map((line) => (
+        <p key={line} className="text-ink-2">
+          {line}
+        </p>
+      ))}
+      <div className="grid gap-1">
+        <p className="text-muted">First values</p>
+        <ul className={type === 'number' ? 'type-data grid text-right' : 'grid'}>
+          {samples.map((sample, index) => (
+            // Samples can repeat, so their place is part of the key.
+            <li key={`${index}:${sample}`} className="truncate">
+              {sample}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
 
 /** The column's label, read from the current values so a text column's near miss stays current. */
 function headerLabel(type: FieldType, format: ColumnFormat, reading: ColumnReading): string {
@@ -75,41 +116,48 @@ export function ColumnHeader({
   const [renaming, setRenaming] = useState(false);
   const label = headerLabel(type, current, reading);
   const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
+  const summary = columnSummary(
+    type,
+    rows.map((row) => row[column]),
+    texts,
+  );
   const trigger = (
-    <Button variant="ghost" aria-label={`${column} column, ${label}. Open column menu`}>
-      <Icon name={TYPE_ICONS[type]} />
-      <span className="type-label-strong max-w-48 truncate">{column}</span>
-    </Button>
+    <HoverCard
+      content={<HeaderCard label={label} summary={summary} samples={samples} type={type} />}
+    >
+      <Button variant="ghost" aria-label={`${column} column, ${label}. Open column menu`}>
+        <Icon name={TYPE_ICONS[type]} />
+        <span className="type-label-strong max-w-48 truncate">{column}</span>
+      </Button>
+    </HoverCard>
   );
   return (
     <div className="grid gap-1">
-      <ColumnMenu
-        column={column}
-        type={type}
-        current={current}
-        texts={texts}
-        reading={reading}
-        trigger={trigger}
-        hidden={hidden}
-        onRename={() => setRenaming(true)}
-        onApply={onApply}
-      />
+      <div className={type === 'number' ? 'flex justify-end' : 'flex'}>
+        <ColumnMenu
+          column={column}
+          type={type}
+          current={current}
+          texts={texts}
+          reading={reading}
+          trigger={trigger}
+          hidden={hidden}
+          onRename={() => setRenaming(true)}
+          onApply={onApply}
+        />
+      </div>
       <RenameColumnDialog column={column} isOpen={renaming} onClose={() => setRenaming(false)} />
-      {/* The marker shares the label's line, so the fixed header height still fits. */}
-      <div className="flex items-center gap-2 px-3">
-        <span className="type-caption text-muted">{label}</span>
+      {/* Always drawn, so every header has the same height and the rule under them lines up. */}
+      <div
+        className={
+          type === 'number'
+            ? 'flex min-h-4 items-center justify-end gap-2 px-3'
+            : 'flex min-h-4 items-center gap-2 px-3'
+        }
+      >
+        {label !== PLAIN_LABELS[type] && <span className="type-caption text-muted">{label}</span>}
         {hidden && <Badge>Hidden</Badge>}
       </div>
-      <ul
-        className={type === 'number' ? 'type-data grid px-3 text-right' : 'type-caption grid px-3'}
-      >
-        {samples.map((sample, index) => (
-          // Samples can repeat, so their place is part of the key.
-          <li key={`${index}:${sample}`} className="truncate text-ink-2">
-            {sample}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

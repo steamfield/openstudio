@@ -10,6 +10,7 @@ export { type ClassValue, classes } from './classes';
 export { Dialog, type DialogProps } from './Dialog';
 export { Dropzone, type DropzoneProps } from './Dropzone';
 export { Field, type FieldContextValue, type FieldProps, useFieldContext } from './Field';
+export { HoverCard, type HoverCardProps } from './HoverCard';
 export { Icon, type IconName, type IconProps } from './Icon';
 export { Menu, type MenuItem, type MenuProps, type MenuSection } from './Menu';
 export { MultiSelect, type MultiSelectProps } from './MultiSelect';

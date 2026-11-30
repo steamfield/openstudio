@@ -48,33 +48,76 @@ async function sourceValues(studio: Studio, column: string): Promise<unknown[]> 
   return project.source.map((row: Record<string, unknown>) => row[column]);
 }
 
-test('each header names its reading and shows its type icon, label and first three values', async () => {
+test('each header shows its type icon and name, and its reading only when that says more than the type', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(
     studio,
     'Region,Rate,Year\nNorth,"1,234.5",2020\nSouth,,2021\nEast,"2,000.25",2022\nWest,"3,100",2023',
   );
   const columns = [
-    ['Region', 'Text', 'text-t', ['North', 'South', 'East'], 'West'],
-    ['Rate', 'Number, as 1,234.5', 'hash', ['1,234.5', '2,000.25', '3,100'], null],
-    ['Year', 'Date, as YYYY', 'calendar-blank', ['2020', '2021', '2022'], '2023'],
+    ['Region', 'Text', 'text-t', false],
+    ['Rate', 'Number, as 1,234.5', 'hash', true],
+    ['Year', 'Date, as YYYY', 'calendar-blank', true],
   ] as const;
-  for (const [column, label, icon, samples, fourth] of columns) {
+  for (const [column, label, icon, labelShown] of columns) {
     await expect
       .element(columnButton(grid(studio), column))
       .toHaveAccessibleName(`${column} column, ${label}. Open column menu`);
     const cell = header(studio, column);
-    await expect.element(cell.getByText(label, { exact: true })).toBeVisible();
-    for (const sample of samples)
-      await expect.element(cell.getByText(sample, { exact: true })).toBeVisible();
-    if (fourth)
-      await expect.element(cell.getByText(fourth, { exact: true })).not.toBeInTheDocument();
+    if (labelShown) await expect.element(cell.getByText(label, { exact: true })).toBeVisible();
+    else await expect.element(cell.getByText(label, { exact: true })).not.toBeInTheDocument();
     expect((await cell.findElement()).querySelector(`svg[data-icon="${icon}"]`)).not.toBeNull();
   }
-  const sample = getComputedStyle(
-    await header(studio, 'Rate').getByText('1,234.5', { exact: true }).findElement(),
+  // The rows show the values, so the header repeats none of them.
+  await expect
+    .element(header(studio, 'Region').getByText('North', { exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(header(studio, 'Rate').getByText('1,234.5', { exact: true }))
+    .not.toBeInTheDocument();
+});
+
+test('hovering a header shows its reading, a summary and its first three values', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(
+    studio,
+    'Region,Rate,Year\nNorth,"1,234.5",2020\nSouth,,2021\nEast,"2,000.25",2022\nWest,"3,100",2023',
   );
-  expect(sample.textAlign).toBe('right');
+  const cards = [
+    [
+      'Rate',
+      [
+        'Number, as 1,234.5',
+        'From 1,234.5 to 3,100',
+        '3 values, 1 missing',
+        'First values',
+        '1,234.5',
+        '2,000.25',
+        '3,100',
+      ],
+    ],
+    [
+      'Region',
+      ['Text', '4 values, 4 distinct, none missing', 'First values', 'North', 'South', 'East'],
+    ],
+  ] as const;
+  for (const [column, lines] of cards) {
+    await columnButton(grid(studio), column).hover();
+    const card = studio.getByRole('tooltip');
+    await expect.element(card).toBeVisible();
+    await expect
+      .poll(async () => {
+        const element = await card.findElement();
+        return element instanceof HTMLElement ? element.innerText.split('\n').filter(Boolean) : [];
+      })
+      .toEqual(lines);
+    await studio.userEvent.unhover(columnButton(grid(studio), column));
+    await expect.element(card).not.toBeInTheDocument();
+  }
+  await columnButton(grid(studio), 'Rate').hover();
+  const sample = getComputedStyle(
+    await studio.getByRole('tooltip').getByText('2,000.25', { exact: true }).findElement(),
+  );
   expect(sample.fontFamily).toMatch(/IBM Plex Mono/);
 });
 

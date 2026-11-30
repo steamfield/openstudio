@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { Button, Combobox, Dialog, Menu, Popover, Select, type SelectOption } from '../ui';
+import {
+  Button,
+  Combobox,
+  Dialog,
+  HoverCard,
+  Menu,
+  Popover,
+  Select,
+  type SelectOption,
+} from '../ui';
 import { Echo, SpecimenSection } from './SpecimenSection';
 
 type Column = 'year' | 'rate' | 'note' | 'region' | 'custom';
@@ -12,7 +21,7 @@ const columns: readonly SelectOption<Column>[] = [
   { value: 'custom', label: 'Custom order (retained)', isDisabled: true },
 ];
 
-/** Select, Combobox, Menu, Popover and Dialog in their states. */
+/** Select, Combobox, Menu, Popover, HoverCard and Dialog in their states. */
 export function OverlaySpecimens() {
   const [measure, setMeasure] = useState<Column | null>(null);
   const [found, setFound] = useState<Column | null>(null);
@@ -100,6 +109,19 @@ export function OverlaySpecimens() {
           </Button>
         </Popover>
         <Echo name="Chart actions" value={popoverOpen ? 'open' : 'closed'} />
+      </SpecimenSection>
+
+      <SpecimenSection title="HoverCard">
+        <HoverCard
+          content={
+            <>
+              <p className="type-label-strong">Number</p>
+              <p className="text-ink-2">From 135000000 to 1463000000</p>
+            </>
+          }
+        >
+          <Button variant="ghost">population</Button>
+        </HoverCard>
       </SpecimenSection>
 
       <SpecimenSection title="Dialog">

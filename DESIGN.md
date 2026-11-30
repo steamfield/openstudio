@@ -164,6 +164,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |
 | Inline notice | A note set between two hairlines, `line-strong` above and `line` below, never a colored box and never a side stripe. Warning and danger color only the title and its icon |
 | Tooltip | `ink` fill, `canvas` text, square |
+| Hover card | A popover frame of read-only detail about its trigger, on hover and keyboard focus after a short delay. No controls, and never the only place a warning appears (the Data grid header's summary and first values) |
 | Dropzone | A dashed `line-control` edge with a serif heading; an `accent` edge and `accent-wash` fill while a file is over it |
 | Code block | A `line` frame with a `panel` title bar and a text "Copy" button |
 | Status badge | A 7px square marker and a word |

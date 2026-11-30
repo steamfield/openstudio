@@ -1,0 +1,36 @@
+import type { ReactElement, ReactNode } from 'react';
+import { Tooltip as AriaTooltip, TooltipTrigger } from 'react-aria-components';
+
+/**
+ * HoverCard: a read-only card of detail about its trigger, shown on hover and on keyboard focus
+ * after a short delay, and closed by Escape or by pressing the trigger. It is a React Aria
+ * tooltip drawn as a popover frame (`canvas`, `line-strong` edge, `shadow-overlay`). It holds no
+ * controls, and nothing that needs fixing lives only in it: a warning stays on the page.
+ */
+
+/** Props for {@link HoverCard}. */
+export interface HoverCardProps {
+  /** The card's read-only content. */
+  content: ReactNode;
+  /** The trigger: a {@link Button} (or another focusable React Aria element). */
+  children: ReactElement;
+}
+
+const CARD_OFFSET_PX = 4;
+const CARD_DELAY_MS = 400;
+
+/** Wraps a trigger with a hover card. @throws Never. */
+export function HoverCard({ content, children }: HoverCardProps): ReactElement {
+  return (
+    <TooltipTrigger delay={CARD_DELAY_MS}>
+      {children}
+      <AriaTooltip
+        placement="bottom start"
+        offset={CARD_OFFSET_PX}
+        className="type-caption grid max-w-72 gap-2 border border-line-strong bg-canvas p-3 text-ink shadow-overlay"
+      >
+        {content}
+      </AriaTooltip>
+    </TooltipTrigger>
+  );
+}

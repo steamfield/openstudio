@@ -10,8 +10,8 @@ import type { CellAddress, DataGridProps } from './types';
 
 /** Fixed sizes, which the windowed layout needs up front: a control's height plus the cell's padding. */
 export const ROW_HEIGHT = 32;
-/** Room for `ColumnHeader`: the menu button, the format label and three sample values. */
-export const HEADING_HEIGHT = 136;
+/** Room for `ColumnHeader`: the menu button and the format label line, plus the cell's padding. */
+export const HEADING_HEIGHT = 72;
 /** Every data column's width. */
 export const COLUMN_WIDTH = 168;
 /** The row number column's width. */
