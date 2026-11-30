@@ -1,11 +1,13 @@
 /** Resolves series swatches and keeps the palette stable when one color changes. */
 
-import type { ChartSpec, DataRow } from '@opendata-ai/openchart-core';
+import { type ChartSpec, type DataRow, getRepresentativeColor } from '@opendata-ai/openchart-core';
 import { compileChart } from '@opendata-ai/openchart-engine';
+import { deriveChartType, markOf } from './chart-type';
 import { encodingRows } from './composition';
+import { checkedEncoding } from './operations/refine-chart-spec';
 import { OperationRefusedError } from './operations/types';
 
-/** Lists the distinct names in the plotted color field, in observation order. */
+/** Lists the distinct names in the plotted color field, in observation order. @throws Never. */
 export function seriesNames(chart: ChartSpec, rows: DataRow[]): string[] {
   const color = chart.encoding.color;
   if (!color || !('field' in color)) return [];
@@ -35,7 +37,7 @@ export function seriesColors(chart: ChartSpec): Map<string, string> {
   return colors;
 }
 
-/** Freeze the current mapping before changing a swatch; other series do not move. */
+/** Freeze the current mapping before changing a swatch; other series do not move. @throws Never. */
 export function changeSeriesColor(
   chart: ChartSpec,
   colors: Map<string, string>,
@@ -63,13 +65,48 @@ export function changeSeriesColor(
  * @throws {Error} When the chart's observations or colors cannot be resolved.
  */
 export function withSeriesColor(chart: ChartSpec, name: string, color: string): ChartSpec {
+  const type = deriveChartType(chart);
+  const noun =
+    type === 'column' ? 'column' : ['bar', 'split-bars'].includes(type) ? 'bar' : 'series';
+  const field = categoryField(chart);
+  if (noun !== 'series' && !('field' in (chart.encoding.color ?? {})) && field) {
+    chart = checkedEncoding(chart, {
+      ...chart.encoding,
+      color: { field, type: 'nominal', legend: null },
+    });
+  }
   const series = name ? `the ${name} series` : 'the blank series';
   if (!seriesNames(chart, encodingRows(chart)).includes(name)) {
-    throw new OperationRefusedError(`There is no ${name || 'blank'} series in this chart.`);
+    throw new OperationRefusedError(`There is no ${name || 'blank'} ${noun} in this chart.`);
   }
   const colors = seriesColors(chart);
   const current = colors.get(name);
   if (current === undefined)
     throw new OperationRefusedError(`There is no editable color for ${series}.`);
   return current.toLowerCase() === color ? chart : changeSeriesColor(chart, colors, name, color);
+}
+
+/** Reads the category field using the chart's orientation. @throws Never. */
+export function categoryField(chart: ChartSpec): string | undefined {
+  const { color, x, y } = chart.encoding;
+  if (markOf(chart) === 'arc') return color && 'field' in color ? color.field : undefined;
+  return x?.type === 'quantitative' && y?.type !== 'quantitative' ? y?.field : x?.field;
+}
+
+/** Reads authored paint or the editable rendered mark's color. @throws Error When no mark color can be resolved or compilation fails. */
+export function singleColorOf(chart: ChartSpec): string {
+  const color = chart.encoding.color;
+  if (color && 'value' in color && typeof color.value === 'string')
+    return color.value.toLowerCase();
+  if ((!color || !('field' in color)) && typeof chart.mark !== 'string') {
+    const paint = chart.mark.type === 'line' ? chart.mark.stroke : chart.mark.fill;
+    if (paint) return getRepresentativeColor(paint).toLowerCase();
+  }
+  const marks = compileChart(chart, { width: 1280, height: 720, onWarn: () => {} }).marks;
+  const mark = ['point', 'circle', 'lollipop'].includes(markOf(chart))
+    ? marks.find((candidate) => candidate.type === 'point')
+    : marks[0];
+  const paint = mark && ('fill' in mark ? mark.fill : 'stroke' in mark ? mark.stroke : undefined);
+  if (!paint) throw new Error('There is no rendered color in this chart.');
+  return getRepresentativeColor(paint).toLowerCase();
 }

@@ -77,8 +77,8 @@ describe('palette and single color', () => {
     spec.mark = { type: 'bar', fill: '#ff0000', opacity: 0.7 };
     const start = updateSpec(bar, spec);
     const expected = chart(start);
-    expected.mark = { type: 'bar', opacity: 0.7 };
-    expected.encoding.color = { value: '#1b7fa3' };
+    expected.mark = { type: 'bar', opacity: 0.7, fill: '#1b7fa3' };
+    delete expected.encoding.color;
     expectEdit(
       start,
       { name: 'colors.setSingleColor', input: { color: '#1B7FA3' } },
