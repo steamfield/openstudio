@@ -2,6 +2,7 @@
 
 import { markOf } from '../chart-type';
 import { fieldChannel } from '../composition';
+import { requireRefineOperation } from '../refine/controls';
 import { callInput, defineOperation, readBoolean, readOneOf, readString } from './define';
 import { AXIS_NAMES, type Axis, axisEdit, axisInput, chartEdit } from './refine-chart-edit';
 import {
@@ -59,16 +60,20 @@ export const refineChartOperations = [
       title
         ? `Set the ${AXIS_NAMES[axis]} title to “${title}”`
         : `Clear the ${AXIS_NAMES[axis]} title`,
-    run: (project, { axis, title }) =>
-      axisEdit(project, axis, (channel) => withAxisTitle(channel, title)),
+    run: (project, { axis, title }) => {
+      requireRefineOperation(project, 'axis.setTitle');
+      return axisEdit(project, axis, (channel) => withAxisTitle(channel, title));
+    },
   }),
   defineOperation({
     name: 'axis.setShown',
     callInput: callInput<{ axis: Axis; shown: boolean }>(),
     parse: (input) => ({ axis: axisInput(input), shown: readBoolean(input, 'shown') }),
     label: ({ axis, shown }) => `${shown ? 'Show' : 'Hide'} the ${AXIS_NAMES[axis]}`,
-    run: (project, { axis, shown }) =>
-      axisEdit(project, axis, (channel) => withAxisShown(channel, shown)),
+    run: (project, { axis, shown }) => {
+      requireRefineOperation(project, 'axis.setShown');
+      return axisEdit(project, axis, (channel) => withAxisShown(channel, shown));
+    },
   }),
   defineOperation({
     name: 'axis.setFormat',
@@ -81,8 +86,10 @@ export const refineChartOperations = [
       format
         ? `Set the ${AXIS_NAMES[axis]} format to “${format}”`
         : `Use automatic formatting on the ${AXIS_NAMES[axis]}`,
-    run: (project, { axis, format }) =>
-      axisEdit(project, axis, (channel) => withAxisFormat(channel, format)),
+    run: (project, { axis, format }) => {
+      requireRefineOperation(project, 'axis.setFormat');
+      return axisEdit(project, axis, (channel) => withAxisFormat(channel, format));
+    },
   }),
   defineOperation({
     name: 'axis.setZeroBaseline',
@@ -92,8 +99,10 @@ export const refineChartOperations = [
       choice: readOneOf(input, 'choice', ['auto', 'true', 'false']),
     }),
     label: ({ axis, choice }) => `${BASELINES[choice]} on the ${AXIS_NAMES[axis]}`,
-    run: (project, { axis, choice }) =>
-      axisEdit(project, axis, (channel) => withZeroBaseline(channel, choice)),
+    run: (project, { axis, choice }) => {
+      requireRefineOperation(project, 'axis.setZeroBaseline');
+      return axisEdit(project, axis, (channel) => withZeroBaseline(channel, choice));
+    },
   }),
   defineOperation({
     name: 'axis.setIntervalEndpoint',
@@ -114,14 +123,20 @@ export const refineChartOperations = [
     callInput: callInput<{ choice: keyof typeof ENDPOINT_LABELS }>(),
     parse: (input) => readOneOf(input, 'choice', ['auto', 'on', 'off']),
     label: (choice) => ENDPOINT_LABELS[choice],
-    run: (project, choice) => chartEdit(project, (chart) => withEndpointLabels(chart, choice)),
+    run: (project, choice) => {
+      requireRefineOperation(project, 'labels.setEndpointLabels');
+      return chartEdit(project, (chart) => withEndpointLabels(chart, choice));
+    },
   }),
   defineOperation({
     name: 'labels.setDataLabels',
     callInput: callInput<{ choice: keyof typeof DATA_LABELS }>(),
     parse: (input) => readOneOf(input, 'choice', ['auto', 'none', 'all', 'endpoints']),
     label: (choice) => DATA_LABELS[choice],
-    run: (project, choice) => chartEdit(project, (chart) => withDataLabels(chart, choice)),
+    run: (project, choice) => {
+      requireRefineOperation(project, 'labels.setDataLabels');
+      return chartEdit(project, (chart) => withDataLabels(chart, choice));
+    },
   }),
   defineOperation({
     name: 'mark.setSmallMultiples',
@@ -138,14 +153,16 @@ export const refineChartOperations = [
     callInput: callInput<{ choice: keyof typeof AREA_COMPARISONS }>(),
     parse: (input) => readOneOf(input, 'choice', ['zero', 'normalize', 'overlap']),
     label: (choice) => AREA_COMPARISONS[choice],
-    run: (project, choice) =>
-      chartEdit(project, (chart) => {
+    run: (project, choice) => {
+      requireRefineOperation(project, 'mark.setAreaComparison');
+      return chartEdit(project, (chart) => {
         if (markOf(chart) !== 'area' || !chart.encoding.y)
           throw new OperationRefusedError(
             'Area comparison requires an area chart with a vertical axis.',
           );
         return checkedEncoding(chart, withAreaComparison(chart, choice));
-      }),
+      });
+    },
   }),
   defineOperation({
     name: 'sorting.setCategoryOrder',
@@ -158,13 +175,15 @@ export const refineChartOperations = [
       choice === 'source'
         ? `Use source order on the ${AXIS_NAMES[axis]}`
         : `Sort the ${AXIS_NAMES[axis]} in ${choice} order`,
-    run: (project, { axis, choice }) =>
-      axisEdit(project, axis, (channel) => {
+    run: (project, { axis, choice }) => {
+      requireRefineOperation(project, 'sorting.setCategoryOrder');
+      return axisEdit(project, axis, (channel) => {
         if (channel.type !== 'nominal' && channel.type !== 'ordinal')
           throw new OperationRefusedError(
             `Category sorting requires a category field on the ${AXIS_NAMES[axis]}.`,
           );
         return withCategoryOrder(channel, choice);
-      }),
+      });
+    },
   }),
 ] as const satisfies readonly AnyOperationDef[];

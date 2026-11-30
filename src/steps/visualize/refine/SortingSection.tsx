@@ -2,9 +2,10 @@
 
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
+import { categoryOrderValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Select } from '../../../ui';
-import { CATEGORY_ORDER_OPTIONS, categoryOrderValue } from './chart-options';
+import { CATEGORY_ORDER_OPTIONS } from './chart-options';
 
 /** Props for {@link SortingSection}. */
 export interface SortingSectionProps {
