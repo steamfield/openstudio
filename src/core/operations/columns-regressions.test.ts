@@ -89,17 +89,34 @@ describe('Columns recipe transitions', () => {
     ]);
   });
 
-  it('refuses the first calculated column among several Values without changing the project', () => {
+  it('folds calculated columns among several Values after their calculations', () => {
     const project = calculatedChart();
     const before = structuredClone(project);
-    expect(
-      run(project, 'columns.set', { role: 'values', columns: ['Sales', 'Value', 'Series'] }),
-    ).toEqual({
-      ok: false,
-      reason: 'refused',
-      message:
-        "Value comes from a calculation, so it can't be stacked with other Values. Choose columns from the data.",
+    const chosen = run(project, 'columns.set', {
+      role: 'values',
+      columns: ['Sales', 'Value', 'Series'],
     });
+    if (!chosen.ok) throw new Error(chosen.message);
+    expect(chosen.label).toBe('Show Sales, Value and Series as values');
+    expect(chosen.project.recipe).toEqual([]);
+    expect(chartOf(chosen.project.spec)?.transform).toEqual([
+      ...(chartOf(project.spec)?.transform ?? []),
+      { fold: ['Sales', 'Value', 'Series'], as: ['Series 2', 'Value 2'] },
+    ]);
+    expect(readAssignment(chosen.project.spec, chosen.project.recipe)).toEqual({
+      labels: ['Region'],
+      values: ['Sales', 'Value', 'Series'],
+    });
+    expect(
+      encodingRows(chosen.project.spec).map((row) => [row['Series 2'], row['Value 2']]),
+    ).toEqual([
+      ['Sales', 10],
+      ['Value', 200],
+      ['Series', 300],
+      ['Sales', 20],
+      ['Value', 200],
+      ['Series', 300],
+    ]);
     expect(project).toEqual(before);
   });
 
