@@ -30,10 +30,10 @@ export const CHROME_KEYS: readonly ChromeKey[] = [
 
 const CHROME_NAMES: Record<ChromeKey, string> = {
   title: 'the title',
-  subtitle: 'the subtitle',
+  subtitle: 'the description',
   source: 'the source',
   byline: 'the byline',
-  footer: 'the footer',
+  footer: 'the notes',
 };
 
 // OpenChart observation ids and series names may hold "@", the separator, so
