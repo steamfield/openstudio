@@ -15,6 +15,7 @@ import {
   filterRows,
   goToStep,
   importData,
+  importTable,
   summarize,
 } from '../../test/data-step';
 import { after, counter } from '../../test/fixtures/broken-recipe';
@@ -100,7 +101,7 @@ test('a broken mark names several missing columns in one list with a plural verb
 
 test('sorting from the column menu after a summary adds the sort before the summary', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, 'region,year,value\nNorth,2025,10\nSouth,2024,5\nNorth,2024,7');
+  await importTable(studio, 'region,year,value\nNorth,2025,10\nSouth,2024,5\nNorth,2024,7');
   await summarize(studio, 'Sum', 'region', 'value');
   await expect.element(recipeStep(studio, 'Summarized: sum of value by region')).toBeVisible();
 

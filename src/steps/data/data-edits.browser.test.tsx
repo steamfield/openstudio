@@ -10,6 +10,7 @@ import {
   downloadProject,
   goToStep,
   importData,
+  importTable,
   recipe,
   type Studio,
   showData,
@@ -150,7 +151,7 @@ test('a value typed in a decimal-comma column is read in that format and shown a
 
 test('a value that does not read in the column format is refused with the format named', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
+  await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
   await editCell(studio, 'Rate', 1, 'abc');
   await expect
     .element(
