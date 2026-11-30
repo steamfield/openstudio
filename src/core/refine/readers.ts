@@ -62,44 +62,73 @@ export function axisShownOf(channel: EncodingChannel): boolean {
   return channel.axis !== false && channel.axis !== null;
 }
 
-/** Reads the authored Refine setting. @throws {Error} Until implemented. */
-export function stackOf(_chart: ChartSpec): 'stacked' | 'grouped' | 'percent' {
-  throw new Error('not implemented');
+/** Reads stack mode on the value axis. @throws Never. */
+export function stackOf(chart: ChartSpec): 'stacked' | 'grouped' | 'percent' {
+  const axis =
+    chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
+      ? 'x'
+      : 'y';
+  const stack = chart.encoding[axis]?.stack;
+  return stack === 'normalize'
+    ? 'percent'
+    : stack === null || stack === false
+      ? 'grouped'
+      : 'stacked';
 }
 
-/** Reads the authored Refine setting. @throws {Error} Until implemented. */
-export function spacingOf(_chart: ChartSpec): number {
-  throw new Error('not implemented');
+/** Reads category spacing as a rounded percentage. @throws Never. */
+export function spacingOf(chart: ChartSpec): number {
+  const axis =
+    chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
+      ? 'y'
+      : 'x';
+  const channel = chart.encoding[axis];
+  const scale = channel?.scale;
+  const padding =
+    channel?.type === 'temporal' ? scale?.padding : (scale?.paddingInner ?? scale?.padding);
+  return Math.round((padding ?? 0.2) * 100);
 }
 
-/** Reads the authored Refine setting. @throws {Error} Until implemented. */
-export function lineWidthOf(_chart: ChartSpec, _series?: string): number {
-  throw new Error('not implemented');
+/** Reads the series width with mark and engine defaults as fallbacks. @throws Never. */
+export function lineWidthOf(chart: ChartSpec, series?: string): number {
+  return (
+    (series !== undefined ? chart.seriesStyles?.[series]?.strokeWidth : undefined) ??
+    (typeof chart.mark === 'object' ? chart.mark.strokeWidth : undefined) ??
+    2
+  );
 }
 
-/** Reads the authored Refine setting. @throws {Error} Until implemented. */
-export function lineStyleOf(_chart: ChartSpec, _series: string): 'solid' | 'dashed' | 'dotted' {
-  throw new Error('not implemented');
+/** Reads a series dash style, defaulting to solid. @throws Never. */
+export function lineStyleOf(chart: ChartSpec, series: string): 'solid' | 'dashed' | 'dotted' {
+  return chart.seriesStyles?.[series]?.lineStyle ?? 'solid';
 }
 
-/** Reads the authored Refine setting. @throws {Error} Until implemented. */
+/** Reads data, value, name or manual ordering on an axis. @throws Never. */
 export function sortOf(
-  _chart: ChartSpec,
-  _axis: 'x' | 'y',
+  chart: ChartSpec,
+  axis: 'x' | 'y',
 ): { by: 'data' | 'value' | 'name' | 'manual'; descending: boolean; order?: string[] } {
-  throw new Error('not implemented');
+  const sort = chart.encoding[axis]?.sort;
+  if (Array.isArray(sort)) return { by: 'manual', descending: false, order: sort.map(String) };
+  if (sort === 'x' || sort === 'y' || sort === '-x' || sort === '-y')
+    return { by: 'value', descending: sort.startsWith('-') };
+  if (sort === 'ascending' || sort === 'descending')
+    return { by: 'name', descending: sort === 'descending' };
+  return { by: 'data', descending: false };
 }
 
-/** Reads the authored Refine setting. @throws {Error} Until implemented. */
-export function labelAffixesOf(_chart: ChartSpec): {
+/** Reads authored label formatting fields. @throws Never. */
+export function labelAffixesOf(chart: ChartSpec): {
   format?: string;
   prefix?: string;
   suffix?: string;
 } {
-  throw new Error('not implemented');
+  const labels = typeof chart.labels === 'object' ? chart.labels : {};
+  return { format: labels.format, prefix: labels.prefix, suffix: labels.suffix };
 }
 
-/** Reads the authored Refine setting. @throws {Error} Until implemented. */
-export function labelPlacementOf(_chart: ChartSpec): 'adaptive' | 'inside' | 'outside' {
-  throw new Error('not implemented');
+/** Reads label placement, defaulting to automatic. @throws Never. */
+export function labelPlacementOf(chart: ChartSpec): 'adaptive' | 'inside' | 'outside' {
+  const placement = typeof chart.labels === 'object' ? chart.labels.placement : undefined;
+  return placement === 'inside' || placement === 'outside' ? placement : 'adaptive';
 }

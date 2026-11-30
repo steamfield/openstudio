@@ -8,19 +8,21 @@ import {
   categoryOrderValue,
   dataLabelsValue,
   endpointLabelsValue,
+  sortOf,
   zeroBaselineValue,
 } from './readers';
 
 /** Read-back controls for chart settings. @throws Never. */
 export const CHART_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
   'sorting.setOrder': {
-    read() {
-      throw new Error('not implemented');
-    },
-    touches() {
-      throw new Error('not implemented');
-    },
-  },
+    read: (chart, { axis }) => ({ axis, ...sortOf(chart, axis) }),
+    touches: (_chart, { axis }) => [`/encoding/${axis}/sort`],
+  } satisfies RefineControl<{
+    axis: Axis;
+    by: 'data' | 'value' | 'name' | 'manual';
+    descending: boolean;
+    order?: string[];
+  }>,
   'axis.setTitle': {
     read: (chart, { axis }) => ({
       axis,

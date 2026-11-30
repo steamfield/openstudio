@@ -1,23 +1,22 @@
-/** Refine controls for legend-label-controls. */
+/** Read-back values and edit boundaries for legend and label operations. */
 import type { ChartSpec, LegendPosition } from '@opendata-ai/openchart-core';
 import type { RefineControl } from './controls';
+import { labelAffixesOf, labelPlacementOf } from './readers';
 /** Reads legend operation inputs and bounds their edits. @throws Never. */
 export const LEGEND_LABEL_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
   'labels.setFormat': {
-    read() {
-      throw new Error('not implemented');
+    read: (chart, input) => {
+      const authored = labelAffixesOf(chart);
+      const fields: { format?: string; prefix?: string; suffix?: string } = {};
+      for (const key of ['format', 'prefix', 'suffix'] as const)
+        if (input[key] !== undefined) fields[key] = authored[key] ?? '';
+      return fields;
     },
-    touches() {
-      throw new Error('not implemented');
-    },
-  },
+    touches: () => ['/labels/format', '/labels/prefix', '/labels/suffix'],
+  } satisfies RefineControl<{ format?: string; prefix?: string; suffix?: string }>,
   'labels.setPlacement': {
-    read() {
-      throw new Error('not implemented');
-    },
-    touches() {
-      throw new Error('not implemented');
-    },
+    read: (chart) => ({ placement: labelPlacementOf(chart) }),
+    touches: () => ['/labels/placement'],
   },
   'legend.setPosition': {
     read: (chart: ChartSpec) => ({ position: legendPositionOf(chart) }),
