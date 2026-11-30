@@ -1,7 +1,7 @@
 /** Annotation choices and labels for the inspector. */
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import { deriveChartType } from '../../../core/chart-type';
-import { chartTypeDef } from '../../../core/chart-types/registry';
+import { chartTypeMetadata } from '../../../core/chart-types/metadata';
 import type { AnnotationDraft } from '../../../core/operations/annotate';
 import { anchorText, noteAxes } from '../../../core/operations/annotation-input';
 import type { SegmentedOption } from '../../../ui';
@@ -20,7 +20,7 @@ export const ANNOTATION_KIND_OPTIONS: readonly SegmentedOption<AnnotationDraft['
 export const TYPE_WORDS = { text: 'Text', range: 'Range', refline: 'Line' };
 
 /** Chooses the continuous axis for a placement tool, preferring x. @throws Never. */
-export function placementAxis(chart: ChartSpec, _type: 'range' | 'refline'): 'x' | 'y' | null {
+export function placementAxis(chart: ChartSpec): 'x' | 'y' | null {
   for (const axis of ['x', 'y'] as const)
     if (['temporal', 'quantitative'].includes(chart.encoding[axis]?.type ?? '')) return axis;
   return null;
@@ -39,10 +39,16 @@ export function annotationLabel(note: Annotation): string {
   return anchor === undefined ? '' : anchorText(anchor);
 }
 
-/** Explains why a chart cannot anchor a range or line. @throws Never. */
-export function rangeLineReason(spec: ChartSpec): string | undefined {
+/** Explains why a chart cannot anchor the named note tools. @throws Never. */
+export function rangeLineReason(
+  spec: ChartSpec,
+  tools: 'range-line' | 'all' = 'range-line',
+): string | undefined {
   const axes = noteAxes(spec);
-  if (axes.line && axes.range) return undefined;
-  const name = chartTypeDef(deriveChartType(spec))?.name.toLowerCase() ?? 'chart';
-  return `Range and Line need an axis of numbers or dates, and a ${name} has none. Text notes still work.`;
+  if (tools === 'range-line' && axes.line && axes.range) return undefined;
+  const name = chartTypeMetadata(deriveChartType(spec))?.name.toLowerCase() ?? 'chart';
+  const article = /^[aeiou]/.test(name) ? 'an' : 'a';
+  return tools === 'all'
+    ? `Notes need an axis to anchor to, and ${article} ${name} has none.`
+    : `Range and Line need an axis of numbers or dates, and ${article} ${name} has none. Text notes still work.`;
 }

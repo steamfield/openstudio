@@ -87,7 +87,7 @@ test('a series with an empty name still has an undoable color', async () => {
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toBeDisabled();
 
-  const edited = `#${'123456'}`;
+  const edited = '#123456';
   await swatch.fill(edited);
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(undo).toHaveAccessibleDescription(`Set the blank series color to ${edited}`);
