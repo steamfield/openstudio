@@ -17,6 +17,7 @@ import { withAnnotationIds } from '../project-format/annotation-ids';
 import { isPlainObject } from '../project-format/fields';
 import {
   anchorOf,
+  checkRangeOrder,
   findNote,
   noteAxes,
   noteLabel,
@@ -48,7 +49,7 @@ export interface AnnotationDraft {
 /**
  * Build the annotation with authored anchors and a stable id.
  * @throws {OperationRefusedError} When an anchor is blank or a quantitative anchor is not numeric.
- * @throws {OperationInputError} When a numeric or temporal range does not increase.
+ * @throws {OperationInputError} When a temporal endpoint is invalid or a numeric or temporal range does not increase.
  */
 export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: string): Annotation {
   if (draft.kind === 'range') {
@@ -58,11 +59,7 @@ export function annotationFrom(chart: ChartSpec, draft: AnnotationDraft, id: str
       throw new OperationRefusedError('Enter both ends of the range.');
     const first = anchorOf(chart, draft.axis, start);
     const last = anchorOf(chart, draft.axis, end);
-    const type = chart.encoding[draft.axis]?.type;
-    const a = type === 'temporal' ? Date.parse(start) : first;
-    const b = type === 'temporal' ? Date.parse(end) : last;
-    if ((type === 'quantitative' || type === 'temporal') && a >= b)
-      throw new OperationInputError('The range has to end after it starts.');
+    checkRangeOrder(chart, draft.axis, first, last);
     return {
       id,
       type: 'range',

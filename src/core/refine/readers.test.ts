@@ -7,7 +7,43 @@ import {
   withEndpointLabels,
   withZeroBaseline,
 } from '../operations/refine-chart-spec';
-import { dataLabelsValue, endpointLabelsValue, zeroBaselineValue } from './readers';
+import {
+  authoredDomainOf,
+  axisConfigOf,
+  dataLabelsValue,
+  endpointLabelsValue,
+  zeroBaselineValue,
+} from './readers';
+
+it.each<[EncodingChannel['scale'], { min?: number; max?: number } | undefined]>([
+  [{ domainMin: 0 }, { min: 0 }],
+  [{ domainMax: 100 }, { max: 100 }],
+  [{ domain: [10, 90] }, { min: 10, max: 90 }],
+  [
+    { domain: [10, 90], domainMin: 0, domainMax: 100 },
+    { min: 0, max: 100 },
+  ],
+  [{ domain: ['10', '90'] }, undefined],
+  [
+    { domain: [10, 90], domainMin: 0 },
+    { min: 0, max: 90 },
+  ],
+  [{ domain: [10, 20, 90] }, undefined],
+  [undefined, undefined],
+])('reads authored numeric domain %j', (scale, expected) => {
+  expect(authoredDomainOf({ field: 'value', type: 'quantitative', scale })).toEqual(expected);
+});
+
+it.each([
+  undefined,
+  null,
+  false,
+  { title: 'Value', grid: true },
+] as const)('reads axis options %j', (axis) => {
+  expect(axisConfigOf({ field: 'value', type: 'quantitative', axis })).toEqual(
+    typeof axis === 'object' && axis ? axis : {},
+  );
+});
 
 function withLabels(endpointLabels: ChartSpec['endpointLabels']): ChartSpec {
   return { ...revenueSpec, endpointLabels };

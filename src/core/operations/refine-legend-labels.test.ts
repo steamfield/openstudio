@@ -5,6 +5,16 @@ import { refineProject } from '../../test/fixtures/refine-projects';
 import { updateSpec } from '../project';
 import { legendPositionOf, legendShownOf } from '../refine/legend-label-controls';
 import { chartOf } from '../spec-kind';
+import { operations } from './registry';
+
+it.each([
+  [true, 'Label only highlighted columns'],
+  [false, 'Label every column'],
+] as const)('names highlighted-only column labels with on=%s', (on, label) => {
+  const project = refineProject('column');
+  const operation = operations['labels.setHighlightedOnly'];
+  expect(operation.label(operation.parse({ on }), project, project)).toBe(label);
+});
 
 const project = refineProject('line');
 const chart = chartOf(project.spec);

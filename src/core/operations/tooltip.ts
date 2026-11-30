@@ -1,6 +1,7 @@
 /** Parses the authored list of tooltip columns. */
-import { type EncodingChannel, resolveNumberFormatter } from '@opendata-ai/openchart-core';
+import type { EncodingChannel } from '@opendata-ai/openchart-core';
 import { encodingFields, fieldChannel } from '../composition';
+import { isNumberFormat } from '../number-format';
 import { updateSpec } from '../project';
 import { namesText } from '../replace-notice';
 import { chartOf } from '../spec-kind';
@@ -25,7 +26,7 @@ function readFields(input: unknown) {
 }
 function checkFormat(channel: EncodingChannel, format: string | undefined): void {
   if (!format) return;
-  if (channel.type === 'quantitative' && !resolveNumberFormatter(format))
+  if (channel.type === 'quantitative' && !isNumberFormat(format))
     throw new OperationInputError(`“${format}” is not a number format, such as ,.1f.`);
   if (channel.type === 'temporal' && !isDateFormat(format))
     throw new OperationInputError(`“${format}” is not a date format, such as %b %Y.`);

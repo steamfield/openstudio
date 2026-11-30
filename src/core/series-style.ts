@@ -4,8 +4,8 @@ import { type ChartSpec, type DataRow, getRepresentativeColor } from '@opendata-
 import { compileChart } from '@opendata-ai/openchart-engine';
 import { deriveChartType, markOf } from './chart-type';
 import { encodingRows } from './composition';
-import { checkedEncoding } from './operations/refine-chart-spec';
 import { OperationRefusedError } from './operations/types';
+import { itemNoun } from './refine/orientation';
 
 /** Lists the distinct names in the plotted color field, in observation order. @throws Never. */
 export function seriesNames(chart: ChartSpec, rows: DataRow[]): string[] {
@@ -66,15 +66,7 @@ export function changeSeriesColor(
  */
 export function withSeriesColor(chart: ChartSpec, name: string, color: string): ChartSpec {
   const type = deriveChartType(chart);
-  const noun =
-    type === 'column' ? 'column' : ['bar', 'split-bars'].includes(type) ? 'bar' : 'series';
-  const field = categoryField(chart);
-  if (noun !== 'series' && !('field' in (chart.encoding.color ?? {})) && field) {
-    chart = checkedEncoding(chart, {
-      ...chart.encoding,
-      color: { field, type: 'nominal', legend: null },
-    });
-  }
+  const noun = ['bar', 'column', 'split-bars'].includes(type) ? itemNoun(chart) : 'series';
   const series = name ? `the ${name} series` : 'the blank series';
   if (!seriesNames(chart, encodingRows(chart)).includes(name)) {
     throw new OperationRefusedError(`There is no ${name || 'blank'} ${noun} in this chart.`);

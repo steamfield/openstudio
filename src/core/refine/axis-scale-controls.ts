@@ -1,12 +1,7 @@
 /** Reads authored axis scale settings and bounds each operation's edits. */
-import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { Axis } from '../operations/refine-chart-edit';
+import type { Axis } from '../operations/axes';
 import type { RefineControl } from './controls';
-
-function axisConfig(chart: ChartSpec, axis: Axis) {
-  const config = chart.encoding[axis]?.axis;
-  return typeof config === 'object' && config ? config : {};
-}
+import { axisConfigOf } from './readers';
 
 /** Reads axis operation inputs and names the spec paths they may edit. @throws Never. */
 export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
@@ -19,7 +14,7 @@ export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>
   } satisfies RefineControl<{ axis: Axis; type: 'linear' | 'log' }>,
   'axis.setTickStep': {
     read: (chart, { axis }) => {
-      const step = axisConfig(chart, axis).tickStep;
+      const step = axisConfigOf(chart.encoding[axis]).tickStep;
       return { axis, step: typeof step === 'number' ? step : null };
     },
     touches: (_chart, { axis }) => [
@@ -42,7 +37,10 @@ export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>
     touches: (_chart, { axis }) => [`/encoding/${axis}/scale`],
   } satisfies RefineControl<{ axis: Axis; min: number | null; max: number | null }>,
   'axis.setTickCount': {
-    read: (chart, { axis }) => ({ axis, count: axisConfig(chart, axis).tickCount ?? null }),
+    read: (chart, { axis }) => ({
+      axis,
+      count: axisConfigOf(chart.encoding[axis]).tickCount ?? null,
+    }),
     touches: (_chart, { axis }) => [
       `/encoding/${axis}/axis/tickCount`,
       `/encoding/${axis}/axis/tickStep`,
@@ -50,14 +48,14 @@ export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>
   } satisfies RefineControl<{ axis: Axis; count: number | null }>,
   'axis.setGrid': {
     read: (chart, { axis }) => {
-      const grid = axisConfig(chart, axis).grid;
+      const grid = axisConfigOf(chart.encoding[axis]).grid;
       return { axis, choice: grid === true ? 'on' : grid === false ? 'off' : 'auto' };
     },
     touches: (_chart, { axis }) => [`/encoding/${axis}/axis/grid`],
   } satisfies RefineControl<{ axis: Axis; choice: 'auto' | 'on' | 'off' }>,
   'axis.setAffixes': {
     read: (chart, { axis }) => {
-      const config = axisConfig(chart, axis);
+      const config = axisConfigOf(chart.encoding[axis]);
       return { axis, prefix: config.labelPrefix ?? '', suffix: config.labelSuffix ?? '' };
     },
     touches: (_chart, { axis }) => [

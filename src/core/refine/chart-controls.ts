@@ -1,5 +1,5 @@
 /** Reads chart Refine settings and identifies the paths each operation changes. */
-import type { Axis } from '../operations/refine-chart-edit';
+import type { Axis } from '../operations/axes';
 import type { RefineControl } from './controls';
 import {
   axisShownOf,

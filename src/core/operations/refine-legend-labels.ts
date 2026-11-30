@@ -3,6 +3,7 @@ import type { LegendPosition } from '@opendata-ai/openchart-core';
 import { isNumberFormat } from '../number-format';
 import { highlightOf } from '../refine/color-controls';
 import { requireRefineOperation } from '../refine/controls';
+import { itemNoun } from '../refine/orientation';
 import { dataLabelsValue, endpointLabelsValue } from '../refine/readers';
 import { chartOf } from '../spec-kind';
 import {
@@ -43,7 +44,12 @@ export const refineLegendLabelOperations = [
     name: 'labels.setHighlightedOnly',
     callInput: callInput<{ on: boolean }>(),
     parse: (input) => ({ on: readBoolean(input, 'on') }),
-    label: ({ on }) => (on ? 'Label only highlighted bars' : 'Label every bar'),
+    label: ({ on }, project) => {
+      const chart = chartOf(project.spec);
+      return on
+        ? `Label only highlighted ${itemNoun(chart, true)}`
+        : `Label every ${itemNoun(chart)}`;
+    },
     run: (project, { on }) => {
       requireRefineOperation(project, 'labels.setHighlightedOnly');
       return chartEdit(project, (chart) => {

@@ -4,6 +4,8 @@ import { markOf } from '../chart-type';
 import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
 import { requireRefineOperation } from '../refine/controls';
+import { itemNoun, valueAxisOf } from '../refine/orientation';
+import { axisConfigOf } from '../refine/readers';
 import { seriesNames } from '../series-style';
 import { chartOf } from '../spec-kind';
 import {
@@ -18,20 +20,6 @@ import {
 import { chartEdit } from './refine-chart-edit';
 import { checkedEncoding } from './refine-chart-spec';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
-
-function valueAxis(chart: ChartSpec): 'x' | 'y' {
-  return chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
-    ? 'x'
-    : 'y';
-}
-
-function markNoun(chart: ChartSpec | null): string {
-  return chart && markOf(chart) === 'area'
-    ? 'areas'
-    : chart && valueAxis(chart) === 'x'
-      ? 'bars'
-      : 'columns';
-}
 
 function boundedNumber(input: unknown, field: string, min: number, max: number): number {
   const value = readNumber(input, field);
@@ -62,12 +50,12 @@ function seriesStyleInput(input: unknown) {
 function withStack(chart: ChartSpec, choice: 'stacked' | 'grouped' | 'percent'): ChartSpec {
   if (!seriesField(chart))
     throw new OperationRefusedError('Choose a Group by column in Chart type first.');
-  const axis = valueAxis(chart);
+  const axis = valueAxisOf(chart);
   const channel = chart.encoding[axis];
   if (!channel) throw new OperationRefusedError('Choose a Group by column in Chart type first.');
   const stack = choice === 'grouped' ? null : choice === 'percent' ? 'normalize' : 'zero';
   const next = { ...channel, stack };
-  const config = typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
+  const config = axisConfigOf(channel);
   if (channel.axis !== false && channel.axis !== null) {
     if (choice === 'percent') next.axis = { ...config, format: '.0%' };
     else if (channel.stack === 'normalize' && config.format === '.0%') {
@@ -140,7 +128,8 @@ export const refineMarkOperations = [
     callInput: callInput<{ choice: 'stacked' | 'grouped' | 'percent' }>(),
     parse: (input) => ({ choice: readOneOf(input, 'choice', ['stacked', 'grouped', 'percent']) }),
     label: ({ choice }, project) => {
-      const noun = markNoun(chartOf(project.spec));
+      const chart = chartOf(project.spec);
+      const noun = chart && markOf(chart) === 'area' ? 'areas' : itemNoun(chart, true);
       if (choice === 'percent') return `Show ${noun} as share of total`;
       return `${choice === 'stacked' ? 'Stack' : noun === 'areas' ? 'Overlap' : 'Group'} the ${noun}`;
     },
@@ -158,12 +147,15 @@ export const refineMarkOperations = [
         throw new OperationInputError('“percent” must be an integer.');
       return { percent };
     },
-    label: ({ percent }, project) =>
-      `Set ${markNoun(chartOf(project.spec)) === 'bars' ? 'bar' : 'column'} spacing to ${percent}%`,
+    label: ({ percent }, project) => {
+      const chart = chartOf(project.spec);
+      const noun = chart && markOf(chart) === 'area' ? 'column' : itemNoun(chart);
+      return `Set ${noun} spacing to ${percent}%`;
+    },
     run: (project, { percent }) => {
       requireRefineOperation(project, 'bars.setSpacing');
       return chartEdit(project, (chart) => {
-        const axis = valueAxis(chart) === 'x' ? 'y' : 'x';
+        const axis = valueAxisOf(chart) === 'x' ? 'y' : 'x';
         const channel = chart.encoding[axis];
         if (!channel) throw new OperationRefusedError('Bar spacing requires a category axis.');
         const key = channel.type === 'temporal' ? 'padding' : 'paddingInner';
