@@ -14,7 +14,7 @@ Tags: `ra-phase-N` in OpenStudio and OpenChart alike (phases are numbered across
 Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it.
 Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): phase 1 tagged (ra-phase-1); phase 2 released as OpenChart 9.4.0 (a48d1923; #146, #147, #148, #151 and #153 closed) and pinned here; phase 3 tagged (ra-phase-3, rr gate green); phase 5 tagged (ra-phase-5, rr gate green). phase 4 tagged on the OpenChart landing branch (ra-phase-4: build, typecheck, lint, check:generated, 11,292 tests and the CI invariant projects green; three WebKit-mobile table-parity cases fail the same way on 9.4.0 and are filed as openchart#155). 9.5.0 prepared on that branch: lane 4/f (a muted endpoint name outside a clipped domain reserves no width) merged, docs and CHANGELOG merged, twelve intended visual baselines refreshed (the remaining 35 local visual failures are the same set as at 9.4.0), annotation invariants 106/106; released as OpenChart 9.5.0 (7bc815c5, all six packages published; #154 closed).
 
-Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Phase 9 (live typing and Replay, added 2026-11-30 at the user's request; OpenChart release 9.6.0) follows 8. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
+Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Phase 9 (live typing and Replay, added 2026-11-30 at the user's request; OpenChart release 9.6.0) follows 8. Phase 10 (remove the editor's phone layout, added 2026-11-30 at the user's request) follows 9. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
 
 Sprint profile: sprint's plan critique (sonnet, five findings) runs on this plan; lane reviews cover every `gpt-6.1-sol` lane and any lane touching operations, saved files, history or the OpenChart public API; no phase boundary review; one final review on the whole diff, no fix review. The run ends at the tagged landing branches; merging to main, pushing and releasing only when the user asks. Agents read this file at its absolute path in the landing worktree, `/Users/riley/Projects/openstudio/.claude/worktrees/refine-annotate/plans/sprint-refine-annotate.md`.
 
@@ -2850,6 +2850,48 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
 **phase 9 conflicts**
 - 9/a and 9/c own disjoint files. 9/b is in OpenChart.
 - 9/a's callers were last edited by 6/a (`AxisSection`), 7/b (`AnnotationSettings`) and 8/c. Phase 9 starts after phase 8 is tagged, so it builds on their merged versions.
+
+
+### Phase 10: remove the editor's phone layout
+
+Demo: open the editor in a 900px-wide window: it shows the desk layout (top bar, canvas, inspector side by side) and scrolls sideways, with no bottom sheet. `bun run test:e2e` runs one Playwright project.
+Depends on: phase 9
+
+Decisions (settled 2026-11-30, by the user): the editor targets laptop screens and wider, and its phone support is removed. Phones stay in scope wherever the charts themselves render on them: the canvas's preview width presets (including the phone chart width), the "On phones" note setting, label thinning, table export at the Phone preview, and published pages and embeds. Defaults taken by the orchestrator, which the user can override:
+- The desk layout applies at every width.
+- Below 1024px the page keeps the desk layout and scrolls horizontally (`min-w-desk` on the shell, a new 1024px token).
+- The `@media (pointer: coarse)` touch-target rule in `tokens.css` stays, because touchscreen laptops use it.
+
+| Lane | Size | Model | Owns files | Status | Branch |
+| --- | --- | --- | --- | --- | --- |
+| a | M | gpt-6.1-sol | `src/editor/Shell.tsx`, `src/editor/PhoneSheet.tsx` (delete), `src/steps/visualize/PhoneSheet.browser.test.tsx` (delete), `src/editor/Canvas.tsx`, `src/editor/CanvasToolbar.tsx`, `src/editor/TopBar.tsx`, `src/editor/EditorNotice.tsx`, `src/steps/data/DataStep.tsx`, `src/styles/app.css`, `src/styles/tokens.css`, `DESIGN.md`, `docs/testing.md`, `playwright.config.ts`, `e2e/phone.spec.ts` (delete), `e2e/shell.spec.ts`, `e2e/data-grid.spec.ts`, `e2e/specimen.spec.ts`, `e2e/table-export.spec.ts`, `e2e/two-tabs.spec.ts`, `e2e/support/fixtures.ts`, and the phone cases in `src/editor/{TopBar,canvas-annotate,history,navigation,samples,table-pins}.browser.test.tsx`, `src/steps/data/{authoring,column-header,column-notices,filter-rows,grid,preview,recipe-list,stack-columns}.browser.test.tsx`, `src/steps/publish/publish.browser.test.tsx`, `src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx` | pending |  |
+
+**Lane 10/a brief**
+1. Layout:
+   - `Shell.tsx` renders the inspector and Publish panel directly in the desk grid, without `PhoneSheet`. Delete `PhoneSheet.tsx` and its test.
+   - Drop every `lg:` prefix that only switched between the phone and desk layouts, so the desk classes apply unprefixed (`Shell`, `Canvas`, `TopBar`, `EditorNotice`, `DataStep`). Delete the `max-lg:` and `lg:hidden` branches.
+   - In `CanvasToolbar`, delete `PreviewOptions` and unwrap `DESKTOP_ONLY_CLASSES`.
+   - In `Canvas`, show `deskHint(route)` where the desk layout shows it. If it was phone-only, keep the desk behavior as it is today and say which in the hand-off.
+   - Add the `desk` min-width token (1024px) and put `min-w-desk` on the shell root.
+2. CSS:
+   - Delete `--sheet-handle-h` and `--spacing-sheet-handle`.
+   - Delete the `max-lg` `scroll-padding-bottom` block in `app.css`.
+   - Keep the `pointer: coarse` rule.
+3. `DESIGN.md`:
+   - Remove the `sheet-handle-h` token row and the phone sheet mentions: `focus-ring-inset`'s list and the `PhoneSheet` exception in the components paragraph.
+   - Add one line to the window description: "The editor is built for laptop screens and wider; below 1024px the window scrolls sideways."
+4. Playwright:
+   - Delete the `studio-phone`, `studio-narrow` and `studio-webkit` projects and `phone.spec.ts`.
+   - In the other specs, remove phone-only cases and the per-project `test.skip(info.project.name ...)` filters that only existed for those projects.
+   - Keep the table export's Phone-preview check, which is a chart width, not a device.
+   - Update `docs/testing.md`: the viewport line, the phone.spec and studio-narrow lines.
+5. Browser tests:
+   - Delete each case or block that sets `viewport: { width: 390, ... }` to test editor UI.
+   - Keep any case at a narrow width that tests chart output.
+   - Per `.claude/rules/testing.md` ("When moving or deleting a test"), list in the hand-off every deleted case. For each, name either the desktop case that still asserts the same behavior or "phone-only".
+6. Leave `src/samples/data/*` and `src/core/series-style.test.ts` alone. Their `390` is data, not a viewport.
+- Out of scope: chart responsiveness, preview width presets, any engine change, restyling the desk layout.
+- Done when: `bun run typecheck`, `bun run lint` and `bun run test` pass. `bunx playwright test` passes with the single `studio-desktop` project. A screenshot at 900px and one at 1440px show the desk layout.
 
 
 ## Files two lanes would both need (RFC 06), and the fix
