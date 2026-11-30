@@ -153,13 +153,14 @@ Checkpoint: none
 
 ### Phase 4: Download embed and Test locally
 
+Tag: export-embed-phase-4
 Demo: "Download embed" on a chart, unzip, serve the folder with any static server, paste the snippet into a page; "Test locally" opens a working tab.
 Depends on: phase 3
 Checkpoint: none
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSection.browser.test.tsx, apps/web/src/steps/publish/PublishStep.tsx, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/editor/state/selectors.ts | RFC 11 Interface, Errors, Test locally | | gpt-6.1-sol | running | foreman/ee-p4a-embed | Download embed and Test locally browser tests pass |
+| a | L | apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSection.browser.test.tsx, apps/web/src/steps/publish/PublishStep.tsx, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/editor/state/selectors.ts | RFC 11 Interface, Errors, Test locally | | gpt-6.1-sol | merged | sprint/export-embed | Download embed and Test locally browser tests pass |
 | b | S | packages/core/src/operations/publish.ts, packages/core/src/operations/publish.test.ts | RFC 11 Project format and operations | | gpt-6.1-terra | merged | foreman/ee-p4b-ops | operation tests pass |
 
 #### Lane a brief
@@ -236,3 +237,5 @@ Checkpoint: none
 - 2026-11-30: lane 4/b merged: published.turnOffGetTheData and the empty-list refusal, reviewed by reading (45 lines through the public operation interface; an empty saved list counts as on and can be turned off). 903 operation tests pass.
 - 2026-11-30: lane 4/a opus review: 30 findings; 29 accepted and sent to the lane (uncancellable Download embed, no shared busy state, an injection test that could not fail, empty copyable snippets while refused or measuring, string-patched Test locally page, no canvas-limit check on the fallback, no CSP on the blob tab, blob URL growth, self-referential zip assertions). The scope finding is a record gap: EditorProvider.tsx, commands.ts and image-export.ts were in the lane contract's May change. Fix scope widened to embed-folder.ts, export-options.ts and test/document-menu.ts.
 - 2026-11-30: lane 4/a q1: state.ts, overlayReducers.ts and state-ui.test.ts added for a new exportStopped action (clears exporting, no notice) used by refusals, blocked tabs and cancellation; exportEnded keeps its required message.
+- 2026-11-30: lane 4/a merged (302b2e0, fixes ec0c503, merge 0d39d1b). Test locally opens a blob page with a CSP limited to the runtime origin for scripts. First gate after the merge: shell.spec's no-page-scroll check got 19 px on Publish. The Embed section pushed a Switch below the fold, and React Aria's absolute hidden input had no positioned ancestor, so it escaped the aside's scroll container. Switch, Checkbox and RadioGroup labels are now `relative`, as Segmented already was (347d127).
+- 2026-11-30: gate rr 7/7 after 347d127. Phase 4 tagged `export-embed-phase-4`.
