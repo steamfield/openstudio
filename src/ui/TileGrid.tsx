@@ -2,6 +2,7 @@
 
 import { type ReactNode, useId } from 'react';
 import { GridList, GridListItem } from 'react-aria-components';
+import { TileFace } from './TileFace';
 
 /**
  * Props for a gallery group with a selected tile and focusable refusal reasons.
@@ -19,14 +20,6 @@ export interface TileGridProps<K extends string> {
   selected: K | null;
   onSelect(id: K): void;
 }
-
-const TILE_CLASSES =
-  'type-caption grid min-w-0 cursor-pointer gap-2 rounded-xs border border-line ' +
-  'bg-canvas p-2 text-left text-ink-2 transition-chrome pointer-coarse:min-h-control ' +
-  'data-hovered:border-line-strong data-hovered:text-ink ' +
-  'data-selected:border-accent data-selected:text-ink ' +
-  'data-focus-visible:focus-ring ' +
-  'aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-panel aria-disabled:text-muted';
 
 /**
  * Renders one labelled grid with three tiles per row and focusable refusal reasons.
@@ -75,7 +68,7 @@ function TileRow<K extends string>({
       id={tile.id}
       textValue={tile.name}
       aria-label={tile.name}
-      className={TILE_CLASSES}
+      className="chart-type-tile"
       onPress={() => {
         if (!isDisabled) onSelect(tile.id);
       }}
@@ -87,33 +80,13 @@ function TileRow<K extends string>({
         />
       )}
     >
-      <TileContent tile={tile} descriptionId={descriptionId} />
+      <TileFace
+        name={tile.name}
+        thumbnail={tile.thumbnail}
+        caption={tile.disabledReason ?? tile.hint}
+        captionId={descriptionId}
+        hideCaption
+      />
     </GridListItem>
-  );
-}
-
-/** Shows the thumbnail, name and the refusal reason in place of any hint. */
-function TileContent<K extends string>({
-  tile,
-  descriptionId,
-}: {
-  tile: TileGridProps<K>['tiles'][number];
-  descriptionId: string;
-}) {
-  const caption = tile.disabledReason ?? tile.hint;
-  return (
-    <>
-      <span aria-hidden="true" className="block h-14 [&_svg]:size-full">
-        {tile.thumbnail}
-      </span>
-      <span className="flex flex-col">
-        <span className="type-label">{tile.name}</span>
-        {caption && (
-          <span id={descriptionId} aria-hidden="true" className="text-muted">
-            {caption}
-          </span>
-        )}
-      </span>
-    </>
   );
 }

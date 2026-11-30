@@ -1,12 +1,11 @@
 /** The ranked chart type suggestions. */
 import type { DesignQuestion } from '@opendata-ai/openchart-core';
 import { type ChartTypeId, deriveChartType } from '../../../core/chart-type';
-import { autoAssign, profileColumns, readAssignment } from '../../../core/chart-types/assign';
+import { autoAssign } from '../../../core/chart-types/assign';
 import { chartTypeDef } from '../../../core/chart-types/registry';
 import { suggestChartTypes } from '../../../core/chart-types/suggest';
-import type { ColumnProfile } from '../../../core/chart-types/types';
+import type { ColumnAssignment, ColumnProfile } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
-import { columnInputSpec } from '../../../core/operations/columns';
 import type { TypedOperationCall } from '../../../core/operations/registry';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
@@ -30,21 +29,29 @@ const QUESTION_OPTIONS: readonly SelectOption<DesignQuestion | 'anything'>[] = [
  */
 export interface SuggestionsProps {
   spec: SupportedSpec;
+  inputSpec: SupportedSpec;
+  profile: ColumnProfile;
+  assignment: ColumnAssignment;
+  question?: DesignQuestion;
   commands: EditorCommands;
   commit: ReturnType<typeof useCommitFailure>;
 }
 
 /**
  * Shows up to three ranked types, keeping the author's Columns choices when they fit.
- * @throws {Error} When preceding recipe steps cannot prepare their rows.
+ * @throws Never.
  */
-export function Suggestions({ spec, commands, commit }: SuggestionsProps) {
-  const { state } = useEditor();
-  const project = state.history.present;
-  const input = columnInputSpec(project);
-  const profile = profileColumns(input);
+export function Suggestions({
+  spec,
+  inputSpec,
+  profile,
+  assignment,
+  question,
+  commands,
+  commit,
+}: SuggestionsProps) {
   const current = deriveChartType(spec);
-  const tiles = suggestionTiles(profile, current, state.question ?? undefined);
+  const tiles = suggestionTiles(profile, current, question);
   return (
     <>
       <QuestionPicker />
@@ -57,15 +64,10 @@ export function Suggestions({ spec, commands, commit }: SuggestionsProps) {
           onSelect={(type) => {
             const def = chartTypeDef(type);
             if (!def) return;
-            const assignment = autoAssign(
-              def,
-              profile,
-              encodingRows(input),
-              readAssignment(spec, project.recipe),
-            );
+            const nextAssignment = autoAssign(def, profile, encodingRows(inputSpec), assignment);
             const call = {
               name: 'chartType.choose',
-              input: type === current ? { type } : { type, assignment },
+              input: type === current ? { type } : { type, assignment: nextAssignment },
             } satisfies TypedOperationCall;
             commit.attempt(() => commands.applyInDialog(call), call);
           }}
