@@ -1,11 +1,12 @@
 /** Opens the same folder document with absolute runtime and blob asset URLs. */
+import type { EmbedDocument } from '@openstudio/core/embed-document';
 import type { StudioProject } from '@openstudio/core/project';
 import { embedAssetURL, makeEmbedFolder } from './embed-download';
 
-/** Blob ownership lasts until the editor leaves this chart, including pending renders. */
-export interface TestEmbedSession {
+/** Owns downloads and local-preview assets for the lifetime of the open chart. */
+export interface ChartExportSession {
   urls: Set<string>;
-  signal: AbortSignal;
+  readonly signal: AbortSignal;
 }
 
 /** An expected browser refusal, shown beside Test locally. */
@@ -16,58 +17,58 @@ export class TestEmbedBlockedError extends Error {
   }
 }
 
-/** Opens synchronously to preserve the user's activation, then fills the new tab. */
+/** Builds a local page through the folder API, with blob assets and a runtime-only script policy. @throws {Error} On failure or cancellation. */
+async function buildTestPage(
+  project: StudioProject,
+  width: number,
+  session: ChartExportSession,
+  chart: EmbedDocument,
+): Promise<string> {
+  const runtimeBase = embedAssetURL('runtime/');
+  const assetURL = (path: string, contents: string | Uint8Array) => {
+    const type = path.endsWith('.css')
+      ? 'text/css'
+      : path.endsWith('.woff2')
+        ? 'font/woff2'
+        : path.endsWith('.png')
+          ? 'image/png'
+          : 'text/html';
+    const url = URL.createObjectURL(
+      new Blob([typeof contents === 'string' ? contents : new Uint8Array(contents)], { type }),
+    );
+    session.urls.add(url);
+    return url;
+  };
+  const folder = await makeEmbedFolder(project, width, session.signal, chart, {
+    runtimeBase,
+    assetURL,
+    contentSecurityPolicy: `script-src ${runtimeBase}; object-src 'none'; base-uri 'none'; style-src * blob: data: 'unsafe-inline'; font-src * blob: data:; img-src * blob: data:`,
+  });
+  const page = folder.files.find(({ path }) => path.endsWith('/index.html'))?.contents;
+  if (typeof page !== 'string') throw new Error('Missing index.html in the local embed.');
+  session.signal.throwIfAborted();
+  return assetURL('index.html', page);
+}
+
+/** Opens during the click, clears opener, and revokes the previous click's blobs when a new tab opens. @throws {Error} On refusal, failure, or cancellation. */
 export async function openTestEmbed(
   project: StudioProject,
   width: number,
-  session: TestEmbedSession = { urls: new Set(), signal: new AbortController().signal },
+  session: ChartExportSession,
+  chart: EmbedDocument,
 ): Promise<void> {
+  session.signal.throwIfAborted();
   const tab = window.open('about:blank', '_blank');
   if (!tab) throw new TestEmbedBlockedError();
   tab.opener = null;
-  const created: string[] = [];
-  const url = (contents: string | Uint8Array, type: string) => {
-    const value = URL.createObjectURL(
-      new Blob([typeof contents === 'string' ? contents : new Uint8Array(contents)], { type }),
-    );
-    created.push(value);
-    session.urls.add(value);
-    return value;
-  };
+  for (const url of session.urls) URL.revokeObjectURL(url);
+  session.urls.clear();
   try {
-    const folder = await makeEmbedFolder(project, width, session.signal, embedAssetURL('runtime/'));
-    const files = new Map(
-      folder.files.map(({ path, contents }) => [path.slice(path.indexOf('/') + 1), contents]),
-    );
-    const read = (path: string) => {
-      const contents = files.get(path);
-      if (contents === undefined) throw new Error(`Missing ${path} in the local embed.`);
-      return contents;
-    };
-    const text = (path: string) => {
-      const contents = read(path);
-      return typeof contents === 'string' ? contents : new TextDecoder().decode(contents);
-    };
-    let fonts = text('fonts/fonts.css');
-    for (const [path, contents] of files) {
-      if (path.startsWith('fonts/') && path.endsWith('.woff2'))
-        fonts = fonts.replace(path.slice('fonts/'.length), url(contents, 'font/woff2'));
-    }
-    const page = text('index.html')
-      .replace('href="fonts/fonts.css"', `href="${url(fonts, 'text/css')}"`)
-      .replace(
-        `href="${embedAssetURL('runtime/openchart.css')}"`,
-        `href="${url(read('runtime/openchart.css'), 'text/css')}"`,
-      )
-      .replace('src="fallback.png"', `src="${url(read('fallback.png'), 'image/png')}"`);
-    session.signal.throwIfAborted();
-    tab.location.href = url(page, 'text/html');
+    tab.location.href = await buildTestPage(project, width, session, chart);
   } catch (error) {
     tab.close();
-    for (const value of created) {
-      URL.revokeObjectURL(value);
-      session.urls.delete(value);
-    }
+    for (const url of session.urls) URL.revokeObjectURL(url);
+    session.urls.clear();
     throw error;
   }
 }

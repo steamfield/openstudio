@@ -29,16 +29,30 @@ export async function renameDocument(studio: Studio, name: string) {
   await expect.element(menu).not.toBeInTheDocument();
 }
 
-/** Captures the file handed to the browser's download link before it reaches disk. */
-export function captureProjectDownload() {
-  const files: { name: string; text: Promise<string> }[] = [];
+/** Intercepts the browser boundary once, shared by the text and binary capture variants. */
+function captureDownload<T>(read: (link: HTMLAnchorElement) => T): T[] {
+  const files: T[] = [];
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
     this: HTMLAnchorElement,
   ) {
-    files.push({ name: this.download, text: fetch(this.href).then((response) => response.text()) });
+    files.push(read(this));
   });
-  onTestFinished(() => {
-    click.mockRestore();
-  });
+  onTestFinished(() => click.mockRestore());
   return files;
+}
+
+/** Captures the bytes handed to a browser download before it reaches disk. */
+export function captureProjectDownloadBytes() {
+  return captureDownload((link) => ({
+    name: link.download,
+    bytes: fetch(link.href).then(async (response) => new Uint8Array(await response.arrayBuffer())),
+  }));
+}
+
+/** Captures the text file handed to the browser's download link before it reaches disk. */
+export function captureProjectDownload() {
+  return captureDownload((link) => ({
+    name: link.download,
+    text: fetch(link.href).then((response) => response.text()),
+  }));
 }

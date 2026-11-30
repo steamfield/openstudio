@@ -29,7 +29,7 @@ import {
   type StartResult,
   startEditorChart,
 } from './start-chart';
-import { openTestEmbed, TestEmbedBlockedError, type TestEmbedSession } from './test-embed';
+import { type ChartExportSession, openTestEmbed, TestEmbedBlockedError } from './test-embed';
 
 /** How an import of delimited text treats the current document. */
 export interface ImportOptions {
@@ -47,8 +47,8 @@ export interface CommandDeps {
   dispatch: Dispatch<EditorAction>;
   /** Moves the editor to `route`, pushing a history entry. */
   navigate(route: EditorRoute): void;
-  /** Owns local-preview URLs until this chart closes. */
-  testEmbed?: TestEmbedSession;
+  /** Owns downloads and local-preview URLs until this chart closes. */
+  chartExports: ChartExportSession;
   /** Storage and session controls, when the commands have a chart route. */
   chart?: {
     store: ChartStore;
@@ -224,29 +224,46 @@ function dialogCommands(deps: CommandDeps) {
 
 /** The command set over `deps`. */
 export function createCommands(deps: CommandDeps): EditorCommands {
-  async function embed(testLocally: boolean): Promise<string | undefined> {
-    const state = deps.getState();
+  async function reportEmbed(
+    work: () => Promise<void>,
+    message: string,
+  ): Promise<string | undefined> {
+    if (deps.getState().exporting) return;
+    const signal = deps.chartExports.signal;
+    deps.dispatch({ type: 'exportStarted' });
     try {
-      const project = state.history.present;
-      embedDocument(project, { runtime: '', width: state.width });
-      if (testLocally) {
-        if (!deps.testEmbed) throw new Error('The local embed session is unavailable.');
-        await openTestEmbed(project, state.width, deps.testEmbed);
-      } else await downloadEmbed(project, state.width);
-      deps.dispatch({
-        type: 'exportEnded',
-        message: testLocally ? 'Your local embed is ready.' : 'Your embed is ready.',
-      });
+      await work();
+      signal.throwIfAborted();
+      deps.dispatch({ type: 'exportEnded', message });
     } catch (error) {
-      if (error instanceof EmbedRefusedError || error instanceof TestEmbedBlockedError)
+      if (signal.aborted) {
+        deps.dispatch({ type: 'exportStopped' });
+        return;
+      }
+      if (error instanceof EmbedRefusedError || error instanceof TestEmbedBlockedError) {
+        deps.dispatch({ type: 'exportStopped' });
         return error.message;
-      if (testLocally && deps.testEmbed?.signal.aborted) return;
+      }
       console.error('Embed export failed.', error);
       deps.dispatch({
         type: 'exportFailed',
         message: 'The embed could not be made. Reload the page and try again.',
       });
     }
+  }
+  function downloadCurrentEmbed(): Promise<string | undefined> {
+    const { history, width } = deps.getState();
+    return reportEmbed(() => {
+      const chart = embedDocument(history.present, { runtime: '', width });
+      return downloadEmbed(history.present, width, deps.chartExports.signal, chart);
+    }, 'Your embed is ready.');
+  }
+  function testCurrentEmbed(): Promise<string | undefined> {
+    const { history, width } = deps.getState();
+    return reportEmbed(() => {
+      const chart = embedDocument(history.present, { runtime: '', width });
+      return openTestEmbed(history.present, width, deps.chartExports, chart);
+    }, 'Your local embed is ready.');
   }
   return {
     ...dialogCommands(deps),
@@ -274,8 +291,8 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     },
     exportImage: () => exportImage(deps),
     downloadData: () => downloadData(deps),
-    downloadEmbed: () => embed(false),
-    openTestEmbed: () => embed(true),
+    downloadEmbed: downloadCurrentEmbed,
+    openTestEmbed: testCurrentEmbed,
     downloadProject: () => downloadProject(deps),
     saveFile,
   };

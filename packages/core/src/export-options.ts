@@ -63,6 +63,11 @@ export function imageFileName(project: StudioProject, extension: string): string
   return fileName(imageTitle(project), extension);
 }
 
+/** The title-based folder name shared by embed archives and paste-in URLs. @throws Never. */
+export function embedSlug(project: StudioProject): string {
+  return fileName(imageTitle(project), '');
+}
+
 /**
  * The spec to draw for an export: fixed sizes with `chromeLayout: 'subtract'`, chrome removed for
  * chart only, a transparent background. Leaves everything else equal. @throws Never.

@@ -220,6 +220,7 @@ export type EditorAction =
   | { type: 'imageOptionsChanged'; options: ImageOptions }
   | { type: 'previewWidthChanged'; width: number }
   | { type: 'exportStarted' }
+  | { type: 'exportStopped' }
   | { type: 'exportEnded'; message: string }
   | { type: 'exportFailed'; message: string }
   | { type: 'dialogOpened'; dialog: 'import' | 'json'; importDraft?: string | null }

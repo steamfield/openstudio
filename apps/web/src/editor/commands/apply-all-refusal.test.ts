@@ -1,3 +1,4 @@
+import { commandDeps } from '../../test/command-deps';
 /** Batch refusals stay with the control that requested the edit. */
 
 import { newProject } from '@openstudio/core/project';
@@ -10,11 +11,13 @@ it('reports a refused batch to its caller without dispatching a notice or partia
   const state = { ...initialEditorState(), history: { past: [], present: project, future: [] } };
   const dispatched: EditorAction[] = [];
   const messages: string[] = [];
-  const commands = createCommands({
-    getState: () => state,
-    dispatch: (action) => dispatched.push(action),
-    navigate: () => {},
-  });
+  const commands = createCommands(
+    commandDeps({
+      getState: () => state,
+      dispatch: (action) => dispatched.push(action),
+      navigate: () => {},
+    }),
+  );
   expect(
     commands.applyAll(
       [
