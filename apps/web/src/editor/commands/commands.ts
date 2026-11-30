@@ -2,6 +2,7 @@
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { ImportedData } from '@openstudio/core/document';
+import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
@@ -14,6 +15,7 @@ import { libraryFailureDetail } from '../../charts/library-failure';
 import type { ChartStore } from '../../store/types';
 import type { EditorAction, EditorState } from '../state/state';
 import { downloadData, exportImage, saveFile } from './downloads';
+import { downloadEmbed } from './embed-download';
 import { applyJson, type DocumentEdits, importDocument, importTable } from './importing';
 import {
   applyOperationResult,
@@ -27,6 +29,7 @@ import {
   type StartResult,
   startEditorChart,
 } from './start-chart';
+import { type ChartExportSession, openTestEmbed, TestEmbedBlockedError } from './test-embed';
 
 /** How an import of delimited text treats the current document. */
 export interface ImportOptions {
@@ -44,6 +47,8 @@ export interface CommandDeps {
   dispatch: Dispatch<EditorAction>;
   /** Moves the editor to `route`, pushing a history entry. */
   navigate(route: EditorRoute): void;
+  /** Owns downloads and local-preview URLs until this chart closes. */
+  chartExports: ChartExportSession;
   /** Storage and session controls, when the commands have a chart route. */
   chart?: {
     store: ChartStore;
@@ -126,6 +131,10 @@ export interface EditorCommands {
   exportImage(): Promise<void>;
   /** Downloads the shipped rows as CSV and reports success or failure. */
   downloadData(): void;
+  /** Downloads the embed; returns an expected refusal for the inline message. */
+  downloadEmbed(): Promise<string | undefined>;
+  /** Opens a local embed; returns a refusal or blocked-tab sentence for the inline message. */
+  openTestEmbed(): Promise<string | undefined>;
   /** Downloads the document as `openchart.studio.json`; a failure shows a danger notice instead. */
   downloadProject(): void;
   /** Downloads `contents` as a file called `name`, as JSON unless `type` says otherwise. */
@@ -215,6 +224,47 @@ function dialogCommands(deps: CommandDeps) {
 
 /** The command set over `deps`. */
 export function createCommands(deps: CommandDeps): EditorCommands {
+  async function reportEmbed(
+    work: () => Promise<void>,
+    message: string,
+  ): Promise<string | undefined> {
+    if (deps.getState().exporting) return;
+    const signal = deps.chartExports.signal;
+    deps.dispatch({ type: 'exportStarted' });
+    try {
+      await work();
+      signal.throwIfAborted();
+      deps.dispatch({ type: 'exportEnded', message });
+    } catch (error) {
+      if (signal.aborted) {
+        deps.dispatch({ type: 'exportStopped' });
+        return;
+      }
+      if (error instanceof EmbedRefusedError || error instanceof TestEmbedBlockedError) {
+        deps.dispatch({ type: 'exportStopped' });
+        return error.message;
+      }
+      console.error('Embed export failed.', error);
+      deps.dispatch({
+        type: 'exportFailed',
+        message: 'The embed could not be made. Reload the page and try again.',
+      });
+    }
+  }
+  function downloadCurrentEmbed(): Promise<string | undefined> {
+    const { history, width } = deps.getState();
+    return reportEmbed(() => {
+      const chart = embedDocument(history.present, { runtime: '', width });
+      return downloadEmbed(history.present, width, deps.chartExports.signal, chart);
+    }, 'Your embed is ready.');
+  }
+  function testCurrentEmbed(): Promise<string | undefined> {
+    const { history, width } = deps.getState();
+    return reportEmbed(() => {
+      const chart = embedDocument(history.present, { runtime: '', width });
+      return openTestEmbed(history.present, width, deps.chartExports, chart);
+    }, 'Your local embed is ready.');
+  }
   return {
     ...dialogCommands(deps),
     applyLive: (call, group) => applyOperationResult(deps, call, group).ok,
@@ -241,6 +291,8 @@ export function createCommands(deps: CommandDeps): EditorCommands {
     },
     exportImage: () => exportImage(deps),
     downloadData: () => downloadData(deps),
+    downloadEmbed: downloadCurrentEmbed,
+    openTestEmbed: testCurrentEmbed,
     downloadProject: () => downloadProject(deps),
     saveFile,
   };

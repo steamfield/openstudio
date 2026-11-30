@@ -6,6 +6,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
 import { chartHash, type EditorRoute } from '../../app/routes';
 import { createMemoryStore } from '../../store/memory-store';
+import { commandDeps } from '../../test/command-deps';
 import { type EditorAction, type EditorState, initialEditorState } from '../state/state';
 import { createCommands } from './commands';
 
@@ -28,23 +29,25 @@ function commandsOver(project: EditorState['history']['present']) {
   const opened: [string, { showChartType: boolean; firstSuggestion: boolean }][] = [];
   const store = createMemoryStore();
   const route: EditorRoute = { name: 'data' };
-  const commands = createCommands({
-    getState: () => state,
-    dispatch: (action) => dispatched.push(action),
-    navigate: (next) => navigated.push(next),
-    chart: {
-      store,
-      id: 'open',
-      route,
-      isOpen: true,
-      currentHash: () => chartHash('open', route),
-      openHash: (hash, options) => opened.push([hash, options]),
-      openLibrary: () => {},
-      reload: async () => {},
-      save: async () => true,
-      flush: async () => true,
-    },
-  });
+  const commands = createCommands(
+    commandDeps({
+      getState: () => state,
+      dispatch: (action) => dispatched.push(action),
+      navigate: (next) => navigated.push(next),
+      chart: {
+        store,
+        id: 'open',
+        route,
+        isOpen: true,
+        currentHash: () => chartHash('open', route),
+        openHash: (hash, options) => opened.push([hash, options]),
+        openLibrary: () => {},
+        reload: async () => {},
+        save: async () => true,
+        flush: async () => true,
+      },
+    }),
+  );
   return { commands, dispatched, navigated, opened, store };
 }
 

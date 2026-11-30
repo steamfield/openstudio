@@ -209,12 +209,33 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     pendingWrite,
   });
   useUndoKeys(latestState, dispatch);
+  const exportController = useRef<AbortController | null>(null);
+  const chartExports = useMemo(
+    () => ({
+      urls: new Set<string>(),
+      get signal() {
+        if (!exportController.current) throw new Error('The chart export session is not mounted.');
+        return exportController.current.signal;
+      },
+    }),
+    [],
+  );
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    exportController.current = controller;
+    return () => {
+      controller.abort();
+      for (const url of chartExports.urls) URL.revokeObjectURL(url);
+      chartExports.urls.clear();
+    };
+  }, [chartExports]);
   const commands = useMemo(
     () =>
       createCommands({
         getState: () => latestState.current,
         dispatch,
         navigate,
+        chartExports,
         chart: {
           store,
           id: chartId,
@@ -239,7 +260,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
           flush,
         },
       }),
-    [navigate, store, chartId, route, session, reload, save, flush],
+    [navigate, store, chartId, route, session, reload, save, flush, chartExports],
   );
   useFirstSuggestion(session, commands, state.history.present.spec);
   const derived = useDerivedValues(state, route);

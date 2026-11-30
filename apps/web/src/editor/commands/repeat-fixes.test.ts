@@ -1,3 +1,4 @@
+import { commandDeps } from '../../test/command-deps';
 /** Repeat recovery through the editor as one undoable change. */
 
 import { readAssignment } from '@openstudio/core/chart-types/assign';
@@ -21,13 +22,15 @@ it.each([
     ...initialEditorState(),
     history: { past: [], present: original, future: [] },
   };
-  const commands = createCommands({
-    getState: () => state,
-    dispatch: (action) => {
-      state = editorReducer(state, action);
-    },
-    navigate: () => {},
-  });
+  const commands = createCommands(
+    commandDeps({
+      getState: () => state,
+      dispatch: (action) => {
+        state = editorReducer(state, action);
+      },
+      navigate: () => {},
+    }),
+  );
   const retry = { name: 'chartType.choose', input: { type: 'bar' } } satisfies TypedOperationCall;
   expect(commands.apply(retry)).toBe(false);
   const repeats = state.notice?.repeats;
@@ -64,13 +67,15 @@ it('Sum after a refused data edit applies both changes in one undo step', () => 
     ...initialEditorState(),
     history: { past: [], present: table, future: [] },
   };
-  const commands = createCommands({
-    getState: () => state,
-    dispatch: (action) => {
-      state = editorReducer(state, action);
-    },
-    navigate: () => {},
-  });
+  const commands = createCommands(
+    commandDeps({
+      getState: () => state,
+      dispatch: (action) => {
+        state = editorReducer(state, action);
+      },
+      navigate: () => {},
+    }),
+  );
   expect(commands.apply({ name: 'chartType.choose', input: { type: 'bar' } })).toBe(true);
   const original = state.history.present;
   const retry = {
@@ -100,13 +105,15 @@ it('Undo of a switch restores every dropped note', () => {
     ...initialEditorState(),
     history: { past: [], present: table, future: [] },
   };
-  const commands = createCommands({
-    getState: () => state,
-    dispatch: (action) => {
-      state = editorReducer(state, action);
-    },
-    navigate: () => {},
-  });
+  const commands = createCommands(
+    commandDeps({
+      getState: () => state,
+      dispatch: (action) => {
+        state = editorReducer(state, action);
+      },
+      navigate: () => {},
+    }),
+  );
   expect(
     commands.apply({
       name: 'chartType.choose',

@@ -79,8 +79,13 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
   });
 
   it('marks an export in progress and shows its outcome', () => {
-    const started = run(initialEditorState(), { type: 'exportStarted' });
+    const initial = run(initialEditorState(), {
+      type: 'noticeShown',
+      message: 'Keep this notice.',
+    });
+    const started = run(initial, { type: 'exportStarted' });
     expect(started.exporting).toBe(true);
+    expect(run(started, { type: 'exportStopped' })).toEqual({ ...started, exporting: false });
     const ended = run(started, { type: 'exportEnded', message: 'Your SVG export is ready.' });
     expect(ended.exporting).toBe(false);
     expect(ended.notice).toEqual({
@@ -236,6 +241,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
         },
       },
       { type: 'exportStarted' },
+      { type: 'exportStopped' },
       { type: 'exportEnded', message: 'Done.' },
       { type: 'dialogOpened', dialog: 'json' },
       { type: 'fixPreviewed', patch },

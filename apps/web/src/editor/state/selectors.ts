@@ -149,8 +149,8 @@ export function selectSaveIsFailing(state: EditorState): boolean {
  * - `goToData`, the no-data screen's button, on Visualize and Publish without rows.
  * - `none` while the paper shows a render error, whose own action leads, as the
  *   RenderError mock shows.
- * - `export` on Publish and `proceed` on Visualize otherwise. No button reads `export`
- *   until Download embed lands in phase 4; Export image stays secondary.
+ * - `export` for Download embed on Publish and `proceed` on Visualize otherwise.
+ *   Export image stays secondary.
  */
 export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
   if (

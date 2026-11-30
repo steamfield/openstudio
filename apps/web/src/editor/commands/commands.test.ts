@@ -5,6 +5,7 @@ import { MAX_PROJECT_BYTES, newProject, prepareProject } from '@openstudio/core/
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it, vi } from 'vitest';
 import type { EditorRoute } from '../../app/routes';
+import { commandDeps } from '../../test/command-deps';
 import { titled } from '../../test/fixtures/editor-state-fixtures';
 import {
   type EditorAction,
@@ -36,7 +37,7 @@ function depsOver(state: EditorState) {
 /** The commands over `state`, and every action and navigation they send. */
 function commandsOver(state: EditorState) {
   const { deps, dispatched, navigated } = depsOver(state);
-  return { commands: createCommands(deps), dispatched, navigated };
+  return { commands: createCommands(commandDeps(deps)), dispatched, navigated };
 }
 
 const untitled = newProject({

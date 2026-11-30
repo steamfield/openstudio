@@ -1,3 +1,4 @@
+import { commandDeps } from '../../test/command-deps';
 /** Repeat recovery notices distinguish retryable edits from Refine refusals. */
 
 import { RepeatedObservationsError } from '@openstudio/core/composition';
@@ -13,13 +14,15 @@ it('keeps Refine refusals plain while Data refusals carry the edit to retry', ()
     ...initialEditorState(),
     history: { past: [], present: table, future: [] },
   };
-  const commands = createCommands({
-    getState: () => state,
-    dispatch: (action) => {
-      state = editorReducer(state, action);
-    },
-    navigate: () => {},
-  });
+  const commands = createCommands(
+    commandDeps({
+      getState: () => state,
+      dispatch: (action) => {
+        state = editorReducer(state, action);
+      },
+      navigate: () => {},
+    }),
+  );
   expect(
     commands.apply({
       name: 'chartType.choose',

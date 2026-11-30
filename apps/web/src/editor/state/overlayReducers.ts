@@ -43,6 +43,7 @@ function exportOutcome(
 export const overlayReducers = {
   imageOptionsChanged: (state, { options }) => ({ ...state, imageOptions: options }),
   exportStarted: (state) => ({ ...state, exporting: true }),
+  exportStopped: (state) => ({ ...state, exporting: false }),
   exportEnded: (state, { message }) => exportOutcome(state, message, 'info'),
   exportFailed: (state, { message }) => exportOutcome(state, message, 'danger'),
   dialogOpened: (state, { dialog, importDraft = null }) => ({

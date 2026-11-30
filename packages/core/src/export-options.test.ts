@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
 import {
   DEFAULT_IMAGE_OPTIONS,
+  embedSlug,
   fileName,
   imageFileName,
   imageSize,
@@ -174,10 +175,16 @@ it('uses authored string, object and empty titles consistently for image and dat
       title: imageTitle(project),
       png: imageFileName(project, 'png'),
       csv: imageFileName(project, 'csv'),
+      slug: embedSlug(project),
     })),
   ).toEqual([
-    { title: 'Revenue: 2026!', png: 'revenue-2026.png', csv: 'revenue-2026.csv' },
-    { title: '東京の売上', png: '東京の売上.png', csv: '東京の売上.csv' },
-    { title: '', png: 'chart.png', csv: 'chart.csv' },
+    {
+      title: 'Revenue: 2026!',
+      png: 'revenue-2026.png',
+      csv: 'revenue-2026.csv',
+      slug: 'revenue-2026',
+    },
+    { title: '東京の売上', png: '東京の売上.png', csv: '東京の売上.csv', slug: '東京の売上' },
+    { title: '', png: 'chart.png', csv: 'chart.csv', slug: 'chart' },
   ]);
 });

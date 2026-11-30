@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { embedDocument, readEmbedDocument } from './embed-document';
-import { DEFAULT_EMBED_WIDTH, type EmbedFolderInput, embedFolder } from './embed-folder';
+import {
+  DEFAULT_EMBED_WIDTH,
+  type EmbedFolderInput,
+  embedFolder,
+  embedSnippets,
+} from './embed-folder';
 import { newProject } from './project';
 
 function folderInput(): EmbedFolderInput {
@@ -130,15 +135,24 @@ it('overrides both runtime references while preserving every packaged file', () 
 it('uses the site address and measured fallback height in escaped snippets', () => {
   const input = folderInput();
   input.document.title = 'Rates < "2025"';
-  input.fallback.height = 519;
-  expect(
-    embedFolder({ ...input, siteAddress: ' https://example.com/charts/// ' }).snippets,
-  ).toEqual({
+  input.fallback.height = 518.25;
+  const expected = {
     responsive:
       '<div data-openstudio="https://example.com/charts/rates/" title="Rates &lt; &quot;2025&quot;"></div>\n<script async src="https://example.com/charts/rates/embed.js"></script>',
     iframe:
       '<iframe src="https://example.com/charts/rates/index.html" title="Rates &lt; &quot;2025&quot;" width="100%" height="519" style="border:0"></iframe>',
-  });
+  };
+  expect(
+    embedFolder({ ...input, siteAddress: ' https://example.com/charts/// ' }).snippets,
+  ).toEqual(expected);
+  expect(
+    embedSnippets(
+      input.slug,
+      input.document.title,
+      input.fallback.height,
+      ' https://example.com/charts/// ',
+    ),
+  ).toEqual(expected);
 });
 
 it('refuses an enabled data link without its CSV', () => {
@@ -147,4 +161,40 @@ it('refuses an enabled data link without its CSV', () => {
   expect(() => embedFolder(input)).toThrow(
     new Error('Get the data is on for "rates" but no CSV was given.'),
   );
+});
+
+it('overrides every local asset reference and CSP while preserving the packaged bytes', () => {
+  const input = folderInput();
+  input.fallback.height = 397.2;
+  const original = embedFolder(input);
+  const policy =
+    "script-src https://editor.example/embed/runtime/; object-src 'none'; base-uri 'none'";
+  const result = embedFolder({
+    ...input,
+    contentSecurityPolicy: policy,
+    assetURL: (path) => `blob:${path}`,
+  });
+  const expectedPage = page(JSON.stringify(input.document))
+    .replace(
+      '<title>',
+      '<meta http-equiv="Content-Security-Policy" content="script-src https://editor.example/embed/runtime/; object-src &#39;none&#39;; base-uri &#39;none&#39;">\n<title>',
+    )
+    .replace('href="runtime/openchart.css"', 'href="blob:runtime/openchart.css"')
+    .replace('href="fonts/fonts.css"', 'href="blob:fonts/fonts.css"')
+    .replace('src="fallback.png"', 'src="blob:fallback.png"')
+    .replace('height="397"', 'height="398"');
+  expect(result).toEqual({
+    ...original,
+    files: original.files.map((file) =>
+      file.path === 'rates/index.html'
+        ? { ...file, contents: expectedPage }
+        : file.path === 'rates/fonts/fonts.css'
+          ? {
+              ...file,
+              contents:
+                '@font-face { font-family: "Inter"; font-weight: 100 900; font-style: normal; src: url("blob:fonts/font-1.woff2") format("woff2"); font-display: swap; }',
+            }
+          : file,
+    ),
+  });
 });

@@ -13,7 +13,7 @@ import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
 
 /** Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds. */
-async function withImage<T>(
+export async function withImage<T>(
   spec: SupportedSpec,
   options: ImageOptions,
   previewWidth: number,
@@ -79,7 +79,7 @@ async function withImage<T>(
 }
 
 /** Table export uses OpenChart's static layout, whose height differs from the live table's. */
-async function imageDimensions(
+export async function imageDimensions(
   mounted: ReturnType<typeof mountVisualization>,
   signal: AbortSignal,
 ) {

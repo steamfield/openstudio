@@ -38,6 +38,10 @@ export interface EmbedFolderInput {
   csv?: string;
   /** Where index.html loads runtime.js from; defaults to "runtime/". */
   runtimeBase?: string;
+  /** Absolute asset references for a local preview; omitted paths stay relative. */
+  assetURL?: (path: string, contents: Uint8Array | string) => string;
+  /** The local preview's CSP; omitted for portable folders. */
+  contentSecurityPolicy?: string;
   /** The site address the snippets point at; empty keeps the placeholder. */
   siteAddress?: string;
 }
@@ -83,7 +87,7 @@ export function embedFolder(input: EmbedFolderInput): EmbedFolder {
   const fontsCSS = input.fonts
     .map((font, index) => {
       const family = JSON.stringify(font.family);
-      return `@font-face { font-family: ${family}; font-weight: ${font.weight}; font-style: ${font.style}; src: url("font-${index + 1}.woff2") format("woff2"); font-display: swap; }`;
+      return `@font-face { font-family: ${family}; font-weight: ${font.weight}; font-style: ${font.style}; src: url("${input.assetURL?.(`fonts/font-${index + 1}.woff2`, font.bytes) ?? `font-${index + 1}.woff2`}") format("woff2"); font-display: swap; }`;
     })
     .join('\n');
   const page = `<!doctype html>
@@ -91,13 +95,13 @@ export function embedFolder(input: EmbedFolderInput): EmbedFolder {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${html(chart.title)}</title>
-<link rel="stylesheet" href="${html(`${base}openchart.css`)}">
-<link rel="stylesheet" href="fonts/fonts.css">
+${input.contentSecurityPolicy ? `<meta http-equiv="Content-Security-Policy" content="${html(input.contentSecurityPolicy)}">\n` : ''}<title>${html(chart.title)}</title>
+<link rel="stylesheet" href="${html(input.assetURL?.('runtime/openchart.css', input.runtimeFiles.find(({ path }) => path === 'openchart.css')?.bytes ?? '') ?? `${base}openchart.css`)}">
+<link rel="stylesheet" href="${html(input.assetURL?.('fonts/fonts.css', fontsCSS) ?? 'fonts/fonts.css')}">
 </head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
-<div id="openstudio-embed"><img src="fallback.png" alt="${html(chart.alt)}" width="${fallback.width}" height="${fallback.height}"></div>
+<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${fallback.width}" height="${Math.ceil(fallback.height)}"></div>
 <script type="application/json" id="openstudio-chart">${inlineJSON(chart)}</script>
 <script type="module" src="${html(`${base}runtime.js`)}"></script>
 </body>
@@ -113,13 +117,23 @@ export function embedFolder(input: EmbedFolderInput): EmbedFolder {
       ? [{ path: 'data.csv', contents: input.csv }]
       : []),
   ];
-  const site = input.siteAddress?.trim() || 'https://YOUR-SITE';
-  const url = html(`${site.replace(/\/+$/, '')}/${slug}/`);
   return {
     files: files.map((file) => ({ ...file, path: `${slug}/${file.path}` })),
-    snippets: {
-      responsive: `<div data-openstudio="${url}" title="${html(chart.title)}"></div>\n<script async src="${url}embed.js"></script>`,
-      iframe: `<iframe src="${url}index.html" title="${html(chart.title)}" width="100%" height="${fallback.height}" style="border:0"></iframe>`,
-    },
+    snippets: embedSnippets(slug, chart.title, fallback.height, input.siteAddress),
+  };
+}
+
+/** Builds only the escaped paste-in code, with a whole-pixel iframe height. @throws Never. */
+export function embedSnippets(
+  slug: string,
+  title: string,
+  height: number,
+  siteAddress?: string,
+): EmbedFolder['snippets'] {
+  const site = siteAddress?.trim() || 'https://YOUR-SITE';
+  const url = html(`${site.replace(/\/+$/, '')}/${slug}/`);
+  return {
+    responsive: `<div data-openstudio="${url}" title="${html(title)}"></div>\n<script async src="${url}embed.js"></script>`,
+    iframe: `<iframe src="${url}index.html" title="${html(title)}" width="100%" height="${Math.ceil(height)}" style="border:0"></iframe>`,
   };
 }
