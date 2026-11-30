@@ -25,7 +25,7 @@ function commandsOver(project: EditorState['history']['present']) {
   };
   const dispatched: EditorAction[] = [];
   const navigated: EditorRoute[] = [];
-  const opened: [string, boolean][] = [];
+  const opened: [string, { showChartType: boolean; firstSuggestion: boolean }][] = [];
   const store = createMemoryStore();
   const route: EditorRoute = { name: 'data' };
   const commands = createCommands({
@@ -39,7 +39,7 @@ function commandsOver(project: EditorState['history']['present']) {
       route,
       isOpen: true,
       currentHash: () => chartHash('open', route),
-      openHash: (hash, showChartType) => opened.push([hash, showChartType]),
+      openHash: (hash, options) => opened.push([hash, options]),
       openLibrary: () => {},
       reload: async () => {},
       save: async () => true,
@@ -100,7 +100,9 @@ describe('importTable', () => {
     const [chart] = await store.list();
     const body = (await store.get(chart.id))?.body ?? '';
     expect(JSON.parse(body)).toEqual(JSON.parse(JSON.stringify(tableProject(imported))));
-    expect(opened).toEqual([[chartHash(chart.id, { name: 'data' }), true]]);
+    expect(opened).toEqual([
+      [chartHash(chart.id, { name: 'data' }), { showChartType: true, firstSuggestion: true }],
+    ]);
     expect(dispatched).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@ import { NoDataScreen } from './canvas/NoDataScreen';
 import { ObservationDetails } from './canvas/ObservationDetails';
 import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
+import { RepeatsBanner } from './canvas/RepeatsBanner';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
 import { EMPTY_SELECTION } from './state/selection';
@@ -218,6 +219,7 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
     >
       <CanvasToolbar />
       <div className={DESK_CLASSES}>
+        <RepeatsBanner />
         <Paper paperRef={paperRef} isHidden={isHidden} onInspect={selection.set} />
         {isChart && hasData && <EditHint />}
         <ObservationDetails

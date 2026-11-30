@@ -26,8 +26,8 @@ function projectWith(steps: RecipeStep[]): StudioProject {
   const table = tableProject(
     importDelimited(`${HEADINGS}\n${FIRST_ROW}\n${SECOND_ROW}`, counter()),
   );
-  const roles = { x: 'year', y: 'value', series: '', end: '' };
-  const charted = run(table, 'chartType.compose', { type: 'line', roles });
+  const assignment = { labels: ['year'], values: ['value'] };
+  const charted = run(table, 'chartType.choose', { type: 'line', assignment });
   if (!charted.ok) throw new Error(charted.message);
   return prepareProject(charted.project, steps);
 }

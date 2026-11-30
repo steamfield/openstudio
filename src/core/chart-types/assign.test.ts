@@ -1,0 +1,361 @@
+/** Assignment of authored data columns to gallery roles. */
+import { type ChartSpec, type Encoding, isChartSpec } from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import { encodingRows } from '../composition';
+import revenue from '../evaluation/fixtures/revenue.studio.json';
+import type { SupportedSpec } from '../spec-kind';
+import { autoAssign, checkAssignment, profileColumns, readAssignment } from './assign';
+import { ASSIGNMENT_FIXTURES } from './fixtures';
+import { chartTypeDef } from './registry';
+import { suggestChartTypes } from './suggest';
+import type { GalleryTypeId, RoleId } from './types';
+
+function definition(id: GalleryTypeId) {
+  const def = chartTypeDef(id);
+  if (!def) throw new Error(`Missing definition: ${id}`);
+  return def;
+}
+
+const labels = { field: 'region', type: 'nominal' } as const;
+const values = { field: 'amount', type: 'quantitative' } as const;
+const group = { field: 'series', type: 'nominal' } as const;
+const end = { field: 'end', type: 'quantitative' } as const;
+const horizontal: Encoding = { x: values, y: labels };
+const vertical: Encoding = { x: labels, y: values };
+function chart(mark: ChartSpec['mark'], encoding: Encoding): ChartSpec {
+  const spec = { mark, encoding, data: [{ region: 'West', amount: 4, end: 8, series: 'A' }] };
+  if (!isChartSpec(spec)) throw new Error('Invalid chart fixture');
+  return spec;
+}
+
+describe('Assignment', () => {
+  it('profiles visible columns in data order, excluding identity and row key', () => {
+    const spec: SupportedSpec = {
+      type: 'table',
+      rowKey: 'key',
+      fields: { id: { type: 'text', role: 'identity' }, code: { type: 'text' } },
+      columns: [{ key: 'place' }],
+      data: [{ key: 'k', id: 'a', place: 'West', amount: '12', code: '42', day: '2024-01-01' }],
+    };
+    expect(profileColumns(spec)).toEqual({
+      columns: [
+        { field: 'place', type: 'text' },
+        { field: 'amount', type: 'number' },
+        { field: 'code', type: 'text' },
+        { field: 'day', type: 'date' },
+      ],
+      texts: 2,
+      numbers: 1,
+      dates: 1,
+    });
+  });
+  it('profiles authored summarize output rather than its input', () => {
+    const spec = ASSIGNMENT_FIXTURES.find((fixture) => fixture.name === 'authored summarize');
+    if (!spec) throw new Error('Missing summarize fixture');
+    expect(profileColumns(spec.spec)).toEqual({
+      columns: [
+        { field: 'region', type: 'text' },
+        { field: 'average', type: 'number' },
+      ],
+      texts: 1,
+      numbers: 1,
+      dates: 0,
+    });
+  });
+  it('does not throw when an encoding names a field missing from rows', () => {
+    expect(profileColumns(chart('line', { x: { field: 'missing', type: 'temporal' } }))).toEqual({
+      columns: [
+        { field: 'region', type: 'text' },
+        { field: 'amount', type: 'number' },
+        { field: 'end', type: 'number' },
+        { field: 'series', type: 'text' },
+      ],
+      texts: 2,
+      numbers: 2,
+      dates: 0,
+    });
+  });
+  it.each(ASSIGNMENT_FIXTURES)('ranks and assigns $name', ({ spec, first, assignment }) => {
+    const profile = profileColumns(spec);
+    const ranked = suggestChartTypes(profile);
+    expect(ranked[0] ?? null).toBe(first);
+    expect(first ? autoAssign(definition(first), profile, encodingRows(spec)) : {}).toEqual(
+      assignment,
+    );
+  });
+  it.each([
+    ['line', { labels: ['year'], values: ['revenue'], groupBy: ['company'] }],
+    ['area', { labels: ['year'], values: ['revenue'], groupBy: ['company'] }],
+    ['stacked-area', { labels: ['year'], values: ['revenue'], groupBy: ['company'] }],
+    ['bar', { labels: ['company'], values: ['revenue'] }],
+    ['stacked-bar', { labels: ['company'], values: ['revenue'] }],
+    ['grouped-bar', { labels: ['company'], values: ['revenue'] }],
+    ['split-bars', { labels: ['company'], values: ['revenue'] }],
+    ['lollipop', { labels: ['company'], values: ['revenue'] }],
+    ['dot', { labels: ['company'], values: ['revenue'] }],
+    ['range', { labels: ['company'], values: ['revenue'] }],
+    ['column', { labels: ['company'], values: ['revenue'] }],
+    ['stacked-column', { labels: ['year'], values: ['revenue'], groupBy: ['company'] }],
+    ['grouped-column', { labels: ['year'], values: ['revenue'], groupBy: ['company'] }],
+    ['pie', { labels: ['company'], values: ['revenue'] }],
+    ['donut', { labels: ['company'], values: ['revenue'] }],
+    ['histogram', { values: ['revenue'] }],
+    ['point', { x: ['revenue'] }],
+    ['table', {}],
+  ] satisfies [GalleryTypeId, object][])('assigns the revenue profile to %s', (id, expected) => {
+    const spec = revenue.spec as SupportedSpec;
+    expect(autoAssign(definition(id), profileColumns(spec), encodingRows(spec))).toEqual(expected);
+  });
+  it('keeps compatible roles and drops roles absent from the target type', () => {
+    const spec = chart('line', vertical);
+    expect(
+      autoAssign(definition('bar'), profileColumns(spec), spec.data, {
+        labels: ['series'],
+        values: ['amount'],
+        groupBy: ['region'],
+      }),
+    ).toEqual({ labels: ['series'], values: ['amount'] });
+  });
+  it('replaces a kept field of the wrong type and never duplicates a field', () => {
+    const spec = chart('line', vertical);
+    expect(
+      autoAssign(definition('bar'), profileColumns(spec), spec.data, {
+        labels: ['amount'],
+        values: ['amount'],
+      }),
+    ).toEqual({ labels: ['region'], values: ['amount'] });
+  });
+  it('reserves kept Values before assigning an earlier Labels role', () => {
+    const spec = chart('line', vertical);
+    const profile = {
+      columns: [
+        { field: 'a', type: 'number' },
+        { field: 'b', type: 'number' },
+      ],
+      numbers: 2,
+      texts: 0,
+      dates: 0,
+    } as const;
+    expect(autoAssign(definition('line'), profile, spec.data, { values: ['a'] })).toEqual({
+      labels: ['b'],
+      values: ['a'],
+    });
+  });
+  it('compares repeated labels as strings before assigning Group by', () => {
+    const rows = [
+      { label: 1, series: 'A', amount: 2 },
+      { label: '1', series: 'B', amount: 3 },
+    ];
+    const profile = {
+      columns: [
+        { field: 'label', type: 'number' },
+        { field: 'series', type: 'text' },
+        { field: 'amount', type: 'number' },
+      ],
+      numbers: 2,
+      texts: 1,
+      dates: 0,
+    } as const;
+    expect(
+      autoAssign(definition('line'), profile, rows, { labels: ['label'], values: ['amount'] }),
+    ).toEqual({ labels: ['label'], values: ['amount'], groupBy: ['series'] });
+  });
+  it('fills optional Group by only when its first available text field makes pairs unique', () => {
+    const spec: ChartSpec = {
+      mark: 'line',
+      encoding: {
+        x: { field: 'date', type: 'temporal' },
+        y: { field: 'value', type: 'quantitative' },
+      },
+      data: [
+        { date: '2024-01-01', bad: 'A', good: 'X', value: 1 },
+        { date: '2024-01-01', bad: 'A', good: 'Y', value: 2 },
+      ],
+    };
+    expect(autoAssign(definition('line'), profileColumns(spec), spec.data)).toEqual({
+      labels: ['date'],
+      values: ['value'],
+    });
+    const unique = { ...spec, data: [spec.data[0], { ...spec.data[1], date: '2024-01-02' }] };
+    expect(autoAssign(definition('line'), profileColumns(unique), unique.data)).toEqual({
+      labels: ['date'],
+      values: ['value'],
+    });
+  });
+});
+
+describe('Bars', () => {
+  it.each([
+    ['bar', chart('bar', horizontal), { labels: ['region'], values: ['amount'] }],
+    [
+      'stacked bar',
+      chart('bar', { ...horizontal, color: group }),
+      { labels: ['region'], values: ['amount'], groupBy: ['series'] },
+    ],
+    [
+      'grouped bar',
+      chart('bar', { ...horizontal, x: { ...values, stack: null }, color: group }),
+      { labels: ['region'], values: ['amount'], groupBy: ['series'] },
+    ],
+    [
+      'split bars',
+      chart('bar', { ...horizontal, column: group }),
+      { labels: ['region'], values: ['amount'], groupBy: ['series'] },
+    ],
+    [
+      'lollipop',
+      chart('lollipop', { ...horizontal, color: group }),
+      { labels: ['region'], values: ['amount'], groupBy: ['series'] },
+    ],
+    [
+      'dot',
+      chart('point', { ...horizontal, color: group }),
+      { labels: ['region'], values: ['amount'], groupBy: ['series'] },
+    ],
+    [
+      'range',
+      chart('range', { ...horizontal, x2: end }),
+      { labels: ['region'], values: ['amount'], end: ['end'] },
+    ],
+    [
+      'own color',
+      chart('bar', { ...horizontal, color: labels }),
+      { labels: ['region'], values: ['amount'] },
+    ],
+    [
+      'detail only',
+      chart('bar', { ...horizontal, detail: group }),
+      { labels: ['region'], values: ['amount'] },
+    ],
+  ])('reads %s roles from the authored spec', (_, spec, expected) =>
+    expect(readAssignment(spec)).toEqual(expected));
+});
+
+describe('Columns', () => {
+  it.each([
+    ['column', chart('bar', vertical), { labels: ['region'], values: ['amount'] }],
+    [
+      'stacked column',
+      chart('bar', { ...vertical, color: group }),
+      { labels: ['region'], values: ['amount'], groupBy: ['series'] },
+    ],
+    [
+      'grouped column',
+      chart('bar', { ...vertical, y: { ...values, stack: null }, color: group }),
+      { labels: ['region'], values: ['amount'], groupBy: ['series'] },
+    ],
+  ])('reads %s roles', (_, spec, expected) => expect(readAssignment(spec)).toEqual(expected));
+});
+describe('Lines and areas', () => {
+  it.each(['line', 'area'] as const)('reads %s roles including series', (mark) =>
+    expect(
+      readAssignment(chart(mark, { ...vertical, y: { ...values, stack: null }, color: group })),
+    ).toEqual({
+      labels: ['region'],
+      values: ['amount'],
+      groupBy: ['series'],
+    }));
+  it('reads stacked area roles', () =>
+    expect(
+      readAssignment(chart('area', { ...vertical, y: { ...values, stack: 'zero' }, color: group })),
+    ).toEqual({ labels: ['region'], values: ['amount'], groupBy: ['series'] }));
+});
+describe('Parts of a whole', () => {
+  it.each([
+    'arc',
+    { type: 'arc', innerRadius: 0.6 },
+  ] as const)('reads labels from arc color', (mark) =>
+    expect(readAssignment(chart(mark, { color: labels, theta: values }))).toEqual({
+      labels: ['region'],
+      values: ['amount'],
+    }));
+});
+describe('Distribution', () => {
+  it('reads histogram values', () =>
+    expect(readAssignment(chart('histogram', { x: values }))).toEqual({ values: ['amount'] }));
+});
+describe('Correlation', () => {
+  it('reads scatter axes, size and series', () =>
+    expect(
+      readAssignment(chart('point', { x: values, y: end, size: values, color: group })),
+    ).toEqual({ x: ['amount'], y: ['end'], size: ['amount'], groupBy: ['series'] }));
+});
+describe('Tables and maps', () => {
+  it('returns no roles for a table, map or custom chart', () => {
+    expect(readAssignment({ type: 'table', data: [], columns: [] })).toEqual({});
+    expect(
+      readAssignment({
+        type: 'map',
+        data: [],
+        geo: { features: { type: 'FeatureCollection', features: [] } },
+        encoding: {},
+      }),
+    ).toEqual({});
+    expect(readAssignment(chart('rect', horizontal))).toEqual({});
+  });
+});
+
+describe('Assignment refusals', () => {
+  const profile = {
+    columns: [
+      { field: 'Region', type: 'text' },
+      { field: 'Sales', type: 'number' },
+      { field: 'Profit', type: 'number' },
+    ],
+    texts: 1,
+    numbers: 2,
+    dates: 0,
+  } as const;
+  it.each([
+    ['pie', {}, 'groupBy', ['Missing'], 'Pie charts have no Group by.'],
+    ['pie', {}, 'values', ['Missing'], 'Missing is not in the data.'],
+    ['pie', { labels: ['Missing'] }, 'values', ['Missing'], 'Missing is not in the data.'],
+    ['pie', { labels: ['Region'] }, 'values', ['Region'], 'Region is already in Labels.'],
+    ['pie', {}, 'values', ['Region'], 'Values takes numeric columns. Region is text.'],
+    ['pie', {}, 'values', ['Region', 'Sales'], 'Values takes numeric columns. Region is text.'],
+    ['range', {}, 'end', ['Sales', 'Profit'], 'Range plots take one end column.'],
+    ['bar', {}, 'values', ['Sales', 'Profit'], 'Bar charts take one Values column.'],
+    ['pie', {}, 'labels', [], 'Pie charts need Labels.'],
+    ['line', {}, 'groupBy', [], undefined],
+    ['pie', { values: ['Sales'] }, 'values', ['Sales'], undefined],
+  ] satisfies [
+    GalleryTypeId,
+    object,
+    RoleId,
+    string[],
+    string | undefined,
+  ][])('checks %s %s %s %s', (id, current, role, columns, expected) => {
+    expect(checkAssignment(definition(id), current, role, columns, profile)).toBe(expected);
+  });
+});
+
+describe('Several Values', () => {
+  const stacked = chart('line', { ...vertical, color: group });
+  const step = {
+    id: 'stack',
+    owner: 'columns',
+    kind: 'stack',
+    columns: ['sales', 'profit'],
+    key: 'series',
+    value: 'amount',
+  } as const;
+
+  it('reads the stack columns as Values with no Group by', () => {
+    expect(readAssignment(stacked, [{ ...step, columns: [...step.columns] }])).toEqual({
+      labels: ['region'],
+      values: ['sales', 'profit'],
+    });
+  });
+
+  it.each([
+    ['Data-owned', { ...step, owner: 'data' as const }],
+    ['another key', { ...step, key: 'other' }],
+    ['another value', { ...step, value: 'other' }],
+  ])('keeps the plain reading when the stack is %s', (_, candidate) => {
+    expect(readAssignment(stacked, [{ ...candidate, columns: [...candidate.columns] }])).toEqual({
+      labels: ['region'],
+      values: ['amount'],
+      groupBy: ['series'],
+    });
+  });
+});

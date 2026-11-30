@@ -1,8 +1,10 @@
 /** The editor's inline notices and the actions that recover from failed saves. */
 
 import { type JSX, useState } from 'react';
+import type { StudioProject } from '../core/project';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
+import { RepeatFixes } from './RepeatFixes';
 import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
 import type { EditorNotice as EditorNoticeState } from './state/state';
 
@@ -89,6 +91,20 @@ function ConflictNotice(): JSX.Element {
   );
 }
 
+/** Keeps recovery actions only while the refused project remains current. */
+function RepeatNoticeActions({
+  repeats,
+}: {
+  repeats: NonNullable<EditorNoticeState['repeats']>;
+}): JSX.Element | null {
+  const { state, dispatch } = useEditor();
+  const present = state.history.present;
+  const [project, setProject] = useState<StudioProject | null>(present);
+  if (project && project !== present) setProject(null);
+  if (project !== present) return null;
+  return <RepeatFixes {...repeats} onApplied={() => dispatch({ type: 'noticeDismissed' })} />;
+}
+
 function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
   if (!selectNoticeOffersDownload(notice)) {
     return (
@@ -96,7 +112,12 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
         tone={notice.tone}
         isLive={notice.tone !== 'info'}
         title={notice.message}
-        actions={<DismissNotice />}
+        actions={
+          <>
+            {notice.repeats && <RepeatNoticeActions repeats={notice.repeats} />}
+            <DismissNotice />
+          </>
+        }
       />
     );
   }

@@ -18,8 +18,8 @@ function linesWithNotes(): StudioProject {
   const table = tableProject(
     importDelimited('year,value,Note,Source\n2019,1,a,x\n2020,2,b,y', () => String(++id)),
   );
-  const roles = { x: 'year', y: 'value', series: '', end: '' };
-  const charted = run(table, 'chartType.compose', { type: 'line', roles });
+  const assignment = { labels: ['year'], values: ['value'] };
+  const charted = run(table, 'chartType.choose', { type: 'line', assignment });
   if (!charted.ok) throw new Error(charted.message);
   const titled = run(charted.project, 'document.rename', { title: 'Notes chart' });
   if (!titled.ok) throw new Error(titled.message);

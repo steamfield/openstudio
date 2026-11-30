@@ -13,14 +13,26 @@ import {
   select,
   summarize,
 } from '../../test/data-step';
+import { rates } from '../../test/fixtures/phase-3-projects';
 import { expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
 const REPLACEMENT = { region: 'area', value: 'amount' };
 const REUSABLE_TITLE = 'A reusable comparison';
 
+async function chooseTable(studio: Studio) {
+  await goToTab(studio, 'Chart type');
+  const table = studio
+    .getByRole('grid', { name: 'Tables and maps', exact: true })
+    .getByRole('row', { name: 'Table', exact: true });
+  await table.click();
+  await expect.element(table).toHaveAttribute('aria-selected', 'true');
+  await goToStep(studio, 'Data');
+}
+
 async function replaceData(studio: Studio) {
   await importData(studio, 'region,value\nA,10\nB,30');
+  await chooseTable(studio);
   await goToTab(studio, 'Annotate');
   await studio.getByRole('textbox', { name: 'Title', exact: true }).fill(REUSABLE_TITLE);
   await studio.userEvent.tab();
@@ -56,14 +68,18 @@ async function leaveAndReturn(studio: Studio) {
   await goToStep(studio, 'Visualize');
 }
 
-test('the phone inspector keeps unfinished composition choices after visiting Data', async () => {
-  const studio = await renderStudio({ viewport: { width: 390, height: 844 } });
+test('the phone inspector keeps the Labels choice after visiting Data', async () => {
+  const studio = await renderStudio({
+    viewport: { width: 390, height: 844 },
+  });
+  await importData(studio, JSON.stringify(rates));
+  await goToStep(studio, 'Visualize');
   await openPhoneInspector(studio);
   await goToTab(studio, 'Chart type');
-  await choose(studio, 'Horizontal field', 'revenue');
+  await choose(studio, 'Labels', 'Revenue');
   await leaveAndReturn(studio);
   await goToTab(studio, 'Chart type');
-  await expect.element(select(studio, 'Horizontal field')).toHaveTextContent('revenue');
+  await expect.element(select(studio, 'Labels')).toHaveTextContent('Revenue');
 });
 
 test('the phone inspector keeps unfinished annotation fields after visiting Data', async () => {
@@ -106,11 +122,11 @@ test('suggestions can use an authored transform output and keep the source on re
   await goToTab(studio, 'Refine');
   await expect.element(select(studio, 'Y axis')).toHaveTextContent('average');
   await goToTab(studio, 'Chart type');
-  await choose(studio, 'Categories', 'region');
-  await choose(studio, 'Measure', 'average');
+  await choose(studio, 'Labels', 'region');
+  await choose(studio, 'Values', 'average');
   await studio
-    .getByRole('group', { name: 'Suggested for your data' })
-    .getByRole('button')
+    .getByRole('grid', { name: 'Suggested for your data' })
+    .getByRole('row', { name: 'Bar', exact: true })
     .first()
     .click();
   const project = await downloadProject(studio);
@@ -136,7 +152,9 @@ test('removing series grouping requires a data decision and keeps the current gr
   await openSection(studio, /^Colors\b/);
   await choose(studio, 'Color by', 'One color');
   const panel = studio.getByRole('tabpanel', { name: 'Refine' });
-  await expect.element(panel.getByRole('alert')).toMatchTextContent('filter or summarize');
+  await expect
+    .element(panel.getByRole('alert'))
+    .toMatchTextContent('6 categories repeat. Sum them, average them, or show a table.');
   await expect.element(select(panel, 'Color by')).toHaveTextContent('company');
   expect((await downloadProject(studio)).spec.encoding.color.field).toBe('company');
 });
@@ -186,15 +204,16 @@ test('hiding endpoint labels keeps their number format without a validation aler
 test('summarized data can become an annotated chart and export to SVG', async () => {
   const studio = await renderStudio();
   await importData(studio, SUMMARY_ROWS);
+  await chooseTable(studio);
   await summarize(studio, 'Mean', 'region', 'value');
   await goToTab(studio, 'Chart type');
-  await choose(studio, 'Horizontal field', 'value');
-  await choose(studio, 'Vertical field', 'region');
   const bars = studio
-    .getByRole('group', { name: 'Bars and columns' })
-    .getByRole('button', { name: 'Bars', exact: true });
+    .getByRole('grid', { name: 'Bars', exact: true })
+    .getByRole('row', { name: 'Bar', exact: true });
   await bars.click();
-  await expect.element(bars).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(bars).toHaveAttribute('aria-selected', 'true');
+  await choose(studio, 'Labels', 'region');
+  await choose(studio, 'Values', 'value');
   await goToTab(studio, 'Annotate');
   await choose(studio, 'Reference axis', 'X · vertical line');
   await studio.getByRole('textbox', { name: 'X anchor' }).fill('20');

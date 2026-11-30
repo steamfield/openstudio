@@ -20,7 +20,7 @@ export interface TableField {
 /** One column of a table spec. */
 type TableColumn = TableSpec['columns'][number];
 
-/** The priority `composeTable` gives every column after the first two. */
+/** The priority the Table build (`chart-types/table.ts`) gives every column after the first two. */
 const APPENDED_PRIORITY = 2;
 
 /** A hidden field's heading: the label kept from its column, else its field label, else the field. */
@@ -30,7 +30,7 @@ function hiddenHeading(spec: TableSpec, field: string, stored?: StoredTableColum
 
 /**
  * The shown columns in order, then the data fields no column shows, in data order (first
- * appearance across `spec.data`). Row identity fields are left out, as `composeTable` leaves them
+ * appearance across `spec.data`). Row identity fields are left out, as the Table build (`chart-types/table.ts`) leaves them
  * out of a new table.
  * @param columns The project's `columns`, whose `tableColumn` gives a hidden field its heading.
  */
@@ -77,7 +77,7 @@ export function moveColumn(spec: TableSpec, from: number, to: number): TableSpec
   return { ...spec, columns };
 }
 
-/** The column `composeTable` would give `field`, headed by its field label or the field. */
+/** The column the Table build (`chart-types/table.ts`) would give `field`, headed by its field label or the field. */
 function defaultColumn(spec: TableSpec, field: string): TableColumn {
   return {
     key: field,

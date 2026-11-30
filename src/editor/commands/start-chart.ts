@@ -74,7 +74,8 @@ function chartDestination(
     store: chart.store,
     now: Date.now,
     navigate(hash) {
-      if (chart.currentHash() === from) chart.openHash(hash, showChartType);
+      if (chart.currentHash() === from)
+        chart.openHash(hash, { showChartType, firstSuggestion: showChartType });
     },
   };
 }

@@ -118,3 +118,25 @@ test('a save in another tab updates the title and edited time in an open library
   await expect(libraryChart(libraryPage, SAMPLE_TITLE)).toHaveCount(0);
   await expect.poll(() => libraryEditedTime(libraryPage, 'Updated from second tab')).toBe('Edited just now');
 });
+
+test('a real reload after undoing the first suggestion keeps the table', async ({ page }) => {
+  await openLibrary(page);
+  await page.getByRole('link', { name: 'New chart', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Or paste data' }).fill(
+    'year,company,revenue\n2021,Apple,10\n2021,Microsoft,20\n2022,Apple,12\n2022,Microsoft,22',
+  );
+  await page.getByRole('button', { name: 'Create chart' }).click();
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await expect(undo).toHaveAccessibleDescription('Change chart type to Line');
+  expect((await downloadProject(page)).chartType).toBe('line');
+  await undo.click();
+  await expect(undo).toBeDisabled();
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+  // The boundary is a real reload: the opening flag lives in history.state, which survives it.
+  await page.reload();
+  await expect(page.getByRole('banner').getByRole('status')).toHaveText('Saved');
+  const project = await downloadProject(page);
+  expect(project.chartType).toBe('table');
+  expect(project.spec.type).toBe('table');
+  await expect(undo).toBeDisabled();
+});

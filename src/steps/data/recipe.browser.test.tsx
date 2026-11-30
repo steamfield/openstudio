@@ -9,6 +9,7 @@ import {
   goToTab,
   groupBy,
   importData,
+  importTable,
   preview,
   recipe,
   type Studio,
@@ -111,7 +112,7 @@ test('the CSV buttons download all source rows and only the plotted rows, respec
 });
 
 async function openColumnsSummary(studio: Studio) {
-  await importData(studio, REGIONS);
+  await importTable(studio, REGIONS);
   await summarize(studio, 'Count of rows', 'region');
   const project = await downloadProject(studio);
   project.recipe = [
@@ -148,7 +149,7 @@ test('clearing Data preparation preserves the summary managed in Columns', async
 
 test('a mean excludes missing measurements', async () => {
   const studio = await renderStudio();
-  await importData(studio, SUMMARY_ROWS);
+  await importTable(studio, SUMMARY_ROWS);
   await summarize(studio, 'Mean', 'region', 'value');
   await showData(studio, 'Prepared data');
   await expectPrepared(studio, 'North 10', 'South 30');
@@ -156,7 +157,7 @@ test('a mean excludes missing measurements', async () => {
 
 test('JSON apply and project reopen preserve the recipe and source rows', async () => {
   const studio = await renderStudio();
-  await importData(studio, SUMMARY_ROWS);
+  await importTable(studio, SUMMARY_ROWS);
   await summarize(studio, 'Mean', 'region', 'value');
   await showData(studio, 'Prepared data');
 

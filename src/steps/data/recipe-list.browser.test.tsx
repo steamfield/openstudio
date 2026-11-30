@@ -11,6 +11,7 @@ import {
   downloadProject,
   goToStep,
   importData,
+  importTable,
   recipe,
   type Studio,
   summarize,
@@ -210,7 +211,7 @@ test('each step’s buttons are named with the step they act on', async () => {
 
 test('Summarize rows still works under the list and its step is listed', async () => {
   const studio = await renderStudio();
-  await importData(studio, REGIONS);
+  await importTable(studio, REGIONS);
   await goToStep(studio, 'Data');
   await summarize(studio, 'Sum', 'region', 'value');
 

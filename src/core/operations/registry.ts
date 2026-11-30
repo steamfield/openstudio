@@ -1,5 +1,6 @@
 import { annotateOperations } from './annotate';
 import { chartTypeOperations } from './chart-type';
+import { columnOperations } from './columns';
 import { dataOperations } from './data';
 import { documentOperations } from './document';
 import { layoutOperations } from './layout';
@@ -35,6 +36,7 @@ const AREA_OPERATIONS = [
   recipeStackOperations,
   recipeStepOperations,
   chartTypeOperations,
+  columnOperations,
   refineChartOperations,
   refineTableMapOperations,
   tableColumnLayoutOperations,

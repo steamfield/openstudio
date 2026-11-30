@@ -9,6 +9,7 @@ import {
   downloadProject,
   goToStep,
   importData,
+  importTable,
   preview,
   readAs,
   type Studio,
@@ -26,7 +27,7 @@ function grid(studio: Studio) {
 
 test('editing a source cell updates the chart preview', async () => {
   const studio = await renderStudio();
-  await importData(studio, OBSERVATIONS);
+  await importTable(studio, OBSERVATIONS);
   await editCell(studio, 'value', 1, '90.5');
   await goToStep(studio, 'Visualize');
   await expect

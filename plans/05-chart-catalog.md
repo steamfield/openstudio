@@ -1,8 +1,8 @@
 # 05. Chart type gallery and catalog
 
-> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Status:** PLANNED (2026-11-29). The technical RFC is reviewed and the execution plan is written and critiqued; not started. Next: run the execution plan under `ce:deliver`
 > **Technical RFC:** [technical/05-chart-catalog.md](technical/05-chart-catalog.md) (reviewed 2026-11-29)
-> **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
+> **Execution plan:** [sprint-chart-catalog.md](sprint-chart-catalog.md) (critiqued, not started)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)

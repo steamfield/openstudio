@@ -1,0 +1,104 @@
+/** Settings transfer between chart types. */
+import type {
+  Annotation,
+  ChartSpec,
+  DataRow,
+  Encoding,
+  EncodingChannel,
+} from '@opendata-ai/openchart-core';
+import { encodingRows } from '../composition';
+import { chartOf, type SupportedSpec } from '../spec-kind';
+
+/**
+ * Keeps accessibility, annotations that fit the new axes, and colors for remaining values.
+ * @throws {Error} When encodingRows cannot run the destination's authored transforms.
+ */
+export function carryOver(previous: SupportedSpec, next: SupportedSpec): SupportedSpec {
+  const a11y = 'a11y' in previous ? previous.a11y : undefined;
+  const chart = chartOf(next);
+  if (!chart) return { ...next, a11y };
+  const rows = encodingRows(next);
+  const before = chartOf(previous);
+  const carried = {
+    ...chart,
+    a11y,
+    annotations: before?.annotations?.filter((note) => annotationFits(note, chart, rows)),
+  };
+  carried.encoding = { ...chart.encoding };
+  carried.encoding.color = carryColors(before?.encoding.color, chart.encoding.color, rows);
+  return carried;
+}
+
+/** Checks every anchor against its destination axis, including both range endpoints. */
+function annotationFits(note: Annotation, chart: ChartSpec, rows: readonly DataRow[]): boolean {
+  const { x, y } = chart.encoding;
+  if (!x && !y) return false;
+  const xs = note.type === 'range' ? [note.x1, note.x2] : [note.x];
+  const ys = note.type === 'range' ? [note.y1, note.y2] : [note.y];
+  return (
+    xs.every((value) => value === undefined || anchorFits(value, x, rows)) &&
+    ys.every((value) => value === undefined || anchorFits(value, y, rows))
+  );
+}
+
+/** Checks membership for categories and the observed extent for continuous axes. */
+function anchorFits(
+  value: string | number,
+  channel: EncodingChannel | undefined,
+  rows: readonly DataRow[],
+): boolean {
+  if (!channel) return false;
+  const values = rows.map((row) => row[channel.field]);
+  if (channel.type === 'nominal' || channel.type === 'ordinal')
+    return values.some((candidate) => categoryValue(candidate) === String(value));
+  if (channel.type === 'quantitative' && typeof value !== 'number') return false;
+  const position = axisNumber(value, channel.type);
+  if (!Number.isFinite(position)) return false;
+  const numbers = values
+    .map((candidate) => axisNumber(candidate, channel.type))
+    .filter(Number.isFinite);
+  return (
+    numbers.some((candidate) => candidate <= position) &&
+    numbers.some((candidate) => candidate >= position)
+  );
+}
+
+/** Reads date timestamps or numeric values without coercing missing values to zero. */
+function axisNumber(value: unknown, type: EncodingChannel['type']): number {
+  if (type === 'temporal' && (typeof value === 'string' || typeof value === 'number'))
+    return new Date(value).getTime();
+  if (type === 'quantitative' && typeof value === 'string' && value.trim() !== '')
+    return Number(value);
+  return typeof value === 'number' ? value : Number.NaN;
+}
+
+/** A non-stringifiable cell cannot match a scalar annotation or scale key. */
+function categoryValue(value: unknown): string | undefined {
+  try {
+    return String(value);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Transfers matching domain/range pairs only when the destination has no authored scale. */
+function carryColors(
+  previous: Encoding['color'],
+  next: Encoding['color'],
+  rows: readonly DataRow[],
+): Encoding['color'] {
+  if (!next || !('field' in next) || next.scale) return next;
+  if (!previous || !('field' in previous)) return next;
+  const { domain, range } = previous.scale ?? {};
+  if (!domain || !range) return next;
+  const values = new Set(rows.map((row) => categoryValue(row[next.field])));
+  const keptDomain = domain.slice();
+  const keptRange = range.slice(0, domain.length);
+  for (let index = domain.length - 1; index >= 0; index--) {
+    if (index < range.length && values.has(String(domain[index]))) continue;
+    keptDomain.splice(index, 1);
+    keptRange.splice(index, 1);
+  }
+  if (!keptDomain.length) return next;
+  return { ...next, scale: { domain: keptDomain, range: keptRange } };
+}

@@ -18,9 +18,9 @@ type Row = Record<string, unknown>;
 function linesOfRate(): StudioProject {
   let id = 0;
   const table = tableProject(importDelimited('Year,Rate\n2019,3.5\n2020,6.1', () => String(++id)));
-  const charted = run(table, 'chartType.compose', {
+  const charted = run(table, 'chartType.choose', {
     type: 'line',
-    roles: { x: 'Year', y: 'Rate', series: '', end: '' },
+    assignment: { labels: ['Year'], values: ['Rate'] },
   });
   if (!charted.ok) throw new Error(charted.message);
   return charted.project;

@@ -16,6 +16,7 @@ import {
   filterRows,
   goToStep,
   importData,
+  importTable,
   recipe,
   type Studio,
   select,
@@ -175,7 +176,7 @@ test('a saved file with today’s single equality filter opens showing one condi
 
 test('a greater-than filter is not the Data step’s filter, and a summary goes after it', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, REGIONS);
+  await importTable(studio, REGIONS);
   const recipeSection = (meta: string) =>
     studio.getByRole('button', { name: `Recipe ${meta}`, exact: true });
   await expect.element(recipeSection('No steps')).toBeVisible();

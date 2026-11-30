@@ -1,192 +1,106 @@
-/**
- * Operations for the Chart type tab: compositions, roles and suggestions.
- */
-import type { DesignQuestion } from '@opendata-ai/openchart-core';
-import { type RecommendationRoles, recommendCompositions } from '@opendata-ai/openchart-engine';
-import { pickedSpec, suggestionSpec, TILE_NAMES } from '../chart-type';
-import {
-  type Composition,
-  CompositionError,
-  type CompositionRoles,
-  compose,
-  defaultRoles,
-  encodingRows,
-  isComposition,
-} from '../composition';
-import { type StudioProject, updateSpec } from '../project';
-import { chartOf, type SupportedSpec } from '../spec-kind';
+/** Operations for choosing a gallery type or the first buildable suggestion. */
+import { CHART_TYPE_LABELS, type ChartTypeId, deriveChartType } from '../chart-type';
+import { autoAssign, profileColumns, readAssignment } from '../chart-types/assign';
+import { CHART_TYPES, chartTypeDef } from '../chart-types/registry';
+import { suggestChartTypes } from '../chart-types/suggest';
+import type { ColumnAssignment, RoleId } from '../chart-types/types';
+import { CompositionError, encodingRows } from '../composition';
+import type { StudioProject } from '../project';
+import { buildColumnAssignment, columnInputSpec } from './columns';
 import {
   callInput,
   defineOperation,
+  readColumnNames,
   readObject,
   readOneOf,
   readOptional,
-  readString,
 } from './define';
-import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
+import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
-interface SuggestionQuery {
-  question: DesignQuestion;
-  roles: RecommendationRoles;
-}
+const ROLE_IDS: readonly RoleId[] = ['labels', 'values', 'end', 'groupBy', 'x', 'y', 'size'];
+const TYPE_IDS: readonly ChartTypeId[] = [...CHART_TYPES.map((def) => def.id), 'map', 'custom'];
 
-interface SuggestionInput {
-  id: string;
-  query?: SuggestionQuery;
-}
-
-const DESIGN_QUESTIONS = [
-  'comparison',
-  'change',
-  'distribution',
-  'composition',
-  'geography',
-  'relationships',
-] as const;
-
-const RECOMMENDATION_ROLES = ['category', 'measure', 'time', 'series', 'secondMeasure'] as const;
-
-function readComposition(input: unknown): Composition {
-  const type = readString(input, 'type');
-  if (isComposition(type)) return type;
-  throw new OperationInputError(`“type” must be one of ${Object.keys(TILE_NAMES).join(', ')}.`);
-}
-
-function readCompositionRoles(input: unknown): CompositionRoles {
-  readObject(input, 'roles');
-  return {
-    x: readString(input, ['roles', 'x']),
-    y: readString(input, ['roles', 'y']),
-    series: readString(input, ['roles', 'series']),
-    end: readString(input, ['roles', 'end']),
-  };
-}
-
-function readRecommendationRoles(input: unknown): RecommendationRoles {
-  readObject(input, 'roles');
-  const roles: RecommendationRoles = {};
-  for (const role of RECOMMENDATION_ROLES) {
-    const field = readOptional(input, ['roles', role], readString);
-    if (field !== undefined) roles[role] = field;
+function readColumnAssignment(input: unknown): ColumnAssignment {
+  const assigned = readObject(input, 'assignment');
+  const assignment: ColumnAssignment = {};
+  for (const role of ROLE_IDS) {
+    if (Object.hasOwn(assigned, role))
+      assignment[role] = readColumnNames(input, ['assignment', role]);
   }
-  return roles;
+  return assignment;
 }
 
-function readSuggestionInput(input: unknown): SuggestionInput {
-  const id = readString(input, 'id');
-  const question = readOptional(input, 'question', (from, field) =>
-    readOneOf(from, field, DESIGN_QUESTIONS),
-  );
-  const roles = readOptional(input, 'roles', readRecommendationRoles);
-  if (question === undefined && roles === undefined) return { id };
-  return {
-    id,
-    query: {
-      // Each half of the query is required once the other is given.
-      question: question ?? readOneOf(input, 'question', DESIGN_QUESTIONS),
-      roles: roles ?? readRecommendationRoles(input),
-    },
-  };
-}
-
-/** The recommendation query implied by an existing chart's encodings. */
-function defaultSuggestionQuery(spec: SupportedSpec): SuggestionQuery {
-  const encoding = chartOf(spec)?.encoding;
-  const x = encoding?.x;
-  const y = encoding?.y;
-  const time = x?.type === 'temporal' ? x.field : y?.type === 'temporal' ? y.field : undefined;
-  const measure =
-    x?.type === 'quantitative' ? x.field : y?.type === 'quantitative' ? y.field : undefined;
-  if (time)
-    return {
-      question: 'change',
-      roles: { time, measure, series: defaultRoles(spec).series || undefined },
-    };
-  if (x?.type === 'quantitative' && y?.type === 'quantitative') {
-    return { question: 'relationships', roles: { measure, secondMeasure: y.field } };
-  }
-  const category = x?.type === 'quantitative' ? y?.field : x?.field;
-  if (category) return { question: 'comparison', roles: { category, measure } };
-  return { question: 'distribution', roles: { measure } };
-}
-
-function findSuggestion(spec: SupportedSpec, { id, query }: SuggestionInput) {
-  const { question, roles } = query ?? defaultSuggestionQuery(spec);
-  const { recommendations } = recommendCompositions(encodingRows(spec), question, roles);
-  const suggestion = recommendations.find((recommendation) => recommendation.id === id);
-  if (suggestion) return suggestion;
-  throw new OperationRefusedError(`The suggestion “${id}” is unavailable for these fields.`);
-}
-
-function applyComposition(
+function choose(
   project: StudioProject,
-  type: Composition,
-  buildSpec: () => SupportedSpec | null,
+  type: ChartTypeId,
+  context: OperationContext,
+  assignment?: ColumnAssignment,
 ): StudioProject {
+  const def = chartTypeDef(type);
+  if (!def) throw new OperationRefusedError('Choose a chart type from the gallery.');
+  if (assignment === undefined && deriveChartType(project.spec) === type) return project;
+  const inputSpec = columnInputSpec(project);
+  const profile = profileColumns(inputSpec);
+  const reason = def.fits(profile);
+  if (reason) throw new OperationRefusedError(reason);
+  const columns =
+    assignment ??
+    autoAssign(def, profile, encodingRows(inputSpec), readAssignment(project.spec, project.recipe));
   try {
-    const spec = buildSpec();
-    return spec ? { ...updateSpec(project, spec), chartType: type } : project;
+    return buildColumnAssignment(project, def, columns, context);
   } catch (cause) {
     if (!(cause instanceof CompositionError)) throw cause;
     throw new OperationRefusedError(cause.message, { cause });
   }
 }
 
-function compositionLabel(type: Composition, { x, y }: CompositionRoles): string {
-  if (type === 'table') return 'Apply Table composition';
-  const axes = type === 'histogram' ? `${x} across` : `${x} across and ${y} up`;
-  return `Plot ${axes} as ${TILE_NAMES[type]}`;
+function firstSuggestion(project: StudioProject, context: OperationContext): StudioProject {
+  const inputSpec = columnInputSpec(project);
+  const profile = profileColumns(inputSpec);
+  for (const type of suggestChartTypes(profile)) {
+    const def = chartTypeDef(type)!;
+    const assignment = autoAssign(
+      def,
+      profile,
+      encodingRows(inputSpec),
+      readAssignment(project.spec, project.recipe),
+    );
+    try {
+      return choose(project, type, context, assignment);
+    } catch (cause) {
+      if (!(cause instanceof OperationRefusedError)) throw cause;
+    }
+  }
+  throw new OperationRefusedError('Choose a chart type.');
 }
 
-/** Every operation in this area, in the order the registry lists them. */
+/**
+ * The chart type operations in registry order.
+ * @throws {OperationInputError} When an input has an unknown type or invalid assignment.
+ * @throws {OperationRefusedError} When the requested type cannot be built.
+ * @throws {Error} When a build fails unexpectedly.
+ */
 export const chartTypeOperations = [
-  /**
-   * Chooses a chart `type` using optional draft `roles`.
-   * When `roles` is omitted, the operation uses the project's current encoding roles.
-   * For a map or table, it uses the first two available fields.
-   */
   defineOperation({
     name: 'chartType.choose',
-    callInput: callInput<{ type: Composition; roles?: CompositionRoles }>(),
-    parse(input) {
-      return {
-        type: readComposition(input),
-        roles: readOptional(input, 'roles', readCompositionRoles),
-      };
-    },
-    label: ({ type }) => `Change chart type to ${TILE_NAMES[type]}`,
-    run: (project, { type, roles }) =>
-      applyComposition(project, type, () =>
-        pickedSpec(project.spec, type, roles, project.chartType),
-      ),
-  }),
-  defineOperation({
-    name: 'chartType.compose',
-    callInput: callInput<{ type: Composition; roles: CompositionRoles }>(),
+    callInput: callInput<{ type: ChartTypeId; assignment?: ColumnAssignment }>(),
     parse: (input) => ({
-      type: readComposition(input),
-      roles: readCompositionRoles(input),
+      type: readOneOf(input, 'type', TYPE_IDS),
+      assignment: readOptional(input, 'assignment', readColumnAssignment),
     }),
-    label: ({ type, roles }) => compositionLabel(type, roles),
-    run: (project, { type, roles }) =>
-      applyComposition(project, type, () => compose(project.spec, type, roles)),
+    label: ({ type }) =>
+      `Change chart type to ${chartTypeDef(type)?.name ?? CHART_TYPE_LABELS[type]}`,
+    run: (project, { type, assignment }, context) => choose(project, type, context, assignment),
   }),
-  /**
-   * Applies a suggestion by `id`. Supply optional `question` and `roles` together.
-   * With both omitted, the project's encodings supply the roles. The question
-   * defaults to `change` for a temporal axis, `relationships` for two numeric axes,
-   * `comparison` for a category axis, or `distribution` otherwise.
-   * @throws {OperationRefusedError} When the computed suggestions omit `id` or the suggestion uses an unsupported chart type.
-   */
   defineOperation({
-    name: 'chartType.applySuggestion',
-    callInput: callInput<{ id: string; question?: DesignQuestion; roles?: RecommendationRoles }>(),
-    parse: readSuggestionInput,
-    label: (input, project) => `Use the suggestion “${findSuggestion(project.spec, input).title}”`,
-    run(project, input) {
-      const spec = suggestionSpec(project.spec, findSuggestion(project.spec, input));
-      if (spec) return updateSpec(project, spec);
-      throw new OperationRefusedError('This suggestion uses a chart type the editor cannot show.');
+    name: 'chartType.applyFirstSuggestion',
+    callInput: callInput<Record<string, never>>(),
+    parse(input) {
+      readObject(input, []);
+      return {};
     },
+    label: (_input, _before, after) =>
+      `Change chart type to ${chartTypeDef(deriveChartType(after.spec))?.name}`,
+    run: (project, _input, context) => firstSuggestion(project, context),
   }),
 ] as const satisfies readonly AnyOperationDef[];

@@ -54,9 +54,9 @@ export const overlayReducers = {
   dialogClosed: (state) => ({ ...state, dialog: null, importDraft: null, patch: null }),
   dataCellRevealed: (state, { cell }) => ({ ...state, revealedCell: cell }),
   dataCellRevealHandled: (state) => ({ ...state, revealedCell: null }),
-  noticeShown: (state, { message, tone = 'info' }) => ({
+  noticeShown: (state, { message, tone = 'info', repeats }) => ({
     ...state,
-    notice: { tone, message, source: 'command' },
+    notice: { tone, message, source: 'command', ...(repeats && { repeats }) },
   }),
   noticeDismissed: (state) => ({ ...state, notice: null }),
   saveScheduled: (state) =>

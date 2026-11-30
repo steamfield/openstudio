@@ -20,6 +20,7 @@ import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
 import { createCommands, type EditorCommands } from './commands/commands';
+import { useFirstSuggestion } from './first-suggestion';
 import { openLibrary, useOpenChart } from './open-chart';
 import { useUndoKeys } from './shortcuts';
 import {
@@ -228,9 +229,17 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
           route,
           isOpen: session !== null,
           currentHash: () => location.hash,
-          openHash(hash, showChartType) {
+          openHash(hash, { showChartType, firstSuggestion }) {
             location.hash = hash;
-            if (showChartType) history.replaceState({ visualizeTab: 'chart-type' }, '');
+            if (showChartType || firstSuggestion)
+              history.replaceState(
+                {
+                  ...history.state,
+                  ...(showChartType && { visualizeTab: 'chart-type' }),
+                  ...(firstSuggestion && { firstSuggestion: true }),
+                },
+                '',
+              );
           },
           openLibrary,
           reload,
@@ -240,6 +249,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
       }),
     [navigate, store, chartId, route, session, reload, save, flush],
   );
+  useFirstSuggestion(session, commands, state.history.present.spec);
   const derived = useDerivedValues(state, route);
   const api: EditorApi = {
     ...commands,

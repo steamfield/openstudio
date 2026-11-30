@@ -1,28 +1,43 @@
-/** The Chart type tab's notice, field roles, suggestions and gallery. */
+/** Wires the Chart type tab's sections to one refusal state. */
 import type { JSX } from 'react';
-import type { SupportedSpec } from '../../../core/spec-kind';
+import { profileColumns, readAssignment } from '../../../core/chart-types/assign';
+import { columnInputSpec } from '../../../core/operations/columns';
 import { useEditor } from '../../../editor/EditorProvider';
-import { CompositionFields } from './CompositionFields';
+import { ColumnsSection } from './ColumnsSection';
+import { CommitAlert } from './CommitAlert';
 import { CustomChartNotice } from './CustomChartNotice';
 import { Suggestions } from './Suggestions';
 import { Gallery } from './TypeGallery';
+import { useCommitFailure } from './useCommitFailure';
 
-function compositionKey(spec: SupportedSpec): string {
-  return JSON.stringify([
-    spec.data[0] && Object.keys(spec.data[0]),
-    'type' in spec ? spec.type : spec.mark,
-  ]);
-}
-
-/** The Chart type tab. */
+/**
+ * Shows the chart type sections with shared operation commands and failures.
+ * @throws {Error} When preceding recipe steps cannot prepare their rows.
+ */
 export function ChartTypeTab(): JSX.Element {
-  const { spec } = useEditor();
+  const commands = useEditor();
+  const { spec } = commands;
+  const inputSpec = columnInputSpec(commands.state.history.present);
+  const profile = profileColumns(inputSpec);
+  const assignment = readAssignment(spec, commands.state.history.present.recipe);
+  const commit = useCommitFailure(spec);
+  const props = { spec, profile, commands, commit };
   return (
     <div className="grid">
       <CustomChartNotice />
-      <CompositionFields key={compositionKey(spec)} />
-      <Suggestions />
-      <Gallery />
+      <ColumnsSection {...props} assignment={assignment} />
+      <Suggestions
+        {...props}
+        inputSpec={inputSpec}
+        assignment={assignment}
+        question={commands.state.question ?? undefined}
+      />
+      <Gallery {...props} />
+      <CommitAlert
+        failure={commit.failure}
+        onApplied={commit.clear}
+        onRefused={(message) => commit.attempt(() => ({ ok: false, reason: 'refused', message }))}
+      />
     </div>
   );
 }

@@ -30,8 +30,8 @@ const STACK_LABEL = 'Stacked 3 columns into company / revenue';
 function stackedLines(): StudioProject {
   const wide = 'year,Apple,Microsoft,Alphabet\n2019,260,126,162\n2020,274,143,183';
   const stacked = prepareProject(tableProject(importDelimited(wide, counter())), [companies]);
-  const roles = { x: 'year', y: 'revenue', series: 'company', end: '' };
-  return after(stacked, 'chartType.compose', { type: 'line', roles });
+  const assignment = { labels: ['year'], values: ['revenue'], groupBy: ['company'] };
+  return after(stacked, 'chartType.choose', { type: 'line', assignment });
 }
 
 /** `[year, company, revenue]` for each prepared row, in order. */

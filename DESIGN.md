@@ -149,6 +149,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
 | Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
+| MultiSelect | One trigger with a `line-control` edge and a caret shows the selection ("Apple, Microsoft and 3 more"); a checked list opens in a popover. The field's help sits under the control in `type-caption` |
 | Text input, textarea | A `line-control` edge. Format strings use `type-data` |
 | Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
@@ -164,6 +165,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Code block | A `line` frame with a `panel` title bar and a text "Copy" button |
 | Status badge | A 7px square marker and a word |
 | Chart-type tile | A `line` edge, a monochrome thumbnail and a name; the selected tile has an `accent` edge |
+| Tile grid | One grid per group; arrow keys move within a group and Tab moves between groups. A dimmed tile keeps focus and its reason; the selected tile has an `accent` edge |
 | Data grid | Cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned |
 | Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
 

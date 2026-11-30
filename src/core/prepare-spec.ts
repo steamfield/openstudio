@@ -3,7 +3,7 @@
 import type { DataRow, FieldMetadata } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { markOf } from './chart-type';
-import { assertCompositionObservations } from './composition';
+import { assertCompositionObservations, encodingRows } from './composition';
 import { fieldType } from './document';
 import { ProjectFormatError } from './errors';
 import { hiddenColumns, keepsBrokenSteps, lastGoodRows, withoutColumns } from './last-good-rows';
@@ -128,7 +128,7 @@ function referencedFields(value: unknown, fields: Set<string>): void {
 /**
  * Checks referenced fields and chart observations after rebuilding the spec.
  * @throws Error when preparation removes referenced fields, conflicts with authored transforms,
- * or creates overlapping observations.
+ * creates overlapping observations, or OpenChart cannot run authored transforms.
  * @throws TypeError when chart data cannot be serialized.
  */
 function checkVisualization(
@@ -157,12 +157,8 @@ function checkVisualization(
         `Preparation removes fields used by this visualization: ${missing.join(', ')}. Include them in Group by, or change to a table first.`,
       );
   }
-  if (
-    !('type' in spec) &&
-    !spec.transform?.length &&
-    JSON.stringify(spec.data) !== JSON.stringify(project.spec.data)
-  ) {
-    assertCompositionObservations(markOf(spec), spec.encoding, spec.data);
+  if (!('type' in spec) && JSON.stringify(spec.data) !== JSON.stringify(project.spec.data)) {
+    assertCompositionObservations(markOf(spec), spec.encoding, encodingRows(spec));
   }
 }
 

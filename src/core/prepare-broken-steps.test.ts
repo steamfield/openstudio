@@ -150,9 +150,9 @@ describe('column changes while a step is broken', () => {
     const start = tableProject(
       importDelimited('Region,Value,Note,Extra\nNorth,10,s1,a\nSouth,20,s2,b', counter('r')),
     );
-    const bar = afterOperation(start, 'chartType.compose', {
-      type: 'bar',
-      roles: { x: 'Region', y: 'Value', series: '', end: '' },
+    const bar = afterOperation(start, 'chartType.choose', {
+      type: 'column',
+      assignment: { labels: ['Region'], values: ['Value'] },
     });
     const filtered = afterOperation(bar, 'recipe.setFilter', {
       match: 'all',

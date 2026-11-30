@@ -1,9 +1,12 @@
 /** Library rows show stored SVG thumbnails as empty-alt images and fall back to type drawings. */
 
 import { expect, test } from 'vitest';
+import { render } from 'vitest-browser-react/pure';
+import { CHART_TYPE_LABELS, type ChartTypeId } from '../core/chart-type';
 import { newProject } from '../core/project';
 import { isSupported } from '../core/spec-kind';
 import { referencePatterns } from '../samples/patterns';
+import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
 import { openStore } from '../store/open-store';
 import { renameDocument } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
@@ -83,4 +86,77 @@ test('a saved map row shows the map drawing instead of a stored thumbnail', asyn
   const mapRow = (await mapLink.findElement()).closest('li');
   expect(mapRow?.querySelector('img')).toBeNull();
   expect(mapRow?.querySelector('svg[viewBox="0 0 88 56"]')).not.toBeNull();
+});
+
+const sketchByType: Record<ChartTypeId, ThumbnailKind> = {
+  bar: 'bar',
+  'stacked-bar': 'stacked-bar',
+  'grouped-bar': 'grouped-bar',
+  'split-bars': 'split-bars',
+  dot: 'dot',
+  column: 'column',
+  'stacked-column': 'stacked-column',
+  'grouped-column': 'grouped-column',
+  'stacked-area': 'stacked-area',
+  pie: 'pie',
+  donut: 'donut',
+  'election-donut': 'election-donut',
+  line: 'line',
+  area: 'area',
+  point: 'point',
+  lollipop: 'lollipop',
+  range: 'range',
+  histogram: 'histogram',
+  table: 'table',
+  map: 'map',
+  custom: 'arc',
+};
+
+test('every stored chart type label maps to its own sketch and unknown labels map to arc', async () => {
+  const studio = await renderStudio();
+  const { store } = await openStore();
+  const [original] = await store.list();
+  const record = await store.get(original.id);
+  if (!record) throw new Error('Expected the seeded chart.');
+  const cases = [
+    ...Object.entries(sketchByType).map(([id, kind]) => ({
+      label: CHART_TYPE_LABELS[id as ChartTypeId],
+      kind,
+    })),
+    { label: 'A future chart', kind: 'arc' },
+  ];
+  for (const [index, { label }] of cases.entries()) {
+    await store.put({
+      meta: {
+        ...record.meta,
+        id: `sketch-${index}`,
+        title: label,
+        typeLabel: label,
+        thumbnail: undefined,
+      },
+      body: record.body,
+    });
+  }
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const reference = await render(
+    <div>
+      {cases.map(({ label, kind }) => (
+        <div key={label}>
+          <ChartThumbnail kind={kind as ThumbnailKind} />
+        </div>
+      ))}
+    </div>,
+  );
+  const expected = Array.from(reference.container.querySelectorAll('svg'), (svg) => svg.outerHTML);
+  const actual: { label: string; drawing: string }[] = [];
+  for (const { label } of cases) {
+    const link = studio.getByRole('link', { name: label, exact: true });
+    await expect.element(link).toBeVisible();
+    const row = (await link.findElement()).closest('li');
+    const drawing = row?.querySelector('svg[viewBox="0 0 88 56"]');
+    if (!drawing) throw new Error(`Expected a sketch for ${label}.`);
+    actual.push({ label, drawing: drawing.outerHTML });
+  }
+  expect(actual).toEqual(cases.map(({ label }, index) => ({ label, drawing: expected[index] })));
+  expect(new Set(expected.slice(0, -2)).size).toBe(expected.length - 2);
 });

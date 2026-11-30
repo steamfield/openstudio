@@ -34,7 +34,7 @@ export interface OperationDef<I, N extends OperationName = OperationName, W = un
    */
   parse(input: unknown): I;
   /** Sentence case, no final period, names what changed: "Change chart type to Lines", "Rename to “Jobs”". */
-  label(input: I, project: StudioProject): string;
+  label(input: I, before: StudioProject, after: StudioProject): string;
   /**
    * The project after the change, or the project with a sentence for the author to read once
    * (a replace that dropped a column, fields chosen again). Never mutates `project`.

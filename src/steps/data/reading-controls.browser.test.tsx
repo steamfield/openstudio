@@ -27,9 +27,9 @@ function pasted(text: string): StudioProject {
 
 /** `pasted(text)` drawn as Lines of `y` by `x`. */
 function lines(text: string, x: string, y: string): StudioProject {
-  return after(pasted(text), 'chartType.compose', {
+  return after(pasted(text), 'chartType.choose', {
     type: 'line',
-    roles: { x, y, series: '', end: '' },
+    assignment: { labels: [x], values: [y] },
   });
 }
 

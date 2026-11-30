@@ -213,8 +213,8 @@ describe('a chart over a stack', () => {
       key: 'company',
       value: 'revenue',
     });
-    const roles = { x: 'year', y: 'revenue', series: 'company', end: '' };
-    return applying(stacked, 'chartType.compose', { type: 'line', roles });
+    const assignment = { labels: ['year'], values: ['revenue'], groupBy: ['company'] };
+    return applying(stacked, 'chartType.choose', { type: 'line', assignment });
   }
 
   it('identifies each plotted row by its stack identity, not by the source row that repeats', () => {

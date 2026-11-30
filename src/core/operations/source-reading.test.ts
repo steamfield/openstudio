@@ -201,9 +201,9 @@ describe('hidden columns through the header row and the swap', () => {
 
   /** A bar chart on the first two columns of `SECRETS` read as headings, with `secret1` hidden. */
   function hiddenSecrets(): StudioProject {
-    const bar = applied(pasted(SECRETS), 'chartType.compose', {
-      type: 'bar',
-      roles: { x: 'North', y: '10', series: '', end: '' },
+    const bar = applied(pasted(SECRETS), 'chartType.choose', {
+      type: 'column',
+      assignment: { labels: ['North'], values: ['10'] },
     }).project;
     return applied(bar, 'data.setColumnHidden', { column: 'secret1', hidden: true }).project;
   }
@@ -237,9 +237,9 @@ describe('hidden columns through the header row and the swap', () => {
   });
 
   it('refuses a swap while a column is hidden, and swaps once it is shown', () => {
-    const bar = applied(pasted(ITEMS), 'chartType.compose', {
-      type: 'bar',
-      roles: { x: 'item', y: 'Q1', series: '', end: '' },
+    const bar = applied(pasted(ITEMS), 'chartType.choose', {
+      type: 'column',
+      assignment: { labels: ['item'], values: ['Q1'] },
     }).project;
     const start = applied(bar, 'data.setColumnHidden', { column: 'Q3', hidden: true }).project;
     expect(run(start, 'data.transpose', {})).toMatchObject({

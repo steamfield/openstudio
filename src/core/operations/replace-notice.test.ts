@@ -18,8 +18,8 @@ function counter(): () => string {
 /** A pasted table charted as Lines of value by year, so Note is read by nothing. */
 function lineOfValues(): StudioProject {
   const table = tableProject(importDelimited('year,value,Note\n2019,1,a\n2020,2,b', counter()));
-  const roles = { x: 'year', y: 'value', series: '', end: '' };
-  const charted = run(table, 'chartType.compose', { type: 'line', roles });
+  const assignment = { labels: ['year'], values: ['value'] };
+  const charted = run(table, 'chartType.choose', { type: 'line', assignment });
   if (!charted.ok) throw new Error(charted.message);
   return charted.project;
 }

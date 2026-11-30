@@ -1,6 +1,7 @@
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { stockPerformance } from '../../samples/data';
+import { goToTab, importData } from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
@@ -136,3 +137,40 @@ test('table CSV export on a phone hands every column and row to the browser', as
     stockPerformance.data.map((row) => TABLE_COLUMNS.map((column) => String(row[column]))),
   );
 });
+
+for (const slices of [14, 6]) {
+  test(`Publish ${slices === 14 ? 'lists “14 series compete for color…” for a 14-slice pie' : 'does not flag six pie slices as competing for color'}`, async () => {
+    const studio = await renderStudio();
+    const rows = Array.from({ length: slices }, (_, index) => `Category ${index + 1},${index + 1}`);
+    await importData(studio, `Category,Value\n${rows.join('\n')}`);
+    await goToTab(studio, 'Chart type');
+    await studio
+      .getByRole('grid', { name: 'Parts of a whole', exact: true })
+      .getByRole('row', { name: 'Pie', exact: true })
+      .click();
+    await expect
+      .element(
+        studio
+          .getByRole('grid', { name: 'Parts of a whole', exact: true })
+          .getByRole('row', { name: 'Pie', exact: true }),
+      )
+      .toHaveAttribute('aria-selected', 'true');
+    await step(studio, /^Publish(, \d+ checks?)?$/).click();
+    const crowded = checks(studio).getByText(/^\d+ series compete for color\./);
+    if (slices === 14) {
+      await expect
+        .element(crowded)
+        .toHaveTextContent(
+          '14 series compete for color. Highlight an authored focus or use small multiples.',
+        );
+      await expect.element(checks(studio).getByRole('listitem')).toHaveLength(1);
+      await expect.element(checks(studio).getByText('1 open', { exact: true })).toBeVisible();
+      await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish, 1 check');
+    } else {
+      await expect.element(crowded).not.toBeInTheDocument();
+      await expect.element(checks(studio).getByRole('listitem')).not.toBeInTheDocument();
+      await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
+      await expect.element(step(studio, /^Publish/)).toHaveAccessibleName('Publish');
+    }
+  });
+}

@@ -9,7 +9,7 @@ import {
   choose,
   downloadProject,
   filterRows,
-  importData,
+  importTable,
   recipe,
 } from '../../test/data-step';
 import { stackColumns } from '../../test/recipe-controls';
@@ -19,7 +19,7 @@ const WIDE = ['region,Apple,Meta,Microsoft', 'North,260,71,126', 'South,274,86,1
 
 test('filtering stacked companies keeps the earlier region filter and adds one after the stack', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, WIDE);
+  await importTable(studio, WIDE);
   const panel = recipe(studio);
   await choose(studio, 'Filter field', 'region', panel);
   await choose(studio, 'Keep value', 'North', panel);

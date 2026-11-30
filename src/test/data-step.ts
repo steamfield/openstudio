@@ -90,6 +90,18 @@ export async function importData(
   await expect.element(dialog).not.toBeInTheDocument();
 }
 
+/**
+ * Pastes delimited data as a new chart, then presses Undo on the first suggestion it opens on,
+ * leaving the table, for tests about the Data step on a table.
+ */
+export async function importTable(studio: Studio, contents: string) {
+  await importData(studio, contents);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toHaveAccessibleDescription(/^Change chart type to /);
+  await undo.click();
+  await expect.element(undo).toBeDisabled();
+}
+
 /** Opens Source or Prepared data and waits for the selected radio. */
 export async function showData(studio: Studio, name: 'Source data' | 'Prepared data') {
   await goToStep(studio, 'Data');

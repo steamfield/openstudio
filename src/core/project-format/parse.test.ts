@@ -89,7 +89,7 @@ describe('project format: version 1 files', () => {
     expect((error as ProjectUpgradeError).part).toBe(part);
   });
 
-  it('derives custom for a donut', () => {
+  it('derives pie for a full arc without a hole', () => {
     const donut = {
       mark: 'arc',
       data: [
@@ -108,7 +108,7 @@ describe('project format: version 1 files', () => {
       ...envelope
     } = line;
     const project = parseEnvelope({ ...envelope, spec: donut, source: donut.data });
-    expect(project.chartType).toBe('custom');
+    expect(project.chartType).toBe('pie');
   });
 });
 
@@ -145,6 +145,52 @@ describe('project format: plain OpenChart specs', () => {
 });
 
 describe('project format: version 2 files', () => {
+  it.each([
+    ['an unknown id', 'future-chart', line.spec, 'line'],
+    [
+      'a vertical saved bar',
+      'bar',
+      {
+        ...line.spec,
+        mark: 'bar',
+        encoding: {
+          x: { field: 'year', type: 'temporal' },
+          y: { field: 'revenue', type: 'quantitative' },
+        },
+      },
+      'column',
+    ],
+    [
+      'a pie stored as custom',
+      'custom',
+      {
+        ...line.spec,
+        mark: 'arc',
+        encoding: {
+          theta: { field: 'revenue', type: 'quantitative' },
+          color: { field: 'company', type: 'nominal' },
+        },
+      },
+      'pie',
+    ],
+    [
+      'a donut stored as custom',
+      'custom',
+      {
+        ...line.spec,
+        mark: { type: 'arc', innerRadius: 0.6 },
+        encoding: {
+          theta: { field: 'revenue', type: 'quantitative' },
+          color: { field: 'company', type: 'nominal' },
+        },
+      },
+      'donut',
+    ],
+  ])('re-derives chartType on every v2 read: %s', (_name, chartType, spec, expected) => {
+    const saved = { ...structuredClone(fullV2), chartType, spec };
+    expect(parseEnvelope(saved)).toEqual({ ...saved, chartType: expected });
+  });
+
   it('round-trips unknown top-level keys and every reserved field byte for byte', () => {
     const text = JSON.stringify(fullV2);
     const project: StudioProjectV2 = parseEnvelope(JSON.parse(text));

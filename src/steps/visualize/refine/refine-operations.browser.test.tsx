@@ -31,9 +31,7 @@ test('refusing one color keeps the chart and leaves Undo disabled', async () => 
   const colors = studio.getByRole('group', { name: 'Colors', exact: true });
   await expect
     .element(colors.getByRole('alert'))
-    .toHaveTextContent(
-      'Several observations share a category and series. Use Data to filter or summarize, or choose Table to show every row.',
-    );
+    .toHaveTextContent('6 categories repeat. Sum them, average them, or show a table.');
   await expect.element(undo).toBeDisabled();
   expect(await readDocument(studio)).toEqual(before);
 });

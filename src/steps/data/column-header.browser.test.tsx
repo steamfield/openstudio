@@ -7,6 +7,7 @@ import {
   columnButton,
   downloadProject,
   importData,
+  importTable,
   readAs,
   type Studio,
 } from '../../test/data-step';
@@ -106,7 +107,7 @@ test('reading a text column as Number uses the format its values read in, in one
 
 test('reading a column as Date refuses with the cell sentence and changes nothing', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, 'Region,value\nNorth,10\nSouth,20');
+  await importTable(studio, 'Region,value\nNorth,10\nSouth,20');
   await readAs(studio, 'Region', 'Date');
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect
@@ -128,7 +129,7 @@ test('reading a column as Date refuses with the cell sentence and changes nothin
 
 test('reading a decimal-comma number column as Text keeps its values as written', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, 'Region;Rate\nNorth;1.234,5\nSouth;2.000');
+  await importTable(studio, 'Region;Rate\nNorth;1.234,5\nSouth;2.000');
   await readAs(studio, 'Rate', 'Text');
   await expect.element(undoButton(studio)).toHaveAccessibleDescription('Read Rate as text');
   await expectCell(studio, 'Rate', 1, '1.234,5');

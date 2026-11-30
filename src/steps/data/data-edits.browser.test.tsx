@@ -10,6 +10,7 @@ import {
   downloadProject,
   goToStep,
   importData,
+  importTable,
   recipe,
   type Studio,
   showData,
@@ -150,7 +151,7 @@ test('a value typed in a decimal-comma column is read in that format and shown a
 
 test('a value that does not read in the column format is refused with the format named', async () => {
   const studio = await renderStudio({ hash: '#/data' });
-  await importData(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
+  await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
   await editCell(studio, 'Rate', 1, 'abc');
   await expect
     .element(
@@ -175,4 +176,94 @@ test('a month typed in a “Mar 2020” column is stored as that month', async (
   await editCell(studio, 'Month', 1, 'Apr 2020');
   await expectCell(studio, 'Month', 1, 'Apr 2020');
   expect(await sourceValues(studio, 'Month')).toEqual(['2020-04', '2020-05']);
+});
+
+for (const [fix, undoLabel, chartType] of [
+  ['Average', 'Average repeated categories', 'line'],
+  ['Show a table', 'Show a table', 'table'],
+] as const) {
+  test(`a Data cell edit that repeats a year shows the notice with the buttons; ${fix} keeps the edit in one undo step`, async () => {
+    const studio = await renderStudio({ hash: '#/data' });
+    await importData(studio, 'Year,Value\n2023-01-01,10\n2024-01-01,20\n2025-01-01,40');
+    const before = await downloadProject(studio);
+    await editCell(studio, 'Year', 2, '2023-01-01');
+    const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+    await expect
+      .element(
+        notice.getByText('1 category repeats. Sum them, average them, or show a table.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    for (const name of ['Sum', 'Average', 'Show a table'])
+      await expect.element(notice.getByRole('button', { name, exact: true })).toBeVisible();
+    expect(await downloadProject(studio)).toEqual(before);
+    await notice.getByRole('button', { name: fix, exact: true }).click();
+    await expect.element(notice).not.toBeInTheDocument();
+    const after = await downloadProject(studio);
+    expect(after.chartType).toBe(chartType);
+    expect(after.source).toEqual([
+      before.source[0],
+      { ...before.source[1], Year: '2023-01-01' },
+      before.source[2],
+    ]);
+    expect(after.spec.chrome).toEqual(before.spec.chrome);
+    expect(
+      after.spec.data.map(({ Year, Value }: { Year: string; Value: number }) => ({ Year, Value })),
+    ).toEqual(
+      fix === 'Average'
+        ? [
+            { Year: '2023-01-01', Value: 15 },
+            { Year: '2025-01-01', Value: 40 },
+          ]
+        : [
+            { Year: '2023-01-01', Value: 10 },
+            { Year: '2023-01-01', Value: 20 },
+            { Year: '2025-01-01', Value: 40 },
+          ],
+    );
+    expect(after.recipe.map(({ id: _id, ...step }: { id: string }) => step)).toEqual(
+      fix === 'Average'
+        ? [{ owner: 'data', kind: 'summarize', groupby: ['Year'], field: 'Value', op: 'mean' }]
+        : [],
+    );
+    const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+    await expect.element(undo).toHaveAccessibleDescription(undoLabel);
+    await undo.click();
+    expect(await downloadProject(studio)).toEqual(before);
+  });
+}
+
+test('a non-repeating year edit commits normally without offering repeat fixes', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importData(studio, 'Year,Value\n2023-01-01,10\n2024-01-01,20');
+  const before = await downloadProject(studio);
+  await editCell(studio, 'Year', 2, '2025-01-01');
+  const after = await downloadProject(studio);
+  expect(after.source).toEqual([before.source[0], { ...before.source[1], Year: '2025-01-01' }]);
+  expect(after.spec.data).toEqual(after.source);
+  for (const name of ['Sum', 'Average', 'Show a table'])
+    await expect.element(studio.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Edit Year, row 2');
+});
+
+test('an invalid numeric edit shows its format refusal without repeat fixes', async () => {
+  const studio = await renderStudio({ hash: '#/data' });
+  await importTable(studio, 'Region;Rate\nNorth;2.000,5\nSouth;3,25');
+  const before = await downloadProject(studio);
+  await editCell(studio, 'Rate', 1, 'abc');
+  const notice = studio.getByRole('region', { name: 'Notification', exact: true });
+  await expect
+    .element(
+      notice.getByText(
+        '“abc” is not a number in Rate (1.234,5). Correct the value or read Rate as text.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  for (const name of ['Sum', 'Average', 'Show a table'])
+    await expect.element(notice.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
+  expect(await downloadProject(studio)).toEqual(before);
 });
