@@ -1,0 +1,148 @@
+/** Inline edits for the currently selected note. */
+import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
+import { useState } from 'react';
+import { formatRef } from '../../../core/chart-ref';
+import { anchorText, findNote } from '../../../core/operations/annotation-input';
+import { useEditor } from '../../../editor/EditorProvider';
+import { Checkbox, Field } from '../../../ui';
+import { DraftTextField } from '../../DraftTextField';
+
+type AnchorKey = 'x' | 'y' | 'x1' | 'x2' | 'y1' | 'y2';
+type Changes = Partial<Record<AnchorKey | 'text' | 'label', string>> & {
+  connector?: boolean;
+  phone?: 'show' | 'notes';
+};
+type Anchor = { key: AnchorKey; label: string; value: string };
+
+function noteAnchors(chart: ChartSpec, note: Annotation): Anchor[] {
+  const field = (axis: 'x' | 'y') => chart.encoding[axis]?.field ?? axis;
+  const anchor = (key: AnchorKey, label: string, value: string | number | undefined) => ({
+    key,
+    label,
+    value: value === undefined ? '' : anchorText(value),
+  });
+  if (note.type === 'text')
+    return [
+      anchor('x', `Anchor ${field('x')}`, note.x),
+      anchor('y', `Anchor ${field('y')}`, note.y),
+    ];
+  if (note.type === 'refline')
+    return [
+      note.x !== undefined ? anchor('x', 'Line value', note.x) : anchor('y', 'Line value', note.y),
+    ];
+  return note.x1 !== undefined || note.x2 !== undefined
+    ? [
+        anchor('x1', `Range start ${field('x')}`, note.x1),
+        anchor('x2', `Range end ${field('x')}`, note.x2),
+      ]
+    : [
+        anchor('y1', `Range start ${field('y')}`, note.y1),
+        anchor('y2', `Range end ${field('y')}`, note.y2),
+      ];
+}
+
+function useNoteEdit(id: string) {
+  const { applyInDialog } = useEditor();
+  const [error, setError] = useState<{ field: string; message: string } | null>(null);
+  const commit = (field: string, changes: Changes) => {
+    const outcome = applyInDialog({
+      name: 'annotation.update',
+      input: { ref: formatRef({ kind: 'annotation', id }), changes },
+    });
+    setError(outcome.ok ? null : { field, message: outcome.message });
+  };
+  const message = (field: string) => (error?.field === field ? error.message : undefined);
+  return { commit, message };
+}
+
+type NoteEdit = ReturnType<typeof useNoteEdit>;
+
+function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteEdit) {
+  return (
+    <>
+      {note.type === 'text' && (
+        <Field label="" layout="stack" error={message('connector')}>
+          <Checkbox
+            label="Draw a connector to the anchor"
+            value={note.connector !== false}
+            onChange={(connector) => commit('connector', { connector })}
+          />
+        </Field>
+      )}
+      <Field label="" layout="stack" error={message('phone')}>
+        <Checkbox
+          label="Show on phones"
+          value={note.responsive === false}
+          onChange={(shown) => commit('phone', { phone: shown ? 'show' : 'notes' })}
+        />
+      </Field>
+      {note.responsive !== false && (
+        <p className="type-caption text-muted">
+          On, the note stays on the chart at every width. Off, a narrow chart can move it to the
+          numbered list below; below 400px one note stays on the chart.
+        </p>
+      )}
+    </>
+  );
+}
+
+function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; id: string }) {
+  const edit = useNoteEdit(id);
+  const { commit, message } = edit;
+  const text = note.type === 'text';
+  return (
+    <div className="grid min-w-0 gap-2">
+      <Field label={text ? 'Text' : 'Label'} layout="stack" error={message('text')}>
+        <DraftTextField
+          label={text ? 'Text' : 'Label'}
+          value={text ? note.text : (note.label ?? '')}
+          onCommit={(value) => commit('text', text ? { text: value } : { label: value })}
+        />
+      </Field>
+      <Field label="Anchored at" error={message('anchors')}>
+        {noteAnchors(chart, note).map(({ key, label, value }, index) => (
+          <AnchorField
+            key={key}
+            anchor={{ key, label, value }}
+            showTo={note.type === 'range' && index === 1}
+            onCommit={(value) => commit('anchors', { [key]: value })}
+          />
+        ))}
+      </Field>
+      <NoteStyleFields note={note} {...edit} />
+    </div>
+  );
+}
+
+function AnchorField({
+  anchor,
+  showTo,
+  onCommit,
+}: {
+  anchor: Anchor;
+  showTo: boolean;
+  onCommit: (value: string) => void;
+}) {
+  return (
+    <>
+      {showTo && <span className="type-caption text-muted">to</span>}
+      <DraftTextField
+        label={anchor.label}
+        value={anchor.value}
+        width="short"
+        isMono
+        onCommit={onCommit}
+      />
+    </>
+  );
+}
+
+/** The selected note's fields, absent when no note is selected. @throws OperationRefusedError When a selected note has duplicate ids. */
+export function AnnotationSettings({ chart }: { chart: ChartSpec }) {
+  const { state } = useEditor();
+  const part = state.selectedPart;
+  if (part?.kind !== 'annotation' || !chart.annotations?.some((note) => note.id === part.id))
+    return null;
+  const { note } = findNote(chart, part.id);
+  return <NoteFields key={part.id} chart={chart} note={note} id={part.id} />;
+}
