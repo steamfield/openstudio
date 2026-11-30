@@ -16,8 +16,8 @@ import { renderStudio } from '../../test/studio';
 const fixtures = [
   { name: 'line', contents: line, chartType: 'line', recipe: [] },
   { name: 'ranking', contents: ranking, chartType: 'bar', recipe: [] },
-  { name: 'composition', contents: composition, chartType: 'area', recipe: [] },
-  { name: 'distribution', contents: distribution, chartType: 'point', recipe: [] },
+  { name: 'composition', contents: composition, chartType: 'stacked-area', recipe: [] },
+  { name: 'distribution', contents: distribution, chartType: 'dot', recipe: [] },
   { name: 'change', contents: change, chartType: 'range', recipe: [] },
   { name: 'map', contents: map, chartType: 'map', recipe: [] },
   { name: 'table', contents: table, chartType: 'table', recipe: [] },
