@@ -4,7 +4,7 @@
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 2 (a desk can run on it)
-> **Depends on:** 03 (store interface), 20 (shared project package). Blocks 13, 14, 15, 16, 22.
+> **Depends on:** 03 (store interface), 20 (shared project package). Blocks 13, 14, 15, 16, 22, and RFC 19's server mode (organization keys and the model allowlist).
 > **Size:** L (cut down from XL: one shared library, no offline sync)
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
@@ -53,7 +53,9 @@ For authors: when I sign in from any computer, I want my charts there.
 
 Installation is a `docker-compose.yml` of about ten lines and one command. The container serves the editor, the API and published charts. Data lives in one mounted folder: a database file and a directory of files. Backing up is one command, `openstudio backup`, which writes a consistent snapshot of that folder while the server keeps running.
 
-On first visit the server shows a setup page: create the first admin account, name the workspace, and optionally configure single sign-on. After that the admin sees the same library as in RFC 03, now with the strip reading "Stored on studio.example.org", and an Admin area with three pages: Members (invite by link, remove), Sign-in (password, OpenID Connect), and System (version, storage used, backup instructions, a health indicator).
+On first visit the server shows a setup page: create the first admin account, name the workspace, and optionally configure single sign-on. After that the admin sees the same library as in RFC 03, now with the strip reading "Stored on studio.example.org", and an Admin area with four pages: Members (invite by link, remove), Sign-in (password, OpenID Connect), Assistant (below), and System (version, storage used, backup instructions, a health indicator).
+
+The Assistant page is how an organization gives every member the AI assistant (RFC 19) without anyone handling a key. The admin adds one or more provider credentials (OpenRouter, OpenAI, Anthropic, or an OpenAI-compatible base URL, such as a model server inside the organization's network), picks an allowlist of models from those providers, chooses a default model, and sets the AI policy: assistant off or on, whether members may also use their own browser-held key, and whether sample rows may be sent. Members then open the assistant and it works: the editor sends model requests to the server, which refuses any model not on the allowlist, adds the organization's key and forwards the request, and the key never reaches a browser. Keys are encrypted at rest under a secret from the environment, shown afterwards only as provider and last four characters, and replaced rather than read back. The System page shows assistant usage per member as token counts, kept on the instance and sent nowhere.
 
 Authors get a sign-in page, then the library. Everything in Phase 1 works identically. Charts created in the browser-only version can be imported with "Import project files", singly or as the backup zip from RFC 03.
 
@@ -124,6 +126,7 @@ Self-hosters expect one compose file, configuration by environment variables, a 
 - [ ] Health endpoint; System page
 - [ ] A save that fails keeps the author's work in the browser and retries, and the editor says so
 - [ ] The static browser-only build still produced and deployed to Pages
+- [ ] Organization AI keys (decision 2026-11-30): provider credentials stored on the server and encrypted at rest, an admin allowlist of models and a default, a proxy endpoint that checks the allowlist and adds the key, and the AI policy from RFC 19. Members get the assistant with no setup and never hold a key
 
 ### Should have
 
@@ -166,7 +169,7 @@ Self-hosters expect one compose file, configuration by environment variables, a 
 ## Open questions
 
 - [ ] Server framework. The repo is TypeScript on Bun, so a Bun server keeps one language and can share the project logic. Choose between a small router (Hono) and Effect's HTTP API, based on what the rest of the OpenData stack uses. Local mode (RFC 16) is the first server code, so its RFC makes this choice and this RFC adds accounts to that server.
-- [ ] Repo layout. A server, a shared project package and an embed runtime suggest workspaces (`apps/studio`, `apps/server`, `packages/project`, `packages/embed`). Do this as its own change before server work starts; the local-mode RFC (16) does it, since it ships first.
+- [x] Repo layout. Decided 2026-11-30 in the local-mode RFC (`technical/16-local-mode.md`, phase 0): `apps/web` (the editor) and `apps/api` (the server), `packages/core`, `packages/library` and `packages/embed` (RFC 11), a root with no product code. This RFC adds accounts to `apps/api`.
 - [ ] Local mode, a no-accounts server bound to one machine, is specified in RFC 16 for agent use. Should it also be the recommended way for one person to run OpenStudio with files on disk?
 
 ## Handoff
@@ -186,7 +189,9 @@ Where to start:
 4. Write the Dockerfile and compose file, and a CI job that builds the image, runs the e2e suite against it and runs the backup and upgrade tests. The existing workflow is `.github/workflows/ci.yml`.
 5. Keep the Pages deploy building the static app with the local store.
 
-Technical constraints: a single process; all state under one directory; configuration by environment variables with safe defaults; no outbound network calls unless a feature the admin enabled needs them.
+6. Add the assistant proxy: the provider adapters from RFC 19 run server-side behind one endpoint that streams the provider's response back, checks the model against the allowlist and the caller's session, and never returns the key. The browser's assistant loop is unchanged apart from its adapter pointing at this endpoint.
+
+Technical constraints: a single process; all state under one directory; configuration by environment variables with safe defaults; no outbound network calls unless a feature the admin enabled needs them (the assistant proxy calls only the providers the admin configured); the key-encryption secret comes from the environment, never from the data folder.
 
 Dependencies: the store interface from RFC 03, a maintained auth library, and Docker for packaging.
 
@@ -194,4 +199,4 @@ Dependencies: the store interface from RFC 03, a maintained auth library, and Do
 
 Experience qualities: obvious, safe.
 Reference products: Gitea and PocketBase for first-run setup, Plausible for docs.
-Key interactions: the setup page, the invite link, the System page.
+Key interactions: the setup page, the invite link, the System page, the Assistant page (provider keys, model allowlist, AI policy).

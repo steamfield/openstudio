@@ -4,7 +4,8 @@
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 for local mode, 2 for the multi-user API and remote MCP
-> **Depends on:** 20 (operations), 03 (store interface). The local mode shell ships first and RFC 19 builds on it; the MCP tools follow the assistant and use its evaluation set; the multi-user API and remote MCP also need 12 and 13.
+> **Depends on:** 20 (operations), 03 (store interface). The local mode shell ships first (since 2026-11-30 the assistant holds its key in the browser, so RFC 19 no longer waits on it); the MCP tools follow the assistant and use its evaluation set; the multi-user API and remote MCP also need 12 and 13.
+> **Technical RFC:** [local mode](technical/16-local-mode.md) (phase 1 part only; DRAFT 2026-11-30)
 > **Size:** L
 > **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
 
@@ -61,7 +62,7 @@ The agent works with the same operations the editor's controls perform (set char
 
 Publishing is separate. By default an agent can create and edit drafts only. The author can grant publishing when connecting, and even then each publish names the chart and version in the tool result.
 
-Local mode needs no accounts and no setup. One command starts OpenStudio on the author's own machine, serving the editor and an MCP endpoint together, with charts stored as project files in a folder they choose. The agent's link opens the chart in that local editor, and the author watches it change as the agent works. It listens on that machine only. Local mode's shell (the editor, the file store and the key store) ships first, because the assistant (RFC 19) depends on it to hold its key. The MCP endpoint follows the assistant. None of it needs the multi-user server.
+Local mode needs no accounts and no setup. One command starts OpenStudio on the author's own machine, serving the editor and an MCP endpoint together, with charts stored as project files in a folder they choose. The agent's link opens the chart in that local editor, and the author watches it change as the agent works. It listens on that machine only. Local mode's shell (the editor and the file store) ships first. It holds no provider key: since 2026-11-30 the assistant (RFC 19) keeps the author's key in the browser, and server-held keys come with RFC 12. The MCP endpoint follows the assistant. None of it needs the multi-user server.
 
 #### For scripts (API and CLI)
 
@@ -125,7 +126,7 @@ Developers expect tokens with scopes, an OpenAPI document and a CLI. Agent users
 
 ### Must have (v1)
 
-- [ ] Local mode: one command, or one `docker run`, that serves the editor and the MCP endpoint on one machine with charts as files in a folder. It also holds the assistant's key (RFC 19), so the browser never stores one
+- [ ] Local mode: one command, or one `docker run`, that serves the editor and the MCP endpoint on one machine with charts as files in a folder. It holds no assistant key; the assistant's key lives in the browser (RFC 19, decision 2026-11-30)
 - [ ] Chart operations exposed as MCP tools: list types and themes, create, read, change, replace data, check, render, list and search
 - [ ] Rendered image, open checks and an editor link in every create and change result
 - [ ] MCP over HTTP on the server with browser approval, and draft-only access by default

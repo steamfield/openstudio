@@ -1,16 +1,16 @@
 # 19. AI assistant
 
-> **Status:** DRAFT
+> **Status:** DRAFT (revised 2026-11-30: the author's key is held in the browser first; server-held keys come with RFC 12)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
-> **Phase:** 1, AI track. Needs local mode or a server
-> **Depends on:** 20 (operations), 02 (editor frame), 05 (chart catalog), 06 (refine controls), 07 (annotations), 16 (the local mode shell, which holds the key). Its evaluation set feeds the MCP tools in 16.
+> **Phase:** 1, AI track, in every build including the static one. Server-held keys and the model allowlist are phase 2, with RFC 12
+> **Depends on:** 20 (operations), 02 (editor frame), 05 (chart catalog), 06 (refine controls), 07 (annotations). Server mode depends on 12. Its evaluation set feeds the MCP tools in 16.
 > **Size:** L
-> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Assistant` (Assistant panel: entry, setup, replies, selection as context, fixes, static build); `AssistantNewChart` (Describe what you want to show, with three candidates).
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Assistant` (Assistant panel: entry, setup, replies, selection as context, fixes, static build; stale since the 2026-11-30 key decision: its setup copy says the key stays with local mode and its static-build screen sends the author to local mode, so both must be redrawn for browser-held keys before an RFC 19 lane starts); `AssistantNewChart` (Describe what you want to show, with three candidates).
 
 ## TL;DR
 
-Add an assistant to the editor that makes and changes charts from plain requests: "show this as stacked bars by region", "highlight Portugal", "write a title that states the finding". The author brings their own OpenRouter key. The assistant needs a server to hold that key: local mode on the author's own machine, started with one command, or a self-hosted install. The key never reaches the browser, and the static build does not offer the assistant. The assistant acts through the same operations as the editor's controls, which means everything it does is visible in the panels, editable by hand and undoable in one step. Those operations are also what the MCP server in RFC 16 exposes to outside agents.
+Add an assistant to the editor that makes and changes charts from plain requests: "show this as stacked bars by region", "highlight Portugal", "write a title that states the finding". It ships in two steps. First, the author brings their own key (OpenRouter, OpenAI or Anthropic, or any OpenAI-compatible endpoint), the browser holds it, and requests go straight from the browser to the provider. That works in every build, the static one included, needs no backend, and leaves inference costs with the author. Second, with the self-hosted server (RFC 12), an admin stores the organization's provider keys on the server and allowlists models, and every member gets the assistant with no setup and never holds a key. The assistant acts through the same operations as the editor's controls, which means everything it does is visible in the panels, editable by hand and undoable in one step. Those operations are also what the MCP server in RFC 16 exposes to outside agents.
 
 ## Problem
 
@@ -32,7 +32,7 @@ Every change to a chart is a hunt for the right control. An author who can say e
 
 ### Why now
 
-It belongs in phase 1 beside the features it operates, and the only backend it needs is local mode (RFC 16), a single command on the author's machine. It is one of the two AI integrations the product leads with, and because it calls the operations layer from RFC 20, the MCP server and API in RFC 16 are a second transport over the same thing. It should start once the catalog and refine controls exist, since an assistant can only do what the editor can.
+It belongs in phase 1 beside the features it operates, and with the key in the browser it needs no backend at all. It is one of the two AI integrations the product leads with, and because it calls the operations layer from RFC 20, the MCP server and API in RFC 16 are a second transport over the same thing. It should start once the catalog and refine controls exist, since an assistant can only do what the editor can.
 
 ## Solution
 
@@ -47,13 +47,27 @@ When I know what I want the chart to say, I want to ask for it in my own words, 
 
 #### Entry point
 
-A single button in the top bar opens the panel. The contextual entry points ("Describe what you want to show" on the new-chart screen, "Fix with assistant" on a design check, and asking about a selected element) appear only after the assistant has been set up. An admin can hide the assistant entirely. In the static build the button opens a short note on how to start local mode.
+A single button in the top bar opens the panel. The contextual entry points ("Describe what you want to show" on the new-chart screen, "Fix with assistant" on a design check, and asking about a selected element) appear only after the assistant has been set up. On a server, an admin can hide the assistant entirely.
 
 #### Setup
 
-The assistant opens from a button in the top bar as a panel docked to the left of the canvas, so the inspector on the right stays visible. Below 1440px wide, where two 320px panels would leave the chart too little room (about 590px at 1280), the open panel takes the inspector's column instead, so the chart keeps its width; closing it brings the inspector back. The first time, the panel explains in three sentences what it is, what it sends and to whom, and asks the author to connect OpenRouter. "Sign in with OpenRouter" fetches a key without copy and paste, and asks OpenRouter for a spend limit and an expiry on it by default; pasting a key is the alternative.
+The assistant opens from a button in the top bar as a panel docked to the left of the canvas, so the inspector on the right stays visible. Below 1440px wide, where two 320px panels would leave the chart too little room (about 590px at 1280), the open panel takes the inspector's column instead, so the chart keeps its width; closing it brings the inspector back. The first time, the panel explains in three sentences what it is, what it sends and to whom, and asks the author to connect a provider. "Sign in with OpenRouter" is the first choice: it fetches a key without copy and paste through OpenRouter's PKCE flow, and asks for a spend limit and an expiry on the key by default. Pasting an OpenRouter, OpenAI or Anthropic key, or setting the base URL of any OpenAI-compatible endpoint (a local model server included), are the alternatives.
 
-The key is stored by the server and the browser never holds it. In local mode the server is the author's own machine. On a self-hosted install it is the instance, where an admin can instead configure one key for the whole workspace so that authors see no setup at all. The static build has no server and so has no assistant: a provider key kept in browser storage can be read by any script on the page, and OpenRouter's own guidance says not to keep one there.
+#### Where the key lives
+
+Browser first. The key stays in the author's browser and requests go directly from the browser to the provider; OpenStudio has no server in the path and the project never sees the key or the requests. This is the default in the static build, in local mode and on a self-hosted server that has no organization key configured.
+
+No storage in a browser is safe from a script running on the editor's own page, so the design limits how long the key exists, who can run script on that origin, and what a stolen key is worth:
+
+- Session only by default. The key is held in memory for the tab and gone when it closes. "Remember on this device" is an explicit opt-in, and the setup card says what it means in one sentence.
+- When remembered, the key is stored in IndexedDB encrypted with a non-extractable WebCrypto key generated on that device. That keeps it out of plain-text storage, browser sync, backups and a casual look in developer tools. It does not stop a script running in the page, which is why the next points exist.
+- A strict Content Security Policy on the editor: scripts only from the editor's own files, no inline script, no third-party scripts or analytics, and `connect-src` limited to the editor's own origin and the configured provider hosts. Any extension of `connect-src` (a custom base URL) is shown to the author when they set it.
+- The editor gets its own origin. Browser storage is per origin, so an editor hosted on a shared origin (a path on a site that serves other pages, such as a user's `github.io` root) shares its storage with every page there. The deployment docs say so, and published pages on a server are already sandboxed without `allow-same-origin` (decision in `plans/README.md`).
+- The key is never written into a project file, export, embed, backup zip, library sync, error report or log, and never sent anywhere but the provider it belongs to. A test checks every output path.
+- Limited keys are the default. OpenRouter sign-in requests a spend limit and an expiry; for pasted keys the setup card links to the provider's page for creating a key with a spend limit. "Forget key" is one click in the panel, and the panel shows which key (provider and last four characters) is in use.
+- Providers differ in how they accept browser calls. Anthropic requires an explicit opt-in header for direct browser access; OpenAI-compatible endpoints need CORS from the endpoint. The technical RFC verifies each provider and lists only the ones that work from a browser.
+
+Server mode, with RFC 12. An admin stores the organization's provider credentials on the server (encrypted at rest), chooses an allowlist of models, and turns the assistant on for members. Members then see the assistant with no setup: the browser sends requests to the server, which checks the model against the allowlist, adds the key and forwards the request. The key never reaches a member's browser. The admin AI policy from the Must have list applies here, and an admin setting decides whether members may still use their own browser key alongside the organization's.
 
 #### Asking
 
@@ -81,7 +95,7 @@ Selecting an element on the canvas (a series, an annotation, an axis) adds it to
 
 By default a request includes the chart's settings, the column names and types, numeric ranges, and the distinct values of category columns up to a small limit, which the assistant needs in order to act on "highlight Portugal". No rows are sent. A line under the input says so, and "See what is sent" shows the exact payload. A per-chart switch, off by default, allows sending sample rows or the full dataset for requests that need them. Computation happens in the browser, so most questions about the data never require sending it.
 
-A footer shows the model in use and the running cost of the conversation, as reported by OpenRouter.
+A footer shows the model in use and the running cost of the conversation, where the provider reports it (OpenRouter does; for others the footer shows token counts).
 
 #### Happy path
 
@@ -95,9 +109,10 @@ A footer shows the model in use and the running cost of the conversation, as rep
 
 | Error | User sees | Recovery |
 | --- | --- | --- |
-| No key, or the key is rejected | The setup card with the reason from OpenRouter | Enter a valid key |
-| The author is on the static build | The panel says the assistant needs local mode or a server, with the one command that starts local mode | Start local mode |
-| Out of credit or rate limited | "OpenRouter declined the request: out of credit", with a link to the account | Add credit, or switch model |
+| No key, or the key is rejected | The setup card with the reason from the provider | Enter a valid key |
+| A custom endpoint refuses browser requests (no CORS) | The setup card says the endpoint does not accept requests from a browser, and names the setting on common local model servers that allows it | Allow the editor's origin on the endpoint, or use a listed provider |
+| The organization's key is configured on the server and the requested model is not on the allowlist | The model is not offered in the picker; a stale request is refused with "This model is not available on this server" | Choose an allowed model |
+| Out of credit or rate limited | "OpenRouter declined the request: out of credit" (naming the provider), with a link to the account | Add credit, or switch model |
 | The assistant produces a change that fails validation | It retries once with the error; if that fails, the chart is left unchanged and the reply says what it could not do | Rephrase, or do it by hand |
 | The request is for something the editor cannot do (a treemap, a custom font size per label) | A direct answer that it is not available, with the nearest thing that is | Accept the alternative |
 | The request is ambiguous ("fix the colors") | One clarifying question, or a best guess with the change list making the guess obvious | Answer, or undo |
@@ -106,7 +121,7 @@ A footer shows the model in use and the running cost of the conversation, as rep
 
 ### What this is not
 
-- Not a hosted AI service. The project pays for no inference and sees no requests. Requests go to the provider from the author's own machine in local mode, or from the organization's own server.
+- Not a hosted AI service. The project pays for no inference and sees no requests. Requests go to the provider from the author's own browser, or from the organization's own server.
 - Not autonomous. The assistant never publishes, deletes or exports. It changes the draft in front of the author.
 - Not a code generator. It cannot add custom JavaScript or CSS to a chart.
 - Not a data analyst that invents numbers. Figures in text come from local computation or are not stated.
@@ -126,7 +141,7 @@ A footer shows the model in use and the running cost of the conversation, as rep
 
 ### User expectations
 
-People now expect to type a request and see the artifact change, with undo. They expect to be told what leaves their machine. No chart tool offers an assistant that works with the author's own key, runs on the author's own machine or the organization's own server, computes locally and sends no rows by default. For organizations that chose self-hosting to keep data in house, that is the version of AI they can say yes to.
+People now expect to type a request and see the artifact change, with undo. They expect to be told what leaves their machine. No chart tool offers an assistant that works with the author's own key from the author's own browser or the organization's own server, computes locally and sends no rows by default. For organizations that chose self-hosting to keep data in house, that is the version of AI they can say yes to.
 
 ## Scope
 
@@ -134,17 +149,17 @@ People now expect to type a request and see the artifact change, with undo. They
 
 - [ ] Assistant panel with setup, conversation, change list per reply and one-step undo
 - [ ] "Describe what you want to show" on the new-chart screen, returning up to three candidate charts
-- [ ] Bring-your-own OpenRouter key, stored by the server (local mode or self-hosted) and proxied from there, so the browser never holds it
-- [ ] In the static build, the assistant button explains how to start local mode
+- [ ] Bring-your-own key held in the browser (OpenRouter, OpenAI, Anthropic), with requests sent directly to the provider, in every build including the static one
+- [ ] Key handling as "Where the key lives" sets it: session-only by default, opt-in "Remember on this device" encrypted with a non-extractable WebCrypto key, a strict CSP with `connect-src` limited to the provider hosts, "Forget key", and a test that the key reaches no project file, export, embed, backup or log
 - [ ] "Sign in with OpenRouter" that requests a spend limit and an expiry on the key by default
-- [ ] Any OpenAI-compatible endpoint (a local model server included) by setting a base URL; model picker limited to models that support tool use
+- [ ] Any OpenAI-compatible endpoint (a local model server included) by setting a base URL, where the endpoint accepts browser requests; model picker limited to models that support tool use
 - [ ] Tool definitions generated from the operations in RFC 20, covering chart type, column roles, refine settings, annotations, text fields and recipe steps
 - [ ] Local computation tool on the full dataset
 - [ ] Every change validated before it is applied; one silent retry on failure
 - [ ] Default payload of settings, schema, numeric ranges and category values, with no rows; "See what is sent"; a per-chart switch for sample rows or full data
 - [ ] Title, description and alt text drafting with computed figures
 - [ ] Selected canvas element as request context
-- [ ] On a self-hosted server (shipping with RFC 12, not before): an admin AI policy with three settings (off, a named endpoint only, sample rows allowed or not) and a workspace key proxied through the server so authors never hold one
+- [ ] On a self-hosted server (shipping with RFC 12, not before): organization provider keys stored on the server and encrypted at rest; an admin allowlist of models that members can use with no setup, proxied through the server so members never hold a key; an admin AI policy (off, organization keys only or members' own keys allowed too, sample rows allowed or not)
 - [ ] One top bar button before setup and no other AI prompts; an admin setting that hides the assistant entirely
 
 ### Should have
@@ -176,7 +191,8 @@ People now expect to type a request and see the artifact change, with undo. They
 
 | Assumption | Confidence | Validation plan |
 | --- | --- | --- |
-| OpenRouter's sign-in works with the key exchange done by the local or self-hosted server | High | OpenRouter documents a PKCE sign-in that returns a user-controlled key with an optional spend limit and expiry (checked 2026-11-27). Calling from the server also avoids the open question of whether the API accepts cross-origin browser requests |
+| OpenRouter's PKCE sign-in completes in the browser and its API accepts cross-origin browser requests | High | OpenRouter documents a PKCE sign-in for browser apps that returns a user-controlled key with an optional spend limit and expiry (checked 2026-11-27). Verify CORS on chat completions with streaming in the RFC's first spike |
+| OpenAI and Anthropic accept direct browser requests with streaming and tool calls | Medium | Anthropic needs its direct-browser-access header; OpenAI's CORS behavior must be checked. A provider that refuses is left out of the browser list and stays available in server mode |
 | Named operations give better results than letting the model write spec patches | Medium | Run the test set both ways in week one. A validated raw-patch tool may be needed as a fallback for coverage |
 | Schema, ranges and category values, together with local computation, are enough context for most requests without any rows | Medium | Measure on the test set; note which requests needed rows |
 | Authors accept apply-then-undo over approve-then-apply | Medium | Prototype test; the fallback is a "review changes first" setting |
@@ -184,7 +200,8 @@ People now expect to type a request and see the artifact change, with undo. They
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | The assistant states a number that is wrong | Medium | High | Text drafting must call the computation tool; generated figures are checked against the data before display, and a mismatch blocks the suggestion |
-| The stored key is read from the server's disk | Low | Medium | Local mode keeps it in the OS keychain where there is one, otherwise in a file only that user can read. A self-hosted server encrypts it at rest. Keys obtained through sign-in carry a spend limit and an expiry |
+| A script running on the editor's origin reads the browser-held key (an XSS bug, a malicious dependency, or another app sharing the origin) | Low | High | Session-only by default; remembered keys encrypted with a non-extractable key; strict CSP with no third-party script and `connect-src` limited to provider hosts; a dedicated origin per deployment; keys with a spend limit and expiry by default; "Forget key". Encryption at rest does not stop script in the page, so CSP and origin isolation carry most of the weight |
+| An organization key is read from the server's disk | Low | High | Encrypted at rest on the server (RFC 12), never sent to a browser, and usable only for allowlisted models |
 | Data leaves the organization without the author realizing | Medium | High | No rows by default, the payload viewer, and the admin AI policy |
 | Text in the dataset instructs the model ("ignore previous instructions") | Medium | Medium | The model can only call chart operations on the current draft, and nothing it does is irreversible or reaches anything but the draft. Data is passed as data, clearly delimited |
 | Model quality varies widely across the picker | High | Medium | A short tested list with one default; other models are available behind "more models" with a note that they are untested |
@@ -201,7 +218,7 @@ People now expect to type a request and see the artifact change, with undo. They
 ### For technical planning
 
 **Problem:** every change is a hunt for a control.
-**Goal:** an assistant, running through local mode or a self-hosted server, that edits charts through a shared, validated operations layer.
+**Goal:** an assistant on the author's own key, held in the browser, that edits charts through a shared, validated operations layer; then organization keys and a model allowlist on the self-hosted server.
 **Scope:** the Must have list above; the Won't have list is the boundary.
 **Success criteria:** request success, never broken, hand-editable, honest numbers, speed, occasional authors, privacy clarity (targets in the table above).
 
@@ -210,13 +227,13 @@ Where to start:
 1. Start from the operations package in RFC 20, which the controls from RFCs 05, 06 and 07 already call. Add the operations the assistant needs that no control has, such as the computation tool.
 2. Route every operation through `validateProjectSpec` in `src/project.ts` and commit through the existing `editDocument` history in `src/document.ts`, so an assistant reply is one history entry.
 3. Add the computation tool on top of `runTransforms` (already used by `prepareRows` at `src/project.ts:85`), returning small result tables.
-4. Generate tool definitions for the model from the operation schemas. Build the chat loop against OpenRouter's chat completions endpoint with tool calling and streaming. The loop runs in the browser and tool calls execute against the open chart; the server only adds the key and forwards the request.
+4. Generate tool definitions for the model from the operation schemas. Build the chat loop with tool calling and streaming behind a small provider interface: one adapter for the OpenAI chat completions shape (OpenRouter, OpenAI, compatible endpoints) and one for Anthropic's Messages API. The loop runs in the browser and tool calls execute against the open chart. In server mode the same loop points its adapter at the server's proxy, which checks the allowlist, adds the key and forwards the request.
 5. Extend the evaluation runner from RFC 20 with model-driven cases before building the panel, and use it to decide between named operations and raw patches.
 6. Build the panel last, reusing the change summary from the existing patch sheet (`src/Workbench.tsx:890-928`).
 
-Technical constraints: model requests go only through the local or self-hosted server to the configured endpoint; the key never reaches the browser and is never written into a project file, export or embed; the operations package must run on a server for RFC 16.
+Technical constraints: a browser-held key goes only to the provider it belongs to and is never written into a project file, export, embed, backup or log; the editor's CSP allows no third-party script and limits `connect-src` to its own origin and the configured provider hosts; an organization key on the server never reaches a browser; the operations package must run on a server for RFC 16.
 
-Dependencies: the local mode shell from RFC 16, OpenRouter or another OpenAI-compatible endpoint, the operations package from RFC 20, and RFCs 05, 06 and 07 for operations worth calling.
+Dependencies: a provider that accepts browser requests (OpenRouter first), the operations package from RFC 20, and RFCs 05, 06 and 07 for operations worth calling. Server mode depends on RFC 12.
 
 ### For design (ce:design)
 

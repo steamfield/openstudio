@@ -1,6 +1,6 @@
 # OpenStudio roadmap
 
-> **Status:** ACTIVE. Phase 0 is done. Phase 1 rows 1 to 4 (04, 09, 05, 06, 07) are done; next is row 4a (the post-sprint review fixes), then row 5, RFC 11 (see "What to work on next")
+> **Status:** ACTIVE. Phase 0 is done. Phase 1 rows 1 to 4 (04, 09, 05, 06, 07) are done; row 4a (the post-sprint review fixes) is done. RFC 11 (refreshed) and the local-mode RFC (16) were signed off 2026-11-30; the sprint [sprint-export-embed.md](sprint-export-embed.md) runs local mode's phase 0 (the workspace migration) and RFC 11 phases 1 to 3 (see "What to work on next")
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 
@@ -30,10 +30,10 @@ Work top to bottom. Take the first row that is not done whose "Starts after" row
 | 3 | 06 Refine controls | Done, merged to main 2026-11-30 ([sprint-refine-annotate.md](sprint-refine-annotate.md), with 07 and the RFC 21 engine items; `ra-phase-1` to `ra-phase-10`, `ra-final`; OpenChart 9.4.0 to 9.6.1) | Follow-ups in the sprint Log (final review, 2026-11-30): canvas Line tool axis against typed Line, refline undo label on date axes, a stray date tick on the two-date stacked-column fixture (lane 3/c log); upstream tryopendata/openchart#155, #157 | 05 phase 1 |
 | 4 | 07 Annotations and text | Done, merged to main 2026-11-30 with 06 ([sprint-refine-annotate.md](sprint-refine-annotate.md)) | Folding `tableColumn` into `selectedPart` (deferred out of the sprint) | 05 (`carryOver`) |
 | 4a | Post-sprint code review of 06/07 | Done (2026-11-30): agy gemini-4-neon reviewed `590128f..80b795e` (58 findings); 35 kept and fixed in Codex lanes rq-core-a, rq-core-b, rq-editor, rq-steps and rq-refine, merged to main 7e6d876, CI green, live. Triage and rejections in sprint-refine-annotate.md Log | Open follow-ups, none blocking: a live text field loses a keystroke typed less than one frame before leaving the whole chart (`DraftTextField.tsx` cleanup dispatches into the unmounting `EditorProvider`; `autosave.ts` leave-save reads the earlier project); tryopendata/openchart#158 (table redraws on height-only resizes and closes open row disclosures; OpenStudio mounts tables with `autoResize: false` and resizes on width only, which can go once #158 ships) | 06, 07 |
-| 5 | 11 Export and embed bundle | Technical RFC reviewed | Execution plan from the RFC | 05, 06, 07 |
+| 5 | 11 Export and embed bundle | Technical RFC reviewed and refreshed 2026-11-30 against main at 120bf9f and OpenChart 9.6.1; signed off 2026-11-30 with its recommended defaults (Open decision 8: reader off in the embed). Sprint [sprint-export-embed.md](sprint-export-embed.md) in progress: phases 1 to 3, after the workspace migration | Run the sprint; redraw `PublishVariants` for table export before its Image card lane | 05, 06, 07 |
 | 6 | 10 Themes and branding | Technical RFC reviewed | Execution plan from the RFC | 06, 11 |
-| 7 | 16 Local mode (the phase 1 part of 16) | Product plan only | Technical RFC. It owns the workspace split and the Bun server skeleton (router choice included) that RFC 12 later adds accounts to, since RFC 16 calls local mode "the same server binary with accounts off" | 03, 20 (done) |
-| 8 | 19 AI assistant | Product plan only | Technical RFC | 06, 07, 16 local mode |
+| 7 | 16 Local mode (the phase 1 part of 16) | [Technical RFC](technical/16-local-mode.md) reviewed 2026-11-30 (devil's-advocate, 22 findings folded); signed off 2026-11-30 with its recommended defaults. Size L. Its phase 0 (the workspace migration to `apps/web`, `apps/api`, `packages/*`) runs as the first phase of [sprint-export-embed.md](sprint-export-embed.md) (its Open decision 2) | After that sprint, the execution plan for phases 1a onward. It owns the workspace split and the Bun server skeleton (router choice included) that RFC 12 later adds accounts to, since RFC 16 calls local mode "the same server binary with accounts off". It holds no assistant key (decision 2026-11-30) | 03, 20 (done); alongside 11 |
+| 8 | 19 AI assistant | Product plan revised 2026-11-30 for browser-held keys first | Redraw the `Assistant` board for browser-held keys; then the technical RFC | 06, 07 (done); no longer waits on 16 |
 | ongoing | 21 OpenChart engine work | Items land ahead of each consumer | Land the items the next row needs, in tryopendata/openchart | none |
 
 After phase 1, phase 2 starts with 12 then 13, strictly in that order (see "The specs, in order").
@@ -59,10 +59,10 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 13 | [Publish and hosted embeds](13-publish-and-hosted-embeds.md) | not written | not written | `PublishHosted` | Product plan only |
 | 14 | [Live data](14-live-data.md) | not written | not written | none yet | Product plan only |
 | 15 | [Teams and collaboration](15-teams-and-collaboration.md) | not written | not written | none yet | Product plan only |
-| 16 | [API, CLI and MCP](16-api-and-automation.md) | not written | not written | none yet | Product plan only |
+| 16 | [API, CLI and MCP](16-api-and-automation.md) | [local mode RFC](technical/16-local-mode.md) (phase 1 part); the rest not written | not written | none yet (a `LocalMode` board is owed before phase 1a) | Local-mode RFC reviewed |
 | 17 | [Stories and scrollytelling](17-stories-and-scrollytelling.md) | not written | not written | none yet | Product plan only |
 | 18 | [Flow, race and seat charts](18-flow-network-and-animated-templates.md) | not written | not written | none yet | Product plan only |
-| 19 | [AI assistant](19-ai-assistant.md) | not written | not written | `Assistant`, `AssistantNewChart` | Product plan only |
+| 19 | [AI assistant](19-ai-assistant.md) | not written | not written | `Assistant` (stale: draws server-held keys; redraw for browser keys), `AssistantNewChart` | Product plan revised 2026-11-30 |
 | 20 | [Project format and chart operations](20-project-format-and-operations.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Data`, `Publish`, `PublishHosted`, `DataRecipe`, `PublishVariants` | Done |
 | 21 | [OpenChart engine work](21-openchart-engine-work.md) | each item's shape is in the consuming RFC's Engine work section | items land in tryopendata/openchart | `Selected`, `RefineHighlight`, `AnnotateVariants`, `ThemeType` | Ongoing |
 | 22 | [Import from Datawrapper](22-import-from-datawrapper.md) | not written | not written | none yet | Product plan only |
@@ -110,7 +110,7 @@ OpenStudio should be the chart tool an organization can run itself in place of D
 | Business model | Fully open, self-host only | No held-back features, no hosted service, no seats |
 | Engine gaps | They are landed in OpenChart. OpenStudio is a builder on top of it | RFC 21 lists the engine work and schedules it ahead of each consuming spec |
 | Treemap and hierarchy charts | In scope | Treemap joins RFC 18, with the layout built in OpenChart |
-| Where the assistant's key lives | On a server, never in the browser | The assistant needs local mode or a self-hosted install; the static build has no assistant |
+| Where the assistant's key lives (revised 2026-11-30) | Browser first: the author's own OpenRouter, OpenAI or Anthropic key, held in the browser (session-only by default, encrypted when remembered, strict CSP, own origin) and sent only to the provider. Then, with RFC 12, organization keys on the server with an admin allowlist of models | The assistant works in every build, the static one included, and no longer waits on local mode; inference costs stay with the author or the organization. RFC 12 gains an Assistant admin page and a model proxy. Local mode holds no key |
 | Editor screen size (2026-11-30) | The editor targets laptop screens and wider. Phone layouts of the editor are out of scope; the existing phone sheet is removed in sprint-refine-annotate phase 10 | Phone rendering of the charts, embeds and published pages stays in scope. Specs and RFCs drop their editor phone work; board names stay as they are |
 | The current app | A prototype. A rewrite is acceptable | The interface is rebuilt fresh; the domain logic and its tests carry over (see below) |
 | What OpenStudio does with data | It visualizes data; it does not clean or process it. Authors clean, join and reshape their data before it lands, and the Data step only reads it correctly, fixes the odd cell, and applies light non-destructive shaping (filter, summarize, read as, hide) | No cleaning, joining or pipeline features in any spec. The 20,000-row import limit stays as a ceiling, not a target. A data best-practices page in `docs/` (prepare and trim your data before importing, one row per observation, what the Data step will and won't fix) is owed and no spec owns it yet; write it once RFC 04 lands. A cleaning companion is a candidate ("Data Studio" under Not planned) |
@@ -234,10 +234,10 @@ Also in phase 0, and not a spec: recruit five to eight newsroom design partners.
 | [09 Tables](09-tables.md) (done 2026-11-29 through [sprint-tables.md](sprint-tables.md), with the engine work it needed from 21 as its phase 2, released as OpenChart 9.3.0) | Column-first table editing | S | 01, 02, 21 |
 | [10 Themes and branding](10-themes-and-branding.md) | Theme editor, logo, dark mode, locale | L | 01, 02, 06, 11, 21 |
 | [11 Export and embed bundle](11-export-and-embed-bundle.md) | Sized exports and a downloadable responsive embed | M | 02, 05, 06, 07 |
-| [16 Local mode](16-api-and-automation.md) | One command that runs the editor on one machine, keeps charts as files, holds the assistant's key and serves an MCP endpoint | Part of 16 | 03, 20 |
-| [19 AI assistant](19-ai-assistant.md) | In-app assistant on the author's own key, through local mode or a server | L | 20, 05, 06, 07, 16 (local mode) |
+| [16 Local mode](16-api-and-automation.md) | One command that runs the editor on one machine, keeps charts as files and serves an MCP endpoint | Part of 16 | 03, 20 |
+| [19 AI assistant](19-ai-assistant.md) | In-app assistant on the author's own key, held in the browser; organization keys on a server come with 12 | L | 20, 05, 06, 07 |
 
-Order: 04, 05, 06, 07 in sequence (05's phase 1 can start before 04 finishes), with 09 alongside; 03 is done. Then 11, then 10: the technical RFCs put the shared mount module and font export in 11, and 10 builds on them. "What to work on next" above has the exact order. Everything in this phase runs in the static build except the assistant, which needs local mode to hold its key. Local mode's shell therefore comes before the assistant, the assistant starts once 06 is in, and local mode gains its MCP endpoint after that. If time is short, the depth of the theme editor is what to trim: a desk needs its fonts, colors and logo before it can publish, and can live without the colorblind simulation and the four-chart preview.
+Order: 04, 05, 06, 07 in sequence (05's phase 1 can start before 04 finishes), with 09 alongside; 03 is done. Then 11, then 10: the technical RFCs put the shared mount module and font export in 11, and 10 builds on them. "What to work on next" above has the exact order. Everything in this phase runs in the static build, the assistant included: it holds the author's key in the browser (decision 2026-11-30). Local mode and the assistant are independent; local mode gains its MCP endpoint after the assistant, whose evaluation set the MCP tools reuse. If time is short, the depth of the theme editor is what to trim: a desk needs its fonts, colors and logo before it can publish, and can live without the colorblind simulation and the four-chart preview.
 
 ### Phase 2: a desk can run on it
 
@@ -272,7 +272,7 @@ Published data is minimal by default. A published chart or embed carries only th
 
 One writer wins, visibly. On the server every save names the version it started from, and a stale save is refused. Live data, locking and the API all build on that rule (RFC 12).
 
-Browser-only keeps working. Server features appear when a server is present. The assistant is one of them: a provider key does not belong in browser storage, so it needs local mode or a self-hosted install. The same e2e suite runs against both builds.
+Browser-only keeps working. Server features appear when a server is present. The assistant works in both: in the browser on the author's own key, and on a server on the organization's keys and model allowlist. The same e2e suite runs against both builds.
 
 Every spec ships with e2e coverage in the same change. The current suite has 20 tests that lean on native selects (33 `selectOption` calls), so RFC 01 will rewrite most of it. Budget for that in phase 0.
 
