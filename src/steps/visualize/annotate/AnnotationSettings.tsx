@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { formatRef } from '../../../core/chart-ref';
 import { anchorText, findNote } from '../../../core/operations/annotation-input';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Checkbox, Field } from '../../../ui';
+import { Checkbox, Field, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 
 type AnchorKey = 'x' | 'y' | 'x1' | 'x2' | 'y1' | 'y2';
 type Changes = Partial<Record<AnchorKey | 'text' | 'label', string>> & {
   connector?: boolean;
-  phone?: 'show' | 'notes';
+  phone?: 'show' | 'notes' | 'hide';
 };
 type Anchor = { key: AnchorKey; label: string; value: string };
 
@@ -58,6 +58,13 @@ function useNoteEdit(id: string) {
 type NoteEdit = ReturnType<typeof useNoteEdit>;
 
 function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteEdit) {
+  const phone = note.responsive === 'hide' ? 'hide' : note.responsive === false ? 'show' : 'notes';
+  const help = {
+    show: 'The note stays on the chart at every width.',
+    notes:
+      'A narrow chart can move the note to the numbered list below; below 400px one note stays on the chart.',
+    hide: 'Phones and other narrow screens leave this note out.',
+  };
   return (
     <>
       {note.type === 'text' && (
@@ -69,19 +76,18 @@ function NoteStyleFields({ note, commit, message }: { note: Annotation } & NoteE
           />
         </Field>
       )}
-      <Field label="" layout="stack" error={message('phone')}>
-        <Checkbox
-          label="Show on phones"
-          value={note.responsive === false}
-          onChange={(shown) => commit('phone', { phone: shown ? 'show' : 'notes' })}
+      <Field label="On phones" layout="stack" error={message('phone')} help={help[phone]}>
+        <Select
+          label="On phones"
+          value={phone}
+          options={[
+            { value: 'show', label: 'Keep on the chart' },
+            { value: 'notes', label: 'Move to the numbered list' },
+            { value: 'hide', label: 'Hide on phones' },
+          ]}
+          onChange={(value) => commit('phone', { phone: value })}
         />
       </Field>
-      {note.responsive !== false && (
-        <p className="type-caption text-muted">
-          On, the note stays on the chart at every width. Off, a narrow chart can move it to the
-          numbered list below; below 400px one note stays on the chart.
-        </p>
-      )}
     </>
   );
 }

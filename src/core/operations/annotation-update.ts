@@ -27,7 +27,7 @@ interface AnnotationChanges {
   y1?: string;
   y2?: string;
   connector?: boolean;
-  phone?: 'show' | 'notes';
+  phone?: 'show' | 'notes' | 'hide';
 }
 function readChanges(input: unknown): AnnotationChanges {
   readObject(input, 'changes');
@@ -39,7 +39,7 @@ function readChanges(input: unknown): AnnotationChanges {
   const connector = readOptional(input, ['changes', 'connector'], readBoolean);
   if (connector !== undefined) changes.connector = connector;
   const phone = readOptional(input, ['changes', 'phone'], (value, field) =>
-    readOneOf(value, field, ['show', 'notes']),
+    readOneOf(value, field, ['show', 'notes', 'hide']),
   );
   if (phone !== undefined) changes.phone = phone;
   if (!Object.keys(changes).length)
@@ -95,6 +95,7 @@ function applyChanges(chart: ChartSpec, note: Annotation, changes: AnnotationCha
   } else if (changes.label !== undefined) updated.label = changes.label;
   if (changes.phone === 'show') updated.responsive = false;
   else if (changes.phone === 'notes') delete updated.responsive;
+  else if (changes.phone === 'hide') updated.responsive = 'hide';
   return updated;
 }
 
@@ -106,6 +107,7 @@ function updateLabel(changes: AnnotationChanges, before: StudioProject, id: stri
     return `Move ${name}`;
   if (fields.length !== 1) return `Edit ${name}`;
   if (changes.phone === 'show') return `Show ${name} on phones`;
+  if (changes.phone === 'hide') return `Hide ${name} on phones`;
   if (changes.phone === 'notes') return `Let ${name} move below the chart on phones`;
   if (changes.connector === true) return `Draw a connector for ${name}`;
   if (changes.connector === false) return `Remove the connector from ${name}`;

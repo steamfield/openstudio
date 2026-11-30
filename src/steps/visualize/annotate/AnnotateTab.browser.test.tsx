@@ -159,11 +159,13 @@ test('reads a legacy top-level description as alt text', async () => {
   });
   await expect.element(textField(studio, 'Alt text')).toHaveValue('Seeded alt');
 });
-test('tables show text fields without an Alt text field', async () => {
+test('tables show the text fields and an Alt text field read before the table', async () => {
   const studio = await renderStudio({ hash: annotate, project: newProject(ratesTable) });
-  for (const name of ['Title', 'Description', 'Notes', 'Source name', 'Byline'])
+  for (const name of ['Title', 'Description', 'Notes', 'Source name', 'Byline', 'Alt text'])
     await expect.element(textField(studio, name)).toBeVisible();
-  await expect.element(textField(studio, 'Alt text')).not.toBeInTheDocument();
+  await expect
+    .element(textField(studio, 'Alt text'))
+    .toHaveAccessibleDescription('Screen readers read this before the table.');
 });
 test('alt text survives switching to Column and returning to Annotate', async () => {
   const project = newProject(rates);
