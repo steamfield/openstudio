@@ -1311,7 +1311,7 @@ Done when: `bun run test -- packages/engine packages/vanilla examples/src/__test
 
 #### EB release (9.5.0), after `ra-phase-4` and the user's go-ahead
 
-1. `bun run test:visual` (expect no diffs: EB changes no default output; any diff is a bug to fix before release). `bunx playwright test --project=annotation-invariants --project=annotation-invariants-webkit` (regression on edit gestures).
+1. `bun run test:visual` (the only expected diffs are the ones lane 4/e listed in its hand-off; update those baselines after viewing each, and treat any other diff as a bug to fix before release). `bunx playwright test --project=annotation-invariants --project=annotation-invariants-webkit` (regression on edit gestures).
 2. Docs: `docs/reference/events.md` (`axis` and `series` refs, `onPlacementToolChange`), `docs/reference/vanilla.md` (`setInteraction`, `getInteraction`, `setPlacementTool`, `getPlacementTool`, `selectionColor`, `AnnotationPlacementTool`), `docs/reference/annotations.md` (`responsive: 'hide'`), `docs/reference/chrome.md` (`href`), `docs/reference/table-spec.md` and `geomap-spec.md` (`a11y.description`), `docs/reference/react.md`, `vue.md`, `svelte.md` (in-place mode switch, `selectionColor`). `bun run generate && bun run check:generated`.
 3. Root `CHANGELOG.md` `## [9.5.0]`: Added (axis and series selection, `setInteraction`, `selectionColor`, placement tools with keyboard and touch, `responsive: 'hide'`, chrome links, table and map descriptions); Changed (wrappers no longer recreate the chart when `interaction` changes).
 4. Codebase map rows from each lane brief.
