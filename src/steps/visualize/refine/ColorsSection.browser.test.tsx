@@ -46,8 +46,8 @@ test('highlighting Amazon mutes the other series and Undo restores all custom co
     await expect
       .element(studio.getByRole('img', { name: `${name} is muted`, exact: true }))
       .toBeVisible();
-  for (const name of ['Amazon', 'Apple', 'Microsoft', 'Alphabet', 'Meta'])
-    await expect.element(chartImage(studio).getByText(name, { exact: true })).toBeVisible();
+  // OpenChart 9.3 names only highlighted series at line ends; the muted ones stay unlabeled.
+  await expect.element(chartImage(studio).getByText('Amazon', { exact: true })).toBeVisible();
   await undo.click();
   expect(await readDocument(studio)).toEqual(before);
 });
