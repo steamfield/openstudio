@@ -38,7 +38,7 @@ export interface PreviewHandle {
    * Exports the current preview in the requested format.
    * @throws {Error} When the preview cannot render or export the requested format.
    */
-  export(format: 'svg' | 'png' | 'csv'): string | Promise<Blob> | Promise<string>;
+  export(format: 'svg' | 'png'): string | Promise<Blob> | Promise<string>;
   /** Clears the reader's pinned observations. */
   clearSelection(): void;
 }
@@ -131,7 +131,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       export(format) {
         if (!instance.current || error)
           throw new Error(error || 'The visualization has not rendered yet.');
-        return exportPreview(kind, instance.current, latest.current.spec, format);
+        return exportPreview(kind, instance.current, format);
       },
       clearSelection() {
         reader.current?.clear();

@@ -24,7 +24,7 @@ OpenStudio is a browser-only app. Source lives in `src/`; the entry is `src/main
 
 - `core` imports nothing of ours.
 - `store` and `charts` import `core`; `charts` also imports `store`.
-- `library` and `editor` import `charts`, `store`, `core`, `samples`, `shared` and `ui`.
+- `library` and `editor` import `app` (for `routes.ts`, `notices.ts` and `StoreProvider`), `charts`, `store`, `core`, `samples`, `shared` and `ui`.
 - `steps` import `editor`; `editor/Shell.tsx` is the one place the editor mounts them.
 - `app` wires the screens together and may import any of the above.
 - Nothing imports `test` except tests.

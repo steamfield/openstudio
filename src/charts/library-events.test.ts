@@ -1,20 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { announceLibraryChange, LIBRARY_CHANNEL, onLibraryChange } from './library-events';
 
-async function waitFor<T>(check: () => T | undefined): Promise<T> {
-  const deadline = Date.now() + 2_000;
-  while (Date.now() < deadline) {
-    const value = check();
-    if (value !== undefined) return value;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('Timed out waiting for BroadcastChannel delivery.');
-}
-
-async function drainChannel(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 30));
-}
-
 describe('library events', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -25,8 +11,7 @@ describe('library events', () => {
     const unsubscribe = onLibraryChange((id) => received.push(id));
     try {
       announceLibraryChange('chart-42');
-      await waitFor(() => (received.length === 1 ? received : undefined));
-      expect(received).toEqual(['chart-42']);
+      await vi.waitFor(() => expect(received).toEqual(['chart-42']));
     } finally {
       unsubscribe();
     }
@@ -37,13 +22,12 @@ describe('library events', () => {
     const unsubscribe = onLibraryChange((id) => received.push(id));
     const sender = new BroadcastChannel(LIBRARY_CHANNEL);
     try {
+      // Messages from one channel arrive in order, so once the trailing change shows up the
+      // flush messages ahead of it have already been delivered and ignored.
       sender.postMessage({ type: 'flush', id: 'chart-42' });
       sender.postMessage({ type: 'flushed', id: 'chart-42' });
-      await drainChannel();
-      expect(received).toEqual([]);
-      announceLibraryChange('chart-99');
-      await waitFor(() => (received.length === 1 ? received : undefined));
-      expect(received).toEqual(['chart-99']);
+      sender.postMessage({ type: 'changed', id: 'chart-99' });
+      await vi.waitFor(() => expect(received).toEqual(['chart-99']));
     } finally {
       sender.close();
       unsubscribe();
@@ -53,12 +37,20 @@ describe('library events', () => {
   it('stops delivering messages after unsubscribe', async () => {
     const received: string[] = [];
     const unsubscribe = onLibraryChange((id) => received.push(id));
-    announceLibraryChange('chart-1');
-    await waitFor(() => (received.length === 1 ? received : undefined));
-    unsubscribe();
-    announceLibraryChange('chart-2');
-    await drainChannel();
-    expect(received).toEqual(['chart-1']);
+    const probed: string[] = [];
+    const stopProbe = onLibraryChange((id) => probed.push(id));
+    try {
+      announceLibraryChange('chart-1');
+      await vi.waitFor(() => expect(received).toEqual(['chart-1']));
+      unsubscribe();
+      // The probe listens on a later channel, so seeing chart-2 there means it was
+      // already offered to the unsubscribed listener.
+      announceLibraryChange('chart-2');
+      await vi.waitFor(() => expect(probed).toEqual(['chart-1', 'chart-2']));
+      expect(received).toEqual(['chart-1']);
+    } finally {
+      stopProbe();
+    }
   });
 
   it('no-ops without throwing when BroadcastChannel is unavailable', () => {

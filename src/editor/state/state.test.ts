@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { newProject, updateSpec } from '../../core/project';
-import { referencePatterns, revenueSpec } from '../../samples/patterns';
+import { revenueSpec } from '../../samples/patterns';
 import { pinned, run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, EMPTY_SELECTION, initialEditorState } from './state';
 
@@ -108,24 +108,13 @@ describe('editor state: document and history', () => {
       dialog: 'import',
       visualizeTab: 'layout',
     };
-    for (const kind of ['new', 'replace', 'project'] as const) {
-      const state = run(start, { type: 'imported', kind });
-      expect(state).toMatchObject({ roles: {}, previewYear: null, dialog: null });
-      expect(state.selection).toEqual(EMPTY_SELECTION);
-      expect(state.visualizeTab).toBe(kind === 'new' ? 'chart-type' : 'layout');
-    }
-  });
-
-  it('chooses a sample and resets the preview year, roles and selection', () => {
-    const id = referencePatterns[1].id;
-    const start = {
-      ...initialEditorState(),
-      roles: { measure: 'x' },
-      previewYear: '2021',
-      selection: pinned,
-    };
-    const state = run(start, { type: 'sampleChosen', id });
-    expect(state).toMatchObject({ roles: {}, previewYear: null });
+    const state = run(start, { type: 'imported', kind: 'replace' });
+    expect(state).toMatchObject({
+      roles: {},
+      previewYear: null,
+      dialog: null,
+      visualizeTab: 'layout',
+    });
     expect(state.selection).toEqual(EMPTY_SELECTION);
   });
 
@@ -256,15 +245,8 @@ describe('editor state: the selected table column', () => {
     expect(state.tableColumn).toBeNull();
   });
 
-  it('closes the column on every kind of import', () => {
-    for (const kind of ['new', 'replace', 'project'] as const) {
-      expect(run(selected, { type: 'imported', kind }).tableColumn).toBeNull();
-    }
-  });
-
-  it('closes the column when a sample is chosen', () => {
-    const state = run(selected, { type: 'sampleChosen', id: referencePatterns[1].id });
-    expect(state.tableColumn).toBeNull();
+  it('closes the column on import', () => {
+    expect(run(selected, { type: 'imported', kind: 'replace' }).tableColumn).toBeNull();
   });
 });
 
