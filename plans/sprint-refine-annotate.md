@@ -2853,7 +2853,7 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
    - Tables and maps keep remounting on `replay`.
    - Move `replay` out of the mount effect's dependencies for charts only. Keep the existing `biome-ignore` comment accurate, or drop it if the dependency list no longer needs it.
 3. `replay.browser.test.tsx`, through `renderStudio`:
-   - On Annotate with a note selected: wait for the entrance to end, hold the `svg`, then press Replay. `.oc-animate` appears on the same `svg`, and the note is still selected and outlined.
+   - On Annotate with a note selected: wait for the entrance to end, then press Replay. `.oc-animate` appears in the preview (9.6.0 redraws the SVG on replay, so re-query it), the Preview did not remount (the same chart container element stays connected), and the note is still selected and outlined.
    - On Refine: the same, without a selection.
    - On a table chart: Replay still replays (`.oc-animate` appears).
    - Near miss: pressing nothing for a while after the entrance ends shows no `.oc-animate`.
