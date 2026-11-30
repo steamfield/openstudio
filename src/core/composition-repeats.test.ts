@@ -10,6 +10,7 @@ import {
   assertCompositionObservations,
   encodingRows,
   RepeatedObservationsError,
+  repeatedObservations,
 } from './composition';
 import { parseProject } from './project';
 import { chartOf, isSupported, type SupportedSpec } from './spec-kind';
@@ -118,5 +119,51 @@ describe('existing documents', () => {
   )('keeps %s valid', (name) => {
     const project = parseProject(readFileSync(path.join(fixtureRoot, name), 'utf8'));
     expect(() => checkSpec(project.spec)).not.toThrow();
+  });
+});
+
+describe('repeat counts', () => {
+  it('counts category and facet pairs once when two series repeat in one category', () => {
+    const encoding = {
+      x: value,
+      y: category,
+      color: series,
+      column: { field: 'panel', type: 'nominal' as const },
+    };
+    const observations = [
+      { region: 'West', panel: 'North', group: 'A', amount: 1 },
+      { region: 'West', panel: 'North', group: 'A', amount: 2 },
+      { region: 'West', panel: 'North', group: 'B', amount: 3 },
+      { region: 'West', panel: 'North', group: 'B', amount: 4 },
+      { region: 'West', panel: 'South', group: 'A', amount: 5 },
+      { region: 'West', panel: 'South', group: 'A', amount: 6 },
+      { region: 'East', panel: 'North', group: 'A', amount: 7 },
+    ];
+    let thrown: unknown;
+    try {
+      assertCompositionObservations('point', encoding, observations);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(RepeatedObservationsError);
+    expect(thrown).toEqual(
+      new RepeatedObservationsError(2, ['region', 'panel', 'group'], 'amount'),
+    );
+    const spec = { mark: 'point' as const, encoding, data: observations };
+    expect(repeatedObservations(spec)).toEqual(
+      new RepeatedObservationsError(2, ['region', 'panel', 'group'], 'amount'),
+    );
+    expect(
+      repeatedObservations({
+        ...spec,
+        data: [observations[0], observations[2], observations[4], observations[6]],
+      }),
+    ).toBeUndefined();
+  });
+
+  it('uses the singular sentence for one repeated category', () => {
+    expect(new RepeatedObservationsError(1, ['region'], 'amount').message).toBe(
+      '1 category repeats. Sum them, average them, or show a table.',
+    );
   });
 });
