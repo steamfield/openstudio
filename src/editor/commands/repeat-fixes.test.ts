@@ -3,9 +3,11 @@
 import { expect, it } from 'vitest';
 import { readAssignment } from '../../core/chart-types/assign';
 import { RepeatedObservationsError } from '../../core/composition';
+import { newChartFromText } from '../../core/new-chart';
 import type { TypedOperationCall } from '../../core/operations/registry';
 import { repeatFixes } from '../../core/operations/repeat-fixes';
 import { newProject } from '../../core/project';
+import { chartOf } from '../../core/spec-kind';
 import { revenueSpec } from '../../samples/patterns';
 import { type EditorState, editorReducer, initialEditorState } from '../state/state';
 import { createCommands } from './commands';
@@ -53,6 +55,89 @@ it.each([
   expect(state.history.present.spec.data.map(({ year, revenue }) => ({ year, revenue }))).toEqual(
     values.map((revenue, index) => ({ year: `${2019 + index}-01-01`, revenue })),
   );
+  commands.undo();
+  expect(state.history.present).toEqual(original);
+});
+
+it('Sum after a refused data edit applies both changes in one undo step', () => {
+  const table = newChartFromText('region,value\nWest,10\nEast,20');
+  let state: EditorState = {
+    ...initialEditorState(),
+    history: { past: [], present: table, future: [] },
+  };
+  const commands = createCommands({
+    getState: () => state,
+    dispatch: (action) => {
+      state = editorReducer(state, action);
+    },
+    navigate: () => {},
+    preview: { current: null },
+  });
+  expect(commands.apply({ name: 'chartType.choose', input: { type: 'bar' } })).toBe(true);
+  const original = state.history.present;
+  const retry = {
+    name: 'data.setCells',
+    input: { start: { row: 1, column: 'region' }, cells: [['West']] },
+  } satisfies TypedOperationCall;
+  expect(commands.apply(retry)).toBe(false);
+  const repeats = state.notice?.repeats;
+  if (!repeats) throw new Error('Expected repeated categories');
+  expect(repeats.error).toEqual(new RepeatedObservationsError(1, ['region'], 'value'));
+  const fix = repeatFixes(repeats.error, retry)[0];
+  expect(commands.applyAll(fix.calls, fix.undoLabel)).toBe(true);
+  expect(state.history.past.at(-1)).toEqual({
+    project: original,
+    label: 'Sum repeated categories',
+  });
+  expect(state.history.present.spec.data.map(({ region, value }) => ({ region, value }))).toEqual([
+    { region: 'West', value: 30 },
+  ]);
+  commands.undo();
+  expect(state.history.present).toEqual(original);
+});
+
+it('Undo of a switch restores every dropped note', () => {
+  const table = newChartFromText('date,company,value\n2019-01-01,A,100\n2020-01-01,B,200');
+  let state: EditorState = {
+    ...initialEditorState(),
+    history: { past: [], present: table, future: [] },
+  };
+  const commands = createCommands({
+    getState: () => state,
+    dispatch: (action) => {
+      state = editorReducer(state, action);
+    },
+    navigate: () => {},
+    preview: { current: null },
+  });
+  expect(
+    commands.apply({
+      name: 'chartType.choose',
+      input: { type: 'line', assignment: { labels: ['date'], values: ['value'] } },
+    }),
+  ).toBe(true);
+  expect(
+    commands.apply({
+      name: 'annotation.add',
+      input: { draft: { kind: 'text', axis: 'x', x: '2019-01-01', y: '100', text: 'First' } },
+    }),
+  ).toBe(true);
+  expect(
+    commands.apply({
+      name: 'annotation.add',
+      input: { draft: { kind: 'refline', axis: 'y', x: '', y: '100', text: 'Threshold' } },
+    }),
+  ).toBe(true);
+  const original = state.history.present;
+  expect(
+    commands.apply({
+      name: 'chartType.choose',
+      input: { type: 'pie', assignment: { labels: ['company'], values: ['value'] } },
+    }),
+  ).toBe(true);
+  const switched = chartOf(state.history.present.spec);
+  if (!switched) throw new Error('Expected pie');
+  expect(switched.annotations ?? []).toEqual([]);
   commands.undo();
   expect(state.history.present).toEqual(original);
 });

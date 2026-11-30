@@ -1,5 +1,7 @@
 /** Ranking cases and the fit constraints implied by each suggestion. */
 import { describe, expect, it } from 'vitest';
+import { revenueSpec } from '../../samples/patterns';
+import { profileColumns } from './assign';
 import { suggestChartTypes } from './suggest';
 import type { ColumnProfile, GalleryTypeId } from './types';
 
@@ -108,5 +110,58 @@ describe('Suggestions', () => {
     expect(suggestChartTypes(profile).map((id) => [id, fits[id]])).toEqual(
       suggestChartTypes(profile).map((id) => [id, true]),
     );
+  });
+});
+
+describe('Question filter', () => {
+  const revenue = profileColumns(revenueSpec);
+  const category: ColumnProfile = {
+    columns: [
+      { field: 'region', type: 'text' },
+      { field: 'value', type: 'number' },
+    ],
+    dates: 0,
+    texts: 1,
+    numbers: 1,
+  };
+
+  it.each([
+    ['comparison', ['bar', 'column', 'grouped-bar']],
+    ['change', ['line', 'area', 'column']],
+    ['distribution', ['histogram', 'dot']],
+    ['composition', ['donut', 'pie', 'stacked-column']],
+    ['relationships', []],
+    ['geography', []],
+  ] as const)('filters the whole list for %s on revenue', (question, revenueExpected) => {
+    expect(suggestChartTypes(revenue, question)).toEqual(revenueExpected);
+  });
+
+  it.each([
+    ['comparison', ['bar', 'column', 'dot']],
+    ['change', ['line', 'area', 'column']],
+    ['distribution', ['histogram', 'dot']],
+    ['composition', ['donut', 'pie']],
+    ['relationships', []],
+    ['geography', []],
+  ] as const)('filters the whole list for %s on a category and number', (question, expected) => {
+    expect(suggestChartTypes(category, question)).toEqual(expected);
+  });
+
+  it('suggests a scatter for relationships when two numbers fit', () => {
+    const profile: ColumnProfile = {
+      columns: [
+        { field: 'x', type: 'number' },
+        { field: 'y', type: 'number' },
+      ],
+      numbers: 2,
+      texts: 0,
+      dates: 0,
+    };
+    expect(suggestChartTypes(profile, 'relationships')).toEqual(['point']);
+  });
+
+  it('keeps the existing ranking when no question is given', () => {
+    expect(suggestChartTypes(revenue)).toEqual(['line', 'area', 'column']);
+    expect(suggestChartTypes(category)).toEqual(['bar', 'column', 'donut']);
   });
 });
