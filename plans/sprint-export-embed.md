@@ -188,9 +188,9 @@ Checkpoint: none
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/embed/src/runtime.ts, packages/embed/src/runtime.browser.test.ts | RFC 11 phase 3 | | gpt-6.1-terra | pending | | runtime tests for the link and each parameter pass |
-| b | S | apps/web/src/steps/publish/GetTheData.tsx, apps/web/src/steps/publish/GetTheData.browser.test.tsx | RFC 11 Interface (Get the data) | | gpt-6.1-terra | pending | | switch and column list browser tests pass |
-| c | M | e2e/embed.spec.ts, e2e/support/embed.ts, playwright.config.ts | RFC 11 Testing (Playwright) | | gpt-6.1-sol | pending | | each case names its boundary and passes |
+| a | M | packages/embed/src/runtime.ts, packages/embed/src/runtime.browser.test.ts | RFC 11 phase 3 | | gpt-6.1-terra | running | foreman/ee-p5a-params | runtime tests for the link and each parameter pass |
+| b | S | apps/web/src/steps/publish/GetTheData.tsx, apps/web/src/steps/publish/GetTheData.browser.test.tsx | RFC 11 Interface (Get the data) | | gpt-6.1-terra | running | foreman/ee-p5b-switch | switch and column list browser tests pass |
+| c | M | e2e/embed.spec.ts, e2e/support/embed.ts, playwright.config.ts | RFC 11 Testing (Playwright) | | gpt-6.1-sol | running | foreman/ee-p5c-e2e | each case names its boundary and passes |
 
 #### Lane a brief
 
