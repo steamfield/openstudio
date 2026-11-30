@@ -125,18 +125,22 @@ test('"None" clears Group by and records "Clear Group by" when Labels are unique
   expect(await readDocument(studio)).toEqual(grouped);
 });
 
-test('Values lists only numeric columns and remains single-select', async () => {
-  const studio = await openColumns('Bar');
+test('Values lists only numeric columns and checks several columns without closing', async () => {
+  const studio = await openColumns();
   await select(studio, 'Values').click();
   const listbox = studio.getByRole('listbox');
   const options = listbox.getByRole('option');
   await expect.element(options).toHaveLength(2);
   await expect.element(options.nth(0)).toHaveAccessibleName('Rate');
   await expect.element(options.nth(1)).toHaveAccessibleName('Revenue');
-  await expect.element(listbox).not.toHaveAttribute('aria-multiselectable', 'true');
+  await expect.element(listbox).toHaveAttribute('aria-multiselectable', 'true');
+  await expect.element(options.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect.element(options.nth(1)).toHaveAttribute('aria-selected', 'false');
   await options.nth(1).click();
-  await expect.element(listbox).not.toBeInTheDocument();
-  await expect.element(select(studio, 'Values')).toHaveTextContent('Revenue');
+  await expect.element(listbox).toBeVisible();
+  await expect.element(options.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect.element(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await studio.userEvent.keyboard('{Escape}');
 });
 
 test('a numeric column in Labels is not offered for Values, but other numbers still are', async () => {
@@ -206,4 +210,12 @@ test('clearing Group by when Labels repeat shows the repeats sentence on the ale
   expect(await readDocument(studio)).toEqual(before);
   await expect.element(select(studio, 'Group by')).toHaveTextContent('company');
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+});
+
+test('the small multiples switch is absent for Bar', async () => {
+  const studio = await openColumns('Bar');
+  await expect.element(select(studio, 'Values')).toHaveTextContent('Rate');
+  await expect
+    .element(studio.getByRole('tabpanel').getByRole('switch', { name: 'Small multiples' }))
+    .not.toBeInTheDocument();
 });
