@@ -46,7 +46,11 @@ export interface CanvasProps {
 const CANVAS_CLASSES =
   'min-w-0 col-start-1 row-start-3 grid min-h-0 grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
-const DESK_CLASSES = 'grid min-w-0 content-start gap-4 bg-panel overflow-auto p-6';
+/**
+ * Rows keep their content height (`auto-rows-max`). The paper clips its overflow, so as a plain
+ * auto row it would shrink to the desk's height, cropping the chart, whenever a notice shortens it.
+ */
+const DESK_CLASSES = 'grid min-w-0 auto-rows-max content-start gap-4 bg-panel overflow-auto p-6';
 /** The hairline is a ring, which takes no layout width, so the chart gets the whole preview width. */
 const PAPER_CLASSES =
   'mx-auto w-full min-w-0 overflow-hidden bg-canvas ring-1 ring-line focus-visible:focus-ring';
