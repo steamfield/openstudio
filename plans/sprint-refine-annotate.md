@@ -2568,7 +2568,7 @@ Phase 8 runs after phase 6 because 8/c edits `AxisSection.tsx`. It uses only 9.4
 | Lane | Size | Model | Owns files | Status | Branch |
 | --- | --- | --- | --- | --- | --- |
 | a | M | gpt-6.1-sol | `src/core/operations/refine-axis-scale.ts`, `src/core/operations/refine-colors.ts`, `src/core/refine/axis-scale-controls.ts`, `src/core/refine/color-controls.ts`, `src/core/operations/should-core-regressions.test.ts` (new) | pending |  |
-| b | M | gpt-6.1-sol | `src/core/operations/refine-marks.ts`, `src/core/operations/refine-legend-labels.ts`, `src/core/refine/mark-controls.ts`, `src/core/refine/legend-label-controls.ts`, `src/core/operations/should-marks-regressions.test.ts` (new) | pending |  |
+| b | M | gpt-6.1-sol | `src/core/operations/refine-marks.ts`, `src/core/operations/refine-legend-labels.ts`, `src/core/refine/mark-controls.ts`, `src/core/refine/legend-label-controls.ts`, `src/core/operations/should-marks-regressions.test.ts` (new) | merged |  |
 | c | M | gpt-6.1-sol | `src/steps/visualize/refine/AxisScaleRows.tsx` (new), `src/steps/visualize/refine/AxisSection.tsx`, `src/steps/visualize/refine/HighlightRows.tsx`, `src/steps/visualize/refine/ValueColors.tsx` (new), `src/steps/visualize/refine/ColorsSection.tsx`, `src/steps/visualize/refine/ContrastNote.tsx` (new), `src/steps/visualize/refine/LinesSection.tsx`, `src/steps/visualize/refine/LabelsSection.tsx`, `src/steps/visualize/refine/should-regressions.browser.test.tsx` (new) | pending |  |
 
 8/c runs after 6/a merges (both edit `AxisSection.tsx`) and after 8/a and 8/b, whose operations its controls apply.
