@@ -56,7 +56,7 @@ test('pie Range replaces anchors and Add with the reason and adds nothing', asyn
   await openAddWithValues(studio);
   await studio
     .getByRole('radiogroup', { name: 'Note type', exact: true })
-    .getByRole('radio', { name: 'Range', exact: true })
+    .getByText('Range', { exact: true })
     .click();
   await expect
     .element(
@@ -196,7 +196,7 @@ test('phone preset moves one responsive note below the chart until Show on phone
   });
   await studio
     .getByRole('radiogroup', { name: 'Preview width', exact: true })
-    .getByRole('radio', { name: 'Phone', exact: true })
+    .getByText('Phone', { exact: true })
     .click();
   const chart = preview(studio);
   await expect.element(chart.getByText('1', { exact: true })).toBeVisible();

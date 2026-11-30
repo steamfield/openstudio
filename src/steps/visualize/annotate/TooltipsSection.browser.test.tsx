@@ -77,7 +77,11 @@ test('Refine hover shows the year title followed by only the authored revenue ro
   await goToTab(studio, 'Refine');
   const line = preview(studio).getByLabelText('Amazon: line with 6 data points', { exact: true });
   const bounds = (await line.findElement()).getBoundingClientRect();
-  await line.hover({ position: { x: bounds.width - 1, y: 1 } });
+  // The chart's hover layer sits above the line, so point at the 2024 end through the preview.
+  const area = (await preview(studio).findElement()).getBoundingClientRect();
+  await preview(studio).hover({
+    position: { x: bounds.right - 1 - area.left, y: bounds.top + 1 - area.top },
+  });
   await expect
     .element(preview(studio).getByRole('tooltip'))
     .toMatchTextContent(/^2024Revenue \(\$bn\)638$/);
