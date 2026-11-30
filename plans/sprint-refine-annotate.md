@@ -1332,24 +1332,646 @@ CHANGELOG `## [9.5.0]`:
 
 Demo: Refine on the bar sample: Bar spacing slider, Label placement, "Around values" prefix; Sort by value, Reverse; scripts set a one-sided axis range.
 Depends on: phase 3, phase 2
-Briefs: outline below; full briefs and test cases are written while phase 3 runs. The scaffold also switches `unplacedAnnotationIds` (phase 1/b) to read `layout.unplacedAnnotations` from 9.4.0.
+Not on phase 4 (OpenChart 9.5.0); see "OpenChart 9.5.0 and bar order" below.
+
+All paths and line numbers below were checked against `sprint/refine-annotate` at 2525ac5 ("deps: OpenChart 9.4.0"). Paths under `src/core/operations/` and `src/core/refine/` are spelled in full because `refine-chart-spec.ts` and `refine-chart-edit.ts` live in `operations/`, not `refine/`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | src/steps/visualize/refine/BarsSection.tsx, src/steps/visualize/refine/LinesSection.tsx, src/steps/visualize/refine/AreasSection.tsx, src/steps/visualize/refine/LabelsSection.tsx, src/steps/visualize/refine/MarkSection.tsx, src/steps/visualize/refine/RefineSections.tsx, src/steps/visualize/refine/chart-options.ts, src/steps/visualize/refine/chart-options.test.ts, src/ui/Slider.tsx, src/steps/visualize/refine/marks-regressions.browser.test.tsx | contracts, src/core/refine/readers.ts, plans/design/mocks/Main.dc.html, plans/design/renders/Main.png, plans/design/mocks/RefineBars.dc.html, plans/design/renders/RefineBars.png, plans/design/mocks/RefineHighlight.dc.html, plans/design/renders/RefineHighlight.png, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-3.png | src/steps/visualize/refine/BarsSection.browser.test.tsx, src/steps/visualize/refine/LinesSection.browser.test.tsx | gpt-6.1-sol | pending |  | listed tests and typecheck pass; screenshots against RefineBars.png (Labels, Bars), RefineHighlight.png (Lines), RefineVariants-3.png (donut Labels) |
-| b | M | src/steps/visualize/refine/SortingSection.tsx, src/steps/visualize/refine/sorting-regressions.browser.test.tsx | contracts, src/core/refine/readers.ts, src/ui/ReorderList.tsx, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-5.png, plans/design/renders/Main.png | src/steps/visualize/refine/SortingSection.browser.test.tsx | gpt-6.1-sol | pending |  | listed tests and typecheck pass; screenshot against RefineVariants-5.png |
-| c | M | src/core/operations/refine-axis-scale.ts, src/core/refine/axis-scale-controls.ts, src/core/number-format.ts, src/core/operations/refine-chart.ts, src/core/operations/axis-scale-regressions.test.ts | contracts, src/core/refine/controls.ts, src/core/operations/refine-chart-edit.ts | src/core/operations/refine-axis-scale.test.ts, src/core/number-format.test.ts, src/core/refine/round-trip.test.ts | gpt-6.1-sol | pending |  | listed tests and typecheck pass |
+| a | L | src/steps/visualize/refine/BarsSection.tsx, src/steps/visualize/refine/LinesSection.tsx, src/steps/visualize/refine/AreasSection.tsx, src/steps/visualize/refine/LabelsSection.tsx, src/steps/visualize/refine/MarkSection.tsx (deleted), src/steps/visualize/refine/RefineSections.tsx, src/steps/visualize/refine/chart-options.ts, src/steps/visualize/refine/chart-options.test.ts, src/ui/Slider.tsx, src/steps/visualize/refine/marks-regressions.browser.test.tsx, src/steps/visualize/refine/RefineSections.browser.test.tsx (heading lists only), src/steps/visualize/refine/ChartRefine.browser.test.tsx (the "Hidden removes data labels" case only) | contracts, src/core/refine/readers.ts, src/core/series-style.ts, src/steps/visualize/refine/NumberFormatSelect.tsx, src/steps/visualize/refine/number-formats.ts, src/steps/visualize/refine/ColorsSection.tsx, plans/design/mocks/Main.dc.html, plans/design/renders/Main.png, plans/design/mocks/RefineBars.dc.html, plans/design/renders/RefineBars.png, plans/design/mocks/RefineHighlight.dc.html, plans/design/renders/RefineHighlight.png, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-3.png | src/steps/visualize/refine/BarsSection.browser.test.tsx, src/steps/visualize/refine/LinesSection.browser.test.tsx, src/steps/visualize/refine/LabelsSection.browser.test.tsx, src/steps/visualize/refine/RefineSections.browser.test.tsx, src/steps/visualize/refine/ChartRefine.browser.test.tsx, src/steps/visualize/refine/chart-options.test.ts | gpt-6.1-sol | pending |  | listed tests, typecheck and lint pass; screenshots against RefineBars.png (Labels, Bars), RefineHighlight.png (Lines), RefineVariants-3.png (donut Labels) |
+| b | M | src/steps/visualize/refine/SortingSection.tsx, src/core/refine/category-order.ts, src/core/refine/category-order.test.ts, src/ui/ReorderList.tsx (one optional prop), src/ui/ReorderList.browser.test.tsx (one case), src/steps/visualize/refine/sorting-regressions.browser.test.tsx, src/steps/visualize/refine/ChartRefine.browser.test.tsx (deletes the "Descending sets the category order" case only) | contracts, src/core/refine/readers.ts, src/core/operations/refine-chart-spec.ts, src/core/operations/refine-chart.ts, src/core/composition.ts, src/steps/visualize/refine/TableColumnList.browser.test.tsx, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-5.png, plans/design/renders/Main.png | src/steps/visualize/refine/SortingSection.browser.test.tsx, src/core/refine/category-order.test.ts, src/ui/ReorderList.browser.test.tsx | gpt-6.1-sol | pending |  | listed tests, typecheck and lint pass; screenshot against RefineVariants-5.png |
+| c | M | src/core/operations/refine-axis-scale.ts, src/core/refine/axis-scale-controls.ts, src/core/number-format.ts, src/core/operations/refine-chart.ts (`axis.setFormat` only), src/core/operations/axis-scale-regressions.test.ts | contracts, src/core/refine/controls.ts, src/core/operations/refine-chart-edit.ts, src/core/operations/refine-chart-spec.ts, src/core/operations/refine-legend-labels.ts, src/core/operations/tooltip.ts, src/core/operations/refine-table.ts | src/core/operations/refine-axis-scale.test.ts, src/core/number-format.test.ts, src/core/refine/round-trip.test.ts, src/core/operations/refine-chart.test.ts | gpt-6.1-sol | pending |  | listed tests, typecheck and lint pass |
 
+`ChartRefine.browser.test.tsx` is shared by 5/a and 5/b, each editing one named case (5/a rewrites :32-42, 5/b deletes :44-49). The hunks don't overlap, so the merges are textual only; whoever lands second rebases. `RefineSections.tsx` stays 5/a's alone (SortingSection is already mapped at :32-33).
 
-Scaffold (06 part): bump `@opendata-ai/openchart-*` to 9.4.0; metadata phase 5 appends; failing tests `src/core/operations/refine-axis-scale.test.ts`, `src/core/number-format.test.ts`, `src/steps/visualize/refine/BarsSection.browser.test.tsx`, `LinesSection.browser.test.tsx`, `SortingSection.browser.test.tsx`; `ui/Slider` gains `onChangeEnd?: (value: number) => void` in its props (types only) so a drag is one undo step. After 5/a and 5/b merge: cleanup commit retiring `mark.setAreaComparison`, `sorting.setCategoryOrder`, `withAreaComparison`, `withCategoryOrder`, their metadata entries, and the tests at `refine-chart.test.ts:174-196`, `refine-chart.regressions.test.ts:8-16`, the `areaComparisonValue`/`categoryOrderValue` reader cases, `ChartRefine.browser.test.tsx` "Descending sets the category order".
+#### Scaffold for phase 5 (one commit, the orchestrator)
 
+The OpenChart 9.4.0 bump is already on the branch (2525ac5). The scaffold keeps the following items.
 
-`RefineSections.tsx` is 5/a's alone in phase 5 (5/b's SortingSection is already mapped). 5/c owns `refine-chart.ts` only for `axis.setFormat` parse validation; the cleanup runs after 5/c merges too.
+1. **Metadata appends** in `src/core/chart-types/metadata.ts`:
+   - `AXES` (:9) becomes `['axis.setTitle', 'axis.setShown', 'axis.setFormat', 'axis.setZeroBaseline', 'axis.setRange', 'axis.setTickCount', 'axis.setGrid', 'axis.setAffixes']`.
+   - Add `const swapAxes = { section: 'axes', operations: [...AXES, 'axis.swap'] } as const;` after `axes` (:29), and use it in place of `axes` on dot (:145) and point (:270).
+   - `SORTING` (:26) and `areas` (:48-51) are unchanged here; the cleanup trims them.
+   - Mirror the changes in `src/core/chart-types/registry.test.ts`: its `axes` const at :45 gets the four names; the dot expectation (:102-108) and the point expectation (:179-184) use the swap list.
+2. **SETTING_NAMES**: no change. `src/core/refine/controls.ts:57-61` already names all five new ops.
+3. **Round-trip inputs** in `src/test/fixtures/refine-inputs.ts`:
+   - Change :16 to `axes.map((axis) => ({ axis, format: chart.encoding[axis]?.type === 'temporal' ? '%Y' : ',.1f' }))`. 5/c starts validating date formats, and `,.1f` is not one.
+   - Add these cases before :32:
+     ```ts
+     case 'axis.setRange': return axes.filter((axis) => chart.encoding[axis]?.type === 'quantitative').flatMap((axis) => [{ axis, min: 0, max: 100 }, { axis, min: null, max: 50 }]);
+     case 'axis.setTickCount': return axes.map((axis) => ({ axis, count: 5 }));
+     case 'axis.setGrid': return axes.map((axis) => ({ axis, choice: 'on' }));
+     case 'axis.setAffixes': return axes.map((axis) => ({ axis, prefix: '$', suffix: 'bn' }));
+     case 'axis.swap': return [{}];
+     ```
+   - Without these, `round-trip.test.ts` throws "No representative input for axis.setRange." (:36) as soon as the metadata lists the op. That is the intended red state for 5/c.
+4. **`singleLineProject()`** in `src/test/fixtures/refine-projects.ts`: a line chart with no Group by, built exactly as `refineProject('line')` builds its chart but with the assignment `{ labels: ['year'], values: ['revenue'] }` over the same `seriesRows`, and with the same authored extras. LinesSection needs a no-series line, and reaching one through the UI (clearing Group by on the revenue sample) is several unrelated steps. The seeded data is what `chartType.choose` writes.
+5. **`unplacedAnnotationIds` switch** in `src/core/annotation-placement.ts:4-15`. The body becomes:
+   ```ts
+   const unplaced = new Set(layout.unplacedAnnotations);
+   return (chart.annotations ?? []).flatMap(({ id }, index) => (id && unplaced.has(index) ? [id] : []));
+   ```
+   Update the module doc to "Reads the engine's unplaced-note indexes."
+   - This is a refactor. `annotation-placement.test.ts` passes before and after; I compiled at widths 680, 330, 200 and 120 under 9.4.0 and the two sources agree.
+   - The only caller is `src/editor/canvas/useCanvasParts.ts:54`, which is unchanged.
+   - The first case where they diverge (a `responsive: 'hide'` note) is 9.5.0 behavior, so its test belongs to the phase 7 scaffold.
+   - Check: `bun run test -- --project core src/core/annotation-placement`.
+6. **Slider type**: add `onChangeEnd?: (value: number) => void;` to `SliderProps` in `src/ui/Slider.tsx:13-33`. The doc reads: "Called once when a drag ends, a key step lands, or the number commits; apply edits here so one gesture is one undo step." This is a type only. The behavior is 5/a's.
+7. **Contract stubs** so the failing tests compile:
+   - `src/core/number-format.ts` exports the three signatures below. Each throws `new Error('Not implemented')`.
+   - `src/core/refine/category-order.ts` exports `categoryOrderOf`, which throws the same way.
+8. **Failing tests**, written in full (cases below):
+   - `src/core/operations/refine-axis-scale.test.ts`
+   - `src/core/number-format.test.ts`
+   - `src/core/refine/category-order.test.ts`
+   - `src/steps/visualize/refine/BarsSection.browser.test.tsx`
+   - `src/steps/visualize/refine/LinesSection.browser.test.tsx`
+   - `src/steps/visualize/refine/LabelsSection.browser.test.tsx`
+   - `src/steps/visualize/refine/SortingSection.browser.test.tsx`
+   - The `axis.setFormat` validation cases appended to `src/core/operations/refine-chart.test.ts`
 
-- 5/a outline: Labels per board boards item 6 (RefineBars for bar types: "Show values" switch on `labels.setDataLabels` all/none, Segmented "Label placement", "Around values" Prefix/Suffix inputs with the live example "Labels read $575bn." from a real value, help "Automatic puts a label inside each part tall enough to hold it."; arcs: "Show values", Select "Label format", help "A donut has no axes and no sorting: slices are ordered by value."; lines/areas keep "Endpoint labels"). Bars (Segmented "Stack mode": Grouped, Stacked, Percent; Slider "Bar spacing"/"Column spacing" committing on `onChangeEnd`), Lines (per series "<name> line width" px + Segmented "<name> line style"; one "Line width" row with no series), Areas (Segmented "Stack mode": Overlapping, Stacked, Percent). MarkSection deleted; `markSectionTitle` and `AREA_COMPARISON_OPTIONS` removed.
-- 5/b outline: Segmented "Bar order" (Data, Value, Name, By hand; "Order" label; "Category order" on non-bar types), `ReorderList` "Bar order, top first" with "Move <name>" handles and help "Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter.", checkbox "Reverse the order" (Value and Name only); meta "Data order", "Value, descending", "Name, A to Z", "By hand"; all on `sorting.setOrder`. Test: Sort by value, Reverse, keyboard reorder, full order after each.
-- 5/c outline: `axis.setRange {axis, min:number|null, max:number|null}` writes E1 `scale.domainMin`/`domainMax` (one end may be null); `min >= max` input error naming “min”: "The minimum has to be below the maximum, 500."; not quantitative refused "Axis ranges apply to number axes."; labels "Set the vertical axis range to 0 to 700" / "Use an automatic range". `axis.setTickCount` (count ≥ 2, "Show about 5 ticks on the vertical axis"), `axis.setGrid` (auto/on/off, "Show gridlines on the vertical axis"), `axis.setAffixes {axis, prefix, suffix}` writing E3 `axis.labelPrefix` and `labelSuffix` ("Set the vertical axis suffix to “bn”"), `axis.swap` (exchanges x and y through `checkedEncoding`, "Swap the axes"). `core/number-format.ts`: `parseNumberFormat(format): { decimals, thousands, percent } | { custom: string }` and `numberFormatOf(fields): string`, validated with `buildD3Formatter`; dates with `buildTemporalFormatter`. `axis.setFormat` parse gains the board's sentence.
+   Existing tests the lanes rewrite are listed in each brief, not in the scaffold.
+9. **Worktree install**:
+   - The landing worktree's `node_modules` is a symlink to the main checkout's (header line 10). Main's `package.json` still pins 9.3.0, but its `node_modules` now holds 9.4.0, only because the bump's `bun install` ran through the link.
+   - A `bun install` on main would silently take every lane back to 9.3.0.
+   - Before dispatching, replace the link with a real `bun install` in the landing worktree. Lanes then link the landing checkout's install, which is what line 10 already says.
 
+#### Contracts (phase 5)
+
+New operations go in `src/core/operations/refine-axis-scale.ts` (`refineAxisScaleOperations`, already registered as an empty list). Their controls go in `src/core/refine/axis-scale-controls.ts` (`AXIS_SCALE_CONTROLS`, already spread into `REFINE_CONTROLS` at `src/core/refine/controls.ts:77`).
+
+Every op follows the same pattern:
+- `run` starts with `requireRefineOperation(project, '<name>')`.
+- Edits go through `axisEdit` from `src/core/operations/refine-chart-edit.ts:33-43`, which refuses "This chart has no <axis name>." and "These settings apply to charts. Choose a chart type first."
+- `<axis name>` is `AXIS_NAMES` (:11): "horizontal axis" or "vertical axis".
+- Existing objects are spread, never replaced.
+
+```ts
+// axis.setRange
+callInput<{ axis: 'x' | 'y'; min: number | null; max: number | null }>()
+```
+- parse:
+  - `axisInput(input)`.
+  - `min` and `max` are finite numbers or null (use the nullable number reader in `define.ts`).
+  - When both are numbers and `min >= max`, throw `OperationInputError` with "The minimum has to be below the maximum, <max>." The number is the max as typed (e.g. "…, 500."). The sentence names the minimum because that is the field the UI marks.
+- run:
+  - Refused "Axis ranges apply to number axes." unless the channel's `type === 'quantitative'`.
+  - Sets `scale.domainMin = min` when min is not null, else deletes it; the same for `domainMax`.
+  - Always deletes `scale.domain`, because OpenChart refuses domain together with domainMin/domainMax.
+  - Deletes `scale` when it ends up `{}`.
+- labels:
+  - both ends: "Set the vertical axis range to 0 to 700"
+  - min only: "Start the vertical axis at 0"
+  - max only: "End the vertical axis at 700"
+  - both null: "Use an automatic range"
+- control:
+  - read returns `{ axis, min: scale.domainMin ?? numericDomain[0] ?? null, max: scale.domainMax ?? numericDomain[1] ?? null }`. `numericDomain` is `scale.domain` when it is two numbers.
+  - touches `[/encoding/<axis>/scale]`.
+
+```ts
+// axis.setTickCount
+callInput<{ axis: 'x' | 'y'; count: number | null }>()
+```
+- parse: `count` is null or an integer ≥ 2. Otherwise throw input "“count” must be a whole number of at least 2."
+- run:
+  - Refused "Show the <axis name> first." when `axis === false || axis === null`.
+  - Sets `axis.tickCount`, or deletes it when count is null (spreading an existing axis object).
+- labels: "Show about 5 ticks on the vertical axis"; with null, "Use automatic ticks on the vertical axis".
+- control:
+  - read: `{ axis, count: axis.tickCount ?? null }`
+  - touches: `[/encoding/<axis>/axis/tickCount]`
+
+```ts
+// axis.setGrid
+callInput<{ axis: 'x' | 'y'; choice: 'auto' | 'on' | 'off' }>()
+```
+- run:
+  - Same hidden-axis refusal as tickCount.
+  - 'on' sets `axis.grid = true`, 'off' sets `false`, 'auto' deletes `grid`.
+- labels:
+  - on: "Show gridlines on the vertical axis"
+  - off: "Hide gridlines on the vertical axis"
+  - auto: "Use automatic gridlines on the vertical axis"
+- control:
+  - read: `grid === true ? 'on' : grid === false ? 'off' : 'auto'`
+  - touches: `[/encoding/<axis>/axis/grid]`
+
+```ts
+// axis.setAffixes
+callInput<{ axis: 'x' | 'y'; prefix: string; suffix: string }>()
+```
+- parse: both are strings (an empty string is allowed).
+- run:
+  - Same hidden-axis refusal as tickCount.
+  - A non-empty value sets `axis.labelPrefix` / `axis.labelSuffix`; an empty string deletes the key.
+- labels:
+  - prefix only: "Set the vertical axis prefix to “$”"
+  - suffix only: "Set the vertical axis suffix to “bn”"
+  - both: "Set the vertical axis prefix to “$” and suffix to “bn”"
+  - both empty: "Clear the vertical axis prefix and suffix"
+- control:
+  - read: `{ axis, prefix: labelPrefix ?? '', suffix: labelSuffix ?? '' }`
+  - touches: `[/encoding/<axis>/axis/labelPrefix, /encoding/<axis>/axis/labelSuffix]`
+
+```ts
+// axis.swap
+callInput<Record<string, never>>()
+```
+- run: `checkedEncoding(chart, { ...chart.encoding, x: chart.encoding.y, y: chart.encoding.x })` from `src/core/operations/refine-chart-spec.ts:27`.
+  - I probed it: dot stays dot, point stays point, and both specs pass validation.
+  - Lollipop would refuse "Lollipops require a numeric X field and a category Y field.", but it never lists the op.
+- label: "Swap the axes".
+- control: read `{}`; touches `[/encoding/x, /encoding/y]`.
+
+```ts
+// src/core/number-format.ts
+export type NumberFormatFields =
+  | { decimals: number; thousands: boolean; percent: boolean }
+  | { custom: string };
+/** Reads a d3 format as builder fields, or `{ custom }` when the builder cannot express it. @throws Never. */
+export function parseNumberFormat(format: string): NumberFormatFields;
+/** Writes builder fields back as a d3 format; `{ custom }` returns its string. @throws Never. */
+export function numberFormatOf(fields: NumberFormatFields): string;
+/** Whether OpenChart can format numbers with `format` (d3 or its percent/currency keywords). @throws Never. */
+export function isNumberFormat(format: string): boolean;
+```
+- `parseNumberFormat` matches `/^(,)?\.(\d+)([f%])$/`:
+  - `thousands` is group 1 being present.
+  - `decimals` is `Number(group 2)`.
+  - `percent` is `group 3 === '%'`.
+  - Anything else returns `{ custom: format }`, including `''`, `~s`, `.3~s`, `$,.0f`, `,d`, `e` and `0.0%`.
+- `numberFormatOf` is the inverse: `${thousands ? ',' : ''}.${decimals}${percent ? '%' : 'f'}`.
+- `isNumberFormat` is:
+  - `resolveNumberFormatter(format) !== null`, so the authored keywords `percent` and `currency` stay valid, as they do in tooltips (`src/core/operations/tooltip.ts:26-31`);
+  - and not matching the repeated-percent rule from `src/core/operations/refine-legend-labels.ts:12-26`. `.1%%` passes `buildD3Formatter`, so the extra rule is needed.
+  - Move that regex into `number-format.ts` and import it back into `refine-legend-labels.ts`. That is the only edit 5/c makes in that file.
+
+`axis.setFormat` (`src/core/operations/refine-chart.ts:89-104`) keeps its input shape. Its run now validates before writing, throwing `OperationInputError` (reason 'input'):
+- On a quantitative channel, a format failing `isNumberFormat` gives "“<format>” is not a number format, such as ,.1f."
+- On a temporal channel, a format failing `isDateFormat` (`src/core/operations/refine-table.ts:115`) gives "“<format>” is not a date format, such as %b %Y."
+- Nominal and ordinal channels are not checked.
+- Clearing (empty string, parsed to undefined at :92-95) is never checked.
+
+Why run and not parse, as the outline says: parse has no project, so it can't tell a date axis from a number axis. `OperationInputError` thrown from run already maps to reason 'input'. `buildTemporalFormatter` accepts any string ("garbage" and "YYYY" both pass), so it can't be the date check.
+
+```ts
+// src/core/refine/category-order.ts (5/b)
+/** The categories of a nominal or ordinal axis in the order OpenChart lists them (domain order). @throws Never. */
+export function categoryOrderOf(chart: ChartSpec, axis: 'x' | 'y'): string[];
+```
+This mirrors `resolveSortSugar` and `applyCategoricalSort` in the engine dist (`index.js:653-735`, `:15200`). `rows = encodingRows(chart)`, and names are `String(row[field] ?? '')`, first-seen and deduplicated.
+- An authored `scale.domain` returns `domain.map(String)`.
+- An array `sort` returns the listed names that occur, then the rest in first-seen order.
+- `'ascending'` / `'descending'` sort with `a.localeCompare(b, undefined, { numeric: true })`, reversed for descending.
+- `'-x' | 'x' | '-y' | 'y'` sum the named channel's field per category across all rows (so stacked series add up). The minus sign sorts descending; the sort is stable on ties.
+- null or absent returns first-seen order.
+
+#### Test cases (phase 5)
+
+Node, `src/core/operations/refine-axis-scale.test.ts`:
+- **Setup and helpers**:
+  - Fixtures from `refineProject` (`src/test/fixtures/refine-projects.ts`). Its value channel carries `axis.labelAngle: -45`, and every case asserts that survives.
+  - Assert edits with `expectRefineEdit(project, call, edit, label)` from `src/test/fixtures/refine-assertions.ts:21`, which checks the whole project and the label.
+  - Assert refusals as `{ ok: false, reason: 'refused', message }` with the exact sentence.
+  - Assert input errors with `expectBadInput` plus the exact message.
+- **`axis.setRange`**
+  - `{axis:'y',min:0,max:700}` on line: `y.scale` gains `{ domainMin: 0, domainMax: 700 }` with other scale keys kept; label "Set the vertical axis range to 0 to 700".
+  - `{min:0,max:null}`: only `domainMin: 0`; "Start the vertical axis at 0".
+  - `{min:null,max:700}`: "End the vertical axis at 700".
+  - On a line authored with `y.scale = { domainMin: 0, domainMax: 700 }`, `{min:null,max:null}` removes both keys and, the scale now being empty, `scale` itself; "Use an automatic range".
+  - On a line authored with `y.scale.domain = [0, 500]`, `{min:0,max:700}` deletes `domain` and writes domainMin/Max. The result compiles with `compileChart` without throwing.
+  - `{min:500,max:500}` is input "The minimum has to be below the maximum, 500."; `{min:600,max:500}` the same.
+  - `{axis:'y',min:'0',max:null}` is input naming “min”.
+  - Bar y (nominal) is refused "Axis ranges apply to number axes."; line x (temporal) likewise.
+  - On pie, the guard refuses "Axis range does not apply to a pie chart."
+- **`axis.setTickCount`**
+  - `{axis:'y',count:5}` on line: `y.axis` becomes `{ labelAngle: -45, tickCount: 5 }`; "Show about 5 ticks on the vertical axis".
+  - `{count:null}` after it deletes `tickCount` only; "Use automatic ticks on the vertical axis".
+  - `{count:1}` and `{count:2.5}` are input "“count” must be a whole number of at least 2."
+  - With `y.axis = false` it is refused "Show the vertical axis first."
+- **`axis.setGrid`**
+  - on: `y.axis.grid: true`, "Show gridlines on the vertical axis".
+  - off: `false`, "Hide gridlines on the vertical axis".
+  - auto on an axis with `grid: true` deletes `grid` and keeps `labelAngle`; "Use automatic gridlines on the vertical axis".
+- **`axis.setAffixes`**
+  - `{axis:'y',prefix:'',suffix:'bn'}`: `labelSuffix: 'bn'`, no `labelPrefix`; "Set the vertical axis suffix to “bn”".
+  - `{prefix:'$',suffix:''}`: "Set the vertical axis prefix to “$”".
+  - Both: "Set the vertical axis prefix to “$” and suffix to “bn”".
+  - Both empty on an axis with both set: both keys deleted; "Clear the vertical axis prefix and suffix".
+  - Hidden axis: "Show the vertical axis first."
+- **`axis.swap`**
+  - On point (`refineProject('point')`): `encoding.x` deep-equals the old `encoding.y` and vice versa (the `labelAngle: -45` moves with its channel); `deriveChartType` is still 'point'; "Swap the axes".
+  - On dot: x and y exchanged, mark still `dot`, derived type still 'dot'.
+  - On bar: the guard refuses "Swapping axes does not apply to a bar chart."
+
+Node, `src/core/operations/refine-chart.test.ts` (appended `axis.setFormat` cases):
+- `{axis:'y',format:'.1%%'}` on line: input "“.1%%” is not a number format, such as ,.1f."
+- `{axis:'y',format:'abc'}`: input "“abc” is not a number format, such as ,.1f."
+- `{axis:'x',format:'abc'}` on line (temporal x): input "“abc” is not a date format, such as %b %Y."
+- `{axis:'x',format:'%Y'}` on line writes `x.axis.format: '%Y'`; label unchanged from today.
+- `{axis:'y',format:'percent'}` is accepted.
+- `{axis:'y',format:''}` clears as today.
+- On bar y (nominal), `{format:'abc'}` is accepted (not checked).
+
+Node, `src/core/number-format.test.ts`:
+- `parseNumberFormat`, as a table:
+  - `',.1f'` → `{decimals:1,thousands:true,percent:false}`
+  - `'.0%'` → `{decimals:0,thousands:false,percent:true}`
+  - `',.2%'` → `{decimals:2,thousands:true,percent:true}`
+  - `'.3f'` → `{decimals:3,thousands:false,percent:false}`
+  - `''`, `'~s'`, `'.3~s'`, `'$,.0f'`, `',d'`, `'e'`, `'0.0%'`, `'.1%%'` → `{custom: <same string>}`
+- `numberFormatOf`:
+  - `{decimals:1,thousands:true,percent:false}` → `',.1f'`
+  - `{decimals:0,thousands:false,percent:true}` → `'.0%'`
+  - `{custom:'~s'}` → `'~s'`
+- Round trip: for every builder row above, `parseNumberFormat(numberFormatOf(fields))` deep-equals `fields`.
+- `isNumberFormat`:
+  - true for `',.1f'`, `'~s'`, `'$,.0f'`, `'0.0%'`, `'percent'`, `'currency'`
+  - false for `'abc'`, `'.1%%'`, `',.1f bn'`, `''`
+
+Node, `src/core/refine/category-order.test.ts` (5/b), on the "A clear comparison" spec (`src/samples/patterns.ts:79-104`, data order India, China, United States, Indonesia, Pakistan, Nigeria, Brazil, Bangladesh, Russia, Ethiopia):
+- `sort: null` gives data order.
+- `'ascending'` gives Bangladesh, Brazil, China, Ethiopia, India, Indonesia, Nigeria, Pakistan, Russia, United States. `'descending'` gives the reverse.
+- `'-x'` gives data order (the data is already largest first).
+- `'x'` gives Ethiopia, Russia, Bangladesh, Brazil, Nigeria, Pakistan, Indonesia, United States, China, India.
+- `['China', 'India']` gives China, India, then the other eight in data order.
+- An authored `y.scale.domain` of three names returns exactly those three.
+- Engine agreement: for each of the six sorts above, `categoryOrderOf(spec, 'y')` equals the compiled y-axis tick labels from `compileChart(spec, { width: 680, height: 600 })`, in order. All ten fit at that height, so no band-label stride thins them. This compares domain order, which #154 does not change.
+- Stacked sum: on `refineProject('stacked-bar', rows)`, where `rows` has a nominal `region` category (South 10+30, North 25+5, West 12+2), `'-x'` gives South, North, West (matching `src/core/operations/refine-marks-regressions.test.ts`).
+
+Browser, all through `renderStudio` and role or name queries. Segmented options are pressed with `.getByRole('radiogroup', { name }).getByText(option, { exact: true }).click()` as in `LegendSection.browser.test.tsx:8-11`. Undo labels are asserted with `toHaveAccessibleDescription` on the "Undo" button (:12-13). Documents are read with `readDocument`.
+
+`BarsSection.browser.test.tsx` (5/a):
+- **"Bar spacing commits one undo step when the number is typed"**
+  - Steps: bar sample ("A clear comparison"). Section head "Bars Spacing 20".
+  - Type `35` into the textbox "Bar spacing value", then press Enter.
+  - Expect:
+    - the document's `encoding.y.scale` is `{ paddingInner: 0.35 }`;
+    - Undo reads "Set bar spacing to 35%";
+    - the head reads "Bars Spacing 35";
+    - the slider "Bar spacing" has value 35.
+  - One Undo click restores a document with no `encoding.y.scale`.
+- **"Dragging the spacing slider is one undo step"**
+  - Steps: bar sample. Drag the slider "Bar spacing" to the right end of its track with `studio.userEvent.dragAndDrop(thumb, track, { targetPosition })`. The track is the `group` named "Bar spacing"; the Playwright provider sends real pointer moves.
+  - Expect: "Bar spacing value" shows 90 and `encoding.y.scale.paddingInner` is 0.9.
+  - One Undo click restores a document deep-equal to the one read before the drag.
+  - A second Undo makes no change (it undoes the sample choice, so instead assert Undo's description changed to the sample's label).
+- **"A key step on the slider writes one edit"**
+  - Steps: focus the slider "Bar spacing" and press ArrowRight.
+  - Expect: `paddingInner` 0.21; Undo "Set bar spacing to 21%".
+- **"Stack mode on a stacked bar"**
+  - Steps: revenue sample, Chart type tab, press the row "Stacked bar" in the grid "Bars" (as in `RefineSections.browser.test.tsx:47-53`), back to Refine.
+  - Expect: radiogroup "Stack mode" has "Stacked" checked.
+  - Press "Grouped": `encoding.x.stack` is null; Undo "Group the bars"; "Grouped" checked.
+  - Press "Percent": `encoding.x.stack` is 'normalize' and `encoding.x.axis.format` is '.0%'; Undo "Show bars as share of total".
+  - The spacing slider on this chart is named "Bar spacing" (horizontal).
+- **"Columns name their spacing Column spacing"**
+  - Steps: seeded `refineProject('column')`.
+  - Expect: the slider "Column spacing" and the textbox "Column spacing value" exist, and "Bar spacing" is absent from the Refine tabpanel.
+  - Type 30 + Enter: `encoding.x.scale.paddingInner` 0.3; Undo "Set column spacing to 30%".
+- **"A bar chart has no Stack mode"**
+  - Expect: on the bar sample, the radiogroup "Stack mode" is absent within the Bars section (scoped to the section's region), after first asserting the section's slider is visible.
+
+`LinesSection.browser.test.tsx` (5/a), revenue sample (default). `seriesStyles`: Amazon `{strokeWidth:3}`, Apple `{lineStyle:'dashed'}`, Alphabet `{lineStyle:'dotted'}`.
+- **"Each series has a width and a style row"**
+  - Expect, in Lines section order:
+    - textboxes "Amazon line width" 3, "Apple line width" 2, "Alphabet line width" 2, "Microsoft line width" 2, "Meta line width" 2;
+    - radiogroups "<name> line style" with checked Solid, Dashed, Dotted, Solid, Solid;
+    - section head "Lines 5 lines, 2px".
+- **"Typing a width writes that series only"**
+  - Steps: "Microsoft line width" `4` + Enter.
+  - Expect: `seriesStyles` deep-equals `{ Amazon:{strokeWidth:3}, Apple:{lineStyle:'dashed'}, Alphabet:{lineStyle:'dotted'}, Microsoft:{strokeWidth:4} }`; Undo "Set the Microsoft line width to 4".
+- **"Dashed on Meta then Solid on Apple"**
+  - Steps: press Dashed in "Meta line style".
+  - Expect: `seriesStyles.Meta` is `{lineStyle:'dashed'}`; Undo "Dash the Meta line".
+  - Then press Solid in "Apple line style": `seriesStyles.Apple` is `{lineStyle:'solid'}`, Meta keeps dashed; Undo "Make the Apple line solid".
+- **"A line without series has one Line width row"**
+  - Steps: seeded `singleLineProject()`.
+  - Expect: one textbox "Line width" (2) and no radiogroup in the Lines section.
+  - Type 3 + Enter: `mark` is `{ type:'line', strokeWidth:3 }`; Undo "Set line width to 3".
+- **"Area stack mode"**
+  - Steps: choose sample "Parts of the whole".
+  - Expect: radiogroup "Stack mode" with options Overlapping, Stacked, Percent and Stacked checked.
+  - Press Percent: `encoding.y.stack` 'normalize' and `encoding.y.axis.format` '.0%' (the sample's axis has only a title); Undo "Show areas as share of total".
+  - Press Overlapping: `encoding.y.stack` null; Undo "Overlap the areas".
+  - The select "Area comparison" is absent from the Refine tabpanel.
+
+`LabelsSection.browser.test.tsx` (5/a):
+- **"Show values off and on"**
+  - Steps: bar sample. Head "Labels Values"; switch "Show values" checked.
+  - Turn it off.
+  - Expect:
+    - `labels` is false;
+    - Undo "Hide data labels";
+    - head "Labels Off";
+    - radiogroup "Label placement" and textboxes "Prefix"/"Suffix" absent.
+  - Turn it on: `labels` is `{ density:'all' }`; Undo "Show all data labels"; placement and affixes visible again.
+- **"Placement writes adaptive, inside or outside"**
+  - Steps: bar sample. Radiogroup "Label placement" has Automatic checked.
+  - Press Inside: `labels.placement` 'inside', other `labels` keys kept (`density:'all'`, `format:'.3~s'`); Undo "Place labels inside the bars".
+  - Press Automatic: `placement` 'adaptive'; Undo "Place labels automatically".
+- **"Around values updates the live example"**
+  - Steps: bar sample. Help reads "Prefix and suffix. Labels read 1.46B. Automatic puts a label inside each part tall enough to hold it." (1.46B is India, the first row, through the label format, matching the chart's drawn label as in `ChartRefine.browser.test.tsx:36`).
+  - Type `$` into "Prefix", then Tab.
+  - Expect: `labels.prefix` '$'; Undo "Set label prefix to “$”"; help now "…Labels read $1.46B. …"; the chart shows "$1.46B".
+  - Type `!` into "Suffix", then Tab: "…Labels read $1.46B!. …" and Undo "Set label suffix to “!”".
+- **"Donut labels offer format only"**
+  - Steps: seeded `refineProject('donut')`.
+  - Expect:
+    - switch "Show values";
+    - select "Label format" showing "Automatic";
+    - help "A donut has no axes and no sorting: slices are ordered by value.";
+    - no "Label placement", "Prefix" or "Suffix".
+  - Choose "Percent (fraction times 100)": `labels.format` '.1%'; Undo "Set label format to “.1%”".
+- **"Lines keep Endpoint labels"**
+  - Steps: revenue sample.
+  - Expect: head "Labels Names at line ends"; select "Endpoint labels"; no switch "Show values".
+
+`SortingSection.browser.test.tsx` (5/b), bar sample unless noted. `rows` means the accessible names of the rows of the grid "Bar order, top first", in order, compared as the full list.
+- **"Name, Value and Reverse each rewrite the full order"**
+  - Start: head "Sorting Data order", radiogroup "Bar order" with Data checked, rows in data order, checkbox "Reverse the order" absent.
+  - Name:
+    - `encoding.y.sort` 'ascending';
+    - Undo "Sort the bars by name, A to Z";
+    - head "Sorting Name, A to Z";
+    - rows A to Z (list as in the node case);
+    - checkbox "Reverse the order" unchecked.
+  - Value (from Name, so a stale list fails):
+    - `sort` '-x';
+    - Undo "Sort the bars by value, largest first";
+    - head "Sorting Value, descending";
+    - rows in data order.
+  - Check Reverse:
+    - `sort` 'x';
+    - Undo "Sort the bars by value, smallest first";
+    - head "Sorting Value, ascending";
+    - rows Ethiopia … India.
+  - Name again, then check Reverse: `sort` 'descending'; Undo "Sort the bars by name, Z to A"; head "Sorting Name, Z to A".
+  - Data: `sort` null; Undo "Use data order for the bars"; head "Sorting Data order"; the checkbox is absent.
+- **"Keyboard reorder writes a hand-set order"**
+  - Steps: Name first, so the list is A to Z. Focus the button "Move China" and press Enter, ArrowUp, Enter (the pattern in `TableColumnList.browser.test.tsx:129-145`).
+  - Expect:
+    - `sort` deep-equals Bangladesh, China, Brazil, Ethiopia, India, Indonesia, Nigeria, Pakistan, Russia, United States;
+    - rows in that order;
+    - Undo "Put the bars in a hand-set order";
+    - "By hand" checked;
+    - head "Sorting By hand";
+    - "Reverse the order" absent.
+- **"By hand keeps the order on screen"**
+  - Steps: Value, check Reverse, then press "By hand".
+  - Expect: `sort` is the ascending-by-value list as an array; Undo "Put the bars in a hand-set order"; rows unchanged.
+- **"Columns read left first"**
+  - Steps: seeded `refineProject('column')` (Acme 20, Beta 30, Core 40).
+  - Expect: radiogroup "Column order", grid "Column order, left first".
+  - Press Value: `encoding.x.sort` '-y'; rows Core, Beta, Acme; Undo "Sort the columns by value, largest first".
+- **"Other types say Category order"**
+  - Steps: seeded `refineProject('dot')`.
+  - Expect: radiogroup "Category order", grid "Category order, top first".
+  - Press Name: Undo "Sort the categories by name, A to Z".
+- **"A fixed domain cannot be sorted"**
+  - Steps: seeded bar project whose `encoding.y.scale.domain` is ['Core', 'Acme', 'Beta'] (authored in View JSON; no UI writes it).
+  - Expect:
+    - the help "This axis lists its categories in a fixed order, so sorting cannot change it." under Order;
+    - the radiogroup "Bar order" disabled;
+    - rows Core, Acme, Beta;
+    - every "Move …" button disabled.
+
+#### OpenChart 9.5.0 and bar order (tryopendata/openchart#154)
+
+- **What 9.4.0 does today.** The band/point y range is inverted, so `domain[0]` draws at the bottom. Data order also reads bottom to top, and `'-x'` puts the largest bar last on screen. Tick order and the compiled domain are unaffected: they are the domain order in both versions.
+- **What OpenStudio writes.** `withSortOrder` (`src/core/operations/refine-chart-spec.ts:145-171`) writes the semantic sort (`'-x'` on a y category axis, `'-y'` on x, names, or an array), never a reversed one. I searched `src/` for code that compensates for the inverted range and found none. So nothing in OpenStudio changes when 9.5.0 lands; only the drawing does.
+- **How 5/b is written.** The list is labeled "top first", and `categoryOrderOf` returns domain order, which means the top bar under 9.5.0.
+- **Assertions that are stable across 9.4.0 and 9.5.0** (they stay in phase 5):
+  - every document assertion (`encoding.<axis>.sort` values and arrays);
+  - every list-row assertion;
+  - section metas and undo labels;
+  - the `categoryOrderOf` node cases, including the compiled tick-order comparison.
+- **Assertions that depend on 9.5.0** (none in phase 5): drawn position. The phase 7 scaffold adds them after its bump. Add to `src/steps/visualize/refine/sorting-regressions.browser.test.tsx`:
+  - "Value sort draws the largest bar at the top". Bar sample, Value: the preview's bar for India has the smallest `y` of the ten bar rects. Under 9.4.0 it has the largest, which is how that test is seen to fail before the bump.
+  - "The first listed bar is drawn on top". After the keyboard reorder above, Bangladesh's bar has the smallest `y`.
+  - The scaffold also re-runs the full app project after the bump to catch any existing case that assumed bottom-to-top.
+- **Interim.** Until phase 7, a horizontal bar chart's "top first" list is drawn upside down in the preview. Columns (x axis) are correct now. The branch doesn't ship to main before phase 7, so this is accepted rather than worked around. A compensation in OpenStudio would have to be removed again and would put reversed orders into saved documents.
+
+##### Lane 5/a brief: Labels, Bars, Lines and Areas sections
+
+Goal: the board's Labels, Bars, Lines and Areas sections on the phase 3 operations, with a spacing slider that writes one edit per gesture, and MarkSection gone.
+
+Styling order:
+- Compose the existing `src/ui` primitives with Tailwind utilities, in the class vocabulary those components already use.
+- Add CSS only if a board look can't be expressed in utilities. Nothing in these boards needs it.
+- No inline `style`; no value here is a runtime number.
+
+1. **`src/ui/Slider.tsx`**.
+   - Destructure `onChangeEnd` at :36: `{ label, unit, onChange, onChangeEnd, step = 1, ...props }`, so it no longer reaches NumberField through the spread at :69.
+   - Pass `onChangeEnd={onChangeEnd}` to `AriaSlider` (:42-48).
+   - In the NumberField `onChange` (:74-76), call `onChange(next)` then `onChangeEnd?.(next)` when `next !== null`. A typed number is one commit.
+   - Keep the "<label> value" naming (Log decision), even though the board says "<label> in percent".
+2. **`chart-options.ts`**.
+   - Delete `DATA_LABEL_OPTIONS` (:21-26), `AREA_COMPARISON_OPTIONS` (:41-45), `MARK_TITLES` (:47-56) and `markSectionTitle` (:58-65), along with their imports (`AreaComparisonChoice`, `DataLabelsChoice`, and `markOf` if now unused).
+   - Keep `ENDPOINT_LABEL_OPTIONS`, `ZERO_BASELINE_OPTIONS` (phase 6) and `CATEGORY_ORDER_OPTIONS`. SortingSection imports the last one until 5/b merges; the cleanup deletes it.
+   - Add:
+     - `STACK_OPTIONS_BARS: readonly SegmentedOption<'grouped'|'stacked'|'percent'>[]` = Grouped, Stacked, Percent;
+     - `STACK_OPTIONS_AREAS` = `grouped` "Overlapping", `stacked` "Stacked", `percent` "Percent";
+     - `PLACEMENT_OPTIONS` = `adaptive` "Automatic", `inside` "Inside", `outside` "Outside";
+     - `LINE_STYLE_OPTIONS` = `solid` "Solid", `dashed` "Dashed", `dotted` "Dotted" (see Conflicts 2).
+   - In `chart-options.test.ts`, remove the cases at :15-43 for the deleted options (keep ENDPOINT, ZERO_BASELINE and CATEGORY_ORDER) and the `markSectionTitle` cases at :60-73. Add one case listing each new option array's labels in order.
+3. **`LabelsSection.tsx`**. Rewrite the file, keeping its props (:13-18), and use `operations`.
+   - **Line and area** marks: today's Endpoints field (:26-34), unchanged. Meta: `endpointLabelsValue(chart) === 'off' ? 'Off' : 'Names at line ends'` (RefineHighlight).
+   - **Other marks**:
+     - `Switch label="Show values"` in the section body with no Field label (RefineBars). Value is `dataLabelsValue(chart) !== 'none'`. Changing it calls `apply({ name: 'labels.setDataLabels', input: { choice: on ? 'all' : 'none' } })`.
+     - When values are shown and `operations` includes `labels.setPlacement`: `Field label="Placement" layout="stack"` with `Segmented label="Label placement"` over `PLACEMENT_OPTIONS`. Value is `labelPlacementOf(chart)` (`src/core/refine/readers.ts:131`). Apply `labels.setPlacement`.
+     - When values are shown, `operations` includes `labels.setFormat`, and the mark is not `arc`: `Field label="Around values"` (row) holding `TextField label="Prefix" placeholder="Prefix" width="short"` and `TextField label="Suffix" placeholder="Suffix" width="short"`.
+       - Each keeps a draft and commits on blur or Enter with `applyInDialog({ name: 'labels.setFormat', input: { prefix } })` (or `{ suffix }`).
+       - A refusal shows as the Field `error`, cleared on the next success (the pattern at `ColorsSection.tsx:62-63, 78-82`).
+       - The Field `help` is `Prefix and suffix. Labels read ${example}.` plus, when placement is listed, ` Automatic puts a label inside each part tall enough to hold it.`
+       - `example` is prefix + the first row's value-channel number formatted with `labelAffixesOf(chart).format` + suffix. Format with `buildD3Formatter` from `@opendata-ai/openchart-core` when a format is set, else `String(value)`.
+       - The example must equal the chart's drawn label for the same row. The LabelsSection test checks "1.46B" against the chart; if the formatter gives "1.46G", use the formatter the engine uses for labels (find it from the label path in the engine dist) rather than patching the string.
+     - **Arc** mark (pie, donut, election donut):
+       - the switch, then, when shown, `Field label="Format"` with `NumberFormatSelect label="Label format"` (`src/steps/visualize/refine/NumberFormatSelect.tsx`) on `labelAffixesOf(chart).format`, applying `labels.setFormat { format }` (format `''` when Automatic is chosen, which clears it);
+       - and a static paragraph "A donut has no axes and no sorting: slices are ordered by value." for donut and election donut, or "A pie has no axes and no sorting: slices are ordered by value." for pie.
+     - Meta:
+       - 'Off' when hidden;
+       - otherwise `[stackOf(chart) !== 'grouped' && the chart has a color series ? 'Each part' : 'Values', affixText].filter(Boolean).join(', ')`. `affixText` is `${prefix} and ${suffix}` when both are set, else the one set, else for arcs the formatted example when a format is set ("Values, 12%" on the donut board), else empty.
+4. **`BarsSection.tsx`** (new).
+   - Props `{ chart, operations }`. Noun: `sortNoun(chart) === 'columns' ? 'Column' : 'Bar'` (`src/core/operations/refine-chart-spec.ts:174`).
+   - When `operations` includes `mark.setStack`: `Field label="Stack" layout="stack"` with `Segmented label="Stack mode"` over `STACK_OPTIONS_BARS`. Value is `stackOf(chart)`. Apply `mark.setStack { choice }`.
+   - `Field label="Spacing"` (row) with `Slider label="${noun} spacing" unit="%" minValue={0} maxValue={90}`.
+     - Value is `draft ?? spacingOf(chart)`, with `const [draft, setDraft] = useState<number | null>(null)`.
+     - `onChange={setDraft}`.
+     - `onChangeEnd={(percent) => { setDraft(null); if (percent !== spacingOf(chart)) apply({ name: 'bars.setSpacing', input: { percent } }); }}`.
+   - Meta:
+     - `Spacing ${spacingOf(chart)}` (RefineVariants-5 "Spacing 56");
+     - with stack listed, `${label of stackOf}, spacing ${n}` (e.g. "Stacked, spacing 44").
+5. **`LinesSection.tsx`** (new).
+   - Series are `seriesNames(chart, encodingRows(chart))` (`src/core/series-style.ts:11`, `src/core/composition.ts:14`).
+   - Per series, in that order, one `Field label={name}` (row) holding:
+     - `NumberField label="${name} line width" unit="px" minValue={0.5} maxValue={8} step={0.5}` on `lineWidthOf(chart, name)`, committing `lines.setSeriesStyle { ref: \`series:${name}\`, strokeWidth }`;
+     - `Segmented label="${name} line style"` over `LINE_STYLE_OPTIONS` on `lineStyleOf(chart, name)`, applying `lines.setSeriesStyle { ref, lineStyle }`.
+   - With no series: one `Field label="Width"` holding `NumberField label="Line width" unit="px"` on `lineWidthOf(chart)` applying `lines.setWidth { width }`.
+   - Meta: `${n} lines, ${lineWidthOf(chart)}px`, or `${lineWidthOf(chart)}px` with no series ("5 lines, 2px" on RefineVariants).
+6. **`AreasSection.tsx`** (new).
+   - `Field label="Stack" layout="stack"` with `Segmented label="Stack mode"` over `STACK_OPTIONS_AREAS` on `stackOf(chart)`, applying `mark.setStack`.
+   - With no color series, the Segmented is disabled and the Field help reads "Choose a Group by column in Chart type first." (the op's own refusal sentence).
+   - Meta: the checked option's label.
+7. **`RefineSections.tsx`**.
+   - :30-31: `case 'areas'` renders `<AreasSection key=… chart={chart} operations={operations} />`.
+   - Add `case 'bars'` (BarsSection) and `case 'lines'` (LinesSection) before `default`.
+   - Pass `operations` to LabelsSection (:28-29).
+   - Delete `MarkSection.tsx` and its import.
+8. **Rewritten existing tests** (each old assertion is kept or moved):
+   - `ChartRefine.browser.test.tsx:32-42` becomes "Turning off Show values removes the bar labels". It keeps the ten visible values and `labels: false`, and only switches from the Select to `Switch "Show values"`.
+   - `RefineSections.browser.test.tsx` heading lists:
+     - bar (:11-12) becomes Horizontal axis, Vertical axis, Colors One color, Labels Values, Bars Spacing 20, Sorting Data order;
+     - line (:14-23) becomes …, Labels Names at line ends, Lines 5 lines, 2px, Legend Automatic;
+     - the stacked-bar case (:47-59) gets a Bars entry and is renamed "…shows a legend and Bars without sorting".
+   - pie and point lists are unchanged (they match by prefix).
+   - `src/steps/data/authoring.browser.test.tsx:196` still uses "Endpoint labels" and needs no change.
+9. **`marks-regressions.browser.test.tsx`**: one case per bug found while doing the above, named for the behavior.
+10. **Screenshots**: Labels and Bars on a stacked column against `plans/design/renders/RefineBars.png`; Lines on the revenue sample against `RefineHighlight.png`; the donut's Labels against `RefineVariants-3.png`. Report each in the handback.
+
+Out of scope:
+- Sorting (5/b) and axis controls (phase 6).
+- New operations or reader changes. All readers used already exist in `src/core/refine/readers.ts` (`stackOf` :66, `spacingOf` :80, `lineWidthOf` :93, `lineStyleOf` :102, `labelAffixesOf` :121, `labelPlacementOf` :131).
+- Retiring `mark.setAreaComparison` (cleanup).
+
+Done when:
+- `bun run test -- --project app src/steps/visualize/refine/BarsSection src/steps/visualize/refine/LinesSection src/steps/visualize/refine/LabelsSection src/steps/visualize/refine/RefineSections src/steps/visualize/refine/ChartRefine src/steps/visualize/refine/marks-regressions src/steps/data/authoring`
+- `bun run test -- --project core src/steps/visualize/refine/chart-options`
+- `bun run typecheck`
+- `bun run lint`
+- The three screenshots.
+
+##### Lane 5/b brief: Sorting
+
+Goal: one order control per chart, on `sorting.setOrder`, with a drag list that always shows the order the chart uses.
+
+Styling order as in 5/a. Compare against `plans/design/renders/RefineVariants-5.png`.
+
+1. **`src/core/refine/category-order.ts`**: implement `categoryOrderOf` exactly as the contract. Node tests are in the scaffold. Run them first, including the compiled tick comparison; if any sort disagrees with the engine, the engine wins, so fix the mirror and note it in the handback.
+2. **`src/ui/ReorderList.tsx`**:
+   - Add `getHandleLabel?: (item: T) => string` to `ReorderListProps` (:22-44), documented as "The drag handle's accessible name, such as "Move Nevada". Defaults to React Aria's."
+   - `DragHandle` (:67-73) takes `label?: string` and sets `aria-label={label}` on the `AriaButton` only when given.
+   - `TableColumnList` doesn't pass it, so its tests are unchanged.
+   - Add one case to `src/ui/ReorderList.browser.test.tsx`: with `getHandleLabel={(name) => \`Move ${name}\`}` the handle buttons are named "Move A", "Move B", …
+3. **`SortingSection.tsx`**. Rewrite the file.
+   - **Axis**: `y` when `encoding.y` is nominal or ordinal, else `x` when nominal or ordinal. RefineSections only mounts the section when one exists (`RefineSections.tsx:13-15`).
+   - **Noun**: from `sortNoun(chart)`, "Bar", "Column" or "Category". Direction is "top first" on y and "left first" on x.
+   - **Mode**: `sortOf(chart, axis)` (`src/core/refine/readers.ts:107`).
+   - **Order**: `categoryOrderOf(chart, axis)`.
+   - **Fixed domain**: when the channel has `scale.domain`, show the Field help "This axis lists its categories in a fixed order, so sorting cannot change it." Disable the Segmented, the Checkbox and every row (`isDraggable={() => false}`).
+   - **Order field**: `Field label="Order" layout="stack"` with `Segmented label="${noun} order"` over Data, Value, Name, By hand (`data`, `value`, `name`, `manual`).
+     - Choosing data writes `{ axis, by:'data', descending:false }`.
+     - Value writes `{ by:'value', descending:true }`; largest first is the default.
+     - Name writes `{ by:'name', descending:false }`.
+     - By hand writes `{ by:'manual', descending:false, order: categoryOrderOf(chart, axis) }`.
+     - All through `applyInDialog`, with a refusal shown as the Field `error`.
+   - **List**: `ReorderList label="${noun} order, ${direction}"` with `items={order}`, `getKey={(name) => name}`, and `getHandleLabel={(name) => \`Move ${name}\`}`. `onReorder(from, to)` moves the name and applies `{ axis, by:'manual', descending:false, order: moved }`. No `onSelect`.
+   - **Help** below the list: "Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter."
+   - **Reverse**: `Checkbox label="Reverse the order"`, only when the mode is value or name.
+     - For value, checked means `descending === false`, since descending is the default.
+     - For name, checked means `descending === true`.
+     - Toggling writes the same `by` with `descending` flipped.
+   - **Meta**: Data "Data order"; Value "Value, descending" or "Value, ascending"; Name "Name, A to Z" or "Name, Z to A"; By hand "By hand".
+   - Remove the `categoryOrderValue` and `CATEGORY_ORDER_OPTIONS` imports. The cleanup deletes the definitions.
+4. **Delete** `ChartRefine.browser.test.tsx:44-49` ("Descending sets the category order"). The name A-to-Z/Z-to-A cases in SortingSection cover it, now on `sorting.setOrder`.
+5. **`sorting-regressions.browser.test.tsx`**: one case per bug found. The phase 7 scaffold appends the two drawn-order cases (see "OpenChart 9.5.0 and bar order").
+6. **Screenshot** of the bar sample in By hand mode against `RefineVariants-5.png`, compared by eye. The drawn bars are upside down until 9.5.0; compare the panel, not the chart.
+
+Out of scope:
+- Drawn-order assertions (phase 7 scaffold, after 9.5.0).
+- Any compensation for #154.
+- Retiring `sorting.setCategoryOrder` (cleanup).
+- Sorting on charts with two category axes (none in the gallery lists `sorting` with both).
+
+Done when:
+- `bun run test -- --project core src/core/refine/category-order`
+- `bun run test -- --project app src/steps/visualize/refine/SortingSection src/steps/visualize/refine/sorting-regressions src/steps/visualize/refine/ChartRefine src/steps/visualize/refine/RefineSections src/steps/visualize/refine/TableColumnList src/ui/ReorderList`
+- `bun run typecheck`
+- `bun run lint`
+- The screenshot.
+
+##### Lane 5/c brief: axis range, ticks, grid, affixes, swap; number formats
+
+Goal: the five axis operations with controls, the format helpers phase 6's builder needs, and checked axis formats.
+
+1. **`src/core/number-format.ts`**:
+   - `parseNumberFormat`, `numberFormatOf` and `isNumberFormat` per the contract.
+   - Move the repeated-percent regex here from `src/core/operations/refine-legend-labels.ts:12-26` and import it there. That is the only edit in that file, and `refine-legend-labels.test.ts` must still pass.
+2. **`src/core/operations/refine-axis-scale.ts`**:
+   - The five ops per the contract, in the order setRange, setTickCount, setGrid, setAffixes, swap.
+   - Spec edits stay in this file as private `withAxisRange`, `withTickCount`, `withGrid`, `withAxisAffixes`. `axisConfig` in `refine-chart-spec.ts:43-45` is private; copy its three-line logic (an object axis or `{}`) rather than exporting it, so 5/c doesn't edit that file.
+   - `axis.swap` imports `checkedEncoding` (:27).
+3. **`src/core/refine/axis-scale-controls.ts`**: `AXIS_SCALE_CONTROLS` with read and touches per the contract.
+4. **`axis.setFormat` run** (`src/core/operations/refine-chart.ts:100-103`): before `withAxisFormat`, look up `chart.encoding[axis]?.type` and validate per the contract. Import `isDateFormat` from `./refine-table` and `isNumberFormat` from `../number-format`.
+5. **`round-trip.test.ts`** needs no new code. With the scaffold's inputs, every new op runs on every type that lists it.
+   - If a new op has an expected refusal on a fixture, add it to `expectedRefusals` (:15-25) with the exact sentence. Example: `axis.setTickCount` where a fixture hides an axis; none do today.
+6. **`axis-scale-regressions.test.ts`**: one case per bug found, named for the behavior.
+
+Out of scope:
+- Any UI (phase 6).
+- `axis.setScaleType` and `axis.setTickStep` (phase 8).
+- Out-of-range warnings (phase 6).
+- `refine-chart-spec.ts`.
+
+Done when:
+- `bun run test -- --project core src/core/operations/refine-axis-scale src/core/number-format src/core/refine/round-trip src/core/operations/refine-chart src/core/operations/refine-legend-labels src/core/refine/controls`
+- `bun run typecheck`
+- `bun run lint`
+
+#### Cleanup commit after 5/a, 5/b and 5/c merge (the orchestrator)
+
+Line numbers are as of 2525ac5. 5/c changes `refine-chart.ts:100-103` first, so recheck the numbers after its merge.
+
+Code:
+- `src/core/operations/refine-chart.ts`:
+  - imports `withAreaComparison` (:20) and `withCategoryOrder` (:24);
+  - `AREA_COMPARISONS` (:50-54);
+  - `mark.setAreaComparison` (:162-177);
+  - `sorting.setCategoryOrder` (:178-199).
+- `src/core/operations/refine-chart-spec.ts`: `withAreaComparison` and `withCategoryOrder` (:113-130).
+- `src/core/refine/readers.ts`:
+  - the type imports at :4-5;
+  - `CategoryOrderChoice` (:17) and `AreaComparisonChoice` (:19);
+  - `categoryOrderValue` (:43-47) and `areaComparisonValue` (:49-54).
+- `src/core/refine/chart-controls.ts`: imports :5 and :8; the `mark.setAreaComparison` and `sorting.setCategoryOrder` controls (:59-70).
+- `src/core/refine/controls.ts:50-51`: the two SETTING_NAMES entries.
+- `src/core/chart-types/metadata.ts`: `SORTING` (:26) becomes `['sorting.setOrder']`; `areas` (:48-51) becomes `['mark.setStack']`.
+- `src/steps/visualize/refine/chart-options.ts`: `CATEGORY_ORDER_OPTIONS` (:34-39) and the `CategoryOrderChoice` import.
+- `src/test/fixtures/refine-inputs.ts:32-33`.
+
+Tests:
+- `src/core/chart-types/registry.test.ts`: `sorting` (:62) and the areas lists (:149, :156).
+- `src/core/operations/refine-guard.test.ts:49-62`.
+- `src/core/refine/controls.test.ts:49`.
+- `src/core/refine/readers.test.ts`: imports :6-7 and :13-14; cases :63-68 and :70-78.
+- `src/core/operations/refine-chart.test.ts:191-215`. The outline's ":174-196" is stale. Then drop `categoryChart` (:24-29) and `area` (:15) if nothing else uses them.
+- `src/core/operations/refine-chart.regressions.test.ts`: delete the whole file. Both cases (:9-17, :19-27) use `setCategoryOrder`.
+- `chart-options.test.ts`: the CATEGORY_ORDER case (:32-37 before 5/a's edits).
+
+The `ChartRefine` "Descending" case is already gone (5/b). Check that `grep -rn "setAreaComparison\|setCategoryOrder\|areaComparisonValue\|categoryOrderValue\|CATEGORY_ORDER_OPTIONS" src` is empty, then run `bun run test`, `bun run typecheck` and `bun run lint`.
+
+#### Conflicts with the outline, and resolutions
+
+1. **"`axis.setFormat` parse gains the board sentence"** (outline 5/c). Parse has no project, so it can't tell a number axis from a date axis. Resolution: validate in run with `OperationInputError`, which already reports reason 'input'. Dates use `isDateFormat`, because `buildTemporalFormatter` accepts any string. `isNumberFormat` uses `resolveNumberFormatter`, so authored `percent`/`currency` axis formats stay valid; `buildD3Formatter` alone would reject them.
+2. **Line style options.**
+   - The conflict: RefineHighlight shows only Solid and Dashed, but `lines.setSeriesStyle` accepts dotted and the default revenue sample has Alphabet dotted. A two-option Segmented can't show that state.
+   - Resolution: Solid, Dashed, Dotted. The RFC wins on behavior; copy is unaffected.
+3. **Slider number name.**
+   - The conflict: the board says "Column spacing in percent", and the Log keeps "<label> value".
+   - Resolution: "<label> value", as the Log says.
+4. **Labels meta when hidden.** RefineVariants shows "Labels Off". The old Select said "Hidden". Board wins: "Off".
+5. **"Bar order, top first" under 9.4.0.**
+   - The conflict: the label is wrong on screen for horizontal bars until 9.5.0.
+   - Resolution: write to the corrected semantics now, with no compensation (see the 9.5.0 section).
+6. **"Move <name>" handles.**
+   - The conflict: ReorderList's handle has no accessible-name prop, and 5/b's Owns in the outline doesn't include `src/ui/ReorderList.tsx`.
+   - Resolution: widen 5/b's Owns to one optional prop plus one test.
+7. **Stale outline citation.** `refine-chart.test.ts:174-196` is now :191-215; `refine-chart.regressions.test.ts:8-16` is the whole file.
+8. **`RefineSections.browser.test.tsx` and `ChartRefine.browser.test.tsx`** are in no lane's Owns in the outline, but 5/a's new sections and 5/b's control rename break them. Resolution: assigned as in the table above.
+9. **Areas with no series.** `mark.setStack` refuses on them, but metadata still lists the Areas section for `area`. Resolution: a disabled Segmented with the refusal sentence as help, rather than an empty section.
+10. **Donut "Values, 12%" meta and "12%" select value.**
+    - The conflict: the board's format select shows an example ("12%"), while `NumberFormatSelect` shows preset names.
+    - Resolution: reuse `NumberFormatSelect` (phase 6 owns the format builder); the meta carries the formatted example.
 
 ### Phase 6: axes and formats UI, out-of-range check
 
@@ -1496,3 +2118,4 @@ Outline: 8/a `axis.setScaleType` (log; refused "Log scale needs values above zer
 - 2026-11-30: lane 3/c: the Palette picker shows a first option "Custom colors" only while the chart has an authored color range that matches no scheme; it is selected then, choosing it changes nothing, and choosing Theme clears the range in one undo step. Without it, Theme looked already selected and could not be chosen. The boards do not cover this state.
 - 2026-11-30: final-review item from lane 3/c QA: the stacked-column fixture (two yearly dates) draws a stray "Jul 02, 2024" tick at the right end of its band axis; check whether it is the engine's temporal band ticks.
 - 2026-11-30: user approved fixing #154 in phase 4 and naming muted series at line ends (gray, after highlighted, dropped first; `labels.highlightedOnly` opts out). Both are lane 4/e, one lane because both halves touch the v8 parity approvals. Muted name ink is `theme.colors.axis` (AA on both canvases), not `colors.muted`. static-parity excludes bar and legend-notes against rc.2 (their output stays pinned by the updated goldens). User authorized the 9.5.0 release and the final merge to main as part of finishing the sprint.
+- 2026-11-30: phase 5 briefs written in full. Decisions: `axis.setFormat` validates in `run` (parse cannot see the axis type); ReorderList gains an optional `getHandleLabel` (5/b); Line style adds Dotted (the sample has a dotted series); section metas where the boards are silent as in the brief; until the 9.5.0 bump in phase 7, horizontal bars in the preview draw bottom-to-top against the "top first" list (spec and list assertions hold on both versions; drawn-order cases go in the phase 7 scaffold). Turning values off and on drops authored label settings (existing phase 3 behavior; final-review item). Lanes symlink the landing worktree's own node_modules (main keeps its 9.3.0 install).
