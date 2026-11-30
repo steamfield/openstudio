@@ -24,10 +24,15 @@ async function paperHeight(studio: Studio): Promise<number> {
   return (await preview(studio).findElement()).getBoundingClientRect().height;
 }
 
+const VIEWPORTS = [
+  { label: 'desktop', width: 1280, height: 900 },
+  { label: 'phone', width: 390, height: 844 },
+];
+
 test.each(
-  SAMPLES,
-)('the "$name" sample renders within the page at a stable height', async (sample) => {
-  const studio = await renderStudio();
+  VIEWPORTS.flatMap((viewport) => SAMPLES.map((sample) => ({ ...sample, viewport }))),
+)('the "$name" sample renders within the page at a stable height on $viewport.label', async (sample) => {
+  const studio = await renderStudio({ viewport: sample.viewport });
   await chooseSample(studio, sample.name);
   const paper = preview(studio);
   await expect.element(paper).toBeVisible();

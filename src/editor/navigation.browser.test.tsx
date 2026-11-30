@@ -113,6 +113,14 @@ test('Back walks Publish, the four Visualize tabs and Data', async () => {
   await expect.element(back).not.toBeInTheDocument();
 });
 
+test('on a phone Back waits in the collapsed Publish sheet until it opens', async () => {
+  const studio = await renderStudio({ hash: '#/publish', viewport: PHONE });
+  const back = studio.getByRole('button', { name: 'Back', exact: true });
+  await expect.element(back).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Editor panel, Publish', exact: true }).click();
+  await expect.element(back).toBeVisible();
+});
+
 test('browser Back undoes a Proceed', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   const chart = chartPrefix();
