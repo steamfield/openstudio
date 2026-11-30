@@ -9,7 +9,6 @@ import { libraryFailureDetail } from '../../charts/library-failure';
 import type { ImportedData } from '../../core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '../../core/errors';
 import type { TypedOperationCall } from '../../core/operations/registry';
-import { type RepeatRetry, repeatsCause } from '../../core/operations/repeat-fixes';
 import type { OperationResult } from '../../core/operations/types';
 import { type StudioProject, serializeProject } from '../../core/project';
 import type { ChartStore } from '../../store/types';
@@ -17,7 +16,12 @@ import type { PreviewHandle } from '../canvas/Preview';
 import type { EditorAction, EditorState } from '../state/state';
 import { exportAs, saveFile } from './downloads';
 import { applyJson, type DocumentEdits, importDocument, importTable } from './importing';
-import { applyOperationResult, runOperation, runOperations } from './run-operation';
+import {
+  applyOperationResult,
+  applyWithNotice,
+  runOperation,
+  runOperations,
+} from './run-operation';
 import {
   chooseSample,
   duplicateOpenChart,
@@ -131,28 +135,6 @@ const DOWNLOAD_FAILED_MESSAGE =
 /** Shows `message` in the notice row. */
 function showNotice(deps: CommandDeps, message: string, tone?: 'danger'): void {
   deps.dispatch(tone ? { type: 'noticeShown', message, tone } : { type: 'noticeShown', message });
-}
-
-/** Whether a refused call can run after the summary or table that recovers it. */
-function canRetryRepeats(call: TypedOperationCall): call is RepeatRetry {
-  return call.name === 'chartType.choose' || call.name.startsWith('data.');
-}
-
-/** Applies a change and retains repeated categories in its refusal notice. */
-function applyWithNotice(deps: CommandDeps, call: TypedOperationCall): boolean {
-  const result = applyOperationResult(deps, call);
-  if (result.ok) return true;
-  const error = repeatsCause(result.cause);
-  if (error) {
-    deps.dispatch({
-      type: 'noticeShown',
-      message: result.message,
-      repeats: { error, ...(canRetryRepeats(call) && { retry: call }) },
-    });
-    return false;
-  }
-  showNotice(deps, result.message);
-  return false;
 }
 
 /** The document as it is when the command runs. */

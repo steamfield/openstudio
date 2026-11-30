@@ -3,6 +3,7 @@ import type { ChartSpec, FacetChannel } from '@opendata-ai/openchart-core';
 import { deriveChartType, markOf } from '../chart-type';
 import { checkAssignment, profileColumns, readAssignment } from '../chart-types/assign';
 import { groupChannel, keyEncoding } from '../chart-types/build-base';
+import { carryOver } from '../chart-types/carry-over';
 import { chartTypeDef } from '../chart-types/registry';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
@@ -126,7 +127,7 @@ export function buildColumnAssignment(
     ((def.smallMultiples && chart.encoding.facet) || def.group === 'Parts of a whole');
   const facetField = faceted ? facet : undefined;
   const built = def.build(withFacet(spec, facetField), columns);
-  return updateSpec({ ...project, recipe }, withFacet(built, facetField));
+  return updateSpec({ ...project, recipe }, carryOver(project.spec, withFacet(built, facetField)));
 }
 
 function setColumns(

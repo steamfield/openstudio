@@ -101,7 +101,7 @@ export function applyOperation(
       validationFailure(ran.project) ?? {
         ok: true,
         ...ran,
-        label: operation.label(parsed, project),
+        label: operation.label(parsed, project, ran.project),
       }
     );
   } catch (cause) {

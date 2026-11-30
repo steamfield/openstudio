@@ -24,7 +24,7 @@ const TYPE_NAMES: Record<FieldType, string> = { number: 'numeric', text: 'text',
 
 /**
  * Profiles visible columns after authored transforms, in data order.
- * @throws Never.
+ * @throws {Error} When OpenChart cannot run the authored transforms.
  */
 export function profileColumns(spec: SupportedSpec): ColumnProfile {
   const rows = encodingRows(spec);

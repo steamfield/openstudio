@@ -37,6 +37,38 @@ function calculatedChart(): StudioProject {
 }
 
 describe('Columns recipe transitions', () => {
+  it('keeps accessibility and fitting notes while dropping a note outside the new Labels', () => {
+    const table = newChartFromText('region,area,sales\nWest,West,2\nEast,North,3');
+    const bar = run(table, 'chartType.choose', {
+      type: 'bar',
+      assignment: { labels: ['region'], values: ['sales'] },
+    });
+    if (!bar.ok) throw new Error(bar.message);
+    const accessible = run(bar.project, 'document.replaceSpec', {
+      spec: { ...bar.project.spec, a11y: { description: 'Regional sales' } },
+    });
+    if (!accessible.ok) throw new Error(accessible.message);
+    const present = run(accessible.project, 'annotation.add', {
+      draft: { kind: 'refline', axis: 'y', x: '', y: 'West', text: 'Present' },
+    });
+    if (!present.ok) throw new Error(present.message);
+    const missing = run(present.project, 'annotation.add', {
+      draft: { kind: 'refline', axis: 'y', x: '', y: 'East', text: 'Missing' },
+    });
+    if (!missing.ok) throw new Error(missing.message);
+    const notes = chartOf(missing.project.spec)?.annotations;
+    expect(notes?.map((note) => note.type === 'refline' && note.label)).toEqual([
+      'Present',
+      'Missing',
+    ]);
+    const chosen = run(missing.project, 'columns.set', { role: 'labels', columns: ['area'] });
+    if (!chosen.ok) throw new Error(chosen.message);
+    expect(chosen.label).toBe('Use area as labels');
+    expect(readAssignment(chosen.project.spec)).toEqual({ labels: ['area'], values: ['sales'] });
+    expect(chartOf(chosen.project.spec)?.a11y).toEqual({ description: 'Regional sales' });
+    expect(chartOf(chosen.project.spec)?.annotations).toEqual([notes?.[0]]);
+  });
+
   it('reserves authored output headings so calculations cannot overwrite folded measurements', () => {
     const stacked = severalValues(calculatedChart());
     expect(stacked.recipe).toEqual([
