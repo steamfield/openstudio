@@ -1,0 +1,1379 @@
+# Plan: Refine controls (RFC 06) and annotations and text (RFC 07), with the OpenChart engine work they need
+
+Product plans: [06 Refine controls](06-refine-controls.md), [07 Annotations and text](07-annotations-and-text.md), [21 OpenChart engine work](21-openchart-engine-work.md). Technical RFCs: [technical/06-refine-controls.md](technical/06-refine-controls.md), [technical/07-annotations-and-text.md](technical/07-annotations-and-text.md) (both reviewed). Design boards: `Main`, `Selected`, `RefineHighlight`, `RefineBars`, `RefineVariants`, `Pickers`, `Phone`, `RenderError`, `Annotate`, `AnnotatePhone`, `AnnotateVariants`, `Publish`, `PublishHosted`, `PhoneSheets` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), mirrored in `plans/design/mocks/` (hashes checked equal to the canvas 2026-11-30) and rendered to PNG in `plans/design/renders/` (one image per screen; `<Board>-<n>.png` for multi-screen boards). Index of all plans: [README.md](README.md).
+
+Skill: sprint. Profile: sprint. On resume, re-read shared/lane-dag.md before anything else. Lanes run on Codex through foreman (see Delegation), not Claude subagents.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/shared/scripts/plan_graph.py
+Started: 2026-11-30 (epoch 1796034873). Timebox: none. Landing branch: sprint/refine-annotate, cut from main at aefc320 (OpenChart 9.3.0), in the landing worktree `/Users/riley/Projects/openstudio/.claude/worktrees/refine-annotate`. OpenChart phases (2 and 4) run in `/Users/riley/Projects/openchart` on its own landing branch, also `sprint/refine-annotate`, cut from OpenChart main at 3c385cf1 (9.3.0), in `/Users/riley/Projects/openchart/.claude/worktrees/refine-annotate`.
+Gate: `rr gate` (lint, typecheck, vitest and Playwright sharded across hosts; 120 s at aefc320) or locally `bun run lint && bun run typecheck && bun run test && bun run test:e2e`. Filtered tests: `bun run test -- <file-substring>` and `STUDIO_TEST_PORT=<port> bunx playwright test <spec> --project=studio-desktop -g "<name>"`. Typecheck: `bun run typecheck`. The OpenChart gate and commands are in "OpenChart lanes: rules".
+Runner: plain commands. Each OpenStudio lane that runs Playwright has its own `STUDIO_TEST_PORT` from 6401 up (catalog used 6381 up).
+Worktree setup: `ln -s /Users/riley/Projects/openstudio/node_modules node_modules` until the OpenChart 9.4.0 bump (phase 5 scaffold); from then lanes link the landing checkout's own install, `ln -s /Users/riley/Projects/openstudio/.claude/worktrees/refine-annotate/node_modules node_modules`. OpenChart lanes: `bun install --frozen-lockfile && bun run build`.
+Suppressions: biome-ignore, @ts-expect-error, test.fixme
+Manifests: bun.lock
+Tags: `ra-phase-N` in OpenStudio and OpenChart alike (phases are numbered across both repos).
+Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it.
+Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): plan written; nothing tagged.
+
+Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
+
+Sprint profile: sprint's plan critique (sonnet, five findings) runs on this plan; lane reviews cover every `gpt-6.1-sol` lane and any lane touching operations, saved files, history or the OpenChart public API; no phase boundary review; one final review on the whole diff, no fix review. The run ends at the tagged landing branches; merging to main, pushing and releasing only when the user asks. Agents read this file at its absolute path in the landing worktree, `/Users/riley/Projects/openstudio/.claude/worktrees/refine-annotate/plans/sprint-refine-annotate.md`.
+
+Rules every OpenStudio lane brief carries (paste them with code-shape.md's Part 2 block):
+- Styling, in this order and no other: (1) Tailwind token utilities in the component; (2) a rule in `@layer components` or a shared `@utility` in `src/styles/app.css`, only where a utility cannot express it (a class string three or more files need is an `@utility`); (3) a `style` prop only for a value computed at run time, such as a swatch's color. Never a static `style={{…}}`, never an arbitrary value (`text-[13px]`, `bg-[#…]`, `max-w-[44ch]`): a value the theme lacks becomes a token in `src/styles/tokens.css` mapped in `@theme inline`. Don't repeat Tailwind's preflight. `src/styles/design-rules.test.ts` must stay green, and the orchestrator rejects any added `style=` whose value is not computed at run time. DESIGN.md is the rulebook.
+- Interface work builds to the boards named in the brief. Open the render PNGs in `plans/design/renders/` (they show what to build) and read the `.dc.html` source in `plans/design/mocks/` for exact copy, spacing and structure. The board wins on layout and copy, the RFC and this plan on behavior; where this plan says a board item is dropped or changed, the plan wins. A UI lane's hand-off includes a screenshot of the built screen at the board's width.
+- Build UI from the primitives in `src/ui/index.ts` (React Aria Components underneath) and read editor state through `useEditor()`. No new primitive unless the brief names it.
+- Every change to the project goes through an operation in `src/core/operations/` and the editor's `apply` or `applyInDialog`; `src/editor/commands/one-path.test.ts` fails on any other write. A new control is a new operation, with a label test.
+- Tests first: the scaffold has written the contracts and the failing tests. Make them pass; add cases, do not weaken any. Follow `.claude/rules/testing.md` and `docs/testing.md`; watch each new test fail once and say in the hand-off what you broke.
+- Vitest has two projects, both run by `bun run test`: `core` runs unit tests (`src/**/*.test.ts`) in node with no DOM; `app` runs browser integration tests (`src/**/*.browser.test.tsx`) in headless Chromium through `renderStudio({ hash?, project?, viewport? })` from `src/test/studio.tsx`. Phone behavior uses `viewport: { width: 390, height: 844 }`. Playwright only for the boundaries `docs/testing.md` lists, named in the brief.
+- No new suppressions: no `biome-ignore`, `@ts-expect-error`, `test.fixme`, and no `.skip(` beyond the existing per-project `test.skip(info.project.name ...)` filters.
+- JSDoc on every export, with `@throws`. Files under about 250 lines, functions under about 40. No `utils` or `helpers` files; name a module for what it does.
+- `src/core/` imports nothing from outside `src/core/` except `@opendata-ai/openchart-core`, `@opendata-ai/openchart-engine` and `d3-dsv`, and uses no browser global (`src/core/core-boundary.test.ts`).
+- Must survive unless this plan names the test as rewritten: every test passing at aefc320; the evaluation cases in `src/core/evaluation/cases/`; undo labels of existing operations.
+- The user's other session is landing "calculated values" (RFC 05 follow-up) on main, in `src/core/operations/columns*.ts` and `readAssignment` in `src/core/chart-types/assign.ts`. No lane edits those files; the orchestrator merges main into the landing branch when it lands.
+
+## Delegation
+
+Every lane, test lane and review runs as a Codex run through foreman (`~/.claude/skills/foreman/SKILL.md`). Models: `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for lanes the plan settles; never gpt-6.2. Reviews run read-only on `gpt-6.1-sol`. The orchestrator keeps the scaffolds, triage, landing and every unresolved decision.
+
+Each lane's contract is `foreman guide contract` copied to the session scratchpad and filled from the lane's row and brief: Goal from the brief's Goal, Interface from the phase's contracts, Scope's May change from Owns, Locked from Tests, Acceptance from Done when and the brief's steps. Start it with `foreman start ra-<phase>-<lane> --new-worktree --setup "<worktree setup>" --contract <path> --write --model <model> --wait`, from the phase's base branch, in the background. The contract's Read first section lists these files by absolute path, and the delegate's hand-off says it read each one, or the lane is not accepted:
+
+- Every OpenStudio lane: this plan (Rules, Delegation, its phase's contracts, test cases and its brief), `.claude/rules/testing.md`, `docs/testing.md`, `docs/architecture.md`, `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/shared/code-shape.md` (Part 2), and the rules block above pasted in.
+- Lanes that write operations, refusals or the file format add `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/skills/handling-errors/SKILL.md`.
+- Interface lanes add `DESIGN.md`, `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/skills/design/SKILL.md`, and the board sources and render PNGs their row's Reads names.
+- OpenChart lanes: the files "OpenChart lanes: rules" names, plus `/Users/riley/.claude/plugins/cache/opendata-skills/openchart/1.1.7/skills/openchart/SKILL.md` for spec shapes.
+
+Each brief is the contract's plan: numbered steps in order, the files each step touches, and the check that ends it. A delegate question the plan does not answer goes back as `foreman defer` and to the user, never a guessed answer. Before landing, the orchestrator reads the diff and `git status` in the run's worktree, checks every added `style=`, compares UI screenshots with the named renders, runs the lane's Done when and the gate, and archives the run after the merge.
+
+## Spec
+
+Authors refine a chart with only the controls its type uses (palette, single color, per-category color, highlight, legend, stack, spacing, line width and dash, label placement, format and affixes, sorting, axis range, ticks, grid, affixes, swap, number and date formats), each a named operation the assistant and API can call, refused with a reason when the type does not offer it. On Annotate they write the byline and alt text, place notes by clicking the chart with Text, Range and Line tools or typed values, select and edit notes with their anchors, connector and phone behavior, choose tooltip columns, and see notes that are not on the chart. Clicking an axis, series or legend on the chart opens its controls. The engine work lands in OpenChart as general library features released as 9.4.0 and 9.5.0.
+
+In scope: RFC 07 phases 1 to 5; RFC 06 phases 1 to 5 including the Should list; OpenChart E1 to E5, highlighted-only labels, tick step, pie label affixes, the two diagnostics, axis and series selection with in-place mode switching, placement tools with keyboard and touch, per-note hide on phones, chrome links, table and map descriptions; OpenChart bugs #146, #147, #148, #151.
+Out of scope: folding `tableColumn` into `selectedPart` (RFC 07's "One selection field"; deferred, recorded in plans/README.md); locale-aware formatting (RFC 10); scheme names resolved against theme palettes (RFC 10); an engine-drawn name tag on a selected part (host UI, not chart output: OpenStudio names the selection in its inspector).
+Assumptions (user may override): the Text section stays open by default (boards draw it collapsed only while a note is selected); until phase 7 the canvas hint off Annotate reads "Inspect values below. Open Annotate to edit text and notes on the chart."; "Show on phones" becomes a three-way "On phones" select when Hide lands (no board shows it); `domainMin`/`domainMax` are quantitative only; endpoint labels take their own affixes, not the axis's.
+Error model: user-facing refusals are `OperationRefusedError` (rule) or `OperationInputError` (bad field), with the exact sentences in each phase's contracts; settings fields show them inline through `applyInDialog`, other controls on the notice row through `apply`; anything else gets the fixed sentence from `src/core/operations/apply.ts`, logged once. Standing conditions (a note not on the chart, data outside an explicit domain, automatic alt text) are statuses or Publish checks, never alerts. OpenChart reports spec errors through `validateSpec` `INVALID_VALUE` entries and design problems through `diagnoseChart`.
+
+## OpenChart lanes: rules
+
+### Rules every OpenChart lane brief carries
+
+- Work only in your worktree of `/Users/riley/Projects/openchart`. Read `.claude/CLAUDE.md`, `CONVENTIONS.md`, `docs/codebase-map.md` (rows named in your brief), `docs/architecture.md`, and `.claude/rules/testing.md`, `verification.md`, `design-philosophy.md`, `spec-grammar.md` first. Your hand-off lists each one with a "Read" line.
+- Dependency direction `core <- engine <- vanilla <- react/vue/svelte`; no upstream imports. Spec and layout types live in `packages/core/src/types/`; the scaffold has already added every new public type and export. New public API is a named export from the package's `src/index.ts`, already in place.
+- Every capability is a general OpenChart feature, named for what it does for any chart author or host. No OpenStudio names, no editor-only hooks. No breaking change to an existing spec field, option or method.
+- Do not change the API shape in the Contracts section. If the code makes a contract wrong, stop and report it; do not reshape it.
+- Tests: Vitest under `packages/*/src/**/__tests__`; `node` environment for core and engine, happy-dom for vanilla. Real-browser geometry in `e2e/invariants/` or `e2e/annotation-invariants/`. Geometry and label-fitting tests sweep `axisTick: 12` and `14` and widths 330, 360 and 680 (`.claude/rules/testing.md`). Write your tests first from the case list, watch each fail once, then implement; say in the hand-off what you broke to see it fail.
+- No new `biome-ignore`, `@ts-expect-error`, `.skip`, `.only` or `test.fixme`.
+- JSDoc on every export. Files under about 250 lines, functions under about 40. New modules are named for what they do; no new `utils` files.
+- If your change to `packages/core/src/types/` makes `bun run check:generated` fail, report it; the orchestrator runs `bun run generate` at landing.
+- Visual baselines: if `bun run test:visual` would change because of your intended output change, say which stories in the hand-off; do not update baselines yourself. The orchestrator views each diff and runs `bun run test:visual:update` at landing.
+- Update the `docs/codebase-map.md` rows your brief names (one line each, terse).
+
+Gate (OpenChart, from `.github/workflows/ci.yml`): `bun run build && bun run lint && bun run check:boundaries && bun run check:library-bundle && bun run check:tree-shaking && bun run typecheck && bun run check:generated && bun run test:static && bun run test && bun run test:scripts && bunx playwright test --project=invariants --project=invariants-chromium-mobile --project=invariants-chromium-mobile-narrow --project=a11y`. Run once on each scaffold; record the time in the Log.
+Filtered tests: `bun run test -- <path>`. One invariant: `bunx playwright test <spec> --project=<project>`. Typecheck: `bun run build && bun run typecheck` (packages type-check against each other's `dist`).
+Worktree setup: `bun install --frozen-lockfile && bun run build`. Never symlink the main checkout's `node_modules` (its workspace links resolve to the main checkout's packages).
+check-lane: `cd <openchart worktree> && python3 <plan_graph> check-lane <plan file> <phase>/<lane> <scaffold sha>`.
+
+### RFC claims that no longer hold, and how the briefs resolve them
+
+| Claim | Where | What the code says at 3c385cf1 | Resolution |
+| --- | --- | --- | --- |
+| "Edit mode and reader interactions are mutually exclusive" | RFC 21 Evidence; RFC 07 Engine work | Tooltips, crosshair, hover emphasis and legend toggle are wired in every mode (`vanilla/src/mount.ts:402`, `:413`, `:422`, `:491-499`). The real gaps: the mode is fixed at mount (`mount.ts:129-131`; `chart-editing.ts:93` destructures once; React `Chart.tsx:323`, Vue `Chart.ts:281-293`, Svelte `Chart.svelte:143` recreate on `interaction`), and select-mode hit-testing knows only annotation, chrome, legend and legend entry (`interactions/selection.ts:59-100`) | EB adds `ChartInstance.setInteraction`, wrapper props that call it, and `axis` and `series` refs with hit-testing |
+| "Selection mode" is new | RFC 21 row one | `InteractionMode = 'read' \| 'select' \| 'edit'` exists (`mount-types.ts:26`); select gives click and Tab selection without gestures | EB extends `select`/`edit`; no new mode |
+| A note whose anchor falls outside the scale domain is left out | RFC 07 Engine work | Only for band, point and ordinal anchors not in the domain and for non-finite or invalid values (`annotations/position.ts:63-112`); linear, log and time scales extrapolate and draw the note | The diagnostic reports what is actually not drawn and is named for that: `annotations.unplaced` |
+| Issue 141 (numeric temporal anchors from edits) is open | RFC 07 Engine work | Fixed in 9.2.3 (`interactions/invert.ts:14-24` returns ISO strings) | Placement uses the same inversion; OpenStudio's ISO workaround can go |
+| The add gesture emits `add` at `/annotations/-` | RFC 07 | The path is `annotationSource(spec).path + '/-'` (`interactions/edit-transactions.ts:25-26`), so a layer spec gets `/layer/N/annotations/-`; the gesture carries only `TextAnnotation` (`interactions/gesture-edit.ts:50`) | EB widens the gesture to `Annotation`; the path rule stays (correct for layers) |
+| Pie labels need new `prefix`/`suffix` | RFC 06 Should | `LabelConfig.prefix`/`suffix` already exist (`core/src/types/spec.ts:1531`); bars use them, pie ignores them (`charts/pie/index.ts:17-28`) | No new field; pie honors the existing ones |
+| E2: "a range or scheme turns highlight off" at `index.js:1455-1458`, `:15735-15736` | RFC 06 | Source lines: `compile/color-scale-range.ts:148-153` (`hasExplicitRange` returns `[]`), `legend/compute.ts:256-257`; `scheme` becomes `scale.range` in `compile/spec-sugar.ts:345-356`; muted gray hard-coded at `color-scale-range.ts:47-48`; warning at `compiler/normalize.ts:220-224` | EA/c |
+| "Line" placement tool | RFC 07 | OpenChart's annotation type is `refline` (`spec.ts:1290`) | The public tool name is `refline` |
+| RFC 21: the engine draws "the element's name tag" | RFC 21 row one | No tag exists; a tag reading "Y axis" is host inspector UI, not chart output | Out of the engine: the engine draws the outline in the host's `selectionColor`; the host names the selection in its own panel |
+| `AxisConfig`/`ScaleConfig` reference docs | `docs/reference/encoding.md:80`, `:89` | Stale: list `label` (the type has `title`), omit `values` and `labelSuffix` | Release step fixes only the rows for fields touched here plus the missing `values`/`labelSuffix` rows |
+
+### Why each item belongs in OpenChart on its own
+
+| Item | Why any OpenChart user wants it |
+| --- | --- |
+| `scale.domainMin` / `domainMax` | "Start the axis at 0, let the top fit the data" is a common chart need; Vega-Lite has the same two fields |
+| `axis.labelPrefix`, affixes in tooltips | "$" or "£" before tick values is ordinary unit labeling, and a tooltip that drops the unit its axis shows is inconsistent |
+| `endpointLabels.prefix` / `suffix` | Endpoint labels repeat values with units ("$638bn"), and "bn" is not a d3-format |
+| Pie label affixes | `labels.prefix`/`suffix` are documented on `LabelConfig` and silently ignored for arcs; a bug-shaped gap |
+| `axis.tickStep` | "A tick every 10" or "every 3 months" is a standard axis control in every charting library |
+| `data.outside-domain` diagnostic | An explicit domain that hides data is a design error any author can make; `diagnoseChart` exists to catch these |
+| `annotations.unplaced` diagnostic | Notes that silently vanish are a correctness problem for every author |
+| Highlight with explicit `range`/`scheme`, theme `colors.muted` | Highlight is documented as "the rest are muted"; turning it off when the author picks colors is a bug, and a hard-coded gray ignores the theme |
+| `labels.highlightedOnly` | Labeling only the emphasized series is a standard editorial pattern (Datawrapper, FT) |
+| #146, #147, #148, #151 | Bugs reported against public behavior |
+| `axis`/`series` element refs, `setInteraction`, `selectionColor` | Any host that lets readers or authors pick chart parts (dashboards, inspectors, custom editors) needs them; tables already have `selectionColor` |
+| Placement tools | Any annotation-authoring host needs click-to-place for every annotation type, not only text by double-click |
+| `responsive: 'hide'` | "Drop this note on small screens" is a per-note authoring choice next to the existing `responsive: false` (pin) |
+| `ChromeText.href` | Source lines link to their source in most publications |
+| `a11y.description` on tables and maps | Charts already have it; tables and maps need the same author-written description |
+
+Nothing in either phase is OpenStudio-only. The one RFC element that is (the selection name tag) stays out, per the table above.
+
+
+## OpenStudio findings every lane relies on
+
+RFC 07 (annotations and text): what changed since the RFC, and the boards.
+
+### RFC claims that no longer hold, and the resolution
+
+| RFC claim | Now | Resolution |
+| --- | --- | --- |
+| Written against OpenChart 9.2.2 with `index.d.ts` line refs | 9.3.0: `generateAltText` at `openchart-core/dist/index.d.ts:8067`, `onSelect`/`onDeselect` `:6792-6794`, `ElementRef` `:6691`, `ChartSpec.description` `:5124`, `A11yConfig` `:5047`, `ConnectorConfig` `:4110`, `connector` `:4217`, per-note `responsive` `:4146`, `ResolvedAnnotation.specIndex` `:1239`, `AnnotationFootnote.specIndex` `:1306`, `ResolvedChrome.footnotes` `:621`; mount types moved to `openchart-vanilla/dist/mount-types-BrALruYO.d.ts` (`InteractionMode` `:275` now includes `'select'`; `ChartInstance.select/deselect/getSelectedElement` `:351-355`; `MountOptions.selectedElement` exists) | Briefs cite 9.3.0. Facts the RFC relies on all still hold. `TableSpec` (`:5396`) and `GeoMapSpec` (`:6081-6118`) still have no `a11y`. |
+| `carryOver` keeps `a11y`, top-level `description`, `encoding.tooltip` channels, whole notes | `src/core/chart-types/carry-over.ts:16-30` keeps `a11y` and whole notes that fit (range/responsive/connector kept because the object is copied). It does **not** keep top-level `description` or `encoding.tooltip`; `chartBase` (`build-base.ts:9-21`) copies neither. `carryOver` is called only from `buildColumnAssignment` (`src/core/operations/columns.ts:130`), which `chartType.choose` goes through. | Lane 1/b adds both to `carryOver` with cases in `src/core/chart-types/carry-over.test.ts`. |
+| `compose` drops all three (`composition.ts:110-128`, `:157-181`) | `compose` is gone; `composition.ts` keeps `visibleFields`, `encodingRows`, `encodingFields`, `fieldChannel` (`:26`, not `:52`), repeats checks | Drop the reference. `tooltip.set` uses `fieldChannel(spec, field)` from `composition.ts:26`. |
+| `annotate.ts` is 174 lines; `annotation.add` `:128-143`; `canvas.edit` `:159-173`; `canvasLabel` names text appends `:93-97`; `responsive: false` at `:46`, `:55` | 191 lines; `annotationFrom` `:51-70` (`responsive: false` at `:59`, `:68`); `canvasLabel` `:99-120`; `annotation.add` `:142-158`; `annotation.remove` `:159-174`; `canvas.edit` `:175-190`; `anchorOf` is private `:38-45` | phase 1 scaffold moves the shared helpers to a new `annotation-input.ts` so 1/a and 1/b do not share `annotate.ts`. |
+| `edit.ts` refs `:90-93`, `:99-100`, `:112-114`, `:121-147`, `:164-178`, `:75-87` | append text-only check `:90-93`; anchors `:99-100`, `:112-114`; `targetElementEdit` `:121-147`; `checkAnnotation` `:168-182` (range pairs `:177-178`); `canvasAnchor` `:75-87` | Line refs updated in 7/a's brief. |
+| `useCanvasEdit` id at `Canvas.tsx:65-68`; paper edits when unfiltered `:80`; notice `:69-71`; `RenderErrorNotice` `:56` | `useCanvasEdit` `:70-85` (UUID `:77`, notice `:80`); `editing` computed `:143`; `EditHint` `:178-185`; hints `:58-60`; `PaperState` `:63-68` | Updated in 2a. The UUID for canvas appends stays (the target id is needed before `run`); `OperationContext.newId` stays the source for `annotation.add`. |
+| `editing` at `state.ts:89-90`, reader `selection` at `state.ts:94` | `editing` `state.ts:97-98`, initial `:149`, action `:182`; reader selection is not in state (it lives in `Canvas.tsx:191-198`, reset by `selectionResets`) | `selectedPart` sits beside `tableColumn` in `EditorState`. |
+| `canvasReducers.ts:15-21` couples year and editing | `editingSet` `:14-19`, `previewYearChanged` sets `editing: false` `:20`, `routeChanged` `:27-28` | 2a. |
+| `Preview.tsx:155-164`, `:190` mount and remount | edit/read choice `:188-199`, effect deps `:225`; file is 281 lines | phase 3 scaffold moves the design review out (`design-review.ts`) before adding the contract. |
+| `CanvasToolbar.tsx:99-109` switch | `EditSwitch` `:99-109`, used `:119` and `:140` | 2a. |
+| `state.visualizeTab` set in an effect in `src/app/routes.ts:145-146` | `src/editor/useRouteMemory.ts:9` | Same effect, new file; no change needed. |
+| `withAnnotationIds` `annotation-ids.ts:62-98` | `:72-98` | Unchanged behavior. |
+| `shipped-data.ts:63-66`, `:184` | `tooltipColumns` `:63`, use `:148`, `:179-184` | Unchanged; the tooltip browser case checks the published sentence (`publishedSentence`, `shipped-data.ts:248-258`). |
+| `refFromElement` `chart-ref.ts:145-163`; `CHROME_NAMES` `:31-37`; column variant `:19` | `refFromElement` `:148-168`, `CHROME_NAMES` `:31-37`, column `:19` | Unchanged. |
+| Existing tests that change (`state-ui.test.ts:29`, `:201`; `state.test.ts:19`; `canvas.browser.test.tsx:146`; `authoring.browser.test.tsx:143-163`; `annotate-operations` `:11-16`, `:18-38`, `:40`; `AnnotateTab` `:15-23`, `:65-81`, `:39`; `annotations.test.ts`) | `state-ui.test.ts:22-29` and `:192`; `state.test.ts:19`; `canvas.browser.test.tsx:169-180`; `authoring.browser.test.tsx:164-182` (switch), plus the typed form at `:85-97` and `:220-223`; `annotate-operations.browser.test.tsx:11-16`, `:18-38`, `:40-58`, and `enableCanvasEditing` callers `:62`, `:96`, `:125`, `:232`; `AnnotateTab.browser.test.tsx:15-23`, `:39`, `:65-93`; `annotations.test.ts` whole; **missed by the RFC**: `src/core/operations/annotate.test.ts:16`, `:32` (responsive, "the subtitle"), `src/steps/visualize/PhoneSheet.browser.test.tsx:75-109` (typed form, `sectionHead(studio,'Text')` exact name), `src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx:259-273` (`addSwitchNote` typed form) | Scaffolds rewrite these (lists below), so no two lanes share a test file. |
+| "One selection field": fold sprint-tables' `tableColumn` into `selectedPart` by widening `ChartRef`'s column variant to `{ kind: 'column', field, index }` | `tableColumn: TableColumnSelection \| null` exists (`state.ts:64-67`, `:110`, action `tableColumnSelected` `:185`, reducer `:276`, history follow-up `:230-235`, helpers `src/editor/state/table-column-selection.ts`), read by `Canvas.tsx:108-121`, `Preview.tsx`/`useTableColumnSelect.ts`, `TableColumnList.tsx`, `TableColumnSection.tsx`, `TableRefine.tsx`, `ShowAsField.tsx`, `ColumnAlignField.tsx`, `ColumnWidthField.tsx`. `ChartRef` column refs are also the operation input format (`column:<field>` plus a separate `columnIndex`, `src/core/operations/table-target.ts:50`) used by six operation modules | **Deferred out of this sprint.** Widening the column ref changes the operation input format for every `table*`/`tableColumn*` operation and their tests, with no user-visible change, and the files overlap RFC 06's phase 3 Refine lanes. `selectedPart` is typed `ChartRef \| null` but holds only annotation refs (07) and axis/series/legend refs (06 phase 7). Record as a follow-up in plans/README.md. |
+| Canvas appends "labels name range and line appends" in phase 1 (skeleton puts `canvasLabel` in 1/a) | `canvas.edit` refuses non-text appends until 7/a changes `edit.ts`, so a phase 1 label case cannot run through the operation | `canvasLabel` for range/line moves to 7/a with the append change. |
+| Typed form words "Text, Range and Line" | Today: "Reference line", "Text callout", "Reference axis", "X anchor", "Y anchor", "Annotation text", "Add annotation" | The board's words win (section 2). |
+
+### 2. Boards: facts the UI lanes must match, and where they disagree with the RFC
+
+Renders: `plans/design/renders/Annotate.png` (Annotate, a text note selected); `AnnotatePhone.png` (320px preview, a note moved to note 1, a "Not on the chart" row, "Show on phones" off with its help, Tooltips open); `AnnotateVariants-1.png` (phases 2-3: "Add with values" open on Range); `AnnotateVariants-2.png` (phase 4: Range armed mid-drag); `AnnotateVariants-3.png` (phase 4 on a donut: Range and Line disabled); `AnnotateVariants-4.png` (a range note selected); `AnnotateVariants-5.png` (a line note selected, anchor refused); `AnnotateVariants-6.png` (phase 5: Text open with Source link); `Publish.png` and `PublishHosted-1.png` (Checks with the alt text line); `PhoneSheets.png` (middle screen: Annotate in the phone sheet); `Main.png` (toolbar with no switch). Sources: same names `.dc.html` in `plans/design/mocks/`.
+
+Layout facts (verbatim copy):
+- Toolbar (Annotate.png, Main.png): no switch. The desk hint sits in the toolbar after the width field, before Undo/Redo/Replay: Annotate "Double-click text to edit. Drag notes to move them."; no year control on Annotate.
+- Annotate tab order: Text, Annotations, Tooltips sections.
+- Text section head meta summarizes filled fields: "Title, description, source and 1 more" (AnnotateVariants-6 shows it open). Fields in order: Title; Description (textarea); Notes (textarea, placeholder "Method, caveats or definitions, shown under the chart"); Source name; Source link (phase 5; help "Readers can follow the source name to this page."); Byline (placeholder "Name or desk", help "Shown in the footer when filled in."). Alt text is not drawn on any board; it goes last with the RFC's help.
+- Annotations section head meta: the count, or "None" when empty. Body in order: hint "Double-click the chart where the note goes." (PhoneSheets: "Double-tap the chart where the note goes."); "Add with values" disclosure (collapsed); the list (a grid named "Annotations", one row per note: label, then type word "Text" / "Range" / "Line" or the status "Not on the chart" in its place, then "Remove" with accessible name "Remove <label>"; selected row on `panel` fill with 2px `accent` leading rule); empty list text "No notes yet."; then the selected note's settings, no heading.
+- Range row with no label shows its start anchor ("2020").
+- Typed form (AnnotateVariants-1, PhoneSheets): "Type" with three toggles "Text", "Range", "Line" in a group named "Note type"; "Anchored at" with the anchor inputs (Range: start "to" end, named "Range start year"/"Range end year"); "Label" (Range/Line) or "Text" (Text); button "Add note" / "Add range" / "Add line".
+- Text note settings (Annotate.png): "Text" (stacked field); "Anchored at" row with two inputs named "Anchor year" and "Anchor rate" (the field names); checkbox "Draw a connector to the anchor"; checkbox "Show on phones". When off (AnnotatePhone.png), help under it: "On, the note stays on the chart at every width. Off, a narrow chart can move it to the numbered list below; below 400px one note stays on the chart. Here it is note 1."
+- Range settings (AnnotateVariants-4): "Label", "Anchored at" start "to" end, "Show on phones". Line settings (AnnotateVariants-5): "Label", "Anchored at" one input "Line value", inline error "Use a numeric anchor on a numeric axis.", "Show on phones".
+- Tooltips (AnnotatePhone.png): head meta "Year and Rate"; open: header row "Column", "Label", "Format"; one row per column: name, label input "<Column> label in the tooltip", format input "<Column> format in the tooltip"; button "Add a column"; hint "Hover the chart on Refine to check."
+- Phase 4 (AnnotateVariants-2, -3): "Add" label with a group "Add a note" of three toggles Text/Range/Line, none pressed when disarmed; armed Range status "Drag across the years on the chart to place the range. Esc turns Range off."; donut: Range and Line disabled, reason "Range and Line need an axis of numbers or dates, and a donut has none. Text notes still work."; "Add with values" stays.
+- Publish (Publish.png): check row "Alt text is automatic. Write one in Annotate." with context "Advice" and a link "Open Annotate".
+
+Disagreements and the call (board for layout and copy, RFC for behavior):
+1. Hint placement: RFC/code puts it under the paper; board in the toolbar. Board wins from `lg` up; below `lg` it stays under the paper (the toolbar collapses into "Preview options" there).
+2. Off-Annotate hint: RFC and Main.png say "Click any part of the chart to change it." In phase 3 a click on Refine pins an observation, so that sentence is false until RFC 06 phase 4 (phase 7). phase 3 uses "Inspect values below. Open Annotate to edit text and notes on the chart."; 06's phase 7 lane switches it. (User decision U1.)
+3. AnnotatePhone.png shows "Click any part…" while on Annotate. RFC wins: Annotate shows its own hint.
+4. Typed form words: RFC "Text, Range and Line" matches the board; existing "Text callout"/"Reference line"/"Add annotation" go.
+5. List name: Annotate.png names the grid "Annotations"; AnnotateVariants/AnnotatePhone "Notes". Use "Annotations" (main board, existing tests).
+6. "Show on phones" is a checkbox on Annotate/AnnotatePhone, a switch on AnnotateVariants-4/-5. Use `Checkbox` everywhere.
+7. "Show on phones" help: board copy wins over the RFC's ("Off, it may move…"). The trailing "Here it is note 1." needs the footnote number from the layout; dropped in this sprint (no engine number per note is surfaced). Help shows only while unchecked, as on the boards.
+8. Text section open or collapsed by default: every Annotate board draws Text collapsed. Kept open by default (today's behavior; existing tests and the phone-sheet "closed stays closed" case depend on it); meta summary added. (User decision U2.)
+9. Unit suffix on anchor inputs ("%"): not built; anchors are text inputs with no unit. Listed for follow-up.
+10. Publish row has "Dismiss" on the board; no check row has Dismiss today. Not built (outside 07). The alt text row does not count toward "N open" or the Publish badge (it is advice, not a failed check).
+11. Tooltips: the board has no remove or reorder per row. Behavior needs remove: each row gets a text button "Remove" named "Remove <Column> from the tooltip". No reorder; order is the order added.
+12. Phase 4: the RFC removes "Add with values" once keyboard and touch placement ship; AnnotateVariants-2/-3 keep it. Board wins: it stays.
+13. Phase 4 disarmed hint is not on a board; RFC's "Press one, then click the chart where it goes. For a range, drag across the years." is used.
+
+
+RFC 06 (Refine controls): what changed since the RFC, and the boards.
+
+### RFC claims that no longer hold, and the resolution
+
+#### Against the code
+
+| # | RFC claim | What the code says (aefc320) | Resolution in this plan |
+| --- | --- | --- | --- |
+| 1 | Types declare Refine lists "in the family modules" (`bars.ts`, `lines.ts`, ...); "Shared arrays in the family modules" | Family modules hold only `fits`/`build` (`ChartTypeBehavior`). `refine` is static metadata in `src/core/chart-types/metadata.ts` (`CHART_TYPE_METADATA`, every entry `refine: []`), typed by `ChartTypeMetadata.refine: readonly { section: RefineSection; operations: readonly OperationName[] }[]` (`types.ts:116-117`) | Lists go in `metadata.ts`, with shared arrays at the top of that file. The lists are a contract both phase 1 lanes read, so the phase 1 scaffold writes them (not lane 1/c); phase 3 and phase 5 scaffolds append their phase's operations. No family module changes. |
+| 2 | Declaration table rows `bar`, `column`, `stacked-bar`, ..., `histogram` | All 19 ids exist in `GalleryTypeId` (`types.ts:8-27`): the RFC table misses `election-donut` and `table` | `election-donut` gets the pie/donut row. `table` keeps `refine: []` (Refine routes tables to `TableRefine`, `RefineTab.tsx:17-18`). |
+| 3 | `refine-chart.ts` "at 217 lines", 13 ops at `:87-217` | 238 lines; the same 13 ops at `:95-237` (`axis.setField`, `setTitle`, `setShown`, `setFormat`, `setZeroBaseline`, `setIntervalEndpoint`, `labels.setEndpointLabels`, `setDataLabels`, `colors.setField`, `setSeriesColor`, `mark.setSmallMultiples`, `setAreaComparison`, `sorting.setCategoryOrder`) | phase 1 scaffold moves the shared helpers (`chartEdit`, `axisEdit`, `axisInput`, `AXES`, `AXIS_NAMES`, `Axis`) to a new `src/core/operations/refine-chart-edit.ts` and moves `colors.setField` and `colors.setSeriesColor` into `refine-colors.ts`, so every area module shares one `chartEdit` and colors have one owner. |
+| 4 | `AREA_OPERATIONS` at `registry.ts:17-26` | `registry.ts:28-48` | Scaffold appends four arrays after `refineChartOperations`. |
+| 5 | "OperationName entries" for new ops | `OperationName` is `` `${string}.${string}` `` (`operations/types.ts:10`); `TypedOperationCall` is derived from `AREA_OPERATIONS` (`registry.ts:58-63`) | No name list to edit: registering a module's array is the whole registration. Stub arrays are `[] as const satisfies readonly AnyOperationDef[]`. |
+| 6 | `chart-options.ts:72-104` readers; `:18-25` re-exports for tests | Readers at `:58-91` (`endpointLabelsValue`, `dataLabelsValue`, `zeroBaselineValue`, `categoryOrderValue`, `areaComparisonValue`); `:4-23` are `import type` of the builders plus choice type aliases, not re-exports; `markSectionTitle` at `:109-111` | 1/c moves the five readers and the five choice types to `src/core/refine/readers.ts` and edits the four section files' imports. The `*_OPTIONS` arrays (UI) stay in `chart-options.ts`. `markSectionTitle` goes with `MarkSection` in phase 5. |
+| 7 | `updateSpec` at `project.ts:112` | `project.ts:89` | Line ref only. |
+| 8 | `requireRefineOperation` names the type "from `CHART_TYPE_LABELS`" | Exists (`chart-type.ts:10-32`): "Line chart", "Area chart", "Scatter plot", "Election donut chart", "Histogram" | Sentence uses the label lowercased with `a`/`an` by first letter: "Stack mode does not apply to a line chart.", "... to an area chart.", "... to a histogram." |
+| 9 | Guard runs on every listed op; `custom` skips | Table and map specs reach `chartEdit`, which refuses with "These settings apply to charts. Choose a chart type first." (`refine-chart.ts:67`) | Guard also returns without refusing when `chartOf(spec)` is null, so table and map keep that sentence. |
+| 10 | `colors.setSingleColor` writes `encoding.color = { value }` | Engine 9.3.0 turns a color `ValueDef` into `mark.fill` (`stroke` for line) as `{ ...markExtra, ...markDef }` (`openchart-engine/dist/index.js:523-535`, `:604`), so an authored `mark.fill` wins. The bar sample has `mark: { type: 'bar', fill: '#0f766e' }` (`src/samples/patterns.ts:86`) | `setSingleColor` also deletes `fill`, `stroke` and `color` from an object `mark`; touches include `/mark/fill`, `/mark/stroke`, `/mark/color`. |
+| 11 | Palettes "in `SUPPORTED_SCHEME_NAMES`" | 9.3.0 names: `blue green orange purple teal redBlue brownTeal categorical` plus lowercase and Vega aliases (`blues`, `category10`, `tableau10`, ...); aliases resolve to the same stops (`openchart-core/dist/index.js:1429-1439`) | The picker offers Theme (null) plus 7 canonical names; the operation accepts any name in `SUPPORTED_SCHEME_NAMES` (input error otherwise). |
+| 12 | `colors.setSeriesColor` "as today" on `split-bars`, `range` series/palette | Split bars encode Group by on `column`, never `color` (`bars.ts:50-56`); Range has no Group by role (`metadata.ts:106`), so neither ever has a series color field | `split-bars` Colors = bar's row (one color, per bar, highlight), no Legend. `range` Colors = one color only. |
+| 13 | `MAX_SERIES` 20, `ColorsSection.tsx:14` | Same | Kept. |
+| 14 | `e2e/color-history.spec.ts` covers one undo step per pick | No such file. `SeriesColor.browser.test.tsx:40-101` covers it | 3/c renames that file's labels (below); it stays the cover. |
+| 15 | Readers derive the bar spacing default | Engine default band padding is 0.2 (`openchart-engine/dist/index.js` near `:10014`, `channel.scale?.padding ?? 0.2`); line default `LINE_STROKE_WIDTH = 2` (`:12134`) | Readers return 20 (%) and 2 (px) when the spec has none. |
+| 16 | RFC 06 phase 2 retires `mark.setAreaComparison` and `sorting.setCategoryOrder` (skeleton: lane 3/d) | `MarkSection.tsx:44` and `SortingSection.tsx:40` call them and are rewritten only in phase 5; retiring them in 3/d breaks typecheck on 3/c's and 3/d's branches (`TypedOperationCall`) | 3/d adds `mark.setStack` and `sorting.setOrder` beside them. A phase 5 cleanup commit (orchestrator, after 5/a and 5/b merge) deletes both old ops, `withAreaComparison`, `withCategoryOrder`, their metadata entries and the tests the RFC names. |
+| 17 | `ui/MultiSelect` for highlighting several series (phase 5 5/b) | The boards draw it differently (boards item 3) | No MultiSelect in 06. Highlight UI ships whole in 2c. |
+| 18 | Axis setters "spread existing objects" | `withAxisShown` writes `axis: {}` (drops `labelAngle`, `refine-chart-spec.ts:52-54`); `labels.setDataLabels('none')` writes `labels: false` | Out of scope; `touches` for these cover the whole object so the round trip states the real contract. Listed as known loss, not fixed. |
+| 19 | `axis.setFormat` message "“format” is not a number format, such as ,.1f." | Board `Pickers` quotes the value: "“.1%%” is not a number format, such as ,.1f." | Board wins: `` `“${format}” is not a number format, such as ,.1f.` `` (phase 3 labels, phase 5 axis). |
+| 20 | Axis prefix gated until E3 | This sprint ships E3 (OpenChart 9.4.0 at phase 5) | The Axis prefix field is enabled; the board help "Axis prefixes arrive with a later engine release." (Main, Selected, RenderError renders) is dropped. `axis.setAffixes` has no pre-E3 refusal. |
+| 21 | Engine line refs `index.d.ts` against 9.2.2 | 9.3.0 core: `SUPPORTED_SCHEME_NAMES :7477`, `buildD3Formatter :8008`, `buildTemporalFormatter :8049`, `contrastRatio :7335`, `CATEGORICAL_EXTENDED_PALETTE :7453`, `ElementRef :6691`, `LegendConfig :4521`, `LabelConfig :4500`, `SeriesStyle :4664` | Briefs cite names, not lines. |
+
+#### RFC versus boards (board wins for layout and copy, RFC for behavior)
+
+1. Sections: the RFC says "Axes"; every board draws two sections, "Horizontal axis" and "Vertical axis". `SECTION_ORDER` keeps `'axes'`; `RefineSections` renders it as those two sections (x first), each only when the channel exists.
+2. Colors mode control: Main/Selected/Pickers (bar, column) use a Segmented named "Color by" with "Bars" and "Highlight", even on a column chart. RefineHighlight (lines) uses a Segmented named "Color mode" with "Series" and "Highlight". Both kept, by chart: bar-style charts ("Color by") versus series charts ("Color mode").
+3. Highlight several: RFC says a multi-select listbox; RefineHighlight draws one checkbox row per series ("Highlight Amazon", ...) with help "Ticked series keep their color and the rest are drawn in gray."; Main draws a single "Highlighted bar" select for bars. Board wins: checkboxes on series charts, a single Select on bar-style charts.
+4. Highlighted row swatch: RefineHighlight shows an editable swatch button on the ticked series. Without E2 an edited color writes `scale.range`, which turns highlight off. Until phase 8 (E2) the ticked row shows a non-interactive swatch (`role="img"`, name "Amazon color, #b0518f"); muted rows show the gray square named "Apple is muted".
+5. "Highlight color" row (Main, bars): drawn as static "Theme highlight" with help "The highlight uses the theme’s color for now." Kept as static text in phase 3 (RFC open decision 3 said drop it; the board is newer). phase 8 makes it a control with E2.
+6. Label rows: Main has "Show value labels" switch, a "Placement" select, "Prefix" ("Label prefix") and "Suffix" ("Label suffix") rows. RefineBars has "Show values" switch, a Segmented "Label placement" (Automatic, Inside, Outside), and "Around values" with two inputs named "Prefix" and "Suffix" plus the example line. RefineVariants-3 (donut) has "Show values" and a "Label format" select. Decision: RefineBars layout for bar types, RefineVariants-3 for arcs. Decided here, but listed for the user.
+7. Legend position: `LegendPosition` has 6 values; RefineBars shows a Segmented "Legend position" with Automatic, Top, Right, Bottom. The operation takes all 6 plus `auto`; the UI shows 4, plus the authored value as a fifth segment only when the spec holds `top-left`, `bottom-right` or `inline`.
+8. Line style: RefineHighlight shows Solid and Dashed only; `SeriesStyle.lineStyle` also has `dotted`, and the revenue sample uses it (Alphabet). UI shows Solid, Dashed, plus Dotted only when that series is dotted.
+9. Line width: RFC has a chart-wide `lines.setWidth`; the board shows a width per series ("Amazon line width", px). Series lines use `lines.setSeriesStyle`; a line with no series shows one "Line width" row on `lines.setWidth`.
+10. Sorting: the board has a Segmented "Bar order" (Data, Value, Name, By hand), a grid "Bar order, top first" with handles "Move Nevada", help "Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter.", and a "Reverse the order" checkbox. Reverse is enabled for Value and Name only (it maps to `descending`); disabled for Data and By hand.
+11. Spacing slider: board names "Bar spacing" / "Column spacing" and the paired number "Bar spacing in percent". `ui/Slider` names the number "<label> value". The primitive keeps its naming (one rule for every slider); listed for the user.
+12. Section summaries (`Section` `meta`) differ per board ("Series, theme palette", "Series, 5 lines", "Amazon selected", "2020 highlighted"). One formula per section is fixed in each brief; "N highlighted" wins over "selected" (three boards to one).
+13. Swatch naming: boards name series swatches "Amazon color" (hex "Amazon color hex"); today's code says "Color for Amazon" and the hex input is named exactly the label (`ColorField.tsx:7-9`). Labels become "<name> color"; the hex input keeps `ColorField`'s exact-label rule.
+
+
+## Contracts
+
+Each phase's scaffold commit writes the contracts it names below; later phases add theirs in their own scaffold.
+
+### RFC 07 contracts
+
+
+```ts
+// src/core/operations/annotation-input.ts (phase 1 scaffold, moved from annotate.ts and implemented)
+export function anchorOf(chart: ChartSpec, axis: 'x' | 'y', typed: string): string | number; // unchanged body, messages "Enter an anchor value." / "Use a numeric anchor on a numeric axis."
+export function requireChart(project: StudioProject): ChartSpec; // "This edit requires a chart."
+export function readAnnotationRef(input: unknown, field?: 'ref'): Extract<ChartRef, { kind: 'annotation' }>; // "“ref” must name an annotation."
+export function noteLabel(text: string): string; // '' -> 'the note', else 'the note “…”'
+/** "2021-03-01" for an ISO date-time string, String(value) otherwise. */
+export function anchorText(value: string | number): string;
+/** The one note with `id` and its index. @throws OperationRefusedError "There is no note with id “…” in this chart." / "More than one note has the id “…”." */
+export function findNote(chart: ChartSpec, id: string): { note: Annotation; index: number };
+/** The axis a typed Line or Range uses: line 'y' when y is quantitative, else 'x' when x is quantitative or temporal; range 'x' when x is quantitative or temporal, else 'y' when y is; undefined when neither axis is quantitative or temporal. */
+export function noteAxes(chart: ChartSpec): { line?: 'x' | 'y'; range?: 'x' | 'y' };
+
+// src/core/operations/annotate.ts (phase 1 scaffold widens the type; 1/a implements)
+export interface AnnotationDraft {
+  kind: 'text' | 'range' | 'refline';
+  axis: 'x' | 'y';          // refline and range: the axis; text: ignored
+  x: string; y: string;     // text: both; refline: the one named by axis
+  start?: string; end?: string; // range only, on `axis`
+  text: string;             // text note's text, or the range/line label
+}
+export function altTextOf(spec: SupportedSpec): string; // a11y.description ?? description ?? '' for a chart; '' for table/map
+
+// src/core/chart-ref.ts (phase 1 scaffold)
+/** The engine element for `ref` in `spec`: an annotation ref by id -> { type: 'annotation', index, id, path: `/annotations/${index}` } when exactly one note has the id; chrome -> { type: 'chrome', key, path: `/chrome/${key}` }; legend -> { type: 'legend', path: '/legend' }; anything else or no match -> null. */
+export function elementFromRef(ref: ChartRef, spec: SupportedSpec): ElementRef | null;
+
+// src/editor/state/state.ts + selection.ts (phase 1 scaffold, implemented)
+// EditorState gains:
+selectedPart: ChartRef | null; // initial null; cleared by chartOpened and imported
+unplaced: string[];            // ids of notes not drawn; initial []; cleared by chartOpened and imported
+// EditorAction gains:
+| { type: 'partSelected'; part: ChartRef }
+| { type: 'partDeselected'; part: ChartRef }   // clears only when equal to selectedPart
+| { type: 'placementReported'; ids: string[] } // keeps state identity when ids equal unplaced element-wise
+// src/editor/state/selection.ts exports, beside EMPTY_SELECTION:
+export function samePart(a: ChartRef | null, b: ChartRef | null): boolean; // formatRef equality, null-safe
+export const partReducers: { partSelected; partDeselected; placementReported } satisfies Partial<ActionReducers>;
+// partSelected returns `state` unchanged when samePart(state.selectedPart, part).
+
+// src/editor/canvas/Preview.tsx (phase 1 scaffold adds types; phase 3 scaffold implements)
+export interface PreviewHandle {
+  export(...): ...; clearSelection(): void;
+  /** Select `element` on a chart in edit mode, or deselect with null. No-op for tables, maps, a read mount, or an element not drawn. */
+  select(element: ElementRef | null): void;
+}
+interface PreviewProps { // additions; charts only, ignored for tables and maps
+  onSelect?: (element: ElementRef) => void;   // edit mount only
+  onDeselect?: (element: ElementRef) => void; // edit mount only
+  onDrawn?: (layout: ChartLayout) => void;    // after every successful mount, update, and data-oc-render-gen change
+  selectedElement?: ElementRef | null;        // passed as MountOptions.selectedElement on an edit mount
+}
+
+// src/editor/canvas/selection-route.ts (phase 3 scaffold, implemented) — the onSelect routing. RFC 06's phase 7 lane owns it in phase 7.
+export interface PartRoute { part: ChartRef; tab?: VisualizeTab } // tab: navigate there when the route is on another tab
+export function routeSelection(element: ElementRef, spec: SupportedSpec, route: EditorRoute): PartRoute | null;
+// phase 3: on route visualize/annotate, an element whose refFromElement is an annotation ref -> { part }; everything else -> null.
+
+// src/core/annotation-placement.ts (1/b)
+/** Ids (non-empty, in spec order) of `chart.annotations` whose index is not a specIndex in layout.annotations, any layout.facet.panels[].annotations, or layout.chrome.footnotes. Notes without an id are skipped. */
+export function unplacedAnnotationIds(chart: ChartSpec, layout: ChartLayout): string[];
+```
+
+Operations (all through `apply`/`applyInDialog`; registry entries by scaffolds):
+
+| Operation | Lane | Input | Refusals (exact) | Undo labels |
+| --- | --- | --- | --- | --- |
+| `text.set` | 1/a (labels only) | unchanged | unchanged | `CHROME_NAMES`: subtitle "the description", footer "the notes"; e.g. "Set the description to “…”", "Clear the notes", "Set the byline to “…”" |
+| `text.setAltText` | 1/a | `{ text: string }` | table/map: `OperationRefusedError` "Alt text applies to charts. Tables and maps describe themselves." | "Set the alt text"; empty text "Use automatic alt text" |
+| `annotation.add` | 1/a | `{ draft: AnnotationDraft }`; writes no `responsive` | existing "Enter text for the annotation.", anchor refusals; range with blank start or end: "Enter both ends of the range."; range or refline on a chart where `noteAxes(chart)` has no `range`/`line`: "Range and Line need an axis of numbers or dates. Text notes still work."; `start`/`end` missing from input on a range: `OperationInputError` "“draft.start” must be text." (readString's message) | text "Add the note “Peak”"; range "Add the range “Recession”"; refline "Add a line at 300" (anchor as typed, trimmed) |
+| `annotation.update` | 1/b | `{ ref, changes }`, changes any of `text`, `label`, `x`, `y`, `x1`, `x2`, `y1`, `y2` (strings, as typed), `connector: boolean`, `phone: 'show' \| 'notes'` | parse: empty changes `OperationInputError` "“changes” must name at least one field to change."; run: wrong field for the type, `OperationInputError`: "“changes.text” applies to text notes.", "“changes.label” applies to ranges and lines.", "“changes.x” applies to text notes and vertical lines.", "“changes.y” applies to text notes and horizontal lines.", "“changes.x1” applies to ranges." (same for x2, y1, y2), "“changes.connector” applies to text notes."; `findNote` refusals; anchors via `anchorOf` (x, x1, x2 on the x axis; y, y1, y2 on y) | only anchors: "Move the note “…”"; only `phone: 'show'`: "Show the note “…” on phones"; only `phone: 'notes'`: "Let the note “…” move below the chart on phones"; only `connector: true`: "Draw a connector for the note “…”"; only `connector: false`: "Remove the connector from the note “…”"; anything else "Edit the note “…”" ("the note" when unlabeled; named from the note before the change) |
+| `tooltip.set` | 1/b | `{ fields: { field: string; title?: string; format?: string }[] }` | table/map: "Tooltips apply to charts."; field not in `encodingFields(spec)`: "There is no column “…”."; repeated: "“…” is listed twice." | `Show ${namesText(fields)} in tooltips` ("Show year and revenue in tooltips"); empty list "Use the default tooltip" |
+| `canvas.edit` | 7/a | the append accepts `range` and `refline` | range with no anchors: "A range needs a start and an end."; append of another type: "Notes on the canvas are text, ranges or lines." | "Add the range “…”" ("Add the range" unlabeled), "Add a line at 2021-03-01" |
+| `text.setSourceLink` | 7/b | `{ url: string }` | not http(s): "Use a link that starts with http:// or https://."; no source text: "Enter a source name before its link." | "Set the source link", "Remove the source link" |
+
+Semantics: `text.setAltText` writes `a11y: { ...a11y, description: text }` and deletes top-level `description`; empty deletes `a11y.description` (and `a11y` when it becomes `{}`) and `description`. `annotation.update`: `connector: false` writes `false`; `true` deletes the key when current is `undefined`, `true` or `false`, otherwise leaves it (an authored object, `'curve'`, `'straight'`, `'drop-line'`). `phone: 'show'` writes `responsive: false`; `'notes'` deletes `responsive`. Empty `text`/`label` strings are written as given. `tooltip.set` writes `encoding.tooltip` as an array of `{ ...fieldChannel(spec, field), title?, format? }` (title/format omitted when empty); an empty list deletes `encoding.tooltip`. `namesText` is `src/core/replace-notice.ts:9`.
+
+
+### RFC 06 contracts
+
+
+    src/
+      core/refine/controls.ts           RefineControl, SECTION_ORDER, SETTING_NAMES, refineOf, requireRefineOperation, REFINE_CONTROLS (scaffold, implemented)
+      core/refine/readers.ts            readers moved from chart-options.ts (1/c)
+      core/refine/chart-controls.ts     controls for ops in refine-chart.ts (1/c; 3/d adds sorting.setOrder)
+      core/refine/color-controls.ts     controls and readers for refine-colors.ts (1/d)
+      core/refine/legend-label-controls.ts  legend controls (1/d); label controls (3/d)
+      core/refine/mark-controls.ts      stack, spacing, lines (stub `{}`; 3/d)
+      core/refine/axis-scale-controls.ts  range, ticks, grid, affixes, swap (stub `{}`; 5/c)
+      core/refine/palettes.ts           PALETTES, paletteSwatches (1/d)
+      core/operations/refine-chart-edit.ts  chartEdit, axisEdit, axisInput, AXES, AXIS_NAMES, Axis (scaffold, moved, implemented)
+      core/operations/refine-colors.ts  colors.setField, colors.setSeriesColor (moved by scaffold); new color ops (1/d)
+      core/operations/refine-legend-labels.ts  legend ops (1/d); label ops (3/d)
+      core/operations/refine-marks.ts   stub (3/d)
+      core/operations/refine-axis-scale.ts  stub (5/c)
+      test/fixtures/refine-projects.ts  refineProject(type) for every gallery chart type (scaffold, implemented)
+      test/json-pointers.ts             changedPointers, isTouched (phase 3 scaffold, implemented)
+
+#### `src/core/refine/controls.ts` (phase 1 scaffold, implemented, ~120 lines)
+
+```ts
+import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { RefineSection } from '../chart-types/types';
+import type { OperationName } from '../operations/types';
+import type { StudioProject } from '../project';
+import type { SupportedSpec } from '../spec-kind';
+
+/** How the round trip and the panel read one operation back from a spec. */
+export interface RefineControl<I = unknown> {
+  /** The control's value in the operation's parsed input shape; axis, ref and the like are taken from `input`. */
+  read(chart: ChartSpec, input: I): I;
+  /** RFC 6901 pointers the operation may change for `input`; a changed pointer is allowed when it equals one or lies under one. */
+  touches(chart: ChartSpec, input: I): readonly string[];
+}
+
+/** Section render order. 'axes' renders as "Horizontal axis" then "Vertical axis". */
+export const SECTION_ORDER: readonly RefineSection[] =
+  ['axes', 'colors', 'labels', 'bars', 'lines', 'areas', 'slices', 'points', 'sorting', 'legend'];
+
+/** The subject of the refusal sentence for every operation any phase lists. */
+export const SETTING_NAMES: Readonly<Record<string, string>>;
+
+/** Every listed operation's control, keyed by name. */
+export const REFINE_CONTROLS: Readonly<Record<string, RefineControl<never>>> = {
+  ...CHART_CONTROLS, ...COLOR_CONTROLS, ...LEGEND_LABEL_CONTROLS, ...MARK_CONTROLS, ...AXIS_SCALE_CONTROLS,
+};
+
+/** The spec's derived type's Refine list in SECTION_ORDER; [] for custom, map, table and non-charts. */
+export function refineOf(spec: SupportedSpec): readonly { section: RefineSection; operations: readonly OperationName[] }[];
+
+/**
+ * Refuses an operation the chart's derived type does not list. Returns without refusing for a
+ * custom chart (validateSpec is the check) and for a table or map (the operation's own chart
+ * check refuses). Reads `deriveChartType(project.spec)`, never `project.chartType`.
+ * @throws {OperationRefusedError} `${SETTING_NAMES[name]} does not apply to ${a|an} ${label}.`
+ * @throws {Error} When `name` has no SETTING_NAMES entry (a bug: a listed op with no name).
+ */
+export function requireRefineOperation(project: StudioProject, name: OperationName): void;
+```
+
+Imports: `chartTypeMetadata` from `../chart-types/metadata` (not the registry, which imports every family), `deriveChartType` and `CHART_TYPE_LABELS` from `../chart-type`, `chartOf` from `../spec-kind`, `OperationRefusedError` from `../operations/types`. It imports no operation module (operations import it). Label text: `CHART_TYPE_LABELS[type].toLowerCase()`, article `an` when it starts with a, e, i, o or u.
+
+`SETTING_NAMES` (all phases, written once):
+
+| Operation | Name | Operation | Name |
+| --- | --- | --- | --- |
+| axis.setTitle | Axis title | mark.setStack | Stack mode |
+| axis.setShown | Axis visibility | bars.setSpacing | Bar spacing |
+| axis.setFormat | Axis format | lines.setWidth | Line width |
+| axis.setZeroBaseline | Zero baseline | lines.setSeriesStyle | Line style |
+| labels.setEndpointLabels | Endpoint labeling | sorting.setOrder | Sorting |
+| labels.setDataLabels | Value labeling | axis.setRange | Axis range |
+| labels.setFormat | Label format | axis.setTickCount | Tick count |
+| labels.setPlacement | Label placement | axis.setGrid | Grid |
+| colors.setSeriesColor | Color per series | axis.setAffixes | Axis prefix and suffix |
+| colors.setPalette | Palette choice | axis.swap | Swapping axes |
+| colors.setSingleColor | One color | axis.setScaleType | Log scale |
+| colors.setHighlight | Highlight | axis.setTickStep | Tick interval |
+| legend.setPosition | Legend position | colors.setByValue | Color by value |
+| legend.setShown | Legend visibility | lines.setInterpolation | Line interpolation |
+| mark.setAreaComparison | Area comparison | lines.setPoints | Point symbols |
+| sorting.setCategoryOrder | Category sorting | labels.setHighlightedOnly | Labels on highlighted only |
+| labels.setEndpointAffixes | Endpoint label prefix and suffix | colors.setHighlightColor | Highlight color |
+
+("Axis prefix and suffix does not apply to a pie chart." reads oddly but is never reachable from the panel; kept singular verb for one sentence shape.)
+
+#### Declarations (`src/core/chart-types/metadata.ts`)
+
+Shared arrays at the top of `metadata.ts`. phase 1 values (scaffold 1):
+
+```ts
+const AXES = ['axis.setTitle', 'axis.setShown', 'axis.setFormat', 'axis.setZeroBaseline'] as const;
+const VALUE_LABELS = ['labels.setDataLabels'] as const;
+const END_LABELS = ['labels.setEndpointLabels'] as const;
+const BAR_COLORS = ['colors.setSingleColor', 'colors.setSeriesColor', 'colors.setPalette', 'colors.setHighlight'] as const;
+const SERIES_COLORS = ['colors.setSeriesColor', 'colors.setPalette', 'colors.setSingleColor', 'colors.setHighlight'] as const;
+const SLICE_COLORS = ['colors.setSeriesColor', 'colors.setPalette', 'colors.setHighlight'] as const;
+const STACK_COLORS = SLICE_COLORS; // stacked and grouped bars and columns: no one-color row
+const SORTING = ['sorting.setCategoryOrder'] as const;
+const LEGEND = ['legend.setPosition', 'legend.setShown'] as const;
+```
+
+| Type ids | axes | colors | labels | type section | sorting | legend |
+| --- | --- | --- | --- | --- | --- | --- |
+| bar, column, split-bars | AXES | BAR_COLORS | VALUE_LABELS | (phase 3 bars) | SORTING | — |
+| stacked-bar, grouped-bar, stacked-column, grouped-column | AXES | STACK_COLORS | VALUE_LABELS | (phase 3 bars) | SORTING | LEGEND |
+| lollipop, dot | AXES | SERIES_COLORS | VALUE_LABELS | — | SORTING | LEGEND |
+| range | AXES | ['colors.setSingleColor'] | VALUE_LABELS | — | SORTING | — |
+| line | AXES | SERIES_COLORS | END_LABELS | (phase 3 lines) | — | LEGEND |
+| area, stacked-area | AXES | SERIES_COLORS | END_LABELS | areas: ['mark.setAreaComparison'] | — | LEGEND |
+| pie, donut, election-donut | — | SLICE_COLORS | VALUE_LABELS | — | — | LEGEND |
+| histogram | AXES | ['colors.setSingleColor'] | VALUE_LABELS | — | — | — |
+| point | AXES | SERIES_COLORS | VALUE_LABELS | — | — | LEGEND |
+| table | `refine: []` | | | | | |
+
+phase 3 scaffold appends: bar-type labels `labels.setFormat`, `labels.setPlacement`; lollipop, dot, range, pie, donut, election-donut labels `labels.setFormat`; bars section `bars.setSpacing` on bar, column, split-bars, and `mark.setStack`, `bars.setSpacing` on the four stacked/grouped types; lines section `lines.setWidth`, `lines.setSeriesStyle` on line; areas `mark.setStack` beside `mark.setAreaComparison`; `sorting.setOrder` after `sorting.setCategoryOrder` wherever SORTING appears. phase 5 scaffold appends AXES `axis.setRange`, `axis.setTickCount`, `axis.setGrid`, `axis.setAffixes`, and `axis.swap` on point and dot; the phase 5 cleanup removes `mark.setAreaComparison` and `sorting.setCategoryOrder`. phase 8 appends its own (outline).
+
+Not listed by any type, not guarded, no Refine control: `axis.setField`, `axis.setIntervalEndpoint`, `colors.setField`, `mark.setSmallMultiples` (scripts and the assistant keep them; Columns owns the fields and small multiples).
+
+#### `src/test/fixtures/refine-projects.ts` (phase 1 scaffold, implemented)
+
+```ts
+/** A project of `type` built through chartType.choose, with JSON-authored extras the setters must keep. @throws {Error} When the build is refused. */
+export function refineProject(type: Exclude<GalleryTypeId, 'table'>): StudioProject;
+```
+
+Data: `categoryRows` = `{company:'Acme',region:'North',revenue:20,profit:5}`, `{company:'Beta',region:'South',revenue:30,profit:8}`, `{company:'Core',region:'North',revenue:40,profit:12}`; `seriesRows` = years `2023-01-01`, `2024-01-01` by companies `Acme`, `Beta` with revenue 20, 30, 25, 35 and region North, South, North, South. Assignments: bar, column, lollipop, dot `{labels:[company],values:[revenue]}` on categoryRows (lollipop, dot with no Group by); range `{labels:[company],values:[revenue],end:[profit]}`; pie, donut, election-donut `{labels:[company],values:[revenue]}`; histogram `{values:[revenue]}`; point `{x:[revenue],y:[profit],groupBy:[region]}`; stacked-bar, grouped-bar, split-bars, stacked-column, grouped-column `{labels:[year],values:[revenue],groupBy:[company]}` on seriesRows; line, area, stacked-area the same. After the build, it adds through `updateSpec`: `labels: { color: '#333333' }`, `legend: { columns: 2 }`, `seriesStyles: { Other: { opacity: 0.5 } }`, and `axis.labelAngle: -45` on the value channel (x for horizontal, y otherwise; none for arcs). The scaffold asserts once, in `controls.test.ts`, that `deriveChartType` of each fixture is its own type.
+
+
+## Phases
+
+### Phase 1: alt text, byline and range notes; note and tooltip operations; Refine declarations, guard, color and legend operations
+
+Demo: `bun run dev`, open the revenue sample, Visualize, Annotate: write a byline and alt text (Publish then shows no automatic-alt-text advice); on Refine for a pie chart, scripts calling `axis.setTitle` are refused with "Axis title does not apply to a pie chart." (`bun run test -- src/core/refine src/core/operations` shows the full set).
+Depends on: none
+Test cases: see the 07 and 06 test case lists below; the scaffold writes them as failing tests.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/operations/annotate.ts, src/core/chart-ref.ts, src/steps/visualize/annotate/TextSection.tsx, src/steps/visualize/annotate/text-summary.ts, src/steps/publish/ChecksSection.tsx, src/steps/publish/PublishStep.tsx, src/core/evaluation/cases/alt-text-round-trip.json, src/core/evaluation/cases/range-note.json, src/steps/visualize/annotate/text-regressions.browser.test.tsx | contracts, src/core/operations/annotation-input.ts, src/steps/DraftTextField.tsx, src/ui/Field.tsx, src/ui/Section.tsx, plans/design/mocks/AnnotateVariants.dc.html, plans/design/renders/AnnotateVariants-6.png, plans/design/mocks/Publish.dc.html, plans/design/renders/Publish.png, plans/design/renders/PublishHosted-1.png | src/core/operations/annotate.test.ts, src/steps/visualize/annotate/annotations.test.ts, src/steps/visualize/annotate/AnnotateTab.browser.test.tsx, src/steps/visualize/annotate/annotate-operations.browser.test.tsx, src/steps/publish/checks-alt-text.browser.test.tsx, src/core/evaluation/run.test.ts | gpt-6.1-terra | pending |  | listed tests and `bun run typecheck` pass; screenshots of the Text section open (1280 wide, revenue) and Publish Checks, checked by the orchestrator against AnnotateVariants-6.png (minus Source link) and Publish.png |
+| b | M | src/core/operations/annotation-update.ts, src/core/operations/tooltip.ts, src/core/annotation-placement.ts, src/core/chart-types/carry-over.ts, src/core/evaluation/cases/tooltip-set.json, src/core/operations/annotation-update-regressions.test.ts | contracts, src/core/operations/annotation-input.ts, src/core/composition.ts, src/core/replace-notice.ts | src/core/operations/annotation-update.test.ts, src/core/operations/tooltip.test.ts, src/core/annotation-placement.test.ts, src/core/chart-types/carry-over.test.ts, src/core/evaluation/run.test.ts | gpt-6.1-sol | pending |  | listed tests and `bun run typecheck` pass |
+| c | M | src/core/refine/readers.ts, src/core/refine/chart-controls.ts, src/core/operations/refine-chart.ts, src/core/operations/refine-chart.test.ts, src/core/operations/refine-chart.regressions.test.ts, src/steps/visualize/refine/chart-options.ts, src/steps/visualize/refine/chart-options.test.ts, src/steps/visualize/refine/AxisSection.tsx, src/steps/visualize/refine/LabelsSection.tsx, src/steps/visualize/refine/MarkSection.tsx, src/steps/visualize/refine/SortingSection.tsx, src/core/refine/controls-regressions.test.ts | contracts, src/core/refine/controls.ts, src/core/chart-types/metadata.ts, src/core/operations/refine-chart-edit.ts, src/core/operations/refine-chart-spec.ts | src/core/refine/readers.test.ts, src/core/operations/refine-guard.test.ts, src/core/refine/controls.test.ts | gpt-6.1-terra | pending |  | `bun run test -- src/core/refine src/core/operations/refine-chart src/core/operations/refine-guard src/steps/visualize/refine src/core/evaluation` and `bun run typecheck` pass |
+| d | M | src/core/operations/refine-colors.ts, src/core/operations/refine-legend-labels.ts, src/core/refine/color-controls.ts, src/core/refine/legend-label-controls.ts, src/core/refine/palettes.ts, src/core/series-style.ts, src/core/series-style.test.ts, src/core/operations/refine-colors-regressions.test.ts | contracts, src/core/refine/controls.ts, src/core/chart-types/shape.ts, src/core/operations/refine-chart-edit.ts, src/core/operations/define.ts | src/core/operations/refine-colors.test.ts, src/core/operations/refine-legend-labels.test.ts, src/core/evaluation/run.test.ts | gpt-6.1-sol | pending |  | `bun run test -- src/core/operations/refine-colors src/core/operations/refine-legend-labels src/core/series-style src/core/evaluation src/steps/visualize/refine/SeriesColor src/steps/visualize/refine/refine-operations` and `bun run typecheck` pass |
+
+#### Scaffold for phase 1 (one commit, the orchestrator)
+
+RFC 07 items, then RFC 06 items. Typecheck and lint pass; the listed tests fail only where a lane makes them pass.
+
+#### phase 1 scaffold (07 part)
+1. `src/core/operations/annotation-input.ts`: move `anchorOf`, `requireChart`, `readAnnotationRef`, `noteLabel` out of `annotate.ts` unchanged; add `anchorText`, `findNote`, `noteAxes` (implemented, JSDoc). `annotate.ts` imports them; `annotation.remove` uses `findNote` (same messages). Widen `AnnotationDraft` (contract); `annotationFrom` throws `new Error('not implemented')` for `kind: 'range'` only. Add `altTextOf` stub returning `''`.
+2. Stubs: `src/core/operations/annotation-update.ts` exporting `annotationUpdateOperations` with `annotation.update` defined (parse implemented per contract, `run` throws "not implemented", label stub), `src/core/operations/tooltip.ts` exporting `tooltipOperations` likewise, `src/core/annotation-placement.ts` stub; in `annotate.ts` define `text.setAltText` with `run` throwing "not implemented". Registry: append `annotationUpdateOperations` and `tooltipOperations` after `annotateOperations` in `AREA_OPERATIONS` (`registry.ts:28-48`).
+3. `chart-ref.ts`: `elementFromRef` implemented, with cases in `src/core/chart-ref.test.ts`.
+4. Editor state: fields, actions and `partReducers` (contract), spread into `reducers` (`state.ts:279-284`); `chartOpened`/`imported` clear `selectedPart` and `unplaced`. Cases in `state-ui.test.ts`: partSelected sets; repeated partSelected keeps identity; partDeselected with a different ref keeps it, with the same ref clears; placementReported equal ids keeps identity; chartOpened clears both; add the three actions to the frozen-state action list (`:181-210`). `state.test.ts:9-31` gains `selectedPart: null, unplaced: []`.
+5. `Preview.tsx`: contract types; handle `select()` body `{}` with a comment "implemented in the phase 3 scaffold".
+6. Failing tests (lane-owned files below), including rewrites of existing tests: `annotate.test.ts` (`:16` drop `responsive`, `:23-33` label "Set the description to “The latest estimates”"); `annotations.test.ts` `annotationFrom` expectations without `responsive`; `annotate-operations.browser.test.tsx:40-58` label "Set the description to …"; `AnnotateTab.browser.test.tsx:35-40` "Source" → "Source name"; `PhoneSheet.browser.test.tsx:90` becomes `sectionHead(studio, 'Text Title, description, notes and 1 more')` (the helper matches the exact name, which now includes the meta).
+7. Typecheck, lint; record SHA.
+
+#### phase 1 test cases
+- (1/a, node `annotate.test.ts`) `text.setAltText` "Sales over time" on revenue writes `a11y.description` and removes a top-level `description`, label "Set the alt text"; empty removes both and an `a11y` left empty, label "Use automatic alt text"; on a table refuses "Alt text applies to charts. Tables and maps describe themselves."; `altTextOf` reads `a11y.description` over `description`.
+- (1/a) `annotation.add` text note has no `responsive` key (whole note asserted); range `{ kind: 'range', axis: 'x', start: '2020-01-01', end: '2021-06-01', text: 'Recession' }` on revenue gives `{ id, type: 'range', x1: '2020-01-01', x2: '2021-06-01', label: 'Recession' }`, label "Add the range “Recession”"; range on y numeric axis gives numbers; blank end refused "Enter both ends of the range."; refline label "Add a line at 300"; range on a pie refused "Range and Line need an axis of numbers or dates. Text notes still work."
+- (1/a) `text.set` labels: subtitle "Set the description to “…”", footer "Clear the notes", byline "Set the byline to “Jane Doe”".
+- (1/a, evaluation cases) `src/core/evaluation/cases/alt-text-round-trip.json` (set then clear returns the original project), `range-note.json` (add a range; pointers `/spec/annotations/0` whole).
+- (1/a, browser `AnnotateTab.browser.test.tsx`) Title, Description, Notes, Source name, Byline, Alt text each commit one undo step on blur and all read back together (`chrome.byline`, `a11y.description` in `readDocument`); Byline placeholder "Name or desk" and help "Shown in the footer when filled in."; Notes placeholder "Method, caveats or definitions, shown under the chart"; Alt text placeholder equals `generateAltText(revenueSpec, revenueSpec.data)`; after writing "Revenue for five companies", the preview has an element labelled with that text and none labelled `Line chart showing Amazon pulls away…`; after clearing, the generated label returns (assert it was gone first); a project seeded with top-level `description: 'Seeded alt'` shows "Seeded alt" in the field; on a table the Alt text field is absent and the other fields show; Text head meta on the revenue sample is "Title, description, notes and 1 more", and "Title" alone after clearing the others.
+- (1/a, browser `src/steps/publish/checks-alt-text.browser.test.tsx`) revenue on Publish shows "Alt text is automatic. Write one in Annotate." with "Advice" and "Open Annotate"; "Open Annotate" opens `#/visualize/annotate`; after writing alt text the row is gone (assert present first); a table never shows it; "N open" count unchanged by the row.
+- (1/a, browser) alt text survives a type switch: write alt text, Chart type → Column, back to Annotate: same text (`ChartTypeTab`-free; in `AnnotateTab.browser.test.tsx`).
+- (1/b, node `annotation-update.test.ts`) every refusal and label in the operations table; text, anchors, connector and phone changes asserted as the whole note; `connector: true` on `'curve'` keeps `'curve'`, on `false` deletes the key; `phone: 'show'` writes `responsive: false`, `'notes'` deletes it; range `x1` on a temporal axis kept as typed string; a quantitative `y` "lots" refused and the project unchanged.
+- (1/b, node `tooltip.test.ts`) `[{ field: 'year' }, { field: 'revenue', title: 'Revenue ($bn)', format: '$,.0f' }]` writes `[{ field: 'year', type: 'temporal' }, { field: 'revenue', type: 'quantitative', title: 'Revenue ($bn)', format: '$,.0f' }]`, label "Show year and revenue in tooltips"; empty list deletes `encoding.tooltip`, "Use the default tooltip"; "There is no column “rate”."; "“year” is listed twice."; table refused "Tooltips apply to charts."; an authored transform output counts as a column.
+- (1/b, node `annotation-placement.test.ts`) plain layout: note 2 of 3 with no resolved entry → `['n2']`; a note only in `chrome.footnotes` is placed; faceted layout uses panel annotations; notes without ids skipped. Layouts come from `compileChart` on real specs (revenue with a note at `y: 5000`, out of domain), not hand-built objects.
+- (1/b, node `carry-over.test.ts`) through `chartType.choose`: Line with top-level `description: 'Alt'` → Stacked area keeps it; tooltip `[year, revenue]` survives Line → Stacked area whole; a tooltip channel on `average`, a chart `transform` output the switch keeps, is kept; a tooltip channel on `gone`, a field absent from data (seeded with `updateSpec`), is dropped and the other channels kept in order.
+- (1/b, evaluation case) `tooltip-set.json`.
+
+
+#### Scaffold brief items (06)
+
+1. `src/core/operations/refine-chart-edit.ts`: move from `refine-chart.ts` unchanged, exported with JSDoc and `@throws`: `AXES`, `AXIS_NAMES`, `type Axis`, `axisInput(input: unknown): Axis`, `chartEdit(project, edit): StudioProject`, `axisEdit(project, axis, edit): StudioProject`. `refine-chart.ts` imports them.
+2. `src/core/operations/refine-colors.ts`: `export const refineColorOperations = [ <colors.setField>, <colors.setSeriesColor> ] as const satisfies readonly AnyOperationDef[];` moved from `refine-chart.ts` with `seriesColorInput`, unchanged. Stub files with empty arrays: `refine-legend-labels.ts` (`refineLegendLabelOperations`), `refine-marks.ts` (`refineMarkOperations`), `refine-axis-scale.ts` (`refineAxisScaleOperations`).
+3. `registry.ts`: append `refineColorOperations, refineLegendLabelOperations, refineMarkOperations, refineAxisScaleOperations` after `refineChartOperations` in `AREA_OPERATIONS`.
+4. `src/core/operations/define.ts`: add `readStringList(input, field): string[]` (“values” must be a list of text.) and `readNullable<T>(input, field, reader): T | null` (null when the field holds null, else `reader`).
+5. `src/core/refine/controls.ts` (above, implemented). Control modules as stubs exporting empty records typed `Readonly<Record<string, RefineControl<never>>>`: `chart-controls.ts` (`CHART_CONTROLS`), `color-controls.ts` (`COLOR_CONTROLS`), `legend-label-controls.ts` (`LEGEND_LABEL_CONTROLS`), `mark-controls.ts` (`MARK_CONTROLS`), `axis-scale-controls.ts` (`AXIS_SCALE_CONTROLS`). `readers.ts` and `palettes.ts` as stubs with full signatures throwing `new Error('not implemented')`.
+6. `metadata.ts`: the phase 1 declaration table above. Update `types.ts:116` JSDoc to "Refine membership; order comes from SECTION_ORDER in core/refine/controls.ts."
+7. `src/test/fixtures/refine-projects.ts` (above).
+8. Tests the scaffold writes: `src/core/refine/controls.test.ts` (passing), and failing `src/core/refine/readers.test.ts`, `src/core/operations/refine-guard.test.ts`, `src/core/operations/refine-colors.test.ts`, `src/core/operations/refine-legend-labels.test.ts`. Typecheck and `bun run test -- src/core/operations src/core/refine/controls src/core/evaluation` pass except the failing files.
+
+#### Test cases (phase 1, 06)
+
+`controls.test.ts` (scaffold, passing):
+- `SECTION_ORDER` equals the list above.
+- `refineOf` for bar lists sections axes, colors, labels, sorting in that order; for line axes, colors, labels, legend; for pie colors, labels, legend; for a custom chart, a map and a table `[]`.
+- Every `refineProject(type)` derives to `type`.
+- Every operation in every type's list has a `SETTING_NAMES` entry.
+- `requireRefineOperation(refineProject('line'), 'colors.setPalette')` returns; on `refineProject('pie')` with `'axis.setTitle'` throws `OperationRefusedError` "Axis title does not apply to a pie chart."; on `refineProject('area')` with `'sorting.setCategoryOrder'`: "Category sorting does not apply to an area chart."; on `refineProject('histogram')` with `'legend.setShown'`: "Legend visibility does not apply to a histogram."
+- Stale stored type: `{ ...refineProject('pie'), chartType: 'line' }` with `'axis.setTitle'` still refuses with the pie sentence.
+- A custom chart (vertical bar faceted on `column`, which derives `custom`) passes any name; a table project passes any name.
+- Field operations are not guarded: `axis.setField` and `colors.setField` apply on a pie fixture through `run()` exactly as before (no `requireRefineOperation` call in them).
+
+`refine-guard.test.ts` (1/c makes it pass): through `run()` from `src/test/fixtures/operation-assertions.ts`, each guarded op in `refine-chart.ts` refuses on one type that does not list it, whole result `{ ok:false, reason:'refused', message }`:
+- `axis.setTitle` `{axis:'x',title:'T'}` on pie: "Axis title does not apply to a pie chart."
+- `axis.setShown` on donut: "Axis visibility does not apply to a donut chart."
+- `axis.setFormat` on election-donut: "Axis format does not apply to an election donut chart."
+- `axis.setZeroBaseline` on pie: "Zero baseline does not apply to a pie chart."
+- `labels.setEndpointLabels` `{choice:'on'}` on bar: "Endpoint labeling does not apply to a bar chart."
+- `labels.setDataLabels` `{choice:'all'}` on line: "Value labeling does not apply to a line chart."
+- `mark.setAreaComparison` on line: "Area comparison does not apply to a line chart."
+- `sorting.setCategoryOrder` on point: "Category sorting does not apply to a scatter plot."
+- Near miss: each of the eight applies on a type that lists it (bar for data labels and sorting, line for endpoint labels, area for comparison).
+
+`readers.test.ts` (1/c): the reader cases now in `src/steps/visualize/refine/chart-options.test.ts:58-115` (endpoint, data labels, zero baseline, category order, area comparison), moved verbatim with imports from `core/refine/readers`.
+
+`refine-colors.test.ts` (1/d), each with `expectEdit` (whole project, exact label) or the exact refusal:
+- `colors.setPalette {scheme:'blue'}` on `refineProject('line')`: color scale `{ scheme: 'blue' }` plus any authored `domain` kept, `range` removed; label "Use the Blues palette".
+- Palette after highlight: a line with `highlight: ['Acme']`: highlight removed; label "Use the Blues palette and turn off highlight".
+- `{scheme:null}`: `scheme` and `range` removed; label "Use the theme palette".
+- `{scheme:'neon'}`: reason `input`, message names “scheme”.
+- No color field (`refineProject('bar')`): refused "This chart has one color. Color the bars by category first."
+- `colors.setSingleColor {color:'#1b7fa3'}` on `refineProject('bar')` built from the bar sample shape (object mark with `fill`): `encoding.color = { value: '#1b7fa3' }`, `mark.fill` removed, other mark keys kept; label "Use one color, #1b7fa3".
+- On a line with a series: refused "One color would merge the series. Use Highlight, or remove Group by in Columns."
+- Bad hex `'blue'`: input, names “color”.
+- `colors.setHighlight {values:['Acme']}` on the line fixture with an authored `scale.range`: `highlight: ['Acme']`, `range` and `scheme` removed; label "Highlight Acme". Two values: "Highlight 2 series". Empty list: highlight key removed; label "Turn off highlight".
+- On `refineProject('bar')` (no color): writes `color: { field: 'company', type: 'nominal', legend: null, highlight: ['Beta'] }`; label "Highlight Beta"; derived type stays `bar`.
+- Two values on bar: "Highlight 2 bars"; on column "Highlight 2 columns".
+- Unknown value on line: "There is no Zeta series in this chart."; on bar: "There is no Zeta bar in this chart."
+- No series and no category (scatter with no Group by, `point` built with no groupBy): "Highlight needs series or categories. Choose a Group by column in Chart type first."
+- `colors.setSeriesColor` per category on `refineProject('bar')`: writes `color: { field:'company', type:'nominal', legend:null, scale:{ domain:['Acme','Beta','Core'], range:[<new>, <2nd>, <3rd>] } }` with the 2nd and 3rd from the compiled palette written out in the test; label "Set the Acme bar color to #d9622b"; on column "Set the Acme column color to #d9622b"; series wording unchanged on line ("Set the Acme series color to #c0392b").
+- Guard: `colors.setPalette` on bar... is listed; `colors.setSingleColor` on pie: "One color does not apply to a pie chart."; `colors.setPalette` on range: "Palette choice does not apply to a range chart."; `colors.setHighlight` on histogram: "Highlight does not apply to a histogram."
+- Readers: `colorModeOf` on each fixture: bar 'single', bar after per-category 'category', line 'series', line with highlight 'highlight', ValueDef 'single'; `highlightOf` returns `[]`, a string as `[s]`, a list as is; `paletteOf` returns `scale.scheme` or null.
+
+`refine-legend-labels.test.ts` (1/d):
+- `legend.setPosition {position:'top'}` on line fixture: `legend: { columns: 2, position: 'top' }`; label "Move the legend to the top". `'top-left'` "Move the legend to the top left"; `'bottom-right'` "Move the legend to the bottom right"; `'right'`/`'bottom'` likewise; `'inline'` "Move the legend inline"; `'auto'` removes `position` (and an emptied `legend` object stays `{ columns: 2 }`), label "Place the legend automatically". `'middle'`: input, names “position”.
+- `legend.setShown {choice:'off'}`: `legend.show: false` and `encoding.color.legend` removed; label "Hide the legend". `'on'` "Show the legend"; `'auto'` removes `show`, label "Show the legend automatically".
+- Guard: `legend.setShown` on bar: "Legend visibility does not apply to a bar chart."
+- Readers: `legendPositionOf` 'auto' when absent; `legendShownOf` 'off' for `show:false` and for `color.legend: null`, 'on' for `show:true`, else 'auto'.
+
+`run.test.ts` runs every case; each lane runs `bun run test -- src/core/evaluation -t "<case name>"` for its own and the whole file at the phase gate.
+
+##### Lane 1/a brief
+1. `annotate.ts`: implement `altTextOf`, `text.setAltText` (contract semantics, table/map refusal via `chartOf`), and `annotationFrom` for range (`start`/`end` on `axis`, both through `anchorOf`; blank either → "Enter both ends of the range."), drop `responsive: false` from text and refline. In `annotation.add` `run`, refuse range/refline when `noteAxes(chart)` lacks the kind's axis with "Range and Line need an axis of numbers or dates. Text notes still work."; `readDraft` reads `kind` from `['text', 'range', 'refline']` and `start`/`end` with `readString` only when `kind === 'range'`. Label: text `Add ${noteLabel(text)}`; range `Add the range “${text}”` (`Add the range` when blank); refline `Add a line at ${draft[axis].trim()}`. Keep `canvasLabel` as is. Check: `bun run test -- src/core/operations/annotate src/steps/visualize/annotate/annotations`.
+2. `chart-ref.ts`: `CHROME_NAMES.subtitle = 'the description'`, `footer = 'the notes'`. Check: `bun run test -- src/core/chart-ref`.
+3. `src/steps/visualize/annotate/text-summary.ts`: `textSummary(spec: SupportedSpec): string` over filled entries in field order with names `['Title','description','notes','source','byline','alt text']` (alt text counts only when `altTextOf` is non-empty): 0 → "None"; 1-3 → `namesText(names)` ("Title, description and notes"); 4+ → first three joined with ", " plus ` and ${n - 3} more` ("Title, description, notes and 1 more"). First name capitalized.
+4. `TextSection.tsx`: fields in order Title (row), Description (stack, rows 2), Notes (stack, rows 2, placeholder above), Source name (row, `text.set` key `source`), Byline (row, placeholder "Name or desk", `Field help` "Shown in the footer when filled in."), Alt text (stack, rows 3, charts only, placeholder `generateAltText(chart, chart.data)` from `@opendata-ai/openchart-core`, help "Left empty, the generated description shown here is used.", commits `text.setAltText`). `Section title="Text" meta={textSummary(spec)}`. The `TEXT_FIELDS` table gains `placeholder` and `help`. File stays under 100 lines.
+5. `PublishStep.tsx` computes `automaticAltText = isChart && altTextOf(spec) === ''` and passes it; `ChecksSection` takes `automaticAltText: boolean` and `onOpenAnnotate(): void` (PublishStep passes `() => navigate({ name: 'visualize', tab: 'annotate' })`); the row renders after diagnostics and image warnings as a `CheckRow` with message "Alt text is automatic. Write one in Annotate.", context "Advice" and a text `Button` "Open Annotate" calling `onOpenAnnotate`. The empty-state sentence shows only when there are no diagnostics, no image warnings and no alt row. `failedChecks` untouched.
+6. Evaluation cases (step 1 semantics). Regressions file: one case per bug found while working, or one guarding the byline undo label if none.
+- Out of scope: Source link (7/b), the Annotations section (3/b), table/map alt text (engine item).
+- Done when: `bun run test -- src/core/operations/annotate src/steps/visualize/annotate src/steps/publish/checks-alt-text src/core/chart-ref`, `bun run test -- src/core/evaluation -t "alt text|range"`, `bun run typecheck`; screenshots as in the row.
+
+##### Lane 1/b brief
+1. `annotation-update.ts`: `run` per the operations table: `requireChart`, `findNote`, field-type checks (`OperationInputError`), anchors through `anchorOf`, connector and phone semantics; returns `updateSpec(project, { ...chart, annotations })` with the note replaced at its index. `label(input, before)` per table, with the note's name from `before`. Functions under 40 lines: split into `checkFields(note, changes)`, `applyChanges(chart, note, changes)`, `updateLabel(changes, before, id)`. Check: `bun run test -- src/core/operations/annotation-update`.
+2. `tooltip.ts`: `tooltip.set` per table; parse with `readObject`/`readString`/`readOptional`; `fields` must be an array (`OperationInputError` "“fields” must be a list of columns."). Check: `bun run test -- src/core/operations/tooltip`.
+3. `annotation-placement.ts`: `unplacedAnnotationIds`. Check: `bun run test -- src/core/annotation-placement`.
+4. `carry-over.ts`: in the chart branch, `description: chartOf(previous)?.description` (omit key when undefined) and `encoding.tooltip`: previous tooltip channels (array or single) whose `field` is in `encodingFields(next)`, written as an array, key omitted when none. Check: `bun run test -- src/core/chart-types/carry-over`.
+5. Evaluation case `tooltip-set.json`.
+- Out of scope: `phone: 'hide'` (7/b), any UI, `chartBase`.
+- Done when: `bun run test -- src/core/operations/annotation-update src/core/operations/tooltip src/core/annotation-placement src/core/chart-types/carry-over`, `bun run test -- src/core/evaluation -t "tooltip"`, `bun run typecheck`.
+
+phase 1 file conflicts: none between 1/a and 1/b (`annotation-input.ts` and the registry are scaffold-only). `carry-over.ts`: if RFC 06's phase 1 lanes also touch it, move 1/b's step 4 to the phase 1 scaffold.
+
+
+
+No shared file between 1/c and 1/d: the declarations, the guard, the helpers module, the registry and `define.ts` are scaffold; colors ops moved to 1/d's module by the scaffold.
+
+##### Lane 1/c brief: declarations wired, guard calls, readers in core
+
+Goal: every Refine operation in `refine-chart.ts` that some type lists refuses on a type that does not, with the exact sentence; readers live in core; existing Refine keeps working.
+
+1. `src/core/refine/readers.ts`: move `endpointLabelsValue`, `dataLabelsValue`, `zeroBaselineValue`, `categoryOrderValue`, `areaComparisonValue` and the types `EndpointLabelsChoice`, `DataLabelsChoice`, `ZeroBaselineChoice`, `CategoryOrderChoice`, `AreaComparisonChoice` from `chart-options.ts` unchanged (bodies and JSDoc). Add `axisTitleOf(channel: EncodingChannel): string` (`axis.title` of an object axis, else ''), `axisShownOf(channel): boolean` (false when `axis` is `false` or `null`).
+2. `src/steps/visualize/refine/chart-options.ts`: delete the moved code; import the choice types from core for the `*_OPTIONS` arrays. `AxisSection.tsx`, `LabelsSection.tsx`, `MarkSection.tsx`, `SortingSection.tsx`: change only the import lines to take readers from `../../../core/refine/readers`. `chart-options.test.ts`: delete the moved reader cases (they are in the scaffold's `readers.test.ts`); keep the options and `markSectionTitle` cases.
+3. `src/core/refine/chart-controls.ts`: `CHART_CONTROLS` with entries for `axis.setTitle` (read `{axis, title: axisTitleOf(channel)}`; touches `[/encoding/<axis>/axis]`), `axis.setShown` (`{axis, shown}`; `[/encoding/<axis>/axis]`), `axis.setFormat` (`{axis, format: channel.format}`; `[/encoding/<axis>/format, /encoding/<axis>/axis]`), `axis.setZeroBaseline` (`{axis, choice}`; `[/encoding/<axis>/scale/zero]`), `labels.setEndpointLabels` (`endpointLabelsValue(chart)`; `[/endpointLabels]`), `labels.setDataLabels` (`dataLabelsValue`; `[/labels]`), `mark.setAreaComparison` (`areaComparisonValue`; `[/encoding/y/stack]`), `sorting.setCategoryOrder` (`{axis, choice}` with `'custom'` read as `'source'`; `[/encoding/<axis>/sort]`). A missing channel reads as the operation's neutral value (title '', shown true, choice 'auto' or 'source').
+4. `src/core/operations/refine-chart.ts`: first line of `run` in those eight operations: `requireRefineOperation(project, '<name>')`. Do not add it to `axis.setField`, `axis.setIntervalEndpoint`, `mark.setSmallMultiples`. Keep every existing inner refusal.
+5. `refine-chart.test.ts`: the cases whose start type no longer lists the op change start, never expectation shape: `labels.setDataLabels` starts on a bar built as `{ ...line, encoding: { x: {field:'Rate',type:'quantitative'}, y: {field:'Company',type:'nominal'} } }` with `labels: { format: '.2f' }` (write the expected spec out); `sorting.setCategoryOrder` starts on a column (`mark:'bar'`, x ordinal `Region`, y `Rate`, no color) with data whose Regions are distinct. `refine-chart.regressions.test.ts`: the sorting refusal now comes from the guard for a line ("Category sorting does not apply to a line chart."); keep the old sentence covered by calling `{axis:'y'}` on a column (its y is quantitative): "Category sorting requires a category field on the vertical axis."
+6. `src/core/refine/controls-regressions.test.ts`: create, empty `describe('Refine controls regressions')` with one case: `REFINE_CONTROLS['axis.setTitle'].read` on a chart whose y axis is `false` returns `{ axis:'y', title:'' }`.
+7. Watch `refine-guard.test.ts` fail before step 4 and pass after; say so in the handback.
+
+Out of scope: any new operation; `refine-colors.ts`; the sections' behavior (imports only); `metadata.ts` (report a list you think is wrong). Done when: the row's command.
+
+##### Lane 1/d brief: color and legend operations
+
+Goal: palette, one color, per-bar color, highlight, legend position and visibility as named operations with readers, guarded by type.
+
+1. `src/core/refine/palettes.ts`: `PALETTES: readonly { scheme: string | null; name: string }[]` = Theme (null), Blues (`blue`), Greens (`green`), Oranges (`orange`), Purples (`purple`), Teals (`teal`), Red to blue (`redBlue`), Brown to teal (`brownTeal`). `paletteName(scheme: string | null): string` (unknown authored scheme returns the raw name). `paletteSwatches(chart: ChartSpec, scheme: string | null): string[]`: null gives the chart theme's categorical colors through openchart-core `resolveTheme` (read its signature in `node_modules/@opendata-ai/openchart-core/dist/index.d.ts`), a name gives `resolveSchemeName(scheme)`.
+2. `src/core/series-style.ts`: add `categoryField(chart: ChartSpec): string | undefined` (arc: the color field; horizontal: `y.field`; otherwise `x.field`; same orientation rule as `chart-types/shape.ts`'s `seriesField`, which it may import). Widen `withSeriesColor(chart, name, color)`: when `deriveChartType` of the chart is bar, column or split-bars and the chart has no color field, first set `encoding.color = { field: categoryField, type: 'nominal', legend: null }`, then resolve colors and change as today. Refusal for a missing name on those types: "There is no Zeta bar in this chart." ("column" for column). Add `singleColorOf(chart): string`: the ValueDef value, else the first compiled mark's fill or stroke, lowercased.
+3. `src/core/operations/refine-colors.ts`: `colors.setSeriesColor` label becomes `Set the ${name} bar color to ${color}` (bar, split-bars; "column" for column; "blank" for an empty name), series wording otherwise; add `requireRefineOperation`. New ops, each starting with `requireRefineOperation`, built on `chartEdit` and `checkedEncoding` (`refine-chart-spec.ts`) when the color field changes:
+   - `colors.setPalette`, `callInput<{ scheme: string | null }>()`; parse with `readNullable(..., readOneOf(SUPPORTED_SCHEME_NAMES))`. Run: no color field refuses "This chart has one color. Color the bars by category first."; sets `scale.scheme` (or deletes it for null), deletes `scale.range` and `highlight`. Labels: "Use the Blues palette" / "Use the theme palette", with " and turn off highlight" when `before` had a non-empty highlight.
+   - `colors.setSingleColor`, `{ color: string }`, six-digit hex (same message as `seriesColorInput`), lowercased. Run: `seriesField(chart)` set refuses "One color would merge the series. Use Highlight, or remove Group by in Columns."; writes `encoding.color = { value }`, deletes `fill`, `stroke`, `color` from an object `mark`. Label `Use one color, ${color}`.
+   - `colors.setHighlight`, `{ values: string[] }` via `readStringList`. Run: names from `seriesNames` (series charts) or the category field's distinct values; unknown name refuses "There is no Zeta series in this chart." (category: "There is no Zeta bar|column in this chart.", arcs use "series"); no color field and no categorical category field (nominal or ordinal, or a column chart's temporal x) refuses "Highlight needs series or categories. Choose a Group by column in Chart type first."; with no color field adds `{ field: categoryField, type: 'nominal', legend: null }`; writes `highlight: values` (array always), deletes `scale.range`, `scale.scheme`; empty `values` deletes `highlight` only. Labels: 0 "Turn off highlight", 1 `Highlight ${v}`, n `Highlight ${n} series` (bars `bars`, columns `columns`, arcs `slices`).
+4. `src/core/operations/refine-legend-labels.ts`: `legend.setPosition` `{ position: LegendPosition | 'auto' }`, writes `chart.legend.position` (spread existing legend; `auto` deletes the key); labels per the test cases. `legend.setShown` `{ choice: 'auto' | 'on' | 'off' }`, writes `legend.show` (auto deletes) and deletes `encoding.color.legend`; labels "Show the legend automatically" / "Show the legend" / "Hide the legend". Both guarded.
+5. `src/core/refine/color-controls.ts`: readers `colorModeOf(chart): 'single' | 'category' | 'series' | 'highlight'` (ValueDef or no color: single; non-empty highlight: highlight; color field equal to `categoryField` on a non-arc: category; else series), `highlightOf(chart): string[]`, `paletteOf(chart): string | null`; `COLOR_CONTROLS` for `colors.setSeriesColor` (read `{ref, color: seriesColors(chart).get(ref.name)}`; touches `[/encoding/color]`), `colors.setPalette` (`{scheme: paletteOf}`; `[/encoding/color/scale, /encoding/color/highlight]`), `colors.setSingleColor` (`{color}` from ValueDef; `[/encoding/color, /mark/fill, /mark/stroke, /mark/color]`), `colors.setHighlight` (`{values: highlightOf}`; `[/encoding/color]`). `legend-label-controls.ts`: `legendPositionOf`, `legendShownOf`, and `LEGEND_LABEL_CONTROLS` for the two legend ops (touches `[/legend/position]`; `[/legend/show, /encoding/color/legend]`).
+6. `series-style.test.ts`: add `categoryField` and `singleColorOf` cases. `refine-colors-regressions.test.ts`: create with one case: per-category color on a column whose x is temporal still derives `column`.
+7. Check the evaluation cases still pass unchanged (`series-color.json`, `refuse-missing-series.json`, `refuse-second-operation.json`).
+
+Out of scope: any UI; E2 behavior (highlight colors); label ops (phase 3). Done when: the row's command.
+
+
+### Phase 2: OpenChart axis and label options, diagnostics, highlight, and four bugs (release 9.4.0)
+
+Repo: `/Users/riley/Projects/openchart`. Landing branch `sprint/refine-annotate`; lane branches `sprint/refine-annotate-ea-a` to `-ea-d`; tag `ra-phase-2`.
+Demo: `bun run dev`, story "Testing / Fixtures / Refine options" (scaffold): a line chart with `domainMin: 0` and data to 640 shows the y axis from 0 to a fitted top; the y axis reads "$100bn"; hovering a point shows "$638bn"; the endpoint label reads "$638bn"; a highlighted bar chart with an explicit `range` shows the two highlighted bars in their range colors and the rest in the theme's muted color, with value labels only on the highlighted bars; a donut with `innerRadius: 0.3` has a small hole and left labels ending at their leader lines.
+
+Depends on: none
+
+#### EA contracts (scaffold commit)
+
+```ts
+// packages/core/src/types/spec.ts
+export interface ScaleConfig {
+  /* existing fields unchanged */
+  /**
+   * Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero`
+   * and `nice` applied to it). Ignored when `domain` is set; validation rejects both together.
+   */
+  domainMin?: number;
+  /** Fixed upper end of a quantitative scale; the lower end still fits the data. */
+  domainMax?: number;
+}
+
+/** A time interval for temporal axis ticks. `quarter` is three months. */
+export type TimeTickInterval = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour' | 'minute';
+/** A tick every `step` intervals, e.g. `{ interval: 'month', step: 3 }`. `step` defaults to 1. */
+export interface TimeTickStep { interval: TimeTickInterval; step?: number }
+
+export interface AxisConfig {
+  /* existing fields unchanged */
+  /** Text before every tick label, e.g. "$". Also shown before this channel's values in tooltips. */
+  labelPrefix?: string;
+  /**
+   * Distance between ticks: a number in data units on a quantitative axis, a `TimeTickStep`
+   * on a temporal axis. `values` wins over `tickStep`, which wins over `tickCount`.
+   */
+  tickStep?: number | TimeTickStep;
+}
+// AxisConfig.labelSuffix doc gains: "Also shown after this channel's values in tooltips."
+
+export interface EndpointLabelsConfig {
+  /* existing fields unchanged */
+  /** Text before the formatted value, e.g. "$". */
+  prefix?: string;
+  /** Text after the formatted value, e.g. "bn". */
+  suffix?: string;
+}
+
+export interface LabelConfig {
+  /* existing fields unchanged */
+  /** Bar and column value labels: label only the values named in `encoding.color.highlight`. */
+  highlightedOnly?: boolean;
+}
+// LabelConfig.prefix / suffix docs gain: "Applies to bar, column and arc (pie, donut) labels."
+// mark.innerRadius doc (spec.ts:221) becomes: "Inner radius for arc marks: 0 for a pie; a value
+// below 1 is a fraction of the outer radius (0.6 = 60%); 1 or more is pixels."
+
+// ThemeConfig.colors object form gains:
+  /** Color for values that highlight mutes. Accepts a TokenValue for light/dark pairs. */
+  muted?: TokenValue;
+
+// packages/core/src/types/theme.ts: ThemeColors gains
+  /** Color for non-highlighted values. Light default #d4d4d8; dark default the neutral ramp's fgFaint. */
+  muted: string;
+
+// packages/core/src/types/layout.ts: ChartLayout gains (after `annotations`)
+  /**
+   * Spec indices of annotations that were not drawn because their anchor does not resolve on
+   * the chart's scales (a category not in the domain, an invalid date or number). Excludes notes
+   * skipped at compact widths, demoted to footnotes, or hidden by `responsive: 'hide'`.
+   */
+  unplacedAnnotations: number[];
+
+// packages/engine/src/annotations/compute.ts: AnnotationContext gains
+  /** Called with the spec index of each annotation whose resolver returned nothing. */
+  onUnplaced?: (specIndex: number) => void;
+
+// packages/vanilla/src/export.ts
+/** Font bytes to embed in an exported SVG or PNG, instead of finding them in the page's stylesheets. */
+export interface ExportFont {
+  family: string;
+  /** CSS weight, e.g. 400 or '400'. Defaults to 400. */
+  weight?: number | string;
+  /** Defaults to 'normal'. */
+  style?: 'normal' | 'italic';
+  data: ArrayBuffer | Uint8Array;
+  /** Defaults to 'woff2'. */
+  format?: 'woff2' | 'woff' | 'truetype' | 'opentype';
+}
+/** A font the export uses but could not embed. */
+export interface FontEmbedWarning {
+  family: string;
+  weight: string;
+  style: string;
+  /** `no-source`: no @font-face rule or `fonts` entry; `fetch-failed`: its URL did not load;
+   *  `unsupported-source`: loaded through the FontFace API or a source the export cannot read. */
+  reason: 'no-source' | 'fetch-failed' | 'unsupported-source';
+  url?: string;
+}
+export interface SVGExportOptions {
+  /* embedFonts, theme unchanged */
+  /** Fonts to embed. A family/weight/style given here wins over one found in the page. */
+  fonts?: ExportFont[];
+  /** Called once per font the export uses but could not embed. */
+  onFontWarning?: (warning: FontEmbedWarning) => void;
+}
+// PNGExportOptions, JPGExportOptions, ExportOptions and TableExportOptions inherit both fields.
+export function embedFonts(svg: SVGElement, options?: Pick<SVGExportOptions, 'fonts' | 'onFontWarning'>): Promise<void>;
+```
+
+Exports: `TimeTickInterval`, `TimeTickStep` from core's `src/index.ts` (and the re-export blocks in engine and vanilla that re-export core spec types); `ExportFont`, `FontEmbedWarning` from vanilla's `src/index.ts` next to `SVGExportOptions` (`index.ts:23`).
+
+#### EA scaffold brief (one agent on `sprint/refine-annotate`, one commit)
+
+1. Add every type above in `packages/core/src/types/spec.ts`, `theme.ts`, `layout.ts` with the JSDoc shown; add the exports.
+2. Theme plumbing for `colors.muted` (mechanical, so lanes only read `theme.colors.muted`): default `'#d4d4d8'` in `packages/core/src/theme/defaults.ts`; map the config field in `theme/resolve.ts` (`themeConfigToPartial`, next to `annotationMuted`); dark mode in `theme/dark-mode.ts`: when not authored, `ACHROMATIC_RAMP.fgFaint` (`core/src/colors/palettes.ts:37`), when authored, adapt it the way `annotationMuted` is adapted (the `authoredColor` list at about 167-215). Add it to `styles/token-definitions.ts` only if `collectTokenPairs` requires every `ThemeColors` key; then `bun run generate:tokens`.
+3. `unplacedAnnotations` plumbing: in `packages/engine/src/compile/chart.ts` (call at `:534`) pass `onUnplaced: (i) => unplaced.push(i)` and set `layout.unplacedAnnotations = unplaced`; in `compile/faceted.ts` (call at `:408`) collect per panel and report an index only when it was unplaced in every panel; every other `ChartLayout` literal the typecheck flags (layer compile, test fixtures) gets `unplacedAnnotations: []`. `computeAnnotations` does not call `onUnplaced` yet (EA/c).
+4. Validation hooks, stubs that push nothing: `validateAxisScaleOptions(spec, errors)` in new `packages/engine/src/compiler/validation/axis-scale.ts`, called from `validateChartSpec` (`compiler/validation/chart.ts:42`, beside the mark-rule calls at `:220-236`); `validateArcRadius(spec, errors)` added to `compiler/validation/mark-rules.ts` and called from the same place.
+5. `ExportFont`, `FontEmbedWarning` and the two `SVGExportOptions` fields in `export.ts` (types only; behavior unchanged).
+6. Story `examples/src/testing/fixtures-refine-options.stories.tsx` with the demo's five charts, each `animation: false`.
+7. `bun run generate`; gate once; record scaffold SHA and gate time.
+
+Each EA lane writes its own tests first from the cases below (its test files are in its Owns).
+
+#### EA test cases
+
+E1 one-sided domain (EA/a, `packages/engine/src/layout/__tests__/one-sided-domain.test.ts`):
+- y quantitative, data 120..640, `domainMin: 0`: domain starts at exactly 0; the top is the niced data max (700 with default nice).
+- `domainMax: 700`, data 120..640, `zero` default true: domain is [0, 700]; with `zero: false`, the bottom is the niced data min and the top exactly 700.
+- `domainMin: 100` with data 120..640 and `nice: false`: domain is [100, 640].
+- `domainMax: 50` with `zero: false` and data 120..640 (the fitted bottom lies above the fixed top): domain is `[fixed - span, fixed]` with `span = max(|fixed| * 0.1, 1)`, so [45, 50].
+- `domainMin: 1000` above all data: `[fixed, fixed + span]` = [1000, 1100].
+- log scale with `domainMin: 1`: lower end 1, upper fitted; pow, sqrt and symlog follow linear's rule.
+- a stacked bar chart with `domainMax: 100` and stack sums to 80: domain [0, 100].
+- `domain: [0, 10]` without min/max is unchanged (regression).
+- faceted chart with shared y and `domainMin: 0`: every panel's domain starts at 0; layer with `domainMax: 500` on the primary: the shared domain tops at 500.
+- the y ticks the planner sizes (`layout/plan.ts` `yTicksFor`) equal the ticks the axis draws.
+- Validation (`packages/engine/src/compiler/__tests__/validate-axis-scale.test.ts`), each `INVALID_VALUE` at the named path with this exact message:
+  - `/encoding/y/scale/domainMin`: "encoding.y.scale.domainMin must be a finite number." (NaN, string, Infinity)
+  - `/encoding/y/scale`: "encoding.y.scale.domainMin must be less than domainMax." (equal and reversed)
+  - `/encoding/y/scale`: "Use either encoding.y.scale.domain or domainMin/domainMax, not both."
+  - `/encoding/x/scale`: "encoding.x.scale.domainMin and domainMax apply to quantitative scales only. Use scale.domain for other scales." (temporal and nominal x)
+
+E3 axis prefix and tooltips:
+- (EA/a, `packages/engine/src/layout/__tests__/axis-label-prefix.test.ts`) `labelPrefix: '$'` with `labelSuffix: 'bn'` gives tick labels "$100bn" … on y; numeric, temporal and string branches of `formatTickLabel` (`layout/axes/ticks.ts:130`) all prefix; tick label widths used for margins include the prefix (a long prefix widens the y-axis margin at 330 and 680, ticks 12 and 14); no prefix and no suffix leaves labels byte-identical (regression).
+- (EA/b, `packages/engine/src/tooltips/__tests__/axis-affixes.test.ts`) a line chart with y `labelPrefix: '$'`, `labelSuffix: 'bn'`, `format: ',.0f'`: the y row reads "$638bn"; an x quantitative axis with `labelSuffix: '%'` shows it on the x row; an explicit `encoding.tooltip` channel on the same field shows no affixes; a temporal x title row is unchanged; an arc tooltip is unchanged; with no affixes every row is unchanged (regression on `tooltips/__tests__/compute.test.ts`).
+
+E5 endpoint affixes (EA/b, `packages/engine/src/endpoint-labels/__tests__/affixes.test.ts`): `endpointLabels: { prefix: '$', suffix: 'bn' }` gives "$638bn" for each series' value; the label column's measured width includes the affixes (`predict.ts` and `compute.ts` agree: the reserved column equals the drawn widest label at 360 and 680); `content: 'name'` (no value) shows no affixes; affixes apply to both ends when `ends: 'both'`; the y axis's `labelSuffix` is not inherited (explicit only).
+
+Pie affixes (EA/b, `packages/engine/src/charts/pie/__tests__/labels.test.ts`, extended): `labels: { prefix: '~', suffix: ' seats' }` with `format: ',.0f'` gives "Labour ~180 seats"; with no `format` the percent text takes the affixes ("Labour ~44.4% seats"); no affixes leaves the text unchanged.
+
+tickStep (EA/a, `packages/engine/src/layout/__tests__/tick-step.test.ts`): y domain [0, 700] with `tickStep: 100` gives ticks 0, 100, …, 700; `tickStep: 0.1` on [0, 0.5] gives 0, 0.1, …, 0.5 with no float residue (0.30000000000000004 never appears); a domain [5, 95] with step 20 gives 20, 40, 60, 80; a temporal x over 2023-01 to 2024-12 with `{ interval: 'month', step: 3 }` gives ticks on the first of Jan, Apr, Jul, Oct; `{ interval: 'quarter' }` gives the same; `{ interval: 'year' }` on a UTC scale gives Jan 1 UTC; a step yielding more than 100 ticks falls back to the automatic ticks; `values` wins over `tickStep`; `tickStep` wins over `tickCount`; tickStep ticks are not thinned (same as `values`) at 330 and 680 with ticks 12 and 14; the planner's y ticks equal the drawn ones. Validation (in `validate-axis-scale.test.ts`), `INVALID_VALUE`:
+  - `/encoding/y/axis/tickStep`: "encoding.y.axis.tickStep must be a positive number." (0, -5, NaN)
+  - `/encoding/x/axis/tickStep`: "encoding.x.axis.tickStep on a temporal axis takes { interval, step }, such as { interval: 'month', step: 3 }."
+  - `/encoding/y/axis/tickStep`: "encoding.y.axis.tickStep on a quantitative axis takes a number."
+  - `/encoding/x/axis/tickStep`: "encoding.x.axis.tickStep applies to quantitative and temporal axes only."
+  - `/encoding/x/axis/tickStep/step`: "encoding.x.axis.tickStep.step must be a positive whole number."
+  - `/encoding/x/axis/tickStep/interval`: "encoding.x.axis.tickStep.interval must be one of year, quarter, month, week, day, hour, minute."
+
+E4 out-of-domain diagnostic (EA/c, `packages/engine/src/design/__tests__/domain-diagnostic.test.ts`): `diagnoseChart` on y `domain: [0, 500]` with 3 of 10 values above 500 gives exactly one diagnostic `{ code: 'data.outside-domain', path: '/encoding/y/scale', severity: 'warning', status: 'failed', origin: 'author', message: '3 observations fall outside the y axis domain (0 to 500).' }`; one value gives "1 observation falls outside the y axis domain (0 to 500)."; `domainMax: 500` alone gives "(auto to 500)"; `domainMin: 0` alone with a negative value gives "(0 to auto)"; x quantitative works the same with "x axis" and `/encoding/x/scale`; a temporal x `domain: ['2024-01-01', '2024-06-30']` with rows in July counts them and prints the domain as authored; `scale.clip: true` gives nothing; no authored domain gives nothing; all values inside gives nothing; null and non-numeric values are not counted; a stacked bar (`stack` resolving to zero) compares per-x positive sums and negative sums, so segments of 60 and 60 under `domainMax: 100` count as 1; `normalize` and `center` stacks give nothing.
+
+Unplaced annotations (EA/c, `packages/engine/src/design/__tests__/annotation-diagnostic.test.ts` and `annotations/__tests__/compute.test.ts` extended): a text note at x "Atlantis" on a band x axis is absent from `layout.annotations`, `layout.unplacedAnnotations` is `[1]` (its spec index), and `diagnoseChart` gives `{ code: 'annotations.unplaced', path: '/annotations/1', severity: 'warning', status: 'failed', origin: 'author', message: 'Annotation 2 ("Peak") is not drawn: its position is not on the chart\'s axes.' }`; the quoted text is the note's `text` or the range/refline `label`, cut to 40 characters with "…"; with no text the message is 'Annotation 2 is not drawn: its position is not on the chart\'s axes.'; an invalid date anchor on a time axis is unplaced; a numeric anchor beyond a linear domain is drawn and not reported; a note demoted to a footnote by thinning is not reported; a note skipped at compact width with `autoThin: false` is not reported; a range with one end outside a band domain that the resolver drops is reported; a faceted chart reports an index only when no panel drew it.
+
+E2 highlight (EA/c, `packages/engine/src/compile/__tests__/highlight-explicit-range.test.ts`, `layout/__tests__/scales-highlight.test.ts` extended, `compiler/__tests__/normalize-highlight.test.ts` rewritten case):
+- color domain [A, B, C, D], `scale.range: ['#111', '#222', '#333', '#444']`, `highlight: ['B', 'D']`: B is '#222', D is '#444', A and C are the theme's `colors.muted`; the legend swatches show the same four colors.
+- `scale.scheme: 'blues'` with highlight: highlighted values keep the scheme color at their domain index; the rest are muted.
+- a theme with `colors: { muted: '#eeeeee' }`: muted values are '#eeeeee'; in dark mode with no authored muted, '#52525b'; with an authored light/dark pair, the dark value.
+- no highlight with an explicit range: colors unchanged (regression); highlight without a range: unchanged except the muted color now comes from `theme.colors.muted` (same default value, so byte-identical output).
+- the old warning "has no effect on color assignment when encoding.color.scale.range is explicitly provided" is gone (the `normalize-highlight.test.ts` case at `:84` "warns when highlight is combined with explicit scale.range" is rewritten to assert no such warning).
+- line and area: muted series still get the thinner stroke and lower stacked opacity with an explicit range.
+
+Highlighted-only labels (EA/c, `packages/engine/src/charts/_shared/__tests__/highlight-filter.test.ts`, `charts/bar/__tests__/labels.test.ts` and `charts/column/__tests__/labels.test.ts` extended): a bar chart colored by its category field with `highlight: ['Germany']` and `labels: { highlightedOnly: true }` labels only Germany's bar; a grouped column chart labels only the highlighted series' columns in every group; without highlight the option has no effect and normalize warns exactly "labels.highlightedOnly has no effect without encoding.color.highlight."; `density: 'none'` still shows no labels; the label plan's measured frame matches the filtered set (`label-plan.test.ts` regression).
+
+#146 innerRadius (EA/b, `packages/engine/src/charts/pie/__tests__/compute.test.ts` extended, `compiler/__tests__/validate-arc-radius.test.ts` new): at 600x400, `innerRadius` 0 → 0; 0.2 → 0.2 × outer; 0.9 → 0.9 × outer; 20 → 20 px; 500 (more than outer) → 0.95 × outer; the default `donut` path with 0.6 is unchanged; validation `INVALID_VALUE` at `/mark/innerRadius`: "mark.innerRadius must be 0 or more: a fraction of the radius below 1, or pixels from 1 up." for -0.1 and NaN.
+
+#151 pie labels (EA/b, `charts/pie/__tests__/labels.test.ts`, `compute.test.ts`, and new `e2e/invariants/pie-labels.spec.ts`):
+- the issue's repro: every left label has `textAnchor: 'end'` and `label.x` equal to its leader end (`labelX`); right labels unchanged.
+- collision boxes still span `[labelX - textWidth, labelX]` on the left (two overlapping left labels are still separated).
+- half sweep (`startAngle: -π/2, endAngle: π/2`) at 656x446, 360x446 and 330x446: no label's estimated box starts below x = 0 or ends past the width; the outer radius shrinks only as far as the labels need; with `labels: false` the radius equals today's.
+- full sweep radius unchanged (regression).
+- Chromium invariant: on the "Testing / Fixtures / Donuts" half-sweep story (scaffold adds it there if missing: add to `fixtures-donuts.stories.tsx` within EA/b's Owns), every `.oc-mark-labels text` bbox lies inside the SVG at 656 and 360, ticks 12 and 14.
+
+#147/#148 fonts (EA/d, `packages/vanilla/src/__tests__/font-embed.test.ts` new, `export.test.ts` and `table-export.test.ts` extended):
+- `export('svg-with-fonts', { fonts: [{ family: 'Brand', data }] })` embeds `data:font/woff2;base64,…` for Brand with weight 400 and style normal, and fetches nothing.
+- a `fonts` entry wins over a page @font-face for the same family/weight/style; page fonts for other families still embed.
+- a page rule `src: url(blob:…) format('woff2')` embeds (fetched); `url(data:font/woff2;base64,…)` embeds as is without a fetch; `url(/fonts/X.woff2)` in a sheet at `/css/site.css` resolves against the sheet's href; `format('woff')` embeds with `font/woff`.
+- a used family with no source calls `onFontWarning({ family, weight, style, reason: 'no-source' })` once; a failing fetch calls it with `'fetch-failed'` and the URL; a family present in `document.fonts` with no @font-face rule gives `'unsupported-source'`.
+- PNG and JPG export pass `fonts` and `onFontWarning` through; `TableInstance.export('png', { fonts })` embeds them.
+- #148: a family `Brand'; } * { display: none } @font-face { font-family: 'x` produces one `@font-face` rule whose family string is escaped (`\'`, and `\\`, newline as `\a `), and the style block parses to exactly one rule per font (check with the CSSOM in happy-dom or a parser count of top-level `@font-face`).
+- `embedFonts: false` embeds nothing and warns nothing; existing export tests pass unchanged.
+
+#### EA lanes
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | packages/engine/src/layout/domain-ends.ts, packages/engine/src/layout/scales.ts, packages/engine/src/layout/axes/tick-step.ts, packages/engine/src/layout/axes/ticks.ts, packages/engine/src/layout/axes.ts, packages/engine/src/layout/plan.ts, packages/engine/src/compile/faceted.ts, packages/engine/src/compile/layer.ts, packages/engine/src/compiler/validation/axis-scale.ts, packages/engine/src/layout/__tests__/one-sided-domain.test.ts, packages/engine/src/layout/__tests__/tick-step.test.ts, packages/engine/src/layout/__tests__/axis-label-prefix.test.ts, packages/engine/src/compiler/__tests__/validate-axis-scale.test.ts | contracts, packages/engine/src/layout/temporal-interval.ts, packages/engine/src/legend/continuous.ts | packages/engine/src/__tests__/scales.test.ts, packages/engine/src/__tests__/axes.test.ts, packages/engine/src/layout/__tests__/axis-defaults.test.ts, packages/engine/src/compile/__tests__/shared-axis-domain.test.ts, packages/engine/src/__tests__/temporal-bars.test.ts | gpt-6.1-sol | pending |  | listed tests pass; typecheck, lint, check-lane clean |
+| b | M | packages/engine/src/tooltips/compute.ts, packages/engine/src/endpoint-labels/formatter.ts, packages/engine/src/charts/pie/index.ts, packages/engine/src/charts/pie/labels.ts, packages/engine/src/charts/pie/compute.ts, packages/engine/src/compiler/validation/mark-rules.ts, examples/src/testing/fixtures-donuts.stories.tsx, packages/engine/src/tooltips/__tests__/axis-affixes.test.ts, packages/engine/src/endpoint-labels/__tests__/affixes.test.ts, packages/engine/src/charts/pie/__tests__/labels.test.ts, packages/engine/src/charts/pie/__tests__/compute.test.ts, packages/engine/src/compiler/__tests__/validate-arc-radius.test.ts, e2e/invariants/pie-labels.spec.ts | contracts, packages/engine/src/endpoint-labels/predict.ts, packages/engine/src/endpoint-labels/compute.ts, packages/engine/src/charts/post-process.ts | packages/engine/src/tooltips/__tests__/compute.test.ts, packages/engine/src/endpoint-labels/__tests__/compute.test.ts, packages/engine/src/endpoint-labels/__tests__/fit-budget.test.ts, packages/engine/src/charts/__tests__/post-process.test.ts, packages/engine/src/compiler/__tests__/mark-options.test.ts | gpt-6.1-sol | pending |  | listed tests and the pie-labels invariant pass; typecheck, lint, check-lane clean |
+| c | L | packages/engine/src/design/diagnostics.ts, packages/engine/src/design/domain-diagnostic.ts, packages/engine/src/design/annotation-diagnostic.ts, packages/engine/src/annotations/compute.ts, packages/engine/src/compile/color-scale-range.ts, packages/engine/src/legend/compute.ts, packages/engine/src/compiler/normalize.ts, packages/engine/src/charts/_shared/highlight-filter.ts, packages/engine/src/charts/bar/index.ts, packages/engine/src/charts/column/index.ts, packages/engine/src/design/__tests__/domain-diagnostic.test.ts, packages/engine/src/design/__tests__/annotation-diagnostic.test.ts, packages/engine/src/compile/__tests__/highlight-explicit-range.test.ts, packages/engine/src/charts/_shared/__tests__/highlight-filter.test.ts, packages/engine/src/compiler/__tests__/normalize-highlight.test.ts, packages/engine/src/layout/__tests__/scales-highlight.test.ts, packages/engine/src/charts/bar/__tests__/labels.test.ts, packages/engine/src/charts/column/__tests__/labels.test.ts, packages/engine/src/annotations/__tests__/compute.test.ts | contracts, packages/engine/src/annotations/position.ts, packages/engine/src/compile/spec-sugar.ts, packages/engine/src/charts/_shared/density-filter.ts, packages/engine/src/layout/scales.ts | packages/engine/src/design/__tests__/design.test.ts, packages/engine/src/compile/__tests__/color-scale-range.test.ts, packages/engine/src/charts/line/__tests__/area-highlight.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/engine/src/compiler/__tests__/validate-highlight.test.ts, packages/engine/src/charts/bar/__tests__/label-plan.test.ts, packages/vanilla/src/__tests__/highlight-transition.test.ts | gpt-6.1-sol | pending |  | listed tests pass; typecheck, lint, check-lane clean |
+| d | M | packages/vanilla/src/font-embed.ts, packages/vanilla/src/export.ts, packages/vanilla/src/chart-export.ts, packages/vanilla/src/table-export.ts, packages/vanilla/src/__tests__/font-embed.test.ts, packages/vanilla/src/__tests__/export.test.ts, packages/vanilla/src/__tests__/table-export.test.ts | contracts, packages/vanilla/src/mount-types.ts, packages/vanilla/src/table-mount.ts | packages/vanilla/src/__tests__/font-race.test.ts, packages/vanilla/src/__tests__/export-mount-themes.test.ts, packages/vanilla/src/__tests__/export-canvas.test.ts | gpt-6.1-terra | pending |  | listed tests pass; `bun run build && bun run test:static`; typecheck, lint, check-lane clean |
+
+Order: all four start from the EA scaffold. a and c both read `layout/scales.ts`'s stack handling, but only a edits it. c's E4 rule reads authored `domain`/`domainMin`/`domainMax` from the spec, not a's implementation, so it does not wait for a. a is L because E1 has to reach five scale builders plus the facet and layer domain injection, and tickStep has to reach both the axis and the planner; splitting them would put `ticks.ts` and `plan.ts` in two lanes.
+
+##### Lane 2/a brief: one-sided domains, axis prefix, tick step
+
+Goal: an author can fix one end of a quantitative axis, put text before tick labels, and set the tick interval.
+
+1. `packages/engine/src/layout/domain-ends.ts` (new): `export function applyDomainEnds(fitted: [number, number], scale: ScaleConfig | undefined): [number, number]`. Returns `fitted` when neither end is set. Otherwise `[domainMin ?? fitted[0], domainMax ?? fitted[1]]`; if the result is not increasing, the open end is replaced: max-only gives `[max - span, max]`, min-only gives `[min, min + span]`, where `span = Math.max(Math.abs(fixed) * 0.1, 1)`. JSDoc states the rule.
+2. `layout/scales.ts`: in `buildLinearScale` (`:289`), `buildLogScale` (`:335`), pow (`:362`), sqrt (`:397`), symlog (`:429`): when `scale.domain` is absent and `domainMin` or `domainMax` is set, fit the data domain as today (zero padding, then `nice()` when `nice !== false`, then the `zero === false` re-nice), then call `applyDomainEnds` on the result and set it on the scale without a second nice. With `domain` present nothing changes. Time, UTC and band builders ignore the fields (validation rejects them).
+3. `compile/faceted.ts:298-311` and `compile/layer.ts:213-217` / `withXDomain` (`:933`): where a shared `domain` is injected, compute the union as today, then pass it through `applyDomainEnds` with the authored channel's `scale`, so authored ends survive the injected domain.
+4. `layout/axes/ticks.ts` `formatTickLabel` (`:130`): `const prefix = axisConfig?.labelPrefix ?? ''` and prepend it in every branch where the suffix is appended (`:143`, `:145`, `:157`, `:167`, `:170`). Plain concatenation, the same as bar labels (`charts/bar/labels.ts:175-176`).
+5. `layout/axes/tick-step.ts` (new): `export function stepTicks(scale: ContinuousScale, step: number | TimeTickStep, scaleType: ScaleType): unknown[] | null`. Numbers: `start = Math.ceil(d0 / step) * step`, then `start + k * step` while `<= d1 + step * 1e-9`, each value passed through `Number(v.toPrecision(12))`. Temporal: map interval to d3-time (`utcYear`/`timeYear`, `utcMonth`/`timeMonth` with `quarter` as month `every(3 * step)`, `utcWeek`/`timeWeek`, `utcDay`/`timeDay`, `utcHour`/`timeHour`, `utcMinute`/`timeMinute`), UTC functions when the scale type is `utc`, and call `scale.ticks(interval.every(step))`. Return `null` when more than 100 ticks would result.
+6. `layout/axes.ts` `computeAxes` (`:507`): x priority becomes `mirrorXTicks` → `values` (`:567`) → `tickStep` (new, via `stepTicks`; on `null` fall through) → categorical → `continuousTicks` (`:574`); y the same at `:766`-`:789`. tickStep ticks count as explicit values: `hasExplicitValues` (`:624`) is true for them, so `fitContinuousTicks` and the `maxXTicks` cap and y thinning (`:796`) skip them. Labels format through `formatTickLabel` as usual.
+7. `layout/plan.ts` `yTicksFor` (`:519-527`) and the y-tick builds at `:756` and `:808`: use the same `stepTicks` result when `tickStep` is set, so the planned margin matches the drawn ticks.
+8. `compiler/validation/axis-scale.ts` `validateAxisScaleOptions`: for each of `x`, `y` channels, the rules and exact messages in the E1 and tickStep validation cases. "Quantitative" means the channel's `type` is `quantitative` and its `scale.type` is absent or one of linear, log, pow, sqrt, symlog. `code: 'INVALID_VALUE'`, `suggestion` one short sentence each (your wording).
+9. Codebase map rows: "Default y-tick density" (`:57`) gains "`axis.tickStep` → `layout/axes/tick-step.ts`, treated as explicit values"; add "One-sided scale domains | `layout/domain-ends.ts` `applyDomainEnds`, called by the five continuous builders in `layout/scales.ts` and the facet/layer domain injection".
+
+Out of scope: `domainMin`/`domainMax` on temporal scales; tooltips (lane b); diagnostics (lane c); a `tickStep` on legends.
+Done when: `bun run test -- packages/engine/src/layout packages/engine/src/__tests__/scales packages/engine/src/__tests__/axes packages/engine/src/__tests__/temporal-bars packages/engine/src/compile/__tests__/shared-axis-domain packages/engine/src/compiler/__tests__/validate-axis-scale`, `bun run build && bun run typecheck`, `bun run lint` pass, and check-lane is clean.
+
+##### Lane 2/b brief: affixes in tooltips, endpoint and pie labels; #146 and #151
+
+Goal: tooltips, endpoint labels and pie labels show the units their author set, a donut's hole follows `innerRadius`, and pie labels sit at their leader lines.
+
+1. `tooltips/compute.ts` `buildFields` (`:196`): for the y row (`:226-231`) and the x row (`:239-244`) built from `encoding.y`/`encoding.x`, wrap the formatted value as `${axis.labelPrefix ?? ''}${text}${axis.labelSuffix ?? ''}` where `axis` is that channel's `axis` config when it is an object. Explicit `encoding.tooltip` channels (`:176`, `:185`), the temporal x title (`:309`) and arc rows (`:414`, `:428`) are unchanged.
+2. `endpoint-labels/formatter.ts` `endpointFormatter` (`:8`): the returned formatter wraps its output as `${config.prefix ?? ''}${text}${config.suffix ?? ''}`. Since `predict.ts:88` and `compute.ts:285` both get their formatter here, measurement and drawing agree with no change to those files. No inheritance from the axis affixes.
+3. `charts/pie/index.ts` `pieLabelOptions` (`:17-28`): also pass `spec.labels.prefix` and `spec.labels.suffix`; `charts/pie/labels.ts` `PieLabelOptions` (`:34-42`) gains `prefix?: string; suffix?: string`; the value text at `:99-101` becomes `${prefix}${valueText}${suffix}` (the slice name is not wrapped).
+4. #151, `labels.ts:105-140`: keep `anchorX: labelX` for both sides (left labels keep `textAnchor: 'end'`). The candidate passed to `resolveCollisions` (`:158`) gets its box from a separate `boxLeft = isRight ? labelX : labelX - textWidth`; after collision resolution, write `label.x` from the resolved box (`isRight ? box.x : box.x + textWidth`).
+5. #151 half sweep, `labels.ts`: export `pieLabelReserve(texts: string[], fontSize: number): number` = `Math.max(...texts.map(estimateTextWidth)) + LEADER_LINE_OFFSET + 8` (0 for no texts). `pie/index.ts` computes the label texts first (same formatter) and passes the reserve to `computePieMarks`. In `compute.ts` (`:269-273`), only when the sweep is partial and labels are not `density: 'none'`: `availableWidth = chartArea.width - 2 * Math.min(reserve, chartArea.width * 0.25)`, and the radius uses `availableWidth / sweepWidth` in place of `chartArea.width / sweepWidth`. The full circle is unchanged.
+6. #146, `compute.ts`: `computePieMarks` takes `innerRadiusSpec: number` instead of `isDonut: boolean` (`:179`; update the `:172` doc). `innerRadius = spec <= 0 ? 0 : spec < 1 ? outerRadius * spec : Math.min(spec, outerRadius * 0.95)`. `donutRenderer` (`pie/index.ts:118`) passes `spec.mark.innerRadius`; the pie renderer passes 0. Routing in `charts/post-process.ts:173-174` stays.
+7. `compiler/validation/mark-rules.ts` `validateArcRadius`: when `mark.innerRadius` is present and not a finite number `>= 0`, push `INVALID_VALUE` at `/mark/innerRadius` with the exact message in the cases.
+8. Add a half-sweep donut story to `examples/src/testing/fixtures-donuts.stories.tsx` (the issue's four parties, `animation: false`) if none exists; `e2e/invariants/pie-labels.spec.ts` drives it.
+9. Codebase map: the "Arc angle range" row (`:181`) gains "partial sweeps reserve label width (`pieLabelReserve`)"; add "Arc inner radius: fraction below 1, pixels from 1 (`charts/pie/compute.ts`)".
+
+Out of scope: inheriting axis affixes into endpoint labels; affixes on dot, range or parliament labels; real text measurement for pie labels.
+Done when: `bun run test -- packages/engine/src/tooltips packages/engine/src/endpoint-labels packages/engine/src/charts/pie packages/engine/src/charts/__tests__/post-process packages/engine/src/compiler/__tests__/validate-arc-radius packages/engine/src/compiler/__tests__/mark-options`, `bunx playwright test e2e/invariants/pie-labels.spec.ts --project=invariants`, `bun run build && bun run typecheck`, `bun run lint` pass, and check-lane is clean. Hand-off names the donut and pie stories whose baselines change.
+
+##### Lane 2/c brief: diagnostics for hidden data and unplaced notes; highlight with explicit colors
+
+Goal: `diagnoseChart` reports observations an explicit domain hides and notes that are not drawn; highlight keeps the author's colors and mutes the rest in the theme's color; bar and column labels can follow the highlight.
+
+1. `annotations/compute.ts`: in pass 1 (`:144`), when the switch leaves `resolved` null (the `if (resolved)` at about `:220`), call `ctx.onUnplaced?.(specIndex)`. Auto-placed text that resolves later (`:183`) reports the same way when its resolve returns null. The compact skip (`:155`) does not report.
+2. `design/annotation-diagnostic.ts` (new): `export function unplacedAnnotationDiagnostics(spec: ChartSpec, layout: ChartLayout): DesignDiagnostic[]`, one per `layout.unplacedAnnotations` entry, shape and message exactly as in the cases (index shown 1-based; quote from `text` for text notes, `label` for range and refline; cut at 40 characters plus "…").
+3. `design/domain-diagnostic.ts` (new): `export function outsideDomainDiagnostics(spec: ChartSpec, layout: ChartLayout): DesignDiagnostic[]`. For `x` and `y`: skip unless the channel is quantitative or temporal and has an authored `scale.domain`, `domainMin` or `domainMax`; skip when `scale.clip` is true or the stack mode is `normalize` or `center`. Bounds: `[domain[0], domain[1]]` or `[domainMin ?? -Infinity, domainMax ?? Infinity]`; temporal bounds and values through `Date.parse`. Values: the field's finite values in `spec.data`; for a y channel whose stack resolves to zero (read the stack mode the way `computeScales` does, `layout/scales.ts:920`), the per-x sums of positive values and of negative values instead. Message exactly as in the cases; the bounds print as authored, an open end as `auto`.
+4. `design/diagnostics.ts`: before `return diagnostics` (`:177`), push the results of both functions.
+5. `compile/color-scale-range.ts`: `mutedSeriesColor(theme)` (`:47-48`) returns `theme.colors.muted`. `categoricalColorsForDomain` (`:117-120`) takes the palette as a parameter: the explicit `scale.range` when present, else the theme palette it uses today; the `hasExplicitRange` early return (`:148-153`) applies only when there is no highlight. Highlighted values take `palette[i % palette.length]` by domain index; the rest take the muted color.
+6. `legend/compute.ts:256-257`: build swatches from the same `categoricalColorsForDomain` call with the explicit range as its palette, so legend and marks agree.
+7. `compiler/normalize.ts`: remove the range warning (`:220-224`); add the warning "labels.highlightedOnly has no effect without encoding.color.highlight." when `labels.highlightedOnly` is true and there is no highlight.
+8. `charts/_shared/highlight-filter.ts` (new): `export function filterHighlighted<T extends Mark>(marks: T[], highlight: readonly string[] | undefined, colorField: string | undefined): T[]`; a mark passes when `mark.seriesKey ?? String(mark.data?.[colorField])` is in `highlight`; with no highlight it returns `marks`. Call it in `charts/bar/index.ts` and `charts/column/index.ts` where `targetMarks` is computed (about `:76`, next to `filterByDensity`) when `labels.highlightedOnly` is true, and pass the same filtered set to the label plan so measurement matches.
+9. Codebase map: the "Stroke-vs-fill palette selection, muted color" row (`:34`) gains "muted from `theme.colors.muted`; explicit range/scheme keeps highlight"; add "Design diagnostics `data.outside-domain`, `annotations.unplaced` | `design/{domain,annotation}-diagnostic.ts`; drops recorded through `AnnotationContext.onUnplaced` into `ChartLayout.unplacedAnnotations`".
+
+Out of scope: labels on highlighted line or area series (lines have no value labels; endpoint labels already skip muted series); diagnosing anchors that extrapolate beyond a linear domain.
+Done when: `bun run test -- packages/engine/src/design packages/engine/src/annotations packages/engine/src/compile/__tests__ packages/engine/src/compiler/__tests__/normalize-highlight packages/engine/src/compiler/__tests__/validate-highlight packages/engine/src/layout/__tests__/scales-highlight packages/engine/src/charts/_shared packages/engine/src/charts/bar packages/engine/src/charts/column packages/engine/src/charts/line packages/engine/src/__tests__/legend packages/vanilla/src/__tests__/highlight-transition`, `bun run build && bun run typecheck`, `bun run lint` pass, and check-lane is clean. Hand-off names stories with highlight plus explicit colors whose baselines change.
+
+##### Lane 2/d brief: font embedding (#147, #148)
+
+Goal: exports embed the fonts the caller passes, find fonts from any `woff`/`woff2` source the page declares, say which fonts they could not embed, and never let a family name break out of its CSS rule.
+
+1. `packages/vanilla/src/font-embed.ts` (new): move `collectUsedFonts` (`export.ts:117`), `findFontFaceRules` (`:141`), `fetchFontsAsBase64` (`:200`), `injectFontsIntoSVG` (`:239`) and `embedFonts` (`:270`) here unchanged first (one commit, export tests green), with `export.ts` re-exporting `embedFonts` so every import path keeps working.
+2. `findFontFaceRules`: accept any `url(...)` whose `format()` is `woff2` or `woff`, or whose path ends in `.woff2`/`.woff`; resolve relative URLs against the rule's `parentStyleSheet.href` (fall back to `document.baseURI`); a `data:` URL is used as is with no fetch; `blob:` and other URLs are fetched.
+3. `embedFonts(svg, { fonts, onFontWarning })`: explicit `fonts` are base64-encoded from `data` and win over page rules for the same family, weight (normalized to a string, default `'400'`) and style (default `'normal'`); `fetchFontsAsBase64` reports a failure as `onFontWarning({ ..., reason: 'fetch-failed', url })` instead of swallowing it; each used family/weight/style with no source reports `'unsupported-source'` when `document.fonts` holds a loaded face of that family, else `'no-source'`. One warning per family/weight/style per export.
+4. #148: `injectFontsIntoSVG` writes `font-family: ${cssString(family)}` where `function cssString(value: string): string` (in `font-embed.ts`) returns the value in single quotes with `\` → `\\`, `'` → `\'`, newline → `\a `, and other control characters dropped. Weight and style are written from the normalized values only (`/^\d{3}$|^normal$|^bold$/` and `normal|italic`; anything else becomes `400`/`normal`).
+5. `export.ts` `exportSVGWithFonts` (`:348`), `prepareRasterSVG` (`:472`), `exportPNG` (`:500`), `exportJPG` (`:532`): pass `fonts` and `onFontWarning` from the options to `embedFonts`. `chart-export.ts` `createChartExporter` (`:52`) passes them through for every format; plain `'svg'` still never embeds.
+6. `table-export.ts` `exportTable` (`:41`): pass both fields to its `embedFonts` call.
+7. Codebase map: the "Export (SVG/PNG/JPG/CSV)" row (`:118`) points font embedding at `font-embed.ts` (`embedFonts`, explicit `fonts`, `onFontWarning`).
+
+Out of scope: subsetting fonts; reading bytes from FontFace objects; fonts in GIF export beyond what `embedFonts` already gives it.
+Done when: `bun run test -- packages/vanilla/src/__tests__/font-embed packages/vanilla/src/__tests__/export packages/vanilla/src/__tests__/table-export packages/vanilla/src/__tests__/font-race`, `bun run build && bun run test:static`, `bun run build && bun run typecheck`, `bun run lint` pass, and check-lane is clean.
+
+#### EA release (9.4.0), after `ra-phase-2` and the user's go-ahead (it pushes and publishes)
+
+1. On `sprint/refine-annotate` at the tag: `bun run test:visual`; view each diff; `bun run test:visual:update` only for stories whose change is the intended one (pie/donut labels and hole sizes, highlight with explicit colors); commit baselines with a line per story.
+2. Docs: `docs/reference/encoding.md` (ScaleConfig `domainMin`/`domainMax`; AxisConfig `labelPrefix`, `tickStep`, plus the missing `values` and `labelSuffix` rows and `label` → `title`); `docs/reference/chrome.md` (LabelConfig `highlightedOnly` and arc affixes; EndpointLabelsConfig `prefix`/`suffix`); `docs/reference/marks.md` (`innerRadius` units); `docs/reference/theme.md` (`colors.muted`); `docs/reference/export.md` (`fonts`, `onFontWarning`, `ExportFont`, `FontEmbedWarning`); `docs/reference/authoring.md` (the two diagnostic codes). Then `bun run generate && bun run check:generated`.
+3. Root `CHANGELOG.md`: a `## [9.4.0] - <date>` section: Added (one-sided domains, axis prefix and tooltip affixes, endpoint affixes, pie affixes, tickStep, two diagnostics, highlight with explicit colors and theme muted color, highlightedOnly, export `fonts`/`onFontWarning`); Fixed (#146, #147, #148, #151, each with its issue number); Changed (`innerRadius` 1 and up is pixels; a range or scheme no longer disables highlight).
+4. `docs/codebase-map.md` rows from each lane brief (check they landed).
+5. `bun run test:scripts`; `node scripts/release.mjs minor --dry-run` and show the user the printed entry.
+6. Stop for the user's go-ahead. Then merge `sprint/refine-annotate` into OpenChart main, `node scripts/release.mjs minor`, wait until `npm view @opendata-ai/openchart-vanilla@9.4.0 version` prints 9.4.0, close #146, #147, #148, #151 with the release link, record the release commit in the Log.
+
+---
+
+
+### Phase 3: direct editing on Annotate, note list, settings and tooltips; Refine shows only its sections, colors and legend UI, marks, labels and sorting operations
+
+Demo: `bun run dev`, revenue sample, Annotate: click a note on the chart to select it and edit its text and anchors in the settings; add a typed range note; pick tooltip columns. Refine on a line chart shows Horizontal axis, Vertical axis, Colors, Labels, Lines, Legend only; pick a palette and highlight Amazon.
+Depends on: phase 1
+Test cases: see the 07 and 06 lists below.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/editor/state/state.ts, src/editor/state/canvasReducers.ts, src/editor/state/selectors.ts, src/editor/Canvas.tsx, src/editor/CanvasToolbar.tsx, src/editor/canvas-regressions.browser.test.tsx | contracts, src/editor/canvas/selection-route.ts, src/core/annotation-placement.ts, src/editor/canvas/Preview.tsx, plans/design/mocks/Annotate.dc.html, plans/design/renders/Annotate.png, plans/design/mocks/Main.dc.html, plans/design/renders/Main.png | src/editor/canvas-annotate.browser.test.tsx, src/editor/canvas.browser.test.tsx, src/editor/state/state-ui.test.ts, src/editor/state/state.test.ts, src/editor/state/selectors.test.ts, src/steps/visualize/annotate/annotate-operations.browser.test.tsx (its title, temporal and canvas cases), src/steps/data/authoring.browser.test.tsx -t "direct title" | gpt-6.1-sol | pending |  | listed tests and `bun run typecheck` pass; 1440×900 screenshot of Annotate's toolbar and Refine's toolbar checked by the orchestrator against Annotate.png and Main.png |
+| b | L | src/steps/visualize/annotate/AnnotateTab.tsx, src/steps/visualize/annotate/AnnotationsSection.tsx, src/steps/visualize/annotate/AnnotationList.tsx, src/steps/visualize/annotate/AddWithValues.tsx, src/steps/visualize/annotate/AnnotationSettings.tsx, src/steps/visualize/annotate/TooltipsSection.tsx, src/steps/visualize/annotate/annotations.ts, src/ui/SelectList.tsx, src/steps/visualize/annotate/annotate-regressions.browser.test.tsx | contracts, src/core/operations/annotation-input.ts, src/core/replace-notice.ts, src/ui/ReorderList.tsx (row classes), src/ui/Menu.tsx, src/ui/Checkbox.tsx, plans/design/mocks/Annotate.dc.html, plans/design/renders/Annotate.png, plans/design/mocks/AnnotatePhone.dc.html, plans/design/renders/AnnotatePhone.png, plans/design/mocks/AnnotateVariants.dc.html, plans/design/renders/AnnotateVariants-1.png, plans/design/renders/AnnotateVariants-4.png, plans/design/renders/AnnotateVariants-5.png, plans/design/mocks/PhoneSheets.dc.html, plans/design/renders/PhoneSheets.png | src/steps/visualize/annotate/AnnotationsSection.browser.test.tsx, src/steps/visualize/annotate/TooltipsSection.browser.test.tsx, src/steps/visualize/annotate/AnnotateTab.browser.test.tsx, src/steps/visualize/annotate/annotations.test.ts, src/steps/visualize/PhoneSheet.browser.test.tsx, src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx -t "switch keeps notes", src/steps/data/authoring.browser.test.tsx -t "annotation" | gpt-6.1-sol | pending |  | listed tests and `bun run typecheck` pass; `annotate-selection.browser.test.tsx` passes at the phase gate; screenshots at 1440×900 (text note selected; range selected; line with refused anchor; Tooltips open) and 390×844 (sheet with Add with values open) checked against Annotate.png, AnnotateVariants-1/-4/-5, AnnotatePhone.png, PhoneSheets.png |
+| c | L | src/steps/visualize/refine/RefineSections.tsx, src/steps/visualize/refine/RefineTab.tsx, src/steps/visualize/refine/ChartRefine.tsx, src/steps/visualize/refine/ColorsSection.tsx, src/steps/visualize/refine/LegendSection.tsx, src/steps/visualize/refine/HighlightRows.tsx, src/steps/visualize/refine/AxisSection.tsx, src/steps/visualize/refine/MarkSection.tsx, src/steps/visualize/refine/ChartRefine.browser.test.tsx, src/steps/visualize/refine/refine-operations.browser.test.tsx, src/steps/visualize/refine/SeriesColor.browser.test.tsx, src/ui/PalettePicker.tsx, src/ui/ColorField.tsx, src/specimen/StatusSpecimens.tsx, src/steps/visualize/refine/refine-sections-regressions.browser.test.tsx | contracts, src/core/refine/color-controls.ts, src/core/refine/legend-label-controls.ts, src/core/refine/palettes.ts, src/core/series-style.ts, plans/design/mocks/Main.dc.html, plans/design/renders/Main.png, plans/design/mocks/Pickers.dc.html, plans/design/renders/Pickers.png, plans/design/mocks/RefineHighlight.dc.html, plans/design/renders/RefineHighlight.png, plans/design/mocks/RefineBars.dc.html, plans/design/renders/RefineBars.png, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-3.png, plans/design/renders/RefineVariants-6.png, plans/design/mocks/Phone.dc.html, plans/design/renders/Phone.png, DESIGN.md | src/steps/visualize/refine/RefineSections.browser.test.tsx, src/steps/visualize/refine/ColorsSection.browser.test.tsx, src/steps/visualize/refine/LegendSection.browser.test.tsx, src/ui/PalettePicker.browser.test.tsx | gpt-6.1-sol | pending |  | `bun run test -- src/steps/visualize/refine src/ui/PalettePicker src/ui/inputs` and `bun run typecheck` pass; screenshots of Refine at 1440x900 for the bar sample in Highlight (against Main.png Colors), the revenue line in Highlight (RefineHighlight.png Colors), a stacked column Legend (RefineBars.png Legend), and a 51-category bar (RefineVariants-6.png Colors), plus the phone sheet at 390x844 (Phone.png), checked by the orchestrator |
+| d | M | src/core/operations/refine-marks.ts, src/core/operations/refine-legend-labels.ts, src/core/operations/refine-chart.ts, src/core/operations/refine-chart-spec.ts, src/core/refine/mark-controls.ts, src/core/refine/legend-label-controls.ts, src/core/refine/chart-controls.ts, src/core/refine/readers.ts, src/core/operations/refine-marks-regressions.test.ts | contracts, src/core/refine/controls.ts, src/core/series-style.ts, src/core/operations/refine-chart-edit.ts | src/core/operations/refine-marks.test.ts, src/core/operations/refine-labels.test.ts, src/core/operations/sorting-order.test.ts, src/core/refine/round-trip.test.ts | gpt-6.1-sol | pending |  | `bun run test -- src/core/operations/refine src/core/operations/sorting-order src/core/refine` and `bun run typecheck` pass |
+
+#### Scaffold for phase 3 (one commit, the orchestrator)
+
+#### phase 3 scaffold (07 part)
+1. `src/editor/canvas/design-review.ts`: move the body of `review` (`Preview.tsx:106-127`) into `designReview(spec: SupportedSpec, instance: ChartInstance | TableInstance | GeoMapInstance, container: HTMLElement): DesignDiagnostic[]`.
+2. `Preview.tsx` implements the contract: the edit mount passes `onSelect`/`onDeselect` (through `latest.current`) and `selectedElement` when given; `select(element)` calls `chart.select(element)` or `chart.deselect()` when the instance is a chart mounted with `editing`, else nothing; a `drawn()` callback replaces `review` at every call site (mount, update, MutationObserver) and calls `onReview(designReview(...))` then, for a chart, `onDrawn(chart.layout)`. Browser cases in `src/editor/canvas/preview-contract.browser.test.tsx` (mount `Preview` through `renderStudio` on `#/visualize/annotate` once 3/a lands; until then it mounts `Preview` directly with `editing`): `onDrawn` fires after mount and after an update with the new layout; `select` of an annotation element selects it (the engine's `getSelectedElement`, observed through `onSelect`); `select(null)` fires `onDeselect`.
+3. `src/editor/canvas/selection-route.ts` implemented, cases in `selection-route.test.ts` (annotation on Annotate → part; annotation on Refine → null; chrome on Annotate → null; repeated id → null).
+4. `src/ui/SelectList.tsx` stub (props below, renders `null`) and its export in `src/ui/index.ts`.
+5. `src/test/annotate-step.ts`: `openAddWithValues(studio)` (opens the "Add with values" head if `aria-expanded="false"`), `addTypedNote(studio, { kind: 'Text' | 'Range' | 'Line', anchors: string[], text: string })` (opens, presses the kind in group "Note type", fills the "Anchored at" inputs in order, the "Text"/"Label" field, presses "Add note"/"Add range"/"Add line"), `annotationList(studio)` (grid "Annotations"), `annotationRow(studio, label)` (row whose name starts with label). `src/test/canvas-step.ts`: move `pinObservation`, `details`, `yearSelect` and `choose2021` out of `canvas.browser.test.tsx` unchanged.
+6. Rewrite existing tests to the new behavior (they fail until the lanes land): `annotate-operations.browser.test.tsx` (delete `enableCanvasEditing`; tests open `#/visualize/annotate`; `:18-38` uses `addTypedNote({ kind: 'Text', anchors: ['2022-01-01', '300'], text: 'Peak' })`; Remove names "Remove Midpoint", "Remove First imported note", "Remove First note"; list queries use `annotationList`); `AnnotateTab.browser.test.tsx:15-23`, `:65-93` (typed add via helper; refusal case with `kind: 'Line', anchors: ['lots'], text: 'Target'` expecting the inline alert "Use a numeric anchor on a numeric axis."; empty list text "No notes yet."); `annotations.test.ts` (kind options `[['text','Text'],['range','Range'],['refline','Line']]`, drop `REFERENCE_AXIS_OPTIONS`); `authoring.browser.test.tsx:85-97` (open the disclosure before and after `leaveAndReturn`; Text kind, the "Anchored at" inputs "Anchor revenue", field "Text"), `:164-182` (open Annotate with `goToTab(studio, 'Annotate')` instead of the switch), `:220-223` (`addTypedNote({ kind: 'Line', anchors: ['20'], text: 'Target' })` — `noteAxes` gives the bar's x); `PhoneSheet.browser.test.tsx:75-109` (open the disclosure; field "Text"; the last field case scrolls "Text" inside the disclosure into view); `ChartTypeTab.browser.test.tsx:259-273` (`addSwitchNote` uses `addTypedNote`); `canvas.browser.test.tsx:169-180` becomes "entering Annotate clears the year filter" (choose 2021 on Refine, `goToTab(studio, 'Annotate')`, "Preview through" gone from the preview, no "Preview through year" button; back on Refine the select reads 2024); `state-ui.test.ts:22-29` becomes "entering Annotate clears the preview year" (routeChanged to annotate sets `previewYear: null`; to refine keeps it) and `:192` drops `editingSet`; `state.test.ts:19` drops `editing`.
+7. Typecheck, lint; dispatch.
+
+```ts
+// src/ui/SelectList.tsx (3/b implements): React Aria GridList, selectionMode 'single', selection follows press
+export interface SelectListProps<T> {
+  label: string;                         // accessible name, e.g. "Annotations"
+  items: readonly T[];
+  getKey: (item: T) => string;
+  getTextValue: (item: T) => string;     // row name, e.g. "Peak, Text"
+  selectedKey: string | null;
+  onSelect: (item: T) => void;           // press, Enter or Space on a row
+  children: (item: T) => ReactNode;      // row content; may hold buttons
+}
+```
+
+#### phase 3 test cases
+- (3/a, `src/editor/canvas-annotate.browser.test.tsx`) no "Edit chart elements" switch on any route (desktop and inside "Preview options" at 390px); on Annotate the title double-click edit works with undo "Edit the title"; Annotate → Publish → Refine: `pinObservation` pins on Publish and on Refine; toolbar hint reads "Double-click text to edit. Drag notes to move them." on Annotate and "Inspect values below. Open Annotate to edit text and notes on the chart." on Refine (assert the Annotate text gone first); a click on the chart title on Annotate selects it without moving it (download: `chrome.title` unchanged, undo disabled); a double-click note on the revenue chart is listed and its row selected; with a filter (year 2021 picked on Refine) the Annotate canvas is not in edit mode until the year is cleared (covered by the year case).
+- (3/a, node `selectors.test.ts`) `isCanvasEditing` true only for visualize/annotate with `previewSpec === spec`; `deskHint(route)` returns the two strings.
+- (3/b, `AnnotationsSection.browser.test.tsx`) hint "Double-click the chart where the note goes."; head meta "None" and "No notes yet." with no notes, "2" with two; typed Text, Range and Line each add by keyboard alone (Tab, Space, typing, Enter) with labels "Add the note “Peak”", "Add the range “Recession”", "Add a line at 300"; on a pie the typed Range adds nothing and shows "Range and Line need an axis of numbers or dates. Text notes still work."; rows read "<label>, Text|Range|Line"; a range with no label lists its start "2020"; pressing a row selects it (`aria-selected="true"`, the other row false) and shows its settings; "Anchored at" edit moves the note (download whole note) with "Move the note “Peak”"; "lots" in "Anchor revenue" shows "Use a numeric anchor on a numeric axis." under Anchored at and the note keeps its anchor; Text edit "Edit the note “Peak”"; connector off writes `connector: false` with "Remove the connector from the note “Peak”"; Show on phones on writes `responsive: false` with "Show the note “Peak” on phones" and hides the help; off shows the board help verbatim; range settings show "Label", "Range start year", "Range end year", "Show on phones" and no connector; line settings "Label", "Line value".
+- (3/b, phone) 320px Phone preset with two notes and Show on phones off for both: one label in place and numbered note "1" text below the chart; turn it on for the second: both labels in place, no numbered note.
+- (3/b, `TooltipsSection.browser.test.tsx`) collapsed meta "Default"; "Add a column" menu adds year then revenue, meta "year and revenue" (column names as in data); label "Revenue ($bn)" commits on blur; one undo step per change named "Show year and revenue in tooltips"; Remove year → "Show revenue in tooltips"; removing the last → "Use the default tooltip"; hint "Hover the chart on Refine to check."; open Refine, hover the 2024 Amazon point: the preview's `tooltip` role lists exactly year then "Revenue ($bn)" rows (if the engine tooltip has no `tooltip` role, `foreman defer`); on a project with an extra column Note, Publish says "The Note column stays in this project." before and lists Note among leaving columns after adding it to tooltips.
+- (3/b, phase gate, needs 3/a; `annotate-selection.browser.test.tsx`) start with the first note's row selected; click the second note on the chart: its row selected, first not; a note filtered out in Data (seed a note at 2019, Data filter year ≠ 2019) reads "<label>, Not on the chart", its row still selects and its anchor edits; Undo the filter clears the status.
+
+
+#### Scaffold brief items (06)
+
+1. `metadata.ts`: the phase 3 appends (section 2).
+2. `src/test/json-pointers.ts`: `changedPointers(before: unknown, after: unknown): string[]` (recurse into plain objects present on either side, a missing side read as `{}`; arrays and primitives compared whole by `JSON.stringify`; RFC 6901 escaping) and `isTouched(pointer: string, touches: readonly string[]): boolean` (equal, or under a touch).
+3. `src/core/refine/round-trip.test.ts` (below), failing for the phase 3 operations.
+4. `src/ui/PalettePicker.tsx` stub exporting `PalettePickerProps` and a component throwing "not implemented"; export from `src/ui/index.ts`. `PalettePickerProps = { label: string; options: readonly { id: string; name: string; colors: readonly string[] }[]; value: string; onChange(id: string): void }` (a React Aria `Select`; trigger shows the selected strip, options a strip plus name; `id` for Theme is `'theme'`).
+5. `ColorFieldProps` gains `swatches?: readonly string[]` (types only in the scaffold).
+6. DESIGN.md component rows: "Palette picker" (Select whose trigger and options show a strip of up to 7 swatches and the palette name; Pickers board) and "Color field swatches" (theme colors as a "Palette colors" group of pressed-state swatch buttons below the hue slider).
+7. Failing tests: `src/core/operations/refine-marks.test.ts`, `src/core/operations/refine-labels.test.ts`, `src/core/operations/sorting-order.test.ts`, `src/steps/visualize/refine/RefineSections.browser.test.tsx`, `src/steps/visualize/refine/ColorsSection.browser.test.tsx`, `src/steps/visualize/refine/LegendSection.browser.test.tsx`, `src/ui/PalettePicker.browser.test.tsx`.
+
+#### Round-trip test (`src/core/refine/round-trip.test.ts`, phase 3 scaffold)
+
+For every gallery type except table, for every operation in `refineOf(refineProject(type).spec)`, for each representative input in the table below that the type admits: run through `applyOperation` with the deterministic context; when ok, assert `REFINE_CONTROLS[name].read(after, parsed)` deep-equals `operations[name].parse(input)`, and every pointer in `changedPointers(before.spec, after.spec)` is `isTouched` by `touches(before chart, parsed)` (minus `/chartType`, which is not in the spec); when refused, the case must be in the expected-refusal list in the file (written out: e.g. `mark.setStack` on area without a series is not in the fixtures, so no entry). Also asserted: every listed op has a `REFINE_CONTROLS` entry and is registered in `operations`.
+
+Representative inputs: axis ops on each existing axis (`title:'T'`, `shown:false`, `format:',.1f'`, `choice:'true'`); `labels.setEndpointLabels {choice:'off'}`; `labels.setDataLabels {choice:'all'}`; `labels.setFormat {format:',.0f',prefix:'$',suffix:'bn'}` (arcs `{format:'.0%'}`); `labels.setPlacement {placement:'inside'}`; `colors.setSeriesColor {ref: series:<first name>, color:'#d9622b'}`; `colors.setPalette {scheme:'blue'}` then `{scheme:null}`; palette then highlight and highlight then palette as two sequences; `colors.setSingleColor {color:'#1b7fa3'}` (types without a series only); `colors.setHighlight {values:[<first name>]}`; `legend.setPosition {position:'top'}`; `legend.setShown {choice:'off'}`; `mark.setStack` each choice; percent on a value axis with and without an axis format; `bars.setSpacing {percent:30}` on bar and on a column whose x is temporal; `lines.setWidth {width:3}` (line built with no Group by) and `lines.setSeriesStyle {ref: series:Acme, lineStyle:'dashed'}`; `sorting.setOrder` each `by` on the category axis.
+
+#### Test cases (phase 3, 06)
+
+Node (3/d):
+- `mark.setStack {choice:'grouped'}` on stacked-bar: value channel `x.stack: null`, derived `grouped-bar`; label "Group the bars". `'stacked'` on grouped-column: `y.stack: 'zero'`, "Stack the columns". `'percent'` on stacked-bar with no format: `x.stack: 'normalize'`, `x.axis.format: '.0%'`; label "Show bars as share of total". Percent with `x.axis.format: ',.1f'` keeps it. On stacked-area `'grouped'`: `y.stack: null`, "Overlap the areas"; `'stacked'` "Stack the areas"; `'percent'` "Show areas as share of total". On area with no series: refused "Choose a Group by column in Chart type first." Guard: line "Stack mode does not apply to a line chart."
+- `bars.setSpacing {percent:20}` on bar: `y.scale.paddingInner: 0.2`, label "Set bar spacing to 20%"; on column (ordinal x) `x.scale.paddingInner`, "Set column spacing to 20%"; on column with temporal x: `x.scale.padding: 0.2`. `{percent:95}`: input “percent” must be between 0 and 90. Guard on line: "Bar spacing does not apply to a line chart."
+- `lines.setWidth {width:3}` on a line with no series: mark becomes `{ type:'line', strokeWidth:3 }` (object mark spread); "Set line width to 3". `{width:9}`: input “width” must be between 0.5 and 8.
+- `lines.setSeriesStyle {ref:'series:Acme', lineStyle:'dashed'}`: `seriesStyles.Acme.lineStyle 'dashed'`, `seriesStyles.Other` kept; "Dash the Acme line". `'dotted'` "Dot the Acme line"; `'solid'` "Make the Acme line solid"; `{strokeWidth:3}` "Set the Acme line width to 3"; both fields "Change the Acme line style". Unknown series: "There is no Zeta series in this chart." No field given: input “lineStyle” or “strokeWidth” is required.
+- `labels.setFormat {prefix:'$',suffix:'bn'}` on bar: `labels: { color:'#333333', prefix:'$', suffix:'bn' }`; "Set label prefix to “$” and suffix to “bn”". `{format:',.0f'}` "Set label format to “,.0f”". All three: "Set label format to “,.0f”, prefix to “$” and suffix to “bn”". `{prefix:''}` deletes `labels.prefix`; label "Clear the label prefix" ("Clear the label suffix", "Clear the label format"; with other fields set, the cleared one reads "no prefix", e.g. "Set label format to “,.0f” and no prefix"). `{format:'.1%%'}`: input "“.1%%” is not a number format, such as ,.1f." Labels hidden (`labels:false`): "Show value labels first." Prefix on pie: "Slice labels take a number format only, not a prefix or suffix." Guard on line: "Label format does not apply to a line chart."
+- `labels.setPlacement {placement:'inside'}` on bar: "Place labels inside the bars"; `'outside'` "Place labels outside the bars"; `'adaptive'` "Place labels automatically"; columns say "columns". Hidden: "Show value labels first." Guard on dot: "Label placement does not apply to a dot plot."
+- `sorting.setOrder` on bar (category y): `{axis:'y',by:'value',descending:true}` writes `y.sort: '-x'`, "Sort the bars by value, largest first"; ascending `'x'`, "..., smallest first"; on column `'-y'`/`'y'`, "columns"; `by:'name'` `'ascending'` "Sort the bars by name, A to Z", descending "Z to A"; `by:'data'` `null` "Use data order for the bars"; `by:'manual', order:['Core','Acme','Beta']` writes the list, "Put the bars in a hand-set order". `by:'data', descending:true`: input “descending” must be false for data order. Same for manual. Manual missing or repeating a name: input “order” must name every category exactly once. On dot/lollipop/range the noun is "categories". Quantitative axis: "Category sorting requires a category field on the vertical axis." Guard on line.
+
+Browser (3/c), `renderStudio` and role queries:
+- `RefineSections.browser.test.tsx`: full section heading list (Section head button names, `meta` included as today's ChartRefine test does) for: bar sample "A clear comparison": Horizontal axis, Vertical axis, Colors One color, Labels, Sorting Data order; revenue line (default sample, which has an authored `scale.range`): Horizontal axis, Vertical axis, Colors Series, custom colors, Labels, Legend Automatic; a stacked bar (choose Stacked bar in Chart type on the revenue sample): Horizontal axis, Vertical axis, Colors, Labels, Sorting, Legend; pie (seeded `project` shaped exactly as `chartType.choose` writes it, since filtering the revenue sample to one year through the UI is impractical): Colors, Labels, Legend; scatter: Horizontal axis, Vertical axis, Colors, Labels, Legend. No "Field", "Color by" select, "Small multiples" or "Interval endpoint" control in any Refine section (scoped to the Refine tabpanel).
+- `ColorsSection.browser.test.tsx`: highlight Amazon on the revenue line: Color mode "Highlight", tick "Highlight Amazon"; Undo label "Highlight Amazon"; the four other rows show "<name> is muted"; the chart's legend or endpoint labels still name all five; Undo restores the document's `scale.range` (five custom colors) exactly. Bar sample: Color by "Highlight", choose "Highlighted bar" India: Undo "Highlight India"; section meta "India highlighted". Bar sample "Bars" mode: "Bar color" hex `#1b7fa3` + Enter writes `encoding.color.value` and removes `mark.fill`, Undo "Use one color, #1b7fa3". One color is refused inline on a stacked bar (via API is the guard; in the UI the row is absent): assert the "Bar color" row is absent on the stacked bar and present on the bar. Palette: choose "Blues" in "Palette" on the revenue line: Undo "Use the Blues palette", rows' swatches change. 13 categories (seeded bar colored per category): "Colors repeat after 12. Consider highlighting a few." 21 categories: also "Rows for single colors stop at 20 series; this chart has 21 categories." and no rows.
+- `LegendSection.browser.test.tsx`: revenue line: Legend position "Top" writes `legend.position:'top'`, Undo "Move the legend to the top"; Legend shown "Hidden" → "Hide the legend"; help "Hidden while endpoint labels name the lines." shown on the revenue line with Legend shown Automatic, absent after choosing Shown.
+- `PalettePicker.browser.test.tsx`: options named by palette name; keyboard choose calls `onChange` once with the id; the trigger is named "Palette" and shows the selected name.
+- Rewritten existing tests (3/c owns): `ChartRefine.browser.test.tsx` section-order cases replaced by `RefineSections.browser.test.tsx` (old asserted line: axes, Colors, Labels, Lines; bar: + Bars, Sorting; new lists above assert the same sections that remain, Lines and Bars arrive in phase 5); "Small multiples splits the chart by company" deleted (covered by `chart-type-operations.browser.test.tsx:167`). `refine-operations.browser.test.tsx`: "refusing one color" and "splitting by company clears the color field refusal" and "a column named __none__ can be chosen as Color by" stay in that file but drive the Chart type tab's Group by instead of the removed Refine "Color by" select (the `__none__` case has no twin elsewhere, so it is rewritten, not deleted); the blank series row is named "Blank series color" and its undo label stays "Set the blank series color to <hex>". `SeriesColor.browser.test.tsx`: names change from "Color for Amazon" to "Amazon color"; assertions unchanged.
+
+##### Lane 3/a brief
+1. `state.ts`: delete `editing` (field, doc, initial, action `editingSet`); `selectionResets` doc drops "turning editing on or off". `canvasReducers.ts`: delete `editingSet`; `previewYearChanged` sets only `previewYear`; `routeChanged` also sets `previewYear: null` when `route.name === 'visualize' && route.tab === 'annotate'`, and keeps state identity otherwise as today. Check: `bun run test -- src/editor/state`.
+2. `selectors.ts`: `isCanvasEditing(route: EditorRoute, previewSpec: SupportedSpec, spec: SupportedSpec): boolean` and `deskHint(route: EditorRoute): string` (Annotate: "Double-click text to edit. Drag notes to move them."; else "Inspect values below. Open Annotate to edit text and notes on the chart."). Check: `bun run test -- src/editor/state/selectors`.
+3. `Canvas.tsx`: `Paper` computes `editing = useShownValue(isCanvasEditing(route, previewSpec, spec), isHidden) ?? false` and passes to `Preview`: `editing`, `onSelect` (via `routeSelection`; on a result dispatch `partSelected` and `navigate({ name: 'visualize', tab })` when `tab` differs), `onDeselect` (`refFromElement` → `partDeselected`), `onDrawn` (when `previewSpec === spec` and the spec is a chart: `placementReported(unplacedAnnotationIds(chart, layout))`, else `placementReported([])`), `selectedElement` (`state.selectedPart ? elementFromRef(state.selectedPart, spec) : null`). `useCanvasEdit`: after a successful append (`apply` returns true) dispatch `partSelected({ kind: 'annotation', id })`. `EditHint` renders `deskHint(route)` and only below `lg` (`lg:hidden`), and only for charts with data. Remove `EDITING_HINT`/`READING_HINT`. Keep the file under 250 lines by moving `useCanvasEdit` and the new select/draw handlers into `src/editor/canvas/useCanvasParts.ts` (owned by 3/a; add to Owns at dispatch).
+4. `CanvasToolbar.tsx`: delete `EditSwitch` and the `Switch` import; the year control renders only when `years.length > 1` and the route is not visualize/annotate (desktop and popover); from `lg` up a `<span className="type-label text-ink-2">{deskHint(route)}</span>` sits after `WidthControls` and before `HistoryControls` when the spec is a chart with data. Update the module doc comment.
+5. Regressions file: a case per bug found, or "a hidden canvas does not remount when the route changes from Annotate to Data" (the chart SVG element is the same object after returning).
+- Out of scope: the inspector list and settings (3/b), `Preview.tsx` (scaffold), selection on other tabs (RFC 06 phase 7).
+- Done when: the Tests column passes (`bun run test -- src/editor/canvas-annotate src/editor/canvas.browser src/editor/state`, `bun run test -- src/steps/visualize/annotate/annotate-operations -t "title|temporal|canvas"`, `bun run test -- src/steps/data/authoring -t "direct title"`), `bun run typecheck`, screenshots.
+
+##### Lane 3/b brief
+1. `src/ui/SelectList.tsx`: GridList with `selectionMode="single"`, `selectedKeys` from `selectedKey`, `onAction`/`onSelectionChange` → `onSelect`; rows use `ReorderList`'s `ROW_CLASSES` look (`option-row`, `data-selected:border-l-accent data-selected:bg-panel`, 2px accent leading rule); no drag. One line in the choices report (new primitive). Browser cases in the lane's section test (selection by press and by Enter).
+2. `annotations.ts`: `ANNOTATION_KIND_OPTIONS` `[text 'Text', range 'Range', refline 'Line']`; delete `REFERENCE_AXIS_OPTIONS`; `annotationLabel(note)`: text → `text`; else non-empty `label`; else `anchorText` of `x1 ?? y1` (range) or `x ?? y` (line); `TYPE_WORDS = { text: 'Text', range: 'Range', refline: 'Line' }`; `rangeLineReason(spec): string | undefined` = "Range and Line need an axis of numbers or dates, and a <name> has none. Text notes still work." with `<name>` = `chartTypeDef(deriveChartType(spec))?.name.toLowerCase() ?? 'chart'`, undefined when `noteAxes` gives both.
+3. `AddWithValues.tsx` (inside `<Section title="Add with values" defaultExpanded={false}>`): `Field label="Type"` with `Segmented label="Note type"` over the kinds; "Anchored at" row: Text → two `TextField`s "Anchor <x field>", "Anchor <y field>"; Range → "Range start <field>" "to" "Range end <field>" on `noteAxes(chart).range`; Line → "Line value" on `noteAxes(chart).line`; then "Text" (Text kind) or "Label" field; button "Add note"/"Add range"/"Add line" (disabled while text is blank). Drafts persist with `useAuthoringDraft` keys `annotation.kind`, `annotation.x`, `annotation.y`, `annotation.start`, `annotation.end`, `annotation.text` (default kind `'text'`). Submit through `applyInDialog`; refusal shown under the Type field's group as today (`Field error`); success clears text. On a chart with `rangeLineReason`, choosing Range or Line shows that sentence instead of the anchor fields and no Add button.
+4. `AnnotationList.tsx`: `SelectList label="Annotations"` over `chart.annotations` (rows keyed by id, index fallback), text value `${label}, ${state.unplaced.includes(id) ? 'Not on the chart' : TYPE_WORDS[type]}`, content: label (truncate), muted type word or status, "Remove" (`aria-label` `Remove ${label}`; note without id keeps today's notice "This note needs an id. Give it one in View JSON."). Press: `dispatch({ type: 'partSelected', part })` then `previewRef.current?.select(elementFromRef(part, spec))`. Empty: "No notes yet.".
+5. `AnnotationSettings.tsx`: for the note `findNote`-ed from `state.selectedPart` (nothing when absent), per board: text note → "Text" (`DraftTextField`, stack), "Anchored at" (two `DraftTextField width="short"` named as in step 3), `Checkbox` "Draw a connector to the anchor" (checked when `connector !== false`), `Checkbox` "Show on phones" (checked when `responsive === false`) plus, when unchecked, the help paragraph without "Here it is note 1."; range → "Label", start/end, "Show on phones"; line → "Label", "Line value", "Show on phones". Each commit is one `annotation.update` via `applyInDialog`; a refusal shows under that field (`Field error`), cleared on the next success.
+6. `AnnotationsSection.tsx`: `Section title="Annotations" meta={count || 'None'}` with, in order: hint paragraph ("Double-click the chart where the note goes." with `pointer-coarse:hidden`, "Double-tap the chart where the note goes." with `hidden pointer-coarse:inline`), `AddWithValues`, `AnnotationList`, `AnnotationSettings`.
+7. `TooltipsSection.tsx` (charts only): `Section title="Tooltips" defaultExpanded={false} meta={fields.length ? namesText(fields) : 'Default'}`; header row "Column", "Label", "Format"; one row per channel of `encoding.tooltip`: column name, `DraftTextField` "<field> label in the tooltip" (value `title ?? field`; a commit equal to the field name writes no title), `DraftTextField` "<field> format in the tooltip", text Button "Remove" named "Remove <field> from the tooltip"; `Menu label="Add a column"` with trigger `Button` "Add a column" listing `encodingFields(spec)` not yet chosen; hint "Hover the chart on Refine to check.". Every change calls `tooltip.set` with the whole list via `apply`.
+8. `AnnotateTab.tsx`: `TextSection`, then for charts `AnnotationsSection`, `TooltipsSection`.
+- Out of scope: Canvas, state, Preview (3/a and scaffold); phone hide and placement tools (phase 7); unit suffixes; reordering tooltip columns.
+- Done when: the Tests column passes (`bun run test -- src/steps/visualize/annotate src/steps/visualize/PhoneSheet`, `bun run test -- src/steps/visualize/chart-type/ChartTypeTab -t "switch keeps notes"`, `bun run test -- src/steps/data/authoring -t "annotation"`), `bun run typecheck`, screenshots.
+
+phase 3 file conflicts: `authoring.browser.test.tsx`, `annotate-operations.browser.test.tsx` and `AnnotateTab.browser.test.tsx` are needed by both lanes — fixed by the scaffold rewriting them and lanes running them with `-t` filters, owning none. `src/ui/index.ts` (3/b's `SelectList`, 06's 2c `PalettePicker`) — scaffold adds both exports. `state.ts` is 2a-only; 3/b only dispatches existing actions. The selection and "Not on the chart" cases need both lanes and run at the phase gate.
+
+
+
+Shared files: none. `ui/index.ts` and DESIGN.md are scaffold edits. `refine-legend-labels.ts` and `legend-label-controls.ts` were 1/d's in phase 1 and are only 3/d's in phase 3. 3/c reads only phase 1 readers, so it never waits on 3/d; the round trip needs only 2d.
+
+##### Lane 3/c brief: Refine renders the type's sections; Colors and Legend
+
+Goal: Refine shows only the sections the chart's type lists, in `SECTION_ORDER`, with no field pickers; Colors and Legend match the boards.
+
+1. `RefineSections.tsx` (new): `RefineSections({ chart }: { chart: ChartSpec })` reads `refineOf(spec)` and renders, in order: `axes` as `<AxisSection axis="x">` then `axis="y"`; `colors` `<ColorsSection>`; `labels` `<LabelsSection>`; `areas` `<MarkSection>`; `sorting` `<SortingSection>` (only when an axis is nominal or ordinal, as today); `legend` `<LegendSection>`. `bars`, `lines`, `slices`, `points` render nothing until phase 5. Each section receives `operations: readonly OperationName[]` for its section (prop added to every section component it renders; existing sections ignore it except where below). `ChartRefine.tsx` becomes `<RefineSections chart={chart} />`. `RefineTab.tsx` unchanged unless the import needs it.
+2. Field pickers removed: `AxisSection.tsx` deletes the "Field" select and the "Interval endpoint" select (and `fieldOptions` imports); `MarkSection.tsx` deletes the "Panels" / "Small multiples" select, so it holds only "Area comparison" (title stays `markSectionTitle`). Nothing else in these two files changes.
+3. `ColorsSection.tsx` (keep under ~200 lines; put the highlight list in `HighlightRows.tsx`). Content by `colorModeOf` and type, from the boards:
+   - Bar-style charts (derived bar, column, split-bars; Main, Pickers, Selected renders): Segmented "Color by" with "Bars" and "Highlight" (value Highlight when mode is highlight). Bars: "Palette" `PalettePicker` only in category mode; "Bar color" row: `ColorField label="Bar color"` with `swatches` = theme colors, value `singleColorOf(chart)`, calling `colors.setSingleColor`; in category mode, one row per category (up to 20) `ColorField label="<name> color"` calling `colors.setSeriesColor`. Highlight: Select "Highlighted bar" (options = categories) calling `colors.setHighlight { values: [v] }`; row "Highlight color" with static text "Theme highlight" and help "The highlight uses the theme’s color for now." Choosing "Highlight" with nothing highlighted applies the first category; choosing "Bars" calls `colors.setHighlight { values: [] }`.
+   - Series charts (series field present) and arcs (RefineHighlight, RefineVariants-3): Segmented "Color mode" with "Series" and "Highlight". Series: "Palette" picker (`colors.setPalette`, id 'theme' maps to null), then up to 20 rows `<name> color`. Highlight: `HighlightRows`: per series a checkbox "Highlight <name>" (ticking calls `colors.setHighlight` with the new full list, in series order), a static swatch `role="img"` named "<name> color, <hex>" on ticked rows, and on others the gray square `role="img"` named "<name> is muted"; help "Ticked series keep their color and the rest are drawn in gray." Choosing Highlight applies the first series; choosing Series turns highlight off.
+   - Charts with no series and no bar-style (line, area, point, lollipop, dot, histogram, range without Group by): one row `ColorField label="Chart color"` on `colors.setSingleColor`.
+   - Notes (RefineVariants-6): more than 12 names: "Colors repeat after 12. Consider highlighting a few."; more than 20: "Rows for single colors stop at 20 series; this chart has N categories." (N series on series charts) and no rows.
+   - Meta: single "One color"; category "N categories"; series "Series, <palette> palette" with Theme as "theme" and an authored range "Series, custom colors"; highlight one "<v> highlighted", several "N highlighted".
+   - Rows render only when their operation is in `operations`. Refusals from `applyInDialog` show inline under the Colors section as today's `fieldError` pattern (`ColorsSection.tsx:42-58`), cleared on any project change.
+   - Swatch reading failure keeps today's `useSeriesColors` logging.
+4. `src/ui/ColorField.tsx`: `swatches` renders a `role="group"` named "Palette colors" below the hue slider in the popover, one button per color named the hex, `aria-pressed` when equal to the draft; pressing sets the draft (committed on close, so still one undo step). Existing names and behavior unchanged.
+5. `src/ui/PalettePicker.tsx` per the scaffold contract (React Aria Select, no native select, 28px trigger, `type-data` not needed). Add a "Palette picker" entry to `src/specimen/StatusSpecimens.tsx`.
+6. `LegendSection.tsx` (RefineBars): title "Legend"; meta "Hidden" when `legendShownOf` is off, else the position label; Segmented "Legend position": Automatic, Top, Right, Bottom (+ the authored extra, labelled "Top left", "Bottom right" or "Inline"); Segmented "Legend shown": Automatic, Shown, Hidden (values auto, on, off); help "Hidden while endpoint labels name the lines." when the mark is line or area, the chart has a series, `endpointLabelsValue` is not off, and shown is auto.
+7. Rewrite the existing tests listed in the phase 3 test cases; create `refine-sections-regressions.browser.test.tsx` with one case: a split bars chart shows no Legend section.
+
+Out of scope: Labels, Bars, Lines, Sorting and axis content (phase 5, phase 6); E2. Done when: the row's command plus the screenshots.
+
+##### Lane 3/d brief: marks, labels and sorting operations
+
+Goal: stack mode, spacing, line width and dash, label format, affixes and placement, and value/name/manual sorting as guarded operations with controls.
+
+1. `refine-marks.ts`: `mark.setStack` `{choice:'stacked'|'grouped'|'percent'}`; `bars.setSpacing` `{percent:number}` (integer 0 to 90); `lines.setWidth` `{width:number}` (0.5 to 8); `lines.setSeriesStyle` `{ref, lineStyle?, strokeWidth?}` (strokeWidth 0.5 to 8). Value channel: x when horizontal, else y. Behavior and labels exactly as the phase 3 node cases; every op starts with `requireRefineOperation`; spread existing objects.
+2. `refine-legend-labels.ts`: `labels.setFormat` `{format?, prefix?, suffix?}` validated in `parse` (`buildD3Formatter(format) === null` is the input error with the board sentence); `labels.setPlacement` `{placement:'adaptive'|'inside'|'outside'}`.
+3. `refine-chart.ts`: `sorting.setOrder` `{axis, by:'data'|'value'|'name'|'manual', descending:boolean, order?:string[]}` after `sorting.setCategoryOrder` (both stay); spec builder `withSortOrder` in `refine-chart-spec.ts`. Leave `mark.setAreaComparison` and `sorting.setCategoryOrder` untouched (retired in the phase 5 cleanup).
+4. Readers in `readers.ts`: `stackOf(chart): 'stacked'|'grouped'|'percent'` (normalize: percent; null or false: grouped; else stacked); `spacingOf(chart): number` (paddingInner or padding times 100, rounded; else 20); `lineWidthOf(chart, series?: string): number` (series style, mark strokeWidth, else 2); `lineStyleOf(chart, series): 'solid'|'dashed'|'dotted'`; `sortOf(chart, axis): {by, descending, order?}` (`'-x'`/`'-y'` value descending; `'x'`/`'y'` value ascending; `'ascending'`/`'descending'` name; array manual; null or absent data). `labelAffixesOf(chart): {format?, prefix?, suffix?}`, `labelPlacementOf(chart)`.
+5. Controls: `MARK_CONTROLS` (`mark.setStack` touches `[/encoding/<value>/stack, /encoding/<value>/axis/format]`; `bars.setSpacing` `[/encoding/<category>/scale/paddingInner, /encoding/<category>/scale/padding]`; `lines.setWidth` `[/mark]`; `lines.setSeriesStyle` `[/seriesStyles/<escaped name>]`); `LEGEND_LABEL_CONTROLS` adds `labels.setFormat` `[/labels/format, /labels/prefix, /labels/suffix]`, `labels.setPlacement` `[/labels/placement]`; `CHART_CONTROLS` adds `sorting.setOrder` `[/encoding/<axis>/sort]`. `read` returns the parsed shape (for setFormat only the fields present in the input).
+6. `refine-marks-regressions.test.ts` with one case: value sort on a stacked bar writes `-x` and compiles with the bars ordered by stack total (the risk the RFC names); assert the compiled y order.
+
+Out of scope: UI; axis ops; retiring old ops. Done when: the row's command, including the round trip.
+
+
+### Phase 4: OpenChart selection, placement tools, note visibility, source links, table and map descriptions (release 9.5.0)
+
+Repo: `/Users/riley/Projects/openchart`. Starts after 9.4.0 is released and OpenChart main is merged back into `sprint/refine-annotate`. Lane branches `sprint/refine-annotate-eb-a` to `-eb-d`; tag `ra-phase-4`.
+Demo: story "Testing / Selection and placement" (scaffold): a line chart with a mode switch (Read, Select, Edit) that calls `setInteraction` (the chart does not flash or replay its entrance; hover tooltips work in all three); in Select, clicking the y axis outlines it in the story's accent and logs `{ type: 'axis', axis: 'y', path: '/encoding/y/axis' }`, clicking a line logs `{ type: 'series', series: 'Germany', path: '/encoding/color' }`; in Edit, the Text, Range and Line buttons arm a tool; a drag across three months draws a preview band, opens a text box, and on Enter logs one transaction `add /annotations/- { type: 'range', x1: '2024-03-01…', x2: '2024-05-31…', label: '…' }`; Escape disarms and the button un-presses through `onPlacementToolChange(null)`; a note with `responsive: 'hide'` disappears below 400 px; the source line "Eurostat" is a link.
+
+Depends on: phase 2
+
+#### EB contracts (scaffold commit)
+
+```ts
+// packages/core/src/types/events.ts: ElementRef gains
+| { type: 'axis'; axis: 'x' | 'y' | 'y2'; /** `/encoding/x/axis` or `/encoding/y/axis`; absent for y2 */ path?: string }
+| { type: 'series'; /** the series key; null on a chart with one unnamed series */ series: string | null;
+    /** `/encoding/color` when color is encoded, else `/mark` */ path?: string }
+// elementRef gains: axis(axis, path?), series(series, path?).
+
+/** An annotation tool the host arms in edit mode. `axis` fixes a range's or line's direction. */
+export interface AnnotationPlacementTool {
+  type: 'text' | 'range' | 'refline';
+  /** range: absent means the drag direction decides. refline: absent means 'y' when the y scale
+   *  is continuous, else 'x'. Ignored for text. */
+  axis?: 'x' | 'y';
+}
+// ChartEventHandlers gains:
+  /** The engine disarmed or changed the placement tool (Escape, a finished placement, or leaving
+   *  edit mode). Not called for the host's own setPlacementTool calls. */
+  onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
+
+// packages/core/src/types/spec.ts
+// AnnotationBase.responsive becomes:
+  /** At compact widths (below 400 px): true (default) thins or demotes the note to a footnote,
+   *  false always shows it, 'hide' leaves it out entirely. */
+  responsive?: boolean | 'hide';
+export interface ChromeText {
+  /* text, style, offset unchanged */
+  /** Makes the text a link. http, https and mailto only; opens in a new tab. */
+  href?: string;
+}
+/** An author-written description for assistive technology. */
+export interface A11yDescriptionConfig { description?: string }
+// A11yConfig extends A11yDescriptionConfig (its own `description` field moves to the base, doc unchanged).
+// TableSpec gains:   a11y?: A11yDescriptionConfig;
+// GeoMapSpec gains:  a11y?: A11yDescriptionConfig;
+
+// packages/core/src/types/layout.ts
+// ResolvedChromeElement gains:  href?: string;
+// TableLayout.a11y becomes:     { caption: string; summary: string; description: string | null };
+
+// packages/vanilla/src/mount-types.ts
+// MountOptions gains:
+  /** Outline color for the selected element in select and edit modes. Defaults to the theme's first categorical color. */
+  selectionColor?: string;
+// ChartInstance gains:
+  /** Switches read, select or edit mode in place: no remount, no entrance replay, reader state kept. */
+  setInteraction(mode: InteractionMode): void;
+  /** The current interaction mode. */
+  getInteraction(): InteractionMode;
+  /** Arms an annotation tool in edit mode, or disarms with null. Ignored outside edit mode. */
+  setPlacementTool(tool: AnnotationPlacementTool | null): void;
+  /** The armed tool, or null. */
+  getPlacementTool(): AnnotationPlacementTool | null;
+
+// packages/vanilla/src/interactions/gesture-edit.ts: the add gesture becomes
+| { type: 'add'; annotation: Annotation }
+
+// packages/vanilla/src/interactions/placement.ts (scaffold stub; EB/b implements)
+export interface PlacementSession {
+  attach(svg: SVGSVGElement, layout: ChartLayout): void;
+  detach(): void;
+  setTool(tool: AnnotationPlacementTool | null): void;
+  getTool(): AnnotationPlacementTool | null;
+  destroy(): void;
+}
+export function createPlacementSession(deps: {
+  root: HTMLElement;
+  emit: (gesture: GestureEdit) => void;
+  onToolChange: (tool: AnnotationPlacementTool | null) => void;
+}): PlacementSession;
+```
+
+Wrapper props (React `Chart.tsx`, Vue `Chart.ts`, Svelte `Chart.svelte`): `selectionColor?: string`, `onPlacementToolChange` (through the existing handler pass-through), and `interaction` changes call `setInteraction` instead of recreating.
+
+Exports: `AnnotationPlacementTool`, `A11yDescriptionConfig` from core (and the engine/vanilla re-export blocks).
+
+#### EB scaffold brief (one agent on `sprint/refine-annotate`, one commit)
+
+1. Add the types above with their JSDoc; `elementRef.axis` and `elementRef.series` in `events.ts` (`:86-118`); exports.
+2. Fix every exhaustive `ElementRef` switch the typecheck flags (`interactions/selection.ts` `findElementByRef` `:17` and ref equality near `:220`, table code): return the existing "no target" value for `axis` and `series`.
+3. `interactions/placement.ts`: the stub keeps the tool in a variable (`setTool` stores, `getTool` returns) and does nothing else. `mount.ts`: create the session once per mount (`root` = the chart wrapper, `emit` = the same gesture-to-transaction path the edit session uses, `onToolChange` = `options.onPlacementToolChange`); call `attach` after each render when the mode is `edit` and `detach` in the render disposers (`renderDisposers`); `setPlacementTool` stores through the session only in edit mode; `getPlacementTool`; `getInteraction` returns the mode; `setInteraction` throws `new Error('setInteraction is not implemented')` (EB/a). `destroy` calls `placement.destroy()`.
+4. `gesture-edit.ts`: widen `add`; `edit-transactions.ts` needs no change beyond what the typecheck flags (it already writes `edit.annotation`).
+5. `chart-editing.ts`, the SVG click handler (`:233-250`): when the target is inside `a.oc-chrome-link`, call `event.preventDefault()` before building the ref, so a link selects instead of navigating in select and edit modes.
+6. `packages/core/src/styles/placement.css` (empty, with a header comment) imported from `styles/index.css`.
+7. `TableLayout.a11y.description: null` in `engine/src/tables/compile-table.ts` (EB/c fills it).
+8. Story `examples/src/testing/selection-placement.stories.tsx`: the demo, written against the contracts (mode switch, three tool buttons that read `onPlacementToolChange`, an event log, a `responsive: 'hide'` note, a source with `href`), `animation: false`.
+9. `bun run generate`; gate once; record SHA and time.
+
+#### EB test cases
+
+Selection (EB/a, `packages/vanilla/src/__tests__/select-axis-series.test.ts`):
+- select mode: clicking a y tick label calls `onSelect({ type: 'axis', axis: 'y', path: '/encoding/y/axis' })`; the x axis title gives `axis: 'x'`, `/encoding/x/axis`; a y2 axis in a dual-axis layer gives `{ type: 'axis', axis: 'y2' }` with no path.
+- clicking a line, an area, a bar or a point of series "Germany" gives `{ type: 'series', series: 'Germany', path: '/encoding/color' }`; a single-series bar chart gives `{ type: 'series', series: null, path: '/mark' }`.
+- a click on an annotation, chrome text, legend entry and legend still gives today's refs (regression on `selection-events.test.ts`); empty plot area deselects.
+- the selection overlay for an axis is one rect around the axis group; for a series, one rect per mark element of that series (at most 200); `selectionColor: '#ff0000'` strokes them red; without it the stroke is `theme.colors.categorical[0]` (today's).
+- `select({ type: 'axis', axis: 'y' })` and `select({ type: 'series', series: 'France' })` draw the overlay and `getSelectedElement()` returns the ref; a series not in the chart is a silent no-op (as today).
+- Tab order is chrome, annotations, legend, then x axis, y axis, y2; series are not in the Tab order; Enter on an axis does not open a text box; Delete on an axis or series emits no transaction.
+- hover outline: axes get the hover outline; series marks do not (reader hover emphasis shows them).
+- with select mode, hovering a mark still shows its tooltip, the crosshair still follows on a line chart, and a legend click still toggles the series and also selects the entry (regression, now asserted together in one test).
+- `onMarkClick` still fires on a mark click in select mode.
+
+setInteraction (EB/a, `packages/vanilla/src/__tests__/set-interaction.test.ts`):
+- `createChart(…, { interaction: 'read' })` then `setInteraction('select')`: the same SVG root element stays in the container (identity check), no entrance animation class is re-applied, and a click on the y axis now calls `onSelect`.
+- `select` → `edit`: drags and nudges work; `edit` → `read`: clicks no longer select, the selection overlay is gone, `onDeselect` is not called, and an armed placement tool is disarmed with `onPlacementToolChange(null)`.
+- `select` → `edit` keeps the current selection; a legend series hidden by the reader stays hidden across every switch; `setHighlight` state survives.
+- `getInteraction()` reflects each switch; `setInteraction` with the current mode does nothing (no re-render).
+- after `destroy()`, `setInteraction` is a no-op.
+
+Wrappers (EB/d, `packages/react/src/__tests__/chart-interaction.test.tsx`, `packages/vue/src/__tests__/chart-interaction.test.ts`, `packages/svelte/src/__tests__/chart-interaction.test.ts`): changing the `interaction` prop calls `setInteraction` and does not recreate (the container's SVG root is the same node); adding an `onEdit` listener with no `interaction` prop switches the inferred mode in place too; `selectionColor` reaches the mount; `onPlacementToolChange` is called; a theme change still recreates (regression).
+
+Placement (EB/b, `packages/vanilla/src/__tests__/placement.test.ts`, happy-dom with `getBBox`/`getScreenCTM` stubs as `annotation-gestures.test.ts` does):
+- outside edit mode `setPlacementTool({ type: 'text' })` is ignored and `getPlacementTool()` is null.
+- armed: a transparent `rect.oc-placement-surface` covers `layout.area`, the chart root has class `oc-chart--placing`, and the surface has focus; hovering a mark under it shows no tooltip.
+- text: a click at a point on a temporal x / linear y line chart opens the text box at the click; typing "Peak" and Enter emits one transaction `{ ops: [{ op: 'add', path: '/annotations/-', value: { type: 'text', x: '<ISO>', y: <number>, text: 'Peak' } }] }`; the tool disarms and `onPlacementToolChange(null)` fires once; Enter with empty text emits nothing and keeps the tool armed; Escape in the box emits nothing and keeps the tool armed; Escape with nothing in progress disarms, fires `onPlacementToolChange(null)` and returns focus to the element focused before arming.
+- range: a mostly horizontal drag over a temporal x draws `rect.oc-placement-preview` spanning the plot height with `fill` equal to `theme.colors.annotationRangeFill`, and the preview follows the pointer; release opens the text box at the preview's top-left; Enter with "Recession" emits `{ type: 'range', x1: <left ISO>, x2: <right ISO>, label: 'Recession' }` with x1 left of x2 whichever way the drag went; Enter with empty text emits the range with no `label`; a mostly vertical drag on a linear y emits `{ type: 'range', y1: <lower>, y2: <upper> }`; `axis: 'x'` forces x even for a vertical drag; a drag under 3 px emits nothing; on a band x the ends are the categories under the start and end (`x1: 'Feb'`, `x2: 'Apr'`).
+- refline: a click on a linear-y chart emits `{ type: 'refline', y: <value>, label? }` after the text box; on a horizontal bar chart (band y) it emits `{ type: 'refline', x: <value> }`; `axis: 'x'` on a line chart emits an `x` line at the clicked date.
+- on a layer spec the path is `/layer/0/annotations/-`.
+- a spec `update()` while a drag is in progress cancels the drag and removes the preview; the tool stays armed across updates and re-renders.
+- `setPlacementTool(null)` from the host disarms without calling `onPlacementToolChange`.
+- double-click to add a text note still works when no tool is armed (regression on `edit-events.test.ts`).
+
+Placement keyboard (EB/b, `packages/vanilla/src/__tests__/placement-keyboard.test.ts`):
+- after arming text, the first arrow press shows `g.oc-placement-cursor` at the plot center (band axes: the middle category); Right moves one category on a band x or 2% of the plot width on a continuous x; Shift+Right moves five steps; the cursor stays inside the plot.
+- the live region announces the arm message exactly: text "Placing a text note. Click the chart, or use the arrow keys and press Enter. Escape cancels."; range "Placing a range. Drag across the chart, or use the arrow keys and press Enter at each end. Escape cancels."; refline "Placing a line. Click the chart, or use the arrow keys and press Enter. Escape cancels."; each move announces "x <x value>, y <y value>" (categories as is, dates as YYYY-MM-DD, numbers to 3 significant digits).
+- Enter places: text opens the box at the cursor; refline opens its label box; range takes Enter at the start, arrows extend along x (or y with `axis: 'y'`, or when x is not invertible), Enter at the end opens the box; the emitted values equal what a pointer placement at the same pixels emits.
+- while armed, arrows do not nudge a selected annotation and do not move the reader crosshair.
+
+Placement in a browser (EB/b, `e2e/invariants/placement.spec.ts`, on the scaffold story): Chromium (project `invariants`) mouse drag gives one range transaction and the preview rect's box matches the dragged span within 1 px; WebKit mobile (project `invariants-webkit-mobile`) tap places a text note and a one-finger drag places a range, each emitting exactly one transaction.
+
+Hide on phones (EB/c, `packages/engine/src/annotations/__tests__/responsive-hide.test.ts`): at width 360 a note with `responsive: 'hide'` is not in `layout.annotations`, not in `layout.chrome.footnotes`, and not in `layout.unplacedAnnotations`; at 680 it is drawn; the other notes keep their `specIndex`; with `autoThin: false` it is hidden at 360 too; `responsive: false` still pins and `true` still thins (regression on `thinning.test.ts`); a faceted chart hides it in compact panels.
+
+Source link (EB/c, `packages/vanilla/src/__tests__/chrome-link.test.ts`, `packages/engine/src/compiler/__tests__/validate-chrome-links.test.ts`):
+- `chrome.source: { text: 'Eurostat', href: 'https://ec.europa.eu/eurostat' }` renders the source `<text>` inside `<a class="oc-chrome-link" href=… target="_blank" rel="noopener noreferrer">`; the text's position and wrapping are unchanged; a title with `href` works the same.
+- `renderStaticSVG` output contains the same `<a>`, and the xlink namespace rule in `static-common.ts:94-95` still holds.
+- a live table's source with `href` renders an HTML `<a>` with the same attributes; a geo map's source renders the SVG `<a>`.
+- validation `INVALID_VALUE` at `/chrome/source/href`: "chrome.source.href must be an http, https or mailto link." for `javascript:alert(1)`, `data:text/html,x`, `ftp://x` and a relative path; the renderer also drops any href that fails the same check (defense when validation is skipped).
+- in select and edit modes a click on the link selects the source chrome and does not navigate (`defaultPrevented`).
+
+Descriptions (EB/c, `packages/engine/src/tables/__tests__/compile-table.test.ts` extended, `packages/vanilla/src/__tests__/table-description.test.ts`, `packages/engine/src/geo/__tests__/compile-geo-map.test.ts` extended):
+- a table with `a11y: { description: 'Unemployment by state' }`: `layout.a11y.description` is that text; the live grid keeps `aria-label` = caption and gains `aria-describedby` pointing at a visually hidden element holding the description; the static SVG's `aria-label` is the description; without it, live and static output are unchanged (regression on `sr-table-caption.test.ts` and `static-table.test.ts`).
+- a geo map with `a11y.description`: `layout.a11y.altText` equals it exactly (no "Color ranges" sentence appended); without it, today's generated text.
+
+#### EB lanes
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | packages/vanilla/src/interactions/selection.ts, packages/vanilla/src/renderers/axes.ts, packages/vanilla/src/mount.ts, packages/vanilla/src/chart-editing.ts, packages/core/src/styles/interaction.css, packages/vanilla/src/__tests__/select-axis-series.test.ts, packages/vanilla/src/__tests__/set-interaction.test.ts | contracts, packages/vanilla/src/chart-events.ts, packages/vanilla/src/renderers/marks.ts, packages/vanilla/src/table-mount.ts | packages/vanilla/src/__tests__/interaction-mode.test.ts, packages/vanilla/src/__tests__/selection-events.test.ts, packages/vanilla/src/__tests__/edit-events.test.ts, packages/vanilla/src/__tests__/lifecycle-contracts.test.ts, packages/vanilla/src/__tests__/mount.test.ts, packages/vanilla/src/__tests__/layer-interaction.test.ts | gpt-6.1-sol | pending |  | listed tests pass; typecheck, lint, check-lane clean |
+| b | L | packages/vanilla/src/interactions/placement.ts, packages/vanilla/src/interactions/placement-keyboard.ts, packages/vanilla/src/interactions/placement-preview.ts, packages/core/src/styles/placement.css, packages/vanilla/src/__tests__/placement.test.ts, packages/vanilla/src/__tests__/placement-keyboard.test.ts, e2e/invariants/placement.spec.ts | contracts, packages/vanilla/src/chart-editing.ts, packages/vanilla/src/text-edit-overlay.ts, packages/vanilla/src/interactions/invert.ts, packages/vanilla/src/interactions/drag-handler.ts, packages/vanilla/src/interactions/edit-transactions.ts | packages/vanilla/src/__tests__/annotation-gestures.test.ts, packages/vanilla/src/__tests__/edit-transactions.test.ts, packages/vanilla/src/__tests__/invert.test.ts | gpt-6.1-sol | pending |  | listed tests and the placement invariant (both projects) pass; typecheck, lint, check-lane clean |
+| c | M | packages/engine/src/annotations/compute.ts, packages/core/src/layout/chrome.ts, packages/vanilla/src/renderers/chrome.ts, packages/core/src/styles/chrome.css, packages/engine/src/compiler/validation/chrome-links.ts, packages/engine/src/compiler/validate.ts, packages/vanilla/src/table-renderer.ts, packages/vanilla/src/table-svg-renderer.ts, packages/engine/src/tables/compile-table.ts, packages/engine/src/geo/compile-geo-map.ts, packages/engine/src/annotations/__tests__/responsive-hide.test.ts, packages/vanilla/src/__tests__/chrome-link.test.ts, packages/engine/src/compiler/__tests__/validate-chrome-links.test.ts, packages/vanilla/src/__tests__/table-description.test.ts, packages/engine/src/tables/__tests__/compile-table.test.ts, packages/engine/src/geo/__tests__/compile-geo-map.test.ts | contracts, packages/engine/src/annotations/thinning.ts, packages/vanilla/src/static-common.ts, packages/vanilla/src/renderers/brand.ts | packages/engine/src/annotations/__tests__/thinning.test.ts, packages/engine/src/annotations/__tests__/compute.test.ts, packages/vanilla/src/__tests__/chrome-renderer.test.ts, packages/vanilla/src/__tests__/sr-table-caption.test.ts, packages/vanilla/src/__tests__/static-table.test.ts, packages/core/src/layout/__tests__/chrome.test.ts | gpt-6.1-terra | pending |  | listed tests pass; `bun run build && bun run test:static`; typecheck, lint, check-lane clean |
+| d | S | packages/react/src/Chart.tsx, packages/vue/src/Chart.ts, packages/svelte/src/Chart.svelte, packages/react/src/__tests__/chart-interaction.test.tsx, packages/vue/src/__tests__/chart-interaction.test.ts, packages/svelte/src/__tests__/chart-interaction.test.ts | contracts, packages/vanilla/src/mount-types.ts | packages/react/src/__tests__, packages/vue/src/__tests__, packages/svelte/src/__tests__ | gpt-6.1-terra | pending |  | listed tests pass; typecheck (svelte-check for svelte), lint, check-lane clean |
+
+Order: all four start from the EB scaffold. d's tests need a's `setInteraction` to pass end to end, so d merges after a; d writes its tests against the contract and runs them on a branch rebased on a once a lands. b depends on no other lane: the scaffold already wires the session into `mount.ts`. a owns `chart-editing.ts` because the edit session has to rebuild on a mode switch; b only reads it.
+
+##### Lane 4/a brief: axis and series selection, mode switch in place
+
+Goal: in select and edit modes any axis or series can be picked on the chart while reader interactions keep working, and a host can switch modes without remounting.
+
+1. `renderers/axes.ts` (`:47-50`): stamp `data-axis="x" | "y" | "y2"` on each axis group.
+2. `interactions/selection.ts` `buildElementRef` (`:59-100`): after the existing checks (annotation, chrome, legend entry, legend), `closest('[data-axis]')` gives the axis ref (path `/encoding/x/axis` or `/encoding/y/axis`, none for y2), then `closest('[data-series]')` or `closest('[data-mark-id]')` gives the series ref (series from `data-series`, null when absent; path `/encoding/color` when the spec encodes color, else `/mark`). `findElementByRef` (`:17`) resolves both kinds (series: all `[data-series="<key>"]` mark elements, or all `[data-mark-id]` for null). Ref equality covers both.
+3. `renderSelectionOverlay` (`:229`): stroke `selectionColor ?? layout.theme.colors.categorical[0]` (pass it in); axis: one rect around the group; series: one rect per matched element, first 200.
+4. `getEditableElements` (`:127`): append axes x, y, y2 after the legend. Hover selector (`chart-editing.ts:254`) gains `[data-axis]` (not series). Enter and Delete do nothing for axis and series refs (`chart-editing.ts` `:349-356`, `:391-398`).
+5. `mount.ts` `setInteraction(mode)`: no-op when equal or destroyed. Otherwise set the mode variable that replaces the `const` flags at `:129-131`, rebuild the edit session with the new `selectable`/`editing` (recreate through `createEditSession`, which takes them at construction, `chart-editing.ts:93`), disarm placement through the session when leaving edit (`onPlacementToolChange(null)`), clear the selection without `onDeselect` when entering read, and re-run the render cycle the way `update()` does with the entrance suppressed and reader state (legend visibility, highlight) preserved. The SVG root must stay the same node; if the render cycle replaces it today, the switch re-renders into the existing root.
+6. `mount.ts`: pass `options.selectionColor` to the overlay.
+7. `interaction.css`: the axis hover outline uses the existing `--oc-editable-hover`.
+8. Codebase map: "Chart select/edit interaction" (`:91`) gains "axis and series refs (`data-axis`, `data-series`); `setInteraction` rebuilds the session in place"; "Vanilla mount + lifecycle" (`:90`) gains `setInteraction`, `setPlacementTool`.
+
+Out of scope: a name tag on the selection; point or datum refs; selecting gridlines.
+Done when: `bun run test -- packages/vanilla/src/__tests__/select-axis-series packages/vanilla/src/__tests__/set-interaction packages/vanilla/src/__tests__/interaction-mode packages/vanilla/src/__tests__/selection-events packages/vanilla/src/__tests__/edit-events packages/vanilla/src/__tests__/lifecycle-contracts packages/vanilla/src/__tests__/mount packages/vanilla/src/__tests__/layer-interaction`, `bun run build && bun run typecheck`, `bun run lint` pass, and check-lane is clean.
+
+##### Lane 4/b brief: placement tools
+
+Goal: in edit mode a host arms a text, range or line tool, and the engine takes the click, drag, tap or keys, previews a range, opens its text box and emits one `add`.
+
+1. `interactions/placement.ts`: implement `createPlacementSession`. `setTool(tool)` stores it; while attached and armed, add `rect.oc-placement-surface` over `layout.area` (transparent, `pointer-events: all`, `tabindex="0"`, `role="application"`, `aria-label` = the arm message), add `oc-chart--placing` to `root`, remember `document.activeElement`, and focus the surface. Disarm removes them and restores focus when that element is still connected. `detach()` cancels any gesture in progress and removes the surface (the tool stays stored and is re-applied on the next `attach`). Host calls never fire `onToolChange`; Escape and completion do.
+2. Pointer input on the surface uses `createDragHandler` (`interactions/drag-handler.ts`, mouse and touch, 3 px threshold): under threshold is a click or tap; over threshold is a drag (range only; text and refline treat a drag's end point as the click). Client to viewBox coordinates as `chart-editing.ts:299-302` does.
+3. Values through `invertScale(layout.xInvert, px)` / `yInvert` (`interactions/invert.ts`): bands snap to categories, time gives ISO strings. Range direction: `tool.axis`, else `|dx| >= |dy|` → x, else y; if the chosen axis has no inversion, the other; if neither, nothing. Ends ordered: x left to right, y bottom to top (`y1` the lower value).
+4. `interactions/placement-preview.ts`: `drawRangePreview(svg, layout, from, to, axis)` returns the `rect.oc-placement-preview` (full plot height for x, full width for y; `fill` = `layout.theme.colors.annotationRangeFill`); `drawPlacementCursor(svg, x, y)` draws `g.oc-placement-cursor` (two 12 px lines in the theme text color).
+5. Text box: `createTextEditOverlayAtPosition` from `text-edit-overlay.ts` (as `chart-editing.ts:275-329` uses it), at the click (text, refline) or the preview's top-left (range). Commit: text requires non-empty text; range and refline omit `label` when empty. Emit `{ type: 'add', annotation }` through `deps.emit` (the scaffold routes it through `editToTransaction`, giving `<source path>/-`). Then disarm and `onToolChange(null)`. Escape in the box cancels the placement, keeps the tool.
+6. `interactions/placement-keyboard.ts`: `wirePlacementKeyboard(surface, state)`: keydown on the surface, `stopPropagation` for the keys it handles so nudges and reader navigation do not see them. Arrow steps, Shift ×5, Enter, Escape and the live-region strings exactly as in the cases; the live region is a visually hidden `div[aria-live="polite"]` inside `root`, created on arm and removed on disarm.
+7. `placement.css`: `.oc-chart--placing .oc-placement-surface { cursor: crosshair; }`, focus ring on the surface with `--oc-focus`, preview opacity from the theme token the range annotation uses.
+8. Codebase map: add "Annotation placement tools | `vanilla/src/interactions/placement{,-keyboard,-preview}.ts`; armed through `ChartInstance.setPlacementTool`, emits one add through `onEdit`".
+
+Out of scope: placing on faceted panels (no `xInvert` there: tools stay armed and do nothing; document it); multi-point or arrow annotations; sticky (repeat) placement.
+Done when: `bun run test -- packages/vanilla/src/__tests__/placement packages/vanilla/src/__tests__/annotation-gestures packages/vanilla/src/__tests__/edit-transactions packages/vanilla/src/__tests__/invert packages/vanilla/src/__tests__/edit-events`, `bunx playwright test e2e/invariants/placement.spec.ts --project=invariants --project=invariants-webkit-mobile`, `bun run build && bun run typecheck`, `bun run lint` pass, and check-lane is clean.
+
+##### Lane 4/c brief: hide on phones, chrome links, table and map descriptions
+
+Goal: a note can be left out at compact widths, chrome text can link out, and tables and maps take an author's description.
+
+1. `annotations/compute.ts` pass 1 (`:144`): before the compact skip (`:155`), `if (annotation.responsive === 'hide' && ctx.strategy.annotationPosition === 'tooltip-only') continue;` (no `onUnplaced` call). Comparisons elsewhere use `responsive === false` and `!== false`, which already treat `'hide'` like `true` above compact; check `thinning.ts:97` and leave it unchanged if so.
+2. `core/src/layout/chrome.ts` `normalizeChromeText` (`:39`): carry `href` when it passes `isSafeLink`; `computeChrome` copies it to `ResolvedChromeElement.href`. Put `export function isSafeLink(href: string): boolean` (absolute `http:`, `https:` or `mailto:` via `new URL`) in `core/src/layout/chrome.ts` and export it from core's index (engine validation and vanilla renderers both use it).
+3. `vanilla/src/renderers/chrome.ts` `renderChromeElement` (`:21`): when `element.href` is set, create `<a class="oc-chrome-link" href target="_blank" rel="noopener noreferrer">` (also `xlink:href`, as `renderers/brand.ts:32-38` does) and put the `<text>` inside it; `data-chrome-key` stays on the `<text>`. Every renderer that draws chrome through `renderChromeElement` (charts, layers, maps, static tables) gets it; for barlist, sankey and tilemap, if their source text is drawn without `renderChromeElement` (grep `oc-source` in `barlist-renderer.ts`, `sankey-renderer.ts`, `tilemap-renderer.ts`), wrap it the same way only if the file is in your Owns, else list it in the hand-off as not covered.
+4. `vanilla/src/table-renderer.ts`: the HTML chrome element for a text with `href` becomes an `<a>` with the same attributes.
+5. `core/src/styles/chrome.css`: `.oc-chrome-link { cursor: pointer; } .oc-chrome-link:hover text, .oc-chrome-link:hover { text-decoration: underline; }`; no color change.
+6. `engine/src/compiler/validation/chrome-links.ts`: `validateChromeLinks(spec, errors)` over `spec.chrome` keys of every spec kind that has chrome; message exactly as in the cases with the key name; called from `validateSpec` (`compiler/validate.ts`) for all kinds.
+7. `engine/src/tables/compile-table.ts` (`:652-675`): `a11y.description = spec.a11y?.description?.trim() || null`. `table-renderer.ts` (`:386-398`): when set, a visually hidden `<p class="oc-sr-only" id="<table id>-desc">` and `aria-describedby` on the grid. `table-svg-renderer.ts:155`: `aria-label` = description ?? caption.
+8. `engine/src/geo/compile-geo-map.ts` (`:1963-1983`): when `spec.a11y?.description` is non-empty, `altText` is it and the color-range sentence is not appended.
+9. Codebase map: chrome row gains `ChromeText.href` → `<a class="oc-chrome-link">`; annotations thinning row (`:74`) gains "`responsive: 'hide'` skipped at compact in `annotations/compute.ts`".
+
+Out of scope: links inside note text (RFC 07 Should, later); `description` sugar at top level of tables and maps.
+Done when: `bun run test -- packages/engine/src/annotations packages/core/src/layout packages/vanilla/src/__tests__/chrome packages/engine/src/compiler/__tests__/validate-chrome-links packages/vanilla/src/__tests__/table-description packages/vanilla/src/__tests__/sr-table-caption packages/vanilla/src/__tests__/static-table packages/engine/src/tables packages/engine/src/geo`, `bun run build && bun run test:static`, `bun run build && bun run typecheck`, `bun run lint` pass, and check-lane is clean.
+
+##### Lane 4/d brief: wrappers switch modes in place
+
+Goal: React, Vue and Svelte `Chart` components switch interaction modes without recreating the chart and pass `selectionColor` and `onPlacementToolChange`.
+
+1. React `Chart.tsx`: remove `interaction` and the `hasEdit/Select/DeselectListener` flags from the recreate dependencies (`:323`, `:144-147`); add an effect that computes `resolveInteractionMode({ interaction, onEdit, onSelect, onDeselect })` and calls `instance.setInteraction(mode)` when it differs from `instance.getInteraction()`. Add `selectionColor` to props and mount options (recreate on change, like `theme`). `onPlacementToolChange` rides the existing handler trampoline.
+2. Vue `Chart.ts`: same change to the watch at `:281-293` and the prop list (`:58`, `:125`).
+3. Svelte `Chart.svelte`: same change to effect 1 (`:143-180`); a separate effect calls `setInteraction`.
+4. Update each wrapper's prop JSDoc.
+
+Out of scope: wrappers for `setPlacementTool` (hosts call it on the instance the wrappers already expose).
+Done when: the three `chart-interaction` tests and each package's existing tests pass (`bun run test -- packages/react packages/vue packages/svelte`), `bun run build && bun run typecheck`, `bun run lint`, and check-lane is clean.
+
+#### EB release (9.5.0), after `ra-phase-4` and the user's go-ahead
+
+1. `bun run test:visual` (expect no diffs: EB changes no default output; any diff is a bug to fix before release). `bunx playwright test --project=annotation-invariants --project=annotation-invariants-webkit` (regression on edit gestures).
+2. Docs: `docs/reference/events.md` (`axis` and `series` refs, `onPlacementToolChange`), `docs/reference/vanilla.md` (`setInteraction`, `getInteraction`, `setPlacementTool`, `getPlacementTool`, `selectionColor`, `AnnotationPlacementTool`), `docs/reference/annotations.md` (`responsive: 'hide'`), `docs/reference/chrome.md` (`href`), `docs/reference/table-spec.md` and `geomap-spec.md` (`a11y.description`), `docs/reference/react.md`, `vue.md`, `svelte.md` (in-place mode switch, `selectionColor`). `bun run generate && bun run check:generated`.
+3. Root `CHANGELOG.md` `## [9.5.0]`: Added (axis and series selection, `setInteraction`, `selectionColor`, placement tools with keyboard and touch, `responsive: 'hide'`, chrome links, table and map descriptions); Changed (wrappers no longer recreate the chart when `interaction` changes).
+4. Codebase map rows from each lane brief.
+5. `bun run test:scripts`; `node scripts/release.mjs minor --dry-run`; show the user.
+6. Stop for the go-ahead; merge to OpenChart main; `node scripts/release.mjs minor`; wait for `npm view @opendata-ai/openchart-vanilla@9.5.0 version`; record in the Log.
+
+
+### Phase 5: Refine marks, labels and sorting UI; axis range, ticks, grid, affixes and swap operations (OpenChart 9.4.0)
+
+Demo: Refine on the bar sample: Bar spacing slider, Label placement, "Around values" prefix; Sort by value, Reverse; scripts set a one-sided axis range.
+Depends on: phase 3, phase 2
+Briefs: outline below; full briefs and test cases are written while phase 3 runs. The scaffold also switches `unplacedAnnotationIds` (phase 1/b) to read `layout.unplacedAnnotations` from 9.4.0.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | src/steps/visualize/refine/BarsSection.tsx, src/steps/visualize/refine/LinesSection.tsx, src/steps/visualize/refine/AreasSection.tsx, src/steps/visualize/refine/LabelsSection.tsx, src/steps/visualize/refine/MarkSection.tsx, src/steps/visualize/refine/RefineSections.tsx, src/steps/visualize/refine/chart-options.ts, src/steps/visualize/refine/chart-options.test.ts, src/ui/Slider.tsx, src/steps/visualize/refine/marks-regressions.browser.test.tsx | contracts, src/core/refine/readers.ts, plans/design/mocks/Main.dc.html, plans/design/renders/Main.png, plans/design/mocks/RefineBars.dc.html, plans/design/renders/RefineBars.png, plans/design/mocks/RefineHighlight.dc.html, plans/design/renders/RefineHighlight.png, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-3.png | src/steps/visualize/refine/BarsSection.browser.test.tsx, src/steps/visualize/refine/LinesSection.browser.test.tsx | gpt-6.1-sol | pending |  | listed tests and typecheck pass; screenshots against RefineBars.png (Labels, Bars), RefineHighlight.png (Lines), RefineVariants-3.png (donut Labels) |
+| b | M | src/steps/visualize/refine/SortingSection.tsx, src/steps/visualize/refine/sorting-regressions.browser.test.tsx | contracts, src/core/refine/readers.ts, src/ui/ReorderList.tsx, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-5.png, plans/design/renders/Main.png | src/steps/visualize/refine/SortingSection.browser.test.tsx | gpt-6.1-sol | pending |  | listed tests and typecheck pass; screenshot against RefineVariants-5.png |
+| c | M | src/core/operations/refine-axis-scale.ts, src/core/refine/axis-scale-controls.ts, src/core/number-format.ts, src/core/operations/refine-chart.ts, src/core/operations/axis-scale-regressions.test.ts | contracts, src/core/refine/controls.ts, src/core/operations/refine-chart-edit.ts | src/core/operations/refine-axis-scale.test.ts, src/core/number-format.test.ts, src/core/refine/round-trip.test.ts | gpt-6.1-sol | pending |  | listed tests and typecheck pass |
+
+
+Scaffold (06 part): bump `@opendata-ai/openchart-*` to 9.4.0; metadata phase 5 appends; failing tests `src/core/operations/refine-axis-scale.test.ts`, `src/core/number-format.test.ts`, `src/steps/visualize/refine/BarsSection.browser.test.tsx`, `LinesSection.browser.test.tsx`, `SortingSection.browser.test.tsx`; `ui/Slider` gains `onChangeEnd?: (value: number) => void` in its props (types only) so a drag is one undo step. After 5/a and 5/b merge: cleanup commit retiring `mark.setAreaComparison`, `sorting.setCategoryOrder`, `withAreaComparison`, `withCategoryOrder`, their metadata entries, and the tests at `refine-chart.test.ts:174-196`, `refine-chart.regressions.test.ts:8-16`, the `areaComparisonValue`/`categoryOrderValue` reader cases, `ChartRefine.browser.test.tsx` "Descending sets the category order".
+
+
+`RefineSections.tsx` is 5/a's alone in phase 5 (5/b's SortingSection is already mapped). 5/c owns `refine-chart.ts` only for `axis.setFormat` parse validation; the cleanup runs after 5/c merges too.
+
+- 5/a outline: Labels per board boards item 6 (RefineBars for bar types: "Show values" switch on `labels.setDataLabels` all/none, Segmented "Label placement", "Around values" Prefix/Suffix inputs with the live example "Labels read $575bn." from a real value, help "Automatic puts a label inside each part tall enough to hold it."; arcs: "Show values", Select "Label format", help "A donut has no axes and no sorting: slices are ordered by value."; lines/areas keep "Endpoint labels"). Bars (Segmented "Stack mode": Grouped, Stacked, Percent; Slider "Bar spacing"/"Column spacing" committing on `onChangeEnd`), Lines (per series "<name> line width" px + Segmented "<name> line style"; one "Line width" row with no series), Areas (Segmented "Stack mode": Overlapping, Stacked, Percent). MarkSection deleted; `markSectionTitle` and `AREA_COMPARISON_OPTIONS` removed.
+- 5/b outline: Segmented "Bar order" (Data, Value, Name, By hand; "Order" label; "Category order" on non-bar types), `ReorderList` "Bar order, top first" with "Move <name>" handles and help "Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter.", checkbox "Reverse the order" (Value and Name only); meta "Data order", "Value, descending", "Name, A to Z", "By hand"; all on `sorting.setOrder`. Test: Sort by value, Reverse, keyboard reorder, full order after each.
+- 5/c outline: `axis.setRange {axis, min:number|null, max:number|null}` writes E1 `scale.domainMin`/`domainMax` (one end may be null); `min >= max` input error naming “min”: "The minimum has to be below the maximum, 500."; not quantitative refused "Axis ranges apply to number axes."; labels "Set the vertical axis range to 0 to 700" / "Use an automatic range". `axis.setTickCount` (count ≥ 2, "Show about 5 ticks on the vertical axis"), `axis.setGrid` (auto/on/off, "Show gridlines on the vertical axis"), `axis.setAffixes {axis, prefix, suffix}` writing E3 `axis.labelPrefix` and `labelSuffix` ("Set the vertical axis suffix to “bn”"), `axis.swap` (exchanges x and y through `checkedEncoding`, "Swap the axes"). `core/number-format.ts`: `parseNumberFormat(format): { decimals, thousands, percent } | { custom: string }` and `numberFormatOf(fields): string`, validated with `buildD3Formatter`; dates with `buildTemporalFormatter`. `axis.setFormat` parse gains the board's sentence.
+
+
+### Phase 6: axes and formats UI, out-of-range check
+
+Demo: Refine, Vertical axis: set range 0 to empty, ticks, grid, prefix "$"; Publish warns when data falls outside the range.
+Depends on: phase 5
+Briefs: outline below; written while phase 5 runs.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | L | src/steps/visualize/refine/AxisSection.tsx, src/steps/visualize/refine/FormatBuilder.tsx, src/steps/visualize/refine/DateFormatSelect.tsx, src/steps/visualize/refine/NumberFormatSelect.tsx, src/steps/visualize/refine/number-formats.ts, src/steps/visualize/refine/chart-options.ts, src/ui/NumberField.tsx, src/steps/publish/checks.ts, src/steps/visualize/refine/axes-regressions.browser.test.tsx | contracts, src/core/number-format.ts, src/core/refine/axis-scale-controls.ts, plans/design/mocks/Main.dc.html, plans/design/renders/Main.png, plans/design/mocks/Selected.dc.html, plans/design/mocks/RefineVariants.dc.html, plans/design/renders/RefineVariants-1.png, plans/design/renders/RefineVariants-2.png, plans/design/renders/RefineVariants-4.png, plans/design/mocks/Pickers.dc.html, plans/design/renders/Pickers.png | scaffold-written AxisSection.browser.test.tsx, FormatBuilder.browser.test.tsx, src/steps/publish/checks.test.ts additions | gpt-6.1-sol | pending |  | tests and typecheck pass; screenshots against Main.png (Vertical axis), RefineVariants-1/-2/-4 |
+
+
+
+Outline: Range pair "Range minimum"/"Range maximum" with the compiled ticks' ends as `placeholder` (`NumberField` gains `placeholder?: string`), unit from the format; help "Enter both ends, or clear both for the automatic range." only if E1 slips (with E1 one end may be empty: help dropped); invalid range alert "Range not applied" + "The minimum has to be below the maximum, 500. The chart keeps its automatic range until this is fixed."; "Number of ticks"; Segmented "Grid" (Automatic, On, Off); format builder rows "Decimals", checkbox "Thousands separator", "Axis prefix" (enabled; the "later engine release" help is dropped), "Axis suffix", status line "In your data, 5.3 is shown as 5.3%." with button "Write a custom format"; time axis "Date labels" select (2024 YYYY, ’24 ’YY, Jan 2024 MMM YYYY, January 2024 MMMM YYYY, 2024-01 YYYY-MM, Custom format); scatter "Swap axes" button with help "Rate, 2023 is across and Rate, 2024 is up. Swapping exchanges X and Y in Columns."; section meta per boards ("Years, 2015 to 2024", "0 to 700, automatic", "Time axis"). Publish: E4's diagnostic shows through the existing diagnostics path; `checks.ts` maps its code to the "Data" context. Playwright: one case in `e2e/specimen.spec.ts` or a new `e2e/refine-length.spec.ts` measuring the Refine panel at 900px height for every type (boundary: layout measured on the built app).
+
+
+### Phase 7: placement tools, source link, hide on phones; click a chart part to open its Refine controls (OpenChart 9.5.0)
+
+Demo: Annotate: press Range, drag across 2020 to 2021 on the chart, the note appears selected; set "On phones" to Hide; the source line links. Refine: click the y axis, the Vertical axis section opens.
+Depends on: phase 6, phase 4
+Engine API: the names and behavior in phase 4's EB contracts are binding (`AnnotationPlacementTool` is an object `{ type, axis? }`; `onPlacementToolChange` fires only when the engine changes the tool, never for the host's own `setPlacementTool`, so the host updates its own state when it calls it; `ChromeText.href` works on any chrome text; `responsive: 'hide'`). Where the RFC 07 items below say otherwise, phase 4 wins.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/edit.ts, src/core/operations/annotate.ts, src/steps/visualize/annotate/AnnotationsSection.tsx, src/steps/visualize/annotate/PlacementTools.tsx, src/steps/visualize/annotate/annotations.ts, src/ui/ToolButtons.tsx, src/steps/visualize/annotate/placement-regressions.browser.test.tsx | contracts, phase 4 EB contracts, plans/design/mocks/AnnotateVariants.dc.html, plans/design/renders/AnnotateVariants-2.png, plans/design/renders/AnnotateVariants-3.png | src/core/edit.test.ts, src/core/operations/annotate.test.ts, src/steps/visualize/annotate/PlacementTools.browser.test.tsx | gpt-6.1-sol | pending |  | listed tests and `bun run typecheck` pass; 1440×900 screenshots (Range armed; donut) checked against AnnotateVariants-2.png and -3.png |
+| b | S | src/core/operations/annotation-update.ts, src/core/operations/source-link.ts, src/steps/visualize/annotate/AnnotationSettings.tsx, src/steps/visualize/annotate/TextSection.tsx, src/steps/visualize/annotate/source-link-regressions.browser.test.tsx | contracts, phase 4 EB contracts, plans/design/mocks/AnnotateVariants.dc.html, plans/design/renders/AnnotateVariants-6.png | src/core/operations/annotation-update.test.ts, src/core/operations/source-link.test.ts, src/steps/visualize/annotate/source-link.browser.test.tsx | gpt-6.1-terra | pending |  | listed tests and `bun run typecheck` pass; screenshot of Text open checked against AnnotateVariants-6.png |
+| c | M | src/core/chart-ref.ts, src/core/chart-ref.test.ts, src/steps/visualize/refine/refine-target.ts, src/steps/visualize/refine/RefineSections.tsx, src/steps/visualize/refine/useRefineTarget.ts, src/steps/visualize/refine/select-regressions.browser.test.tsx | contracts, src/editor/state/selection.ts, the 07 phase 7 routing module, plans/design/mocks/Selected.dc.html, plans/design/renders/Selected.png, plans/design/renders/RefineHighlight.png | scaffold-written refine-target.test.ts, RefineSelect.browser.test.tsx | gpt-6.1-sol | pending |  | tests and typecheck pass; screenshot against Selected.png |
+
+#### Scaffold for phase 7 (one commit, the orchestrator)
+
+#### phase 7 scaffold (07 part)
+1. OpenChart 9.5.0 bump (shared with RFC 06 phase 7).
+2. `Preview.tsx`: `PreviewHandle.setPlacementTool(tool: AnnotationPlacementTool | null): void` (forwards to the chart in edit mode, else no-op); prop `onPlacementToolChange?` passed on the edit mount. `state.ts`: `placementTool: AnnotationPlacementTool | null` (initial null) and action `{ type: 'placementToolChanged'; tool: AnnotationPlacementTool | null }` (in `partReducers`); `routeChanged` sets it null unless the route is visualize/annotate; `Canvas.tsx` passes `onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}`.
+3. Registry: `src/core/operations/source-link.ts` exporting `sourceLinkOperations` (stub run) appended after `tooltipOperations`. `src/ui/ToolButtons.tsx` stub + export (React Aria `ToggleButtonGroup`, `selectionMode="single"`, empty selection allowed, per-option `isDisabled`): `{ label: string; options: readonly { value: T; label: string; isDisabled?: boolean }[]; value: T | null; onChange(value: T | null): void }`.
+4. `selection-route.ts` belongs to RFC 06's phase 7 lane in this phase (it extends `routeSelection` for axis/series/legend and tab switching); no 07 lane touches it, `chart-ref.ts` or `selectors.ts`.
+
+#### phase 7 test cases
+- (7/a, node `src/core/edit.test.ts` / `annotate.test.ts`) `canvas.edit` accepts a range append with numeric temporal `x1`/`x2` rewritten to ISO strings, label "Add the range “Recession”"; a refline append at `y: 300` labelled "Add a line at 300", at a temporal x labelled "Add a line at 2021-03-01"; a range append with no anchors refused "A range needs a start and an end." (near miss: range with only `x1`/`x2` accepted); a `{ type: 'point' }` append refused "Notes on the canvas are text, ranges or lines.".
+- (7/a, browser `PlacementTools.browser.test.tsx`) group "Add a note" with Text/Range/Line, none pressed; disarmed hint "Press one, then click the chart where it goes. For a range, drag across the years."; press Range: pressed, status "Drag across the years on the chart to place the range. Esc turns Range off.", Escape unpresses it; Range by drag adds a range with "Add the range" undo label; Line by click "Add a line at …"; Text by single click opens the engine text box, typing "Peak" + Enter gives "Add the note “Peak”"; leaving Annotate disarms; on a donut Range and Line are disabled and "Range and Line need an axis of numbers or dates, and a donut has none. Text notes still work." shows; "Add with values" still present.
+- (7/b, node `annotation-update.test.ts`, `source-link.test.ts`) `phone: 'hide'` writes `responsive: 'hide'`, label "Hide the note “…” on phones"; `text.setSourceLink` writes `chrome.source = { text, href }` keeping style, empty url removes `href` (string source stays a string when nothing else is set), refusals per table.
+- (7/b, browser `source-link.browser.test.tsx`) "Source link" field after Source name with help "Readers can follow the source name to this page.", commits one step "Set the source link", the preview's source line is a link with that href; the Show on phones control becomes `Select` "On phones" with options "Show", "Move to the notes below", "Hide" (replaces the checkbox; help text unchanged for "Move to the notes below"); at the Phone preset a hidden note is absent from the chart and from the numbered notes.
+
+
+
+
+
+##### Lane 7/a brief
+1. `edit.ts` `annotationEdit` (`:89-103`): accept `value.type` `'text'` (text required, today's message), `'range'` (label string or absent), `'refline'`; otherwise refuse "Notes on the canvas are text, ranges or lines."; rewrite each present anchor among `x`, `y`, `x1`, `x2`, `y1`, `y2` through `canvasAnchor` (axis from the key's letter); widen the existing-note field rewrite (`:112-114`) to the same six keys. `checkAnnotation` (`:168-182`): a range whose four anchors are all undefined throws "A range needs a start and an end.".
+2. `annotate.ts` `canvasLabel` (`:99-120`): append of `range` → `Add the range “${label}”` / `Add the range`; `refline` → `Add a line at ${anchorText(x ?? y)}`.
+3. `PlacementTools.tsx`: "Add" `Field` with `ToolButtons label="Add a note"` (option values the strings 'text', 'range', 'refline' labelled Text/Range/Line; value `state.placementTool?.type ?? null`; Range and Line disabled when `rangeLineReason(spec)`); onChange maps the value to `tool = value ? { type: value } : null` (an `AnnotationPlacementTool`), calls `previewRef.current?.setPlacementTool(tool)` and dispatches `placementToolChanged` itself, because the engine does not report the host's own calls; below it a `role="status"` paragraph: disabled reason, or armed text ("Click the chart where the note goes. Esc turns Text off." / Range: "Drag across the years on the chart to place the range. Esc turns Range off." when x is temporal, else "Drag across the chart to place the range. Esc turns Range off." / "Click the chart where the line goes. Esc turns Line off."), or the disarmed hint. `AnnotationsSection` replaces its double-click hint with `PlacementTools`; "Add with values" stays.
+4. `ToolButtons.tsx` implemented (choices report line).
+- Out of scope: selection routing, the phone and source link controls (7/b).
+- Done when: `bun run test -- src/core/edit src/core/operations/annotate src/steps/visualize/annotate/PlacementTools`, `bun run typecheck`, screenshots. A WebKit touch case (Range by touch drag) is the one Playwright boundary RFC 07 allows; add `e2e/annotate-touch.spec.ts` only if the orchestrator asks (it names the boundary: touch in WebKit).
+
+##### Lane 7/b brief
+1. `annotation-update.ts`: `phone` accepts `'hide'` → `responsive: 'hide'`; label "Hide the note “…” on phones".
+2. `source-link.ts`: `text.setSourceLink` per the operations table; validate with `URL` parse and protocol `http:`/`https:`.
+3. `AnnotationSettings.tsx`: replace the "Show on phones" checkbox with `Select label="On phones"` options `show` "Show", `notes` "Move to the notes below", `hide` "Hide"; the help paragraph shows for "Move to the notes below". (Board AnnotateVariants still draws the phase 3 checkbox; the third state needs a choice of three, so the Select is the deviation.)
+4. `TextSection.tsx`: "Source link" row after Source name, help "Readers can follow the source name to this page.", value `chrome.source.href ?? ''`, commits `text.setSourceLink`.
+- Done when: `bun run test -- src/core/operations/annotation-update src/core/operations/source-link src/steps/visualize/annotate/source-link`, `bun run typecheck`, screenshot.
+
+phase 7 conflicts: `AnnotationsSection.tsx`/`annotations.ts` (7/a) vs `AnnotationSettings.tsx`/`TextSection.tsx` (7/b) are disjoint. `Preview.tsx`, `Canvas.tsx`, `state.ts`, `registry.ts`, `src/ui/index.ts` go in the phase 7 scaffold, shared with RFC 06's phase 7 needs (its `select` interaction mode on other tabs also belongs in that scaffold). `selection-route.ts` and `chart-ref.ts` are RFC 06's in phase 7.
+
+
+
+Outline: `refFromElement` maps the 9.5.0 `ElementRef` variants `{ type: 'axis'; axis: 'x' | 'y' }` to `{kind:'axis'}` and `{ type: 'series'; series: string }` to `{kind:'series'}` (names to match the engine plan). `refineTargetOf(ref): { section: RefineSection; axis?: 'x'|'y'; series?: string } | null` (axis to that axis section, series to Colors with its row, legend to Legend). `RefineSections` reads `selectedPart`, expands and scrolls to the target section, marks the row (`aria-current="true"`, as RefineHighlight), and shows "Clear the selection" (Selected board) dispatching `partDeselected`. Switching tabs to Refine on Chart type and Layout, not on Annotate, lives in 07's onSelect routing module, which 7/c only reads; if 07 places the tab rule elsewhere, 7/c adds nothing to it. Depends on 07 phase 3's mount contract and `selectedPart` state.
+
+
+### Phase 8: the RFC 06 Should list
+
+Demo: Refine: log scale, tick interval, color by value, highlight color, line interpolation and points, labels on highlighted only, endpoint label affixes, low-contrast warning.
+Depends on: phase 6
+Briefs: outline below; written while phase 6 runs.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/operations/refine-axis-scale.ts, src/core/refine/axis-scale-controls.ts, src/core/operations/refine-colors.ts, src/core/refine/color-controls.ts, src/core/operations/should-core-regressions.test.ts | contracts | scaffold-written should-core.test.ts | gpt-6.1-sol | pending |  | tests and typecheck pass |
+| b | M | src/core/operations/refine-marks.ts, src/core/refine/mark-controls.ts, src/core/operations/refine-legend-labels.ts, src/core/refine/legend-label-controls.ts, src/core/operations/should-marks-regressions.test.ts | contracts | scaffold-written should-marks.test.ts | gpt-6.1-terra | pending |  | tests and typecheck pass |
+| c | L | src/steps/visualize/refine/AxisSection.tsx, src/steps/visualize/refine/ColorsSection.tsx, src/steps/visualize/refine/HighlightRows.tsx, src/steps/visualize/refine/LinesSection.tsx, src/steps/visualize/refine/LabelsSection.tsx, src/steps/visualize/refine/should-ui-regressions.browser.test.tsx | contracts, plans/design/renders/RefineVariants-7.png, plans/design/renders/RefineHighlight.png, plans/design/renders/Main.png | scaffold-written browser cases | gpt-6.1-sol | pending |  | tests and typecheck pass; screenshots against RefineVariants-7.png and RefineHighlight.png |
+
+
+
+Outline: 8/a `axis.setScaleType` (log; refused "Log scale needs values above zero. 3 values are zero or below."), `axis.setTickStep` (E3-era `AxisConfig.tickStep`), `colors.setByValue` (quantitative color with a sequential scheme), `colors.setHighlightColor` (E2), and highlight keeping range colors (E2). 8/b `lines.setInterpolation` (`MarkOptions.interpolate`), `lines.setPoints` (`SeriesStyle.showPoints`), `labels.setHighlightedOnly`, `labels.setEndpointAffixes` (E5), pie label affixes (the phase 3 refusal removed). 8/c: contrast caption "Low contrast, 1.6:1 on the background." under a swatch (`contrastRatio`), highlighted-row swatch becomes an editable `ColorField`, "Highlight color" control replaces the static row, log/tick interval rows, interpolation and point rows.
+
+
+## Files two lanes would both need (RFC 06), and the fix
+
+| Phase | File | Lanes | Fix |
+| --- | --- | --- | --- |
+| phase 1 | `core/chart-types/metadata.ts` (refine lists) | 1/c (guard tests) and 1/d (guard tests for its ops) | Scaffold writes the lists. |
+| phase 1 | `core/refine/controls.ts` (`REFINE_CONTROLS`) | 1/c and 1/d | Composed from per-area control modules; each lane owns its own. Refusal names in scaffold's `SETTING_NAMES`. |
+| phase 1 | `refine-chart.ts` helpers (`chartEdit`) | 1/c owns the file; 1/d needs the helpers | Scaffold moves them to `refine-chart-edit.ts`. |
+| phase 1 | `refine-chart.ts` (`colors.setSeriesColor` label) and `series-style.ts` | 1/c and 1/d | Scaffold moves the colors ops to `refine-colors.ts` (1/d). |
+| phase 1 | `operations/define.ts` (`readStringList`, `readNullable`) | 1/d, and 07's 1b may add readers | Scaffold. |
+| phase 1, phase 3 | `operations/registry.ts`, `ui/index.ts`, DESIGN.md | 06 and 07 lanes | Scaffold. |
+| phase 3 | `MarkSection.tsx`/`SortingSection.tsx` callers of the ops 3/d was to retire | 3/c, 3/d | Retirement moves to the phase 5 cleanup. |
+| phase 5 | `RefineSections.tsx` | 5/a (new sections), 5/b | 5/a only; SortingSection's mapping already exists. |
+| phase 5 | `refine-chart.ts` | 5/c (`axis.setFormat` parse) and the cleanup | Cleanup runs after all phase 5 lanes merge. |
+| phase 5/phase 6 | `chart-options.ts` | 5/a (labels/mark options) and phase 6 (zero baseline options) | Different phases; no conflict. |
+| phase 7 | Tab switching on select | 06 7/c and 07 phase 7 | 07 owns routing; 7/c reads it. |
+| Any | `src/core/operations/columns*.ts`, `src/core/chart-types/assign.ts` | other agent | No 06 lane touches them. |
+
+
+## Log
+
+- 2026-11-30: plan written. Decisions taken as defaults (user may override): RefineBars labels layout for bar types, the donut layout for arcs; `range` Colors is one color only and `split-bars` has no Legend; the highlighted-row swatch is read-only and "Highlight color" is static text until phase 8 (E2); Slider keeps its "<label> value" naming; Reverse only for Value and Name; off-Annotate canvas hint "Inspect values below. Open Annotate to edit text and notes on the chart." until phase 7; Text section open by default; `tableColumn` fold deferred; "On phones" is a three-way select; no engine-drawn name tag on a selected part (host UI).
