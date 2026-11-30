@@ -83,7 +83,7 @@ test('Tile grid: the built specimen fits the layout boundary on desktop and phon
     ['Bars', ['Bar', 'Stacked bar', 'Grouped bar', 'Split bars', 'Lollipop', 'Dot plot', 'Range plot']],
     ['Columns', ['Column', 'Stacked column', 'Grouped column']],
     ['Lines and areas', ['Line', 'Area', 'Stacked area']],
-    ['Parts of a whole', ['Pie', 'Donut']],
+    ['Parts of a whole', ['Pie', 'Donut', 'Election donut']],
     ['Distribution', ['Histogram']],
     ['Correlation', ['Scatter']],
     ['Tables and maps', ['Table']],
