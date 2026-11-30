@@ -5,9 +5,7 @@ import { profileColumns, readAssignment } from '../../../core/chart-types/assign
 import { chartTypeDef } from '../../../core/chart-types/registry';
 import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
-import { hiddenColumns, withoutColumns } from '../../../core/last-good-rows';
-import type { StudioProject } from '../../../core/project';
-import { runRecipe } from '../../../core/recipe/run';
+import { columnInputSpec } from '../../../core/operations/columns';
 import type { RecipeStep } from '../../../core/recipe/types';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
@@ -31,15 +29,18 @@ export interface ValuesPickerProps {
 
 /**
  * Commits the full Values selection and reads it back from the chart and recipe.
- * @throws {ProjectFormatError} When the Data-owned recipe cannot run.
- * @throws {TypeError} When recipe cells cannot be converted or serialized.
+ * @throws {Error} When preceding recipe steps cannot prepare their rows.
  */
 export function ValuesPicker({ spec, recipe, commands, commit }: ValuesPickerProps) {
   const { state } = useEditor();
   const role = chartTypeDef(deriveChartType(spec))?.roles.find((role) => role.id === 'values');
   if (!role) return null;
   const assignment = readAssignment(spec, recipe);
-  const columns = roleColumns(role, columnProfile(state.history.present), assignment);
+  const columns = roleColumns(
+    role,
+    profileColumns(columnInputSpec(state.history.present)),
+    assignment,
+  );
   const selected = assignment.values ?? [];
   const choose = (columns: string[]) =>
     commit.attempt(() =>
@@ -48,7 +49,7 @@ export function ValuesPicker({ spec, recipe, commands, commit }: ValuesPickerPro
         input: { role: 'values', columns },
       }),
     );
-  if (role.stacks)
+  if (role.stacks && !assignment.groupBy?.length)
     return (
       <MultiSelect
         label={role.label}
@@ -69,23 +70,6 @@ export function ValuesPicker({ spec, recipe, commands, commit }: ValuesPickerPro
       />
     </Field>
   );
-}
-
-/**
- * Profiles the author's columns, keeping the generated Series and Value out of the pickers.
- * @throws {ProjectFormatError} When the Data-owned recipe cannot run.
- * @throws {TypeError} When recipe cells cannot be converted or serialized.
- */
-export function columnProfile(project: StudioProject): ColumnProfile {
-  if (!project.recipe.some((step) => step.kind === 'stack' && step.owner === 'columns'))
-    return profileColumns(project.spec);
-  const recipe = project.recipe.filter((step) => step.owner !== 'columns');
-  const rows = runRecipe(project.source, recipe, project.sourceKey);
-  return profileColumns({
-    ...project.spec,
-    data: withoutColumns(rows, hiddenColumns(project)),
-    fields: { ...project.spec.fields, ...project.sourceFields },
-  });
 }
 
 /**

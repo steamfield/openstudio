@@ -5,8 +5,10 @@ import { chartTypeDef } from '../../../core/chart-types/registry';
 import { suggestChartTypes } from '../../../core/chart-types/suggest';
 import type { ColumnProfile } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
+import { columnInputSpec } from '../../../core/operations/columns';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
+import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { TileGrid } from '../../../ui';
 import type { useCommitFailure } from './useCommitFailure';
@@ -23,10 +25,13 @@ export interface SuggestionsProps {
 
 /**
  * Shows up to three ranked types, keeping the author's Columns choices when they fit.
- * @throws Never.
+ * @throws {Error} When preceding recipe steps cannot prepare their rows.
  */
 export function Suggestions({ spec, commands, commit }: SuggestionsProps) {
-  const profile = profileColumns(spec);
+  const { state } = useEditor();
+  const project = state.history.present;
+  const input = columnInputSpec(project);
+  const profile = profileColumns(input);
   const current = deriveChartType(spec);
   const tiles = suggestionTiles(profile, current);
   return (
@@ -39,7 +44,12 @@ export function Suggestions({ spec, commands, commit }: SuggestionsProps) {
         onSelect={(type) => {
           const def = chartTypeDef(type);
           if (!def) return;
-          const assignment = autoAssign(def, profile, encodingRows(spec), readAssignment(spec));
+          const assignment = autoAssign(
+            def,
+            profile,
+            encodingRows(input),
+            readAssignment(spec, project.recipe),
+          );
           commit.attempt(() =>
             commands.applyInDialog({
               name: 'chartType.choose',

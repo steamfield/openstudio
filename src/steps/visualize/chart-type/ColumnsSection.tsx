@@ -1,16 +1,17 @@
 /** The current chart type's column assignments. */
 import { deriveChartType } from '../../../core/chart-type';
-import { readAssignment } from '../../../core/chart-types/assign';
+import { profileColumns, readAssignment } from '../../../core/chart-types/assign';
 import { chartTypeDef } from '../../../core/chart-types/registry';
 import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
+import { columnInputSpec } from '../../../core/operations/columns';
 import { chartOf, type SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Select, Switch } from '../../../ui';
 import { fieldOptions, NONE, withNone } from '../../field-options';
 import type { useCommitFailure } from './useCommitFailure';
-import { columnProfile, roleColumns, ValuesPicker } from './ValuesPicker';
+import { roleColumns, ValuesPicker } from './ValuesPicker';
 
 const COLUMN_KEY_PREFIX = 'column:';
 
@@ -26,8 +27,7 @@ export interface ColumnsSectionProps {
 
 /**
  * Shows the current type's roles and commits each column choice immediately.
- * @throws {ProjectFormatError} When the Data-owned recipe cannot run.
- * @throws {TypeError} When recipe cells cannot be converted or serialized.
+ * @throws {Error} When preceding recipe steps cannot prepare their rows.
  */
 export function ColumnsSection({ spec, commands, commit }: ColumnsSectionProps) {
   const { state } = useEditor();
@@ -35,32 +35,23 @@ export function ColumnsSection({ spec, commands, commit }: ColumnsSectionProps) 
   const def = chartTypeDef(deriveChartType(spec));
   if (!def?.roles.length) return null;
   const assignment = readAssignment(spec, project.recipe);
-  const profile = columnProfile(project);
+  const profile = profileColumns(columnInputSpec(project));
+  const props = { spec, commands, commit };
   return (
     <div className="grid gap-2 border-b border-line p-3">
-      {def.roles.map((role) => {
-        if (role.id === 'values')
-          return (
-            <ValuesPicker
-              key={role.id}
-              spec={spec}
-              recipe={project.recipe}
-              commands={commands}
-              commit={commit}
-            />
-          );
-        return (
+      {def.roles.map((role) =>
+        role.id === 'values' ? (
+          <ValuesPicker key={role.id} recipe={project.recipe} {...props} />
+        ) : (
           <ColumnPicker
             key={role.id}
             role={role}
-            spec={spec}
             profile={profile}
             assignment={assignment}
-            commands={commands}
-            commit={commit}
+            {...props}
           />
-        );
-      })}
+        ),
+      )}
       {def.smallMultiples && (
         <Switch
           label="Small multiples"
