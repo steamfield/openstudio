@@ -11,13 +11,7 @@ export const canvasReducers = {
   rolesChanged: (state, { roles }) => ({ ...state, roles }),
   widthChanged: (state, { width }) => ({ ...state, width }),
   replayed: (state) => ({ ...state, replay: state.replay + 1 }),
-  editingSet: (state, { editing }) => ({
-    ...state,
-    editing,
-    previewYear: null,
-    selectionResets: state.selectionResets + 1,
-  }),
-  previewYearChanged: (state, { year }) => ({ ...state, previewYear: year, editing: false }),
+  previewYearChanged: (state, { year }) => ({ ...state, previewYear: year }),
   diagnosticsChanged: (state, { diagnostics }) => ({ ...state, diagnostics }),
   renderFailed: (state, { message }) => ({ ...state, renderError: message }),
   // The preview reports every successful draw, so an unchanged state keeps its identity.
@@ -25,5 +19,11 @@ export const canvasReducers = {
     state.renderError === null ? state : { ...state, renderError: null },
   dataViewChanged: (state, { view }) => ({ ...state, dataView: view }),
   routeChanged: (state, { route }) =>
-    route.name === 'visualize' ? { ...state, visualizeTab: route.tab } : state,
+    route.name === 'visualize'
+      ? {
+          ...state,
+          visualizeTab: route.tab,
+          previewYear: route.tab === 'annotate' ? null : state.previewYear,
+        }
+      : state,
 } satisfies Partial<ActionReducers>;

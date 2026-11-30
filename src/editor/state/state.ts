@@ -96,13 +96,11 @@ export interface EditorState {
   width: number;
   /** Bumped to replay the chart's entrance. */
   replay: number;
-  /** Whether direct chart editing is on. */
-  editing: boolean;
   /** The last year the preview shows, or null for every year. */
   previewYear: string | null;
   /**
-   * Counts the changes that clear the canvas's reader selection: opening a chart, an import, and
-   * turning editing on or off. The selection itself lives in the canvas, so a hover re-renders
+   * Counts the changes that clear the canvas's reader selection: opening a chart or an import.
+   * The selection itself lives in the canvas, so a hover re-renders
    * only the canvas, not every reader of the editor state.
    */
   selectionResets: number;
@@ -150,7 +148,6 @@ export function initialEditorState(): EditorState {
     roles: {},
     width: 768,
     replay: 0,
-    editing: false,
     previewYear: null,
     selectionResets: 0,
     diagnostics: [],
@@ -188,7 +185,6 @@ export type EditorAction =
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
   | { type: 'replayed' }
-  | { type: 'editingSet'; editing: boolean }
   | { type: 'previewYearChanged'; year: string }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
   | { type: 'tableColumnSelected'; selection: TableColumnSelection | null }

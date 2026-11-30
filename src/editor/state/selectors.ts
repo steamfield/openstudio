@@ -175,16 +175,18 @@ export function selectPublishLabel(failedChecks: number): string {
   return `Publish, ${selectCheckCount(failedChecks)}`;
 }
 
-/** Whether the canvas offers direct editing on the current route. @throws {Error} Until implemented. */
+/** Whether Annotate shows the canonical document for direct editing. @throws Never. */
 export function isCanvasEditing(
-  _route: EditorRoute,
-  _previewSpec: SupportedSpec,
-  _spec: SupportedSpec,
+  route: EditorRoute,
+  previewSpec: SupportedSpec,
+  spec: SupportedSpec,
 ): boolean {
-  throw new Error('not implemented');
+  return route.name === 'visualize' && route.tab === 'annotate' && previewSpec === spec;
 }
 
-/** The route-specific canvas hint. @throws {Error} Until implemented. */
-export function deskHint(_route: EditorRoute): string {
-  throw new Error('not implemented');
+/** The route-specific canvas hint. @throws Never. */
+export function deskHint(route: EditorRoute): string {
+  return route.name === 'visualize' && route.tab === 'annotate'
+    ? 'Double-click text to edit. Drag notes to move them.'
+    : 'Inspect values below. Open Annotate to edit text and notes on the chart.';
 }
