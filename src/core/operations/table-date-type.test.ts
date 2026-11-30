@@ -97,3 +97,28 @@ it('still refuses a number format on a text column', () => {
     run(countriesProject(), 'tableColumn.setFormat', { ref: 'column:country', format: ',.0f' }),
   ).toMatchObject({ ok: false, reason: 'refused' });
 });
+
+it('clears the table spec column when the project keeps no source columns, and adds none', () => {
+  const { sourceColumns: _, ...withoutSourceColumns } = formattedJoined();
+  const text = apply(withoutSourceColumns, 'data.setColumnType', {
+    column: 'joined',
+    type: 'text',
+  });
+  expect(columnOf(text, 'joined')).toEqual(PLAIN_JOINED);
+  expect(text.sourceColumns).toBeUndefined();
+});
+
+it('reads a grouped field as text when the project keeps no source columns', () => {
+  const grouped = apply(countriesProject(), 'data.setSummary', {
+    groupby: ['region'],
+    field: 'population',
+    op: 'count',
+  });
+  const { sourceColumns: _, ...withoutSourceColumns } = grouped;
+  const text = apply(withoutSourceColumns, 'data.setColumnType', {
+    column: 'region',
+    type: 'text',
+  });
+  expect((text.spec as TableSpec).columns).toEqual((grouped.spec as TableSpec).columns);
+  expect(text.sourceColumns).toBeUndefined();
+});

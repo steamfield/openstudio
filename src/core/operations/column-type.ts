@@ -107,20 +107,27 @@ function withoutDateSettings(column: StoredTableColumn): StoredTableColumn {
   };
 }
 
+/** `columns` with the date type and format of `field`'s columns cleared. */
+function withoutFieldDates<T extends { key: string }>(columns: readonly T[], field: string): T[] {
+  return columns.map((column) => {
+    if (column.key !== field) return column;
+    const { key, ...stored } = column;
+    return { key, ...withoutDateSettings(stored) } as T;
+  });
+}
+
 /**
- * The table columns `project` keeps for `field`, shown (`sourceColumns`) and hidden
- * (`columns[field].tableColumn`), with their date type and format cleared. Each is left as it
- * is, not rebuilt, when the project keeps none.
+ * The table columns `project` keeps for `field`, with their date type and format cleared: shown
+ * in `sourceColumns`, or in the table spec's own columns when the project keeps no
+ * `sourceColumns` (prepare then reads those), and hidden in `columns[field].tableColumn`. Each is
+ * left as it is, not rebuilt, when the project keeps none.
  */
 function withoutDateColumns(project: StudioProject, field: string) {
-  const shown = project.sourceColumns ?? tableOf(project.spec)?.columns;
   const hidden = project.columns?.[field]?.tableColumn;
+  const table = project.sourceColumns ? undefined : tableOf(project.spec);
   return {
-    sourceColumns: shown?.map((column) => {
-      if (column.key !== field) return column;
-      const { key, ...stored } = column;
-      return { key, ...withoutDateSettings(stored) };
-    }),
+    sourceColumns: project.sourceColumns && withoutFieldDates(project.sourceColumns, field),
+    spec: table && { ...table, columns: withoutFieldDates(table.columns, field) },
     columns:
       project.columns && hidden
         ? {
@@ -144,10 +151,13 @@ export function columnTypeEdit(project: StudioProject, change: ColumnTypeChange)
   const field = { ...sourceFields?.[column], type };
   const { representation, ...withoutPercent } = field;
   const kept = representation === 'percent' ? withoutPercent : field;
-  const { sourceColumns, columns } =
-    type === 'date' ? project : withoutDateColumns(project, column);
+  const { sourceColumns, spec, columns } =
+    type === 'date'
+      ? { sourceColumns: project.sourceColumns, spec: undefined, columns: project.columns }
+      : withoutDateColumns(project, column);
   return {
     sourceColumns,
+    spec,
     source: source.map((row, i) => ({ ...row, [column]: values[i] })),
     sourceFields: {
       ...sourceFields,

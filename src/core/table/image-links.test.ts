@@ -86,6 +86,31 @@ describe('imageLinks', () => {
     ]);
   });
 
+  it('checks the links the PNG draws first when the table has more than 200', () => {
+    const links = Array.from(
+      { length: 250 },
+      (_, index) => `https://flags.example.org/${index}.png`,
+    );
+    const spec: TableSpec = {
+      ...withLogoImages(),
+      data: links.map((logo, index) => ({
+        ...countriesTable.data[0],
+        country: `Country ${index + 1}`,
+        population: index,
+        logo,
+      })),
+      sort: { column: 'population', direction: 'desc' },
+    };
+    expect(imageLinks(spec)).toEqual([
+      {
+        column: 'logo',
+        heading: 'Logo',
+        links: [...links.slice(0, MAX_IMAGE_LINKS - 10), ...links.slice(240)],
+        exportLinks: links.slice(240),
+      },
+    ]);
+  });
+
   it('ignores columns not shown as Image, even when they hold links', () => {
     expect(imageLinks(countriesTable)).toEqual([]);
   });

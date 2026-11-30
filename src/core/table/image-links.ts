@@ -67,7 +67,8 @@ function distinctLinks(
 /**
  * The distinct links of every column shown as Image, in column order, at most
  * {@link MAX_IMAGE_LINKS} across the table, each with the part of them the PNG export draws.
- * Columns shown any other way are left out.
+ * The links the export draws are taken first, so the cap never leaves them unchecked. Columns
+ * shown any other way are left out.
  */
 export function imageLinks(spec: TableSpec): ImageColumnLinks[] {
   const columns: ImageColumnLinks[] = [];
@@ -76,8 +77,14 @@ export function imageLinks(spec: TableSpec): ImageColumnLinks[] {
   const drawn = exportRows(spec);
   let remaining = MAX_IMAGE_LINKS;
   for (const column of imageColumns) {
-    const links = distinctLinks(spec.data, column, remaining);
-    const drawnLinks = new Set(distinctLinks(drawn, column, Infinity));
+    const drawnLinks = new Set(distinctLinks(drawn, column, remaining));
+    const chosen = new Set(drawnLinks);
+    const all = distinctLinks(spec.data, column, Infinity);
+    for (const link of all) {
+      if (chosen.size >= remaining) break;
+      chosen.add(link);
+    }
+    const links = all.filter((link) => chosen.has(link));
     remaining -= links.length;
     columns.push({
       column: column.key,

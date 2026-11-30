@@ -1,7 +1,7 @@
 /** Loads a table's image links through an injected loader and returns the Publish checks. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   type ImageColumnLinks,
   type ImageColumnResult,
@@ -95,7 +95,7 @@ async function messagesForLinks(key: string, load: LoadImageLink): Promise<strin
  * status for every link and not reject.
  */
 export function useImageLinkCheck(spec: TableSpec, load: LoadImageLink = loadForExport): string[] {
-  const linksKey = JSON.stringify(imageLinks(spec));
+  const linksKey = useMemo(() => JSON.stringify(imageLinks(spec)), [spec]);
   const [checked, setChecked] = useState<{ linksKey: string; messages: string[] }>();
 
   useEffect(() => {
