@@ -10,6 +10,14 @@ function axisConfig(chart: ChartSpec, axis: Axis) {
 
 /** Reads axis operation inputs and names the spec paths they may edit. @throws Never. */
 export const AXIS_SCALE_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
+  'axis.setScaleType': {
+    read: (_chart, { axis }) => ({ axis, type: 'linear' }),
+    touches: () => [],
+  } satisfies RefineControl<{ axis: Axis; type: 'linear' | 'log' }>,
+  'axis.setTickStep': {
+    read: (_chart, { axis }) => ({ axis, step: null }),
+    touches: () => [],
+  } satisfies RefineControl<{ axis: Axis; step: number | null }>,
   'axis.setRange': {
     read: (chart, { axis }) => {
       const scale = chart.encoding[axis]?.scale;

@@ -262,3 +262,17 @@ describe('selected chart parts', () => {
     }
   });
 });
+it('keeps equal drawn ticks by identity and stores changed bounds', () => {
+  const state = { ...initialEditorState(), drawnTicks: { y: { first: 0, last: 600, count: 4 } } };
+  expect(
+    editorReducer(state, {
+      type: 'ticksReported',
+      ticks: { y: { first: 0, last: 600, count: 4 } },
+    }),
+  ).toBe(state);
+  const ticks = { y: { first: 0, last: 700, count: 4 } };
+  expect(editorReducer(state, { type: 'ticksReported', ticks })).toEqual({
+    ...state,
+    drawnTicks: ticks,
+  });
+});

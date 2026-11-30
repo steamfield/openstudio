@@ -1,6 +1,7 @@
 /** Connects chart edits, selection and drawn notes to editor operations and state. */
 import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
 import { unplacedAnnotationIds } from '../../core/annotation-placement';
+import { drawnTicksOf } from '../../core/axis-ticks';
 import { type ChartRef, elementFromRef, formatRef, refFromElement } from '../../core/chart-ref';
 import { ANNOTATION_APPEND_PATH } from '../../core/edit';
 import { chartOf, type SupportedSpec } from '../../core/spec-kind';
@@ -50,6 +51,7 @@ export function useCanvasParts(
       if (part) dispatch({ type: 'partDeselected', part });
     },
     onDrawn(layout) {
+      if (previewSpec === spec) dispatch({ type: 'ticksReported', ticks: drawnTicksOf(layout) });
       const chart = chartOf(spec);
       const ids = previewSpec === spec && chart ? unplacedAnnotationIds(chart, layout) : [];
       dispatch({ type: 'placementReported', ids });

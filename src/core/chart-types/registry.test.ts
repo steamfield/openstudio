@@ -52,14 +52,16 @@ const axes = [
   'axis.setTickCount',
   'axis.setGrid',
   'axis.setAffixes',
+  'axis.setTickStep',
 ];
 const valueLabels = ['labels.setDataLabels'];
-const endLabels = ['labels.setEndpointLabels'];
+const endLabels = ['labels.setEndpointLabels', 'labels.setEndpointAffixes'];
 const barColors = [
   'colors.setSingleColor',
   'colors.setSeriesColor',
   'colors.setPalette',
   'colors.setHighlight',
+  'colors.setHighlightColor',
 ];
 const seriesColors = [
   'colors.setSeriesColor',
@@ -73,8 +75,16 @@ const legend = ['legend.setPosition', 'legend.setShown'];
 const expectedRefine: Record<GalleryTypeId, { section: string; operations: string[] }[]> = {
   bar: [
     { section: 'axes', operations: axes },
-    { section: 'colors', operations: barColors },
-    { section: 'labels', operations: [...valueLabels, 'labels.setFormat', 'labels.setPlacement'] },
+    { section: 'colors', operations: [...barColors, 'colors.setByValue'] },
+    {
+      section: 'labels',
+      operations: [
+        ...valueLabels,
+        'labels.setFormat',
+        'labels.setPlacement',
+        'labels.setHighlightedOnly',
+      ],
+    },
     { section: 'bars', operations: ['bars.setSpacing'] },
     { section: 'sorting', operations: sorting },
   ],
@@ -123,8 +133,16 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
   ],
   column: [
     { section: 'axes', operations: axes },
-    { section: 'colors', operations: barColors },
-    { section: 'labels', operations: [...valueLabels, 'labels.setFormat', 'labels.setPlacement'] },
+    { section: 'colors', operations: [...barColors, 'colors.setByValue'] },
+    {
+      section: 'labels',
+      operations: [
+        ...valueLabels,
+        'labels.setFormat',
+        'labels.setPlacement',
+        'labels.setHighlightedOnly',
+      ],
+    },
     { section: 'bars', operations: ['bars.setSpacing'] },
     { section: 'sorting', operations: sorting },
   ],
@@ -145,10 +163,18 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'legend', operations: legend },
   ],
   line: [
-    { section: 'axes', operations: axes },
+    { section: 'axes', operations: [...axes, 'axis.setScaleType'] },
     { section: 'colors', operations: seriesColors },
     { section: 'labels', operations: endLabels },
-    { section: 'lines', operations: ['lines.setWidth', 'lines.setSeriesStyle'] },
+    {
+      section: 'lines',
+      operations: [
+        'lines.setWidth',
+        'lines.setSeriesStyle',
+        'lines.setInterpolation',
+        'lines.setPoints',
+      ],
+    },
     { section: 'legend', operations: legend },
   ],
   area: [
@@ -186,7 +212,7 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'labels', operations: valueLabels },
   ],
   point: [
-    { section: 'axes', operations: [...axes, 'axis.swap'] },
+    { section: 'axes', operations: [...axes, 'axis.swap', 'axis.setScaleType'] },
     { section: 'colors', operations: seriesColors },
     { section: 'labels', operations: valueLabels },
     { section: 'legend', operations: legend },

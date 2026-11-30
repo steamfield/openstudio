@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { newProject, updateSpec } from '../../core/project';
 import { revenueSpec } from '../../samples/patterns';
 import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
-import { type EditorAction, type EditorState, initialEditorState } from './state';
+import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
 describe('editor state: document and history', () => {
   it('starts on the revenue sample with the documented defaults', () => {
@@ -259,3 +259,21 @@ function runAt(time: number, state: EditorState, ...actions: EditorAction[]): Ed
     now.mockRestore();
   }
 }
+it('stores a placement tool and clears it only when leaving Annotate or opening a chart', () => {
+  const initial = initialEditorState();
+  const tool = { type: 'range', axis: 'x' } as const;
+  const armed = editorReducer(initial, { type: 'placementToolChanged', tool });
+  expect(armed).toEqual({ ...initial, placementTool: tool });
+  expect(editorReducer(armed, { type: 'placementToolChanged', tool })).toBe(armed);
+  expect(
+    editorReducer(armed, { type: 'routeChanged', route: { name: 'visualize', tab: 'annotate' } })
+      .placementTool,
+  ).toBe(tool);
+  for (const route of [{ name: 'visualize', tab: 'refine' }, { name: 'publish' }] as const)
+    expect(editorReducer(armed, { type: 'routeChanged', route }).placementTool).toBeNull();
+  expect(
+    editorReducer(armed, { type: 'chartOpened', project: initial.history.present, revision: 0 })
+      .placementTool,
+  ).toBeNull();
+  expect(editorReducer(armed, { type: 'imported' }).placementTool).toBeNull();
+});

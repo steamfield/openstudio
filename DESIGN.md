@@ -146,6 +146,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Component | Rule |
 | --- | --- |
 | Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. Ghost has no edge until hovered. Icon buttons are square and carry an `aria-label` |
+| ToolButtons | A single group of toggle buttons with zero or one pressed; uses the segmented control frame and selected fill |
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
 | Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
@@ -155,7 +156,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
 | Slider | A 2px rule with a square `ink` thumb, paired with a number input |
 | Color swatch, color picker, palette picker | The only chrome that shows chart colors. The picker's gradient is the only gradient in the product |
-| Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates |
+| Inspector section | A disclosure on a `line` hairline with a 32px head and a caret that rotates. A canvas selection fills the head with panel, draws a 1px accent inset below it, hides the meta and shows a clear button; a new part opens and reveals the section |
 | Field row | Label in a 96px column on the left, control on the right; stacked for long controls. Help text sits under the control in `type-caption` |
 | Popover, menu | `canvas` with a `line-strong` edge and `shadow-overlay`. The active item has a `panel` fill and an `accent` leading rule |
 | Dialog | A popover frame with a `type-headline-small` title and its buttons on a `line` rule at the foot |

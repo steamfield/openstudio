@@ -31,6 +31,13 @@ function refuse(note: Annotation, changes: unknown, message: string, reason = 'i
   expect(project).toEqual(before);
 }
 describe('note edits', () => {
+  it('hides a note on phones', () =>
+    edit(
+      peak,
+      { phone: 'hide' },
+      { ...peak, responsive: 'hide' },
+      'Hide the note “Peak” on phones',
+    ));
   it('writes empty text without deleting it and names the note before the edit', () =>
     edit(peak, { text: '' }, { ...peak, text: '' }, 'Edit the note “Peak”'));
   it('moves both anchors with typed numeric parsing', () =>
@@ -124,6 +131,9 @@ describe('note edits', () => {
     ));
 });
 describe('note refusals', () => {
+  it('rejects an unsupported phone choice while naming the three choices', () => {
+    refuse(peak, { phone: 'off' }, '“changes.phone” must be one of show, notes, hide.');
+  });
   it.each([
     ['label', 'X', '“changes.label” applies to ranges and lines.'],
     ['x1', '1', '“changes.x1” applies to ranges.'],

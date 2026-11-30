@@ -4,7 +4,14 @@ import { markOf } from '../chart-type';
 import { isNumberFormat } from '../number-format';
 import { requireRefineOperation } from '../refine/controls';
 import { chartOf } from '../spec-kind';
-import { callInput, defineOperation, readOneOf, readOptional, readString } from './define';
+import {
+  callInput,
+  defineOperation,
+  readBoolean,
+  readOneOf,
+  readOptional,
+  readString,
+} from './define';
 import { chartEdit } from './refine-chart-edit';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
@@ -31,6 +38,30 @@ function labelFormatLabel(fields: { format?: string; prefix?: string; suffix?: s
 
 /** Legend operations preserve unrelated chart and legend settings. @throws Through each operation's parse and run. */
 export const refineLegendLabelOperations = [
+  defineOperation({
+    name: 'labels.setHighlightedOnly',
+    callInput: callInput<{ on: boolean }>(),
+    parse: (input) => ({ on: readBoolean(input, 'on') }),
+    label: ({ on }) => (on ? 'Label only highlighted bars' : 'Label every bar'),
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
+  defineOperation({
+    name: 'labels.setEndpointAffixes',
+    callInput: callInput<{ prefix: string; suffix: string }>(),
+    parse: (input) => ({
+      prefix: readString(input, 'prefix'),
+      suffix: readString(input, 'suffix'),
+    }),
+    label: ({ prefix, suffix }) => {
+      if (!prefix && !suffix) return 'Clear the endpoint label prefix and suffix';
+      return `Set the endpoint label ${[prefix && `prefix to “${prefix}”`, suffix && `suffix to “${suffix}”`].filter(Boolean).join(' and ')}`;
+    },
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
   defineOperation({
     name: 'legend.setPosition',
     callInput: callInput<{ position: LegendPosition | 'auto' }>(),

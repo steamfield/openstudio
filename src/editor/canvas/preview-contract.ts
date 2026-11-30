@@ -1,5 +1,6 @@
 /** Public contracts for imperative preview rendering. */
 import type {
+  AnnotationPlacementTool,
   ChartLayout,
   DesignDiagnostic,
   EditTransaction,
@@ -18,8 +19,10 @@ export interface PreviewHandle {
   export(format: 'svg' | 'png'): string | Promise<Blob> | Promise<string>;
   /** Clears the reader's pinned observations. */
   clearSelection(): void;
-  /** Selects an element in an edit mount. @throws Never. */
+  /** Selects an element in select or edit mode. @throws Never. */
   select(element: ElementRef | null): void;
+  /** No-op unless the chart is in edit mode. @throws Never. */
+  setPlacementTool(tool: AnnotationPlacementTool | null): void;
 }
 /** Chart callbacks and rendered preview options. @throws Never. */
 export interface PreviewProps {
@@ -31,7 +34,8 @@ export interface PreviewProps {
   /** Canonical document for reviewing a filtered preview. */
   editSource?: SupportedSpec;
   replay: number;
-  editing?: boolean;
+  interaction?: 'read' | 'select' | 'edit';
+  onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
   onReview?: (diagnostics: DesignDiagnostic[]) => void;
   onEdit?: (target: ElementRef, transaction: EditTransaction) => void;
   onInspect: (state: ReaderSelection) => void;

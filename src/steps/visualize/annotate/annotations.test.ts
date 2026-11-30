@@ -1,11 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { annotationFrom } from '../../../core/operations/annotate';
+import { chartOf } from '../../../core/spec-kind';
 import { revenueSpec } from '../../../samples/patterns';
-import { ANNOTATION_KIND_OPTIONS, type AnnotationDraft, annotationLabel } from './annotations';
+import { refineProject } from '../../../test/fixtures/refine-projects';
+import {
+  ANNOTATION_KIND_OPTIONS,
+  type AnnotationDraft,
+  annotationLabel,
+  placementAxis,
+  placementWords,
+} from './annotations';
 
 const blank: AnnotationDraft = { kind: 'refline', axis: 'y', x: '', y: '', text: 'Target' };
 
 describe('annotations', () => {
+  it.each([
+    'line',
+    'bar',
+    'donut',
+  ] as const)('chooses a placement axis and hint word for %s', (type) => {
+    const chart = chartOf(refineProject(type).spec);
+    if (!chart) throw new Error('Expected chart');
+    expect(placementAxis(chart, 'range')).toBe(type === 'donut' ? null : 'x');
+    expect(placementAxis(chart, 'refline')).toBe(type === 'donut' ? null : 'x');
+    expect(placementWords(chart)).toBe(type === 'line' ? 'years' : 'chart');
+  });
   it('offers Text, Range and Line', () => {
     expect(ANNOTATION_KIND_OPTIONS.map((option) => [option.value, option.label])).toEqual([
       ['text', 'Text'],

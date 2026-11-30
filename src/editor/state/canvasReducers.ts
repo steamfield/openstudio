@@ -24,6 +24,9 @@ export const canvasReducers = {
           ...state,
           visualizeTab: route.tab,
           previewYear: route.tab === 'annotate' ? null : state.previewYear,
+          placementTool: route.tab === 'annotate' ? state.placementTool : null,
         }
-      : state,
+      : state.placementTool === null
+        ? state
+        : { ...state, placementTool: null },
 } satisfies Partial<ActionReducers>;

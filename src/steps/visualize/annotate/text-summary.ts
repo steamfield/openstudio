@@ -1,5 +1,5 @@
 import type { ChromeKey } from '@opendata-ai/openchart-core';
-import { altTextOf } from '../../../core/operations/annotate';
+import { altTextOf } from '../../../core/operations/alt-text';
 import { namesText } from '../../../core/replace-notice';
 import type { SupportedSpec } from '../../../core/spec-kind';
 

@@ -1,10 +1,10 @@
 import type { Annotation, ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
-import { rates, ratesTable } from '../../test/fixtures/phase-3-projects';
+import { rates } from '../../test/fixtures/phase-3-projects';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { newProject, updateSpec } from '../project';
-import { type AnnotationDraft, altTextOf } from './annotate';
+import type { AnnotationDraft } from './annotate';
 import type { OperationName } from './types';
 
 const draft: AnnotationDraft = { kind: 'text', axis: 'y', x: '2024-01-01', y: '0.3', text: 'Peak' };
@@ -84,6 +84,30 @@ const title: EditTransaction = {
 };
 
 describe('canvas transactions', () => {
+  it.each([
+    [{ type: 'range', x1: '2020-01-01', x2: '2021-01-01', label: '' }, 'Add the range'],
+    [
+      { type: 'range', x1: '2020-01-01', x2: '2021-01-01', label: 'Period' },
+      'Add the range “Period”',
+    ],
+    [{ type: 'refline', y: 5 }, 'Add a line at 5'],
+    [{ type: 'refline', x: '2021-03-01' }, 'Add a line at 2021-03-01'],
+    [{ type: 'text', x: '2020-01-01', y: 5, text: 'Peak' }, 'Add the note “Peak”'],
+  ] as const)('labels a canvas append %j', (note, label) => {
+    const start = newProject(rates);
+    expectEdit(
+      start,
+      {
+        name: 'canvas.edit',
+        input: {
+          target: 'annotation:placed',
+          transaction: { ops: [{ op: 'add', path: '/annotations/-', value: note }] },
+        },
+      },
+      updateSpec(start, { ...rates, annotations: [{ ...note, id: 'placed' }] }),
+      label,
+    );
+  });
   it.each<[string, EditTransaction, ChartSpec, string]>([
     [
       'annotation:peak',
@@ -128,36 +152,6 @@ it.each<[OperationName, unknown, string]>([
 });
 
 describe('alt text and range notes', () => {
-  it('sets alt text and removes the legacy description', () => {
-    const start = newProject({ ...rates, description: 'Old', a11y: { table: false } });
-    expectEdit(
-      start,
-      { name: 'text.setAltText', input: { text: 'Sales over time' } },
-      updateSpec(start, { ...rates, a11y: { table: false, description: 'Sales over time' } }),
-      'Set the alt text',
-    );
-  });
-  it('clears both descriptions and removes an emptied a11y object', () => {
-    const start = newProject({ ...rates, description: 'Old', a11y: { description: 'Authored' } });
-    expectEdit(
-      start,
-      { name: 'text.setAltText', input: { text: '' } },
-      updateSpec(start, rates),
-      'Use automatic alt text',
-    );
-  });
-  it('refuses alt text for a table', () => {
-    expect(run(newProject(ratesTable), 'text.setAltText', { text: 'Alt' })).toEqual({
-      ok: false,
-      reason: 'refused',
-      message: 'Alt text applies to charts. Tables and maps describe themselves.',
-    });
-  });
-  it('reads authored a11y before the legacy description', () => {
-    expect(altTextOf({ ...rates, description: 'Old', a11y: { description: 'New' } })).toBe('New');
-    expect(altTextOf({ ...rates, description: 'Old' })).toBe('Old');
-    expect(altTextOf(ratesTable)).toBe('');
-  });
   it.each([
     ['x', '2020-01-01', '2021-06-01', { x1: '2020-01-01', x2: '2021-06-01' }],
     ['y', '100', '300', { y1: 100, y2: 300 }],

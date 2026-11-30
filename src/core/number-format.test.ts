@@ -1,6 +1,7 @@
 /** Number format builder inputs and authored custom formats. */
 import { expect, test } from 'vitest';
 import {
+  decimalsIn,
   isNumberFormat,
   type NumberFormatFields,
   numberFormatOf,
@@ -50,4 +51,12 @@ test.each([
 });
 test.each(['abc', '.1%%', ',.1f bn', ''])('rejects number format %s', (format) => {
   expect(isNumberFormat(format)).toBe(false);
+});
+test.each([
+  [[280, 386.5, 5.25], 2],
+  [[], 0],
+  [[0.1234567], 6],
+  [[1e21], 0],
+] as const)('reads data precision for %j', (values, places) => {
+  expect(decimalsIn(values)).toBe(places);
 });

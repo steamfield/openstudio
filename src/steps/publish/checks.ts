@@ -1,5 +1,10 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 
+/** The reader-facing sentence for a chart check. @throws Never. */
+export function checkMessage(item: DesignDiagnostic): string {
+  return item.message;
+}
+
 /** What the Publish aside says about each check. Pure. */
 
 /**

@@ -19,6 +19,16 @@ export const ANNOTATION_KIND_OPTIONS: readonly SegmentedOption<AnnotationDraft['
 /** The type words shown beside a note. @throws Never. */
 export const TYPE_WORDS = { text: 'Text', range: 'Range', refline: 'Line' };
 
+/** Chooses the continuous axis for a placement tool. @throws {Error} Until the placement lane implements it. */
+export function placementAxis(_chart: ChartSpec, _type: 'range' | 'refline'): 'x' | 'y' | null {
+  throw new Error('not implemented');
+}
+
+/** Names the horizontal scale in the placement hint. @throws {Error} Until the placement lane implements it. */
+export function placementWords(_chart: ChartSpec): 'years' | 'chart' {
+  throw new Error('not implemented');
+}
+
 /** Names a note by its text, label or first anchor. @throws Never. */
 export function annotationLabel(note: Annotation): string {
   if (note.type === 'text') return note.text;

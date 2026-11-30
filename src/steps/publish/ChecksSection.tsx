@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { tableOf } from '../../core/spec-kind';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Section } from '../../ui';
-import { checkContext } from './checks';
+import { checkContext, checkMessage } from './checks';
 import { PublishedData } from './PublishedData';
 import { useImageLinkCheck } from './useImageLinkCheck';
 
@@ -94,7 +94,7 @@ function CheckList({
       {diagnostics.map((item, index) => (
         <CheckRow
           key={`${item.code}:${index}`}
-          message={item.message}
+          message={checkMessage(item)}
           context={checkContext(item)}
           fix={item.fix}
           onPreview={onPreview}

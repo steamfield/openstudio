@@ -8,7 +8,7 @@ import { NumberField as AriaNumberField, Group, Input } from 'react-aria-compone
 import { classes } from './classes';
 import { useFieldContext } from './Field';
 
-/** Props for {@link NumberField}. */
+/** Props for {@link NumberField}. @throws Never. */
 export interface NumberFieldProps {
   /** The accessible name, such as "Range minimum". The unit is not part of it. */
   label: string;
@@ -31,15 +31,21 @@ export interface NumberFieldProps {
   isRequired?: boolean;
   /** Disables the field. */
   isDisabled?: boolean;
+  /** An automatic value shown while the optional field is empty. */
+  placeholder?: string;
+  /** Overrides the surrounding Field's invalid state. */
+  isInvalid?: boolean;
 }
 
-/** A number input with an optional unit. */
+/** A number input with an optional unit. @throws Never. */
 export function NumberField({
   label,
   value,
   onChange,
   unit,
   isRequired,
+  placeholder,
+  isInvalid,
   ...props
 }: NumberFieldProps) {
   const field = useFieldContext();
@@ -56,17 +62,17 @@ export function NumberField({
         else if (!isRequired) onChange(null);
       }}
       formatOptions={{ useGrouping: false, maximumFractionDigits: 20 }}
-      isInvalid={field?.isInvalid}
+      isInvalid={isInvalid ?? field?.isInvalid}
       isRequired={isRequired}
       isWheelDisabled
       className="w-22 max-w-full"
     >
-      <NumberInput unit={unit} />
+      <NumberInput unit={unit} placeholder={placeholder} />
     </AriaNumberField>
   );
 }
 
-function NumberInput({ unit }: { unit?: string }) {
+function NumberInput({ unit, placeholder }: { unit?: string; placeholder?: string }) {
   return (
     <Group
       className={classes(
@@ -79,6 +85,7 @@ function NumberInput({ unit }: { unit?: string }) {
       )}
     >
       <Input
+        placeholder={placeholder}
         className="type-data h-control min-w-0 flex-1 border-0 bg-transparent px-2 text-right outline-none disabled:cursor-not-allowed"
         // Native paste updates the draft; React Aria's paste handler would commit it immediately.
         render={(props) => <input {...props} onPaste={undefined} />}

@@ -38,3 +38,5 @@ export function dateFormatOptions(current?: string): SelectOption<string>[] {
 export function dateFormatValue(current?: string): string {
   return current && isDateFormat(current) ? current : AUTOMATIC;
 }
+/** Axis date label choices with a format notation beside each example. @throws Never. */
+export const AXIS_DATE_FORMATS: readonly { value: string; label: string; meta: string }[] = [];

@@ -56,7 +56,7 @@ test('a pinned table row is cleared by a data correction and by an import', asyn
   await expect.element(details(studio).getByText('MSFT', { exact: true })).toBeVisible();
 
   await importData(studio, 'name,value\nNew row,7');
-  await goToStep(studio, 'Visualize');
+  await goToStep(studio, 'Publish');
   await expect.element(unpinned(studio)).toBeVisible();
   await expect.element(details(studio).getByText('MSFT', { exact: true })).not.toBeInTheDocument();
 });

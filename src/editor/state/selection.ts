@@ -13,6 +13,12 @@ export function samePart(a: ChartRef | null, b: ChartRef | null): boolean {
 }
 /** Selection changes preserve identity when the observable selection is unchanged. @throws Never. */
 export const partReducers = {
+  placementToolChanged: (state, { tool }) =>
+    state.placementTool === tool ? state : { ...state, placementTool: tool },
+  ticksReported: (state, { ticks }) =>
+    JSON.stringify(state.drawnTicks) === JSON.stringify(ticks)
+      ? state
+      : { ...state, drawnTicks: ticks },
   partSelected: (state, { part }) =>
     samePart(state.selectedPart, part) ? state : { ...state, selectedPart: part },
   partDeselected: (state, { part }) =>

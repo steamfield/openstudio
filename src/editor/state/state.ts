@@ -1,8 +1,14 @@
 /** The editor state and its pure reducer. */
 
-import type { DesignDiagnostic, DesignQuestion, SpecPatch } from '@opendata-ai/openchart-core';
+import type {
+  AnnotationPlacementTool,
+  DesignDiagnostic,
+  DesignQuestion,
+  SpecPatch,
+} from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
+import type { DrawnTicks } from '../../core/axis-ticks';
 import type { ChartRef } from '../../core/chart-ref';
 import type { RepeatedObservationsError } from '../../core/composition';
 import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../../core/history';
@@ -108,8 +114,14 @@ export interface EditorState {
   diagnostics: DesignDiagnostic[];
   /** The table column whose settings Refine shows, or null for none. */
   tableColumn: TableColumnSelection | null;
+  /** The chart part selected on the canvas, or null. */
   selectedPart: ChartRef | null;
+  /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
+  /** Numeric ticks drawn in the canonical layout. */
+  drawnTicks: DrawnTicks;
+  /** The note tool armed on the canvas, or null. */
+  placementTool: AnnotationPlacementTool | null;
   /** The chart engine's message when the preview could not draw the chart, else null. */
   renderError: string | null;
 
@@ -154,6 +166,8 @@ export function initialEditorState(): EditorState {
     tableColumn: null,
     selectedPart: null,
     unplaced: [],
+    drawnTicks: {},
+    placementTool: null,
     renderError: null,
     dataView: 'source',
     revealedCell: null,
@@ -181,6 +195,8 @@ export type EditorAction =
   | { type: 'partSelected'; part: ChartRef }
   | { type: 'partDeselected'; part: ChartRef }
   | { type: 'placementReported'; ids: string[] }
+  | { type: 'ticksReported'; ticks: DrawnTicks }
+  | { type: 'placementToolChanged'; tool: AnnotationPlacementTool | null }
   | { type: 'questionChanged'; question: DesignQuestion | null }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
@@ -255,6 +271,8 @@ const documentReducers = {
     tableColumn: null,
     selectedPart: null,
     unplaced: [],
+    drawnTicks: {},
+    placementTool: null,
     revealedCell: null,
     dialog: null,
     importDraft: null,
@@ -275,6 +293,8 @@ const documentReducers = {
     tableColumn: null,
     selectedPart: null,
     unplaced: [],
+    drawnTicks: {},
+    placementTool: null,
     dialog: null,
     importDraft: null,
   }),
