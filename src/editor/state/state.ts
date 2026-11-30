@@ -290,7 +290,10 @@ const documentReducers = {
   }),
   operationApplied: (state, { project, label, group }) =>
     applyHistory(state, recordOperation(state.history, project, label, group)),
-  editGroupClosed: (state) => ({ ...state, history: closeGroup(state.history) }),
+  editGroupClosed: (state) => {
+    const history = closeGroup(state.history);
+    return history === state.history ? state : { ...state, history };
+  },
   undone: (state) => restoreHistory(state, undoHistory(state.history)),
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
   imported: (state) => ({

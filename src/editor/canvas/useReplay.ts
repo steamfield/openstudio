@@ -14,10 +14,10 @@ export function useReplay(
   useEffect(() => {
     if (lastReplay.current === replay) return;
     lastReplay.current = replay;
-    const chart = instance.current;
-    if (!chart || !('replayEntrance' in chart)) return;
+    const renderer = instance.current;
+    if (renderer?.kind !== 'chart') return;
     try {
-      chart.replayEntrance();
+      renderer.instance.replayEntrance();
       drawn();
     } catch (reason) {
       onFailure(messageOf(reason));

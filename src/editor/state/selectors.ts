@@ -3,9 +3,8 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { EditorRoute } from '../../app/routes';
 import { chartTitle } from '../../charts/chart-record';
-import { chartOf, tableOf } from '../../core/spec-kind';
+import { chartOf, type SupportedSpec, tableOf } from '../../core/spec-kind';
 import type { BadgeTone, ButtonVariant } from '../../ui';
-import type { SupportedSpec } from '../canvas/Preview';
 import type { EditorNotice, EditorState, ExportFormat, SaveStatus } from './state';
 
 /** The button that is the screen's one primary, or `none` when no button leads. */
