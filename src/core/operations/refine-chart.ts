@@ -2,6 +2,7 @@
 
 import { markOf } from '../chart-type';
 import { fieldChannel } from '../composition';
+import { isNumberFormat } from '../number-format';
 import { requireRefineOperation } from '../refine/controls';
 import { chartOf } from '../spec-kind';
 import {
@@ -29,6 +30,7 @@ import {
   withSortOrder,
   withZeroBaseline,
 } from './refine-chart-spec';
+import { isDateFormat } from './refine-table';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const BASELINES = {
@@ -99,7 +101,13 @@ export const refineChartOperations = [
         : `Use automatic formatting on the ${AXIS_NAMES[axis]}`,
     run: (project, { axis, format }) => {
       requireRefineOperation(project, 'axis.setFormat');
-      return axisEdit(project, axis, (channel) => withAxisFormat(channel, format));
+      return axisEdit(project, axis, (channel) => {
+        if (format && channel.type === 'quantitative' && !isNumberFormat(format))
+          throw new OperationInputError(`“${format}” is not a number format, such as ,.1f.`);
+        if (format && channel.type === 'temporal' && !isDateFormat(format))
+          throw new OperationInputError(`“${format}” is not a date format, such as %b %Y.`);
+        return withAxisFormat(channel, format);
+      });
     },
   }),
   defineOperation({
