@@ -79,6 +79,19 @@ test('Close observation details clears the pinned evidence', async () => {
     .toBeVisible();
 });
 
+test('Escape dismisses keyboard-pinned evidence that shows the exact source values', async () => {
+  const studio = await renderStudio();
+  await pinObservation(studio);
+  await expect.element(details(studio).getByText('280', { exact: true })).toBeVisible();
+  await expect.element(details(studio).getByText('Amazon', { exact: true })).toBeVisible();
+
+  await studio.userEvent.keyboard('{Escape}');
+  await expect
+    .element(details(studio).getByRole('heading', { name: 'Inspect the evidence' }))
+    .toBeVisible();
+  await expect.element(details(studio).getByText('280', { exact: true })).not.toBeInTheDocument();
+});
+
 test('filtering out a pinned observation in Data removes its details', async () => {
   const studio = await renderStudio();
   await pinObservation(studio);

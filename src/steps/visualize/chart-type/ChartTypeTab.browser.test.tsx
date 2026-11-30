@@ -145,3 +145,15 @@ test('Apply composition updates the fields of the current Bars chart', async () 
     .element(preview(studio).getByRole('img', { name: /^Bar chart showing/ }))
     .toBeVisible();
 });
+
+test('chart type choices survive leaving for Data and coming back', async () => {
+  const studio = await renderStudio({ hash: chartType });
+  await select(studio, /What do you want to show\?$/, 'Change over time');
+  await select(studio, /\bDate$/, 'year');
+  await goToStep(studio, 'Data');
+  await goToStep(studio, 'Visualize');
+  await expect
+    .element(studio.getByRole('button', { name: /What do you want to show\?$/ }))
+    .toHaveTextContent('Change over time');
+  await expect.element(studio.getByRole('button', { name: /\bDate$/ })).toHaveTextContent('year');
+});
