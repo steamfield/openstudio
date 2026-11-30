@@ -7,6 +7,15 @@ import { ratesTable } from '../../test/fixtures/phase-3-projects';
 import { newProject, updateSpec } from '../project';
 
 const project = newProject(revenueSpec);
+it('rejects a repeated percent type without changing the project', () => {
+  const before = structuredClone(project);
+  expect(run(project, 'tooltip.set', { fields: [{ field: 'revenue', format: '.1%%' }] })).toEqual({
+    ok: false,
+    reason: 'input',
+    message: '“.1%%” is not a number format, such as ,.1f.',
+  });
+  expect(project).toEqual(before);
+});
 function withTooltip(tooltip: ChartSpec['encoding']['tooltip'], chart = revenueSpec): ChartSpec {
   const next = structuredClone(chart);
   if (tooltip === undefined) delete next.encoding.tooltip;

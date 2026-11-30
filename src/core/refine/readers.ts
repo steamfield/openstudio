@@ -1,10 +1,35 @@
 /** Reads authored settings for Refine controls. */
-import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import type { AxisConfig, ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import type {
   withDataLabels,
   withEndpointLabels,
   withZeroBaseline,
 } from '../operations/refine-chart-spec';
+import { valueAxisOf } from './orientation';
+
+/** Maximum series rows shown by the Colors section and refine targets. @throws Never. */
+export const MAX_SERIES_ROWS = 20;
+
+/** Reads authored axis options, treating absent and hidden axes as empty. @throws Never. */
+export function axisConfigOf(channel: EncodingChannel | undefined): AxisConfig {
+  return typeof channel?.axis === 'object' && channel.axis ? channel.axis : {};
+}
+
+/** Reads numeric authored bounds, with explicit bounds overriding a two-end domain. @throws Never. */
+export function authoredDomainOf(
+  channel: EncodingChannel | undefined,
+): { min?: number; max?: number } | undefined {
+  const scale = channel?.scale;
+  const domain = scale?.domain;
+  const numericDomain =
+    domain?.length === 2 && domain.every((end) => typeof end === 'number') ? domain : undefined;
+  const first = scale?.domainMin ?? numericDomain?.[0];
+  const last = scale?.domainMax ?? numericDomain?.[1];
+  const min = typeof first === 'number' ? first : undefined;
+  const max = typeof last === 'number' ? last : undefined;
+  if (min === undefined && max === undefined) return undefined;
+  return { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
+}
 /** "Endpoint labels": automatic, shown, or hidden. @throws Never. */
 export type EndpointLabelsChoice = Parameters<typeof withEndpointLabels>[1];
 /** "Data labels": automatic, hidden, every value, or the endpoints. @throws Never. */
@@ -36,7 +61,7 @@ export function zeroBaselineValue(channel: EncodingChannel): ZeroBaselineChoice 
 
 /** Reads an axis title. @throws Never. */
 export function axisTitleOf(channel: EncodingChannel): string {
-  return typeof channel.axis === 'object' && channel.axis ? (channel.axis.title ?? '') : '';
+  return axisConfigOf(channel).title ?? '';
 }
 /** Reads axis visibility. @throws Never. */
 export function axisShownOf(channel: EncodingChannel): boolean {
@@ -45,10 +70,7 @@ export function axisShownOf(channel: EncodingChannel): boolean {
 
 /** Reads stack mode on the value axis. @throws Never. */
 export function stackOf(chart: ChartSpec): 'stacked' | 'grouped' | 'percent' {
-  const axis =
-    chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
-      ? 'x'
-      : 'y';
+  const axis = valueAxisOf(chart);
   const stack = chart.encoding[axis]?.stack;
   return stack === 'normalize'
     ? 'percent'
@@ -59,10 +81,7 @@ export function stackOf(chart: ChartSpec): 'stacked' | 'grouped' | 'percent' {
 
 /** Reads category spacing as a rounded percentage. @throws Never. */
 export function spacingOf(chart: ChartSpec): number {
-  const axis =
-    chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
-      ? 'y'
-      : 'x';
+  const axis = valueAxisOf(chart) === 'x' ? 'y' : 'x';
   const channel = chart.encoding[axis];
   const scale = channel?.scale;
   const padding =

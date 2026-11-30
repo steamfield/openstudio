@@ -53,7 +53,7 @@ test.each([
   [
     'colors.setHighlightColor',
     { color: 'orange' },
-    '“color” must be a six-digit hex color beginning with #.',
+    '“color” must be a hex color: # followed by three or six hex digits.',
   ],
 ] as const)('%s rejects invalid input %j', (name, input, message) => {
   expect(() => operations[name].parse(input)).toThrow(message);

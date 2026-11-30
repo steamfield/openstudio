@@ -2,6 +2,7 @@
 
 import type { ChartRef } from '../chart-ref';
 import type { RefineControl } from './controls';
+import { valueAxisOf } from './orientation';
 import { lineStyleOf, lineWidthOf, spacingOf, stackOf } from './readers';
 /** Reads mark operation inputs and bounds their edits. @throws Never. */
 export const MARK_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
@@ -26,20 +27,14 @@ export const MARK_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
   'mark.setStack': {
     read: (chart) => ({ choice: stackOf(chart) }),
     touches: (chart) => {
-      const axis =
-        chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
-          ? 'x'
-          : 'y';
+      const axis = valueAxisOf(chart);
       return [`/encoding/${axis}/stack`, `/encoding/${axis}/axis/format`];
     },
   },
   'bars.setSpacing': {
     read: (chart) => ({ percent: spacingOf(chart) }),
     touches: (chart) => {
-      const axis =
-        chart.encoding.x?.type === 'quantitative' && chart.encoding.y?.type !== 'quantitative'
-          ? 'y'
-          : 'x';
+      const axis = valueAxisOf(chart) === 'x' ? 'y' : 'x';
       return [`/encoding/${axis}/scale/paddingInner`, `/encoding/${axis}/scale/padding`];
     },
   },

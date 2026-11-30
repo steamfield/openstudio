@@ -2,6 +2,8 @@
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { encodingRows } from '../composition';
 import { requireRefineOperation } from '../refine/controls';
+import { axisConfigOf } from '../refine/readers';
+import { AXIS_NAMES, type Axis } from './axes';
 import {
   callInput,
   defineOperation,
@@ -11,7 +13,7 @@ import {
   readOneOf,
   readString,
 } from './define';
-import { AXIS_NAMES, type Axis, axisEdit, axisInput, chartEdit } from './refine-chart-edit';
+import { axisEdit, axisInput, chartEdit } from './refine-chart-edit';
 import { checkedEncoding } from './refine-chart-spec';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
@@ -74,10 +76,18 @@ function withScaleType(channel: EncodingChannel, chart: ChartSpec, type: 'linear
   return next;
 }
 
-function axisConfig(channel: EncodingChannel, axis: Axis) {
+function shownAxisConfig(channel: EncodingChannel, axis: Axis) {
   if (channel.axis === false || channel.axis === null)
     throw new OperationRefusedError(`Show the ${AXIS_NAMES[axis]} first.`);
-  return typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
+  return axisConfigOf(channel);
+}
+
+function swappedSort(channel: EncodingChannel | undefined): EncodingChannel | undefined {
+  if (!channel) return channel;
+  const sort = channel.sort;
+  if (sort === 'x' || sort === '-x') return { ...channel, sort: sort === 'x' ? 'y' : '-y' };
+  if (sort === 'y' || sort === '-y') return { ...channel, sort: sort === 'y' ? 'x' : '-x' };
+  return channel;
 }
 
 function tickCountInput(input: unknown) {
@@ -89,7 +99,7 @@ function tickCountInput(input: unknown) {
 }
 
 function withTickCount(channel: EncodingChannel, axis: Axis, count: number | null) {
-  const config = { ...axisConfig(channel, axis) };
+  const config = { ...shownAxisConfig(channel, axis) };
   delete config.tickStep;
   if (count === null) delete config.tickCount;
   else config.tickCount = count;
@@ -99,7 +109,7 @@ function withTickCount(channel: EncodingChannel, axis: Axis, count: number | nul
 function withTickStep(channel: EncodingChannel, axis: Axis, step: number | null) {
   if (channel.type !== 'quantitative')
     throw new OperationRefusedError('Tick intervals apply to number axes.');
-  const config = { ...axisConfig(channel, axis) };
+  const config = { ...shownAxisConfig(channel, axis) };
   delete config.tickCount;
   if (step === null) delete config.tickStep;
   else config.tickStep = step;
@@ -107,14 +117,14 @@ function withTickStep(channel: EncodingChannel, axis: Axis, step: number | null)
 }
 
 function withGrid(channel: EncodingChannel, axis: Axis, choice: 'auto' | 'on' | 'off') {
-  const config = { ...axisConfig(channel, axis) };
+  const config = { ...shownAxisConfig(channel, axis) };
   if (choice === 'auto') delete config.grid;
   else config.grid = choice === 'on';
   return { ...channel, axis: config };
 }
 
 function withAxisAffixes(channel: EncodingChannel, axis: Axis, prefix: string, suffix: string) {
-  const config = { ...axisConfig(channel, axis) };
+  const config = { ...shownAxisConfig(channel, axis) };
   if (prefix) config.labelPrefix = prefix;
   else delete config.labelPrefix;
   if (suffix) config.labelSuffix = suffix;
@@ -227,8 +237,8 @@ export const refineAxisScaleOperations = [
       return chartEdit(project, (chart) =>
         checkedEncoding(chart, {
           ...chart.encoding,
-          x: chart.encoding.y,
-          y: chart.encoding.x,
+          x: swappedSort(chart.encoding.y),
+          y: swappedSort(chart.encoding.x),
         }),
       );
     },

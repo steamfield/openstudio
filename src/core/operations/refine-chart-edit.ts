@@ -2,15 +2,10 @@
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { type StudioProject, updateSpec } from '../project';
 import { chartOf } from '../spec-kind';
+import { AXES, AXIS_NAMES, type Axis } from './axes';
 import { readOneOf } from './define';
 import { checkedEncoding } from './refine-chart-spec';
 import { OperationRefusedError } from './types';
-/** Supported Cartesian axes. @throws Never. */
-export const AXES = ['x', 'y'] as const;
-/** Axis names in history and refusal sentences. @throws Never. */
-export const AXIS_NAMES = { x: 'horizontal axis', y: 'vertical axis' };
-/** A Cartesian axis. @throws Never. */
-export type Axis = (typeof AXES)[number];
 
 /** Reads a Cartesian axis. @throws OperationInputError When the axis is neither x nor y. */
 export function axisInput(input: unknown): Axis {

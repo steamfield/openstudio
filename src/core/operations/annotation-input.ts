@@ -5,6 +5,22 @@ import type { StudioProject } from '../project';
 import { chartOf } from '../spec-kind';
 import { readRef } from './define';
 import { OperationInputError, OperationRefusedError } from './types';
+
+/** Validates numeric or temporal range endpoints. @throws OperationInputError When a date is invalid or the endpoints do not increase. */
+export function checkRangeOrder(
+  chart: ChartSpec,
+  axis: 'x' | 'y',
+  start: string | number,
+  end: string | number,
+): void {
+  const type = chart.encoding[axis]?.type;
+  if (type !== 'quantitative' && type !== 'temporal') return;
+  const first = type === 'temporal' ? Date.parse(String(start)) : Number(start);
+  const last = type === 'temporal' ? Date.parse(String(end)) : Number(end);
+  if (type === 'temporal' && (!Number.isFinite(first) || !Number.isFinite(last)))
+    throw new OperationInputError('Use a valid date for the note anchor.');
+  if (first >= last) throw new OperationInputError('The range has to end after it starts.');
+}
 /** Reads an authored anchor. @throws OperationRefusedError When the anchor is blank or not numeric on a numeric axis. */
 export function anchorOf(chart: ChartSpec, axis: 'x' | 'y', typed: string): string | number {
   if (!typed.trim()) throw new OperationRefusedError('Enter an anchor value.');

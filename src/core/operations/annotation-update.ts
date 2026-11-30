@@ -1,7 +1,14 @@
 /** Parses changes to one stable annotation reference. */
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
 import { type StudioProject, updateSpec } from '../project';
-import { anchorOf, findNote, noteLabel, readAnnotationRef, requireChart } from './annotation-input';
+import {
+  anchorOf,
+  checkRangeOrder,
+  findNote,
+  noteLabel,
+  readAnnotationRef,
+  requireChart,
+} from './annotation-input';
 import {
   callInput,
   defineOperation,
@@ -125,7 +132,14 @@ export const annotationUpdateOperations = [
       const { note, index } = findNote(chart, ref.id);
       checkFields(note, changes);
       const annotations = [...(chart.annotations ?? [])];
-      annotations[index] = applyChanges(chart, note, changes);
+      const updated = applyChanges(chart, note, changes);
+      if (updated.type === 'range') {
+        if (updated.x1 !== undefined && updated.x2 !== undefined)
+          checkRangeOrder(chart, 'x', updated.x1, updated.x2);
+        if (updated.y1 !== undefined && updated.y2 !== undefined)
+          checkRangeOrder(chart, 'y', updated.y1, updated.y2);
+      }
+      annotations[index] = updated;
       return updateSpec(project, { ...chart, annotations });
     },
   }),

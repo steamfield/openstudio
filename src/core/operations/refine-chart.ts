@@ -5,6 +5,7 @@ import { fieldChannel } from '../composition';
 import { isNumberFormat } from '../number-format';
 import { requireRefineOperation } from '../refine/controls';
 import { chartOf } from '../spec-kind';
+import { AXIS_NAMES, type Axis } from './axes';
 import {
   callInput,
   defineOperation,
@@ -14,7 +15,7 @@ import {
   readString,
   readStringList,
 } from './define';
-import { AXIS_NAMES, type Axis, axisEdit, axisInput, chartEdit } from './refine-chart-edit';
+import { axisEdit, axisInput, chartEdit } from './refine-chart-edit';
 import {
   checkedEncoding,
   sortNoun,

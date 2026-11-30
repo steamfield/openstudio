@@ -10,6 +10,7 @@ import { seriesField } from '../chart-types/shape';
 import { encodingRows } from '../composition';
 import { highlightOf } from '../refine/color-controls';
 import { requireRefineOperation } from '../refine/controls';
+import { itemNoun } from '../refine/orientation';
 import { paletteName } from '../refine/palettes';
 import { categoryField, seriesNames, withSeriesColor } from '../series-style';
 import { chartOf } from '../spec-kind';
@@ -19,33 +20,27 @@ import {
   type RefInput,
   readNullable,
   readOneOf,
-  readRef,
   readString,
   readStringList,
 } from './define';
 import { chartEdit } from './refine-chart-edit';
 import { checkedEncoding, withNominalField } from './refine-chart-spec';
-import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
+import { hexColor, seriesColorInput } from './refine-color-input';
+import { type AnyOperationDef, OperationRefusedError } from './types';
 
-function hexColor(input: unknown): string {
-  const color = readString(input, 'color');
-  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color))
-    throw new OperationInputError('“color” must be a six-digit hex color beginning with #.');
-  return (
-    color.length === 4 ? `#${[...color.slice(1)].map((digit) => digit + digit).join('')}` : color
-  ).toLowerCase();
-}
-
-function seriesColorInput(input: unknown) {
-  const ref = readRef(input, 'ref');
-  if (ref.kind !== 'series')
-    throw new OperationInputError('“ref” must name a series, such as “series:Acme”.');
-  return { ref, color: hexColor(input) };
-}
-
-function colorNoun(chart: ChartSpec): 'bar' | 'column' | 'series' {
+function withCategoryColor(chart: ChartSpec): ChartSpec {
   const type = deriveChartType(chart);
-  return type === 'column' ? 'column' : ['bar', 'split-bars'].includes(type) ? 'bar' : 'series';
+  const field = categoryField(chart);
+  if (
+    !['bar', 'column', 'split-bars'].includes(type) ||
+    'field' in (chart.encoding.color ?? {}) ||
+    !field
+  )
+    return chart;
+  return checkedEncoding(chart, {
+    ...chart.encoding,
+    color: { field, type: 'nominal', legend: null },
+  });
 }
 
 function withPalette(chart: ChartSpec, scheme: string | null): ChartSpec {
@@ -154,7 +149,7 @@ function withHighlight(chart: ChartSpec, values: string[]): ChartSpec {
   for (const value of values) {
     if (!names.includes(value))
       throw new OperationRefusedError(
-        `There is no ${value || 'blank'} ${colorNoun(chart)} in this chart.`,
+        `There is no ${value || 'blank'} ${['bar', 'column', 'split-bars'].includes(deriveChartType(chart)) ? itemNoun(chart) : 'series'} in this chart.`,
       );
   }
   const next = { ...color, highlight: values };
@@ -206,13 +201,17 @@ export const refineColorOperations = [
     parse: seriesColorInput,
     label: ({ ref, color }, project) => {
       const chart = chartOf(project.spec);
-      return `Set the ${ref.name || 'blank'} ${chart ? colorNoun(chart) : 'series'} color to ${color}`;
+      const noun =
+        chart && ['bar', 'column', 'split-bars'].includes(deriveChartType(chart))
+          ? itemNoun(chart)
+          : 'series';
+      return `Set the ${ref.name || 'blank'} ${noun} color to ${color}`;
     },
     run: (project, { ref, color }) => {
       requireRefineOperation(project, 'colors.setSeriesColor');
       return chartEdit(project, (chart) =>
         withUnmutedColors(chart, (unhighlighted) =>
-          withSeriesColor(unhighlighted, ref.name, color),
+          withSeriesColor(withCategoryColor(unhighlighted), ref.name, color),
         ),
       );
     },
@@ -250,7 +249,12 @@ export const refineColorOperations = [
       if (!values.length) return 'Turn off highlight';
       if (values.length === 1) return `Highlight ${values[0]}`;
       const chart = chartOf(project.spec);
-      const noun = chart && markOf(chart) === 'arc' ? 'slice' : chart ? colorNoun(chart) : 'series';
+      const noun =
+        chart && markOf(chart) === 'arc'
+          ? 'slice'
+          : chart && ['bar', 'column', 'split-bars'].includes(deriveChartType(chart))
+            ? itemNoun(chart)
+            : 'series';
       return `Highlight ${values.length} ${noun === 'series' ? noun : `${noun}s`}`;
     },
     run: (project, { values }) => {

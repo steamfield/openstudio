@@ -7,7 +7,8 @@ import {
   encodingRows,
   RepeatedObservationsError,
 } from '../composition';
-import { AXIS_NAMES, type Axis } from './refine-chart-edit';
+import { axisConfigOf } from '../refine/readers';
+import { AXIS_NAMES, type Axis } from './axes';
 import { OperationInputError, OperationRefusedError } from './types';
 
 const ROLE_KEYS = ['x', 'y', 'color', 'facet', 'row', 'column'] as const;
@@ -40,13 +41,9 @@ export function checkedEncoding(chart: ChartSpec, encoding: Encoding): ChartSpec
   return { ...chart, encoding } as ChartSpec;
 }
 
-function axisConfig(channel: EncodingChannel) {
-  return typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
-}
-
 /** Sets the title while preserving the other axis settings. @throws Never. */
 export function withAxisTitle(channel: EncodingChannel, title: string): EncodingChannel {
-  return { ...channel, axis: { ...axisConfig(channel), title } };
+  return { ...channel, axis: { ...axisConfigOf(channel), title } };
 }
 
 /** Shows the default axis or hides it. @throws Never. */
@@ -59,7 +56,7 @@ export function withAxisFormat(
   channel: EncodingChannel,
   format: string | undefined,
 ): EncodingChannel {
-  return { ...channel, format, axis: { ...axisConfig(channel), format } };
+  return { ...channel, format, axis: { ...axisConfigOf(channel), format } };
 }
 
 /** Sets whether the axis includes zero, leaving it to the chart for automatic. @throws Never. */
