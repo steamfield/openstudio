@@ -7,7 +7,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import { tsvFormatRows, tsvParseRows } from 'd3-dsv';
-import type { OperationCall } from '../../../core/operations/types';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import { shownText } from '../grid';
 import { bounds } from './selection';
 import type { CellAddress, CellRange, GridColumn } from './types';
@@ -47,7 +47,7 @@ export function pasteCall(
   at: CellAddress,
   _rows: readonly DataRow[],
   columns: readonly GridColumn[],
-): OperationCall {
+): TypedOperationCall {
   return setCellsCall(at, columns, pastedCells(text));
 }
 
@@ -55,7 +55,7 @@ export function pasteCall(
  * The `data.setCells` call that empties every cell `range` covers ("Clear 4 cells").
  * @throws {RangeError} When the range starts outside `columns`.
  */
-export function clearCall(range: CellRange, columns: readonly GridColumn[]): OperationCall {
+export function clearCall(range: CellRange, columns: readonly GridColumn[]): TypedOperationCall {
   const { top, left, bottom, right } = bounds(range);
   const cells = Array.from({ length: bottom - top + 1 }, () =>
     Array.from({ length: right - left + 1 }, () => ''),
@@ -68,7 +68,7 @@ function setCellsCall(
   at: CellAddress,
   columns: readonly GridColumn[],
   cells: string[][],
-): OperationCall {
+): TypedOperationCall {
   const column = columns[at.column];
   if (!column) throw new RangeError(`Column ${at.column} is not in the grid.`);
   return { name: 'data.setCells', input: { start: { row: at.row, column: column.key }, cells } };

@@ -1,11 +1,13 @@
 /** Operations that edit source rows and Data preparation. */
 
+import type { DataRow } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
-import type { ImportedData } from '../document';
+import type { FieldType, ImportedData } from '../document';
 import { ProjectFormatError } from '../errors';
 import { type Preparation, prepareProject, replacedSource, type StudioProject } from '../project';
 import { checkColumnMeta } from '../project-format/column-meta';
 import type { ColumnMeta } from '../project-format/types';
+import type { ColumnFormat } from '../reading/types';
 import {
   type ColumnTypeChange,
   columnTypeEdit,
@@ -22,6 +24,7 @@ import {
   summaryLabel,
 } from './data-recipe';
 import {
+  callInput,
   defineOperation,
   type FieldPath,
   readBoolean,
@@ -173,51 +176,64 @@ function setColumnType(project: StudioProject, change: ColumnTypeChange): Studio
 }
 
 /** Every operation in this area, in the order the registry lists them. */
-export const dataOperations: readonly AnyOperationDef[] = [
+export const dataOperations = [
   defineOperation({
     name: 'data.editSource',
+    callInput: callInput<{ source: DataRow[]; sourceFields?: StudioProject['sourceFields'] }>(),
     parse: readSourceEdit,
     label: () => 'Edit the data',
     run: editSource,
   }),
   defineOperation({
     name: 'data.setColumnType',
+    callInput: callInput<{
+      column: string;
+      type: FieldType;
+      format?: ColumnFormat;
+      unreadable?: ColumnTypeChange['unreadable'];
+    }>(),
     parse: readColumnTypeChange,
     label: columnTypeLabel,
     run: setColumnType,
   }),
   defineOperation({
     name: 'data.setFilter',
+    callInput: callInput<{ column: string; value: string }>(),
     parse: (input) => readFilter(input, 'column'),
     label: filterLabel,
     run: setFilter,
   }),
   defineOperation({
     name: 'data.clearFilter',
+    callInput: callInput<Record<string, never>>(),
     parse: (input) => readObject(input, []),
     label: () => filterLabel(),
     run: (project, _input, context) => setFilter(project, undefined, context),
   }),
   defineOperation({
     name: 'data.setSummary',
+    callInput: callInput<NonNullable<Preparation['summary']>>(),
     parse: (input) => readSummary(input),
     label: summaryLabel,
     run: setSummary,
   }),
   defineOperation({
     name: 'data.clearSummary',
+    callInput: callInput<Record<string, never>>(),
     parse: (input) => readObject(input, []),
     label: () => summaryLabel(),
     run: (project, _input, context) => setSummary(project, undefined, context),
   }),
   defineOperation({
     name: 'data.setPreparation',
+    callInput: callInput<DataPreparation>(),
     parse: readPreparation,
     label: preparationLabel,
     run: prepareData,
   }),
   defineOperation({
     name: 'data.replaceData',
+    callInput: callInput<{ imported: ImportedData; mapping: Record<string, string> }>(),
     parse: readReplacement,
     label: () => 'Replace data',
     run: (project, { imported, mapping }) => {
@@ -225,4 +241,4 @@ export const dataOperations: readonly AnyOperationDef[] = [
       return notice === undefined ? replaced : { project: replaced, notice };
     },
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

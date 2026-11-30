@@ -7,7 +7,15 @@ import { fieldChannel } from '../composition';
 import { type StudioProject, updateSpec } from '../project';
 import { withSeriesColor } from '../series-style';
 import { chartOf } from '../spec-kind';
-import { defineOperation, readBoolean, readOneOf, readRef, readString } from './define';
+import {
+  callInput,
+  defineOperation,
+  type RefInput,
+  readBoolean,
+  readOneOf,
+  readRef,
+  readString,
+} from './define';
 import {
   checkedEncoding,
   withAreaComparison,
@@ -84,9 +92,10 @@ function seriesColorInput(input: unknown) {
 }
 
 /** Every chart Refine operation, in the order the registry lists them. */
-export const refineChartOperations: readonly AnyOperationDef[] = [
+export const refineChartOperations = [
   defineOperation({
     name: 'axis.setField',
+    callInput: callInput<{ axis: Axis; field: string }>(),
     parse: (input) => ({ axis: axisInput(input), field: readString(input, 'field') }),
     label: ({ axis, field }) => `Set the ${AXIS_NAMES[axis]} field to ${field}`,
     run: (project, { axis, field }) =>
@@ -94,6 +103,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'axis.setTitle',
+    callInput: callInput<{ axis: Axis; title: string }>(),
     parse: (input) => ({ axis: axisInput(input), title: readString(input, 'title') }),
     label: ({ axis, title }) =>
       title
@@ -104,6 +114,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'axis.setShown',
+    callInput: callInput<{ axis: Axis; shown: boolean }>(),
     parse: (input) => ({ axis: axisInput(input), shown: readBoolean(input, 'shown') }),
     label: ({ axis, shown }) => `${shown ? 'Show' : 'Hide'} the ${AXIS_NAMES[axis]}`,
     run: (project, { axis, shown }) =>
@@ -111,6 +122,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'axis.setFormat',
+    callInput: callInput<{ axis: Axis; format: string }>(),
     parse: (input) => ({
       axis: axisInput(input),
       format: readString(input, 'format') || undefined,
@@ -124,6 +136,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'axis.setZeroBaseline',
+    callInput: callInput<{ axis: Axis; choice: keyof typeof BASELINES }>(),
     parse: (input) => ({
       axis: axisInput(input),
       choice: readOneOf(input, 'choice', ['auto', 'true', 'false']),
@@ -134,6 +147,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'axis.setIntervalEndpoint',
+    callInput: callInput<{ axis: Axis; field: string }>(),
     parse: (input) => ({ axis: axisInput(input), field: readString(input, 'field') }),
     label: ({ axis, field }) => `Set the ${AXIS_NAMES[axis]} interval endpoint to ${field}`,
     run: (project, { axis, field }) =>
@@ -147,18 +161,21 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'labels.setEndpointLabels',
+    callInput: callInput<{ choice: keyof typeof ENDPOINT_LABELS }>(),
     parse: (input) => readOneOf(input, 'choice', ['auto', 'on', 'off']),
     label: (choice) => ENDPOINT_LABELS[choice],
     run: (project, choice) => chartEdit(project, (chart) => withEndpointLabels(chart, choice)),
   }),
   defineOperation({
     name: 'labels.setDataLabels',
+    callInput: callInput<{ choice: keyof typeof DATA_LABELS }>(),
     parse: (input) => readOneOf(input, 'choice', ['auto', 'none', 'all', 'endpoints']),
     label: (choice) => DATA_LABELS[choice],
     run: (project, choice) => chartEdit(project, (chart) => withDataLabels(chart, choice)),
   }),
   defineOperation({
     name: 'colors.setField',
+    callInput: callInput<{ field: string }>(),
     parse: (input) => readString(input, 'field'),
     label: (field) => (field ? `Color by ${field}` : 'Use one color'),
     run: (project, field) =>
@@ -168,6 +185,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'colors.setSeriesColor',
+    callInput: callInput<{ ref: RefInput; color: string }>(),
     parse: seriesColorInput,
     label: ({ ref, color }, project) => `Set ${refLabel(ref, project)} color to ${color}`,
     run: (project, { ref, color }) =>
@@ -175,6 +193,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'mark.setSmallMultiples',
+    callInput: callInput<{ field: string }>(),
     parse: (input) => readString(input, 'field'),
     label: (field) => (field ? `Split into small multiples by ${field}` : 'Use a single panel'),
     run: (project, field) =>
@@ -184,6 +203,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'mark.setAreaComparison',
+    callInput: callInput<{ choice: keyof typeof AREA_COMPARISONS }>(),
     parse: (input) => readOneOf(input, 'choice', ['zero', 'normalize', 'overlap']),
     label: (choice) => AREA_COMPARISONS[choice],
     run: (project, choice) =>
@@ -197,6 +217,7 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'sorting.setCategoryOrder',
+    callInput: callInput<{ axis: Axis; choice: 'source' | 'ascending' | 'descending' }>(),
     parse: (input) => ({
       axis: axisInput(input),
       choice: readOneOf(input, 'choice', ['source', 'ascending', 'descending']),
@@ -214,4 +235,4 @@ export const refineChartOperations: readonly AnyOperationDef[] = [
         return withCategoryOrder(channel, choice);
       }),
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

@@ -1,5 +1,10 @@
 /** Operations for chart text, annotations and direct canvas edits. */
-import type { Annotation, ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
+import type {
+  Annotation,
+  ChartSpec,
+  ChromeKey,
+  EditTransaction,
+} from '@opendata-ai/openchart-core';
 import { CHROME_KEYS, type ChartRef, refLabel } from '../chart-ref';
 import {
   ANNOTATION_APPEND_PATH,
@@ -10,7 +15,15 @@ import {
 import { type StudioProject, updateSpec } from '../project';
 import { withAnnotationIds } from '../project-format/annotation-ids';
 import { chartOf } from '../spec-kind';
-import { defineOperation, readObject, readOneOf, readRef, readString } from './define';
+import {
+  callInput,
+  defineOperation,
+  type RefInput,
+  readObject,
+  readOneOf,
+  readRef,
+  readString,
+} from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 /** The typed values for a reference line or text callout. */
@@ -107,9 +120,10 @@ function canvasLabel(
 }
 
 /** Every operation in this area, in the order the registry lists them. */
-export const annotateOperations: readonly AnyOperationDef[] = [
+export const annotateOperations = [
   defineOperation({
     name: 'text.set',
+    callInput: callInput<{ key: ChromeKey; text: string }>(),
     parse: (input) => ({
       key: readOneOf(input, 'key', CHROME_KEYS),
       text: readString(input, 'text'),
@@ -127,6 +141,7 @@ export const annotateOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'annotation.add',
+    callInput: callInput<{ draft: AnnotationDraft }>(),
     parse: readDraft,
     label: ({ text }) => `Add ${noteLabel(text)}`,
     run(project, draft, context) {
@@ -143,6 +158,7 @@ export const annotateOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'annotation.remove',
+    callInput: callInput<{ ref: RefInput }>(),
     parse: readAnnotationRef,
     label: (ref, project) => `Remove ${refLabel(ref, project)}`,
     run(project, { id }) {
@@ -158,6 +174,7 @@ export const annotateOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'canvas.edit',
+    callInput: callInput<{ target: RefInput; transaction: EditTransaction }>(),
     parse(input) {
       const target = readRef(input, 'target');
       if (target.kind === 'annotation' && target.id === '')
@@ -171,4 +188,4 @@ export const annotateOperations: readonly AnyOperationDef[] = [
       return updateSpec(project, applyCanvasEdit(chart, target, transaction));
     },
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

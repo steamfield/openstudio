@@ -14,6 +14,7 @@ import type { RecipeStep } from '../recipe/types';
 import { renameColumn } from '../rename-column';
 import { chartColumns } from '../shipped-data';
 import {
+  callInput,
   defineOperation,
   readBoolean,
   readNumber,
@@ -259,27 +260,31 @@ export function setColumnHidden(
 }
 
 /** Every operation in this module, registered by `registry.ts`. */
-export const sourceColumnOperations: readonly AnyOperationDef[] = [
+export const sourceColumnOperations = [
   defineOperation({
     name: 'data.addColumn',
+    callInput: callInput<AddColumnInput>(),
     parse: readAddColumn,
     label: (input, project) => `Add the column “${addedColumnName(project, input)}”`,
     run: addColumn,
   }),
   defineOperation({
     name: 'data.renameColumn',
+    callInput: callInput<RenameColumnInput>(),
     parse: (input) => ({ column: readString(input, 'column'), name: readString(input, 'name') }),
     label: ({ column, name }) => `Rename ${column} to ${name.trim()}`,
     run: renameSourceColumn,
   }),
   defineOperation({
     name: 'data.deleteColumn',
+    callInput: callInput<DeleteColumnInput>(),
     parse: (input) => ({ column: readString(input, 'column') }),
     label: ({ column }) => `Delete the column ${column}`,
     run: deleteSourceColumn,
   }),
   defineOperation({
     name: 'data.setColumnHidden',
+    callInput: callInput<SetColumnHiddenInput>(),
     parse: (input) => ({
       column: readString(input, 'column'),
       hidden: readBoolean(input, 'hidden'),
@@ -288,4 +293,4 @@ export const sourceColumnOperations: readonly AnyOperationDef[] = [
       hidden ? `Hide ${column} from the chart and from readers` : `Show ${column}`,
     run: setColumnHidden,
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

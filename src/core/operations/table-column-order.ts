@@ -10,9 +10,10 @@ import {
   withColumnHidden,
   withColumnShown,
 } from '../table/columns';
-import { defineOperation, readNumber, readString } from './define';
+import { callInput, defineOperation, readNumber, readString } from './define';
 import {
   type ColumnTarget,
+  type ColumnTargetInput,
   columnHeading,
   findColumnIndex,
   readColumnTarget,
@@ -113,9 +114,10 @@ function showColumn(project: StudioProject, field: string): StudioProject {
 }
 
 /** `tableColumn.move`, `tableColumn.hide` and `table.showColumn`, in registry order. */
-export const tableColumnOrderOperations: readonly AnyOperationDef[] = [
+export const tableColumnOrderOperations = [
   tableOperation({
     name: 'tableColumn.move',
+    callInput: callInput<ColumnTargetInput & { to: number }>(),
     parse: readMove,
     label: ({ target, to }, spec) =>
       `Move the ${columnHeading(spec, target)} column to position ${to + 1}`,
@@ -123,14 +125,16 @@ export const tableColumnOrderOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'tableColumn.hide',
+    callInput: callInput<ColumnTargetInput>(),
     parse: readColumnTarget,
     label: (target, project) => `Hide the ${columnHeading(requireTable(project), target)} column`,
     run: hideColumn,
   }),
   defineOperation({
     name: 'table.showColumn',
+    callInput: callInput<{ field: string }>(),
     parse: (input) => readString(input, 'field'),
     label: (field, project) => `Show the ${hiddenField(project, field).heading} column`,
     run: showColumn,
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

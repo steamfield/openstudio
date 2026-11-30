@@ -5,7 +5,7 @@
 
 import type { DataRow } from '@opendata-ai/openchart-core';
 import type { FieldType } from '../../../core/document';
-import type { OperationCall } from '../../../core/operations/types';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import type { ColumnFormat } from '../../../core/reading/types';
 
 /** View indexes: `row` in the rows shown, `column` in the visible columns, both from 0. */
@@ -48,5 +48,5 @@ export interface DataGridProps {
   /** The columns to show, without identity fields. */
   columns: readonly GridColumn[];
   /** One operation per edit, paste, clear, insert or delete; false when refused (the notice shows why). */
-  onApply(call: OperationCall): boolean;
+  onApply(call: TypedOperationCall): boolean;
 }

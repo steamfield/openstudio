@@ -13,7 +13,14 @@ import { filterInsertIndex } from '../recipe/data-steps';
 import type { FilterRecipeStep } from '../recipe/filter';
 import { conditionText } from '../recipe/labels';
 import type { FilterCondition, FilterOp, RecipeStep } from '../recipe/types';
-import { defineOperation, readColumnNames, readOneOf, readOptional, readString } from './define';
+import {
+  callInput,
+  defineOperation,
+  readColumnNames,
+  readOneOf,
+  readOptional,
+  readString,
+} from './define';
 import { checkNewFilter } from './recipe-filter-check';
 import {
   type AnyOperationDef,
@@ -214,15 +221,17 @@ function runSetFilter(
 }
 
 /** The recipe filter operations, in the registry through `AREA_OPERATIONS`. */
-export const recipeFilterOperations: readonly AnyOperationDef[] = [
+export const recipeFilterOperations = [
   defineOperation({
     name: 'recipe.setFilter',
+    callInput: callInput<SetFilterInput>(),
     parse: readSetFilter,
     label: setFilterLabel,
     run: runSetFilter,
   }),
   defineOperation({
     name: 'recipe.clearFilter',
+    callInput: callInput<ClearFilterInput>(),
     parse: (input): ClearFilterInput => ({ id: readString(input, 'id') }),
     label: () => 'Remove the filter',
     run: (project, { id }) => {
@@ -233,4 +242,4 @@ export const recipeFilterOperations: readonly AnyOperationDef[] = [
       );
     },
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

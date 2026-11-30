@@ -19,7 +19,7 @@ import { isPercentFormat } from '../reading/numbers';
 import { brokenSteps } from '../recipe/broken';
 import { stepLabel } from '../recipe/labels';
 import { chartColumns } from '../shipped-data';
-import { defineOperation, readBoolean, readObject } from './define';
+import { callInput, defineOperation, readBoolean, readObject } from './define';
 import {
   type AnyOperationDef,
   type NoticedProject,
@@ -200,9 +200,10 @@ function readingOf(project: StudioProject): SourceReading {
 }
 
 /** The source reading operations, in the registry through `AREA_OPERATIONS`. */
-export const sourceReadingOperations: readonly AnyOperationDef[] = [
-  defineOperation<SetHeaderRowInput>({
+export const sourceReadingOperations = [
+  defineOperation({
     name: 'data.setHeaderRow',
+    callInput: callInput<SetHeaderRowInput>(),
     parse: (input) => ({ on: readBoolean(input, 'on') }),
     label: ({ on }) => (on ? 'Use the first row as the header' : 'Read the first row as data'),
     run: (project, { on }, context) => {
@@ -211,8 +212,9 @@ export const sourceReadingOperations: readonly AnyOperationDef[] = [
       return reread(project, { ...reading, headerRow: on }, context);
     },
   }),
-  defineOperation<TransposeInput>({
+  defineOperation({
     name: 'data.transpose',
+    callInput: callInput<TransposeInput>(),
     parse: (input) => {
       readObject(input, []);
       return {};
@@ -225,4 +227,4 @@ export const sourceReadingOperations: readonly AnyOperationDef[] = [
       return reread(project, { ...reading, transposed: !reading.transposed }, context);
     },
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

@@ -3,7 +3,8 @@ import { chartHash, type EditorRoute, parseAppRoute } from '../../app/routes';
 import { recordFor } from '../../charts/chart-record';
 import { createChartSession, openChart } from '../../charts/chart-session';
 import { compose } from '../../core/composition';
-import { type OperationCall, OperationRefusedError } from '../../core/operations/types';
+import type { TypedOperationCall } from '../../core/operations/registry';
+import { OperationRefusedError } from '../../core/operations/types';
 import {
   MAX_PROJECT_BYTES,
   newProject,
@@ -60,7 +61,7 @@ describe('editor commands: operation batches', () => {
     const original = titled('Original');
     const start = stateWith(original);
     const { commands, dispatched } = commandsOver(start);
-    const calls: OperationCall[] = [
+    const calls: TypedOperationCall[] = [
       { name: 'document.rename', input: { title: 'Draft' } },
       { name: 'layout.setMotion', input: { choice: 'off' } },
       { name: 'document.rename', input: { title: 'Final' } },
@@ -107,7 +108,7 @@ describe('editor commands: operation batches', () => {
 });
 
 describe('editor commands: failures that are bugs', () => {
-  const motionOff: OperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
+  const motionOff: TypedOperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
 
   it('shows the fixed sentence and logs the operation once when the operation throws a bug', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -436,7 +437,7 @@ describe('editor commands: chart type edits', () => {
       end: '',
     };
     const spec = compose(original.spec, 'area', roles);
-    const composition: OperationCall = {
+    const composition: TypedOperationCall = {
       name: 'chartType.compose',
       input: { type: 'area', roles },
     };
