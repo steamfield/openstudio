@@ -22,7 +22,7 @@ import { useChartInteraction } from './useChartInteraction';
 import { useTableColumnSelect } from './useTableColumnSelect';
 import { useTableDefaultSort } from './useTableDefaultSort';
 
-/** The supported spec guard and type used by preview callers. */
+/** The supported spec guard and type used by preview callers. @throws Never. */
 export { isSupported, type SupportedSpec } from '../../core/spec-kind';
 /** Imperative preview controls. @throws Through export when rendering fails. */
 export type { PreviewHandle } from './preview-contract';
@@ -70,6 +70,9 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   const [error, setError] = useState('');
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
+  const mountReplay = kind === 'chart' ? 0 : replay;
+  const lastReplay = useRef(replay);
+  const lastControlledSelection = useRef<string | null>(null);
   const mountedSpec = useRef<SupportedSpec | null>(spec);
   const { reader, startReader, stopReader } = useChartInteraction({
     interaction,
@@ -129,7 +132,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     [kind, error, interaction, reader],
   );
   // Table column selection is a mount option, so toggling it recreates only the table.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: kind and replay intentionally recreate the imperative renderer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: kind and mountReplay intentionally recreate the imperative renderer.
   useEffect(() => {
     if (!container.current) return;
     const mount = () => {
@@ -208,7 +211,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       instance.current?.destroy();
       instance.current = null;
     };
-  }, [kind, replay, drawn, selectsColumns, defaultSort, startReader, stopReader]);
+  }, [kind, mountReplay, drawn, selectsColumns, defaultSort, startReader, stopReader]);
   useEffect(() => {
     if (spec === mountedSpec.current) return;
     if (!instance.current) {
@@ -249,6 +252,30 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       setError(messageOf(reason));
     }
   }, [spec, drawn, columnSelect, defaultSort, reader, stopReader]);
+  useEffect(() => {
+    if (lastReplay.current === replay) return;
+    lastReplay.current = replay;
+    const chart = instance.current;
+    if (!chart || !('replayEntrance' in chart)) return;
+    try {
+      chart.replayEntrance();
+      drawn();
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  }, [replay, drawn]);
+  useEffect(() => {
+    const chart = instance.current;
+    if (interaction === 'read' || !chart || !('getSelectedElement' in chart)) return;
+    const selected = JSON.stringify(chart.getSelectedElement());
+    // Keyboard navigation can select text that the editor does not track.
+    const previous = lastControlledSelection.current;
+    lastControlledSelection.current = null;
+    if (selectedElement) {
+      if (selected !== JSON.stringify(selectedElement)) chart.select(selectedElement);
+      lastControlledSelection.current = JSON.stringify(chart.getSelectedElement());
+    } else if (selected === previous) chart.deselect();
+  });
   return (
     <>
       {error && !onError && (
