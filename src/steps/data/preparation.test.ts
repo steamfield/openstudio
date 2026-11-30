@@ -44,6 +44,15 @@ describe('data preparation', () => {
     ]);
   });
 
+  it('keeps filter values spelled like the missing option apart from it', () => {
+    const rows = [{ code: '__none__' }, { code: '___none__' }, { code: '' }];
+    expect(filterValueOptions(rows, 'code')).toEqual([
+      { value: NONE, label: '(missing)' },
+      { value: '___none__', label: '__none__' },
+      { value: '____none__', label: '___none__' },
+    ]);
+  });
+
   it('clears the summary field for count', () => {
     expect(withSummaryOp(summarized, 'count', ['value'])).toEqual({
       summary: { op: 'count', field: '', groupby: ['region'] },

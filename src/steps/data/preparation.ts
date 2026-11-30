@@ -45,10 +45,8 @@ export function filterValueOptions(
   const values = new Set(source.map((row) => String(row[field] ?? '')));
   if (activeValue) values.add(activeValue);
   values.delete('');
-  let missingLikeValue = NONE;
-  while (values.has(missingLikeValue)) missingLikeValue = `_${missingLikeValue}`;
   return withNone(
-    Array.from(values, (label) => ({ label, value: label === NONE ? missingLikeValue : label })),
+    Array.from(values, (label) => ({ label, value: label })),
     '(missing)',
   );
 }

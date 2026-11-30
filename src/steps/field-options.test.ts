@@ -32,4 +32,18 @@ describe('field options', () => {
     expect(fromOption(toOption(''))).toBeUndefined();
     expect(fromOption(toOption('revenue'))).toBe('revenue');
   });
+
+  it('keeps fields named like the no-field value apart from it', () => {
+    const names = ['__none__', '___none__', 'revenue'];
+    const options = withNone(
+      names.map((name) => ({ value: name, label: name })),
+      'One color',
+    );
+    expect(options.map((option) => option.label)).toEqual(['One color', ...names]);
+    expect(new Set(options.map((option) => option.value)).size).toBe(options.length);
+    expect(options.map((option) => fromOption(option.value))).toEqual([undefined, ...names]);
+    expect(
+      names.map((name) => options.find((option) => option.value === toOption(name))?.label),
+    ).toEqual(names);
+  });
 });
