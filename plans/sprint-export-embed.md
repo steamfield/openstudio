@@ -85,14 +85,15 @@ Test cases:
 
 ### Phase 2: mount module and the pure export and embed functions
 
+Scaffold: 5ff1e00
 Demo: the editor canvas behaves as before (edit, select, place notes, replay, live typing, table column select) now drawn by `@openstudio/mount`; `bunx vitest run packages/core/src/export-options.test.ts packages/core/src/embed-document.test.ts packages/core/src/embed-folder.test.ts` passes.
 Depends on: phase 1
 Checkpoint: none
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | packages/mount/src/, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/canvas/mountRenderer.ts, apps/web/src/editor/canvas/preview-export.ts, apps/web/src/editor/canvas/useChartInteraction.ts, apps/web/src/editor/canvas/useReplay.ts, apps/web/src/editor/canvas/useControlledSelection.ts, apps/web/src/editor/canvas/useTableColumnSelect.ts, apps/web/src/editor/canvas/useTableDefaultSort.ts, apps/web/src/editor/canvas/mount-regressions.browser.test.tsx | RFC 11 Mount contract, apps/web/src/editor/canvas/Preview.tsx | apps/web/src/editor/canvas/preview-contract.browser.test.tsx, apps/web/src/editor/canvas/preview-regressions.browser.test.tsx, apps/web/src/editor/canvas/renderer-regressions.browser.test.tsx, apps/web/src/editor/canvas/replay.browser.test.tsx, apps/web/src/editor/live-typing.browser.test.tsx, apps/web/src/editor/table-header-select.browser.test.tsx, apps/web/src/editor/export-failure.browser.test.tsx | gpt-6.1-sol | pending | | every canvas test listed in RFC 11 Testing passes unchanged |
-| b | M | packages/core/src/export-options.ts, packages/core/src/export-options.test.ts, packages/core/src/embed-document.ts, packages/core/src/embed-document.test.ts, packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts | RFC 11 Bundle build, The folder, Testing (node) | | gpt-6.1-sol | pending | | node tests for the three modules pass |
+| a | L | packages/mount/src/, docs/architecture.md, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/canvas/mountRenderer.ts, apps/web/src/editor/canvas/preview-export.ts, apps/web/src/editor/canvas/useChartInteraction.ts, apps/web/src/editor/canvas/useReplay.ts, apps/web/src/editor/canvas/useControlledSelection.ts, apps/web/src/editor/canvas/useTableColumnSelect.ts, apps/web/src/editor/canvas/useTableDefaultSort.ts, apps/web/src/editor/canvas/mount-regressions.browser.test.tsx | RFC 11 Mount contract, apps/web/src/editor/canvas/Preview.tsx | apps/web/src/editor/canvas/preview-contract.browser.test.tsx, apps/web/src/editor/canvas/preview-regressions.browser.test.tsx, apps/web/src/editor/canvas/renderer-regressions.browser.test.tsx, apps/web/src/editor/canvas/replay.browser.test.tsx, apps/web/src/editor/live-typing.browser.test.tsx, apps/web/src/editor/table-header-select.browser.test.tsx, apps/web/src/editor/export-failure.browser.test.tsx | gpt-6.1-sol | running | foreman/ee-p2a-mount | every canvas test listed in RFC 11 Testing passes unchanged |
+| b | M | packages/core/src/export-options.ts, packages/core/src/export-options.test.ts, packages/core/src/embed-document.ts, packages/core/src/embed-document.test.ts, packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts | RFC 11 Bundle build, The folder, Testing (node) | | gpt-6.1-sol | running | foreman/ee-p2b-core | node tests for the three modules pass |
 
 #### Lane a brief
 
