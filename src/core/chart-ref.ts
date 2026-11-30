@@ -141,7 +141,10 @@ function annotationsOf(
   return Array.isArray(annotations) ? annotations : [];
 }
 
-/** OpenChart's ElementRef (annotation by index) to a reference by id; null when the part has no stable identity. */
+/**
+ * OpenChart's ElementRef (annotation by index) to a reference by id; null when the part has no
+ * stable identity. A table column's key is its data field, so it becomes `column:<field>`.
+ */
 export function refFromElement(element: ElementRef, spec: SupportedSpec): ChartRef | null {
   switch (element.type) {
     case 'annotation': {
@@ -157,6 +160,8 @@ export function refFromElement(element: ElementRef, spec: SupportedSpec): ChartR
       return { kind: 'legend' };
     case 'legend-entry':
       return { kind: 'series', name: element.series };
+    case 'column':
+      return { kind: 'column', field: element.key };
     default:
       return null;
   }

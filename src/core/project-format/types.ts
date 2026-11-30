@@ -14,6 +14,12 @@ import type { SupportedSpec } from '../spec-kind';
 /** Room reserved for a later spec: any plain object, preserved verbatim, never written by this sprint. */
 export type Reserved = { readonly [key: string]: unknown };
 
+/**
+ * A table column's settings while the column is hidden from the table: its `ColumnConfig` without
+ * `key`, which the `project.columns` map key supplies, so a rename carries it unchanged.
+ */
+export type StoredTableColumn = Omit<TableSpec['columns'][number], 'key'>;
+
 /** RFC 04's per-column data, in `project.columns[name]`. Every key is optional; unknown keys are kept. */
 export interface ColumnMeta {
   [key: string]: unknown;
@@ -23,6 +29,8 @@ export interface ColumnMeta {
   hidden?: boolean;
   /** The heading as first imported, so a replace matches a renamed column. */
   importedAs?: string;
+  /** RFC 09: the settings of a column hidden from the table, restored when it is shown again. */
+  tableColumn?: StoredTableColumn;
 }
 
 /**

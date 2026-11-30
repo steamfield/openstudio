@@ -1,40 +1,36 @@
 /** Refine operations for table reading settings and individual columns. */
 
 import { resolveNumberFormatter, type TableSpec } from '@opendata-ai/openchart-core';
-import type { ChartRef } from '../chart-ref';
 import { fieldType } from '../document';
-import { type StudioProject, updateSpec } from '../project';
-import { tableOf } from '../spec-kind';
 import {
-  defineOperation,
-  readBoolean,
-  readNumber,
-  readOneOf,
-  readOptional,
-  readRef,
-  readString,
-} from './define';
+  CELL_VISUALIZATIONS,
+  type CellVisualization,
+  cellVisualizationFit,
+} from '../table/cell-fit';
+import { readBoolean, readNumber, readOneOf, readOptional, readString } from './define';
 import {
-  type AnyOperationDef,
-  type OperationDef,
-  OperationInputError,
-  type OperationName,
-  OperationRefusedError,
-} from './types';
+  columnHeading,
+  columnOperation,
+  findColumnIndex,
+  readColumnTarget,
+  type TableColumn,
+  tableOperation,
+} from './table-target';
+import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
-/** One column of a table spec. */
-export type TableColumn = TableSpec['columns'][number];
-
-const CELL_VISUALIZATIONS = ['plain', 'bar', 'heatmap', 'delta'] as const;
-
-/** How a numeric column's cells are drawn. */
-export type CellVisualization = (typeof CELL_VISUALIZATIONS)[number];
+/** One column of a table spec, and the ways its cells can be drawn. */
+export { CELL_VISUALIZATIONS, type CellVisualization } from '../table/cell-fit';
+export type { TableColumn } from './table-target';
 
 const CELL_LABELS = {
   plain: 'text',
   bar: 'inline bars',
   heatmap: 'a heatmap',
   delta: 'change chips',
+  sparkline: 'sparklines',
+  image: 'images',
+  flag: 'flags',
+  category: 'colored categories',
 };
 const PHONE_LAYOUTS = ['priority', 'cards', 'scroll'] as const;
 const PHONE_LAYOUT_LABELS = {
@@ -49,19 +45,35 @@ export function withRowsPerPage(spec: TableSpec, pageSize: number): TableSpec {
   return { ...spec, pagination: pageSize ? { pageSize } : false };
 }
 
-/** Sets a cell visualization and clears all other kinds of cell visualization. */
+/** The column properties that draw `value`, each a fresh object. */
+function cellFeature(value: CellVisualization): Partial<TableColumn> {
+  switch (value) {
+    case 'plain':
+      return {};
+    case 'flag':
+      return { flag: true };
+    case 'category':
+      // The engine assigns palette colors only with autoAssign, and `{}` stores no hex value.
+      return { categoryColors: {}, autoAssign: true };
+    default:
+      return { [value]: {} };
+  }
+}
+
+/** Writes exactly one cell feature and clears the rest, including `autoAssign`. */
 export function withCellVisualization(column: TableColumn, value: CellVisualization): TableColumn {
-  return {
-    ...column,
-    bar: undefined,
-    heatmap: undefined,
-    delta: undefined,
-    sparkline: undefined,
-    image: undefined,
-    flag: undefined,
-    categoryColors: undefined,
-    ...(value === 'plain' ? {} : { [value]: {} }),
-  };
+  const {
+    bar: _bar,
+    heatmap: _heatmap,
+    delta: _delta,
+    sparkline: _sparkline,
+    image: _image,
+    flag: _flag,
+    categoryColors: _categoryColors,
+    autoAssign: _autoAssign,
+    ...kept
+  } = column;
+  return { ...kept, ...cellFeature(value) };
 }
 
 /** Swaps the column at `index` with its predecessor when both exist. */
@@ -72,94 +84,8 @@ export function moveColumnEarlier(spec: TableSpec, index: number): TableSpec {
   return { ...spec, columns };
 }
 
-function requireTable(project: StudioProject): TableSpec {
-  const spec = tableOf(project.spec);
-  if (spec) return spec;
-  throw new OperationRefusedError('This setting applies to tables.');
-}
-
-function tableOperation<Input>(
-  definition: Pick<OperationDef<Input>, 'name' | 'parse'> & {
-    label(input: Input, spec: TableSpec): string;
-    edit(spec: TableSpec, input: Input): TableSpec;
-  },
-): OperationDef<Input> {
-  return defineOperation({
-    name: definition.name,
-    parse: definition.parse,
-    label: (input, project) => definition.label(input, requireTable(project)),
-    run(project, input) {
-      const spec = requireTable(project);
-      const next = definition.edit(spec, input);
-      return next === spec ? project : updateSpec(project, next);
-    },
-  });
-}
-
-type ColumnRef = Extract<ChartRef, { kind: 'column' }>;
-
-interface ColumnTarget {
-  ref: ColumnRef;
-  columnIndex?: number;
-}
-
-function readColumnTarget(input: unknown): ColumnTarget {
-  const ref = readRef(input, 'ref');
-  if (ref.kind !== 'column' || ref.field === '')
-    throw new OperationInputError('“ref” must name a table column, such as “column:Rate”.');
-  const columnIndex = readOptional(input, 'columnIndex', readNumber);
-  if (columnIndex === undefined) return { ref };
-  if (!Number.isSafeInteger(columnIndex) || columnIndex < 0)
-    throw new OperationInputError('“columnIndex” must be a whole number starting at 0.');
-  return { ref, columnIndex };
-}
-
-function findColumnIndex(spec: TableSpec, { ref: { field }, columnIndex }: ColumnTarget): number {
-  if (columnIndex !== undefined) {
-    if (spec.columns[columnIndex]?.key === field) return columnIndex;
-    throw new OperationRefusedError(
-      `Column ${columnIndex + 1} does not show ${field}. Choose a column for ${field}.`,
-    );
-  }
-  const matches = spec.columns.flatMap((column, index) => (column.key === field ? [index] : []));
-  if (matches.length === 1) return matches[0];
-  if (matches.length === 0)
-    throw new OperationRefusedError(`There is no ${field} column in this table.`);
-  throw new OperationRefusedError(
-    `The ${field} field is shown in ${matches.length} columns. Choose which one.`,
-  );
-}
-
-function columnHeading(spec: TableSpec, target: ColumnTarget): string {
-  const column = spec.columns[findColumnIndex(spec, target)];
-  return column.label || column.key;
-}
-
-function columnOperation<Input>(definition: {
-  name: OperationName;
-  parse(input: unknown): Input;
-  label(heading: string, input: Input): string;
-  edit(column: TableColumn, input: Input, spec: TableSpec): TableColumn;
-}) {
-  return tableOperation({
-    name: definition.name,
-    parse: (input) => ({ target: readColumnTarget(input), value: definition.parse(input) }),
-    label: ({ target, value }, spec) => definition.label(columnHeading(spec, target), value),
-    edit(spec, { target, value }) {
-      const index = findColumnIndex(spec, target);
-      const columns = [...spec.columns];
-      columns[index] = definition.edit(columns[index], value, spec);
-      return { ...spec, columns };
-    },
-  });
-}
-
 function readColumnFormat(input: unknown): string | undefined {
-  const format = readOptional(input, 'format', readString);
-  if (format === undefined || resolveNumberFormatter(format)) return format;
-  throw new OperationInputError(
-    `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
-  );
+  return readOptional(input, 'format', readString);
 }
 
 function readPageSize(input: unknown): number {
@@ -178,9 +104,80 @@ function readPriority(input: unknown): 1 | 2 | 3 {
   );
 }
 
-function requireNumericColumn(spec: TableSpec, { key }: TableColumn): void {
-  if (fieldType(spec.data, key, spec.fields) !== 'number')
-    throw new OperationRefusedError(`The ${key} column must contain numbers to use this setting.`);
+/** The kinds of column that take a format. */
+type FormattableKind = 'number' | 'date';
+
+/** One date directive of d3-time-format, such as `%Y`, `%b` or `%-d`. */
+const DATE_DIRECTIVE = /%[-_0]?[A-Za-z]/;
+
+/** Whether `format` has a date directive, which makes it a date format. */
+export function isDateFormat(format: string): boolean {
+  return DATE_DIRECTIVE.test(format);
+}
+
+/** The kind of values the column holds when a format applies to them, else null. */
+function formattableKind(spec: TableSpec, { key }: TableColumn): FormattableKind | null {
+  const type = fieldType(spec.data, key, spec.fields);
+  return type === 'number' || type === 'date' ? type : null;
+}
+
+/**
+ * The kind of values the column holds, when a format applies to them.
+ * @throws {OperationRefusedError} When the column holds neither numbers nor dates.
+ */
+function requireFormattableColumn(spec: TableSpec, column: TableColumn): FormattableKind {
+  const kind = formattableKind(spec, column);
+  if (kind) return kind;
+  const { key } = column;
+  throw new OperationRefusedError(
+    `The ${key} column must contain numbers or dates to use this setting.`,
+  );
+}
+
+/**
+ * Checks that `format` suits the column's kind.
+ * @throws {OperationInputError} When a number column's format is not one the number renderer can use, or a date column's has no date directive.
+ */
+function requireFormatFor(kind: FormattableKind, format: string): void {
+  if (kind === 'date') {
+    if (isDateFormat(format)) return;
+    throw new OperationInputError(
+      `“format” cannot use “${format}” for dates. Choose a date format or use Automatic.`,
+    );
+  }
+  if (resolveNumberFormatter(format)) return;
+  throw new OperationInputError(
+    `“format” cannot use “${format}”. Choose a number format or use Automatic.`,
+  );
+}
+
+/**
+ * The column with a number format, or none when `format` is undefined. A `temporal` type left
+ * from when the field held dates is dropped, since it would draw numbers as dates.
+ */
+function withNumberFormat(column: TableColumn, format: string | undefined): TableColumn {
+  const { format: _format, ...rest } = column;
+  const kept = rest.type === 'temporal' ? withoutType(rest) : rest;
+  return format === undefined ? kept : { ...kept, format };
+}
+
+function withoutType({ type: _type, ...kept }: TableColumn): TableColumn {
+  return kept;
+}
+
+/** The column with a date format and the temporal type that applies it, or neither when `format` is undefined. */
+function withDateFormat(column: TableColumn, format: string | undefined): TableColumn {
+  const { format: _format, type: _type, ...kept } = column;
+  return format === undefined ? kept : { ...kept, format, type: 'temporal' };
+}
+
+/**
+ * Refuses a "Show as" option the column's values cannot support.
+ * @throws {OperationRefusedError} With the fit's reason when `value` does not fit.
+ */
+function requireFit(spec: TableSpec, index: number, value: CellVisualization): void {
+  const fit = cellVisualizationFit(spec, index)[value];
+  if (!fit.fits) throw new OperationRefusedError(fit.reason);
 }
 
 /** Table reading and column operations, in registry order. */
@@ -230,16 +227,21 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
         ? `Use the automatic format for the ${heading} column`
         : `Set the ${heading} column format to “${format}”`,
     edit(column, format, spec) {
-      requireNumericColumn(spec, column);
-      return { ...column, format };
+      // Automatic always clears, so a column that no longer holds numbers or dates can shed a stale format.
+      const kind =
+        format === undefined
+          ? (formattableKind(spec, column) ?? 'number')
+          : requireFormattableColumn(spec, column);
+      if (format !== undefined) requireFormatFor(kind, format);
+      return kind === 'date' ? withDateFormat(column, format) : withNumberFormat(column, format);
     },
   }),
   columnOperation({
     name: 'tableColumn.setCellVisualization',
     parse: (input) => readOneOf(input, 'visualization', CELL_VISUALIZATIONS),
     label: (heading, value) => `Show the ${heading} column as ${CELL_LABELS[value]}`,
-    edit(column, value, spec) {
-      requireNumericColumn(spec, column);
+    edit(column, value, spec, index) {
+      requireFit(spec, index, value);
       return withCellVisualization(column, value);
     },
   }),

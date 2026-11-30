@@ -4,12 +4,21 @@ import {
   chooseSample,
   preview,
   readDocument,
-  sectionHead,
+  type Studio,
   select,
 } from '../../../test/visualize-step';
 
 const tableSample = 'The details matter';
 const mapSample = 'A geographic lens';
+
+/** Opens a table column's settings by pressing its heading in the Columns list. */
+async function openColumn(studio: Studio, heading: string) {
+  await studio
+    .getByRole('grid', { name: 'Columns', exact: true })
+    .getByRole('row', { name: heading, exact: true })
+    .getByRole('button', { name: heading, exact: true })
+    .click();
+}
 
 test('Let readers search removes the search box when cleared', async () => {
   const studio = await renderStudio();
@@ -40,7 +49,7 @@ test('the table can use Cards for its phone layout', async () => {
 test('Column heading renames the Price column', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, tableSample);
-  await sectionHead(studio, 'Price Column').click();
+  await openColumn(studio, 'Price');
   await studio.getByRole('textbox', { name: 'Column heading', exact: true }).fill('Share price');
   await studio.userEvent.tab();
   await expect
@@ -51,7 +60,7 @@ test('Column heading renames the Price column', async () => {
 test('Whole numbers rounds the visible Price values', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, tableSample);
-  await sectionHead(studio, 'Price Column').click();
+  await openColumn(studio, 'Price');
   await select(studio, /Number format$/, 'Whole numbers');
   const apple = preview(studio).getByRole('row', { name: /AAPL/ });
   await expect.element(apple.getByRole('gridcell', { name: '190', exact: true })).toBeVisible();
@@ -59,17 +68,6 @@ test('Whole numbers rounds the visible Price values', async () => {
     type: 'table',
     columns: expect.arrayContaining([expect.objectContaining({ key: 'price', format: ',.0f' })]),
   });
-});
-
-test('Move column earlier moves Price ahead of Company', async () => {
-  const studio = await renderStudio();
-  await chooseSample(studio, tableSample);
-  await sectionHead(studio, 'Price Column').click();
-  await studio.getByRole('button', { name: 'Move column earlier', exact: true }).click();
-  const columns = preview(studio).getByRole('columnheader');
-  await expect.element(columns.nth(0)).toHaveAccessibleName(/^Ticker\b/);
-  await expect.element(columns.nth(1)).toHaveAccessibleName(/^Price\b/);
-  await expect.element(columns.nth(2)).toHaveAccessibleName(/^Company\b/);
 });
 
 test('the map join report follows the feature identifier', async () => {

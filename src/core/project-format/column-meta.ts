@@ -1,7 +1,7 @@
 /**
  * Checks a project's per-column metadata (`columns`) when the project is parsed: each entry's
- * reading format, hidden flag and imported heading. Unknown keys are left alone. Also checks the
- * header-row and swap state (`sourceReading`).
+ * reading format, hidden flag, imported heading and hidden table column. Unknown keys are left
+ * alone. Also checks the header-row and swap state (`sourceReading`).
  */
 
 import { ProjectFormatError } from '../errors';
@@ -58,20 +58,30 @@ function isColumnFormat(value: unknown): value is ColumnFormat {
   );
 }
 
+/** A hidden table column's kept settings: a plain object with no `key` and, if any, a text `label`. */
+function isStoredTableColumn(value: unknown): boolean {
+  return (
+    isPlainObject(value) &&
+    !('key' in value) &&
+    (value.label === undefined || typeof value.label === 'string')
+  );
+}
+
 function isColumnMeta(value: unknown): value is ColumnMeta {
   return (
     isPlainObject(value) &&
     (value.format === undefined || isColumnFormat(value.format)) &&
     (value.hidden === undefined || typeof value.hidden === 'boolean') &&
-    (value.importedAs === undefined || typeof value.importedAs === 'string')
+    (value.importedAs === undefined || typeof value.importedAs === 'string') &&
+    (value.tableColumn === undefined || isStoredTableColumn(value.tableColumn))
   );
 }
 
 /**
  * Checks that `value`, a project's `columns` field, maps column names to valid entries: an
- * optional `format` that is a known column format, an optional boolean `hidden` and an optional
- * text `importedAs`. Unknown keys inside an entry, and entries for columns not in the source, are
- * kept.
+ * optional `format` that is a known column format, an optional boolean `hidden`, an optional
+ * text `importedAs` and an optional `tableColumn` (a plain object with no `key` and a text `label` if it has one). Unknown keys inside an entry, and
+ * entries for columns not in the source, are kept.
  * @throws {ProjectFormatError} When `value` is not an object: "The project's "columns" field must
  * be an object." When an entry is invalid: "The column metadata for “Rate” is invalid."
  */

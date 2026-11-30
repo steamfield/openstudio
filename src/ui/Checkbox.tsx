@@ -18,15 +18,21 @@ export interface CheckboxProps {
   onChange: (value: boolean) => void;
   /** Disables the checkbox. */
   isDisabled?: boolean;
+  /**
+   * Draws only the box, keeping `label` as the accessible name, for a row whose own text already
+   * says what the box does, such as "Show Price" beside a column's heading.
+   */
+  hideLabel?: boolean;
 }
 
 /** A checkbox with its label. */
-export function Checkbox({ label, value, onChange, isDisabled }: CheckboxProps) {
+export function Checkbox({ label, value, onChange, isDisabled, hideLabel }: CheckboxProps) {
   return (
     <AriaCheckbox
       isSelected={value}
       onChange={onChange}
       isDisabled={isDisabled}
+      aria-label={hideLabel ? label : undefined}
       className="group type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
     >
       <span
@@ -42,9 +48,11 @@ export function Checkbox({ label, value, onChange, isDisabled }: CheckboxProps) 
       >
         {value && <Icon name="check" />}
       </span>
-      <span className="truncate" title={label}>
-        {label}
-      </span>
+      {!hideLabel && (
+        <span className="truncate" title={label}>
+          {label}
+        </span>
+      )}
     </AriaCheckbox>
   );
 }

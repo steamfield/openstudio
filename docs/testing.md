@@ -35,6 +35,7 @@ Add a Playwright case only when it needs a reload, a second tab, a real download
 - `shell.spec.ts` keeps step and tab restoration on reload, back and forward navigation, and horizontal overflow across steps.
 - `phone.spec.ts` keeps chart fit above the collapsed sheet and sheet overflow at the narrowest width.
 - `specimen.spec.ts` keeps the Page checks for 320px overflow and 44px press targets.
+- `table-export.spec.ts` keeps the table PNG export: a real download decoded in the page, checked for 2x preview width, colors and first-page height at the Phone and Desktop previews.
 - `project-format.spec.ts` keeps the version 2 project download check.
 
 Set `STUDIO_TEST_PORT` to an unused port when running Playwright. The `studio-narrow` profile runs the shell and phone fit and overflow checks.

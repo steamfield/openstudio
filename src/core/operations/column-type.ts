@@ -8,10 +8,13 @@ import { type FieldType, fieldType } from '../document';
 import { ProjectFormatError } from '../errors';
 import type { StudioProject } from '../project';
 import { checkColumnMeta } from '../project-format/column-meta';
+import type { StoredTableColumn } from '../project-format/types';
 import { cellText, columnFormat, readCell, readValue } from '../reading/cells';
 import { isPercentFormat, numberText, PLAIN_NUMBER } from '../reading/numbers';
 import type { ColumnFormat, NumberFormat } from '../reading/types';
+import { tableOf } from '../spec-kind';
 import { type FieldPath, readObject, readOneOf, readOptional, readString } from './define';
+import { isDateFormat } from './refine-table';
 import { OperationInputError } from './types';
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
@@ -94,9 +97,51 @@ function withColumnFormat(
   return { ...columns, [column]: format ? { ...kept, format } : kept };
 }
 
+/** `column` without the temporal type and date format a date field gave it. */
+function withoutDateSettings(column: StoredTableColumn): StoredTableColumn {
+  const { type, format, ...rest } = column;
+  return {
+    ...rest,
+    ...(type !== undefined && type !== 'temporal' && { type }),
+    ...(format !== undefined && !isDateFormat(format) && { format }),
+  };
+}
+
+/** `columns` with the date type and format of `field`'s columns cleared. */
+function withoutFieldDates<T extends { key: string }>(columns: readonly T[], field: string): T[] {
+  return columns.map((column) => {
+    if (column.key !== field) return column;
+    const { key, ...stored } = column;
+    return { key, ...withoutDateSettings(stored) } as T;
+  });
+}
+
+/**
+ * The table columns `project` keeps for `field`, with their date type and format cleared: shown
+ * in `sourceColumns`, or in the table spec's own columns when the project keeps no
+ * `sourceColumns` (prepare then reads those), and hidden in `columns[field].tableColumn`. Each is
+ * left as it is, not rebuilt, when the project keeps none.
+ */
+function withoutDateColumns(project: StudioProject, field: string) {
+  const hidden = project.columns?.[field]?.tableColumn;
+  const table = project.sourceColumns ? undefined : tableOf(project.spec);
+  return {
+    sourceColumns: project.sourceColumns && withoutFieldDates(project.sourceColumns, field),
+    spec: table && { ...table, columns: withoutFieldDates(table.columns, field) },
+    columns:
+      project.columns && hidden
+        ? {
+            ...project.columns,
+            [field]: { ...project.columns[field], tableColumn: withoutDateSettings(hidden) },
+          }
+        : project.columns,
+  };
+}
+
 /**
  * The source, field metadata and column metadata after the change: the re-read values, the new
  * type with `representation: 'percent'` set or dropped to follow the format, and the format stored.
+ * A field that stops being a date also loses the date type and format of its table columns.
  * @throws {CellReadError} When a value does not read and `unreadable` is `refuse`.
  */
 export function columnTypeEdit(project: StudioProject, change: ColumnTypeChange) {
@@ -106,13 +151,19 @@ export function columnTypeEdit(project: StudioProject, change: ColumnTypeChange)
   const field = { ...sourceFields?.[column], type };
   const { representation, ...withoutPercent } = field;
   const kept = representation === 'percent' ? withoutPercent : field;
+  const { sourceColumns, spec, columns } =
+    type === 'date'
+      ? { sourceColumns: project.sourceColumns, spec: undefined, columns: project.columns }
+      : withoutDateColumns(project, column);
   return {
+    sourceColumns,
+    spec,
     source: source.map((row, i) => ({ ...row, [column]: values[i] })),
     sourceFields: {
       ...sourceFields,
       [column]: isPercentFormat(format) ? { ...field, representation: 'percent' as const } : kept,
     },
-    columns: withColumnFormat(project.columns, column, format),
+    columns: withColumnFormat(columns, column, format),
   };
 }
 

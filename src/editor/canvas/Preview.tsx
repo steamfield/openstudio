@@ -1,4 +1,7 @@
-/** Draws chart, map and table previews and forwards chart edits to the editor. */
+/**
+ * Draws chart, map and table previews, forwards chart edits to the editor, and in a table's select
+ * mode forwards column header presses and draws the selected column.
+ */
 import type {
   ChartSpec,
   DataRow,
@@ -14,7 +17,6 @@ import {
   createGeoMap,
   createReader,
   createTable,
-  exportCSV,
   type GeoMapInstance,
   type ReaderController,
   type TableInstance,
@@ -23,6 +25,10 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { elementFromEdit } from '../../core/edit';
 import { messageOf } from '../../core/errors';
 import type { SupportedSpec } from '../../core/spec-kind';
+import type { TableColumnSelection } from '../state/state';
+import { exportPreview } from './preview-export';
+import { useTableColumnSelect } from './useTableColumnSelect';
+import { useTableDefaultSort } from './useTableDefaultSort';
 
 /** The supported spec guard and type used by preview callers. */
 export { isSupported, type SupportedSpec } from '../../core/spec-kind';
@@ -50,11 +56,29 @@ interface PreviewProps {
    * after each successful draw. When given, the preview shows no alert itself.
    */
   onError?: (message: string | null) => void;
+  /** Mounts a table in select mode, where each header label is a button that selects its column. */
+  selectColumns?: boolean;
+  /** The table column drawn as selected; null or omitted selects none. */
+  selectedColumn?: TableColumnSelection | null;
+  /** Receives the column a header press selects, or null when the reader clears it with Escape. */
+  onColumnSelect?: (selection: TableColumnSelection | null) => void;
 }
 
 /** Renders the visualization and makes its export available through a ref. */
 export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
-  { spec, editSource = spec, replay, editing = false, onReview, onEdit, onInspect, onError },
+  {
+    spec,
+    editSource = spec,
+    replay,
+    editing = false,
+    onReview,
+    onEdit,
+    onInspect,
+    onError,
+    selectColumns = false,
+    selectedColumn = null,
+    onColumnSelect,
+  },
   ref,
 ) {
   const container = useRef<HTMLDivElement>(null);
@@ -66,7 +90,19 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mountedSpec = useRef<SupportedSpec | null>(spec);
+  const defaultSort = useTableDefaultSort(spec);
   const retryMount = useRef<(() => void) | null>(null);
+  // Only a table has columns to select, so a chart or map never remounts when this changes.
+  const selectsColumns = selectColumns && kind === 'table';
+  const columnSelect = useTableColumnSelect({
+    instance,
+    drawnSpec: mountedSpec,
+    spec,
+    enabled: selectsColumns,
+    selected: selectedColumn,
+    onSelect: onColumnSelect,
+    onFailure: setError,
+  });
   const review = useCallback(() => {
     const current = latest.current.editSource;
     if (!instance.current || !latest.current.onReview) return;
@@ -95,11 +131,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       export(format) {
         if (!instance.current || error)
           throw new Error(error || 'The visualization has not rendered yet.');
-        if (kind === 'table' && format !== 'csv') throw new Error('Tables support CSV export.');
-        if (format === 'csv') return exportCSV(latest.current.spec.data);
-        if (kind === 'map') return (instance.current as GeoMapInstance).export(format);
-        if (format === 'svg') return (instance.current as ChartInstance).export('svg');
-        return (instance.current as ChartInstance).export('png');
+        return exportPreview(kind, instance.current, latest.current.spec, format);
       },
       clearSelection() {
         reader.current?.clear();
@@ -112,6 +144,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     }),
     [kind, error],
   );
+  // Select mode is a mount option, so turning it on or off also recreates the table.
   // biome-ignore lint/correctness/useExhaustiveDependencies: kind and replay intentionally recreate the imperative renderer.
   useEffect(() => {
     if (!container.current) return;
@@ -142,6 +175,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           instance.current = createTable(container.current, current, {
             onRowClick: inspectRow,
             darkMode: 'off',
+            ...columnSelect.mountOptions(),
           });
         else if ('type' in current && current.type === 'map')
           instance.current = createGeoMap(container.current, current, {
@@ -164,6 +198,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
             );
         }
         mountedSpec.current = authored;
+        defaultSort.mounted(authored);
         setError('');
         review();
       } catch (reason) {
@@ -187,7 +222,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       instance.current?.destroy();
       instance.current = null;
     };
-  }, [kind, replay, editing, review]);
+  }, [kind, replay, editing, review, selectsColumns, defaultSort]);
   useEffect(() => {
     if (spec === mountedSpec.current) return;
     if (!instance.current) {
@@ -197,7 +232,11 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     try {
       const current = structuredClone(spec);
       if ('type' in current && current.type === 'table')
-        (instance.current as TableInstance).update(current);
+        defaultSort.update(
+          instance.current as TableInstance,
+          current,
+          columnSelect.updateOptions(),
+        );
       else if ('type' in current && current.type === 'map')
         (instance.current as GeoMapInstance).update(current);
       else {
@@ -224,7 +263,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       mountedSpec.current = null;
       setError(messageOf(reason));
     }
-  }, [spec, review]);
+  }, [spec, review, columnSelect, defaultSort]);
   return (
     <>
       {error && !onError && (

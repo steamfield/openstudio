@@ -13,6 +13,9 @@ import { sourceCellOperations } from './source-cells';
 import { sourceColumnOperations } from './source-columns';
 import { sourceReadingOperations } from './source-reading';
 import { sourceRowOperations } from './source-rows';
+import { tableColumnOrderOperations } from './table-column-order';
+import { tableColumnLayoutOperations } from './table-columns';
+import { tableSettingsOperations } from './table-settings';
 import type { AnyOperationDef, OperationName } from './types';
 
 /**
@@ -34,6 +37,9 @@ const AREA_OPERATIONS: readonly (readonly AnyOperationDef[])[] = [
   chartTypeOperations,
   refineChartOperations,
   refineTableMapOperations,
+  tableColumnLayoutOperations,
+  tableSettingsOperations,
+  tableColumnOrderOperations,
   annotateOperations,
   layoutOperations,
   publishOperations,

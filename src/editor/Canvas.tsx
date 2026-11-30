@@ -3,7 +3,7 @@ import type { EditTransaction, ElementRef } from '@opendata-ai/openchart-core';
 import { type JSX, type RefObject, useRef, useState } from 'react';
 import { type ChartRef, formatRef, refFromElement } from '../core/chart-ref';
 import { ANNOTATION_APPEND_PATH } from '../core/edit';
-import type { SupportedSpec } from '../core/spec-kind';
+import { type SupportedSpec, tableOf } from '../core/spec-kind';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
 import { NoDataScreen } from './canvas/NoDataScreen';
@@ -12,6 +12,8 @@ import { Preview } from './canvas/Preview';
 import { RenderErrorNotice } from './canvas/RenderErrorNotice';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
+import type { TableColumnSelection } from './state/state';
+import { selectedColumnIndex } from './state/table-column-selection';
 
 /**
  * The canvas: its toolbar over a `panel` desk that holds the paper with the
@@ -28,6 +30,8 @@ import { useEditor } from './EditorProvider';
  * cannot draw, the render-error notice sits above it.
  * Closing the observation details clears the pins and moves focus to the paper,
  * since the Close button that held it unmounts.
+ * On the Visualize step a table's header labels select their column: the press opens that
+ * column's settings on the Refine tab, and the list's selection marks the header in turn.
  */
 
 /** Props for {@link Canvas}. */
@@ -88,6 +92,32 @@ function useShownValue<T>(value: T, isHidden: boolean): T | undefined {
   return isHidden ? shown?.value : value;
 }
 
+/** What the Preview needs to select table columns from their headers. */
+interface ColumnSelect {
+  selectColumns: boolean;
+  selectedColumn: TableColumnSelection | null;
+  onColumnSelect: (selection: TableColumnSelection | null) => void;
+}
+
+/**
+ * Column selection for the drawn `spec`: on while the canvas was last shown on Visualize, the
+ * open column resolved in `spec`, and a press that opens it on the Refine tab.
+ */
+function useColumnSelect(spec: SupportedSpec, isHidden: boolean): ColumnSelect {
+  const { state, dispatch, route, navigate } = useEditor();
+  const selectColumns = useShownValue(route.name === 'visualize', isHidden) ?? false;
+  const table = tableOf(spec);
+  const index = table ? selectedColumnIndex(table, state.tableColumn) : null;
+  const selectedColumn =
+    index === null || !state.tableColumn ? null : { field: state.tableColumn.field, index };
+  const onColumnSelect = (selection: TableColumnSelection | null): void => {
+    dispatch({ type: 'tableColumnSelected', selection });
+    if (selection && route.name === 'visualize' && route.tab !== 'refine')
+      navigate({ name: 'visualize', tab: 'refine' });
+  };
+  return { selectColumns, selectedColumn, onColumnSelect };
+}
+
 interface PaperProps {
   paperRef: RefObject<HTMLElement | null>;
   isHidden: boolean;
@@ -109,6 +139,7 @@ function Paper({ paperRef, isHidden }: PaperProps): JSX.Element {
   const previewSpec = shownPreview ?? currentPreview;
   const editing = state.editing && previewSpec === spec;
   const edit = useCanvasEdit(spec);
+  const columnSelect = useColumnSelect(spec, isHidden);
   return (
     <section
       ref={paperRef}
@@ -132,6 +163,7 @@ function Paper({ paperRef, isHidden }: PaperProps): JSX.Element {
             onError={(message) =>
               dispatch(message ? { type: 'renderFailed', message } : { type: 'renderRecovered' })
             }
+            {...columnSelect}
           />
         )}
       </div>

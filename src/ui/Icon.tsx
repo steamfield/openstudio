@@ -6,7 +6,8 @@
 /**
  * Every icon the chrome may use: the select caret and section caret, undo and
  * redo, close, the overflow menu, the notice warning mark, a selected check,
- * and the three column types (text, number, date).
+ * the three column types (text, number, date) and the reorder list's drag
+ * handle.
  */
 export type IconName =
   | 'caret-down'
@@ -19,7 +20,8 @@ export type IconName =
   | 'check'
   | 'text-t'
   | 'hash'
-  | 'calendar-blank';
+  | 'calendar-blank'
+  | 'dots-six-vertical';
 
 /** Path data from Phosphor's regular weight, all drawn in a 256 by 256 box. */
 const ICON_PATHS: Record<IconName, string> = {
@@ -42,6 +44,8 @@ const ICON_PATHS: Record<IconName, string> = {
   hash: 'M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z',
   'calendar-blank':
     'M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z',
+  'dots-six-vertical':
+    'M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z',
 };
 
 /** Props for {@link Icon}. */

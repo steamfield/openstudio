@@ -1,4 +1,4 @@
-/** The Refine controls for one table column. */
+/** The selected table column's settings panel in Refine, opened from the Columns list. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
@@ -7,13 +7,12 @@ import { fieldType } from '../../../core/document';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
+import { ColumnAlignField } from './ColumnAlignField';
+import { ColumnWidthField } from './ColumnWidthField';
+import { DateFormatSelect } from './DateFormatSelect';
 import { NumberFormatSelect } from './NumberFormatSelect';
-import {
-  CELL_VISUALIZATION_OPTIONS,
-  cellVisualization,
-  columnPriority,
-  PRIORITY_OPTIONS,
-} from './table-map-options';
+import { ShowAsField } from './ShowAsField';
+import { columnPriority, PRIORITY_OPTIONS } from './table-map-options';
 
 /** Props for {@link TableColumnSection}. */
 export interface TableColumnSectionProps {
@@ -23,16 +22,26 @@ export interface TableColumnSectionProps {
   index: number;
 }
 
-/** Heading, priority, sorting and position for one column, with formatting for numeric fields. */
+/** Heading, Show as, alignment, width, priority and sorting for the selected column, with a number format for numeric fields and a date format for date fields. */
 export function TableColumnSection({ spec, index }: TableColumnSectionProps): JSX.Element {
-  const { apply } = useEditor();
+  const { apply, dispatch } = useEditor();
   const column = spec.columns[index];
   const target = { ref: formatRef({ kind: 'column', field: column.key }), columnIndex: index };
-  const heading = column.label ?? column.key;
-  const numeric = fieldType(spec.data, column.key, spec.fields) === 'number';
+  const heading = column.label || column.key;
+  const valueType = fieldType(spec.data, column.key, spec.fields);
+  const setFormat = (format: string | undefined) =>
+    apply({ name: 'tableColumn.setFormat', input: { ...target, format } });
 
   return (
-    <Section title={heading} meta="Column" defaultExpanded={false}>
+    <Section title={heading} meta="Column">
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          icon="close"
+          aria-label="Close column settings"
+          onPress={() => dispatch({ type: 'tableColumnSelected', selection: null })}
+        />
+      </div>
       <Field label="Column heading">
         <DraftTextField
           label="Column heading"
@@ -42,6 +51,19 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
           }
         />
       </Field>
+      <ShowAsField spec={spec} index={index} />
+      <ColumnAlignField spec={spec} index={index} />
+      <ColumnWidthField spec={spec} index={index} />
+      {valueType === 'number' && (
+        <Field label="Number format">
+          <NumberFormatSelect value={column.format} onChange={setFormat} />
+        </Field>
+      )}
+      {valueType === 'date' && (
+        <Field label="Date format">
+          <DateFormatSelect value={column.format} onChange={setFormat} />
+        </Field>
+      )}
       <Field label="Mobile priority">
         <Select
           label="Mobile priority"
@@ -62,39 +84,6 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
           apply({ name: 'tableColumn.setSortable', input: { ...target, sortable } })
         }
       />
-      {numeric && (
-        <>
-          <Field label="Number format">
-            <NumberFormatSelect
-              value={column.format}
-              onChange={(format) =>
-                apply({ name: 'tableColumn.setFormat', input: { ...target, format } })
-              }
-            />
-          </Field>
-          <Field label="Cell visualization">
-            <Select
-              label="Cell visualization"
-              options={CELL_VISUALIZATION_OPTIONS}
-              value={cellVisualization(column)}
-              onChange={(visualization) =>
-                apply({
-                  name: 'tableColumn.setCellVisualization',
-                  input: { ...target, visualization },
-                })
-              }
-            />
-          </Field>
-        </>
-      )}
-      <div>
-        <Button
-          isDisabled={index === 0}
-          onPress={() => apply({ name: 'tableColumn.moveEarlier', input: target })}
-        >
-          Move column earlier
-        </Button>
-      </div>
     </Section>
   );
 }

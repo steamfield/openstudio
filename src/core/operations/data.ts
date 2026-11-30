@@ -160,8 +160,16 @@ function setColumnType(project: StudioProject, change: ColumnTypeChange): Studio
   ) {
     throw new OperationRefusedError(`“${column}” is not an editable source column.`);
   }
-  const { columns, ...edit } = columnTypeEdit(project, change);
-  return editSource(columns ? { ...project, columns } : project, edit);
+  const { columns, sourceColumns, spec, ...edit } = columnTypeEdit(project, change);
+  return editSource(
+    {
+      ...project,
+      ...(columns && { columns }),
+      ...(sourceColumns && { sourceColumns }),
+      ...(spec && { spec }),
+    },
+    edit,
+  );
 }
 
 /** Every operation in this area, in the order the registry lists them. */

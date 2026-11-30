@@ -18,6 +18,7 @@ export {
   type TableColumn,
   withCellVisualization,
 } from '../../../core/operations/refine-table';
+export { cellVisualization } from '../../../core/table/cell-fit';
 
 /** What the join report says: the counts and the key warnings, or why the map did not compile. */
 export type JoinReport =
@@ -49,12 +50,16 @@ export const PRIORITY_OPTIONS: readonly SelectOption<'1' | '2' | '3'>[] = [
   { value: '2', label: 'Supporting' },
   { value: '3', label: 'Secondary · details' },
 ];
-/** plain Text, bar "Inline bar", heatmap Heatmap, delta "Change chip". */
+/** The "Show as" labels in CELL_VISUALIZATIONS order: Text, Bar, Heatmap, Change, Sparkline, Image, Flag, Colored category. */
 export const CELL_VISUALIZATION_OPTIONS: readonly SelectOption<CellVisualization>[] = [
   { value: 'plain', label: 'Text' },
-  { value: 'bar', label: 'Inline bar' },
+  { value: 'bar', label: 'Bar' },
   { value: 'heatmap', label: 'Heatmap' },
-  { value: 'delta', label: 'Change chip' },
+  { value: 'delta', label: 'Change' },
+  { value: 'sparkline', label: 'Sparkline' },
+  { value: 'image', label: 'Image' },
+  { value: 'flag', label: 'Flag' },
+  { value: 'category', label: 'Colored category' },
 ];
 /** NONE "Authored / automatic", then one option per `SEQUENTIAL_PALETTES` name. */
 export const MAP_PALETTE_OPTIONS: readonly SelectOption<string>[] = withNone(
@@ -72,14 +77,6 @@ export function rowsPerPage(spec: TableSpec): string {
 /** `spec` paginated by `value`: '0' writes `pagination: false`, else `{ pageSize }`. */
 export function withRowsPerPage(spec: TableSpec, value: string): TableSpec {
   return paginate(spec, Number(value));
-}
-
-/** The column's cell visualization: bar, then heatmap, then delta, else plain. */
-export function cellVisualization(column: TableColumn): CellVisualization {
-  if (column.bar) return 'bar';
-  if (column.heatmap) return 'heatmap';
-  if (column.delta) return 'delta';
-  return 'plain';
 }
 
 /** The column's "Mobile priority": its own, else 1 for the first column and 2 for the rest. */
