@@ -484,7 +484,7 @@ Test cases:
 
 #### Lane 3/b brief (`gpt-6.1-sol`)
 - Goal: a multi-select in `src/ui` and a Values picker built on it, plus the small multiples switch under Group by, to the `ColumnsValues` and `Pickers` boards.
-- Interface: `MultiSelect` props from the scaffold; `ValuesPicker` commits `columns.set` with the full set on each change; the switch commits `columns.setSmallMultiples` and shows only when `def.smallMultiples`.
+- Interface: `MultiSelect` props from the scaffold; `ValuesPicker` commits `columns.set` with the full set on each change, and stays a single select (picking replaces) while a Group by is set, since several Values and a Group by are refused together; the switch commits `columns.setSmallMultiples` and shows only when `def.smallMultiples`.
 - Done when: T2's files, `src/steps/visualize/chart-type`, `src/ui` and `bun run typecheck` pass; a 320 px screenshot of Columns with five Values ticked is compared with the board.
 
 ### Phase 4: safe switching, the question, and repeated categories
