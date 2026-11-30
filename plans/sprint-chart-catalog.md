@@ -1,0 +1,480 @@
+# Plan: a gallery of 18 named chart types, assigned from Columns (RFC 05)
+
+Product plan: [05 Chart type gallery and catalog](05-chart-catalog.md). Technical RFC: [technical/05-chart-catalog.md](technical/05-chart-catalog.md) (reviewed). Design boards: `ChartType`, `ChartTypeTags`, `ColumnsRoles`, `ColumnsValues`, `Pickers`, `NoData`, `Phone`, `PhoneSheets`, `DataRecipe` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), mirrored in `plans/design/mocks/`. Index of all plans: [README.md](README.md).
+
+Skill: sprint. Profile: sprint. On resume, re-read shared/lane-dag.md before anything else. Lanes run on Codex through foreman (see Delegation), not Claude subagents.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/shared/scripts/plan_graph.py
+Started: not started (plan written 2026-11-29 against main at b41259a, OpenChart 9.2.3). Timebox: none. Landing branch: sprint/chart-catalog, cut from main, in the landing worktree `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog` (created at the phase 1 scaffold).
+Gate: `bun run lint && bun run typecheck && bun run test && bun run test:e2e` (140 s at b41259a per sprint-data-grid.md; re-time at the phase 1 scaffold and record it in the Log). Filtered tests: `bun run test -- <file-substring>` and `STUDIO_TEST_PORT=<port> bunx playwright test <spec> --project=studio-desktop -g "<name>"`. Typecheck: `bun run typecheck`.
+Runner: plain commands. Each lane has its own `STUDIO_TEST_PORT` (column "Done when"), from 6381 up, so two e2e runs never share a port or a `test-results-<port>` folder. (sprint-data-grid.md uses 6341 up and sprint-tables.md 6361 up.)
+Worktree setup: `ln -s /Users/riley/Projects/openstudio/node_modules node_modules`.
+Suppressions: biome-ignore, @ts-expect-error, test.fixme
+Manifests: bun.lock
+Tags: `catalog-phase-N`, since this repo already has `phase-1` to `phase-4`, `ops-phase-N` and `grid-phase-N`.
+Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it, rather than merging the fix untested.
+Progress (updated at every landing, here and in RFC 05's row of plans/README.md): not started.
+
+Sprint profile: the plan critique already ran (deliver's opus critique, 8 findings applied, see Log), so step 3 does not rerun it. Lane reviews cover every `gpt-6.1-sol` lane and any lane touching operations, saved files or history; no phase boundary review; one final review on the whole diff, no fix review. The run ends at the tagged landing branch; merge to main or push only when the user asks. Agents read this file at its absolute path in the landing worktree, `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog/plans/sprint-chart-catalog.md`.
+
+Rules every lane brief carries (paste them with code-shape.md's Part 2 block):
+- Styling, in this order: Tailwind token utilities; then an `@utility` or `@layer components` recipe in `src/styles/app.css`; then `style` only for values known at run time. Every value lives in `src/styles/tokens.css`; `src/styles/design-rules.test.ts` enforces it and must stay green. Interface work follows `DESIGN.md` and the boards named in the brief: the chart-type tile has a `line` edge, a monochrome thumbnail and an `accent` edge when selected; no primary button on the Chart type tab; Datawrapper's words for labels ("Chart type", "Labels", "Values", "Group by"); no native select.
+- Build UI from the primitives in `src/ui/index.ts` (React Aria Components underneath) and read editor state through `useEditor()`. No new primitive except `TileGrid` (1/d), and no new primitive without a line in your choices report.
+- Every change to the project goes through an operation in `src/core/operations/` and the editor's `apply` or `applyInDialog`; `src/editor/commands/one-path.test.ts` fails on any other write. A new control is a new operation, with a label test.
+- Tests first: the scaffold has written the contracts, the failing unit and browser integration tests, the few failing e2e cases, and helper stubs (`src/test/` for browser tests, `e2e/support/` for e2e). Make them pass; add cases, do not weaken any. Follow `.claude/rules/testing.md` and `docs/testing.md`; watch each new test fail once and say in the handback what you broke.
+- Vitest has two projects, both run by `bun run test`: `core` runs unit tests (`src/**/*.test.ts`) in node with no DOM; `app` runs browser integration tests (`src/**/*.browser.test.tsx`) in headless Chromium, mounting the real app with `renderStudio({ hash?, project?, viewport? })` from `src/test/studio.tsx` and driving it with the returned `userEvent`. Phone behavior uses `viewport: { width: 390, height: 844 }`. Playwright (`e2e/*.spec.ts`) runs against the built app with `STUDIO_TEST_PORT` set, only for a real reload, two tabs, a real file upload or download, deployment wiring, or layout and speed measured on the built app; each new case names its boundary.
+- No new suppressions: no `biome-ignore`, `@ts-expect-error`, `test.fixme`, and no `.skip(` beyond the existing per-project `test.skip(info.project.name ...)` filters in Playwright specs.
+- JSDoc on every export, with `@throws`. Files under about 250 lines, functions under about 40. No `utils` or `helpers` files; name a module for what it does.
+- Must survive, unless a test is named in this plan as rewritten: the undo label of every chart type change ("Change chart type to …"); the evaluation cases in `src/core/evaluation/cases/` (only `revenue-to-bars.json` changes, see Decisions); the repeats refusal on every path (a Chart type pick and a Data edit); a saved file's chart opens with the chart it was saved with; the library's stored type labels still map to a sketch; every test passing at b41259a.
+- `src/core/` imports nothing from outside `src/core/` except `@opendata-ai/openchart-core`, `@opendata-ai/openchart-engine` and `d3-dsv`, and uses no browser global; `src/core/core-boundary.test.ts` enforces it. `src/core/chart-types/` imports only `core/document`, `core/composition`, `core/spec-kind`, types from `core/chart-type` (`ChartTypeId`) and `core/operations/types` (`OperationName`), and OpenChart; phase 3 adds `core/recipe` for assign.ts. `markOf` lives in `chart-types/shape.ts` and `core/chart-type.ts` re-exports it, so `core/chart-type.ts` → `derive.ts` → `shape.ts` has no runtime cycle.
+
+## Delegation
+
+Every lane, test lane and review runs as a Codex run through foreman (`~/.claude/skills/foreman/SKILL.md`; run `foreman guide` once per session, then `foreman guide supervise` and `foreman guide review` before the first landing). Models: `gpt-6.1-sol` (not 6.2) for lanes that need judgment, `gpt-6.1-terra` for lanes the tables settle; the Model column names one per lane. Reviews run read-only on `gpt-6.1-sol`. The orchestrator keeps the scaffold, triage, landing and every unresolved decision.
+
+Each lane's contract is `foreman guide contract` (test lanes: `foreman guide contract tests`) copied to the session scratchpad and filled from the lane's row and brief: Goal from the brief's Goal, Interface from Contracts, Scope's May change from Owns, Locked from Tests, Acceptance from Done when and the brief's Behavior. Start it with `foreman start catalog-<phase>-<lane> --new-worktree --setup "ln -s /Users/riley/Projects/openstudio/node_modules node_modules" --contract <path> --write --model <model> --wait`, from the landing branch, in the background. The contract's Read first section lists these files by absolute path, and the delegate says in its hand-off that it read each one, or the lane is not accepted:
+
+- Every lane: `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog/plans/sprint-chart-catalog.md` (Contracts, Decisions, its phase and its brief), `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog/.claude/rules/testing.md`, `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog/docs/testing.md`, `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog/docs/architecture.md`, `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/shared/code-shape.md` (Part 2), and the shared rules block above, pasted in.
+- Test lanes add `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/skills/writing-tests/SKILL.md`.
+- Chart family and derivation lanes (1/a, 1/b) add `/Users/riley/.claude/plugins/cache/opendata-skills/openchart/1.1.7/skills/openchart/SKILL.md` for the spec shapes.
+- Lanes that write operations, refusals or the file format (1/c, 2/a, 2/c, phases 3 to 5) add `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/skills/handling-errors/SKILL.md`.
+- Interface lanes (1/d, 2/b, 3/b, 4/a) add `/Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.9/skills/design/SKILL.md`, `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog/DESIGN.md` and the boards the brief names in `/Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog/plans/design/mocks/`.
+
+Each brief in this plan is the contract's plan: numbered steps in order, the files each step touches, and the check that ends it. A delegate question that the plan does not answer goes back as `foreman defer` and to the user, never a guessed answer. Before landing, the orchestrator reads the diff and `git status` in the run's worktree, runs the lane's Done when and the gate itself, and archives the run after the merge.
+
+## Spec
+
+An author picks one of 18 named chart types from a grouped gallery, with arrow keys or the mouse, and assigns columns to the type's roles (Labels, Values, Group by, End, X, Y, Size) in a Columns section above it. Tiles the data cannot make are dimmed with a reason that keyboard and screen reader users reach too. A new chart made from pasted or imported data opens on its first suggestion, undoable in one step. Later phases add several Values columns as series, safe switching that keeps notes and settings, a question that narrows suggestions, one-click fixes for repeated categories, and the Should types. Users are newsroom authors; the assistant (RFC 19) and scripts (RFC 16) get the same operations.
+
+In scope (RFC 05 phases 1 to 4; this plan's phases 1 and 2 are the RFC's phase 1):
+- The registry in `src/core/chart-types/`: 18 Must types, each with roles, a fit rule, a build function and a gallery group (phase 1).
+- `chartType` derived from the spec by one decision table, re-derived on every v2 read (phases 1 and 2).
+- Automatic column assignment and a fixed suggestion ranking (phase 1).
+- `TileGrid`, the gallery's keyboard grid primitive, and the 18 thumbnails from the `ChartType` board (phase 1).
+- The Chart type tab: Columns, suggestions as a row, grouped tiles, the refusal line; `chartType.choose` widened, `columns.set`, `chartType.applyFirstSuggestion`; new charts open on their first suggestion (phase 2).
+- Several Values as a Columns-owned stack step, and small multiples for line, column, pie and donut (phase 3; needs RFC 04 phase 4, see "RFC 04 work that phase 3 needs").
+- Safe switching (`carryOver`), the question select, the repeats fixes on the tab, the Data notice row and a canvas banner, and a Publish check for too many slices or categories (phase 4).
+- Should types: the election donut now; waterfall, dual axis, arrow plot, bullet bars, bar list and beeswarm as RFC 21 verifies them (phase 5).
+
+Out of scope:
+- Refine. Every `refine` list stays empty; RFC 06 phase 1 fills them and removes Refine's field pickers; RFC 06 phase 2 replaces `mark.setAreaComparison` with `mark.setStack`. `axis.setField`, `axis.setIntervalEndpoint`, `colors.setField` and `mark.setSmallMultiples` stay registered and untouched.
+- Maps (RFC 08). `map` and `custom` stay ids with no tile.
+- Widening `SupportedSpec` before phase 5.
+- Hole size for donuts (waits for tryopendata/openchart#146).
+
+Assumptions (defaulted; the user can override):
+- Tile names follow the `ChartType` board, which wins over the RFC's examples: Bar, Stacked bar, Grouped bar, Split bars, Lollipop, Dot plot, Range plot; Column, Stacked column, Grouped column; Line, Area, Stacked area; Pie, Donut; Histogram; Scatter; Table. Undo labels read "Change chart type to Stacked bar".
+- `CHART_TYPE_LABELS` keeps today's strings for today's ids ("Bar chart", "Line chart", "Area chart", "Scatter plot", "Lollipop chart", "Range chart", "Histogram", "Table", "Map", "Custom chart") and adds "Stacked bar chart", "Grouped bar chart", "Split bar chart", "Dot plot", "Column chart", "Stacked column chart", "Grouped column chart", "Stacked area chart", "Pie chart", "Donut chart".
+- Ports 6381 to 6399 belong to this plan.
+
+Error model:
+- Operations never throw to a control (RFC 20's model, unchanged): `applyOperation` returns `{ ok: false, reason, message }`; a refusal leaves the project as it was and shows its sentence. Refusals are `OperationRefusedError`; a build that cannot use the assignment throws `CompositionError`, which `chartType.choose` and `columns.set` turn into a refusal with the same sentence and the cause kept (today's `applyComposition` pattern, `src/core/operations/chart-type.ts:120-130`).
+- Fit is computed, never thrown: `fits(profile)` returns a reason or undefined; the dimmed tile shows it and it is the refusal sentence when an agent chooses that type anyway.
+- Derivation never fails: a shape no row of the decision table expects derives to `custom`, which renders and shows the Custom chart notice. An unknown or stale stored `chartType` is never an error; it is re-derived on read.
+- A build function that throws anything other than `CompositionError` is unexpected: `apply.ts` reports `UNEXPECTED_FAILURE_MESSAGE` with the cause kept (`apply.ts:46-52`), and `run-operation.ts` logs it once. Nothing in `src/core/chart-types/` catches.
+- The first suggestion on a new chart is a convenience: it runs through `applyInDialog`, so a refusal (no suggestion builds, or a viewer tab) leaves the table with nothing shown, and an unexpected failure is logged once by `run-operation.ts` and also shows nothing; the author picks a type themselves.
+- Each refusal has exactly one surface: the tab's alert line for a pick or a Columns change (`CommitAlert`), the editor notice row for a Data edit (phase 4 adds the fixes there), a canvas banner for an opened file whose rows already repeat (phase 4).
+
+### Decisions, each with what was checked
+
+- Matching is one decision table, `typeOfShape(shape)` in `src/core/chart-types/derive.ts`, implemented in the phase 1 scaffold, instead of a `matches` function on each entry. The RFC already calls matching "a decision table, not one rule per entry"; with one function, "exactly one type matches each shape" holds by construction, the table is one contract every lane reads, and the two family lanes never depend on each other's `matches`. `ChartTypeDef` has no `matches`. The exactly-one test becomes "every build output and every fixture derives to the expected id".
+- The RFC's phase 1 is two phases here. Its operations and every browser test need the registry's `build` functions, and its four lanes would wait on each other (lane-dag: a lane never waits on a sibling). Phase 1 builds the registry, assignment, suggestions, the tile grid and thumbnails, all testable alone; phase 2 wires them into the tab. Phase 1's demo is the specimen page and the registry's node tests.
+- `deriveChartType` (`src/core/chart-type.ts:59-63`) switches to the registry in the phase 2 scaffold, not in phase 1. Switching earlier breaks today's gallery: `updateSpec` re-derives on every change (`src/core/project.ts:112`), so the revenue sample's bars would read as `grouped-column` while the old gallery's tiles compare against composition ids.
+- `revenue-to-bars.json` cannot keep `"/chartType": "bar"`. The revenue fixture is a line with `color: company` and 30 rows of year by company (`src/core/evaluation/fixtures/revenue.studio.json`). Keeping Group by makes a bar with a series, which the decision table reads as Stacked or Grouped bar; dropping it makes years repeat, which `assertCompositionObservations` refuses. The case becomes `{ "type": "grouped-bar" }` with `"/chartType": "grouped-bar"` and `"/spec/mark": "bar"`, and a node case pins that `bar` on the revenue fixture is refused with the repeats sentence. Plain Bar and Column have no Group by role, so a type always derives to itself. `revenue-bars.studio.json` (vertical bar, `color: company`, `stack: null`) re-derives to `grouped-column` on read; its case `revenue-bars-to-lines.json` asserts only `line`, and keeps its expectations.
+- A new chart opens on its first suggestion through the opening history state, not `startEditorChart`. Pasted or uploaded data on the new-chart screen goes through `useStartChart` in `src/library/NewChartScreen.tsx:94-115` (`createChart`, then `location.hash`), not `src/editor/commands/start-chart.ts:88`. Both start paths for delimited data (that one, and the editor import's `startNew(project, delimited)` in `src/editor/commands/commands.ts:174-178`, which already passes `showChartType` to `openHash`, `EditorProvider.tsx:230-233`) set `history.state.firstSuggestion = true` (details under phase 2). A hook in `src/editor/first-suggestion.ts`, called from `EditorProvider`, runs once when the chart session is ready: it clears the flag with `history.replaceState` and calls `applyInDialog({ name: 'chartType.applyFirstSuggestion', input: {} })` (no notice on refusal), so the table that `tableProject` made is the history's first entry and Undo returns to it. A reload never re-applies it. Samples, duplicates and JSON imports set no flag and keep their type.
+- `chartType.applyFirstSuggestion` applies the first suggestion whose build succeeds, not only the first in the ranking: a pasted long table (year, company, revenue) has repeats for some types, and "Choose a chart type." should mean nothing fits at all.
+- Optional roles are filled by `autoAssign` only when needed: Group by (min 0 on Line, Area, Lollipop, Dot plot, Scatter) is filled only when Labels values repeat and the first unassigned text column makes every Labels and Group by pair unique. So a pasted year, company, revenue table opens as a Line with Group by company.
+- Fit counts the columns an author could assign: `profileColumns(spec)` profiles the visible fields of `encodingRows(spec)` typed by `fieldType`, today's `columnCounts` (`gallery.ts:84-92`), so authored transform outputs count (the browser case "suggestions can use an authored transform output", `src/steps/data/authoring.browser.test.tsx:91`). It is pure and never throws; it does not call `prepareSpec`, whose `checkVisualization` throws when a step is left out (`src/core/prepare-spec.ts:118-150`). Until phase 3 no Columns-owned step exists, so the prepared rows are the author's columns. Phase 3, which adds the Columns stack, changes it to profile `runRecipe(project.source, Data-owned steps)` with the spec's authored transform, so the stack's key and value columns never count; `runRecipe` is the recipe's own runner and runs no visualization checks.
+- Suggestions (phase 2) are the row from the `ChartType` board, from `suggestChartTypes`; the question select arrives in phase 4 with `suggest.ts`'s question filter. `Suggestions.tsx` is rewritten in phase 2, not phase 3 as the RFC lists, because phase 2 retires `chartType.applySuggestion` and `recommendCompositions`, which it calls today (`Suggestions.tsx:36-39`).
+- The e2e rewrites move to phase 2. `e2e/studio.spec.ts:96-98` chooses the "Categories" and "Measure" role selects and `:170-179` the "Date" select, which phase 2 removes, so they break in phase 2, not phase 3.
+- `columns.sumRepeats` (phase 4) lives in `src/core/operations/columns-repeats.ts`, not `columns.ts`, so phase 3 (which owns `columns.ts`) and phase 4 share no file and run side by side.
+- Thumbnails copy the path data from the `ChartType` board (`plans/design/mocks/ChartType.dc.html`, one SVG per tile), so they are not a new batch of drawings.
+- `chartTypeDef('map' | 'custom')` returns undefined; `chartType.choose` refuses those ids with "Choose a chart type from the gallery."
+- Engine facts the RFC checked against 9.2.2 hold on 9.2.3 (a patch with the watermark rebrand and bar label timing); phase 1's build test validates and compiles each type on the installed engine.
+- Integration with RFC 04's branch: `deliver/data-grid` (phases 1 to 3 landed there, not on main) also edits `src/core/new-chart.ts`, `src/core/operations/registry.ts`, `src/core/project.ts`, `src/library/NewChartScreen.tsx`, `src/steps/data/authoring.browser.test.tsx` (moved to grid helpers) and `e2e/studio.spec.ts`. Phases 1 and 2 cut from main as it is; the phase 2 scaffold and lanes keep their edits to those files to the hunks named in the briefs, and whichever branch merges to main second resolves the merge. Phase 3 starts only after RFC 04 phase 4 is merged to main and main is merged into `sprint/chart-catalog`.
+
+### RFC 04 work that phase 3 needs (for the grid session)
+
+Phase 3 (several Values) builds on RFC 04 phase 4's stack step. `plans/sprint-data-grid.md` on `deliver/data-grid` already lists items 1 to 4 under "Requirements from RFC 05 (added 2026-11-29)"; this plan does not edit it. Status checked on `deliver/data-grid` at 31e804e:
+1. `recipe.stack` (grid 4/b) accepts `owner: 'columns'`; a Columns-owned stack always sits after every other non-summary step and before the summary; `recipe.moveStep` (4/c) refuses to move it, and `recipe.removeStep` refuses to remove it, with "This step is managed in Columns." Pending (grid phase 4).
+2. `data.deleteColumn` and `data.setColumnHidden` refuse a column a Columns-owned step reads with "Rate is a value in Columns. Remove it there first." Done in grid 3/c (`src/core/operations/source-columns.ts:106` on that branch).
+3. `brokenSteps` reports a broken Columns-owned step, and the replace notice says "1 column in Columns is missing: Rate. Choose its values again in Chart type." Pending (grid scaffold 4).
+4. 4/a's `withDataSteps` change keeps refusing a second summary (`src/core/project-format/parse.ts:53-54` allows one); `columns.sumRepeats` relies on it. Pending (grid 4/a).
+5. New, not yet in the grid plan: the placement rule in item 1 is a pure exported function in `src/core/recipe/` (for example `withColumnsStack(recipe, step | null): RecipeStep[]`, which inserts, replaces or removes the one Columns-owned stack at its position), called by both `recipe.stack` and this plan's `columns.set`, so the rule has one owner and `columns.set` never calls another operation.
+6. New, not yet in the grid plan: `renameColumn` (`src/core/rename-column.ts`) renames a column inside a Columns-owned stack's `columns`. The grid's 3/c log already notes the stack step must be renamed; this makes Columns-owned stacks part of it.
+7. New, not yet in the grid plan: grid 4/b's `StackStep` contract keeps `{ kind: 'stack'; columns; key; value }` as scaffold 4 states, since phase 3 writes it directly.
+
+The hand-over note for the grid session is in the shared notes folder (`rfc05-phase3-deps.md`).
+
+## Contracts (scaffold commit)
+
+Layout after this run. Each scaffold adds its own stubs; lanes own the files named.
+
+    src/
+      core/chart-types/types.ts          ChartTypeDef, RoleDef, RoleId, ColumnAssignment, ColumnProfile, ChartShape, GalleryGroup, RefineSection; types only (scaffold 1)
+      core/chart-types/registry.ts       CHART_TYPES (ordered, static metadata joined with each family's behavior), GALLERY_GROUPS, chartTypeDef(id); wiring and data only (scaffold 1)
+      core/chart-types/shape.ts          chartShape(spec) and seriesField(chart): the five facts derivation reads (scaffold 1, implemented)
+      core/chart-types/derive.ts         typeOfShape(shape) and deriveType(spec): the decision table (scaffold 1, implemented)
+      core/chart-types/build-base.ts     chartBase, roleField, requireRole, roleChannel: what every build shares (scaffold 1, implemented)
+      core/chart-types/bars.ts           fits and build for the seven Bars types (1/a)
+      core/chart-types/columns.ts        fits and build for the three Columns types (1/a)
+      core/chart-types/lines.ts          fits and build for Line, Area, Stacked area (1/b)
+      core/chart-types/parts.ts          fits and build for Pie, Donut (1/b)
+      core/chart-types/distribution.ts   fits and build for Histogram (1/b)
+      core/chart-types/points.ts         fits and build for Scatter (1/b)
+      core/chart-types/table.ts          fits and build for Table, from today's composeTable (1/b)
+      core/chart-types/assign.ts         profileColumns, autoAssign, readAssignment, checkAssignment (1/c; phase 3 adds stacked Values)
+      core/chart-types/suggest.ts        suggestChartTypes(profile, question?) (1/c ranking; phase 4 adds the question)
+      core/chart-types/carry-over.ts     carryOver(previous, next) (scaffold 2 stub returning next; phase 4)
+      core/chart-type.ts                 ChartTypeId, CHART_TYPE_LABELS, markOf, deriveChartType re-exported from the registry (scaffold 1 widens ChartTypeId and labels; scaffold 2 switches derivation)
+      core/composition.ts                keeps visibleFields, encodingRows, encodingFields, fieldChannel, CompositionError, assertCompositionObservations; compose, compositionNames, CompositionRoles, defaultRoles go after phase 2 lands (phase 2 inline cleanup); phase 4 adds RepeatedObservationsError
+      core/operations/chart-type.ts      chartType.choose (widened), chartType.applyFirstSuggestion (scaffold 2, implemented)
+      core/operations/columns.ts         columns.set (scaffold 2, implemented for one column per role); columns.setSmallMultiples and stacked Values (phase 3)
+      core/operations/columns-repeats.ts columns.sumRepeats (phase 4)
+      core/project-format/parse.ts       re-derives chartType on every v2 read (2/c)
+      ui/TileGrid.tsx                    one React Aria GridList per group of tiles (1/d)
+      shared/ChartThumbnail.tsx          the 18 tile drawings and map and arc (1/d)
+      library/ChartThumb.tsx             sketchFor over the registry's labels (2/c)
+      steps/visualize/chart-type/ChartTypeTab.tsx   wiring: CustomChartNotice, ColumnsSection, Suggestions, TypeGallery, CommitAlert (scaffold 2)
+      steps/visualize/chart-type/ColumnsSection.tsx the Columns pickers for the current type (2/b)
+      steps/visualize/chart-type/TypeGallery.tsx    the grouped tiles on TileGrid (2/b)
+      steps/visualize/chart-type/Suggestions.tsx    the suggestion row (2/b; phase 4 adds the question)
+      steps/visualize/chart-type/CommitAlert.tsx    the tab's refusal line (scaffold 2 shows the message; phase 4 adds the fixes)
+      steps/visualize/chart-type/ValuesPicker.tsx   several Values (phase 3)
+      editor/first-suggestion.ts         applies the first suggestion once on a new chart's first open (2/c)
+
+Deleted in phase 2: `CompositionFields.tsx`, `useCompositionRoles.ts`, `roles.ts`, `gallery.ts` and `gallery.test.ts` in `src/steps/visualize/chart-type/` (scaffold 2; 2/a re-adds the kept cases), `pickedSpec`, `suggestionSpec` and `TILE_NAMES` in `core/chart-type.ts`, `chartType.compose` and `chartType.applySuggestion` (scaffold 2), and `compose`, `compositionNames`, `CompositionRoles`, `defaultRoles`, `isComposition` in `core/composition.ts` once nothing calls them (inline after phase 2's lanes merge).
+
+### Types (`src/core/chart-types/types.ts`, scaffold 1)
+
+```ts
+/** A chart type the project records: one of the 18 gallery types, `map`, or `custom`. Defined in core/chart-type.ts. */
+export type GalleryTypeId =
+  | 'bar' | 'stacked-bar' | 'grouped-bar' | 'split-bars' | 'lollipop' | 'dot' | 'range'
+  | 'column' | 'stacked-column' | 'grouped-column'
+  | 'line' | 'area' | 'stacked-area'
+  | 'pie' | 'donut' | 'histogram' | 'point' | 'table';
+export type GalleryGroup = 'Bars' | 'Columns' | 'Lines and areas' | 'Parts of a whole' | 'Distribution' | 'Correlation' | 'Tables and maps';
+export type RoleId = 'labels' | 'values' | 'end' | 'groupBy' | 'x' | 'y' | 'size';
+/** One picker in Columns. `accepts` is in preference order; autoAssign tries types in that order. */
+export interface RoleDef {
+  id: RoleId; label: string; accepts: readonly FieldType[]; min: number; max: number;
+  /** Two or more columns in this role become one Columns stack step. False for every role until phase 3. */
+  stacks: boolean;
+}
+/** Columns assigned to each role, in order. An absent or empty role is unassigned. */
+export type ColumnAssignment = Partial<Record<RoleId, string[]>>;
+/** The columns an author could assign, in data order, with their counts. */
+export interface ColumnProfile {
+  columns: readonly { field: string; type: FieldType }[];
+  numbers: number; texts: number; dates: number;
+}
+/** What derivation reads from a spec. */
+export interface ChartShape {
+  kind: 'chart' | 'table' | 'map';
+  mark: string | null;                  // markOf, null for a table or map
+  orientation: 'horizontal' | 'vertical' | 'other';
+  series: boolean;
+  stacked: boolean;
+  facet: 'column' | 'facet' | 'row' | null;
+  /** Arc only: whether the sweep is a full circle (no startAngle/endAngle, or a 2π span). */
+  fullSweep: boolean;
+  /** Arc only: innerRadius above zero. */
+  hole: boolean;
+  /** Point marks only: one positional axis is nominal or ordinal. */
+  categoryAxis: boolean;
+}
+export type RefineSection = 'axes' | 'colors' | 'labels' | 'bars' | 'lines' | 'areas' | 'slices' | 'points' | 'sorting' | 'legend';
+/** The part of a type each family module implements. */
+export interface ChartTypeBehavior {
+  /** Why `profile` cannot make this type, as the tile shows it ("Needs two numeric columns"), or undefined. */
+  fits(profile: ColumnProfile): string | undefined;
+  /**
+   * The spec for this type from `spec`'s data and settings and `assignment`.
+   * @throws {CompositionError} With a sentence when the assignment cannot build this type.
+   */
+  build(spec: SupportedSpec, assignment: ColumnAssignment): SupportedSpec;
+}
+/** One named chart type: static metadata from the registry plus its family's behavior. Nothing here is saved. */
+export interface ChartTypeDef extends ChartTypeBehavior {
+  id: GalleryTypeId;
+  name: string;            // tile name and undo label: 'Stacked bar'
+  plural: string;          // refusal subject: 'Stacked bar charts', 'Pie charts', 'Range plots'
+  group: GalleryGroup;
+  roles: readonly RoleDef[];
+  /** Which encoding channel each role writes; readAssignment reads them back. */
+  channels: Partial<Record<RoleId, 'x' | 'y' | 'x2' | 'color' | 'theta' | 'size' | 'column'>>;
+  smallMultiples: boolean; // offers the switch (line, column, pie, donut); used from phase 3
+  /** Membership only, filled by RFC 06. Empty for every type in this plan. */
+  refine: readonly { section: RefineSection; operations: readonly OperationName[] }[];
+}
+```
+
+### Registry (`src/core/chart-types/registry.ts`, scaffold 1)
+
+`CHART_TYPES` lists every type in gallery order; `GALLERY_GROUPS` is `{ name: GalleryGroup; types: GalleryTypeId[] }[]` in the order below; `chartTypeDef(id: ChartTypeId): ChartTypeDef | undefined` is undefined for `map` and `custom`. Each family module exports a `Record<id, ChartTypeBehavior>` (for example `barBehaviors`), committed by the scaffold with bodies that throw `new Error('not implemented')`.
+
+Roles (L = Labels, V = Values, G = Group by; "min-max"; accepts in preference order). Role labels: `labels` "Labels", `values` "Values" (range: "Start"), `end` "End", `groupBy` "Group by", `x` "X", `y` "Y", `size` "Size".
+
+| Group | id | Name | Plural | Roles | Channels |
+| --- | --- | --- | --- | --- | --- |
+| Bars | `bar` | Bar | Bar charts | L 1-1 text, date; V 1-1 number | labels y, values x |
+| Bars | `stacked-bar` | Stacked bar | Stacked bar charts | L 1-1 text, date; V 1-1 number; G 1-1 text | labels y, values x, groupBy color |
+| Bars | `grouped-bar` | Grouped bar | Grouped bar charts | same as stacked-bar | same |
+| Bars | `split-bars` | Split bars | Split bar charts | same as stacked-bar | labels y, values x, groupBy column |
+| Bars | `lollipop` | Lollipop | Lollipop charts | L 1-1 text; V 1-1 number; G 0-1 text | labels y, values x, groupBy color |
+| Bars | `dot` | Dot plot | Dot plots | L 1-1 text; V 1-1 number; G 0-1 text | labels y, values x, groupBy color |
+| Bars | `range` | Range plot | Range plots | L 1-1 text; Start (`values`) 1-1 number; End 1-1 number | labels y, values x, end x2 |
+| Columns | `column` | Column | Column charts | L 1-1 text, date; V 1-1 number | labels x, values y |
+| Columns | `stacked-column` | Stacked column | Stacked column charts | L 1-1 date, text; V 1-1 number; G 1-1 text | labels x, values y, groupBy color |
+| Columns | `grouped-column` | Grouped column | Grouped column charts | same as stacked-column | same |
+| Lines and areas | `line` | Line | Line charts | L 1-1 date, text, number; V 1-1 number; G 0-1 text | labels x, values y, groupBy color |
+| Lines and areas | `area` | Area | Area charts | same as line | same |
+| Lines and areas | `stacked-area` | Stacked area | Stacked area charts | L 1-1 date, text, number; V 1-1 number; G 1-1 text | same |
+| Parts of a whole | `pie` | Pie | Pie charts | L 1-1 text; V 1-1 number | labels color, values theta |
+| Parts of a whole | `donut` | Donut | Donut charts | same as pie | same |
+| Distribution | `histogram` | Histogram | Histograms | V 1-1 number | values x |
+| Correlation | `point` | Scatter | Scatter plots | X 1-1 number; Y 1-1 number; Size 0-1 number; G 0-1 text | x x, y y, size size, groupBy color |
+| Tables and maps | `table` | Table | Tables | none | none |
+
+`smallMultiples` is true for `line`, `column`, `pie` and `donut`. Every `stacks` is false and every `refine` list is empty.
+
+### Derivation (`src/core/chart-types/shape.ts`, `derive.ts`, scaffold 1, implemented)
+
+`chartShape(spec)` per RFC 05 "Matching is a decision table": `orientation` is horizontal when x is quantitative and y is not, vertical when y is quantitative and x is nominal, ordinal or temporal, else other; `series` is true when `color` is a field channel whose field differs from the category field (y for horizontal, x for vertical, the arc's own color for arcs), never for a `detail` field or `color: { value }`; `stacked` reads the value channel's `stack` (undefined, `true`, `'zero'`, `'normalize'`, `'center'` are stacked; `false` and `null` are not); `facet` is whichever of `encoding.column`, `facet`, `row` is set. `seriesField(chart)` returns the series field or undefined, and is what `readAssignment` uses for Group by.
+
+`typeOfShape(shape): ChartTypeId`, first row that holds:
+
+| mark | Shape | Type |
+| --- | --- | --- |
+| table | any | `table` |
+| map | any | `map` |
+| `bar` | horizontal, facet `column` | `split-bars` |
+| `bar` | horizontal, series, stacked | `stacked-bar` |
+| `bar` | horizontal, series, not stacked | `grouped-bar` |
+| `bar` | horizontal | `bar` |
+| `bar` | vertical, series, stacked / not stacked / no series | `stacked-column` / `grouped-column` / `column` |
+| `area` | series and stacked | `stacked-area` |
+| `area` | otherwise | `area` |
+| `line`, `lollipop`, `range`, `histogram` | any | the type of the same name |
+| `point`, `circle`, `beeswarm` | `categoryAxis` | `dot` |
+| `point`, `circle`, `beeswarm` | otherwise | `point` |
+| `arc` | full sweep, no hole / hole | `pie` / `donut` |
+| anything else | for example a bar with two quantitative axes, a vertical bar facetted on `column`, or a partial arc | `custom` |
+
+A `facet` or `row` facet never changes the type. `deriveType(spec) = typeOfShape(chartShape(spec))`.
+
+### Building (`src/core/chart-types/build-base.ts`, scaffold 1, implemented)
+
+```ts
+/** The settings every chart build keeps from `spec`: data, fields, chrome, theme, watermark, animation, the chart's transform, and responsive { preserveEnd, labelSummary } (today's compose, composition.ts:93-128). */
+export function chartBase(spec: SupportedSpec): Omit<ChartSpec, 'mark' | 'encoding'>;
+/** The one field assigned to `role`, or undefined. */
+export function roleField(assignment: ColumnAssignment, role: RoleId): string | undefined;
+/** @throws {CompositionError} "<plural> need <role label>." when a role with min 1 is unassigned, or "<field> is not in the data." */
+export function requireRole(def: Pick<ChartTypeDef, 'plural' | 'roles'>, spec: SupportedSpec, assignment: ColumnAssignment, role: RoleId): string;
+/** fieldChannel(spec, field, previous channel of that field) plus the row key channel when the spec has one. */
+export function roleChannel(spec: SupportedSpec, field: string): EncodingChannel;
+```
+
+Build rules every type follows (1/a and 1/b): encode each assigned role on its channel from the Roles table; Values is `quantitative`; Labels keeps `fieldChannel`'s type (text nominal, date temporal), except a line or area whose Labels is not temporal is `ordinal` (today's rule, `composition.ts:163-164`); stacked types write `stack: 'zero'` on the value channel, grouped types `stack: null`, plain Area writes `stack: null` only when it has a Group by, Stacked area `stack: 'zero'`; split bars encode Group by on `column`; a dot plot is mark `point` with Labels nominal on y; a range is mark `range` with Start on `x`, End on `x2`, Labels on y; pie and donut are mark `arc` (donut `{ type: 'arc', innerRadius: 0.6 }`); a scatter is mark `point` with two quantitative axes and optional `size`; the table is today's `composeTable` (`composition.ts:130-145`). Every chart build then calls `assertCompositionObservations(mark, encoding, encodingRows(spec))`, so repeats are refused with today's sentence. Today that check finds a category only for `bar`, `line`, `area`, `range` and `lollipop` (`composition.ts:234-248`), so the phase 1 scaffold extends it: `arc` uses its `color` field as the category (no series), and mark `point` with a nominal or ordinal axis uses that axis field with `color` as the series. `beeswarm` and `circle` stay unchecked, since the distribution sample (`src/samples/patterns.ts:141`) is a beeswarm with many points per category. `prepareSpec` already reruns the check on Data edits (`prepare-spec.ts:144-150`), so pie, donut and dot plot repeats are refused on every path. Each build output validates with `validateSpec` and derives to its own id.
+
+Fit rules (n numbers, t texts, d dates in the profile), checked in this order:
+
+| Types | Fits when | Reason |
+| --- | --- | --- |
+| `table` | always | |
+| every other type | n ≥ 1 | Needs one numeric column |
+| `point` | n ≥ 2 | Needs two numeric columns |
+| `range` | n ≥ 2 and t ≥ 1 | Needs two numeric columns and a category column |
+| `bar`, `column` | t + d ≥ 1 | Needs a category or date column |
+| `lollipop`, `dot`, `pie`, `donut` | t ≥ 1 | Needs a category column |
+| `stacked-bar`, `grouped-bar`, `split-bars`, `stacked-column`, `grouped-column`, `stacked-area` | t ≥ 1 and t + d ≥ 2 | Needs several series |
+| `line`, `area` | t + d ≥ 1 or n ≥ 2 | Needs a category or date column |
+| `histogram` | (n ≥ 1 is enough) | |
+
+Today's reasons for `bar`, `lollipop`, `range`, `point` and "Needs one numeric column" keep their wording (`gallery.ts:118-127`). Phase 3 widens "Needs several series" to also fit when n ≥ 2 and t + d ≥ 1 (several Values).
+
+### Assignment and suggestions (`src/core/chart-types/assign.ts`, `suggest.ts`, 1/c)
+
+```ts
+/** The columns an author could assign: visible fields of encodingRows(spec), typed by fieldType, in data order. Never throws. */
+export function profileColumns(spec: SupportedSpec): ColumnProfile;
+/**
+ * An assignment for `def`: `keep` first (each kept role the type has, when its columns still fit the role),
+ * then each unfilled role with min ≥ 1 in role order takes the first unassigned column whose type is the
+ * earliest in `accepts` that has one; Group by with min 0 is filled only when Labels values repeat in `rows`
+ * and the first unassigned text column makes every Labels and Group by pair unique. A role that cannot be
+ * filled stays empty; build or checkAssignment refuses it.
+ */
+export function autoAssign(def: ChartTypeDef, profile: ColumnProfile, rows: readonly DataRow[], keep?: ColumnAssignment): ColumnAssignment;
+/** The assignment the spec shows, read through the derived type's `channels`. A Group by on `color` is read through seriesField, so a color equal to the Labels field is not Group by; split bars' Group by is read from `column`. {} for a table, map or custom chart. */
+export function readAssignment(spec: SupportedSpec): ColumnAssignment;
+/** The refusal sentence for setting `role` to `columns` on `def` given `current`, or undefined. */
+export function checkAssignment(def: ChartTypeDef, current: ColumnAssignment, role: RoleId, columns: readonly string[], profile: ColumnProfile): string | undefined;
+
+/** Gallery types in suggestion order for `profile`; each fits by the Fit rules. */
+export function suggestChartTypes(profile: ColumnProfile, question?: DesignQuestion): GalleryTypeId[];
+```
+
+`checkAssignment` sentences, checked in this order (examples use the RFC's): a role the type lacks "Pie charts have no Group by."; an unknown column "Region is not in the data."; a column already in another role "Region is already in Labels."; the wrong type "Values takes numeric columns. Region is text." (`accepts` names: number "numeric", text "text", date "date"; the column's type as text, number, date); more columns than `max` "Range plots take one end column." (role label lowercased; "Pie charts take one Values column." for Values, keeping its capital); clearing a role with min ≥ 1 "Pie charts need Labels.".
+
+Suggestion ranking (`suggestChartTypes`, phase 1 ignores `question`), first rule that holds. Every type in a rule fits any profile that matches the rule (check it against the Fit rules), so the ranking does not call `fits` and needs no family module:
+- d ≥ 1 and n ≥ 1: Line, Area, Column.
+- t ≥ 1 and n ≥ 1: Bar, Column, Donut.
+- n ≥ 2: Scatter, Histogram.
+- n = 1: Histogram.
+- otherwise: none.
+
+### Operations (phase 2 scaffold, implemented)
+
+There are no new project fields. The format stays at version 2 and `chartType` gains the new ids.
+
+| Name | Input | Label | Refusals |
+| --- | --- | --- | --- |
+| `chartType.choose` (widened) | `{ type: ChartTypeId; assignment?: ColumnAssignment }`; without `assignment`, `autoAssign(def, profile, rows, readAssignment(spec))` | "Change chart type to Stacked bar" | the type's `fits` reason; `map` or `custom`: "Choose a chart type from the gallery."; an unknown type is an input error listing the ids; a `CompositionError` from `build` as a refusal with its sentence |
+| `columns.set` | `{ role: RoleId; columns: string[] }`; an empty list clears an optional role | "Show Revenue as values"; "Group by Region"; "Clear Group by"; "Use Year as labels"; "Use Profit as end" (role label lowercased after "as") | `checkAssignment`'s sentence; a table, map or custom chart: "Choose a chart type first."; a `CompositionError` from `build` |
+| `chartType.applyFirstSuggestion` | `{}` | "Change chart type to Line" | no suggestion builds: "Choose a chart type." |
+
+`chartType.choose` builds with `def.build(spec, assignment)`, then `carryOver(previous, next)` (phase 2: returns `next`), then `updateSpec`, which re-derives `chartType`; it no longer writes `chartType` itself. A choose of the type already in use with no assignment records nothing. `columns.set` rebuilds the current derived type with the role replaced. `chartType.compose` and `chartType.applySuggestion` are removed; no evaluation case uses either.
+
+## Phases
+
+### Phase 1: the registry, assignment, suggestions and the tile grid (MVP of the registry)
+
+Demo: `bun run test -- src/core/chart-types` passes (every type builds, validates, compiles and derives to itself; fits, assignment and suggestions match the tables). `bun run dev`, open `http://127.0.0.1:6007/#/specimen`: the Tile grid section shows the seven groups and 18 thumbnails at 320 px, arrow keys move between tiles, Tab moves between groups, and the dimmed Scatter tile takes focus and reads "Needs two numeric columns". The editor's Chart type tab is unchanged.
+
+**Scaffold brief (one agent on the landing branch, then test lanes).**
+1. `git worktree add /Users/riley/Projects/openstudio/.claude/worktrees/chart-catalog -b sprint/chart-catalog main`, link `node_modules`, commit this plan.
+2. `src/core/chart-types/types.ts`, `registry.ts` (the full static table above, joined with the family behaviors), `shape.ts`, `derive.ts`, `build-base.ts`, implemented, with JSDoc. Family modules (`bars.ts`, `columns.ts`, `lines.ts`, `parts.ts`, `distribution.ts`, `points.ts`, `table.ts`), `assign.ts` and `suggest.ts` as stubs that throw "not implemented" with complete signatures. `src/ui/TileGrid.tsx` as a stub exporting its props (Interface in 1/d's brief), exported from `src/ui/index.ts`. In `src/core/chart-type.ts`, widen `ChartTypeId` to `GalleryTypeId | 'map' | 'custom'` and `CHART_TYPE_LABELS` to every id (Assumptions); `deriveChartType` and the rest stay as they are. Fix anything the typecheck flags from the widened id (for example `sketchFor`'s switch in `src/library/ChartThumb.tsx`, `ThumbnailKind` in `src/shared/ChartThumbnail.tsx`) with the smallest change that keeps today's behavior, and widen `src/core/chart-type.test.ts`'s label assertion to the new labels.
+3. Node cases for the scaffold's own code, passing: `src/core/chart-types/derive.test.ts` (every row of the decision table, the near misses below) and `registry.test.ts` (18 types, unique ids, every id in exactly one group, group order, every role's channel listed, `chartTypeDef('map')` undefined).
+4. In `src/core/composition.ts`, extend `assertCompositionObservations` for `arc` and `point` (Build rules), with node cases in `src/core/composition-repeats.test.ts`: a pie with a repeated label is refused with today's sentence; a dot plot with a repeated category and no series is refused, and with a series that makes pairs unique it is not; the distribution sample (beeswarm) and a scatter with two quantitative axes are not checked; every existing chart in `src/samples/patterns.ts` and the evaluation fixtures still passes. Move `markOf` into `src/core/chart-types/shape.ts` and re-export it from `core/chart-type.ts`.
+5. DESIGN.md: add the "Tile grid" row to the component table (one grid per group; arrow keys within a group, Tab between groups; a dimmed tile keeps focus and its reason; selected tile `accent` edge) next to "Chart-type tile".
+6. Commit contracts and stubs; run typecheck; then dispatch the test lanes below (`gpt-6.1-terra`, the `foreman guide contract tests` contract with the cases pasted in, each owning only its test files), land them, read them against the cases, and record the SHA after them as `Scaffold:`. Time the full gate once and log it with the scaffold SHA.
+
+Test lanes (scaffold, before the implementation lanes): T1 writes `src/core/chart-types/bars.test.ts`, `columns.test.ts`, `families.test.ts`; T2 writes `lines.test.ts`, `parts.test.ts`, `points.test.ts`, `distribution.test.ts`, `table.test.ts`, `fits.test.ts`; T3 writes `assign.test.ts`, `suggest.test.ts`, `src/core/chart-types/fixtures.ts` (the 20 assignment fixtures); T4 writes `src/ui/TileGrid.browser.test.tsx` and the specimen case in `e2e/specimen.spec.ts`. Each runs its tests once and reports them failing for "not implemented". Name each `describe` block after the type's gallery group ("Bars", "Columns", "Lines and areas", "Parts of a whole", "Distribution", "Correlation", "Tables and maps") so lanes can filter with `-t`.
+
+Test cases:
+- Derivation (node, `derive.test.ts`, scaffold, passing): each table row; near misses: a bar and a grouped bar with one series; a bar colored by its own Labels field reads `bar`; `color: { value }` with a `detail` field on a bar reads `bar`; area with and without a series under each `stack` value (undefined, true, 'zero', 'normalize', 'center', false, null); split bars with and without `stack`; a vertical bar faceted on `column` reads `custom`; `facet` and `row` never change the type; pie, donut (`innerRadius: 0.6`), a half arc (`startAngle: -π/2, endAngle: π/2`) reads `custom`; dot (nominal y) and scatter; beeswarm and circle read `point`; a bar with two quantitative axes reads `custom`; table and map.
+- Every type builds (node, per family file, T1 and T2): for each of the 18 types, `build` on a fixture spec with a full assignment gives a spec that `validateSpec` accepts, `compileChart` (or the table compile) draws without throwing, and `deriveType` reads back as that id; the whole encoding is asserted against the Build rules (channels, types, `stack`, `innerRadius`, `x2`, `column`). Kept settings: `data`, `fields`, `chrome`, `theme`, `watermark`, `animation`, the chart `transform` and the `key` channel equal the input's. A role field's channel settings (format, axis title) are kept when the same field stays on the same role. Missing required role: "Stacked bar charts need Group by." (and one per family). Repeats: `bar` with Labels `year` on the revenue fixture throws `CompositionError` with today's sentence; `grouped-bar` with Group by `company` builds. Line with a text Labels is ordinal; with a date Labels temporal.
+- Exactly one type (node, `families.test.ts`, T1, run whole at the phase gate): every `src/core/evaluation/fixtures/*.studio.json` spec and every `src/samples/patterns.ts` spec derives to an id from a written expected list (revenue `line`, revenue-bars `grouped-column`, visits `line`, each pattern by id); every build output in the family tests derives to its own id (one table of all 18).
+- Fits (node, `fits.test.ts`, T2): every row of the Fit rules at its boundary, for every type (one record per profile asserted whole): profiles {n0}, {n1}, {n1,t1}, {n1,d1}, {n2}, {n2,t1}, {n1,t2}, {n1,t1,d1}, {n1,d2}; "Needs several series" at t1 d1 (fits) and t1 d0 (does not) and t0 d2 (does not).
+- Assignment (node, `assign.test.ts`, T3; every spec in this file is hand-written, none comes from a family `build`): `profileColumns` counts the visible columns in data order, excludes the identity field and the row key, includes an authored transform's output (a spec with a summarize `transform` giving `average`), types numeric strings from CSV as numbers through `fieldType`, and does not throw for a spec whose encoding names a field the rows lack; `autoAssign` for each type on the revenue fixture's profile (whole assignment: line `{ labels: [year], values: [revenue], groupBy: [company] }` because years repeat; bar `{ labels: [company], values: [revenue] }`; pie `{ labels: [company], values: [revenue] }`; scatter `{ x: [revenue] }` with Y empty; table `{}`); `keep` wins when it still fits and is dropped when it does not (a kept Group by on a type without Group by); `readAssignment` reads one hand-written spec per type, shaped as the Build rules say that type's build writes (range's `x2` as End, split bars' `column` as Group by, pie's `color` as Labels), and gives no Group by for a bar colored by its own Labels or a bar with only a `detail` field; every `checkAssignment` sentence in its order. The 20 fixtures (`fixtures.ts`): each a small dataset with an expected first suggestion and whole assignment that the ranking and `autoAssign` give: four date plus number (one long with a series), four category plus number (one with repeats), three two-numbers, two one-number, two category plus date plus number, one text-only (no suggestion), one with numeric strings from CSV, one with an identity column, one with 10 numeric columns, one with an authored summarize; the test runs `suggestChartTypes` then `autoAssign` for the first type and asserts both whole. The fixture for category plus number with repeats expects Bar with Labels and Values (its build is refused, which phase 2's `applyFirstSuggestion` cases cover). `families.test.ts` (T1) also builds each fixture's first type with its assignment and checks it validates, at the phase gate.
+- Suggestions (node, `suggest.test.ts`, T3): the full ranked list for each profile in the ranking rules, and none for text only; a table-driven check that every suggested type's Fit rule holds for its profile (from the Fit rules table written as data in the test, not from the family modules).
+- Tile grid (browser, `TileGrid.browser.test.tsx`, T4): renders one `grid` per group named by the group heading, each tile a `row`/`gridcell` named by its tile name (check React Aria GridList's roles in `node_modules/react-aria-components` and assert those); Right and Left move focus within a group and stop at the ends; Tab moves to the next group's selected or first tile; Enter or Space or a click calls `onSelect(id)` once; a disabled tile takes focus, has `aria-describedby` reading its reason, and Enter and click do not call `onSelect`; the selected tile has `aria-selected="true"` and its hint; at 320 px wide the grid shows three tiles per row (bounding boxes). e2e `specimen.spec.ts`: the Tile grid specimen section renders on studio-desktop and studio-phone (layout boundary, measured on the built app).
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/chart-types/bars.ts, src/core/chart-types/columns.ts, src/core/chart-types/bars-regressions.test.ts | contracts, src/core/composition.ts | src/core/chart-types/bars.test.ts, src/core/chart-types/columns.test.ts, src/core/chart-types/families.test.ts, src/core/chart-types/derive.test.ts | gpt-6.1-terra | pending | | listed tests and `bun run typecheck` pass; port 6381 unused |
+| b | M | src/core/chart-types/lines.ts, src/core/chart-types/parts.ts, src/core/chart-types/distribution.ts, src/core/chart-types/points.ts, src/core/chart-types/table.ts, src/core/chart-types/lines-regressions.test.ts | contracts, src/core/composition.ts | src/core/chart-types/lines.test.ts, src/core/chart-types/parts.test.ts, src/core/chart-types/points.test.ts, src/core/chart-types/distribution.test.ts, src/core/chart-types/table.test.ts, src/core/chart-types/fits.test.ts | gpt-6.1-terra | pending | | listed tests and `bun run typecheck` pass; port 6382 unused |
+| c | M | src/core/chart-types/assign.ts, src/core/chart-types/suggest.ts, src/core/chart-types/assign-regressions.test.ts | contracts, src/core/recipe/data-steps.ts | src/core/chart-types/assign.test.ts, src/core/chart-types/suggest.test.ts | gpt-6.1-sol | pending | | listed tests and `bun run typecheck` pass; port 6383 unused |
+| d | M | src/ui/TileGrid.tsx, src/shared/ChartThumbnail.tsx, src/specimen/StatusSpecimens.tsx, src/ui/TileGrid-regressions.browser.test.tsx | contracts, src/ui/Tile.tsx, plans/design/mocks/ChartType.dc.html | src/ui/TileGrid.browser.test.tsx, e2e/specimen.spec.ts | gpt-6.1-sol | pending | | listed tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6384 bunx playwright test e2e/specimen.spec.ts --project=studio-desktop --project=studio-phone` passes; a 320 px screenshot of the specimen grid checked against the board by the orchestrator |
+
+Order: all four start from the scaffold and share no file, and no lane's tests need a sibling's code except `families.test.ts`, which is checked whole at the phase gate. 1/a and 1/b split the 18 types by group (10 and 8) and run on `gpt-6.1-terra` because the Roles, Build rules and Fit tables settle every case and wrong output fails the build-and-derive tests. 1/c runs on `gpt-6.1-sol` because `autoAssign`'s keep and repeat rules need judgment. 1/d runs on `gpt-6.1-sol` because it designs a primitive every later tab uses and its keyboard behavior is checked by eye too. `families.test.ts` passes only once 1/a and 1/b both merge (it derives 1/b's builds too); 1/a runs only its own part with `-t "Bars|Columns"`, and the full file is checked at the phase gate.
+
+#### Lane a brief
+
+- Goal: the seven Bars types and three Columns types build ordinary OpenChart specs from an assignment, and say why a profile cannot make them.
+- Interface: `barBehaviors: Record<'bar' | 'stacked-bar' | 'grouped-bar' | 'split-bars' | 'lollipop' | 'dot' | 'range', ChartTypeBehavior>` in `bars.ts` and `columnBehaviors` in `columns.ts` (Contracts, Types), built on `chartBase`, `roleField`, `requireRole`, `roleChannel` from `build-base.ts` and `assertCompositionObservations` from `core/composition`; each type's static metadata comes from `chartTypeDef(id)` (registry), never copied.
+- Behavior: every "Every type builds" case for these ten types, the Build rules and the Fit rules. Lollipop keeps today's "Lollipops require a numeric X field and a category Y field." through `assertCompositionObservations`; Range keeps "Choose a numeric interval endpoint." for a non-numeric End (`composition.ts:200-210`).
+- Decisions already made: plain Bar and Column have no Group by; stacked writes `stack: 'zero'`, grouped `stack: null`; split bars facet on `column`; Labels on y for every Bars type.
+- Out of scope: `stack: 'normalize'` and `'center'` (RFC 06); small multiples (phase 3); anything in `registry.ts`, `derive.ts` or `build-base.ts` (report a needed change instead).
+- Done when: `bun run test -- src/core/chart-types/bars src/core/chart-types/columns src/core/chart-types/derive`, `bun run test -- src/core/chart-types/families -t "Bars|Columns"` and `bun run typecheck` pass.
+
+#### Lane b brief
+
+- Goal: Line, Area, Stacked area, Pie, Donut, Histogram, Scatter and Table build ordinary specs from an assignment, and the fit rules hold for every type.
+- Interface: `lineBehaviors` (`lines.ts`), `partBehaviors` (`parts.ts`), `distributionBehaviors` (`distribution.ts`), `pointBehaviors` (`points.ts`), `tableBehaviors` (`table.ts`) as in lane a. The table build moves today's `composeTable` body (`composition.ts:130-145`) into `table.ts` unchanged; `composition.ts` keeps its own copy until phase 2's cleanup, so do not edit `composition.ts`.
+- Behavior: every "Every type builds" case for these eight types, the Build rules, and every "Fits" case (the fits test covers all 18 types; lane a's types read the same rules, so if a Bars or Columns case fails only because 1/a has not merged, say so and run `-t` on your types).
+- Decisions already made: Area writes `stack: null` only with a Group by; Stacked area `stack: 'zero'`; Donut is `{ type: 'arc', innerRadius: 0.6 }`; Scatter's Size is optional; Table has no roles.
+- Out of scope: the half-ring election donut (phase 5); small multiples (phase 3); anything in `registry.ts`, `derive.ts` or `build-base.ts`.
+- Done when: `bun run test -- src/core/chart-types/lines src/core/chart-types/parts src/core/chart-types/points src/core/chart-types/distribution src/core/chart-types/table`, `bun run test -- src/core/chart-types/fits -t "Lines|Parts|Distribution|Correlation|Tables"` and `bun run typecheck` pass.
+
+#### Lane c brief
+
+- Goal: the columns an author could assign, an automatic assignment for any type, reading the assignment back from a spec, the Columns refusals, and the fixed suggestion ranking.
+- Interface: `profileColumns`, `autoAssign`, `readAssignment`, `checkAssignment` in `assign.ts`; `suggestChartTypes` in `suggest.ts` (Contracts, Assignment and suggestions). `readAssignment` reads the derived type with `deriveType` and the role channels from `chartTypeDef(type).channels`, and Group by through `seriesField`. `profileColumns` uses `encodingRows`, `visibleFields` and `fieldType` and never throws.
+- Behavior: every "Assignment" and "Suggestions" case. Columns are considered in profile order (data order). Distinct pairs for the Group by repeat rule compare `String(value)`. `suggestChartTypes` is the ranking table alone and never calls `fits`; `autoAssign` never calls `build`, so none of your tests need 1/a or 1/b.
+- Decisions already made: `profileColumns` reads the spec, not the recipe (phase 3 changes that); optional Group by is filled only on repeats; `keep` wins when its columns still fit the role's `accepts` and are distinct; `question` is ignored until phase 4.
+- Out of scope: several Values and the stack step (phase 3); any operation (phase 2).
+- Done when: `bun run test -- src/core/chart-types/assign src/core/chart-types/suggest` and `bun run typecheck` pass.
+
+#### Lane d brief
+
+- Goal: a keyboard grid of chart-type tiles, one per gallery group, where a dimmed tile can be focused and announces its reason, and the 18 tile drawings from the board.
+- Interface: `TileGrid<K extends string>({ label, tiles, selected, onSelect }: { label: string; tiles: readonly { id: K; name: string; thumbnail: ReactNode; hint?: string; disabledReason?: string }[]; selected: K | null; onSelect(id: K): void })` in `src/ui/TileGrid.tsx`, on React Aria `GridList` with `layout="grid"`, `selectionMode="single"`, `disabledBehavior="selection"`, the dimmed tile's reason in an element referenced by `aria-describedby`; three tiles per row in a 320 px inspector. Tiles look like today's `Tile` (`src/ui/Tile.tsx`): reuse its classes or extract its look into an `@layer components` recipe in `src/styles/app.css` only if `Tile` keeps rendering the same; do not edit `Tile.tsx`. `ThumbnailKind` in `ChartThumbnail.tsx` becomes `GalleryTypeId | 'map' | 'arc'`, with each new type's shapes copied from the board's tile SVG path data (read `plans/design/mocks/ChartType.dc.html`); keep the existing drawings byte for byte. Add a "Tile grid" section to `StatusSpecimens.tsx` with all 18 tiles in their seven groups, one selected and Scatter dimmed with "Needs two numeric columns".
+- Behavior: every "Tile grid" case. `onSelect` fires for pointer and keyboard selection, never for a disabled tile; focus follows arrow keys inside a group only.
+- Decisions already made: GridList, not ToggleButtons; DESIGN.md's Tile grid row (scaffold) is the rule.
+- Out of scope: the gallery itself and any editor state (phase 2); thumbnails for Should types.
+- Done when: `bun run test -- src/ui/TileGrid`, `bun run typecheck` and `STUDIO_TEST_PORT=6384 bunx playwright test e2e/specimen.spec.ts --project=studio-desktop --project=studio-phone` pass. Put a 320 px screenshot of the specimen section in your report's path list.
+
+### Phase 2: the Chart type tab: Columns, suggestions and the gallery, and new charts open on a suggestion
+
+Demo: `bun run dev`, New chart, paste `year,company,revenue` rows for two companies over three years: the chart opens as a Line grouped by company; Undo shows the table. Visualize, Chart type: Columns shows Labels year, Values revenue, Group by company; the suggestion row shows Line (In use), Area, Column; the gallery shows seven groups with Line selected; arrow to Stacked bar and press Enter: "Change chart type to Stacked bar" in Undo. Press Bar: refused on the tab's alert line with the repeats sentence, because Bar has no Group by and the years repeat. Back on Line, set Group by to None: refused with the same sentence. Scatter is dimmed with "Needs two numeric columns" and Tab and arrow keys reach it.
+Depends on: phase 1
+
+**Scaffold brief.** Kept to the operations and the wiring; everything else is a lane.
+1. Implement the three operations in Contracts, Operations: `src/core/operations/chart-type.ts` rewritten (`chartType.compose` and `chartType.applySuggestion` removed) and new `src/core/operations/columns.ts` (`columnOperations`, registered in `AREA_OPERATIONS` after `chartTypeOperations`), with `carry-over.ts`'s stub returning `next`. Switch `deriveChartType` in `src/core/chart-type.ts` to `deriveType` and delete `pickedSpec`, `suggestionSpec`, `TILE_NAMES` and `compositionOf` there.
+2. Delete what the new tab retires and nothing calls once its callers go: `gallery.ts`, `gallery.test.ts` (2/a re-adds its kept cases), `CompositionFields.tsx`, `useCompositionRoles.ts`, `roles.ts` in `src/steps/visualize/chart-type/`. `TypeGallery.tsx`, `Suggestions.tsx` and new `ColumnsSection.tsx` become stubs that render null; `CommitAlert.tsx` a stub that renders `failure?.message` on an alert line (today's markup, `TypeGallery.tsx:51-55`). Rewrite `ChartTypeTab.tsx` as wiring: `CustomChartNotice`, `ColumnsSection`, `Suggestions`, `TypeGallery`, `CommitAlert`, with one `useCommitFailure` result passed down. `src/editor/first-suggestion.ts`: `useFirstSuggestion(session, commands)` doing nothing.
+3. Typecheck must pass on this commit: every file that imported a deleted name is in this list, or is fixed here by deleting the import and the dead code around it (for example `src/core/operations/chart-type.test.ts`, rewritten here for the new operations). `compose` and `CompositionRoles` stay until 2/a moves their test callers (`src/core/project.test.ts`, `src/core/document.test.ts`), then go in the inline cleanup. Run the typecheck and list every file it flagged in the Log.
+4. Then the contracts-and-stubs commit, and test lanes (`gpt-6.1-terra`, test contracts), since the list is over 30: T1 writes the node operation cases (`src/core/operations/chart-type.test.ts`, `src/core/operations/columns.test.ts`) and, as one more file, `src/core/operations/first-suggestion.test.ts`; T2 the Tab cases (`ChartTypeTab.browser.test.tsx`, `chart-type-operations.browser.test.tsx`, `CustomChartNotice.browser.test.tsx`, new `ColumnsSection.browser.test.tsx`, the chart type cases in `src/steps/data/authoring.browser.test.tsx`, `e2e/studio.spec.ts:96-99` and `:170-179`, and helpers in `e2e/support/chart-type.ts`: `chooseChartType(page, name)`, `setColumn(page, role, column)`, `pickSuggestion` kept); T3 the Format and new charts cases. Grep `src` and `e2e` for "Categories", "Measure", "Date", "Horizontal field", "Vertical field", "Apply composition" and "Bars and columns" and give each hit to a test lane. Record the SHA after they land as `Scaffold:`.
+
+Test cases (written while phase 1 runs):
+- Operations (node, T1): each label and refusal in Contracts, Operations; `chartType.choose` with no assignment keeps the current roles the new type has (line to grouped-bar keeps Labels year, Values revenue, Group by company) and fills the rest with `autoAssign`; the result's `chartType` is the derived type, never the input when they differ; a choose of the type in use records nothing; `bar` on the revenue fixture is refused with the repeats sentence; `columns.set` on each role of each family, every refusal sentence, and a rebuild that keeps the type. `first-suggestion.test.ts`: `chartType.applyFirstSuggestion` on a pasted `year,company,revenue` table gives a Line with Group by company; on `region,product,sales` with repeats it skips each suggestion whose build is refused (Bar, Column, Donut) and refuses "Choose a chart type." when none builds; on text-only data it refuses "Choose a chart type.".
+- Migration (node, 2/a): `src/core/chart-type.test.ts` derives through the registry (pie and donut no longer `custom`); `src/core/operations/input.test.ts` and `src/editor/commands/commands.test.ts` call `chartType.choose` with `assignment` instead of `roles`, and `commands.test.ts:430-445`'s `chartType.compose` case uses `chartType.choose` with an assignment and asserts the same project; `src/core/project.test.ts` (calls from `:87`) and `src/core/document.test.ts:156,170` build their charts with `chartTypeDef(id).build` instead of `compose`, asserting the same; `revenue-to-bars.json` becomes `grouped-bar` (Decisions); `src/core/evaluation/run.test.ts:27-38` expects `/chartType` as the first differing pointer (`grouped-bar` against `bar`) and `:49-54`'s "Choose Bars" case uses `grouped-bar` with "Change chart type to Grouped bar"; `gallery.test.ts`'s kept cases move to `src/core/chart-types/gallery-moved.test.ts` (groups and fits are already covered in phase 1's files and are listed as covered, not copied). List every moved or dropped case in the commit message with where it went.
+- Tab (browser, T2, every case the rewritten files assert today kept unless named here): picking a tile in each group redraws the chart (the canvas SVG changes) and selects that tile; arrow keys move across tiles; a dimmed tile takes focus, announces its reason, and does not apply; the caption reads "Notes that no longer fit the chart are removed. Undo brings them back."; a refused pick shows its sentence on the tab's alert line and leaves the chart; the suggestion row shows up to three tiles in ranking order with "In use" on the current type, and pressing one applies it with its undo label; a custom chart shows the Custom chart notice. Columns: Labels, Values and Group by pickers for a bar chart, with help "Choose several columns to draw one series for each." under Values; Scatter shows X, Y, Size and Group by; Range shows Labels, Start and End; Histogram shows only Values; Group by Region on a line draws one line per region and records "Group by Region"; "None" clears it ("Clear Group by"); Values lists only numeric columns; a column in Labels is not offered for Values; clearing Group by when Labels repeat shows the repeats sentence on the alert line. Rewritten: `ChartTypeTab.browser.test.tsx:110-147` ("Bars explains why…" and "Apply composition updates the fields…") become Columns cases (setting Labels to a numeric column on Bar is refused with its sentence; changing Values on a Bar chart redraws it with no Apply button); `chart-type-operations.browser.test.tsx:26-39` moves to Columns with the same assertions. Dropped until phase 4, which restores them with the question select: the question-driven cases (`ChartTypeTab.browser.test.tsx:68-81`, "Give every series its own space"); list them in the commit message. `authoring.browser.test.tsx` `:61`, `:91-114` (suggestion after an authored transform, through Columns) and `:189-196` (the Bars tile becomes the Bar tile); e2e: the keep-list journey sets Labels and Values in Columns and picks a suggestion; the phone dismissal case keeps the Labels choice across a step change (reload and sheet boundaries).
+- Format and new charts (T3): `parse.test.ts` and `parse-v2-refusals.test.ts`: every v2 file re-derives `chartType`: an unknown id, a vertical saved `bar` (reads `column`), and pie and donut files stored as `custom` read back as `pie` and `donut`; the old refusal of an unknown `chartType` becomes a derivation case. `ChartThumb`: every label in `CHART_TYPE_LABELS` maps to its own sketch, an unknown label to `arc`. Browser (`src/library/new-chart-suggestion.browser.test.tsx`): pasting `year,company,revenue` on the new-chart screen opens a line chart grouped by company and Undo shows the table; uploading the same rows as a CSV file does the same; pasting text-only data and pasting `region,product,sales` with repeats both stay a table with no notice; a JSON chart spec and a sample open as their own type with no extra undo step; reload after the suggestion does not add a second step; the editor's Import data dialog with pasted CSV and "Start a new chart" opens the new chart on Chart type with a line. `tableProject`'s subtitle is gone (`src/core/new-chart.ts:42`, "Choose a question to explore a composition.", names the select phase 2 removes): a new table has no subtitle.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/chart-type.test.ts, src/core/operations/input.test.ts, src/editor/commands/commands.test.ts, src/core/project.test.ts, src/core/document.test.ts, src/core/evaluation/run.test.ts, src/core/evaluation/cases/revenue-to-bars.json, src/core/chart-types/gallery-moved.test.ts | contracts, src/core/operations/chart-type.ts | src/core/operations/chart-type.test.ts | gpt-6.1-terra | pending | | listed and owned tests and `bun run typecheck` pass; port 6385 unused |
+| b | L | src/steps/visualize/chart-type/TypeGallery.tsx, src/steps/visualize/chart-type/Suggestions.tsx, src/steps/visualize/chart-type/ColumnsSection.tsx, src/steps/visualize/chart-type/tab-regressions.browser.test.tsx | contracts, src/ui/TileGrid.tsx, plans/design/mocks/ChartType.dc.html | src/steps/visualize/chart-type/ChartTypeTab.browser.test.tsx, src/steps/visualize/chart-type/chart-type-operations.browser.test.tsx, src/steps/visualize/chart-type/CustomChartNotice.browser.test.tsx, src/steps/visualize/chart-type/ColumnsSection.browser.test.tsx, src/steps/data/authoring.browser.test.tsx, e2e/studio.spec.ts | gpt-6.1-sol | pending | | listed tests and `bun run typecheck` pass; `STUDIO_TEST_PORT=6386 bunx playwright test e2e/studio.spec.ts --project=studio-desktop --project=studio-phone` passes |
+| c | M | src/core/project-format/parse.ts, src/core/new-chart.ts, src/library/ChartThumb.tsx, src/library/NewChartScreen.tsx, src/library/new-chart-import.ts, src/editor/EditorProvider.tsx, src/editor/first-suggestion.ts, src/editor/first-suggestion-regressions.browser.test.tsx | contracts, src/editor/commands/start-chart.ts | src/core/project-format/parse.test.ts, src/core/project-format/parse-v2-refusals.test.ts, src/library/new-chart-suggestion.browser.test.tsx, src/core/operations/first-suggestion.test.ts, src/charts/chart-record.test.ts, src/library/NewChartScreen.browser.test.tsx | gpt-6.1-sol | pending | | listed tests and `bun run typecheck` pass; port 6388 unused |
+
+Order: all three start from the scaffold, and no lane's tests need a sibling's code. 2/a is a mechanical migration of tests the scaffold's operations already satisfy (`gpt-6.1-terra`). 2/b is the whole tab (gallery, suggestion row and Columns) in one lane, because the tab's browser cases cross all three components (a Columns change asserts the selected tile; a suggestion case sets Columns first); it is L by the sizing table but one capability with about 300 lines outside tests, under the 600-line split point. 2/c holds the format and the new-chart path, which touch no tab file. After all three merge, delete `compose`, `compositionNames`, `CompositionRoles`, `defaultRoles` and `isComposition` from `composition.ts` inline once `grep -rn` shows no caller, then run the gate. Briefs are written while phase 1 runs, with the stubs' exact props and the Columns picker states read from `ColumnsRoles.dc.html` and `Pickers.dc.html` (single-select Values here; the multi-select is phase 3).
+
+2/c's new-chart path, settled now: `useStartChart.start` in `NewChartScreen.tsx` takes `{ project, firstSuggestion }`; paste sets `firstSuggestion` when `!isJsonDocument(text)` (`new-chart.ts:16`), a file when `importFormat(file)` (exported from `new-chart-import.ts:20`, today private) is not `json`, a sample never. It navigates with `history.replaceState({ ...history.state, firstSuggestion: true }, '')` after setting the hash (merged, so `visualizeTab` survives), as `openHash` does for `visualizeTab` (`EditorProvider.tsx:230-233`); the editor import's `startNew(project, delimited)` passes the flag the same way through `openHash`. `useFirstSuggestion` runs once when the session is ready and `history.state.firstSuggestion` is true: it clears the flag, and only when `suggestChartTypes(profileColumns(spec))` is not empty calls `commands.applyInDialog({ name: 'chartType.applyFirstSuggestion', input: {} })`, which logs an unexpected failure once (`run-operation.ts:45-53`) and shows no notice; a refusal leaves the table with nothing shown. `new-chart.ts` changes only `tableProject`'s chrome (no subtitle), one hunk, since `deliver/data-grid` edits the same file elsewhere; `new-chart-import.ts` changes only the `export` keyword.
+
+### Phase 3: several Values, and small multiples
+
+Demo: paste `year,Apple,Microsoft,Alphabet,Amazon,Meta`; Chart type, Line; Values: tick all five companies: five lines in one step ("Show Apple, Microsoft, Alphabet, Amazon and Meta as values"); Data lists "Stacked: 5 columns into Series / Value", "Managed in Columns", with no Remove; untick Meta and the chart redraws with four. Turn on Small multiples under Group by: one panel per company. Pie with five Values and small multiples: five pies.
+Depends on: phase 2
+
+Starts only after RFC 04 phase 4 is merged to main with items 1, 3, 4, 5, 6 and 7 of "RFC 04 work that phase 3 needs", and main is merged into `sprint/chart-catalog` (its gate green). Files: `src/core/chart-types/assign.ts` (stacked Values read from the Columns stack's `columns`), `src/core/chart-types/registry.ts` (`stacks: true` on Values for the types with a Group by role and for pie and donut; the widened "Needs several series" rule), the family modules whose `fits` changes, `src/core/operations/columns.ts` (`columns.set` with several Values writes the stack through item 5's function, with key "Series" and value "Value", each suffixed " 2" and up when a source column has that name, and rebuilds with the key as Group by; one Value removes the step; several Values and a Group by together: "Use several Values or a Group by column, not both."; `columns.setSmallMultiples { on }`, "Split into small multiples" / "Combine small multiples", refusing a type without the switch and "Choose a Group by column or several Values first."), `src/steps/visualize/chart-type/ValuesPicker.tsx`, the `src/ui` multi-select (React Aria `Select` with `selectionMode="multiple"`, its DESIGN.md row first and the design system artifact at the phase landing), and `ColumnsSection.tsx` (the small multiples switch).
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/chart-types/assign.ts, src/core/operations/columns.ts | contracts | | gpt-6.1-sol | pending | | |
+| b | M | src/steps/visualize/chart-type/ValuesPicker.tsx, src/steps/visualize/chart-type/ColumnsSection.tsx, src/ui/MultiSelect.tsx | contracts | | gpt-6.1-sol | pending | | |
+
+(Test cases and briefs written during phase 2. The registry and `fits` changes go in phase 3's scaffold, since both lanes read them.)
+
+### Phase 4: safe switching, the question, and repeated categories
+
+Demo: a line with a title, series colors, a description and a note on 2019; switch to Stacked area: title, colors, description and the note stay. Choose "Parts of a whole" in "What do you want to show?": the row shows Donut and Pie. Make a Data cell edit that repeats a year: the notice row says "12 categories repeat. Sum them, average them, or show a table." with Sum, Average and Show a table; Sum applies the edit and the summary as one undo step. Open a saved file whose rows repeat: the canvas banner offers the same fixes. Publish shows a check for a pie with 14 slices.
+Depends on: phase 2
+
+Files, none owned by phase 3: `src/core/chart-types/carry-over.ts`, `src/core/chart-types/suggest.ts` (question filter), `src/core/operations/columns-repeats.ts` (`columns.sumRepeats`, registered by phase 4's scaffold), `src/core/composition.ts` (`RepeatedObservationsError extends CompositionError` with the count, and the new sentence), `src/steps/visualize/chart-type/Suggestions.tsx` (question select), `src/steps/visualize/chart-type/CommitAlert.tsx` (fixes), `src/editor/EditorNotice.tsx`, new `src/editor/canvas/RepeatsBanner.tsx`, `src/steps/publish/checks.ts`. Phases 3 and 4 run side by side once phase 2 tags; phase 4 does not wait for RFC 04.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | src/core/chart-types/carry-over.ts, src/core/chart-types/suggest.ts, src/steps/visualize/chart-type/Suggestions.tsx | contracts | | gpt-6.1-sol | pending | | |
+| b | M | src/core/operations/columns-repeats.ts, src/core/composition.ts, src/steps/visualize/chart-type/CommitAlert.tsx, src/editor/EditorNotice.tsx, src/editor/canvas/RepeatsBanner.tsx, src/steps/publish/checks.ts | contracts | | gpt-6.1-sol | pending | | |
+
+(Test cases and briefs written during phase 2.)
+
+### Phase 5: Should types
+
+Demo: the election donut (an arc with `startAngle: -π/2, endAngle: π/2`) is a tile in Parts of a whole and reads back as its own type.
+Depends on: phase 2
+
+Election donut now (RFC 21's row can mark it verified). Waterfall, dual axis, arrow plot and bullet bars follow as RFC 21 verifies them; bar list and beeswarm once `SupportedSpec` (`src/core/spec-kind.ts:6`), `Preview.tsx`'s compile paths, thumbnails and export are widened. Scoped when it starts.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | S | src/core/chart-types/parts.ts | contracts | | gpt-6.1-terra | pending | | |
+
+## Log
+
+- 2026-11-29: plan written from the reviewed RFC against main at b41259a (OpenChart 9.2.3). No scaffold. Open decisions 1 to 4 of the RFC were already decided (Columns above the gallery, suggestions as a row, "Series" and "Value", open new charts on the first suggestion). Decisions this plan settled by convention are under Decisions: one central `typeOfShape` table, the RFC's phase 1 split into plan phases 1 and 2, `revenue-to-bars.json` becoming `grouped-bar`, the first suggestion through `history.state`, Group by auto-filled only when Labels repeat, thumbnails from the board's SVG paths.
+- 2026-11-29: plan critique (devils-advocate, opus) returned 8 findings; each was checked against the code and all 8 held and were applied. (1) `profileColumns` took rows the spec does not expose; it now takes the spec and reads `encodingRows`, `visibleFields` and `fieldType`, and phase 3 moves it to `runRecipe`. (2) Arc and point marks were not checked by `assertCompositionObservations`; scaffold step 4 extends it, with `composition-repeats.test.ts`, and moves `markOf` to shape.ts. (3) Phase 2's gallery and Columns lanes each needed the other's code for their browser cases; they are one opus lane (2/b), phase 2 has three lanes, and the question-driven cases are dropped until phase 4 restores the question select. (4) Phase 2's scaffold would not typecheck and was too large; it now deletes the retired files, stubs the components, keeps only the operations, the derive switch and the tab wiring (judged about one S), and test lanes write the operation and e2e helper cases. (5) `run.test.ts`, `project.test.ts`, `document.test.ts` and `commands.test.ts:438-440` broke with no owner; 2/a owns them, and `compose` goes inline only after they move. (6) Suggest called fits, which made 1/c wait on 1/a and 1/b; suggest ranks shapes only, and the fixtures' build check moves to `families.test.ts` at the gate. (7) The first-suggestion hook would show a notice on refusal and did not say how files are told apart; it uses `applyInDialog` behind a `suggestChartTypes` check, and 2/c exports `importFormat` and owns `new-chart.ts`'s subtitle hunk (merge risk with `deliver/data-grid` logged under Integration notes). (8) The chart-types import rule missed `src/charts/`; it is widened. Nothing was rejected. `plan_graph.py validate` ok.
+- 2026-11-29: execution switched from ce:deliver to ce:sprint at the user's request, with lanes, test lanes and reviews delegated to Codex through foreman: `gpt-6.1-sol` (not 6.2) for the former opus lanes, `gpt-6.1-terra` for the former sonnet lanes. Landing branch renamed `sprint/chart-catalog`. Delegation section added with the skill files each contract's Read first lists. The deliver critique stands in for sprint's plan critique.
