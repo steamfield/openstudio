@@ -7,6 +7,7 @@ import {
   encodingRows,
   RepeatedObservationsError,
 } from '../composition';
+import { itemNoun } from '../refine/orientation';
 import { axisConfigOf } from '../refine/readers';
 import { AXIS_NAMES, type Axis } from './axes';
 import { OperationInputError, OperationRefusedError } from './types';
@@ -155,5 +156,5 @@ export function withSortOrder(chart: ChartSpec, input: SortOrder): ChartSpec {
 /** Reads the item name for sorting history labels. @throws Never. */
 export function sortNoun(chart: ChartSpec | null): 'bars' | 'columns' | 'categories' {
   if (!chart || markOf(chart) !== 'bar') return 'categories';
-  return chart.encoding.x?.type === 'quantitative' ? 'bars' : 'columns';
+  return itemNoun(chart, true);
 }
