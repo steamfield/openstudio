@@ -1,47 +1,39 @@
-/** Values selection and the assignable columns before the Columns-owned stack. */
+/** Values selection from the tab's current assignment and assignable columns. */
 
 import { deriveChartType } from '../../../core/chart-type';
-import { profileColumns, readAssignment } from '../../../core/chart-types/assign';
 import { chartTypeDef } from '../../../core/chart-types/registry';
-import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
+import type { ColumnAssignment, ColumnProfile } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
-import { columnInputSpec } from '../../../core/operations/columns';
 import type { TypedOperationCall } from '../../../core/operations/registry';
-import type { RecipeStep } from '../../../core/recipe/types';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
-import { useEditor } from '../../../editor/EditorProvider';
 import { Field, MultiSelect, Select } from '../../../ui';
 import { fieldOptions } from '../../field-options';
+import { roleColumns } from './columns';
 import type { useCommitFailure } from './useCommitFailure';
 
 const VALUES_HELP = 'Choose several columns to draw one series for each.';
 
 /**
- * The chart, recipe, commands and shared refusal state supplied by ColumnsSection.
+ * The chart, column choices, commands and shared refusal state supplied by ColumnsSection.
  * @throws Never.
  */
 export interface ValuesPickerProps {
   spec: SupportedSpec;
-  recipe: readonly RecipeStep[];
+  profile: ColumnProfile;
+  assignment: ColumnAssignment;
   commands: EditorCommands;
   commit: ReturnType<typeof useCommitFailure>;
 }
 
 /**
- * Commits the full Values selection and reads it back from the chart and recipe.
- * @throws {Error} When preceding recipe steps cannot prepare their rows.
+ * Commits the full Values selection and shows the current assignment.
+ * @throws Never.
  */
-export function ValuesPicker({ spec, recipe, commands, commit }: ValuesPickerProps) {
-  const { state } = useEditor();
+export function ValuesPicker({ spec, profile, assignment, commands, commit }: ValuesPickerProps) {
   const role = chartTypeDef(deriveChartType(spec))?.roles.find((role) => role.id === 'values');
   if (!role) return null;
-  const assignment = readAssignment(spec, recipe);
-  const columns = roleColumns(
-    role,
-    profileColumns(columnInputSpec(state.history.present)),
-    assignment,
-  );
+  const columns = roleColumns(role, profile, assignment);
   const selected = assignment.values ?? [];
   const choose = (columns: string[]) => {
     const call = {
@@ -74,23 +66,4 @@ export function ValuesPicker({ spec, recipe, commands, commit }: ValuesPickerPro
       />
     </Field>
   );
-}
-
-/**
- * Numeric roles exclude occupied columns; category choices reach the operation's refusals.
- * @throws Never.
- */
-export function roleColumns(
-  role: RoleDef,
-  profile: ColumnProfile,
-  assignment: ColumnAssignment,
-): string[] {
-  if (role.id === 'labels' || role.id === 'groupBy')
-    return profile.columns.map((column) => column.field);
-  const occupied = Object.entries(assignment)
-    .filter(([id]) => id !== role.id)
-    .flatMap(([, columns]) => columns);
-  return profile.columns
-    .filter((column) => role.accepts.includes(column.type) && !occupied.includes(column.field))
-    .map((column) => column.field);
 }

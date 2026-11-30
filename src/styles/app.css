@@ -166,6 +166,21 @@
   grid-template-columns: minmax(0, 1fr) var(--spacing-inspector);
 }
 
+@layer components {
+  .chart-type-tile {
+    @apply type-caption grid min-w-0 cursor-pointer gap-2 rounded-xs border border-line;
+    @apply bg-canvas p-2 text-left text-ink-2 transition-chrome pointer-coarse:min-h-control;
+    &[data-disabled],
+    &[aria-disabled="true"] {
+      @apply cursor-not-allowed border-line bg-panel text-muted;
+    }
+
+    @apply data-focus-visible:focus-ring;
+    @apply data-hovered:border-line-strong data-hovered:text-ink;
+    @apply data-selected:border-accent data-selected:text-ink;
+  }
+}
+
 @layer base {
   /*
    * Below lg the page scrolls under the sticky bottom sheet, so focus scrolling

@@ -1,18 +1,16 @@
 /** The current chart type's column assignments. */
 import { deriveChartType } from '../../../core/chart-type';
-import { profileColumns, readAssignment } from '../../../core/chart-types/assign';
 import { chartTypeDef } from '../../../core/chart-types/registry';
 import type { ColumnAssignment, ColumnProfile, RoleDef } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
-import { columnInputSpec } from '../../../core/operations/columns';
 import type { TypedOperationCall } from '../../../core/operations/registry';
 import { chartOf, type SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
-import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Select, Switch } from '../../../ui';
 import { fieldOptions, NONE, withNone } from '../../field-options';
+import { roleColumns } from './columns';
 import type { useCommitFailure } from './useCommitFailure';
-import { roleColumns, ValuesPicker } from './ValuesPicker';
+import { ValuesPicker } from './ValuesPicker';
 
 const COLUMN_KEY_PREFIX = 'column:';
 
@@ -22,35 +20,33 @@ const COLUMN_KEY_PREFIX = 'column:';
  */
 export interface ColumnsSectionProps {
   spec: SupportedSpec;
+  profile: ColumnProfile;
+  assignment: ColumnAssignment;
   commands: EditorCommands;
   commit: ReturnType<typeof useCommitFailure>;
 }
 
 /**
  * Shows the current type's roles and commits each column choice immediately.
- * @throws {Error} When preceding recipe steps cannot prepare their rows.
+ * @throws Never.
  */
-export function ColumnsSection({ spec, commands, commit }: ColumnsSectionProps) {
-  const { state } = useEditor();
-  const project = state.history.present;
+export function ColumnsSection({
+  spec,
+  profile,
+  assignment,
+  commands,
+  commit,
+}: ColumnsSectionProps) {
   const def = chartTypeDef(deriveChartType(spec));
   if (!def?.roles.length) return null;
-  const assignment = readAssignment(spec, project.recipe);
-  const profile = profileColumns(columnInputSpec(project));
-  const props = { spec, commands, commit };
+  const props = { spec, profile, assignment, commands, commit };
   return (
     <div className="grid gap-2 border-b border-line p-3">
       {def.roles.map((role) =>
         role.id === 'values' ? (
-          <ValuesPicker key={role.id} recipe={project.recipe} {...props} />
+          <ValuesPicker key={role.id} {...props} />
         ) : (
-          <ColumnPicker
-            key={role.id}
-            role={role}
-            profile={profile}
-            assignment={assignment}
-            {...props}
-          />
+          <ColumnPicker key={role.id} role={role} {...props} />
         ),
       )}
       {def.smallMultiples && (
@@ -80,8 +76,6 @@ function ColumnPicker({
   commit,
 }: ColumnsSectionProps & {
   role: RoleDef;
-  profile: ColumnProfile;
-  assignment: ColumnAssignment;
 }) {
   const fields = roleColumns(role, profile, assignment);
   const options = fieldOptions(encodingRows(spec), spec.fields, fields).map((option) => ({

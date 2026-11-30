@@ -1,13 +1,10 @@
 /** The grouped chart type tiles. */
 import { deriveChartType } from '../../../core/chart-type';
-import { profileColumns } from '../../../core/chart-types/assign';
 import { chartTypeDef, GALLERY_GROUPS } from '../../../core/chart-types/registry';
 import type { ColumnProfile, GalleryTypeId } from '../../../core/chart-types/types';
-import { columnInputSpec } from '../../../core/operations/columns';
 import type { TypedOperationCall } from '../../../core/operations/registry';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
-import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { TileGrid } from '../../../ui';
 import type { useCommitFailure } from './useCommitFailure';
@@ -18,17 +15,16 @@ import type { useCommitFailure } from './useCommitFailure';
  */
 export interface GalleryProps {
   spec: SupportedSpec;
+  profile: ColumnProfile;
   commands: EditorCommands;
   commit: ReturnType<typeof useCommitFailure>;
 }
 
 /**
  * Shows all seven groups, with focusable reasons for types the data cannot fill.
- * @throws {Error} When preceding recipe steps cannot prepare their rows.
+ * @throws Never.
  */
-export function Gallery({ spec, commands, commit }: GalleryProps) {
-  const { state } = useEditor();
-  const profile = profileColumns(columnInputSpec(state.history.present));
+export function Gallery({ spec, profile, commands, commit }: GalleryProps) {
   const current = deriveChartType(spec);
   return (
     <>
