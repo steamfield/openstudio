@@ -155,7 +155,11 @@ export function withSortOrder(chart: ChartSpec, input: SortOrder): ChartSpec {
     );
   let sort: EncodingChannel['sort'] = null;
   if (by === 'manual') {
-    const names = new Set(encodingRows(chart).map((row) => String(row[channel.field] ?? '')));
+    const names = new Set(
+      encodingRows(chart).flatMap((row) =>
+        row[channel.field] == null ? [] : [String(row[channel.field])],
+      ),
+    );
     if (
       !order ||
       order.length !== names.size ||

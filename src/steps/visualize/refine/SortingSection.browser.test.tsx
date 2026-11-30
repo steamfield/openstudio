@@ -75,7 +75,10 @@ test('Name, Value and Reverse each rewrite the full order', async () => {
     dataOrder,
   );
   await expect.element(reverse).not.toBeChecked();
-  await reverse.click();
+  await studio
+    .getByRole('group', { name: 'Sorting Value, descending', exact: true })
+    .getByText('Reverse the order', { exact: true })
+    .click();
   await expect.element(reverse).toBeChecked();
   await expectSort(
     studio,
@@ -86,7 +89,10 @@ test('Name, Value and Reverse each rewrite the full order', async () => {
   );
   await pressChoice(studio, 'Bar order', 'Name');
   await expect.element(reverse).not.toBeChecked();
-  await reverse.click();
+  await studio
+    .getByRole('group', { name: 'Sorting Name, A to Z', exact: true })
+    .getByText('Reverse the order', { exact: true })
+    .click();
   await expect.element(reverse).toBeChecked();
   await expectSort(
     studio,
@@ -126,7 +132,10 @@ test('By hand keeps the order on screen', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');
   await pressChoice(studio, 'Bar order', 'Value');
-  await studio.getByRole('checkbox', { name: 'Reverse the order', exact: true }).click();
+  await studio
+    .getByRole('group', { name: 'Sorting Value, descending', exact: true })
+    .getByText('Reverse the order', { exact: true })
+    .click();
   const order = [...dataOrder].reverse();
   await expectRows(studio, order);
   await pressChoice(studio, 'Bar order', 'By hand');
