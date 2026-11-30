@@ -35,9 +35,13 @@ export function useCanvasEdit(
 export function useCanvasParts(
   spec: SupportedSpec,
   previewSpec: SupportedSpec,
-): Pick<PreviewProps, 'onSelect' | 'onDeselect' | 'onDrawn' | 'selectedElement'> {
+): Pick<PreviewProps, 'onSelect' | 'onDeselect' | 'onDrawn' | 'selectedElement'> & {
+  clearPart(): void;
+} {
   const { state, dispatch, route, navigate } = useEditor();
+  const clearPart = useClearPart();
   return {
+    clearPart,
     selectedElement: state.selectedPart ? elementFromRef(state.selectedPart, spec) : null,
     onSelect(element) {
       const selected = routeSelection(element, spec, route);
@@ -56,5 +60,14 @@ export function useCanvasParts(
       const ids = previewSpec === spec && chart ? unplacedAnnotationIds(chart, layout) : [];
       dispatch({ type: 'placementReported', ids });
     },
+  };
+}
+
+/** Clears the selected chart part in both the preview and editor state. @throws Never. */
+export function useClearPart(): () => void {
+  const { state, dispatch, previewRef } = useEditor();
+  return () => {
+    previewRef.current?.select(null);
+    if (state.selectedPart) dispatch({ type: 'partDeselected', part: state.selectedPart });
   };
 }

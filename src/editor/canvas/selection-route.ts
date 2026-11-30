@@ -10,13 +10,15 @@ export interface PartRoute {
   tab?: VisualizeTab;
 }
 
-/** Selects annotations only while Annotate is open. @throws Never. */
+/** Keeps Annotate in place and opens the inspector for parts selected on other Visualize tabs. @throws Never. */
 export function routeSelection(
   element: ElementRef,
   spec: SupportedSpec,
   route: EditorRoute,
 ): PartRoute | null {
-  if (route.name !== 'visualize' || route.tab !== 'annotate') return null;
+  if (route.name !== 'visualize') return null;
   const part = refFromElement(element, spec);
-  return part?.kind === 'annotation' ? { part } : null;
+  if (!part || !['axis', 'series', 'legend', 'annotation'].includes(part.kind)) return null;
+  if (route.tab === 'annotate') return { part };
+  return { part, tab: part.kind === 'annotation' ? 'annotate' : 'refine' };
 }

@@ -18,10 +18,30 @@ async function axisClick(studio: Studio, axis: 'x' | 'y') {
     .first()
     .click();
 }
+
+async function lineClick(studio: Studio) {
+  const canvas = await preview(studio).findElement();
+  await expect
+    .poll(() =>
+      canvas
+        .getAnimations({ subtree: true })
+        .every((animation) => animation.playState === 'finished'),
+    )
+    .toBe(true);
+  const series = preview(studio).getByLabelText('Amazon: line with 6 data points', { exact: true });
+  const element = await series.findElement();
+  const path = element.querySelector('path');
+  if (!(path instanceof SVGPathElement)) throw new Error('Expected the Amazon line.');
+  const matrix = path.getScreenCTM();
+  if (!matrix) throw new Error('Expected the line on the canvas.');
+  const point = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(matrix);
+  const bounds = canvas.getBoundingClientRect();
+  await preview(studio).click({ position: { x: point.x - bounds.x, y: point.y - bounds.y } });
+}
 test('clicking an axis marks only its section and Clear removes the engine outline', async () => {
   const studio = await renderStudio();
   await axisClick(studio, 'x');
-  const horizontal = studio.getByRole('group', { name: 'Horizontal axis', exact: true });
+  const horizontal = studio.getByRole('heading', { name: /^Horizontal axis/ });
   await expect
     .element(horizontal.getByRole('button', { name: 'Clear the selection', exact: true }))
     .toBeVisible();
@@ -47,11 +67,8 @@ test('clicking an axis marks only its section and Clear removes the engine outli
 });
 test('a selected series marks its color row and only a new part reveals a collapsed section', async () => {
   const studio = await renderStudio();
-  const series = preview(studio)
-    .getByRole('img', { name: /^Line chart showing / })
-    .getByText('Amazon', { exact: true });
-  await series.click();
-  const colors = studio.getByRole('group', { name: 'Colors', exact: true });
+  await lineClick(studio);
+  const colors = studio.getByRole('heading', { name: /^Colors/ });
   await expect
     .element(colors.getByRole('button', { name: 'Clear the selection', exact: true }))
     .toBeVisible();
@@ -70,10 +87,10 @@ test('a selected series marks its color row and only a new part reveals a collap
     .not.toBeInTheDocument();
   await sectionHead(studio, 'Colors').click();
   await axisClick(studio, 'x');
-  await series.click();
+  await lineClick(studio);
   await expect.element(sectionHead(studio, 'Colors')).toHaveAttribute('aria-expanded', 'true');
   await sectionHead(studio, 'Colors').click();
-  await series.click();
+  await lineClick(studio);
   await expect.element(sectionHead(studio, 'Colors')).toHaveAttribute('aria-expanded', 'false');
 });
 test('an axis click from Layout opens Refine and a note click opens Annotate', async () => {
@@ -84,7 +101,7 @@ test('an axis click from Layout opens Refine and a note click opens Annotate', a
   await expect
     .element(
       studio
-        .getByRole('group', { name: 'Vertical axis', exact: true })
+        .getByRole('heading', { name: /^Vertical axis/ })
         .getByRole('button', { name: 'Clear the selection', exact: true }),
     )
     .toBeVisible();

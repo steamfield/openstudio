@@ -2,6 +2,9 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { ChartRef } from '../../../core/chart-ref';
 import type { RefineSection } from '../../../core/chart-types/types';
+import { encodingRows } from '../../../core/composition';
+import { refineOf } from '../../../core/refine/controls';
+import { seriesNames } from '../../../core/series-style';
 
 /** A section and optional row named by a canvas selection. @throws Never. */
 export type RefineTarget =
@@ -9,11 +12,22 @@ export type RefineTarget =
   | { section: 'colors'; series: string | null }
   | { section: 'legend' };
 
-/** Finds the visible inspector target for a chart part. @throws {Error} Until the selection lane implements routing. */
+/** Finds the visible inspector target for a chart part. @throws Error When chart transforms cannot prepare observations. */
 export function refineTargetOf(
-  _ref: ChartRef | null,
-  _chart: ChartSpec,
-  _sections: readonly RefineSection[],
+  ref: ChartRef | null,
+  chart: ChartSpec,
+  sections: readonly RefineSection[],
 ): RefineTarget | null {
-  throw new Error('not implemented');
+  if (ref?.kind === 'axis' && sections.includes('axes')) return { section: 'axes', axis: ref.axis };
+  if (ref?.kind === 'legend' && sections.includes('legend')) return { section: 'legend' };
+  if (ref?.kind !== 'series' || !sections.includes('colors')) return null;
+  const names = seriesNames(chart, encodingRows(chart));
+  const hasRows = refineOf(chart).some(
+    ({ section, operations }) =>
+      section === 'colors' && operations.includes('colors.setSeriesColor'),
+  );
+  return {
+    section: 'colors',
+    series: hasRows && names.length <= 20 && names.includes(ref.name) ? ref.name : null,
+  };
 }
