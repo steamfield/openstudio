@@ -104,14 +104,17 @@ describe('Existing fixtures', () => {
 });
 
 describe('Assignment fixtures', () => {
-  const fixtures: readonly AssignmentFixture[] = ASSIGNMENT_FIXTURES;
+  // A fixture with no first suggestion has nothing to build; assign.test.ts checks its empty ranking.
+  const fixtures: readonly AssignmentFixture[] = ASSIGNMENT_FIXTURES.filter(
+    (fixture) => fixture.first !== null,
+  );
   it.each(fixtures)('$name: the first suggestion builds and validates', ({
     name,
     spec,
     first,
     assignment,
   }) => {
-    if (first === null) return;
+    if (first === null) throw new Error(`${name} has no first suggestion`);
     const build = () => {
       const def = chartTypeDef(first);
       if (!def) throw new Error(`Missing definition for ${first}`);
