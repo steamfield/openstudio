@@ -28,6 +28,8 @@ export interface ReorderListProps<T> {
   getKey: (item: T) => string;
   /** The row's accessible name, such as a column's heading. Defaults to its key. */
   getTextValue?: (item: T) => string;
+  /** The drag handle's accessible name, such as "Move Nevada". Defaults to React Aria's. */
+  getHandleLabel?: (item: T) => string;
   /** Whether a row can be dragged; rows that cannot also take no drop below them. Defaults to all. */
   isDraggable?: (item: T) => boolean;
   /** The key of the row marked as chosen, such as the column whose settings are open. */

@@ -13,7 +13,7 @@ export function refineInputs(chart: ChartSpec, name: OperationName): unknown[] {
   switch (name) {
     case 'axis.setTitle': return axes.map((axis) => ({ axis, title: 'T' }));
     case 'axis.setShown': return axes.map((axis) => ({ axis, shown: false }));
-    case 'axis.setFormat': return axes.map((axis) => ({ axis, format: ',.1f' }));
+    case 'axis.setFormat': return axes.map((axis) => ({ axis, format: chart.encoding[axis]?.type === 'temporal' ? '%Y' : ',.1f' }));
     case 'axis.setZeroBaseline': return axes.map((axis) => ({ axis, choice: 'true' }));
     case 'labels.setEndpointLabels': return [{ choice: 'off' }];
     case 'labels.setDataLabels': return [{ choice: 'all' }];
@@ -29,6 +29,11 @@ export function refineInputs(chart: ChartSpec, name: OperationName): unknown[] {
     case 'bars.setSpacing': return [{ percent: 30 }];
     case 'lines.setWidth': return [{ width: 3 }];
     case 'lines.setSeriesStyle': return [{ ref: 'series:Acme', lineStyle: 'dashed' }];
+    case 'axis.setRange': return axes.filter((axis) => chart.encoding[axis]?.type === 'quantitative').flatMap((axis) => [{ axis, min: 0, max: 100 }, { axis, min: null, max: 50 }]);
+    case 'axis.setTickCount': return axes.map((axis) => ({ axis, count: 5 }));
+    case 'axis.setGrid': return axes.map((axis) => ({ axis, choice: 'on' }));
+    case 'axis.setAffixes': return axes.map((axis) => ({ axis, prefix: '$', suffix: 'bn' }));
+    case 'axis.swap': return [{}];
     case 'mark.setAreaComparison': return [{ choice: 'normalize' }];
     case 'sorting.setCategoryOrder': return category ? [{ axis: category, choice: 'ascending' }] : [];
     case 'sorting.setOrder': return category ? ['data', 'value', 'name', 'manual'].map((by) => ({ axis: category, by, descending: false, ...(by === 'manual' ? { order: [...new Set(chart.data.map((row) => String(row[chart.encoding[category]?.field ?? ''])))].reverse() } : {}) })) : [];

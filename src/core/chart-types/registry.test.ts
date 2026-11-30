@@ -43,7 +43,16 @@ describe('gallery registry', () => {
   });
 });
 
-const axes = ['axis.setTitle', 'axis.setShown', 'axis.setFormat', 'axis.setZeroBaseline'];
+const axes = [
+  'axis.setTitle',
+  'axis.setShown',
+  'axis.setFormat',
+  'axis.setZeroBaseline',
+  'axis.setRange',
+  'axis.setTickCount',
+  'axis.setGrid',
+  'axis.setAffixes',
+];
 const valueLabels = ['labels.setDataLabels'];
 const endLabels = ['labels.setEndpointLabels'];
 const barColors = [
@@ -100,7 +109,7 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'legend', operations: legend },
   ],
   dot: [
-    { section: 'axes', operations: axes },
+    { section: 'axes', operations: [...axes, 'axis.swap'] },
     { section: 'colors', operations: seriesColors },
     { section: 'labels', operations: [...valueLabels, 'labels.setFormat'] },
     { section: 'sorting', operations: sorting },
@@ -177,7 +186,7 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'labels', operations: valueLabels },
   ],
   point: [
-    { section: 'axes', operations: axes },
+    { section: 'axes', operations: [...axes, 'axis.swap'] },
     { section: 'colors', operations: seriesColors },
     { section: 'labels', operations: valueLabels },
     { section: 'legend', operations: legend },

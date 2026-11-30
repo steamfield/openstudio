@@ -1,10 +1,31 @@
 /** ReorderList on the specimen page: pointer and keyboard reorder, rows that cannot move, its name. */
 
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import type { Locator } from 'vitest/browser';
+import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
+import { ReorderList } from './ReorderList';
 
 const startOrder = 'Ticker, Company, Price, Region';
+
+test('custom handle labels name every drag button', async () => {
+  onTestFinished(cleanup);
+  const list = await render(
+    <ReorderList
+      label="Letters"
+      items={['A', 'B', 'C']}
+      getKey={(name) => name}
+      getHandleLabel={(name) => `Move ${name}`}
+      onReorder={() => {}}
+    >
+      {(name) => name}
+    </ReorderList>,
+  );
+  const buttons = list.getByRole('grid', { name: 'Letters', exact: true }).getByRole('button');
+  await expect.element(buttons).toHaveLength(3);
+  for (const [index, name] of ['Move A', 'Move B', 'Move C'].entries())
+    await expect.element(buttons.nth(index)).toHaveAccessibleName(name);
+});
 
 /** The specimen list, its readouts and the row for `name`. */
 async function openList() {

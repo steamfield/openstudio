@@ -15,15 +15,29 @@ export function refineProject(type: Exclude<GalleryTypeId, 'table'>, rows?: stri
     type === 'range' ? {labels: ['company'], values: ['revenue'], end: ['profit']} : {labels: ['company'], values: ['revenue']};
   const built = applyOperation(newChartFromText(rows ?? (series ? seriesRows : categoryRows)), { name: 'chartType.choose', input: {type, assignment} }, {now: () => 0, newId: () => 'refine-id'});
   if (!built.ok) throw new Error(built.message);
-  const chart = chartOf(built.project.spec);
-  if (!chart) throw new Error('Expected a chart.');
   const horizontal = ['bar','stacked-bar','grouped-bar','split-bars','lollipop','dot','range'].includes(type);
-  const axis = horizontal ? 'x' : 'y';
+  return withAuthoredExtras(built.project, horizontal ? 'x' : 'y');
+}
+
+/** Builds a line with no Group by over one company's rows and the same authored extras. @throws {Error} When the build is refused. */
+export function singleLineProject(): StudioProject {
+  const rows = seriesRows.split('\n').filter((row, index) => index === 0 || row.split(',')[1] === 'Acme').join('\n');
+  const built = applyOperation(newChartFromText(rows), {
+    name: 'chartType.choose',
+    input: { type: 'line', assignment: { labels: ['year'], values: ['revenue'] } },
+  }, { now: () => 0, newId: () => 'refine-id' });
+  if (!built.ok) throw new Error(built.message);
+  return withAuthoredExtras(built.project, 'y');
+}
+
+function withAuthoredExtras(project: StudioProject, axis: 'x' | 'y'): StudioProject {
+  const chart = chartOf(project.spec);
+  if (!chart) throw new Error('Expected a chart.');
   const spec: ChartSpec = structuredClone(chart);
   spec.labels = {color: '#333333'};
   spec.legend = {columns: 2};
   spec.seriesStyles = {Other: {opacity: 0.5}};
   const valueChannel = spec.encoding[axis];
   if (valueChannel) valueChannel.axis = {...(typeof valueChannel.axis === 'object' ? valueChannel.axis : {}), labelAngle: -45};
-  return updateSpec(built.project, spec);
+  return updateSpec(project, spec);
 }
