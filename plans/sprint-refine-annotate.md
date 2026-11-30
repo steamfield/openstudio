@@ -2779,7 +2779,7 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
 | --- | --- | --- | --- | --- | --- |
 | a | M | gpt-6.1-sol | `src/core/history.ts`, `src/core/history.test.ts` (new), `src/editor/state/state.ts`, `src/editor/commands/run-operation.ts`, `src/editor/commands/commands.ts`, `src/editor/EditorProvider.tsx`, `src/steps/DraftTextField.tsx`, `src/steps/visualize/annotate/TextSection.tsx`, `src/steps/visualize/annotate/TooltipsSection.tsx`, `src/steps/visualize/annotate/AnnotationSettings.tsx`, `src/steps/visualize/refine/AxisSection.tsx`, `src/steps/visualize/refine/TableColumnSection.tsx`, `src/editor/live-typing.browser.test.tsx` (new) | pending |  |
 | b | S | gpt-6.1-sol | OpenChart: `packages/vanilla/src/mount.ts`, `packages/vanilla/src/mount-types.ts`, `packages/vanilla/src/entrance-lifecycle.ts`, `packages/vanilla/src/__tests__/replay-entrance.test.ts` (new), `docs/reference/vanilla.md`, `CHANGELOG.md` | pending |  |
-| c | S | gpt-6.1-sol | `package.json` (three OpenChart versions), `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/replay.browser.test.tsx` (new) | pending |  |
+| c | S | gpt-6.1-sol | `package.json` (three OpenChart versions), `bun.lock`, `src/editor/canvas/Preview.tsx`, `src/editor/canvas/replay.browser.test.tsx` (new), `src/steps/visualize/refine/select-regressions.browser.test.tsx` (one new case) | pending |  |
 
 **Lane 9/a brief**
 1. `history.ts`:
@@ -2841,7 +2841,8 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
    - Reduced motion: no animation classes, and it settles.
    - After `destroy()`: nothing happens and nothing throws.
    - Called twice during one entrance: one entrance plays.
-4. `docs/reference/vanilla.md`: document `replayEntrance`. Root `CHANGELOG.md`: `## [Unreleased]` Added. The orchestrator renames it to 9.6.0 at release. Run `bun run generate` if `check:generated` covers the instance API docs.
+4. Endpoint labels select their series. In select and edit modes, a click on a line or area endpoint label selects that series, so `onSelect` gets the same `series` ref a click on its line gives. This fits the library on its own: the label is the series' name drawn at its end. Today `buildElementRef` recognizes marks, axes, annotations, chrome and legend entries, but not endpoint labels. Test it in the same file or beside the existing selection tests: clicking a label selects its series, and clicking a muted series' label selects that series.
+5. `docs/reference/vanilla.md`: document `replayEntrance`. Root `CHANGELOG.md`: `## [Unreleased]` Added. The orchestrator renames it to 9.6.0 at release. Run `bun run generate` if `check:generated` covers the instance API docs.
 - Out of scope: table, map, graph and sankey instances (they have no edit mode, so a host remount already replays them). Framework wrappers expose the instance and need nothing.
 - Done when: build, typecheck, lint, `check:generated` and `bun run test -- replay-entrance entrance-lifecycle` pass, plus the CI invariant Playwright projects.
 
@@ -2856,6 +2857,7 @@ Lanes 9/a (OpenStudio) and 9/b (OpenChart) run in parallel. Release 9.6.0 after 
    - On Refine: the same, without a selection.
    - On a table chart: Replay still replays (`.oc-animate` appears).
    - Near miss: pressing nothing for a while after the entrance ends shows no `.oc-animate`.
+4. In `select-regressions.browser.test.tsx`, add a case: clicking the "Amazon" endpoint label on Refine marks the Amazon color row, the same as clicking its line. 9/c owns that file for this one case.
 - Done when: `bun run test -- src/editor` and `bun run typecheck` pass and the full suite has no new failures.
 
 **phase 9 conflicts**
