@@ -6,7 +6,7 @@ import { updateSpec } from '../project';
 import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
 import { columnPhrase } from '../shipped-data';
 import { isSupported, type SupportedSpec } from '../spec-kind';
-import { callInput, defineOperation, readColumnNames } from './define';
+import { callInput, defineOperation, readColumnNames, readObject } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const STALE_FIX_MESSAGE = 'The document changed. Close this preview and run the review again.';
@@ -104,11 +104,30 @@ export const publishOperations = [
   defineOperation({
     name: 'published.setGetTheData',
     callInput: callInput<{ columns: string[] }>(),
-    parse: (input) => readColumnNames(input, 'columns'),
+    parse(input) {
+      const columns = readColumnNames(input, 'columns');
+      if (columns.length === 0)
+        throw new OperationInputError(
+          '“columns” must name at least one column. Turn off Get the data instead.',
+        );
+      return columns;
+    },
     label: (columns) => `Offer ${namedColumns(columns)} in Get the data`,
     run: (project, getTheData) => ({
       ...project,
       published: { columns: 'chart', ...project.published, getTheData },
     }),
+  }),
+  defineOperation({
+    name: 'published.turnOffGetTheData',
+    callInput: callInput<Record<string, never>>(),
+    parse: (input) => readObject(input, []),
+    label: () => 'Turn off Get the data',
+    run(project) {
+      if (project.published?.getTheData === undefined)
+        throw new OperationRefusedError('Get the data is already off.');
+      const { getTheData: _getTheData, ...published } = project.published;
+      return { ...project, published };
+    },
   }),
 ] as const satisfies readonly AnyOperationDef[];

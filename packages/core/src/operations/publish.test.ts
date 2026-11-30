@@ -64,6 +64,32 @@ describe('Publish operations', () => {
     );
   });
 
+  it('turns off Get the data and preserves the publication columns', () => {
+    const start = { ...project, published: { columns: ['Rate'], getTheData: ['Region'] } };
+    expectEdit(
+      start,
+      { name: 'published.turnOffGetTheData', input: {} },
+      { ...start, published: { columns: ['Rate'] } },
+      'Turn off Get the data',
+    );
+  });
+
+  it('refuses to turn off Get the data when it is already off', () => {
+    expect(run(project, 'published.turnOffGetTheData', {})).toEqual({
+      ok: false,
+      reason: 'refused',
+      message: 'Get the data is already off.',
+    });
+  });
+
+  it('refuses an empty Get the data column list', () => {
+    expect(run(project, 'published.setGetTheData', { columns: [] })).toEqual({
+      ok: false,
+      reason: 'input',
+      message: '“columns” must name at least one column. Turn off Get the data instead.',
+    });
+  });
+
   it.each<[OperationName, unknown, string]>([
     ['publish.applyFix', { patch: 'latest' }, 'patch'],
     ['published.setColumns', { columns: ['Year', 7] }, 'columns'],
