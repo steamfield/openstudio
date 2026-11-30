@@ -1,11 +1,13 @@
 /** Renders the sections declared by the chart's derived type. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { refineOf } from '../../../core/refine/controls';
+import { AreasSection } from './AreasSection';
 import { AxisSection } from './AxisSection';
+import { BarsSection } from './BarsSection';
 import { ColorsSection } from './ColorsSection';
 import { LabelsSection } from './LabelsSection';
 import { LegendSection } from './LegendSection';
-import { MarkSection } from './MarkSection';
+import { LinesSection } from './LinesSection';
 import { SortingSection } from './SortingSection';
 
 /** Shows only the declared controls, in section order. @throws Error When color resolution fails. */
@@ -28,7 +30,11 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
       case 'labels':
         return <LabelsSection key={section} {...props} />;
       case 'areas':
-        return <MarkSection key={section} {...props} />;
+        return <AreasSection key={section} {...props} />;
+      case 'bars':
+        return <BarsSection key={section} {...props} />;
+      case 'lines':
+        return <LinesSection key={section} {...props} />;
       case 'sorting':
         return hasCategories ? <SortingSection key={section} {...props} /> : null;
       case 'legend':

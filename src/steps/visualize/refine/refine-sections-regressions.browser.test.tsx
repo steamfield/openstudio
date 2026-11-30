@@ -10,7 +10,13 @@ import { readDocument } from '../../../test/visualize-step';
 test('split bars show no Legend section', async () => {
   const studio = await renderStudio({ project: refineProject('split-bars') });
   const heads = studio.getByRole('tabpanel').getByRole('heading').getByRole('button');
-  const names = ['Horizontal axis', 'Vertical axis', 'Colors One color', 'Labels'];
+  const names = [
+    'Horizontal axis',
+    'Vertical axis',
+    'Colors One color',
+    'Labels Values',
+    'Bars Spacing 20',
+  ];
   await expect.element(heads).toHaveLength(names.length);
   for (const [index, name] of names.entries())
     await expect.element(heads.nth(index)).toHaveAccessibleName(name);

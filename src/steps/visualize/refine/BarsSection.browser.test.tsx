@@ -34,7 +34,9 @@ test('Dragging the spacing slider is one undo step', async () => {
   const thumb = studio.getByRole('slider', { name: 'Bar spacing', exact: true });
   const track = studio.getByRole('group', { name: 'Bar spacing', exact: true });
   const bounds = (await track.findElement()).getBoundingClientRect();
-  await studio.userEvent.dragAndDrop(thumb, track, {
+  const visibleThumb = (await thumb.findElement()).parentElement?.parentElement;
+  if (!visibleThumb) throw new Error('Expected the visible slider thumb.');
+  await studio.userEvent.dragAndDrop(visibleThumb, track, {
     targetPosition: { x: bounds.width - 1, y: bounds.height / 2 },
   });
   await expect

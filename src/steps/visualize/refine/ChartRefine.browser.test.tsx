@@ -29,14 +29,14 @@ test('Include zero sets a zero baseline for the vertical axis', async () => {
   expect(await readDocument(studio)).toMatchObject({ encoding: { y: { scale: { zero: true } } } });
 });
 
-test('Hidden removes data labels from the bars', async () => {
+test('Turning off Show values removes the bar labels', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');
   const chart = preview(studio);
   const values = ['1.46B', '1.41B', '347M', '285M', '255M', '240M', '217M', '175M', '144M', '135M'];
   const labels = values.map((value) => chart.getByText(value, { exact: true }));
   for (const label of labels) await expect.element(label).toBeVisible();
-  await select(studio, /Data labels$/, 'Hidden');
+  await studio.getByText('Show values', { exact: true }).click();
   for (const label of labels) await expect.element(label).not.toBeInTheDocument();
   expect(await readDocument(studio)).toMatchObject({ labels: false });
 });

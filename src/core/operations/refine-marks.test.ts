@@ -4,6 +4,8 @@ import { run } from '../../test/fixtures/operation-assertions';
 import { authored, expectRefineEdit } from '../../test/fixtures/refine-assertions';
 import { refineProject } from '../../test/fixtures/refine-projects';
 import { deriveChartType } from '../chart-type';
+import { recordOperation, undoHistory } from '../history';
+import { chartOf } from '../spec-kind';
 
 test.each([
   ['stacked-bar', 'grouped', 'x', null, 'Group the bars', 'grouped-bar'],
@@ -30,17 +32,53 @@ test.each([
   const result = run(project, call.name, call.input);
   expect(result.ok && deriveChartType(result.project.spec)).toBe(derived);
 });
-test('percent stacking keeps an authored number format', () => {
+test('percent stacking replaces an authored currency format', () => {
   const project = authored('stacked-bar', (chart) => {
-    if (chart.encoding.x) chart.encoding.x.axis = { format: ',.1f' };
+    if (chart.encoding.x) chart.encoding.x.axis = { format: '$,.0f' };
   });
   expectRefineEdit(
     project,
     { name: 'mark.setStack', input: { choice: 'percent' } },
     (chart) => {
-      if (chart.encoding.x) chart.encoding.x.stack = 'normalize';
+      if (chart.encoding.x) {
+        chart.encoding.x.stack = 'normalize';
+        chart.encoding.x.axis = { format: '.0%' };
+      }
     },
     'Show bars as share of total',
+  );
+});
+test('leaving Percent removes its format and Undo restores the whole currency document', () => {
+  const project = authored('stacked-bar', (chart) => {
+    if (chart.encoding.x) chart.encoding.x.axis = { title: 'Revenue', format: '$,.0f' };
+  });
+  const percent = run(project, 'mark.setStack', { choice: 'percent' });
+  if (!percent.ok) throw new Error(percent.message);
+  const history = recordOperation(
+    { past: [], present: project, future: [] },
+    percent.project,
+    percent.label,
+  );
+  for (const choice of ['stacked', 'grouped']) {
+    const next = run(percent.project, 'mark.setStack', { choice });
+    if (!next.ok) throw new Error(next.message);
+    expect(chartOf(next.project.spec)?.encoding.x?.axis).toEqual({ title: 'Revenue' });
+    const stacked = recordOperation(history, next.project, next.label);
+    expect(undoHistory(stacked).present).toEqual(percent.project);
+    expect(undoHistory(undoHistory(stacked)).present).toEqual(project);
+  }
+});
+test('absolute stacking retains an authored percent format outside Percent mode', () => {
+  const project = authored('grouped-column', (chart) => {
+    if (chart.encoding.y) chart.encoding.y.axis = { format: '.0%' };
+  });
+  expectRefineEdit(
+    project,
+    { name: 'mark.setStack', input: { choice: 'stacked' } },
+    (chart) => {
+      if (chart.encoding.y) chart.encoding.y.stack = 'zero';
+    },
+    'Stack the columns',
   );
 });
 test.each([
