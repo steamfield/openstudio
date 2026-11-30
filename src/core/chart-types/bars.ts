@@ -4,7 +4,14 @@ import type { Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
 import { fieldType } from '../document';
 import type { SupportedSpec } from '../spec-kind';
-import { chartBase, keyEncoding, requireRole, roleChannel, roleField } from './build-base';
+import {
+  chartBase,
+  groupChannel,
+  keyEncoding,
+  requireRole,
+  roleChannel,
+  roleField,
+} from './build-base';
 import { chartTypeMetadata } from './metadata';
 import type { ChartTypeBehavior, ColumnAssignment, ColumnProfile } from './types';
 
@@ -46,9 +53,9 @@ function buildBars(spec: SupportedSpec, assignment: ColumnAssignment, id: BarId)
         type: 'nominal',
         ...(sort === 'ascending' || sort === 'descending' || sort === null ? { sort } : {}),
       };
-    } else encoding.color = roleChannel(spec, group);
+    } else encoding.color = groupChannel(spec, group);
   } else if ((id === 'lollipop' || id === 'dot') && roleField(assignment, 'groupBy')) {
-    encoding.color = roleChannel(spec, requireRole(def, spec, assignment, 'groupBy'));
+    encoding.color = groupChannel(spec, requireRole(def, spec, assignment, 'groupBy'));
   }
   if (id === 'range') {
     const end = requireRole(def, spec, assignment, 'end');

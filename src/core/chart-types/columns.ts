@@ -3,7 +3,7 @@
 import type { ChartSpec, Encoding, EncodingChannel } from '@opendata-ai/openchart-core';
 import { assertCompositionObservations, encodingRows } from '../composition';
 import type { SupportedSpec } from '../spec-kind';
-import { chartBase, keyEncoding, requireRole, roleChannel } from './build-base';
+import { chartBase, groupChannel, keyEncoding, requireRole, roleChannel } from './build-base';
 import { chartTypeMetadata } from './metadata';
 import type { ChartTypeBehavior, ColumnAssignment, ColumnProfile } from './types';
 
@@ -34,7 +34,7 @@ function buildColumn(
   };
   if (id !== 'column') {
     const group = requireRole(def, spec, assignment, 'groupBy');
-    encoding.color = roleChannel(spec, group);
+    encoding.color = groupChannel(spec, group);
     encoding.y = { ...encoding.y!, stack: id === 'stacked-column' ? 'zero' : null };
   }
   assertCompositionObservations('bar', encoding, encodingRows(spec));

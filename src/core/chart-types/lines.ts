@@ -3,7 +3,14 @@
 import type { Encoding } from '@opendata-ai/openchart-core';
 import { assertCompositionObservations, encodingRows } from '../composition';
 import type { SupportedSpec } from '../spec-kind';
-import { chartBase, keyEncoding, requireRole, roleChannel, roleField } from './build-base';
+import {
+  chartBase,
+  groupChannel,
+  keyEncoding,
+  requireRole,
+  roleChannel,
+  roleField,
+} from './build-base';
 import { chartTypeMetadata } from './metadata';
 import type { ChartTypeBehavior, ColumnAssignment, ColumnProfile } from './types';
 
@@ -40,7 +47,7 @@ function build(id: LineId, spec: SupportedSpec, assignment: ColumnAssignment): S
           ? { stack: null }
           : {}),
     },
-    ...(group ? { color: roleChannel(spec, requireRole(def, spec, assignment, 'groupBy')) } : {}),
+    ...(group ? { color: groupChannel(spec, requireRole(def, spec, assignment, 'groupBy')) } : {}),
   } satisfies Encoding;
   const mark = id === 'line' ? 'line' : 'area';
   assertCompositionObservations(mark, encoding, encodingRows(spec));

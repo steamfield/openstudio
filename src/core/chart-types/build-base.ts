@@ -63,6 +63,16 @@ export function roleChannel(spec: SupportedSpec, field: string): EncodingChannel
   return fieldChannel(spec, field, previous);
 }
 
+/**
+ * Encodes a Group by field as a categorical series: one series per value, whatever its field type.
+ * An ordinal channel stays ordinal; a date or number column becomes nominal, as `compose` did.
+ * @throws {Error} When OpenChart cannot run the authored transforms.
+ */
+export function groupChannel(spec: SupportedSpec, field: string): EncodingChannel {
+  const channel = roleChannel(spec, field);
+  return channel.type === 'ordinal' ? channel : { ...channel, type: 'nominal' };
+}
+
 /** The chart's key field, table row key, or first identity field, in that order. */
 export function rowKeyOf(spec: SupportedSpec): string | undefined {
   return (
