@@ -20,6 +20,8 @@ export interface SliderProps {
   value: number;
   /** Called as the value changes, from the thumb or the number. */
   onChange: (value: number) => void;
+  /** Called once when a drag ends, a key step lands, or the number commits; apply edits here so one gesture is one undo step. */
+  onChangeEnd?: (value: number) => void;
   /** The smallest value. */
   minValue: number;
   /** The largest value. */

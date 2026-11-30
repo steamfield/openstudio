@@ -46,3 +46,11 @@ it('keeps a quantitative anchor beyond the scale domain because the engine extra
   };
   expect(unplacedAnnotationIds(spec, compileChart(spec, viewport))).toEqual([]);
 });
+
+it('reads engine unplaced indexes in spec order and skips empty ids', () => {
+  const spec = notes();
+  spec.annotations?.push({ type: 'refline', y: 200, id: '', label: 'No id' });
+  const layout = compileChart(spec, viewport);
+  layout.unplacedAnnotations = [3, 2, 0, 2];
+  expect(unplacedAnnotationIds(spec, layout)).toEqual(['n1', 'n3']);
+});

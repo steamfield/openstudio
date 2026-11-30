@@ -6,7 +6,16 @@
 import type { ChartTypeId } from '../chart-type';
 import type { ChartTypeMetadata, GalleryGroup, GalleryTypeId, RoleDef } from './types';
 
-const AXES = ['axis.setTitle', 'axis.setShown', 'axis.setFormat', 'axis.setZeroBaseline'] as const;
+const AXES = [
+  'axis.setTitle',
+  'axis.setShown',
+  'axis.setFormat',
+  'axis.setZeroBaseline',
+  'axis.setRange',
+  'axis.setTickCount',
+  'axis.setGrid',
+  'axis.setAffixes',
+] as const;
 const VALUE_LABELS = ['labels.setDataLabels'] as const;
 const END_LABELS = ['labels.setEndpointLabels'] as const;
 const BAR_COLORS = [
@@ -27,6 +36,7 @@ const SORTING = ['sorting.setCategoryOrder', 'sorting.setOrder'] as const;
 const LEGEND = ['legend.setPosition', 'legend.setShown'] as const;
 
 const axes = { section: 'axes', operations: AXES } as const;
+const swapAxes = { section: 'axes', operations: [...AXES, 'axis.swap'] } as const;
 const barColors = { section: 'colors', operations: BAR_COLORS } as const;
 const seriesColors = { section: 'colors', operations: SERIES_COLORS } as const;
 const sliceColors = { section: 'colors', operations: SLICE_COLORS } as const;
@@ -142,7 +152,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [textLabels, stackedValues, optionalGroup],
     channels: { labels: 'y', values: 'x', groupBy: 'color' },
     smallMultiples: false,
-    refine: [axes, seriesColors, formatLabels, sorting, legend],
+    refine: [swapAxes, seriesColors, formatLabels, sorting, legend],
   },
   {
     id: 'range',
@@ -267,7 +277,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     ],
     channels: { x: 'x', y: 'y', size: 'size', groupBy: 'color' },
     smallMultiples: false,
-    refine: [axes, seriesColors, valueLabels, legend],
+    refine: [swapAxes, seriesColors, valueLabels, legend],
   },
   {
     id: 'table',
