@@ -50,6 +50,8 @@ test('Range places exactly one selected range, disarms and undoes the same note'
       'Drag across the years on the chart to place the range. Esc turns Range off.',
     );
   await plotDrag(studio);
+  await expect.element(preview(studio).getByRole('textbox')).toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
   const notes = (await readChartDocument(studio)).annotations;
   expect(notes).toEqual([
     {
@@ -91,6 +93,7 @@ test('Line click adds one refline', async () => {
   await expect.element(tools(studio)).toBeVisible();
   await tools(studio).getByRole('button', { name: 'Line', exact: true }).click();
   await plotClick(studio);
+  await studio.userEvent.keyboard('{Enter}');
   expect((await readChartDocument(studio)).annotations).toEqual([
     { id: expect.any(String), type: 'refline', x: expect.any(String) },
   ]);
@@ -186,4 +189,55 @@ test('coarse pointers explain how to disarm without Escape', async () => {
       ),
     )
     .toBeVisible();
+});
+
+test('Range and Line use the vertical numeric axis when categories occupy x', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/annotate',
+    project: refineProject('column'),
+  });
+  const range = tools(studio).getByRole('button', { name: 'Range', exact: true });
+  await range.click();
+  const chart = preview(studio);
+  const bounds = (await chart.findElement()).getBoundingClientRect();
+  await studio.userEvent.pointer([
+    {
+      target: chart,
+      coords: { x: bounds.width * 0.5, y: bounds.height * 0.4 },
+      keys: '[MouseLeft>]',
+    },
+    { target: chart, coords: { x: bounds.width * 0.5, y: bounds.height * 0.65 } },
+    { keys: '[/MouseLeft]' },
+  ]);
+  await chart.getByRole('textbox').click();
+  await studio.userEvent.keyboard('{Enter}');
+  const ranges = (await readChartDocument(studio)).annotations;
+  expect(ranges).toEqual([
+    { id: expect.any(String), type: 'range', y1: expect.any(Number), y2: expect.any(Number) },
+  ]);
+  await tools(studio).getByRole('button', { name: 'Line', exact: true }).click();
+  await plotClick(studio);
+  await chart.getByRole('textbox').click();
+  await studio.userEvent.keyboard('{Enter}');
+  expect((await readChartDocument(studio)).annotations).toEqual([
+    ...(ranges ?? []),
+    { id: expect.any(String), type: 'refline', y: expect.any(Number) },
+  ]);
+});
+
+test('keyboard toggles can switch and clear tools with Space', async () => {
+  const studio = await renderStudio({ hash: '#/visualize/annotate' });
+  const text = tools(studio).getByRole('button', { name: 'Text', exact: true });
+  const range = tools(studio).getByRole('button', { name: 'Range', exact: true });
+  (await text.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  await expect.element(text).toHaveAttribute('aria-pressed', 'true');
+  (await range.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  await expect.element(text).toHaveAttribute('aria-pressed', 'false');
+  await expect.element(range).toHaveAttribute('aria-pressed', 'true');
+  (await range.findElement()).focus();
+  await studio.userEvent.keyboard(' ');
+  await expect.element(range).toHaveAttribute('aria-pressed', 'false');
+  expect((await readChartDocument(studio)).annotations ?? []).toEqual([]);
 });
