@@ -4,7 +4,17 @@ import { useState } from 'react';
 import { chartTypeDef, GALLERY_GROUPS } from '../core/chart-types/registry';
 import type { GalleryTypeId } from '../core/chart-types/types';
 import { ChartThumbnail } from '../shared/ChartThumbnail';
-import { Badge, Button, CodeBlock, Dropzone, Notice, Tile, TileGrid, Tooltip } from '../ui';
+import {
+  Badge,
+  Button,
+  CodeBlock,
+  Dropzone,
+  MultiSelect,
+  Notice,
+  Tile,
+  TileGrid,
+  Tooltip,
+} from '../ui';
 import { Echo, SpecimenSection } from './SpecimenSection';
 
 const embed = `<div data-openstudio="https://example.org/unemployment-rate/"></div>
@@ -105,6 +115,7 @@ export function StatusSpecimens() {
       </SpecimenSection>
 
       <TileGridSpecimen />
+      <MultiSelectSpecimen />
 
       <SpecimenSection title="Dropzone">
         <Dropzone
@@ -128,6 +139,24 @@ export function StatusSpecimens() {
         <CodeBlock title="Embed code" code={embed} />
       </SpecimenSection>
     </>
+  );
+}
+
+/** Shows five Values choices with three checked and a live selection echo. */
+function MultiSelectSpecimen() {
+  const companies = ['Apple', 'Microsoft', 'Alphabet', 'Amazon', 'Meta'];
+  const [selected, setSelected] = useState(companies.slice(0, 3));
+  return (
+    <SpecimenSection title="MultiSelect">
+      <MultiSelect
+        label="Values"
+        options={companies.map((name) => ({ id: name, name }))}
+        selected={selected}
+        onChange={setSelected}
+        description="Choose several columns to draw one series for each."
+      />
+      <Echo name="Values" value={selected.join(', ') || 'none'} />
+    </SpecimenSection>
   );
 }
 

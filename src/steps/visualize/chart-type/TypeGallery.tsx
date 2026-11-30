@@ -3,8 +3,10 @@ import { deriveChartType } from '../../../core/chart-type';
 import { profileColumns } from '../../../core/chart-types/assign';
 import { chartTypeDef, GALLERY_GROUPS } from '../../../core/chart-types/registry';
 import type { ColumnProfile, GalleryTypeId } from '../../../core/chart-types/types';
+import { columnInputSpec } from '../../../core/operations/columns';
 import type { SupportedSpec } from '../../../core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
+import { useEditor } from '../../../editor/EditorProvider';
 import { ChartThumbnail } from '../../../shared/ChartThumbnail';
 import { TileGrid } from '../../../ui';
 import type { useCommitFailure } from './useCommitFailure';
@@ -21,10 +23,11 @@ export interface GalleryProps {
 
 /**
  * Shows all seven groups, with focusable reasons for types the data cannot fill.
- * @throws Never.
+ * @throws {Error} When preceding recipe steps cannot prepare their rows.
  */
 export function Gallery({ spec, commands, commit }: GalleryProps) {
-  const profile = profileColumns(spec);
+  const { state } = useEditor();
+  const profile = profileColumns(columnInputSpec(state.history.present));
   const current = deriveChartType(spec);
   return (
     <>
