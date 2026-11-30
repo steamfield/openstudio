@@ -12,7 +12,7 @@ Suppressions: biome-ignore, @ts-expect-error, test.fixme
 Manifests: bun.lock
 Tags: `ra-phase-N` in OpenStudio and OpenChart alike (phases are numbered across both repos).
 Regressions: when a lane review's fixes need tests and the lane's test files are read-only, widen that lane's Owns with one new `<area>-regressions` test file and log it.
-Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): phase 1 tagged (ra-phase-1); phase 2 released as OpenChart 9.4.0 (a48d1923; #146, #147, #148, #151 and #153 closed) and pinned here; phase 3 tagged (ra-phase-3, rr gate green); phase 5 tagged (ra-phase-5, rr gate green). phase 4 tagged on the OpenChart landing branch (ra-phase-4: build, typecheck, lint, check:generated, 11,292 tests and the CI invariant projects green; three WebKit-mobile table-parity cases fail the same way on 9.4.0 and are filed as openchart#155). 9.5.0 prepared on that branch: lane 4/f (a muted endpoint name outside a clipped domain reserves no width) merged, docs and CHANGELOG merged, twelve intended visual baselines refreshed (the remaining 35 local visual failures are the same set as at 9.4.0), annotation invariants 106/106; released as OpenChart 9.5.0 (7bc815c5, all six packages published; #154 closed).
+Progress (updated at every landing, here and in RFC 06's and 07's rows of plans/README.md): phase 1 tagged (ra-phase-1); phase 2 released as OpenChart 9.4.0 (a48d1923; #146, #147, #148, #151 and #153 closed) and pinned here; phase 3 tagged (ra-phase-3, rr gate green); phase 5 tagged (ra-phase-5, rr gate green). phase 4 tagged on the OpenChart landing branch (ra-phase-4: build, typecheck, lint, check:generated, 11,292 tests and the CI invariant projects green; three WebKit-mobile table-parity cases fail the same way on 9.4.0 and are filed as openchart#155). 9.5.0 prepared on that branch: lane 4/f (a muted endpoint name outside a clipped domain reserves no width) merged, docs and CHANGELOG merged, twelve intended visual baselines refreshed (the remaining 35 local visual failures are the same set as at 9.4.0), annotation invariants 106/106; released as OpenChart 9.5.0 (7bc815c5, all six packages published; #154 closed). Phases 6, 7 and 8 tagged (ra-phase-6, ra-phase-7, ra-phase-8 at 7630c00, rr gate green, 4/4 shards). Phase 9 running: 9/a and 9/b (OpenChart) in progress.
 
 Phase order and repos. Phase 1 (OpenStudio) and phase 2 (OpenChart, release 9.4.0) start together. Phase 3 (OpenStudio) follows 1. Phase 4 (OpenChart, release 9.5.0) follows 2's release. Phase 5 (OpenStudio, bumps to 9.4.0) follows 3 and 2. Phase 6 follows 5. Phase 7 (OpenStudio, bumps to 9.5.0) follows 6 and 4. Phase 8 (the 06 Should list) follows 6. Phase 9 (live typing and Replay, added 2026-11-30 at the user's request; OpenChart release 9.6.0) follows 8. Phase 10 (remove the editor's phone layout, added 2026-11-30 at the user's request) follows 9. Each OpenChart release pushes and publishes six packages to npm and waits for the user's go-ahead.
 
@@ -1978,6 +1978,7 @@ The `ChartRefine` "Descending" case is already gone (5/b). Check that `grep -rn 
 Demo: Refine, Vertical axis: set range 0 to empty, ticks, grid, prefix "$"; Publish warns when data falls outside the range.
 Depends on: phase 5
 Scaffold: 409357a
+Tag: ra-phase-6
 
 Decisions (settled 2026-11-30): rows the boards omit (Title, Show axis, Zero baseline) stay, in the brief's order; when an authored range exists the invalid-range body ends "The chart keeps its last range until this is fixed." (otherwise "…its automatic range…"); no percent control (the parsed `%` is kept, custom mode covers it); Date labels lists Automatic first; metas as drafted ("Time axis" for temporal axes); Publish copy "N points fall outside the Y axis." with context "Data · At W px". The Refine length check runs in Vitest browser mode (no Playwright boundary).
 
@@ -2168,6 +2169,7 @@ Changes from the outline:
 Demo: Annotate: press Range, drag across 2020 to 2021 on the chart, the note appears selected; set "On phones" to Hide; the source line links. Refine: click the y axis, the Vertical axis section opens.
 Depends on: phase 6, phase 4
 Scaffold: 409357a
+Tag: ra-phase-7
 Alt text for tables and maps: phase 4 adds `TableSpec.a11y` and `GeoMapSpec.a11y`, so lane 7/b also makes `text.setAltText` write `a11y.description` on tables and maps and deletes the refusal "Tables and maps describe themselves." (its test case is rewritten in the phase 7 scaffold).
 Engine API: the names and behavior in phase 4's EB contracts are binding (`AnnotationPlacementTool` is an object `{ type, axis? }`; `onPlacementToolChange` fires only when the engine changes the tool, never for the host's own `setPlacementTool`, so the host updates its own state when it calls it; `ChromeText.href` works on any chrome text; `responsive: 'hide'`). Where the RFC 07 items below say otherwise, phase 4 wins.
 
@@ -2560,6 +2562,7 @@ Copy: the clear button is "Clear the selection". While a section is marked its m
 Demo: Refine: log scale, tick interval, color by value, highlight color, line interpolation and points, labels on highlighted only, endpoint label affixes, low-contrast warning.
 Depends on: phase 6
 Scaffold: 409357a
+Tag: ra-phase-8
 
 Decisions (settled 2026-11-30): the user accepted the drafted copy for controls the boards do not draw (names, undo labels, refusals as written in the test cases); color by value on bar and column only, single-hue palettes; points are chart-level `mark.point` (per-series later); tick interval on number axes only (`TimeTickStep` deferred); highlight color control on bar types only; log scale on line and point only; contrast caption below 3:1. Phase 8 starts after phase 6 lands and branches from the phase 7 scaffold commit (8/c owns `ColorsSection.tsx`/`HighlightRows.tsx`, which that scaffold touches).
 
