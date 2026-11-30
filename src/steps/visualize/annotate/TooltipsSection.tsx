@@ -1,6 +1,7 @@
 /** Authored tooltip columns with labels and display formats. */
 import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { encodingFields } from '../../../core/composition';
+import type { TypedOperationCall } from '../../../core/operations/registry';
 import { namesText } from '../../../core/replace-notice';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Menu, Section } from '../../../ui';
@@ -11,10 +12,12 @@ type TooltipField = { field: string; title?: string; format?: string };
 function TooltipRow({
   channel,
   update,
+  operation,
   remove,
 }: {
   channel: EncodingChannel;
   update: (changes: Partial<TooltipField>) => void;
+  operation: (changes: Partial<TooltipField>) => TypedOperationCall;
   remove: () => void;
 }) {
   const { field, title, format } = channel;
@@ -25,7 +28,7 @@ function TooltipRow({
         <DraftTextField
           label={`${field} label in the tooltip`}
           value={title ?? field}
-          onCommit={(value) => update({ title: value === field ? undefined : value })}
+          operation={(value) => operation({ title: value === field ? undefined : value })}
         />
         <div className="w-16 shrink-0">
           <DraftTextField
@@ -101,6 +104,14 @@ export function TooltipsSection({ chart }: { chart: ChartSpec }) {
         <TooltipRow
           key={channel.field}
           channel={channel}
+          operation={(changes) => ({
+            name: 'tooltip.set',
+            input: {
+              fields: fields.map((field) =>
+                field.field === channel.field ? { ...field, ...changes } : field,
+              ),
+            },
+          })}
           update={(changes) =>
             set(
               fields.map((field) =>

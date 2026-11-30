@@ -66,7 +66,7 @@ function SourceLinkField({ value }: { value: string }) {
   );
 }
 
-/** The text section, with one edit per field on blur. @throws Never. */
+/** Authored text updates live; alt text commits on blur. @throws Never. */
 export function TextSection(): JSX.Element {
   const { spec, apply } = useEditor();
   const sourceLink = typeof spec.chrome?.source === 'object' ? (spec.chrome.source.href ?? '') : '';
@@ -82,12 +82,10 @@ export function TextSection(): JSX.Element {
               rows={rows}
               placeholder={placeholder}
               value={chromeText(spec, key)}
-              onCommit={(text) =>
-                apply({
-                  name: 'text.set',
-                  input: { key, text: text.replace(/\r\n|\r|\n/g, rows ? '\n' : ' ') },
-                })
-              }
+              operation={(text) => ({
+                name: 'text.set',
+                input: { key, text: text.replace(/\r\n|\r|\n/g, rows ? '\n' : ' ') },
+              })}
             />
           </Field>
           {key === 'source' && <SourceLinkField key={sourceLink} value={sourceLink} />}

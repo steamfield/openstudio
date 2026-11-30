@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { revenueSpec } from '../samples/patterns';
 import {
+  closeGroup,
   type NamedHistory,
   recordOperation,
   redoHistory,
@@ -88,4 +89,113 @@ describe('named history', () => {
     recordOperation(recorded, titled('Other'), 'Rename to “Other”');
     expect(recorded).toEqual(snapshot);
   });
+});
+
+const original = titled('Original');
+const changed = { ...original, spec: { ...original.spec, chrome: { title: 'Rev' } } };
+const final = { ...original, spec: { ...original.spec, chrome: { title: 'Revenue growth' } } };
+const empty: NamedHistory = { past: [], present: original, future: [] };
+
+test('identical projects preserve history identity, including its group and future', () => {
+  const history = recordOperation(empty, changed, 'First', 'title');
+  expect(recordOperation(history, changed, 'Ignored')).toBe(history);
+  expect(recordOperation(history, structuredClone(changed), 'Ignored', 'other')).toBe(history);
+  const undone = undoHistory(history);
+  expect(recordOperation(undone, structuredClone(original), 'Ignored')).toBe(undone);
+});
+
+test('ungrouped changes push a named step and clear the group and future', () => {
+  const history = recordOperation(empty, changed, 'First', 'title');
+  const next = recordOperation(
+    { ...history, future: [{ project: final, label: 'Future' }] },
+    final,
+    'Last',
+  );
+  expect(next).toEqual({
+    past: [
+      { project: original, label: 'First' },
+      { project: changed, label: 'Last' },
+    ],
+    present: final,
+    future: [],
+  });
+});
+
+test('one group keeps its original project and updates the final label', () => {
+  const history = recordOperation(empty, changed, 'First', 'title');
+  const next = recordOperation(
+    { ...history, future: [{ project: final, label: 'Future' }] },
+    final,
+    'Last',
+    'title',
+  );
+  expect(next).toEqual({
+    past: [{ project: original, label: 'Last' }],
+    present: final,
+    future: [],
+    group: 'title',
+  });
+});
+
+test('returning to the group original removes only its step and closes the group', () => {
+  const before = recordOperation(empty, changed, 'Earlier');
+  const history = recordOperation(before, final, 'Typing', 'title');
+  expect(recordOperation(history, structuredClone(changed), 'Back', 'title')).toEqual(before);
+});
+
+test('different groups and a group without a past entry push new steps', () => {
+  const first = recordOperation({ ...empty, group: 'title' }, changed, 'First', 'title');
+  expect(first.past).toEqual([{ project: original, label: 'First' }]);
+  expect(recordOperation(first, final, 'Last', 'description')).toEqual({
+    past: [
+      { project: original, label: 'First' },
+      { project: changed, label: 'Last' },
+    ],
+    present: final,
+    future: [],
+    group: 'description',
+  });
+});
+
+test('undo and redo close groups and restore the complete final project', () => {
+  const history = recordOperation(
+    recordOperation(empty, changed, 'First', 'title'),
+    final,
+    'Last',
+    'title',
+  );
+  const undone = undoHistory(history);
+  expect(undone).toEqual({
+    past: [],
+    present: original,
+    future: [{ project: final, label: 'Last' }],
+  });
+  expect(redoHistory({ ...undone, group: 'stale' })).toEqual({
+    past: [{ project: original, label: 'Last' }],
+    present: final,
+    future: [],
+  });
+  expect(undoHistory({ ...empty, group: 'stale' })).not.toHaveProperty('group');
+  expect(redoHistory({ ...empty, group: 'stale' })).not.toHaveProperty('group');
+});
+
+test('closing a group preserves projects and steps without recording an edit', () => {
+  const history = recordOperation(empty, changed, 'First', 'title');
+  expect(closeGroup(history)).toEqual({ past: history.past, present: changed, future: [] });
+  expect(closeGroup(empty)).toBe(empty);
+});
+
+test('history keeps the latest 100 steps', () => {
+  let history = empty;
+  for (let index = 0; index < 105; index++) {
+    history = recordOperation(
+      history,
+      { ...original, spec: { ...original.spec, chrome: { title: String(index) } } },
+      String(index),
+      String(index),
+    );
+  }
+  expect(history.past).toHaveLength(100);
+  expect(history.past[0]?.label).toBe('5');
+  expect(history.past.at(-1)?.label).toBe('104');
 });

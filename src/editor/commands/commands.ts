@@ -64,6 +64,10 @@ export interface CommandDeps {
 
 /** The commands the steps, dialogs and top bar call. */
 export interface EditorCommands {
+  /** Applies one live edit without showing notices or refusals. @throws Never. */
+  applyLive(call: TypedOperationCall, group: string): boolean;
+  /** Closes the current edit group without changing the project. @throws Never. */
+  closeEditGroup(): void;
   /** Applies the operation `call` to the document; false, with a notice saying why, when it is refused. */
   apply(call: TypedOperationCall): boolean;
   /**
@@ -214,6 +218,8 @@ function dialogCommands(deps: CommandDeps) {
 export function createCommands(deps: CommandDeps): EditorCommands {
   return {
     ...dialogCommands(deps),
+    applyLive: (call, group) => applyOperationResult(deps, call, group).ok,
+    closeEditGroup: () => deps.dispatch({ type: 'editGroupClosed' }),
     apply: (call) => applyWithNotice(deps, call),
     applyAll: (calls, label, onRefused) =>
       runOperations(deps, calls, onRefused ?? ((message) => showNotice(deps, message)), label),

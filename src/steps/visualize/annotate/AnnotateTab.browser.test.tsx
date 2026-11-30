@@ -23,7 +23,7 @@ async function addCallout(studio: Studio) {
   await addTypedNote(studio, { kind: 'Text', anchors: ['2022-01-01', '300'], text: 'Peak year' });
 }
 
-test('each text field commits one undoable edit on blur and preserves the other edits', async () => {
+test('each text field updates live and commits one undoable edit on blur, preserving the other edits', async () => {
   const studio = await renderStudio({ hash: annotate });
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   const chart = preview(studio);
@@ -46,7 +46,7 @@ test('each text field commits one undoable edit on blur and preserves the other 
   for (const [label, text] of edits) {
     const rendered = chart.getByText(text, { exact: true });
     await textField(studio, label).fill(text);
-    await expect.element(rendered).not.toBeInTheDocument();
+    await expect.element(rendered).toBeVisible();
     await studio.userEvent.tab();
     await expect.element(rendered).toBeVisible();
   }
