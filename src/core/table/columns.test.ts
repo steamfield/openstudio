@@ -4,7 +4,7 @@ import type { TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
 import { ratesTable } from '../../test/fixtures/phase-3-projects';
-import type { ColumnMeta } from '../project-format/types';
+import type { ColumnMeta, StoredTableColumn } from '../project-format/types';
 import { moveColumn, tableFields, withColumnHidden, withColumnShown } from './columns';
 
 /** The stock sample: six columns over data that also holds a `flows` field no column shows. */
@@ -117,6 +117,16 @@ describe('withColumnShown', () => {
     expect(withColumnShown(spec, 'sector', { label: 'Sector', priority: 2 })).toEqual(
       stockInOrder(['ticker', 'name', 'price', 'ytdChange', 'trend', 'sector']),
     );
+  });
+});
+
+describe('withColumnShown with a stored key', () => {
+  it('keeps the field as the column key when the kept settings carry another key', () => {
+    const stored = { key: 'price', label: 'Sector' } as unknown as StoredTableColumn;
+    expect(withColumnShown(stock, 'sector', stored).columns.at(-1)).toEqual({
+      key: 'sector',
+      label: 'Sector',
+    });
   });
 });
 

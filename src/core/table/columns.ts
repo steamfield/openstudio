@@ -88,7 +88,7 @@ function defaultColumn(spec: TableSpec, field: string): TableColumn {
 }
 
 /**
- * `spec` with a column for `field` appended: `{ key: field, ...stored }` when settings were kept,
+ * `spec` with a column for `field` appended: `{ ...stored, key: field }` when settings were kept,
  * else `{ key, label, sortable: true, priority: 2 }` with `label` from `spec.fields[field].label`
  * or the field.
  */
@@ -97,7 +97,7 @@ export function withColumnShown(
   field: string,
   stored?: StoredTableColumn,
 ): TableSpec {
-  const column = stored ? { key: field, ...stored } : defaultColumn(spec, field);
+  const column = stored ? { ...stored, key: field } : defaultColumn(spec, field);
   return { ...spec, columns: [...spec.columns, column] };
 }
 

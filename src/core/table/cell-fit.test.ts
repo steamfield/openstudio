@@ -1,4 +1,4 @@
-import { isTableSpec, type TableSpec } from '@opendata-ai/openchart-core';
+import { type ColumnConfig, isTableSpec, type TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns } from '../../samples/patterns';
 import { countriesTable } from '../../test/table-fixtures';
@@ -7,6 +7,7 @@ import {
   type CellFit,
   type CellVisualization,
   categoryLimit,
+  cellVisualization,
   cellVisualizationFit,
 } from './cell-fit';
 import { columnValues } from './column-values';
@@ -247,5 +248,36 @@ describe('edge cases of the fit', () => {
       RangeError,
     );
     expect(() => cellVisualizationFit(countriesTable, -1)).toThrow(RangeError);
+  });
+});
+
+describe('cellVisualization', () => {
+  it('names the feature the engine draws when several are set, dropping them one by one', () => {
+    const remaining: ColumnConfig = {
+      key: 'v',
+      sparkline: {},
+      bar: {},
+      delta: {},
+      heatmap: {},
+      image: {},
+      flag: true,
+      categoryColors: {},
+    };
+    const features = [
+      'sparkline',
+      'bar',
+      'delta',
+      'heatmap',
+      'image',
+      'flag',
+      'categoryColors',
+    ] as const;
+    const drawn = features.map((feature) => {
+      const result = cellVisualization(remaining);
+      delete remaining[feature];
+      return result;
+    });
+    expect(drawn).toEqual(['sparkline', 'bar', 'delta', 'heatmap', 'image', 'flag', 'category']);
+    expect(cellVisualization({ key: 'v' })).toBe('plain');
   });
 });

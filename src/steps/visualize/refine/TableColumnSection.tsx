@@ -27,7 +27,7 @@ export function TableColumnSection({ spec, index }: TableColumnSectionProps): JS
   const { apply, dispatch } = useEditor();
   const column = spec.columns[index];
   const target = { ref: formatRef({ kind: 'column', field: column.key }), columnIndex: index };
-  const heading = column.label ?? column.key;
+  const heading = column.label || column.key;
   const valueType = fieldType(spec.data, column.key, spec.fields);
   const setFormat = (format: string | undefined) =>
     apply({ name: 'tableColumn.setFormat', input: { ...target, format } });

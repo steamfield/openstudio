@@ -228,6 +228,22 @@ test('pressing a column opens its settings above the list, switches between colu
   await expect.element(listRow(studio, 'Ticker')).toHaveAttribute('aria-selected', 'false');
 });
 
+test('clearing the Column heading names the section and the list row by the field key', async () => {
+  const studio = await renderStudio();
+  await chooseSample(studio, tableSample);
+  await pressColumn(studio, 'Price');
+  await expectOpenOn(studio, 'Price');
+
+  await headingField(studio).fill('');
+  await studio.userEvent.tab();
+
+  await expect
+    .element(sectionHead(studio, 'price Column'))
+    .toHaveAttribute('aria-expanded', 'true');
+  await expect.element(listRow(studio, 'price')).toHaveAttribute('aria-selected', 'true');
+  await expect.element(listRow(studio, 'Price')).not.toBeInTheDocument();
+});
+
 test('the open column follows its own moves, moves past it and an undo', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, tableSample);

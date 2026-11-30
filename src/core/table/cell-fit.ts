@@ -1,6 +1,6 @@
 /** Which "Show as" options a table column's values support, and the reason for each one that does not. */
 
-import { resolveTheme, type TableSpec } from '@opendata-ai/openchart-core';
+import { type ColumnConfig, resolveTheme, type TableSpec } from '@opendata-ai/openchart-core';
 import { type ColumnValues, columnValues } from './column-values';
 
 /** Every way a column's cells can be drawn, in the order "Show as" lists them. */
@@ -17,6 +17,21 @@ export const CELL_VISUALIZATIONS = [
 
 /** How a column's cells are drawn; ids are operation input, labels are UI. */
 export type CellVisualization = (typeof CELL_VISUALIZATIONS)[number];
+
+/**
+ * The column's cell visualization in the engine's precedence, the one it draws when several are
+ * set: sparkline, bar, delta, heatmap, image, flag, categoryColors, else plain.
+ */
+export function cellVisualization(column: ColumnConfig): CellVisualization {
+  if (column.sparkline) return 'sparkline';
+  if (column.bar) return 'bar';
+  if (column.delta) return 'delta';
+  if (column.heatmap) return 'heatmap';
+  if (column.image) return 'image';
+  if (column.flag) return 'flag';
+  if (column.categoryColors) return 'category';
+  return 'plain';
+}
 
 /** Whether one option fits a column: a refusal sentence and a short hint when it does not. */
 export type CellFit = { fits: true } | { fits: false; reason: string; hint: string };
