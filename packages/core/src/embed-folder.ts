@@ -54,7 +54,72 @@ export interface EmbedFolder {
   snippets: { responsive: string; iframe: string };
 }
 
-/** Builds the folder. @throws Never. */
-export function embedFolder(_input: EmbedFolderInput): EmbedFolder {
-  throw new Error('not implemented');
+function html(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function inlineJSON(value: EmbedDocument): string {
+  return JSON.stringify(value).replace(
+    /[<>&\u2028\u2029]/g,
+    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+/** Builds the folder. @throws {Error} When Get the data is on but no CSV was given. */
+export function embedFolder(input: EmbedFolderInput): EmbedFolder {
+  const { document: chart, fallback, slug } = input;
+  if (chart.getTheData && input.csv === undefined)
+    throw new Error(`Get the data is on for "${slug}" but no CSV was given.`);
+  const base = `${(input.runtimeBase ?? 'runtime/').replace(/\/+$/, '')}/`;
+  const fontFiles = input.fonts.map((font, index) => ({
+    path: `fonts/font-${index + 1}.woff2`,
+    contents: font.bytes,
+  }));
+  const fontsCSS = input.fonts
+    .map((font, index) => {
+      const family = JSON.stringify(font.family);
+      return `@font-face { font-family: ${family}; font-weight: ${font.weight}; font-style: ${font.style}; src: url("font-${index + 1}.woff2") format("woff2"); font-display: swap; }`;
+    })
+    .join('\n');
+  const page = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${html(chart.title)}</title>
+<link rel="stylesheet" href="${html(`${base}openchart.css`)}">
+<link rel="stylesheet" href="fonts/fonts.css">
+</head>
+<body>
+<!-- Serve this page over HTTP to load the chart runtime. -->
+<div id="openstudio-embed"><img src="fallback.png" alt="${html(chart.alt)}" width="${fallback.width}" height="${fallback.height}"></div>
+<script type="application/json" id="openstudio-chart">${inlineJSON(chart)}</script>
+<script type="module" src="${html(`${base}runtime.js`)}"></script>
+</body>
+</html>`;
+  const files: EmbedFolderFile[] = [
+    { path: 'index.html', contents: page },
+    { path: 'embed.js', contents: input.loader },
+    ...input.runtimeFiles.map(({ path, bytes }) => ({ path: `runtime/${path}`, contents: bytes })),
+    { path: 'fonts/fonts.css', contents: fontsCSS },
+    ...fontFiles,
+    { path: 'fallback.png', contents: fallback.bytes },
+    ...(chart.getTheData && input.csv !== undefined
+      ? [{ path: 'data.csv', contents: input.csv }]
+      : []),
+  ];
+  const site = input.siteAddress?.trim() || 'https://YOUR-SITE';
+  const url = html(`${site.replace(/\/+$/, '')}/${slug}/`);
+  return {
+    files: files.map((file) => ({ ...file, path: `${slug}/${file.path}` })),
+    snippets: {
+      responsive: `<div data-openstudio="${url}"></div>\n<script async src="${url}embed.js"></script>`,
+      iframe: `<iframe src="${url}index.html" title="${html(chart.title)}" width="100%" height="${fallback.height}" style="border:0"></iframe>`,
+    },
+  };
 }
