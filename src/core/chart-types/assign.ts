@@ -55,8 +55,9 @@ function keptAssignment(
       return column && role.accepts.includes(column.type) && !assigned.has(field);
     });
     if (!compatible) continue;
-    assignment[role.id] = [...columns];
-    for (const field of columns) assigned.add(field);
+    const selected = role.stacks ? columns : columns.slice(0, role.max);
+    assignment[role.id] = [...selected];
+    for (const field of selected) assigned.add(field);
   }
   return assignment;
 }
@@ -102,13 +103,18 @@ export function autoAssign(
   const assignment = keptAssignment(def, profile, keep);
   const assigned = new Set(Object.values(assignment).flat());
   for (const role of def.roles) {
+    if (role.id === 'groupBy' && (assignment.values?.length ?? 0) > 1) continue;
     if (assignment[role.id]?.length || role.min < 1) continue;
     const field = firstUnassigned(role, profile, assigned);
     if (field === undefined) continue;
     assignment[role.id] = [field];
     assigned.add(field);
   }
-  if (def.roles.some((role) => role.id === 'groupBy' && role.min === 0) && !assignment.groupBy) {
+  if (
+    (assignment.values?.length ?? 0) <= 1 &&
+    def.roles.some((role) => role.id === 'groupBy' && role.min === 0) &&
+    !assignment.groupBy
+  ) {
     const field = repeatGroup(assignment.labels?.[0], profile, rows, assigned);
     if (field !== undefined) assignment.groupBy = [field];
   }
@@ -119,12 +125,11 @@ export function autoAssign(
  * Reads roles through the derived type's channels, or returns an empty assignment for table, map and custom.
  * A matching Columns-owned stack is read as its original Values columns with no Group by
  * when its key and value match the chart's Group by and Values fields.
- * Lane 3/a fills the recipe reading; the scaffold reads only the spec.
  * @throws Never.
  */
 export function readAssignment(
   spec: SupportedSpec,
-  _recipe?: readonly RecipeStep[],
+  recipe: readonly RecipeStep[] = [],
 ): ColumnAssignment {
   const def = chartTypeDef(deriveType(spec));
   const chart = chartOf(spec);
@@ -141,6 +146,20 @@ export function readAssignment(
           ? channel.field
           : undefined;
     if (field !== undefined) assignment[role.id] = [field];
+  }
+  const group =
+    assignment.groupBy?.[0] ??
+    (def.id === 'pie' || def.id === 'donut' ? chart.encoding.facet?.field : undefined);
+  const stack = recipe.find(
+    (step) =>
+      step.kind === 'stack' &&
+      step.owner === 'columns' &&
+      step.key === group &&
+      step.value === assignment.values?.[0],
+  );
+  if (stack?.kind === 'stack') {
+    assignment.values = [...stack.columns];
+    delete assignment.groupBy;
   }
   return assignment;
 }
@@ -173,10 +192,15 @@ export function checkAssignment(
     if (column && !target.accepts.includes(column.type))
       return `${target.label} takes ${target.accepts.map((type) => TYPE_NAMES[type]).join(' or ')} columns. ${field} is ${column.type}.`;
   }
-  if (columns.length > target.max) {
+  if (columns.length > target.max && !target.stacks) {
     const label = target.label === 'Values' ? target.label : target.label.toLowerCase();
     return `${def.plural} take one ${label} column.`;
   }
+  if (
+    (role === 'values' && target.stacks && columns.length > 1 && current.groupBy?.length) ||
+    (role === 'groupBy' && columns.length && (current.values?.length ?? 0) > 1)
+  )
+    return 'Use several Values or a Group by column, not both.';
   if (!columns.length && target.min >= 1) return `${def.plural} need ${target.label}.`;
   return undefined;
 }
