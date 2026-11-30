@@ -125,12 +125,13 @@ Checkpoint: none
 
 Demo: on Publish, export a Social card PNG at 2x of a chart with notes (2400 × 1260, named from the title), a table's SVG, and "Download data"; `bun run build` writes `apps/web/dist/embed/files.json` and the runtime.
 Depends on: phase 2
+Scaffold: 16a61d1
 Checkpoint: none
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | L | apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/Canvas.tsx, apps/web/src/steps/publish/, apps/web/src/editor/state/, apps/web/src/styles/design-rules.test.ts, e2e/support/publish.ts, e2e/studio.spec.ts, e2e/table-export.spec.ts | RFC 11 Interface, Errors, Testing (Image, Download data, migrated) | | gpt-6.1-sol | pending | | image and data browser tests and migrated e2e pass |
-| b | M | packages/embed/src/, packages/embed/scripts/, apps/web/vite.config.ts, apps/web/package.json | RFC 11 Bundle build and output contract, runtime paragraph | | gpt-6.1-sol | pending | | runtime browser tests and files.json fetch test pass |
+| a | L | apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/Canvas.tsx, apps/web/src/steps/publish/, apps/web/src/editor/state/, apps/web/src/styles/design-rules.test.ts, e2e/support/publish.ts, e2e/studio.spec.ts, e2e/table-export.spec.ts | RFC 11 Interface, Errors, Testing (Image, Download data, migrated) | | gpt-6.1-sol | running | foreman/ee-p3a-image | image and data browser tests and migrated e2e pass |
+| b | M | packages/embed/src/, packages/embed/scripts/, apps/web/vite.config.ts, apps/web/package.json | RFC 11 Bundle build and output contract, runtime paragraph | | gpt-6.1-sol | running | foreman/ee-p3b-runtime | runtime browser tests and files.json fetch test pass |
 
 #### Lane a brief
 
