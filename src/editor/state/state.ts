@@ -17,8 +17,8 @@ import { overlayReducers } from './overlayReducers';
 import { EMPTY_SELECTION } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
 
-/** Where an import came from: a saved project, a new document, or new rows for this design. */
-export type ImportKind = 'project' | 'new' | 'replace';
+/** Where an import came from: new rows for this design. */
+export type ImportKind = 'replace';
 
 /** A file format the Publish step exports. */
 export type ExportFormat = 'svg' | 'png' | 'csv';
@@ -179,7 +179,6 @@ export type EditorAction =
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported'; kind: ImportKind }
-  | { type: 'sampleChosen'; id: string }
   | { type: 'questionChanged'; question: DesignQuestion }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
@@ -261,7 +260,7 @@ const documentReducers = {
     applyHistory(state, recordOperation(state.history, project, label)),
   undone: (state) => restoreHistory(state, undoHistory(state.history)),
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
-  imported: (state, { kind }) => ({
+  imported: (state) => ({
     ...state,
     roles: {},
     previewYear: null,
@@ -269,14 +268,6 @@ const documentReducers = {
     tableColumn: null,
     dialog: null,
     importDraft: null,
-    visualizeTab: kind === 'new' ? 'chart-type' : state.visualizeTab,
-  }),
-  sampleChosen: (state) => ({
-    ...state,
-    roles: {},
-    previewYear: null,
-    selection: EMPTY_SELECTION,
-    tableColumn: null,
   }),
 } satisfies Partial<ActionReducers>;
 
