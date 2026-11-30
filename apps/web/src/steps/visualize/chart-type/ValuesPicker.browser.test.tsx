@@ -77,7 +77,6 @@ test('tick five companies in Values on a Line and five lines draw in one undo st
   const four = await readDocument(studio);
   await toggleCompanies(studio, ['Meta']);
   await expectLines(studio, companies);
-  const five = await readDocument(studio);
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect
     .element(undo)
@@ -86,6 +85,15 @@ test('tick five companies in Values on a Line and five lines draw in one undo st
   await expectLines(studio, companies.slice(0, 4));
   await expectChecked(studio, companies.slice(0, 4));
   expect(await readDocument(studio)).toEqual(four);
+});
+
+test('Redo after undoing the fifth Value draws five lines with all five checked', async () => {
+  const studio = await openLine();
+  await toggleCompanies(studio);
+  await expectLines(studio, companies);
+  const five = await readDocument(studio);
+  await studio.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expectLines(studio, companies.slice(0, 4));
   await studio.getByRole('button', { name: 'Redo', exact: true }).click();
   await expectLines(studio, companies);
   await expectChecked(studio, companies);
