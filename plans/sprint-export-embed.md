@@ -160,7 +160,7 @@ Checkpoint: none
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | L | apps/web/src/steps/publish/EmbedSection.tsx, apps/web/src/steps/publish/EmbedSection.browser.test.tsx, apps/web/src/steps/publish/PublishStep.tsx, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/editor/state/selectors.ts | RFC 11 Interface, Errors, Test locally | | gpt-6.1-sol | running | foreman/ee-p4a-embed | Download embed and Test locally browser tests pass |
-| b | S | packages/core/src/operations/publish.ts, packages/core/src/operations/publish.test.ts | RFC 11 Project format and operations | | gpt-6.1-terra | running | foreman/ee-p4b-ops | operation tests pass |
+| b | S | packages/core/src/operations/publish.ts, packages/core/src/operations/publish.test.ts | RFC 11 Project format and operations | | gpt-6.1-terra | merged | foreman/ee-p4b-ops | operation tests pass |
 
 #### Lane a brief
 
@@ -233,3 +233,4 @@ Checkpoint: none
 - 2026-11-30: lane 3/a q4: a table's static export layout is taller than the live mount (60 rows at 16384: 3088 vs 3102.5), so table captions and area checks measure from a 1x SVG export; charts and maps keep size().
 - 2026-11-30: lane 3/a merged (7e45514, fixes 80465dd). Spot-checked cancellation (abort and a 10 s deadline destroy the mount and remove the host) and per-frame rounded width updates. Table PNG at 2x measured at exactly twice its SVG viewBox (1538 by 1660 from 769 by 830). Contrast on transparent: axis-label fill equal to the Theme export, decoded corner alpha 0.
 - 2026-11-30: lane 3/b merged (d8669c3, fixes 4465962, merge 4402ddf). Spot-checked the plugin: Vite's /@ and /node_modules/ URLs, non-files and traversal fall through to Vite. Runtime 329,205 bytes gzip for a chart page (339,461 with the stylesheet), down 22,542 after splitting readEmbedDocument out and loading the reader lazily. First gate after the merge: 16 browser files failed to load because the changed vite.config.ts gave the gate host a cold optimizer cache and Vite discovered react-dom/client mid-run and reloaded; react-dom/client is now pre-bundled for the browser project (cold local run shows no re-optimization). Gate rr 7/7. `bun run build` writes dist/embed/files.json with 13 files. Phase 3 tagged `export-embed-phase-3`.
+- 2026-11-30: lane 4/b merged: published.turnOffGetTheData and the empty-list refusal, reviewed by reading (45 lines through the public operation interface; an empty saved list counts as on and can be turned off). 903 operation tests pass.
