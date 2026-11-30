@@ -11,6 +11,7 @@ import { LINE_STYLE_OPTIONS } from './chart-options';
 /** Shows per-series settings, or one width for an ungrouped line. @throws Error When chart observations cannot be resolved. */
 export function LinesSection({
   chart,
+  operations,
 }: {
   chart: ChartSpec;
   operations: readonly OperationName[];
@@ -20,6 +21,7 @@ export function LinesSection({
   const width = lineWidthOf(chart);
   return (
     <Section title="Lines" meta={names.length ? `${names.length} lines, ${width}px` : `${width}px`}>
+      <LineChoices chart={chart} operations={operations} />
       {names.length ? (
         names.map((name) => <SeriesLine key={name} chart={chart} name={name} />)
       ) : (
@@ -39,6 +41,56 @@ export function LinesSection({
         </Field>
       )}
     </Section>
+  );
+}
+
+function LineChoices({
+  chart,
+  operations,
+}: {
+  chart: ChartSpec;
+  operations: readonly OperationName[];
+}) {
+  const { apply } = useEditor();
+  const mark =
+    typeof chart.mark === 'object' && chart.mark.type === 'line' ? chart.mark : undefined;
+  return (
+    <>
+      {operations.includes('lines.setInterpolation') && (
+        <Field label="Shape">
+          <Segmented
+            label="Line shape"
+            options={[
+              { value: 'monotone', label: 'Smooth' },
+              { value: 'linear', label: 'Straight' },
+              { value: 'step', label: 'Steps' },
+            ]}
+            value={
+              mark?.interpolate === 'linear' || mark?.interpolate === 'step'
+                ? mark.interpolate
+                : 'monotone'
+            }
+            onChange={(curve) => apply({ name: 'lines.setInterpolation', input: { curve } })}
+          />
+        </Field>
+      )}
+      {operations.includes('lines.setPoints') && (
+        <Field label="Points">
+          <Segmented
+            label="Points"
+            options={[
+              { value: 'none', label: 'None' },
+              { value: 'all', label: 'All' },
+              { value: 'endpoints', label: 'Ends' },
+            ]}
+            value={
+              mark?.point === true ? 'all' : mark?.point === 'endpoints' ? 'endpoints' : 'none'
+            }
+            onChange={(choice) => apply({ name: 'lines.setPoints', input: { choice } })}
+          />
+        </Field>
+      )}
+    </>
   );
 }
 

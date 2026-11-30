@@ -18,13 +18,16 @@ test('Each series has a width and a style row', async () => {
   const widths = [3, 2, 2, 2, 2];
   const styles = ['Solid', 'Dashed', 'Dotted', 'Solid', 'Solid'];
   await expect.element(lines.getByRole('textbox')).toHaveLength(5);
-  await expect.element(lines.getByRole('radiogroup')).toHaveLength(5);
+  const groupNames = ['Line shape', 'Points', ...names.map((name) => `${name} line style`)];
+  await expect.element(lines.getByRole('radiogroup')).toHaveLength(groupNames.length);
+  for (const [index, name] of groupNames.entries())
+    await expect.element(lines.getByRole('radiogroup').nth(index)).toHaveAccessibleName(name);
   for (const [index, name] of names.entries()) {
     await expect
       .element(lines.getByRole('textbox').nth(index))
       .toHaveAccessibleName(`${name} line width`);
     await expect.element(lines.getByRole('textbox').nth(index)).toHaveValue(String(widths[index]));
-    const group = lines.getByRole('radiogroup').nth(index);
+    const group = lines.getByRole('radiogroup', { name: `${name} line style`, exact: true });
     await expect.element(group).toHaveAccessibleName(`${name} line style`);
     await expect
       .element(group.getByRole('radio', { name: styles[index], exact: true }))
@@ -61,14 +64,16 @@ test('Dashed on Meta then Solid on Apple', async () => {
   });
   await expectUndo(studio, 'Make the Apple line solid');
 });
-test('A line without series has one Line width row', async () => {
+test('A line without series has one Line width row plus Shape and Points groups', async () => {
   const studio = await renderStudio({ project: singleLineProject() });
   const lines = studio.getByRole('group', { name: 'Lines 2px', exact: true });
   await expect.element(lines.getByRole('textbox')).toHaveLength(1);
   await expect
     .element(lines.getByRole('textbox', { name: 'Line width', exact: true }))
     .toHaveValue('2');
-  await expect.element(lines.getByRole('radiogroup')).not.toBeInTheDocument();
+  await expect.element(lines.getByRole('radiogroup')).toHaveLength(2);
+  for (const [index, name] of ['Line shape', 'Points'].entries())
+    await expect.element(lines.getByRole('radiogroup').nth(index)).toHaveAccessibleName(name);
   await typeNumber(studio, 'Line width', '3');
   expect((await readChartDocument(studio)).mark).toEqual({ type: 'line', strokeWidth: 3 });
   await expectUndo(studio, 'Set line width to 3');

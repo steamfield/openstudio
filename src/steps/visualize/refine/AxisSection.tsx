@@ -9,6 +9,7 @@ import { Button, Checkbox, Field, NumberField, Section, Segmented, Select } from
 import { DraftTextField } from '../../DraftTextField';
 import { AxisDateFormat } from './AxisDateFormat';
 import { AxisRangeField } from './AxisRangeField';
+import { AxisScaleRows } from './AxisScaleRows';
 import { axisSummary } from './axis-summary';
 import { GRID_OPTIONS, ZERO_BASELINE_OPTIONS } from './chart-options';
 import { FormatBuilder } from './FormatBuilder';
@@ -41,6 +42,7 @@ export function AxisSection({
       {chart.encoding[axis]?.type === 'quantitative' && operations.includes('axis.setRange') && (
         <AxisRangeField chart={chart} axis={axis} onInvalid={setInvalid} />
       )}
+      <AxisGridRows chart={chart} axis={axis} operations={operations} />
       <AxisScaleRows chart={chart} axis={axis} operations={operations} />
       {operations.includes('axis.setFormat') && chart.encoding[axis]?.type === 'quantitative' && (
         <FormatBuilder chart={chart} axis={axis} />
@@ -78,7 +80,7 @@ function AxisIdentity({ chart, axis }: AxisSectionProps) {
   );
 }
 
-function AxisScaleRows({ chart, axis, operations = [] }: AxisSectionProps) {
+function AxisGridRows({ chart, axis, operations = [] }: AxisSectionProps) {
   const { apply, state } = useEditor();
   const channel = chart.encoding[axis];
   if (!channel) return null;
