@@ -1,5 +1,6 @@
 /** Width and stroke pattern controls in plotted series order. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
+import { formatRef } from '../../../core/chart-ref';
 import { encodingRows } from '../../../core/composition';
 import type { OperationName } from '../../../core/operations/types';
 import { lineStyleOf, lineWidthOf } from '../../../core/refine/readers';
@@ -96,7 +97,7 @@ function LineChoices({
 
 function SeriesLine({ chart, name }: { chart: ChartSpec; name: string }) {
   const { apply } = useEditor();
-  const ref = `series:${name}`;
+  const ref = formatRef({ kind: 'series', name });
   return (
     <Field label={name}>
       <div className="flex min-w-0 items-center gap-1 [&_label]:px-0.5">

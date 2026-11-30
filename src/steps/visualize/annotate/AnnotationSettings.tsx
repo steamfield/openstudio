@@ -98,7 +98,7 @@ function NoteFields({ chart, note, id }: { chart: ChartSpec; note: Annotation; i
   const text = note.type === 'text';
   return (
     <div className="grid min-w-0 gap-2">
-      <Field label={text ? 'Text' : 'Label'} layout="stack" error={message('text')}>
+      <Field label={text ? 'Text' : 'Label'} layout="stack">
         <DraftTextField
           label={text ? 'Text' : 'Label'}
           value={text ? note.text : (note.label ?? '')}

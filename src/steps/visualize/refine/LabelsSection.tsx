@@ -2,16 +2,14 @@
 import {
   type ChartSpec,
   computeFieldFormatContext,
-  defaultNumberFormatter,
   formatPercent,
-  resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
 import { deriveChartType, markOf } from '../../../core/chart-type';
 import { seriesField } from '../../../core/chart-types/shape';
-import { encodingRows } from '../../../core/composition';
 import type { OperationName } from '../../../core/operations/types';
 import { highlightOf } from '../../../core/refine/color-controls';
+import { formatExample, labelValues } from '../../../core/refine/label-example';
 import {
   dataLabelsValue,
   endpointLabelsValue,
@@ -20,7 +18,8 @@ import {
   stackOf,
 } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Checkbox, Field, Section, Segmented, Select, Switch, TextField } from '../../../ui';
+import { Checkbox, Field, Section, Segmented, Select, Switch } from '../../../ui';
+import { DraftTextField } from '../../DraftTextField';
 import { ENDPOINT_LABEL_OPTIONS, PLACEMENT_OPTIONS } from './chart-options';
 import { NumberFormatSelect } from './NumberFormatSelect';
 
@@ -35,43 +34,14 @@ export interface LabelsSectionProps {
 function labelExample(chart: ChartSpec): string {
   const affixes = labelAffixesOf(chart);
   const channel = chart.encoding.x?.type === 'quantitative' ? chart.encoding.x : chart.encoding.y;
-  const field = markOf(chart) === 'arc' ? chart.encoding.theta?.field : channel?.field;
-  if (!field || typeof encodingRows(chart)[0]?.[field] !== 'number') return '';
-  const values = labelValues(chart, field);
-  if (markOf(chart) === 'arc' && !affixes.format) {
-    const total = values.reduce(
-      (sum, value) => sum + (Number.isFinite(value) && value > 0 ? value : 0),
-      0,
-    );
-    const example = total > 0 ? formatPercent(values[0] / total) : '0%';
-    return `${affixes.prefix ?? ''}${example}${affixes.suffix ?? ''}`;
-  }
+  const values = labelValues(chart);
+  if (!values.length) return '';
+  if (markOf(chart) === 'arc' && !affixes.format)
+    return `${affixes.prefix ?? ''}${formatPercent(values[0])}${affixes.suffix ?? ''}`;
   const percent = markOf(chart) === 'bar' && stackOf(chart) === 'percent';
   const format = affixes.format || channel?.format || (percent ? '.0%' : undefined);
   const context = computeFieldFormatContext(values);
-  const formatter = resolveNumberFormatter(format, context) ?? defaultNumberFormatter(context);
-  return `${affixes.prefix ?? ''}${formatter(values[0])}${affixes.suffix ?? ''}`;
-}
-
-function labelValues(chart: ChartSpec, field: string): number[] {
-  const rows = encodingRows(chart);
-  if (markOf(chart) !== 'bar' || stackOf(chart) !== 'percent')
-    return rows.map((row) => Number(row[field]));
-  const category = chart.encoding.x?.type === 'quantitative' ? chart.encoding.y : chart.encoding.x;
-  const groupFields = [
-    category?.field,
-    chart.encoding.column?.field,
-    chart.encoding.row?.field,
-    chart.encoding.facet?.field,
-  ].filter((field) => field !== undefined);
-  const keys = rows.map((row) => JSON.stringify(groupFields.map((field) => row[field])));
-  const totals = new Map<string, number>();
-  for (const [index, row] of rows.entries())
-    totals.set(keys[index], (totals.get(keys[index]) ?? 0) + Math.max(0, Number(row[field]) || 0));
-  return rows.map((row, index) => {
-    const total = totals.get(keys[index]) ?? 0;
-    return total > 0 ? Number(row[field]) / total : 0;
-  });
+  return formatExample(values[0], format, context, affixes.prefix, affixes.suffix);
 }
 
 function labelSummary(chart: ChartSpec): string {
@@ -205,53 +175,20 @@ function LabelAffixes({
   const help = `Prefix and suffix. Labels read ${labelExample(chart)}.${placement ? ' Automatic puts a label inside each part tall enough to hold it.' : ''}`;
   return (
     <Field label="Around values" help={endpoints ? undefined : help} error={error?.message}>
-      <AffixInput
+      <DraftTextField
         label={endpoints ? 'Endpoint prefix' : 'Prefix'}
+        placeholder={endpoints ? 'Endpoint prefix' : 'Prefix'}
+        width="short"
         value={affixes.prefix ?? ''}
         onCommit={(value) => commit('prefix', value)}
       />
-      <AffixInput
+      <DraftTextField
         label={endpoints ? 'Endpoint suffix' : 'Suffix'}
+        placeholder={endpoints ? 'Endpoint suffix' : 'Suffix'}
+        width="short"
         value={affixes.suffix ?? ''}
         onCommit={(value) => commit('suffix', value)}
       />
     </Field>
-  );
-}
-
-function AffixInput({
-  label,
-  value,
-  onCommit,
-}: {
-  label: string;
-  value: string;
-  onCommit(value: string): void;
-}) {
-  const [saved, setSaved] = useState(value);
-  const [draft, setDraft] = useState(value);
-  if (saved !== value) {
-    setSaved(value);
-    setDraft(value);
-  }
-  const commit = () => {
-    if (draft !== value) onCommit(draft);
-  };
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        commit();
-      }}
-    >
-      <TextField
-        label={label}
-        placeholder={label}
-        width="short"
-        value={draft}
-        onChange={setDraft}
-        onBlur={commit}
-      />
-    </form>
   );
 }

@@ -1,5 +1,6 @@
 /** Optional logarithmic scales and explicit intervals on number axes. */
 import { useState } from 'react';
+import { axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, NumberField } from '../../../ui';
 import type { AxisSectionProps } from './AxisSection';
@@ -46,8 +47,7 @@ function TickIntervalField({ chart, axis }: AxisSectionProps) {
     message: string;
   } | null>(null);
   if (refused && refused.project !== project) setRefused(null);
-  const config = chart.encoding[axis]?.axis;
-  const step = typeof config === 'object' && config ? config.tickStep : undefined;
+  const step = axisConfigOf(chart.encoding[axis]).tickStep;
   return (
     <Field label="Tick interval" error={refused?.message}>
       <NumberField

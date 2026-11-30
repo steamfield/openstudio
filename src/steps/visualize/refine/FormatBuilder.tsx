@@ -1,17 +1,15 @@
 /** Number formatting rows for a quantitative axis. */
-import {
-  type ChartSpec,
-  computeFieldFormatContext,
-  defaultNumberFormatter,
-  resolveNumberFormatter,
-} from '@opendata-ai/openchart-core';
+import { type ChartSpec, computeFieldFormatContext } from '@opendata-ai/openchart-core';
 import { useState } from 'react';
 import { encodingRows } from '../../../core/composition';
 import { decimalsIn, numberFormatOf, parseNumberFormat } from '../../../core/number-format';
 import type { TypedOperationCall } from '../../../core/operations/registry';
-import { refineOf } from '../../../core/refine/controls';
+import type { OperationName } from '../../../core/operations/types';
+import { formatExample } from '../../../core/refine/label-example';
+import { axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Button, Checkbox, Field, NumberField, TextField } from '../../../ui';
+import { Button, Checkbox, Field, NumberField } from '../../../ui';
+import { DraftTextField } from '../../DraftTextField';
 
 type AxisProps = { chart: ChartSpec; axis: 'x' | 'y' };
 
@@ -25,12 +23,12 @@ function axisValues({ chart, axis }: AxisProps): number[] {
 
 function formatOf({ chart, axis }: AxisProps): string {
   const channel = chart.encoding[axis];
-  const config = typeof channel?.axis === 'object' && channel.axis ? channel.axis : {};
+  const config = axisConfigOf(channel);
   return config.format ?? channel?.format ?? '';
 }
 
 /** Edits precision, separators and affixes on one axis. @throws Error When chart transforms cannot prepare field values. */
-export function FormatBuilder(props: AxisProps) {
+export function FormatBuilder(props: AxisProps & { operations: readonly OperationName[] }) {
   const [custom, setCustom] = useState(false);
   const format = formatOf(props);
   const parsed = parseNumberFormat(format);
@@ -50,9 +48,7 @@ export function FormatBuilder(props: AxisProps) {
       ) : (
         <BuilderPrecision {...props} />
       )}
-      {refineOf(props.chart).some(({ operations }) => operations.includes('axis.setAffixes')) && (
-        <AxisAffixes {...props} />
-      )}
+      {props.operations.includes('axis.setAffixes') && <AxisAffixes {...props} />}
       <FormatExample {...props} />
       {!isCustom && (
         <div>
@@ -103,7 +99,7 @@ function BuilderPrecision(props: AxisProps) {
 
 function AxisAffixes({ chart, axis }: AxisProps) {
   const channel = chart.encoding[axis];
-  const config = typeof channel?.axis === 'object' && channel.axis ? channel.axis : {};
+  const config = axisConfigOf(channel);
   const prefix = config.labelPrefix ?? '';
   const suffix = config.labelSuffix ?? '';
   return (
@@ -130,11 +126,15 @@ function FormatExample(props: AxisProps) {
   const values = axisValues(props);
   if (!values.length) return null;
   const channel = props.chart.encoding[props.axis];
-  const config = typeof channel?.axis === 'object' && channel.axis ? channel.axis : {};
+  const config = axisConfigOf(channel);
   const context = computeFieldFormatContext(values);
-  const formatter =
-    resolveNumberFormatter(formatOf(props), context) ?? defaultNumberFormatter(context);
-  const shown = `${config.labelPrefix ?? ''}${formatter(values[0])}${config.labelSuffix ?? ''}`;
+  const shown = formatExample(
+    values[0],
+    formatOf(props),
+    context,
+    config.labelPrefix,
+    config.labelSuffix,
+  );
   return (
     <output className="type-caption block text-muted">
       In your data, {String(values[0])} is shown as{' '}
@@ -163,14 +163,12 @@ function FormatText({
   const { state, applyInDialog } = useEditor();
   const project = state.history.present;
   const [saved, setSaved] = useState({ project, value });
-  const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string>();
   if (saved.project !== project || saved.value !== value) {
     setSaved({ project, value });
-    setDraft(value);
     setError(undefined);
   }
-  const commit = () => {
+  const commit = (draft: string) => {
     if (draft === value) {
       setError(undefined);
       onApplied?.(draft);
@@ -182,23 +180,15 @@ function FormatText({
   };
   return (
     <Field label={rowLabel} error={error}>
-      <form
-        noValidate
-        className={width ? 'max-w-full' : 'w-full min-w-0'}
-        onSubmit={(event) => {
-          event.preventDefault();
-          commit();
-        }}
-      >
-        <TextField
-          label={label}
-          value={draft}
-          onChange={setDraft}
-          onBlur={commit}
-          width={width}
-          isMono={isMono}
-        />
-      </form>
+      <DraftTextField
+        label={label}
+        value={value}
+        error={error}
+        commitUnchanged
+        onCommit={commit}
+        width={width}
+        isMono={isMono}
+      />
     </Field>
   );
 }

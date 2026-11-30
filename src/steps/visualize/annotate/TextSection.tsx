@@ -4,7 +4,7 @@ import { type JSX, useState } from 'react';
 import { altTextOf } from '../../../core/operations/alt-text';
 import { chartOf, type SupportedSpec } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Field, Section, TextField } from '../../../ui';
+import { Field, Section } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { textSummary } from './text-summary';
 
@@ -39,27 +39,28 @@ function chromeText(spec: SupportedSpec, key: ChromeKey): string {
 }
 
 function SourceLinkField({ value }: { value: string }) {
-  const { applyInDialog } = useEditor();
-  const [draft, setDraft] = useState(value);
-  const [error, setError] = useState<string>();
+  const { applyInDialog, state } = useEditor();
+  const project = state.history.present;
+  const [error, setError] = useState<{ project: typeof project; message: string } | null>(null);
+  const message = error?.project === project ? error.message : undefined;
   return (
     <Field
       label="Source link"
       layout="stack"
       help="Readers can follow the source name to this page."
-      error={error}
+      error={message}
     >
-      <TextField
+      <DraftTextField
         label="Source link"
-        value={draft}
-        onChange={setDraft}
-        onBlur={() => {
+        value={value}
+        error={message}
+        onCommit={(draft) => {
           if (draft === value) {
-            setError(undefined);
+            setError(null);
             return;
           }
           const outcome = applyInDialog({ name: 'text.setSourceLink', input: { href: draft } });
-          setError(outcome.ok ? undefined : outcome.message);
+          setError(outcome.ok ? null : { project, message: outcome.message });
         }}
       />
     </Field>
