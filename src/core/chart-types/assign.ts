@@ -1,49 +1,175 @@
 /** Column profiling and assignment contracts for the gallery. */
 
 import type { DataRow } from '@opendata-ai/openchart-core';
-import type { SupportedSpec } from '../spec-kind';
-import type { ChartTypeDef, ColumnAssignment, ColumnProfile, RoleId } from './types';
+import { encodingRows, visibleFields } from '../composition';
+import { type FieldType, fieldType } from '../document';
+import { chartOf, type SupportedSpec } from '../spec-kind';
+import { rowKeyOf } from './build-base';
+import { deriveType } from './derive';
+import { chartTypeDef } from './registry';
+import { seriesField } from './shape';
+import type { ChartTypeDef, ColumnAssignment, ColumnProfile, RoleDef, RoleId } from './types';
+
+const ROLE_LABELS: Record<RoleId, string> = {
+  labels: 'Labels',
+  values: 'Values',
+  end: 'End',
+  groupBy: 'Group by',
+  x: 'X',
+  y: 'Y',
+  size: 'Size',
+};
+const TYPE_NAMES: Record<FieldType, string> = { number: 'numeric', text: 'text', date: 'date' };
 
 /**
  * Profiles visible columns after authored transforms, in data order.
- * @throws {Error} Until the scaffold is implemented; the implementation never throws.
+ * @throws Never.
  */
-export function profileColumns(_spec: SupportedSpec): ColumnProfile {
-  throw new Error('not implemented');
+export function profileColumns(spec: SupportedSpec): ColumnProfile {
+  const rows = encodingRows(spec);
+  const rowKey = rowKeyOf(spec);
+  const columns = visibleFields({ ...spec, data: rows })
+    .filter((field) => field !== rowKey)
+    .map((field) => ({ field, type: fieldType(rows, field, spec.fields) }));
+  return {
+    columns,
+    numbers: columns.filter((column) => column.type === 'number').length,
+    texts: columns.filter((column) => column.type === 'text').length,
+    dates: columns.filter((column) => column.type === 'date').length,
+  };
+}
+
+function keptAssignment(
+  def: ChartTypeDef,
+  profile: ColumnProfile,
+  keep: ColumnAssignment,
+): ColumnAssignment {
+  const assignment: ColumnAssignment = {};
+  const assigned = new Set<string>();
+  for (const role of def.roles) {
+    const columns = keep[role.id];
+    if (!columns?.length || new Set(columns).size !== columns.length) continue;
+    const compatible = columns.every((field) => {
+      const column = profile.columns.find((column) => column.field === field);
+      return column && role.accepts.includes(column.type) && !assigned.has(field);
+    });
+    if (!compatible) continue;
+    assignment[role.id] = [...columns];
+    for (const field of columns) assigned.add(field);
+  }
+  return assignment;
+}
+
+function firstUnassigned(role: RoleDef, profile: ColumnProfile, assigned: Set<string>) {
+  for (const type of role.accepts) {
+    const column = profile.columns.find(
+      (column) => column.type === type && !assigned.has(column.field),
+    );
+    if (column) return column.field;
+  }
+  return undefined;
+}
+
+function repeatGroup(
+  labels: string | undefined,
+  profile: ColumnProfile,
+  rows: readonly DataRow[],
+  assigned: Set<string>,
+): string | undefined {
+  if (labels === undefined) return undefined;
+  const labelValues = rows.map((row) => String(row[labels]));
+  if (new Set(labelValues).size === rows.length) return undefined;
+  const group = profile.columns.find(
+    (column) => column.type === 'text' && !assigned.has(column.field),
+  );
+  if (!group) return undefined;
+  const pairs = rows.map((row) => JSON.stringify([String(row[labels]), String(row[group.field])]));
+  return new Set(pairs).size === rows.length ? group.field : undefined;
 }
 
 /**
  * Keeps compatible assignments, fills required roles in preference order, and uses
  * optional Group by only when it makes repeated Labels unique.
- * @throws {Error} Until the scaffold is implemented.
+ * @throws Never.
  */
 export function autoAssign(
-  _def: ChartTypeDef,
-  _profile: ColumnProfile,
-  _rows: readonly DataRow[],
-  _keep?: ColumnAssignment,
+  def: ChartTypeDef,
+  profile: ColumnProfile,
+  rows: readonly DataRow[],
+  keep: ColumnAssignment = {},
 ): ColumnAssignment {
-  throw new Error('not implemented');
+  const assignment = keptAssignment(def, profile, keep);
+  const assigned = new Set(Object.values(assignment).flat());
+  for (const role of def.roles) {
+    if (assignment[role.id]?.length || role.min < 1) continue;
+    const field = firstUnassigned(role, profile, assigned);
+    if (field === undefined) continue;
+    assignment[role.id] = [field];
+    assigned.add(field);
+  }
+  if (def.roles.some((role) => role.id === 'groupBy' && role.min === 0) && !assignment.groupBy) {
+    const field = repeatGroup(assignment.labels?.[0], profile, rows, assigned);
+    if (field !== undefined) assignment.groupBy = [field];
+  }
+  return assignment;
 }
 
 /**
  * Reads roles through the derived type's channels, or returns an empty assignment for table, map and custom.
- * @throws {Error} Until the scaffold is implemented.
+ * @throws Never.
  */
-export function readAssignment(_spec: SupportedSpec): ColumnAssignment {
-  throw new Error('not implemented');
+export function readAssignment(spec: SupportedSpec): ColumnAssignment {
+  const def = chartTypeDef(deriveType(spec));
+  const chart = chartOf(spec);
+  const assignment: ColumnAssignment = {};
+  if (!def || !chart) return assignment;
+  for (const role of def.roles) {
+    const channelName = def.channels[role.id];
+    if (!channelName) continue;
+    const channel = chart.encoding[channelName];
+    const field =
+      role.id === 'groupBy' && channelName === 'color'
+        ? seriesField(chart)
+        : channel && 'field' in channel
+          ? channel.field
+          : undefined;
+    if (field !== undefined) assignment[role.id] = [field];
+  }
+  return assignment;
 }
 
 /**
  * Gives the refusal sentence for a role change, or undefined when it is allowed.
- * @throws {Error} Until the scaffold is implemented.
+ * @throws Never.
  */
 export function checkAssignment(
-  _def: ChartTypeDef,
-  _current: ColumnAssignment,
-  _role: RoleId,
-  _columns: readonly string[],
-  _profile: ColumnProfile,
+  def: ChartTypeDef,
+  current: ColumnAssignment,
+  role: RoleId,
+  columns: readonly string[],
+  profile: ColumnProfile,
 ): string | undefined {
-  throw new Error('not implemented');
+  const target = def.roles.find((candidate) => candidate.id === role);
+  if (!target) return `${def.plural} have no ${ROLE_LABELS[role]}.`;
+  const unknown = columns.find(
+    (field) => !profile.columns.some((column) => column.field === field),
+  );
+  if (unknown !== undefined) return `${unknown} is not in the data.`;
+  for (const field of columns) {
+    const other = def.roles.find(
+      (candidate) => candidate.id !== role && current[candidate.id]?.includes(field),
+    );
+    if (other) return `${field} is already in ${other.label}.`;
+  }
+  for (const field of columns) {
+    const column = profile.columns.find((column) => column.field === field);
+    if (column && !target.accepts.includes(column.type))
+      return `${target.label} takes ${target.accepts.map((type) => TYPE_NAMES[type]).join(' or ')} columns. ${field} is ${column.type}.`;
+  }
+  if (columns.length > target.max) {
+    const label = target.label === 'Values' ? target.label : target.label.toLowerCase();
+    return `${def.plural} take one ${label} column.`;
+  }
+  if (!columns.length && target.min >= 1) return `${def.plural} need ${target.label}.`;
+  return undefined;
 }
