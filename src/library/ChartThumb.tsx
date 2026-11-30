@@ -14,11 +14,10 @@ function sketchFor(typeLabel: string): ThumbnailKind {
     case 'column':
     case 'stacked-column':
     case 'grouped-column':
-      return 'bar';
     case 'stacked-area':
-      return 'area';
     case 'dot':
-      return 'point';
+    case 'pie':
+    case 'donut':
     case 'bar':
     case 'line':
     case 'area':

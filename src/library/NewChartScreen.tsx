@@ -9,14 +9,19 @@ import { useChartStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { ImportRefusedError, ProjectFormatError } from '../core/errors';
-import { newChartFromText } from '../core/new-chart';
+import { isJsonDocument, newChartFromText } from '../core/new-chart';
 import { newProject, type StudioProject } from '../core/project';
 import { referencePatterns } from '../samples/patterns';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { isTextEntry } from '../shared/text-entry';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
-import { CHART_IMPORT_TYPES, readChartImportFile, sheetProject } from './new-chart-import';
+import {
+  CHART_IMPORT_TYPES,
+  importFormat,
+  readChartImportFile,
+  sheetProject,
+} from './new-chart-import';
 import { StorageUnavailableNotice } from './StorageUnavailableNotice';
 
 const INTAKE_TITLE = 'Paste a table or drop a file';
@@ -96,8 +101,14 @@ function useStartChart() {
     };
   }, []);
 
-  /** Creates and opens the chart `buildProject` resolves with; null means the author backed out. */
-  async function start(buildProject: () => StudioProject | Promise<StudioProject | null>) {
+  /**
+   * Creates and opens the chart `buildProject` resolves with; null means the author backed out.
+   * Reads opening options after building the project so file refusals use the same notice.
+   */
+  async function start(
+    buildProject: () => StudioProject | Promise<StudioProject | null>,
+    options: { firstSuggestion: boolean },
+  ) {
     if (saving.current) return;
     saving.current = true;
     setPending(true);
@@ -108,7 +119,11 @@ function useStartChart() {
       const project = await buildProject();
       if (!project || !isCurrent()) return;
       const chart = await createChart(store, project, Date.now());
-      if (isCurrent()) location.hash = chartHash(chart.id, { name: 'data' });
+      if (isCurrent()) {
+        location.hash = chartHash(chart.id, { name: 'data' });
+        if (options.firstSuggestion)
+          history.replaceState({ ...history.state, firstSuggestion: true }, '');
+      }
     } catch (cause) {
       const refusal = isRefusal(cause);
       // A refused file is the author's to fix; only store and unexpected failures are logged.
@@ -161,7 +176,10 @@ export function NewChartScreen() {
   const [text, setText] = useState('');
   const { unavailableReason, start, pending, failure } = useStartChart();
   const { chooseSheet, sheetPicker } = useSheetChoice();
-  usePagePaste((pasted) => void start(() => newChartFromText(pasted)));
+  usePagePaste(
+    (pasted) =>
+      void start(() => newChartFromText(pasted), { firstSuggestion: !isJsonDocument(pasted) }),
+  );
   return (
     <>
       <NewChartTopBar />
@@ -172,7 +190,13 @@ export function NewChartScreen() {
           <Dropzone
             title={INTAKE_TITLE}
             accept={CHART_IMPORT_TYPES}
-            onFile={(file) => void start(() => fileProject(file, chooseSheet))}
+            onFile={(file) =>
+              void start(() => fileProject(file, chooseSheet), {
+                get firstSuggestion() {
+                  return importFormat(file) !== 'json';
+                },
+              })
+            }
           >
             <p className="type-caption text-muted">
               Copy cells from a spreadsheet and paste them anywhere on this page.
@@ -198,7 +222,9 @@ export function NewChartScreen() {
           <Button
             variant="primary"
             isDisabled={pending || !text.trim()}
-            onPress={() => void start(() => newChartFromText(text))}
+            onPress={() =>
+              void start(() => newChartFromText(text), { firstSuggestion: !isJsonDocument(text) })
+            }
           >
             {pending ? 'Creating chart' : 'Create chart'}
           </Button>
@@ -208,7 +234,10 @@ export function NewChartScreen() {
             {failure}
           </Notice>
         )}
-        <SampleChoices pending={pending} onChoose={(project) => void start(project)} />
+        <SampleChoices
+          pending={pending}
+          onChoose={(project) => void start(project, { firstSuggestion: false })}
+        />
       </main>
       {sheetPicker}
     </>

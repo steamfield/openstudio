@@ -55,7 +55,6 @@ export function tableProject(imported: ImportedData): StudioProject {
     pagination: { pageSize: 10 },
     chrome: {
       title: 'What does your data show?',
-      subtitle: 'Choose a question to explore a composition.',
     },
   });
   return imported.columns ? { ...project, columns: imported.columns } : project;
