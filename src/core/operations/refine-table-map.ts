@@ -10,21 +10,23 @@ import {
 import { fieldChannel, visibleFields } from '../composition';
 import { updateSpec } from '../project';
 import { mapOf } from '../spec-kind';
-import { defineOperation, readBoolean, readOptional, readString } from './define';
+import { callInput, defineOperation, readBoolean, readOptional, readString } from './define';
 import { tableRefineOperations } from './refine-table';
 import {
   type AnyOperationDef,
   type OperationDef,
   OperationInputError,
+  type OperationName,
   OperationRefusedError,
 } from './types';
 
-function mapOperation<Input>({
+function mapOperation<const N extends OperationName, Input, Call>({
   edit,
   ...definition
-}: Pick<OperationDef<Input>, 'name' | 'parse' | 'label'> & {
+}: Pick<OperationDef<Input, N, Call>, 'name' | 'parse' | 'label'> & {
+  callInput: Call | undefined;
   edit(spec: GeoMapSpec, input: Input): GeoMapSpec;
-}): OperationDef<Input> {
+}): OperationDef<Input, N, Call> {
   return defineOperation({
     ...definition,
     run(project, input) {
@@ -75,10 +77,11 @@ function withMapColor(spec: GeoMapSpec, color: EncodingChannel): GeoMapSpec {
 }
 
 /** Table and map Refine operations, in registry order. */
-export const refineTableMapOperations: readonly AnyOperationDef[] = [
+export const refineTableMapOperations = [
   ...tableRefineOperations,
   mapOperation({
     name: 'map.setPlaceIdentifier',
+    callInput: callInput<{ field: string }>(),
     parse: (input) => readString(input, 'field'),
     label: (field) => `Match map places by ${field}`,
     edit(spec, field) {
@@ -88,6 +91,7 @@ export const refineTableMapOperations: readonly AnyOperationDef[] = [
   }),
   mapOperation({
     name: 'map.setFeatureIdentifier',
+    callInput: callInput<{ idField: string }>(),
     parse: (input) => readString(input, 'idField').trim(),
     label: (idField) =>
       idField ? `Match map features by ${idField}` : 'Keep the map feature identifier',
@@ -98,6 +102,7 @@ export const refineTableMapOperations: readonly AnyOperationDef[] = [
   }),
   mapOperation({
     name: 'map.setMeasure',
+    callInput: callInput<{ field: string }>(),
     parse: (input) => readString(input, 'field'),
     label: (field) => `Set the map measure to ${field}`,
     edit(spec, field) {
@@ -107,6 +112,7 @@ export const refineTableMapOperations: readonly AnyOperationDef[] = [
   }),
   mapOperation({
     name: 'map.setFormat',
+    callInput: callInput<{ format?: string | undefined }>(),
     parse: readMapFormat,
     label: (format) =>
       format === undefined
@@ -116,6 +122,7 @@ export const refineTableMapOperations: readonly AnyOperationDef[] = [
   }),
   mapOperation({
     name: 'map.setPalette',
+    callInput: callInput<{ scheme?: string | undefined }>(),
     parse: readMapPalette,
     label: (scheme) =>
       scheme === undefined ? 'Use the automatic map palette' : `Set the map palette to ${scheme}`,
@@ -126,8 +133,9 @@ export const refineTableMapOperations: readonly AnyOperationDef[] = [
   }),
   mapOperation({
     name: 'map.setZoom',
+    callInput: callInput<{ zoom: boolean }>(),
     parse: (input) => readBoolean(input, 'zoom'),
     label: (zoom) => `${zoom ? 'Allow' : 'Disable'} map readers to zoom and pan`,
     edit: (spec, zoom) => ({ ...spec, geo: { ...spec.geo, zoom } }),
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

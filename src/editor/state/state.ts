@@ -1,11 +1,6 @@
 /** The editor state and its pure reducer. */
 
-import type {
-  DesignDiagnostic,
-  DesignQuestion,
-  ReaderSelection,
-  SpecPatch,
-} from '@opendata-ai/openchart-core';
+import type { DesignDiagnostic, DesignQuestion, SpecPatch } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
 import { type NamedHistory, recordOperation, redoHistory, undoHistory } from '../../core/history';
@@ -14,11 +9,7 @@ import { revenueSpec } from '../../samples/patterns';
 import type { ChartMeta } from '../../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
-import { EMPTY_SELECTION } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
-
-/** Where an import came from: a saved project, a new document, or new rows for this design. */
-export type ImportKind = 'project' | 'new' | 'replace';
 
 /** A file format the Publish step exports. */
 export type ExportFormat = 'svg' | 'png' | 'csv';
@@ -55,9 +46,6 @@ export interface EditorNotice {
   /** The reason a write failed, when the source is save. */
   kind?: SaveFailureKind;
 }
-
-/** The canvas selection when nothing is previewed or pinned. */
-export { EMPTY_SELECTION } from './selection';
 
 /** A source cell the Data grid should bring into view and focus: the row's identity value and the column. */
 export interface RevealedCell {
@@ -106,8 +94,12 @@ export interface EditorState {
   editing: boolean;
   /** The last year the preview shows, or null for every year. */
   previewYear: string | null;
-  /** The observation previewed or pinned on the chart. */
-  selection: ReaderSelection;
+  /**
+   * Counts the changes that clear the canvas's reader selection: opening a chart, an import, and
+   * turning editing on or off. The selection itself lives in the canvas, so a hover re-renders
+   * only the canvas, not every reader of the editor state.
+   */
+  selectionResets: number;
   /** The checks the preview reports for the current chart. */
   diagnostics: DesignDiagnostic[];
   /** The table column whose settings Refine shows, or null for none. */
@@ -152,7 +144,7 @@ export function initialEditorState(): EditorState {
     replay: 0,
     editing: false,
     previewYear: null,
-    selection: EMPTY_SELECTION,
+    selectionResets: 0,
     diagnostics: [],
     tableColumn: null,
     renderError: null,
@@ -178,15 +170,13 @@ export type EditorAction =
   | { type: 'operationApplied'; project: StudioProject; label: string }
   | { type: 'undone' }
   | { type: 'redone' }
-  | { type: 'imported'; kind: ImportKind }
-  | { type: 'sampleChosen'; id: string }
+  | { type: 'imported' }
   | { type: 'questionChanged'; question: DesignQuestion }
   | { type: 'rolesChanged'; roles: RecommendationRoles }
   | { type: 'widthChanged'; width: number }
   | { type: 'replayed' }
   | { type: 'editingSet'; editing: boolean }
   | { type: 'previewYearChanged'; year: string }
-  | { type: 'selectionChanged'; selection: ReaderSelection }
   | { type: 'diagnosticsChanged'; diagnostics: DesignDiagnostic[] }
   | { type: 'tableColumnSelected'; selection: TableColumnSelection | null }
   | { type: 'renderFailed'; message: string }
@@ -247,7 +237,7 @@ const documentReducers = {
     unavailableReason,
     roles: {},
     previewYear: null,
-    selection: EMPTY_SELECTION,
+    selectionResets: state.selectionResets + 1,
     tableColumn: null,
     revealedCell: null,
     dialog: null,
@@ -261,22 +251,14 @@ const documentReducers = {
     applyHistory(state, recordOperation(state.history, project, label)),
   undone: (state) => restoreHistory(state, undoHistory(state.history)),
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
-  imported: (state, { kind }) => ({
+  imported: (state) => ({
     ...state,
     roles: {},
     previewYear: null,
-    selection: EMPTY_SELECTION,
+    selectionResets: state.selectionResets + 1,
     tableColumn: null,
     dialog: null,
     importDraft: null,
-    visualizeTab: kind === 'new' ? 'chart-type' : state.visualizeTab,
-  }),
-  sampleChosen: (state) => ({
-    ...state,
-    roles: {},
-    previewYear: null,
-    selection: EMPTY_SELECTION,
-    tableColumn: null,
   }),
 } satisfies Partial<ActionReducers>;
 

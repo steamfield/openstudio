@@ -4,18 +4,11 @@ import { revenueSpec } from '../../samples/patterns';
 import {
   diagnostic,
   patch,
-  pinned,
   run,
   titled,
   withHistory,
 } from '../../test/fixtures/editor-state-fixtures';
-import {
-  type EditorAction,
-  type EditorState,
-  EMPTY_SELECTION,
-  editorReducer,
-  initialEditorState,
-} from './state';
+import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -27,10 +20,10 @@ function deepFreeze<T>(value: T): T {
 
 describe('editor state: canvas, dialogs, saving and notices', () => {
   it('turns editing on by clearing the preview year and selection, and a year turns it off', () => {
-    const start = { ...initialEditorState(), previewYear: '2021', selection: pinned };
+    const start = { ...initialEditorState(), previewYear: '2021' };
     const editing = run(start, { type: 'editingSet', editing: true });
     expect(editing).toMatchObject({ editing: true, previewYear: null });
-    expect(editing.selection).toEqual(EMPTY_SELECTION);
+    expect(editing.selectionResets).toBe(start.selectionResets + 1);
     const year = run(editing, { type: 'previewYearChanged', year: '2022' });
     expect(year).toMatchObject({ editing: false, previewYear: '2022' });
   });
@@ -169,7 +162,6 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     ['exportFormat', { type: 'exportFormatChanged', format: 'png' }, 'png'],
     ['question', { type: 'questionChanged', question: 'change' }, 'change'],
     ['roles', { type: 'rolesChanged', roles: { time: 'year' } }, { time: 'year' }],
-    ['selection', { type: 'selectionChanged', selection: pinned }, pinned],
     ['diagnostics', { type: 'diagnosticsChanged', diagnostics: [diagnostic] }, [diagnostic]],
     ['renderError', { type: 'renderFailed', message: 'Cannot draw.' }, 'Cannot draw.'],
   ])('%s changes alone', (field, action, value) => {
@@ -192,15 +184,13 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       },
       { type: 'undone' },
       { type: 'redone' },
-      { type: 'imported', kind: 'new' },
-      { type: 'sampleChosen', id: 'map' },
+      { type: 'imported' },
       { type: 'questionChanged', question: 'change' },
       { type: 'rolesChanged', roles: { time: 'year' } },
       { type: 'widthChanged', width: 320 },
       { type: 'replayed' },
       { type: 'editingSet', editing: true },
       { type: 'previewYearChanged', year: '2021' },
-      { type: 'selectionChanged', selection: pinned },
       { type: 'diagnosticsChanged', diagnostics: [diagnostic] },
       { type: 'renderFailed', message: 'Cannot draw.' },
       { type: 'renderRecovered' },
@@ -220,7 +210,6 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
     ];
     const start = {
       ...withHistory(titled('Before'), titled('After')),
-      selection: pinned,
       renderError: 'Cannot draw.',
     };
     const snapshot = structuredClone(start);

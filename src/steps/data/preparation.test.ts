@@ -4,6 +4,7 @@ import type { RecipeStep } from '../../core/recipe/types';
 import { NONE } from '../field-options';
 import {
   applyBlocker,
+  filterFieldOptions,
   filterValueOptions,
   preparationLine,
   recipeMeta,
@@ -119,5 +120,25 @@ describe('data preparation', () => {
     );
     expect(recipeMeta([step('filter'), step('summarize', 'columns')])).toBe('Filter, Columns');
     expect(recipeMeta([step('summarize', 'columns')])).toBe('Managed in Columns');
+  });
+});
+
+describe('filterFieldOptions', () => {
+  const rows = [
+    { year: 2024, 'Row count': 2 },
+    { year: 2025, 'Row count': 1 },
+  ];
+
+  it('lists the columns of the rows a draft summary produces', () => {
+    expect(filterFieldOptions(rows, undefined).map(({ label }) => label)).toEqual([
+      'year',
+      'Row count',
+    ]);
+  });
+
+  it('keeps the active field when no rows reach the filter', () => {
+    expect(filterFieldOptions([], undefined, 'region').map(({ value }) => value)).toEqual([
+      'region',
+    ]);
   });
 });

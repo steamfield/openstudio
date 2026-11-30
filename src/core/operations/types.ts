@@ -17,9 +17,17 @@ export interface OperationContext {
   newId(): string;
 }
 
-/** One kind of change. `run` is pure. */
-export interface OperationDef<I> {
-  name: OperationName;
+/**
+ * One kind of change. `run` is pure. `N` is the literal name and `W` the shape a control sends
+ * as `call.input`; `I` is what `parse` makes of it, which is often a different type.
+ */
+export interface OperationDef<I, N extends OperationName = OperationName, W = unknown> {
+  name: N;
+  /**
+   * Type-only: the shape of `call.input` a control passes, which `TypedOperationCall` checks at
+   * call sites. Set it with `callInput<W>()`; it has no value at run time.
+   */
+  callInput?: W | undefined;
   /**
    * Reads input from a control, the assistant or the API.
    * @throws {OperationInputError} Naming the field that does not parse.
@@ -43,7 +51,7 @@ export interface NoticedProject {
 }
 
 /** An operation of any input type, as the registry holds it. */
-export type AnyOperationDef = OperationDef<unknown>;
+export type AnyOperationDef = OperationDef<unknown, OperationName, unknown>;
 
 /** A request to run the operation `name` on `input`, as a control or the assistant sends it. */
 export interface OperationCall {

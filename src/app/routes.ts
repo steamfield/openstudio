@@ -1,6 +1,3 @@
-import { type Dispatch, useEffect } from 'react';
-import type { EditorAction } from '../editor/state/state';
-
 /** The four tabs of the Visualize step, in the order the inspector shows them. */
 export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as const;
 
@@ -139,9 +136,4 @@ export interface StepFooterRoutes {
 export function stepFooter(route: EditorRoute, hasData: boolean): StepFooterRoutes {
   const proceed = hasData || route.name === 'data' ? nextRoute(route) : null;
   return { back: previousRoute(route), proceed };
-}
-
-/** Records each Visualize tab the route opens, so the step link can return to it. */
-export function useRouteMemory(route: EditorRoute, dispatch: Dispatch<EditorAction>): void {
-  useEffect(() => dispatch({ type: 'routeChanged', route }), [route, dispatch]);
 }

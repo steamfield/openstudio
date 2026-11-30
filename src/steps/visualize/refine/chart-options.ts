@@ -11,19 +11,6 @@ import type {
 } from '../../../core/operations/refine-chart-spec';
 import type { SelectOption } from '../../../ui';
 
-/**
- * Chart editing functions shared with operation tests.
- * @throws {OperationRefusedError} From checkedEncoding when the new roles cannot draw the observations.
- */
-export {
-  checkedEncoding,
-  withAreaComparison,
-  withCategoryOrder,
-  withDataLabels,
-  withEndpointLabels,
-  withZeroBaseline,
-} from '../../../core/operations/refine-chart-spec';
-
 /** "Endpoint labels": automatic, shown, or hidden. */
 export type EndpointLabelsChoice = Parameters<typeof withEndpointLabels>[1];
 /** "Data labels": automatic, hidden, every value, or the endpoints. */

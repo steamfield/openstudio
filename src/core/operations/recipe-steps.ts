@@ -9,7 +9,14 @@ import { isPlainObjectList } from '../project-format/fields';
 import { stepLabel } from '../recipe/labels';
 import { summaryField } from '../recipe/summarize';
 import type { RecipeStep, SortKey } from '../recipe/types';
-import { defineOperation, readNumber, readObject, readOneOf, readString } from './define';
+import {
+  callInput,
+  defineOperation,
+  readNumber,
+  readObject,
+  readOneOf,
+  readString,
+} from './define';
 import { filterValueText } from './recipe-filter';
 import {
   type AnyOperationDef,
@@ -198,21 +205,24 @@ function stepName(project: StudioProject, id: string): string {
 }
 
 /** The recipe list operations, in the registry through `AREA_OPERATIONS`. */
-export const recipeStepOperations: readonly AnyOperationDef[] = [
+export const recipeStepOperations = [
   defineOperation({
     name: 'recipe.setSort',
+    callInput: callInput<SetSortInput>(),
     parse: readSetSort,
     label: sortLabel,
     run: setSort,
   }),
   defineOperation({
     name: 'recipe.removeStep',
+    callInput: callInput<RemoveStepInput>(),
     parse: (input): RemoveStepInput => ({ id: readString(input, 'id') }),
     label: ({ id }, project) => `Remove the step “${stepName(project, id)}”`,
     run: removeStep,
   }),
   defineOperation({
     name: 'recipe.moveStep',
+    callInput: callInput<MoveStepInput>(),
     parse: (input): MoveStepInput => ({
       id: readString(input, 'id'),
       to: readNumber(input, 'to'),
@@ -223,4 +233,4 @@ export const recipeStepOperations: readonly AnyOperationDef[] = [
     },
     run: moveStep,
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

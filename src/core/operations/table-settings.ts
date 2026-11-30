@@ -1,7 +1,7 @@
 /** Table-wide operations: the default sort, the sticky first column and the totals row. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { readBoolean, readObject, readOneOf } from './define';
+import { callInput, readBoolean, readObject, readOneOf } from './define';
 import { requireShownField, tableOperation } from './table-target';
 import { type AnyOperationDef, OperationInputError } from './types';
 
@@ -43,15 +43,20 @@ function withFlag(spec: TableSpec, key: 'stickyFirstColumn' | 'totalRow', on: bo
 }
 
 /** `table.setSort`, `table.setStickyFirstColumn` and `table.setTotalRow`, in registry order. */
-export const tableSettingsOperations: readonly AnyOperationDef[] = [
+export const tableSettingsOperations = [
   tableOperation({
     name: 'table.setSort',
+    callInput: callInput<
+      | { column: null; direction?: Sort['direction'] }
+      | ({ column: string } & Pick<Sort, 'direction'>)
+    >(),
     parse: readSort,
     label: sortLabel,
     edit: withSort,
   }),
   tableOperation({
     name: 'table.setStickyFirstColumn',
+    callInput: callInput<{ sticky: boolean }>(),
     parse: (input) => readBoolean(input, 'sticky'),
     label: (sticky) =>
       sticky ? 'Keep the first column in view' : 'Let the first column scroll away',
@@ -59,8 +64,9 @@ export const tableSettingsOperations: readonly AnyOperationDef[] = [
   }),
   tableOperation({
     name: 'table.setTotalRow',
+    callInput: callInput<{ show: boolean }>(),
     parse: (input) => readBoolean(input, 'show'),
     label: (show) => (show ? 'Show a totals row' : 'Hide the totals row'),
     edit: (spec, show) => withFlag(spec, 'totalRow', show),
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

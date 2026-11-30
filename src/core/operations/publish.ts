@@ -6,7 +6,7 @@ import { updateSpec } from '../project';
 import { isPlainObject, isPlainObjectList, isStringList } from '../project-format/fields';
 import { columnPhrase } from '../shipped-data';
 import { isSupported, type SupportedSpec } from '../spec-kind';
-import { defineOperation, readColumnNames } from './define';
+import { callInput, defineOperation, readColumnNames } from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const STALE_FIX_MESSAGE = 'The document changed. Close this preview and run the review again.';
@@ -75,15 +75,17 @@ function namedColumns(columns: readonly string[]): string {
 }
 
 /** Every operation in this area, in the order the registry lists them. */
-export const publishOperations: readonly AnyOperationDef[] = [
+export const publishOperations = [
   defineOperation({
     name: 'publish.applyFix',
+    callInput: callInput<{ patch: SpecPatch }>(),
     parse: readPatch,
     label: (patch) => patch.label,
     run: (project, patch) => updateSpec(project, applyPublishFix(project.spec, patch)),
   }),
   defineOperation({
     name: 'published.setColumns',
+    callInput: callInput<{ columns: 'chart' | string[] }>(),
     parse(input) {
       const columns = isPlainObject(input) ? input.columns : undefined;
       if (columns === 'chart') return columns;
@@ -101,6 +103,7 @@ export const publishOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'published.setGetTheData',
+    callInput: callInput<{ columns: string[] }>(),
     parse: (input) => readColumnNames(input, 'columns'),
     label: (columns) => `Offer ${namedColumns(columns)} in Get the data`,
     run: (project, getTheData) => ({
@@ -108,4 +111,4 @@ export const publishOperations: readonly AnyOperationDef[] = [
       published: { columns: 'chart', ...project.published, getTheData },
     }),
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

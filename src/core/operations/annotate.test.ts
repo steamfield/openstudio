@@ -1,15 +1,21 @@
-import type { ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
+import type { Annotation, ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { type AnnotationDraft, annotationFrom } from '../../steps/visualize/annotate/annotations';
 import { expectBadInput, expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { rates } from '../../test/fixtures/phase-3-projects';
-import { applyElementEdit } from '../edit';
 import { newProject, updateSpec } from '../project';
+import type { AnnotationDraft } from './annotate';
 import type { OperationName } from './types';
 
 const draft: AnnotationDraft = { kind: 'text', axis: 'y', x: '2024-01-01', y: '0.3', text: 'Peak' };
-const peak = annotationFrom(rates, draft, 'peak');
-const previous = annotationFrom(rates, { ...draft, text: 'Earlier' }, 'earlier');
+const peak: Annotation = {
+  id: 'peak',
+  type: 'text',
+  x: '2024-01-01',
+  y: 0.3,
+  text: 'Peak',
+  responsive: false,
+};
+const previous: Annotation = { ...peak, id: 'earlier', text: 'Earlier' };
 const annotated: ChartSpec = { ...rates, annotations: [previous, peak] };
 const project = newProject(annotated);
 
@@ -43,7 +49,7 @@ describe('Annotate operations', () => {
       { name: 'annotation.add', input: { draft } },
       updateSpec(start, {
         ...rates,
-        annotations: [previous, annotationFrom(rates, draft, 'phase-3-id')],
+        annotations: [previous, { ...peak, id: 'phase-3-id' }],
       }),
       'Add the note “Peak”',
     );
@@ -78,14 +84,24 @@ const title: EditTransaction = {
 };
 
 describe('canvas transactions', () => {
-  it.each([
-    ['annotation:peak', move, 'Move the note “Peak”'],
-    ['chrome:title', title, 'Edit the title'],
-  ])('%s applies the authored edit transaction', (target, transaction, label) => {
+  it.each<[string, EditTransaction, ChartSpec, string]>([
+    [
+      'annotation:peak',
+      move,
+      { ...annotated, annotations: [previous, { ...peak, y: 0.4 }] },
+      'Move the note “Peak”',
+    ],
+    [
+      'chrome:title',
+      title,
+      { ...annotated, chrome: { ...annotated.chrome, title: 'Trends by year' } },
+      'Edit the title',
+    ],
+  ])('%s applies the authored edit transaction', (target, transaction, next, label) => {
     expectEdit(
       project,
       { name: 'canvas.edit', input: { target, transaction } },
-      updateSpec(project, applyElementEdit(annotated, transaction)),
+      updateSpec(project, next),
       label,
     );
   });

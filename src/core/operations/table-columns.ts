@@ -1,7 +1,7 @@
 /** Column layout operations: a column's alignment and width. */
 
-import { readObject, readOneOf } from './define';
-import { columnOperation, type TableColumn } from './table-target';
+import { callInput, readObject, readOneOf } from './define';
+import { type ColumnTargetInput, columnOperation, type TableColumn } from './table-target';
 import { type AnyOperationDef, OperationInputError } from './types';
 
 /** The alignments a column accepts; `auto` follows the engine's default for the column's type. */
@@ -43,9 +43,10 @@ function withWidth(column: TableColumn, width: number | null): TableColumn {
 }
 
 /** `tableColumn.setAlign` and `tableColumn.setWidth`, in registry order. */
-export const tableColumnLayoutOperations: readonly AnyOperationDef[] = [
+export const tableColumnLayoutOperations = [
   columnOperation({
     name: 'tableColumn.setAlign',
+    callInput: callInput<ColumnTargetInput & { align: Alignment }>(),
     parse: (input) => readOneOf(input, 'align', ALIGNMENTS),
     label: (heading, align) =>
       align === 'auto'
@@ -56,6 +57,7 @@ export const tableColumnLayoutOperations: readonly AnyOperationDef[] = [
   }),
   columnOperation({
     name: 'tableColumn.setWidth',
+    callInput: callInput<ColumnTargetInput & { width: number | null }>(),
     parse: readWidth,
     label: (heading, width) =>
       width === null
@@ -66,4 +68,4 @@ export const tableColumnLayoutOperations: readonly AnyOperationDef[] = [
         ? column
         : withWidth(column, width),
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

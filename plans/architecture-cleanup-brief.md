@@ -1,6 +1,6 @@
 # Brief: architecture and test cleanup before phase 1 sprints
 
-> **Status:** PROPOSED (2026-11-29). Not started. Run after the data-grid and tables sprints merge (both are editing `src/core/operations/` now) and before RFC 05's sprint, so the operations 05 to 07 add are typed and tested this way from the start.
+> **Status:** DONE on branch `cleanup/architecture` (2026-11-29), full gate green (lint, typecheck, 2028 Vitest, 59 Playwright); awaiting merge to main. Item 5 measured: on the production build at 4x CPU throttle, each hovered-year change on a 5-series line chart with Refine open ran a 58-70 ms React task; with the selection in the canvas there are none. Item 2 adds a type-only `callInput` per operation, since `parse` returns the parsed value rather than what a control sends; nothing checks `callInput` against `parse`.
 > **Source:** an outside architecture review (2026-11-29), each finding checked against the code before it went in here. Findings left out, and why, are at the end.
 
 Repo: `/Users/riley/Projects/openstudio`. One branch, cut from main. Read `AGENTS.md`, `.claude/rules/testing.md`, `docs/testing.md` and `docs/architecture.md` first. No behavior or copy changes except where an item says so.

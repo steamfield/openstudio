@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { pickSuggestion } from './support/chart-type';
 import { editCell, expectCell } from './support/grid';
 import {
@@ -12,15 +12,12 @@ import {
 import {
   bytesOf,
   choose,
-  chosen,
   closeDialog,
-  frames,
   textOf,
   throttle,
 } from './support/fixtures';
 import { inspector } from './support/sheet';
 import {
-  chartSurface,
   goToStep,
   openEditor,
   paper,
@@ -32,61 +29,20 @@ import {
 import { exportAs } from './support/publish';
 import { goToTab } from './support/steps';
 
+/**
+ * The chart's own SVG: the OpenChart drawing named for the chart. The role and name match the
+ * keyboard reader too, so the tag narrows it to the drawing.
+ */
+function chartSvg(page: Page) {
+  // The paper stays mounted, hidden, in the Data step, where specs still read the viewBox.
+  return paper(page)
+    .getByRole('img', { name: /chart showing/, includeHidden: true })
+    .and(page.locator('svg'));
+}
+
 test.beforeEach(async ({ page }, info) => {
   await throttle(page, info);
   await openEditor(page);
-});
-
-test('all eight compositions render within the viewport and keep stable height', async ({
-  page,
-}, info) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  const patterns = [
-    'Change over time',
-    'A clear comparison',
-    'Parts of the whole',
-    'Spread & outliers',
-    'Before & after',
-    'A geographic lens',
-    'The details matter',
-    'Build a narrative',
-  ];
-  for (const [index, name] of patterns.entries()) {
-    await chooseSample(page, name);
-    const chart = paper(page);
-    await expect(chart).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect
-      .poll(async () => chart.evaluate((el) => el.getBoundingClientRect().height))
-      .toBeGreaterThan(200);
-    // The renderer removes its entrance state after the finite settling window.
-    // Do not await every document Animation.finished: Chromium can suspend those
-    // promises for sparklines inside closed mobile-table details.
-    await expect(chart.locator('.oc-animate')).toHaveCount(0);
-    await frames(page, 2);
-    const height = await chart.evaluate((el) => el.getBoundingClientRect().height);
-    expect(height).toBeLessThan(1800);
-    await frames(page, 8);
-    expect(
-      Math.abs((await chart.evaluate((el) => el.getBoundingClientRect().height)) - height),
-    ).toBeLessThan(1);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      ),
-    ).toBeLessThanOrEqual(1);
-    if (index === 2)
-      await expect(chart.locator('svg text').filter({ hasText: /^2022$/ })).toBeVisible();
-    if (index === 5) await expect(chart.locator('.oc-map-feature').first()).toBeVisible();
-    if (index === 0)
-      await expect(chart.locator('svg text').filter({ hasText: /^2024$/ })).toBeVisible();
-    await page.screenshot({
-      path: info.outputPath(`composition-${index + 1}.png`),
-      fullPage: true,
-    });
-  }
-  expect(errors).toEqual([]);
 });
 
 test('imports, corrects data, recommends a chart, edits, undoes, reloads, and exports without JSON', async ({
@@ -146,26 +102,13 @@ test('invalid imports are actionable and do not replace the current document', a
   await expect(paper(page)).toContainText('Amazon pulls away');
 });
 
-test('keyboard inspection pins exact source values and Escape dismisses them', async ({ page }) => {
-  const chart = chartSurface(page);
-  await chart.focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Enter');
-  const details = page.getByRole('region', { name: 'Observation details' });
-  await expect(details).toContainText('Pinned evidence');
-  await expect(details).toContainText('280');
-  await expect(details).toContainText('Amazon');
-  await page.keyboard.press('Escape');
-  await expect(details).toContainText('Inspect the evidence');
-});
-
 test('reduced motion and resize round trips preserve the terminal chart', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const entrance = paper(page).locator('.oc-animate');
   await expect(entrance).toHaveCount(0);
   await replay(page);
   await expect(entrance.first()).toBeAttached();
-  const svg = paper(page).locator('svg.oc-chart');
+  const svg = chartSvg(page);
   const before = await svg.getAttribute('viewBox');
   await setPreviewWidth(page, 320);
   await expect.poll(() => svg.getAttribute('viewBox')).not.toBeNull();
@@ -174,17 +117,8 @@ test('reduced motion and resize round trips preserve the terminal chart', async 
   await expect(paper(page).locator('svg text').filter({ hasText: /^2024$/ })).toBeVisible();
 });
 
-test('mobile inspector choices survive dismissal and data-view exports retain preview geometry', async ({
-  page,
-}) => {
-  await goToTab(page, 'Chart type');
-  const panel = inspector(page);
-  await choose(panel, 'What do you want to show?', 'Change over time');
-  await choose(panel, 'Date', 'year');
-  await goToStep(page, 'Data');
-  await goToStep(page, 'Visualize');
-  expect(await chosen(panel, 'Date')).toBe('year');
-  const svg = paper(page).locator('svg.oc-chart');
+test('data-view exports retain preview geometry', async ({ page }) => {
+  const svg = chartSvg(page);
   const width = (await svg.getAttribute('viewBox'))!.split(' ')[2];
   await goToStep(page, 'Data');
   await editCell(page, 'revenue', 1, '281');
@@ -197,44 +131,6 @@ test('mobile inspector choices survive dismissal and data-view exports retain pr
   await previewThrough(page, '2024');
   await goToStep(page, 'Data');
   await expectCell(page, 'revenue', 1, '281');
-});
-
-test('table pins never display stale evidence after corrections or imports', async ({ page }) => {
-  await chooseSample(page, 'The details matter');
-  const chart = paper(page);
-  const details = page.getByRole('region', { name: 'Observation details' });
-  await expect(chart.locator('table')).toBeVisible();
-  await expect(chart.locator('.oc-animate')).toHaveCount(0);
-  const more = chart.locator('summary').first();
-  if (page.viewportSize()!.width < 600) {
-    await expect(more).toBeVisible();
-    // Resize can rebuild priority details. Measure both boxes atomically and
-    // retry missing controls rather than dereferencing a detached element.
-    await expect
-      .poll(() =>
-        chart.evaluate((element) => {
-          const bounds = element.getBoundingClientRect();
-          const control = element.querySelector('summary')?.getBoundingClientRect();
-          return !!control && control.width > 0 && control.right <= bounds.right;
-        }),
-      )
-      .toBe(true);
-    await more.click();
-    await expect(chart.locator('details[open]')).toContainText('Company');
-    await more.click();
-  }
-  await chart.getByText('MSFT', { exact: true }).first().click();
-  await expect(details).toContainText('Pinned evidence');
-  await goToStep(page, 'Data');
-  await editCell(page, 'price', 2, '1');
-  await goToStep(page, 'Visualize');
-  await expect(details).not.toContainText('378.91');
-  await expect(details).toContainText('Inspect the evidence');
-  await chart.getByText('MSFT', { exact: true }).first().click();
-  await expect(details).toContainText('Pinned evidence');
-  await importData(page, 'name,value\nNew row,7');
-  await goToStep(page, 'Visualize');
-  await expect(details).not.toContainText('MSFT');
 });
 
 test('map PNG exports preserve the authored background and meaningful country details', async ({

@@ -1,7 +1,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { updateSpec } from '../project';
 import { chartOf } from '../spec-kind';
-import { defineOperation, readBoolean, readOneOf } from './define';
+import { callInput, defineOperation, readBoolean, readOneOf } from './define';
 import { type AnyOperationDef, OperationRefusedError } from './types';
 
 /**
@@ -22,9 +22,10 @@ export function withMotion(chart: ChartSpec, value: MotionChoice): ChartSpec {
 }
 
 /** Every operation in this area, in the order the registry lists them. */
-export const layoutOperations: readonly AnyOperationDef[] = [
+export const layoutOperations = [
   defineOperation({
     name: 'layout.setMotion',
+    callInput: callInput<{ choice: MotionChoice }>(),
     parse: (input) => readOneOf(input, 'choice', MOTION_CHOICES),
     label: (choice) => `Set motion to ${choice === 'default' ? 'standard' : choice}`,
     run(project, choice) {
@@ -36,8 +37,9 @@ export const layoutOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'layout.setWatermark',
+    callInput: callInput<{ watermark: boolean }>(),
     parse: (input) => readBoolean(input, 'watermark'),
     label: (watermark) => `${watermark ? 'Show' : 'Hide'} the OpenChart attribution`,
     run: (project, watermark) => updateSpec(project, { ...project.spec, watermark }),
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

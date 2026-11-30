@@ -3,10 +3,10 @@ import { newProject, type StudioProject } from '../../core/project';
 import {
   type EditorAction,
   type EditorState,
-  EMPTY_SELECTION,
   editorReducer,
   initialEditorState,
 } from '../../editor/state/state';
+import { EMPTY_SELECTION } from '../../editor/state/selection';
 import { revenueSpec } from '../../samples/patterns';
 
 /** Values and builders shared by the editor reducer's tests. */

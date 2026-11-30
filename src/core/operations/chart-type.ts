@@ -15,7 +15,14 @@ import {
 } from '../composition';
 import { type StudioProject, updateSpec } from '../project';
 import { chartOf, type SupportedSpec } from '../spec-kind';
-import { defineOperation, readObject, readOneOf, readOptional, readString } from './define';
+import {
+  callInput,
+  defineOperation,
+  readObject,
+  readOneOf,
+  readOptional,
+  readString,
+} from './define';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 interface SuggestionQuery {
@@ -132,7 +139,7 @@ function compositionLabel(type: Composition, { x, y }: CompositionRoles): string
 }
 
 /** Every operation in this area, in the order the registry lists them. */
-export const chartTypeOperations: readonly AnyOperationDef[] = [
+export const chartTypeOperations = [
   /**
    * Chooses a chart `type` using optional draft `roles`.
    * When `roles` is omitted, the operation uses the project's current encoding roles.
@@ -140,6 +147,7 @@ export const chartTypeOperations: readonly AnyOperationDef[] = [
    */
   defineOperation({
     name: 'chartType.choose',
+    callInput: callInput<{ type: Composition; roles?: CompositionRoles }>(),
     parse(input) {
       return {
         type: readComposition(input),
@@ -154,6 +162,7 @@ export const chartTypeOperations: readonly AnyOperationDef[] = [
   }),
   defineOperation({
     name: 'chartType.compose',
+    callInput: callInput<{ type: Composition; roles: CompositionRoles }>(),
     parse: (input) => ({
       type: readComposition(input),
       roles: readCompositionRoles(input),
@@ -171,6 +180,7 @@ export const chartTypeOperations: readonly AnyOperationDef[] = [
    */
   defineOperation({
     name: 'chartType.applySuggestion',
+    callInput: callInput<{ id: string; question?: DesignQuestion; roles?: RecommendationRoles }>(),
     parse: readSuggestionInput,
     label: (input, project) => `Use the suggestion “${findSuggestion(project.spec, input).title}”`,
     run(project, input) {
@@ -179,4 +189,4 @@ export const chartTypeOperations: readonly AnyOperationDef[] = [
       throw new OperationRefusedError('This suggestion uses a chart type the editor cannot show.');
     },
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

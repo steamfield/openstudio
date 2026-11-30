@@ -13,7 +13,7 @@ import {
   useReducer,
   useRef,
 } from 'react';
-import { chartHash, type EditorRoute, useRouteMemory } from '../app/routes';
+import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore } from '../app/StoreProvider';
 import { redoLabel as nextRedoLabel, undoLabel as nextUndoLabel } from '../core/history';
 import { AuthoringDrafts } from './AuthoringDrafts';
@@ -46,6 +46,7 @@ import {
   initialEditorState,
 } from './state/state';
 import { useChartLock } from './useChartLock';
+import { useRouteMemory } from './useRouteMemory';
 
 /** Props for {@link EditorProvider}. */
 export interface EditorProviderProps {

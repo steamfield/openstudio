@@ -71,7 +71,7 @@ describe('importTable', () => {
         project: replaceSource(revenue, imported, mapping),
         label: 'Replace data',
       },
-      { type: 'imported', kind: 'replace' },
+      { type: 'imported' },
     ]);
     expect(navigated).toEqual([{ name: 'data' }]);
   });

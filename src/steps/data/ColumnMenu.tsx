@@ -8,7 +8,7 @@
 
 import type { JSX, ReactElement } from 'react';
 import type { FieldType } from '../../core/document';
-import type { OperationCall } from '../../core/operations/types';
+import type { TypedOperationCall } from '../../core/operations/registry';
 import { readValue } from '../../core/reading/cells';
 import { formatExample } from '../../core/reading/format-label';
 import { numberText, PLAIN_NUMBER } from '../../core/reading/numbers';
@@ -34,7 +34,7 @@ export interface ColumnMenuProps {
   /** Opens the rename dialog for the column. */
   onRename(): void;
   /** Applies one operation as one undo step; false when it is refused. */
-  onApply(call: OperationCall): boolean;
+  onApply(call: TypedOperationCall): boolean;
 }
 
 const READ_AS: readonly { type: FieldType; label: string }[] = [

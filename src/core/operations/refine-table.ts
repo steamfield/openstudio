@@ -7,8 +7,9 @@ import {
   type CellVisualization,
   cellVisualizationFit,
 } from '../table/cell-fit';
-import { readBoolean, readNumber, readOneOf, readOptional, readString } from './define';
+import { callInput, readBoolean, readNumber, readOneOf, readOptional, readString } from './define';
 import {
+  type ColumnTargetInput,
   columnHeading,
   columnOperation,
   findColumnIndex,
@@ -181,33 +182,38 @@ function requireFit(spec: TableSpec, index: number, value: CellVisualization): v
 }
 
 /** Table reading and column operations, in registry order. */
-export const tableRefineOperations: readonly AnyOperationDef[] = [
+export const tableRefineOperations = [
   tableOperation({
     name: 'table.setSearch',
+    callInput: callInput<{ search: boolean }>(),
     parse: (input) => readBoolean(input, 'search'),
     label: (search) => `${search ? 'Show' : 'Hide'} table search`,
     edit: (spec, search) => ({ ...spec, search }),
   }),
   tableOperation({
     name: 'table.setRowsPerPage',
+    callInput: callInput<{ rowsPerPage: number }>(),
     parse: readPageSize,
     label: (size) => (size === 0 ? 'Show all table rows' : `Show ${size} rows per page`),
     edit: withRowsPerPage,
   }),
   tableOperation({
     name: 'table.setPhoneLayout',
+    callInput: callInput<{ layout: (typeof PHONE_LAYOUTS)[number] }>(),
     parse: (input) => readOneOf(input, 'layout', PHONE_LAYOUTS),
     label: (layout) => PHONE_LAYOUT_LABELS[layout],
     edit: (spec, mobileLayout) => ({ ...spec, mobileLayout }),
   }),
   columnOperation({
     name: 'tableColumn.setHeading',
+    callInput: callInput<ColumnTargetInput & { heading: string }>(),
     parse: (input) => readString(input, 'heading'),
     label: (previous, heading) => `Set the ${previous} column heading to “${heading}”`,
     edit: (column, label) => ({ ...column, label }),
   }),
   columnOperation({
     name: 'tableColumn.setPriority',
+    callInput: callInput<ColumnTargetInput & { priority: number }>(),
     parse: readPriority,
     label: (heading, priority) =>
       `Set the ${heading} column priority to ${PRIORITY_LABELS[priority]}`,
@@ -215,12 +221,14 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
   }),
   columnOperation({
     name: 'tableColumn.setSortable',
+    callInput: callInput<ColumnTargetInput & { sortable: boolean }>(),
     parse: (input) => readBoolean(input, 'sortable'),
     label: (heading, sortable) => `${sortable ? 'Allow' : 'Disable'} sorting by ${heading}`,
     edit: (column, sortable) => ({ ...column, sortable }),
   }),
   columnOperation({
     name: 'tableColumn.setFormat',
+    callInput: callInput<ColumnTargetInput & { format?: string | undefined }>(),
     parse: readColumnFormat,
     label: (heading, format) =>
       format === undefined
@@ -238,6 +246,7 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
   }),
   columnOperation({
     name: 'tableColumn.setCellVisualization',
+    callInput: callInput<ColumnTargetInput & { visualization: CellVisualization }>(),
     parse: (input) => readOneOf(input, 'visualization', CELL_VISUALIZATIONS),
     label: (heading, value) => `Show the ${heading} column as ${CELL_LABELS[value]}`,
     edit(column, value, spec, index) {
@@ -247,8 +256,9 @@ export const tableRefineOperations: readonly AnyOperationDef[] = [
   }),
   tableOperation({
     name: 'tableColumn.moveEarlier',
+    callInput: callInput<ColumnTargetInput>(),
     parse: readColumnTarget,
     label: (target, spec) => `Move the ${columnHeading(spec, target)} column earlier`,
     edit: (spec, target) => moveColumnEarlier(spec, findColumnIndex(spec, target)),
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

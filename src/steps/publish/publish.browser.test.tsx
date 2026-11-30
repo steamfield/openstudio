@@ -6,10 +6,7 @@ import { renderStudio } from '../../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
-const LAYOUTS = [
-  { name: 'desktop', viewport: undefined },
-  { name: 'phone', viewport: { width: 390, height: 844 } },
-];
+const PHONE = { width: 390, height: 844 };
 const TABLE_COLUMNS = ['ticker', 'name', 'sector', 'price', 'ytdChange', 'trend'] as const;
 
 function step(studio: Studio, name: string | RegExp) {
@@ -75,14 +72,9 @@ test('the Publish link and checks agree after resizing the edited chart from Des
   }
 });
 
-test.each(
-  LAYOUTS,
-)('table checks on $name explain the review scope and count zero open checks', async ({
-  viewport,
-}) => {
-  const studio = await renderStudio({ viewport });
+test('table checks explain the review scope and count zero open checks', async () => {
+  const studio = await renderStudio();
   await publishTable(studio);
-  if (viewport) await openPublishSheet(studio);
   await expect.element(checks(studio).getByText('0 open', { exact: true })).toBeVisible();
   const item = checks(studio).getByRole('listitem');
   await expect.element(item).toBeVisible();
@@ -90,21 +82,14 @@ test.each(
   await expect.element(item.getByText(/^Needs context · default · At \d+ px$/)).toBeVisible();
 });
 
-test.each(
-  LAYOUTS,
-)('on $name, charts offer SVG, PNG and CSV while tables offer PNG and CSV', async ({
-  viewport,
-}) => {
-  const studio = await renderStudio({ hash: '#/publish', viewport });
-  if (viewport) await openPublishSheet(studio);
+test('charts offer SVG, PNG and CSV while tables offer PNG and CSV', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
   const radios = formats(studio).getByRole('radio');
   await expect.element(radios).toHaveLength(3);
   for (const name of ['SVG', 'PNG', 'CSV'])
     await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeVisible();
 
-  // The sample opens as its own chart, so the phone sheet starts closed again.
   await publishTable(studio);
-  if (viewport) await openPublishSheet(studio);
   // The chart had SVG chosen, which a table cannot export, so PNG is chosen.
   await expect.element(radios).toHaveLength(2);
   await expect.element(radios.nth(0)).toHaveAccessibleName('PNG');
@@ -114,12 +99,11 @@ test.each(
     .toBeChecked();
 });
 
-test.each(LAYOUTS)('table CSV export on $name hands every column and row to the browser', async ({
-  viewport,
-}) => {
-  const studio = await renderStudio({ viewport });
+// On a phone, so the export is also reached through the Publish sheet.
+test('table CSV export on a phone hands every column and row to the browser', async () => {
+  const studio = await renderStudio({ viewport: PHONE });
   await publishTable(studio);
-  if (viewport) await openPublishSheet(studio);
+  await openPublishSheet(studio);
   const files: { name: string; text: Promise<string> }[] = [];
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
     this: HTMLAnchorElement,

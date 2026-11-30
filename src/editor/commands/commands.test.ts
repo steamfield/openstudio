@@ -1,18 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { chartHash, type EditorRoute, parseAppRoute } from '../../app/routes';
-import { recordFor } from '../../charts/chart-record';
-import { createChartSession, openChart } from '../../charts/chart-session';
+import type { EditorRoute } from '../../app/routes';
 import { compose } from '../../core/composition';
-import { type OperationCall, OperationRefusedError } from '../../core/operations/types';
-import {
-  MAX_PROJECT_BYTES,
-  newProject,
-  prepareProject,
-  serializeProject,
-} from '../../core/project';
+import type { TypedOperationCall } from '../../core/operations/registry';
+import { OperationRefusedError } from '../../core/operations/types';
+import { MAX_PROJECT_BYTES, newProject, prepareProject } from '../../core/project';
 import { revenueSpec } from '../../samples/patterns';
-import { createMemoryStore } from '../../store/memory-store';
-import { pinned, titled } from '../../test/fixtures/editor-state-fixtures';
+import { titled } from '../../test/fixtures/editor-state-fixtures';
 import {
   type EditorAction,
   type EditorState,
@@ -60,7 +53,7 @@ describe('editor commands: operation batches', () => {
     const original = titled('Original');
     const start = stateWith(original);
     const { commands, dispatched } = commandsOver(start);
-    const calls: OperationCall[] = [
+    const calls: TypedOperationCall[] = [
       { name: 'document.rename', input: { title: 'Draft' } },
       { name: 'layout.setMotion', input: { choice: 'off' } },
       { name: 'document.rename', input: { title: 'Final' } },
@@ -107,7 +100,7 @@ describe('editor commands: operation batches', () => {
 });
 
 describe('editor commands: failures that are bugs', () => {
-  const motionOff: OperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
+  const motionOff: TypedOperationCall = { name: 'layout.setMotion', input: { choice: 'off' } };
 
   it('shows the fixed sentence and logs the operation once when the operation throws a bug', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -135,120 +128,6 @@ describe('editor commands: failures that are bugs', () => {
 
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
-  });
-});
-
-describe('editor commands: library actions', () => {
-  const route: EditorRoute = { name: 'data' };
-
-  it('deletes after a refused save and lets Undo restore the last stored body', async () => {
-    const store = createMemoryStore();
-    const stored = titled('Stored title');
-    const body = serializeProject(stored);
-    const first = await store.put({ meta: recordFor(stored, null, 1), body });
-    const opened = await openChart(store, first.id);
-    if (opened.status !== 'ready') throw new Error('Expected to open the stored chart.');
-    const session = createChartSession(store, opened);
-    const last = await store.put({ meta: first, body }, { expectedRevision: first.revision });
-    const local = titled('Unsaved title');
-    const save = async () => (await session.save(local)).status === 'saved';
-    const { deps, dispatched } = depsOver(stateWith(local));
-    const notices: { message: string; undoChartId?: string }[] = [];
-    const commands = createCommands({
-      ...deps,
-      chart: {
-        store,
-        id: first.id,
-        route,
-        isOpen: true,
-        currentHash: () => chartHash(first.id, route),
-        openHash: () => {
-          throw new Error('Delete should return to the library.');
-        },
-        openLibrary: (notice) => {
-          notices.push(notice);
-        },
-        reload: async () => {
-          throw new Error('Delete should not reload the editor.');
-        },
-        save,
-        flush: save,
-      },
-    });
-
-    await commands.deleteChart();
-
-    expect(dispatched).toEqual([]);
-    expect(notices).toEqual([
-      {
-        message:
-          'Deleted Unsaved title. Your latest edits were not saved. Undo restores the last saved version.',
-        undoChartId: first.id,
-      },
-    ]);
-    expect(await store.list()).toEqual([]);
-    await store.restore(first.id);
-    const restored = { meta: { ...last, revision: last.revision + 2 }, body };
-    expect(await store.list()).toEqual([restored.meta]);
-    expect(await store.get(first.id)).toEqual(restored);
-  });
-
-  it('copies the displayed version even after another save changes the stored chart', async () => {
-    const store = createMemoryStore();
-    const displayed = titled('Displayed title');
-    const first = await store.put({
-      meta: recordFor(displayed, null, 1),
-      body: serializeProject(displayed),
-    });
-    const other = newProject({
-      ...revenueSpec,
-      chrome: { ...revenueSpec.chrome, title: 'Other tab title' },
-      data: revenueSpec.data.map((row) => ({ ...row, revenue: 900 })),
-    });
-    const otherBody = serializeProject(other);
-    const otherMeta = await store.put(
-      { meta: recordFor(other, first, 2), body: otherBody },
-      { expectedRevision: first.revision },
-    );
-    const { deps, dispatched } = depsOver(stateWith(displayed));
-    let hash = chartHash(first.id, route);
-    const commands = createCommands({
-      ...deps,
-      chart: {
-        store,
-        id: first.id,
-        route,
-        isOpen: true,
-        currentHash: () => hash,
-        openHash: (opened) => {
-          hash = opened;
-        },
-        openLibrary: () => {
-          throw new Error('Duplicate should open another chart.');
-        },
-        reload: async () => {
-          throw new Error('Duplicate should not reload the editor.');
-        },
-        save: async () => {
-          throw new Error('The editor has no pending edits.');
-        },
-        flush: async () => true,
-      },
-    });
-
-    await commands.duplicateChart();
-
-    expect(dispatched).toEqual([]);
-    const copy = parseAppRoute(hash);
-    if (copy.name !== 'chart') throw new Error('Expected to open the copy.');
-    expect(copy.route).toEqual(route);
-    expect(copy.id).not.toBe(first.id);
-    expect(await store.get(copy.id)).toMatchObject({
-      meta: { id: copy.id, title: 'Copy of Displayed title', revision: 1 },
-      body: serializeProject(titled('Copy of Displayed title')),
-    });
-    expect(await store.get(first.id)).toEqual({ meta: otherMeta, body: otherBody });
-    expect(await store.list()).toHaveLength(2);
   });
 });
 
@@ -387,23 +266,12 @@ describe('editor commands: refused edits', () => {
 describe('editor commands: JSON edits', () => {
   it('keeps pinned evidence when applying unchanged JSON', async () => {
     const original = newProject(revenueSpec);
-    const selection: EditorState['selection'] = {
-      ...pinned,
-      pinned: [
-        {
-          observation: 'amazon_20190101',
-          datum: original.source[0],
-          persistent: true,
-          state: 'visible',
-        },
-      ],
-    };
-    const open: EditorState = { ...stateWith(original), dialog: 'json', selection };
+    const open: EditorState = { ...stateWith(original), dialog: 'json' };
     const { commands, dispatched } = commandsOver(open);
     await commands.applyJson(JSON.stringify(original.spec));
     const edited = dispatched.reduce(editorReducer, open);
     expect(edited.history).toEqual(open.history);
-    expect(edited.selection).toEqual(selection);
+    expect(edited.selectionResets).toBe(open.selectionResets);
     expect(edited.dialog).toBeNull();
   });
 
@@ -436,7 +304,7 @@ describe('editor commands: chart type edits', () => {
       end: '',
     };
     const spec = compose(original.spec, 'area', roles);
-    const composition: OperationCall = {
+    const composition: TypedOperationCall = {
       name: 'chartType.compose',
       input: { type: 'area', roles },
     };

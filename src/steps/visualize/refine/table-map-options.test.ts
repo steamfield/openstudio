@@ -1,18 +1,17 @@
 import type { GeoMapSpec, TableSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { moveColumnEarlier, withCellVisualization } from '../../../core/operations/refine-table';
 import { referencePatterns } from '../../../samples/patterns';
 import {
   CELL_VISUALIZATION_OPTIONS,
   cellVisualization,
   columnPriority,
   joinReport,
-  moveColumnEarlier,
   PHONE_LAYOUT_OPTIONS,
   PRIORITY_OPTIONS,
   ROWS_PER_PAGE_OPTIONS,
   rowsPerPage,
   type TableColumn,
-  withCellVisualization,
   withRowsPerPage,
 } from './table-map-options';
 

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { newProject, updateSpec } from '../../core/project';
-import { referencePatterns, revenueSpec } from '../../samples/patterns';
-import { pinned, run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
-import { type EditorAction, type EditorState, EMPTY_SELECTION, initialEditorState } from './state';
+import { revenueSpec } from '../../samples/patterns';
+import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
+import { type EditorAction, type EditorState, initialEditorState } from './state';
 
 describe('editor state: document and history', () => {
   it('starts on the revenue sample with the documented defaults', () => {
@@ -18,7 +18,7 @@ describe('editor state: document and history', () => {
       replay: 0,
       editing: false,
       previewYear: null,
-      selection: EMPTY_SELECTION,
+      selectionResets: 0,
       diagnostics: [],
       tableColumn: null,
       renderError: null,
@@ -57,7 +57,7 @@ describe('editor state: document and history', () => {
   });
 
   it('applies a spec edit within the present project and keeps the selection', () => {
-    const start = { ...initialEditorState(), selection: pinned };
+    const start = initialEditorState();
     const spec = { ...revenueSpec, chrome: { ...revenueSpec.chrome, title: 'Changed' } };
     const project = updateSpec(start.history.present, spec);
     const state = run(start, { type: 'operationApplied', project, label: 'Rename to “Changed”' });
@@ -66,7 +66,7 @@ describe('editor state: document and history', () => {
       { project: start.history.present, label: 'Rename to “Changed”' },
     ]);
     expect(state.autosaveArmed).toBe(true);
-    expect(state.selection).toBe(pinned);
+    expect(state.selectionResets).toBe(start.selectionResets);
   });
 
   it('keeps at most 100 undo steps', () => {
@@ -104,29 +104,17 @@ describe('editor state: document and history', () => {
       ...initialEditorState(),
       roles: { measure: 'revenue' },
       previewYear: '2021',
-      selection: pinned,
       dialog: 'import',
       visualizeTab: 'layout',
     };
-    for (const kind of ['new', 'replace', 'project'] as const) {
-      const state = run(start, { type: 'imported', kind });
-      expect(state).toMatchObject({ roles: {}, previewYear: null, dialog: null });
-      expect(state.selection).toEqual(EMPTY_SELECTION);
-      expect(state.visualizeTab).toBe(kind === 'new' ? 'chart-type' : 'layout');
-    }
-  });
-
-  it('chooses a sample and resets the preview year, roles and selection', () => {
-    const id = referencePatterns[1].id;
-    const start = {
-      ...initialEditorState(),
-      roles: { measure: 'x' },
-      previewYear: '2021',
-      selection: pinned,
-    };
-    const state = run(start, { type: 'sampleChosen', id });
-    expect(state).toMatchObject({ roles: {}, previewYear: null });
-    expect(state.selection).toEqual(EMPTY_SELECTION);
+    const state = run(start, { type: 'imported' });
+    expect(state).toMatchObject({
+      roles: {},
+      previewYear: null,
+      dialog: null,
+      visualizeTab: 'layout',
+    });
+    expect(state.selectionResets).toBe(start.selectionResets + 1);
   });
 
   it('starts as owner with no unsaved edit time', () => {
@@ -256,15 +244,8 @@ describe('editor state: the selected table column', () => {
     expect(state.tableColumn).toBeNull();
   });
 
-  it('closes the column on every kind of import', () => {
-    for (const kind of ['new', 'replace', 'project'] as const) {
-      expect(run(selected, { type: 'imported', kind }).tableColumn).toBeNull();
-    }
-  });
-
-  it('closes the column when a sample is chosen', () => {
-    const state = run(selected, { type: 'sampleChosen', id: referencePatterns[1].id });
-    expect(state.tableColumn).toBeNull();
+  it('closes the column on import', () => {
+    expect(run(selected, { type: 'imported' }).tableColumn).toBeNull();
   });
 });
 

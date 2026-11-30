@@ -12,7 +12,7 @@ import { prepareProject, type StudioProject, sourceIdentityField } from '../proj
 import { isPlainObject } from '../project-format/fields';
 import type { ColumnMeta } from '../project-format/types';
 import { columnFormat, readCell } from '../reading/cells';
-import { defineOperation, readNumber, readObject, readString } from './define';
+import { callInput, defineOperation, readNumber, readObject, readString } from './define';
 import { emptyRows, ROW_LIMIT_SENTENCE, sourceColumnNames } from './source-rows';
 import {
   type AnyOperationDef,
@@ -211,11 +211,12 @@ export function setCells(
 }
 
 /** Every operation in this module, registered by `registry.ts`. */
-export const sourceCellOperations: readonly AnyOperationDef[] = [
+export const sourceCellOperations = [
   defineOperation({
     name: 'data.setCells',
+    callInput: callInput<SetCellsInput>(),
     parse: readSetCells,
     label: setCellsLabel,
     run: setCells,
   }),
-];
+] as const satisfies readonly AnyOperationDef[];

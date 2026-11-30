@@ -104,11 +104,6 @@ export async function isChartOwnedElsewhere(
   const manager = usesDefaultLocks ? defaultLocks() : rest[0];
   if (!manager) return false;
   if (usesDefaultLocks && (localOwnerCounts.get(id) ?? 0) > 0) return false;
-  // These two yields exist only for the in-memory fake lock manager in chart-lock.test.ts,
-  // which frees a lock a few microtasks after release() resolves its hold. Real lock managers
-  // promise no ordering here, so a claim released a moment ago may still show as held.
-  await Promise.resolve();
-  await Promise.resolve();
   const snapshot = await manager.query();
   return (snapshot.held ?? []).some((entry) => entry.name === lockName(id));
 }
