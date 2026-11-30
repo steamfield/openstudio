@@ -89,6 +89,23 @@ describe('workbench document', () => {
       { region: 'South', 'Row count': 1 },
     ]);
   });
+  it('types a column holding JSON objects as text instead of throwing', () => {
+    const rows: Record<string, unknown>[] = [
+      { region: { toString: 'West' }, amount: 1, code: Object.create(null), mixed: 2 },
+      {
+        region: { name: 'East' },
+        amount: 2,
+        code: Object.create(null),
+        mixed: { toString: () => '3' },
+      },
+    ];
+    expect(['region', 'amount', 'code', 'mixed'].map((field) => fieldType(rows, field))).toEqual([
+      'text',
+      'number',
+      'text',
+      'text',
+    ]);
+  });
   it('preserves explicit field types through portable JSON and rejects ambiguous conversions', () => {
     const fields = JSON.parse(JSON.stringify({ value: { type: 'text' } }));
     expect(fieldType([{ value: '120' }], 'value', fields)).toBe('text');
