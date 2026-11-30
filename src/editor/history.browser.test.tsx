@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { renderStudio } from '../test/studio';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
@@ -19,8 +19,21 @@ async function setMotionOff(studio: Studio) {
   await expect.element(listbox).not.toBeInTheDocument();
 }
 
-async function expectTooltip(studio: Studio, name: RegExp) {
-  await expect.element(studio.getByRole('tooltip').filter({ hasText: name })).toBeVisible();
+/** Hovers `trigger` until tooltip `name` shows: on a slow runner one pointer move can land before the trigger listens. */
+async function expectTooltip(
+  studio: Studio,
+  trigger: ReturnType<typeof historyButton>,
+  name: RegExp,
+) {
+  const tooltip = studio.getByRole('tooltip').filter({ hasText: name });
+  await vi.waitFor(
+    async () => {
+      await trigger.unhover();
+      await trigger.hover();
+      await expect.element(tooltip, { timeout: 1_000 }).toBeVisible();
+    },
+    { timeout: 10_000, interval: 200 },
+  );
 }
 
 test('with nothing to undo, Undo and Redo are disabled and say so', async () => {
@@ -40,13 +53,11 @@ test('Undo names the change and Redo names it after undoing', async () => {
   const redo = historyButton(studio, 'Redo');
   await expect.element(undo).toHaveAccessibleName('Undo');
   await expect.element(undo).toHaveAccessibleDescription('Set motion to off');
-  await undo.hover();
-  await expectTooltip(studio, /^Undo: set motion to off$/);
+  await expectTooltip(studio, undo, /^Undo: set motion to off$/);
   await undo.click();
   await expect.element(redo).toHaveAccessibleName('Redo');
   await expect.element(redo).toHaveAccessibleDescription('Set motion to off');
-  await redo.hover();
-  await expectTooltip(studio, /^Redo: set motion to off$/);
+  await expectTooltip(studio, redo, /^Redo: set motion to off$/);
   await expect.element(undo).toHaveAccessibleDescription('Nothing to undo');
 });
 
@@ -60,8 +71,7 @@ test('renaming the document is a named step', async () => {
 
   const undo = historyButton(studio, 'Undo');
   await expect.element(undo).toHaveAccessibleDescription('Rename to “Jobs”');
-  await undo.hover();
-  await expectTooltip(studio, /^Undo: rename to “Jobs”$/);
+  await expectTooltip(studio, undo, /^Undo: rename to “Jobs”$/);
 });
 
 test('Cmd/Ctrl+Z outside a text field undoes the named step', async () => {
@@ -92,5 +102,7 @@ test('the Data toolbar’s Undo shows the same label on keyboard focus', async (
   await studio.userEvent.tab({ shift: true });
   await studio.userEvent.tab();
   await expect.element(undo).toHaveFocus();
-  await expectTooltip(studio, /^Undo: set motion to off$/);
+  await expect
+    .element(studio.getByRole('tooltip').filter({ hasText: /^Undo: set motion to off$/ }))
+    .toBeVisible();
 });

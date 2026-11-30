@@ -1,0 +1,27 @@
+version: 1
+# Fastest first: rr hands subtasks to free hosts in this order.
+hosts: [m4-mini, mbp, m1-mini]
+require: [bun]
+
+tasks:
+  # The full gate, split across hosts: `rr gate`. Same checks as running
+  # lint, typecheck, test and test:e2e locally, in about a third of the time.
+  gate:
+    description: Lint, typecheck, vitest and Playwright, sharded three ways
+    setup: bun install --frozen-lockfile && bunx playwright install chromium webkit
+    parallel: [check, shard-1, shard-2, shard-3]
+    fail_fast: false
+
+  check:
+    run: bun run lint && bun run typecheck
+
+  # Each shard serves the built app on its own port so two shards on one host never collide.
+  shard-1:
+    run: bunx vitest run --shard=1/3 && bunx playwright test --shard=1/3
+    env: { STUDIO_TEST_PORT: "6101" }
+  shard-2:
+    run: bunx vitest run --shard=2/3 && bunx playwright test --shard=2/3
+    env: { STUDIO_TEST_PORT: "6102" }
+  shard-3:
+    run: bunx vitest run --shard=3/3 && bunx playwright test --shard=3/3
+    env: { STUDIO_TEST_PORT: "6103" }

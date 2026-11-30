@@ -52,16 +52,23 @@ function titlesOf(charts: { title: string }[]): string[] {
 }
 
 describe('backup', () => {
-  it('splits 501 charts at 500 entries, and importing both archives restores every chart', async () => {
-    const records = Array.from({ length: 501 }, (_, index) =>
-      chartFixture(`chart-${index}`, { title: `Chart ${index}` }),
-    );
-    const { entryCounts, result, stored } = await restoreBackup(records);
-    expect(entryCounts).toEqual([500, 1]);
-    expect(result.failed).toEqual([]);
-    expect(titlesOf(result.created)).toEqual(titlesOf(records.map(({ meta }) => meta)));
-    expect(stored).toHaveLength(501);
-  });
+  // Writing and restoring 501 charts runs past the 5 s default on a slow CI runner.
+  it(
+    'splits 501 charts at 500 entries, and importing both archives restores every chart',
+    {
+      timeout: 30_000,
+    },
+    async () => {
+      const records = Array.from({ length: 501 }, (_, index) =>
+        chartFixture(`chart-${index}`, { title: `Chart ${index}` }),
+      );
+      const { entryCounts, result, stored } = await restoreBackup(records);
+      expect(entryCounts).toEqual([500, 1]);
+      expect(result.failed).toEqual([]);
+      expect(titlesOf(result.created)).toEqual(titlesOf(records.map(({ meta }) => meta)));
+      expect(stored).toHaveLength(501);
+    },
+  );
 
   // Zipping and reading back 100 MB takes about 1.5 s alone and up to 6 s beside the rest of
   // the suite, so this case gets its own timeout.

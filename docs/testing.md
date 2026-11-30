@@ -6,6 +6,10 @@
 | Browser integration | `src/**/*.browser.test.tsx`, for example `src/editor/history.browser.test.tsx` | App behavior in Chromium. Use this for new UI cases by default. |
 | End to end | `e2e/*.spec.ts`, for example `e2e/studio.spec.ts` | Journeys and browser boundaries against the built app. |
 
+## Full gate
+
+The gate is `bun run lint && bun run typecheck && bun run test && bun run test:e2e`, about four minutes on one machine. `rr gate` runs the same checks split three ways across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr), in under two minutes: each shard runs a third of vitest and a third of Playwright, on its own `STUDIO_TEST_PORT`. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
+
 ## Browser integration
 
 Import `renderStudio` from `src/test/studio.tsx`. Call it once per test. It deletes the library database before seeding IndexedDB, mounts the real app with its providers and styles, and clears the app, database, local storage and hash after the test.
