@@ -26,7 +26,7 @@ export function Switch({ label, value, onChange, isDisabled }: SwitchProps) {
       isSelected={value}
       onChange={onChange}
       isDisabled={isDisabled}
-      className="group type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
+      className="group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
     >
       <span
         aria-hidden="true"

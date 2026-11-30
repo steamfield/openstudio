@@ -88,7 +88,7 @@ function RadioOptionRow({ label, value, isDisabled }: RadioOption<string>) {
       value={value}
       isDisabled={isDisabled}
       className={classes(
-        'group type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-hovered:bg-panel data-disabled:cursor-not-allowed data-disabled:text-muted',
+        'group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-hovered:bg-panel data-disabled:cursor-not-allowed data-disabled:text-muted',
         'transition-chrome',
       )}
     >

@@ -33,7 +33,7 @@ export function Checkbox({ label, value, onChange, isDisabled, hideLabel }: Chec
       onChange={onChange}
       isDisabled={isDisabled}
       aria-label={hideLabel ? label : undefined}
-      className="group type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
+      className="group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
     >
       <span
         aria-hidden="true"
