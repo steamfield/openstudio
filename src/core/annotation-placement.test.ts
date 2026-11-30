@@ -8,7 +8,7 @@ import { unplacedAnnotationIds } from './annotation-placement';
 const viewport = { width: 680, height: 500 };
 function notes(): ChartSpec {
   return {
-    ...revenueSpec,
+    ...structuredClone(revenueSpec),
     annotations: [
       { id: 'n1', type: 'text', x: '2020-01-01', y: 200, text: 'Placed' },
       { id: 'n2', type: 'text', x: 'not-a-date', y: 5000, text: 'Outside' },
@@ -23,7 +23,7 @@ it('reports the missing note in spec order, skipping notes with no id', () => {
 });
 it('counts a phone footnote as placed', () => {
   const spec: ChartSpec = {
-    ...revenueSpec,
+    ...structuredClone(revenueSpec),
     annotations: [
       { id: 'first', type: 'text', x: '2020-01-01', y: 300, text: 'First note' },
       { id: 'foot', type: 'text', x: '2020-01-01', y: 300, text: 'Phone note' },
@@ -41,7 +41,7 @@ it('counts annotations drawn inside facet panels', () => {
 
 it('keeps a quantitative anchor beyond the scale domain because the engine extrapolates it', () => {
   const spec: ChartSpec = {
-    ...revenueSpec,
+    ...structuredClone(revenueSpec),
     annotations: [{ id: 'outside', type: 'text', x: '2020-01-01', y: 5000, text: 'Outside' }],
   };
   expect(unplacedAnnotationIds(spec, compileChart(spec, viewport))).toEqual([]);
@@ -53,4 +53,20 @@ it('reads engine unplaced indexes in spec order and skips empty ids', () => {
   const layout = compileChart(spec, viewport);
   layout.unplacedAnnotations = [3, 2, 0, 2];
   expect(unplacedAnnotationIds(spec, layout)).toEqual(['n1', 'n3']);
+});
+
+it.each([
+  'hide',
+  true,
+] as const)('does not report a phone note with responsive %s as unplaced', (responsive) => {
+  const spec: ChartSpec = {
+    ...structuredClone(revenueSpec),
+    annotations: [
+      { id: 'phone', type: 'text', x: '2020-01-01', y: 300, text: 'Phone', responsive },
+    ],
+  };
+  const layout = compileChart(spec, { width: 330, height: 500 });
+  expect(layout.unplacedAnnotations ?? []).toEqual([]);
+  expect(unplacedAnnotationIds(spec, layout)).toEqual([]);
+  expect(layout.annotations.some(({ specIndex }) => specIndex === 0)).toBe(responsive === true);
 });

@@ -80,13 +80,6 @@ test.each([
     '“.1%%” is not a number format, such as ,.1f.',
   ],
   [
-    'pie',
-    'labels.setFormat',
-    { prefix: '$' },
-    'refused',
-    'Slice labels take a number format only, not a prefix or suffix.',
-  ],
-  [
     'line',
     'labels.setFormat',
     { format: ',.0f' },

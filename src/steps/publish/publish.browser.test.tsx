@@ -3,7 +3,24 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { stockPerformance } from '../../samples/data';
 import { goToTab, importData } from '../../test/data-step';
 import { editCell } from '../../test/grid';
+import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
+
+test.each([500, 700])('Publish reports only points outside range maximum %i', async (maximum) => {
+  const studio = await renderStudio();
+  await typeNumber(studio, 'Range maximum', String(maximum));
+  await step(studio, /^Publish(, \d+ checks?)?$/).click();
+  const row = checks(studio).getByText('3 points fall outside the Y axis.', { exact: true });
+  if (maximum === 500) {
+    await expect.element(row).toBeVisible();
+    await expect
+      .element(checks(studio).getByText('Data · At 768 px', { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(studio.getByRole('button', { name: 'Checks 1 open', exact: true }))
+      .toBeVisible();
+  } else await expect.element(row).not.toBeInTheDocument();
+});
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 

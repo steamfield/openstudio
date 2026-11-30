@@ -43,7 +43,7 @@ test.each([1280, 390])('no route exposes an Edit chart elements switch at %ipx',
     if (width === 390 && step !== 'Data') await studio.userEvent.keyboard('{Escape}');
   }
 });
-test('Annotate title editing has one named undo and restores reader behavior on Publish and Refine', async () => {
+test('Annotate title editing has one named undo and restores reader behavior on Publish', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate' });
   const title = preview(studio).getByText(SAMPLE_TITLE, { exact: true });
   await title.dblClick();
@@ -60,8 +60,9 @@ test('Annotate title editing has one named undo and restores reader behavior on 
   await pinObservation(studio);
   await close.click();
   await expect.element(close).not.toBeInTheDocument();
-  // Switching views remounts the chart, so each screen pins afresh.
-  await goToTab(studio, 'Refine');
+  await goToTab(studio, 'Annotate');
+  await expect.element(close).not.toBeInTheDocument();
+  await goToStep(studio, 'Publish');
   await pinObservation(studio);
   await close.click();
   await expect.element(close).not.toBeInTheDocument();
@@ -74,6 +75,10 @@ test('toolbar hints change with Annotate and Refine', async () => {
   await expect
     .element(studio.getByText('Double-click text to edit. Drag notes to move them.'))
     .not.toBeInTheDocument();
+  await expect
+    .element(await visibleHint(studio, 'Click any part of the chart to change it.'))
+    .toBeVisible();
+  await goToStep(studio, 'Publish');
   await expect
     .element(
       await visibleHint(

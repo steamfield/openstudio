@@ -15,14 +15,16 @@ const AXES = [
   'axis.setTickCount',
   'axis.setGrid',
   'axis.setAffixes',
+  'axis.setTickStep',
 ] as const;
 const VALUE_LABELS = ['labels.setDataLabels'] as const;
-const END_LABELS = ['labels.setEndpointLabels'] as const;
+const END_LABELS = ['labels.setEndpointLabels', 'labels.setEndpointAffixes'] as const;
 const BAR_COLORS = [
   'colors.setSingleColor',
   'colors.setSeriesColor',
   'colors.setPalette',
   'colors.setHighlight',
+  'colors.setHighlightColor',
 ] as const;
 const SERIES_COLORS = [
   'colors.setSeriesColor',
@@ -36,7 +38,16 @@ const SORTING = ['sorting.setOrder'] as const;
 const LEGEND = ['legend.setPosition', 'legend.setShown'] as const;
 
 const axes = { section: 'axes', operations: AXES } as const;
+const scaleAxes = { section: 'axes', operations: [...AXES, 'axis.setScaleType'] } as const;
+const pointAxes = {
+  section: 'axes',
+  operations: [...AXES, 'axis.swap', 'axis.setScaleType'],
+} as const;
 const swapAxes = { section: 'axes', operations: [...AXES, 'axis.swap'] } as const;
+const valueBarColors = {
+  section: 'colors',
+  operations: [...BAR_COLORS, 'colors.setByValue'],
+} as const;
 const barColors = { section: 'colors', operations: BAR_COLORS } as const;
 const seriesColors = { section: 'colors', operations: SERIES_COLORS } as const;
 const sliceColors = { section: 'colors', operations: SLICE_COLORS } as const;
@@ -51,9 +62,21 @@ const barLabels = {
   section: 'labels',
   operations: [...VALUE_LABELS, 'labels.setFormat', 'labels.setPlacement'],
 } as const;
+const highlightBarLabels = {
+  section: 'labels',
+  operations: [...barLabels.operations, 'labels.setHighlightedOnly'],
+} as const;
 const bars = { section: 'bars', operations: ['bars.setSpacing'] } as const;
 const stackedBars = { section: 'bars', operations: ['mark.setStack', 'bars.setSpacing'] } as const;
-const lines = { section: 'lines', operations: ['lines.setWidth', 'lines.setSeriesStyle'] } as const;
+const lines = {
+  section: 'lines',
+  operations: [
+    'lines.setWidth',
+    'lines.setSeriesStyle',
+    'lines.setInterpolation',
+    'lines.setPoints',
+  ],
+} as const;
 const endLabels = { section: 'labels', operations: END_LABELS } as const;
 const areas = {
   section: 'areas',
@@ -102,7 +125,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [labels, values],
     channels: { labels: 'y', values: 'x' },
     smallMultiples: false,
-    refine: [axes, barColors, barLabels, bars, sorting],
+    refine: [axes, valueBarColors, highlightBarLabels, bars, sorting],
   },
   {
     id: 'stacked-bar',
@@ -172,7 +195,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [labels, values],
     channels: { labels: 'x', values: 'y' },
     smallMultiples: true,
-    refine: [axes, barColors, barLabels, bars, sorting],
+    refine: [axes, valueBarColors, highlightBarLabels, bars, sorting],
   },
   {
     id: 'stacked-column',
@@ -202,7 +225,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     roles: [lineLabels, stackedValues, optionalGroup],
     channels: { labels: 'x', values: 'y', groupBy: 'color' },
     smallMultiples: true,
-    refine: [axes, seriesColors, endLabels, lines, legend],
+    refine: [scaleAxes, seriesColors, endLabels, lines, legend],
   },
   {
     id: 'area',
@@ -277,7 +300,7 @@ export const CHART_TYPE_METADATA: readonly ChartTypeMetadata[] = [
     ],
     channels: { x: 'x', y: 'y', size: 'size', groupBy: 'color' },
     smallMultiples: false,
-    refine: [swapAxes, seriesColors, valueLabels, legend],
+    refine: [pointAxes, seriesColors, valueLabels, legend],
   },
   {
     id: 'table',

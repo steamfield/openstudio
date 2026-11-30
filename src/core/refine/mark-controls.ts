@@ -5,6 +5,8 @@ import type { RefineControl } from './controls';
 import { lineStyleOf, lineWidthOf, spacingOf, stackOf } from './readers';
 /** Reads mark operation inputs and bounds their edits. @throws Never. */
 export const MARK_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
+  'lines.setInterpolation': { read: () => ({ curve: 'monotone' }), touches: () => [] },
+  'lines.setPoints': { read: () => ({ choice: 'none' }), touches: () => [] },
   'mark.setStack': {
     read: (chart) => ({ choice: stackOf(chart) }),
     touches: (chart) => {

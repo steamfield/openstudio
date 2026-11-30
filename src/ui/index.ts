@@ -20,7 +20,7 @@ export { PalettePicker, type PalettePickerProps } from './PalettePicker';
 export { Popover, type PopoverProps } from './Popover';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup';
 export { ReorderList, type ReorderListProps } from './ReorderList';
-export { Section, type SectionProps } from './Section';
+export { Section, type SectionMark, SectionMarkContext, type SectionProps } from './Section';
 export { Segmented, type SegmentedOption, type SegmentedProps } from './Segmented';
 export { Select, type SelectOption, type SelectProps } from './Select';
 /** Single-selection inspector rows. @throws Never. */
@@ -41,4 +41,6 @@ export { TextArea, type TextAreaProps } from './TextArea';
 export { TextField, type TextFieldProps } from './TextField';
 export { Tile, type TileProps } from './Tile';
 export { TileGrid, type TileGridProps } from './TileGrid';
+/** Empty-selectable placement tools. @throws Never. */
+export { ToolButtons, type ToolButtonsProps } from './ToolButtons';
 export { Tooltip, type TooltipProps } from './Tooltip';

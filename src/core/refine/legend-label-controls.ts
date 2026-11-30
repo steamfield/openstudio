@@ -4,6 +4,8 @@ import type { RefineControl } from './controls';
 import { labelAffixesOf, labelPlacementOf } from './readers';
 /** Reads legend operation inputs and bounds their edits. @throws Never. */
 export const LEGEND_LABEL_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
+  'labels.setHighlightedOnly': { read: () => ({ on: false }), touches: () => [] },
+  'labels.setEndpointAffixes': { read: () => ({ prefix: '', suffix: '' }), touches: () => [] },
   'labels.setFormat': {
     read: (chart, input) => {
       const authored = labelAffixesOf(chart);

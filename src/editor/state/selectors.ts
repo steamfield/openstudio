@@ -175,18 +175,21 @@ export function selectPublishLabel(failedChecks: number): string {
   return `Publish, ${selectCheckCount(failedChecks)}`;
 }
 
-/** Whether Annotate shows the canonical document for direct editing. @throws Never. */
-export function isCanvasEditing(
+/** How the canvas chart responds to the pointer on this route. @throws Never. */
+export function canvasInteraction(
   route: EditorRoute,
   previewSpec: SupportedSpec,
   spec: SupportedSpec,
-): boolean {
-  return route.name === 'visualize' && route.tab === 'annotate' && previewSpec === spec;
+): 'read' | 'select' | 'edit' {
+  if (previewSpec !== spec || !chartOf(spec) || route.name !== 'visualize') return 'read';
+  return route.tab === 'annotate' ? 'edit' : 'select';
 }
 
 /** The route-specific canvas hint. @throws Never. */
 export function deskHint(route: EditorRoute): string {
-  return route.name === 'visualize' && route.tab === 'annotate'
+  if (route.name !== 'visualize')
+    return 'Inspect values below. Open Annotate to edit text and notes on the chart.';
+  return route.tab === 'annotate'
     ? 'Double-click text to edit. Drag notes to move them.'
-    : 'Inspect values below. Open Annotate to edit text and notes on the chart.';
+    : 'Click any part of the chart to change it.';
 }

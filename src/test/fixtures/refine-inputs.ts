@@ -33,6 +33,14 @@ export function refineInputs(chart: ChartSpec, name: OperationName): unknown[] {
     case 'axis.setTickCount': return axes.map((axis) => ({ axis, count: 5 }));
     case 'axis.setGrid': return axes.map((axis) => ({ axis, choice: 'on' }));
     case 'axis.setAffixes': return axes.map((axis) => ({ axis, prefix: '$', suffix: 'bn' }));
+    case 'axis.setScaleType': return axes.filter((axis) => chart.encoding[axis]?.type === 'quantitative').map((axis) => ({axis, type:'linear'}));
+    case 'axis.setTickStep': return axes.filter((axis) => chart.encoding[axis]?.type === 'quantitative').map((axis) => ({axis, step:10}));
+    case 'colors.setByValue': return [{scheme:'blue'}, {scheme:null}];
+    case 'colors.setHighlightColor': return [];
+    case 'lines.setInterpolation': return [{curve:'linear'}];
+    case 'lines.setPoints': return [{choice:'all'}];
+    case 'labels.setHighlightedOnly': return [{on:false}];
+    case 'labels.setEndpointAffixes': return [{prefix:'$', suffix:'bn'}];
     case 'axis.swap': return [{}];
     case 'sorting.setOrder': return category ? ['data', 'value', 'name', 'manual'].map((by) => ({ axis: category, by, descending: false, ...(by === 'manual' ? { order: [...new Set(chart.data.map((row) => String(row[chart.encoding[category]?.field ?? ''])))].reverse() } : {}) })) : [];
   }

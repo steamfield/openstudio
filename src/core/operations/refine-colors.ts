@@ -2,6 +2,7 @@
 import {
   type ChartSpec,
   type EncodingChannel,
+  SEQUENTIAL_PALETTES,
   SUPPORTED_SCHEME_NAMES,
 } from '@opendata-ai/openchart-core';
 import { deriveChartType, markOf } from '../chart-type';
@@ -125,6 +126,31 @@ function withHighlight(chart: ChartSpec, values: string[]): ChartSpec {
 
 /** Color operation definitions. @throws Through each operation's parse and run. */
 export const refineColorOperations = [
+  defineOperation({
+    name: 'colors.setByValue',
+    callInput: callInput<{ scheme: string | null }>(),
+    parse: (input) => ({
+      scheme: readNullable(input, 'scheme', (value, field) =>
+        readOneOf(value, field, Object.keys(SEQUENTIAL_PALETTES)),
+      ),
+    }),
+    label: ({ scheme }, project) =>
+      scheme === null
+        ? 'Stop coloring by value'
+        : `Color the ${deriveChartType(project.spec) === 'column' ? 'columns' : 'bars'} by value with the ${paletteName(scheme)} palette`,
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
+  defineOperation({
+    name: 'colors.setHighlightColor',
+    callInput: callInput<{ color: string }>(),
+    parse: (input) => ({ color: hexColor(input) }),
+    label: ({ color }) => `Set the highlight color to ${color}`,
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
   defineOperation({
     name: 'colors.setField',
     callInput: callInput<{ field: string }>(),

@@ -46,13 +46,18 @@ describe('palette and single color', () => {
       'Use the Blues palette',
     );
   });
-  it('turns off highlight when applying a palette', () => {
+  it('keeps highlight when applying a palette', () => {
     const start = colored(line, { field: 'company', type: 'nominal', highlight: ['Acme'] });
     expectEdit(
       start,
       { name: 'colors.setPalette', input: { scheme: 'blue' } },
-      colored(start, { field: 'company', type: 'nominal', scale: { scheme: 'blue' } }),
-      'Use the Blues palette and turn off highlight',
+      colored(start, {
+        field: 'company',
+        type: 'nominal',
+        scale: { scheme: 'blue' },
+        highlight: ['Acme'],
+      }),
+      'Use the Blues palette',
     );
   });
   it('removes scheme and range to use the theme palette', () => {
@@ -100,14 +105,14 @@ describe('highlight', () => {
   it.each([
     [['Acme'], 'Highlight Acme'],
     [['Acme', 'Beta'], 'Highlight 2 series'],
-  ] as const)('highlights %j and clears palette overrides', (values, label) => {
+  ] as const)('highlights %j and keeps palette overrides', (values, label) => {
     expectEdit(
       authored,
       { name: 'colors.setHighlight', input: { values } },
       colored(authored, {
         field: 'company',
         type: 'nominal',
-        scale: { domain: ['Acme', 'Beta'] },
+        scale: { domain: ['Acme', 'Beta'], range: ['#123456', '#654321'], scheme: 'green' },
         highlight: [...values],
       }),
       label,

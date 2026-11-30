@@ -1,7 +1,7 @@
 /** Text fields for authored titles, descriptions, notes and sources. */
 import { type ChromeKey, generateAltText } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
-import { altTextOf } from '../../../core/operations/annotate';
+import { altTextOf } from '../../../core/operations/alt-text';
 import { chartOf, type SupportedSpec } from '../../../core/spec-kind';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section } from '../../../ui';

@@ -1,3 +1,4 @@
+import { altTextOperations } from './alt-text';
 import { annotateOperations } from './annotate';
 import { annotationUpdateOperations } from './annotation-update';
 import { chartTypeOperations } from './chart-type';
@@ -17,6 +18,7 @@ import { refineMarkOperations } from './refine-marks';
 import { refineTableMapOperations } from './refine-table-map';
 import { sourceCellOperations } from './source-cells';
 import { sourceColumnOperations } from './source-columns';
+import { sourceLinkOperations } from './source-link';
 import { sourceReadingOperations } from './source-reading';
 import { sourceRowOperations } from './source-rows';
 import { tableColumnOrderOperations } from './table-column-order';
@@ -53,8 +55,10 @@ const AREA_OPERATIONS = [
   tableSettingsOperations,
   tableColumnOrderOperations,
   annotateOperations,
+  altTextOperations,
   annotationUpdateOperations,
   tooltipOperations,
+  sourceLinkOperations,
   layoutOperations,
   publishOperations,
 ] as const satisfies readonly (readonly AnyOperationDef[])[];

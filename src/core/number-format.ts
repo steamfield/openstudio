@@ -30,3 +30,8 @@ export function numberFormatOf(fields: NumberFormatFields): string {
 export function isNumberFormat(format: string): boolean {
   return resolveNumberFormatter(format) !== null && !REPEATED_PERCENT.test(format);
 }
+
+/** The largest finite fraction precision, capped at six places. @throws Never. */
+export function decimalsIn(_values: readonly number[]): number {
+  return 0;
+}

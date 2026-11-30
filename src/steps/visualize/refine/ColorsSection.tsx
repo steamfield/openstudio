@@ -1,6 +1,6 @@
 /** Color modes and palette controls admitted by the chart's type. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { formatRef } from '../../../core/chart-ref';
 import { deriveChartType, markOf } from '../../../core/chart-type';
 import { seriesField } from '../../../core/chart-types/shape';
@@ -18,6 +18,7 @@ import {
 import { useEditor } from '../../../editor/EditorProvider';
 import { ColorField, Field, PalettePicker, Section } from '../../../ui';
 import { ColorModeControls } from './HighlightRows';
+import { RefineRowMarkContext } from './refine-mark';
 
 /** Color section inputs. @throws Never. */
 export interface ColorsSectionProps {
@@ -122,6 +123,7 @@ type ControlsProps = ColorsSectionProps & {
 };
 
 function ColorRows({ chart, operations, names, colors, single, bar, mode, change }: ControlsProps) {
+  const marked = useContext(RefineRowMarkContext);
   const swatches = paletteSwatches(chart, null);
   const hasSeries = Boolean(seriesField(chart)) || markOf(chart) === 'arc';
   return (
@@ -149,19 +151,25 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
         names.map((name) => {
           const color = colors?.get(name);
           return color ? (
-            <Field key={name} label={name || 'Blank series'}>
-              <ColorField
-                label={name ? `${name} color` : 'Blank series color'}
-                value={color.toLowerCase()}
-                swatches={swatches}
-                onChange={(color) =>
-                  change({
-                    name: 'colors.setSeriesColor',
-                    input: { ref: formatRef({ kind: 'series', name }), color },
-                  })
-                }
-              />
-            </Field>
+            <div
+              key={name}
+              aria-current={marked === name ? 'true' : undefined}
+              className={marked === name ? 'border-l-2 border-accent bg-panel px-2' : undefined}
+            >
+              <Field label={name || 'Blank series'}>
+                <ColorField
+                  label={name ? `${name} color` : 'Blank series color'}
+                  value={color.toLowerCase()}
+                  swatches={swatches}
+                  onChange={(color) =>
+                    change({
+                      name: 'colors.setSeriesColor',
+                      input: { ref: formatRef({ kind: 'series', name }), color },
+                    })
+                  }
+                />
+              </Field>
+            </div>
           ) : null;
         })}
     </>

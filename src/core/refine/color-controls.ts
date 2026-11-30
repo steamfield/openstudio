@@ -6,6 +6,8 @@ import { categoryField, seriesColors, singleColorOf } from '../series-style';
 import type { RefineControl } from './controls';
 /** Reads color operation inputs and bounds their edits. @throws Error From swatch resolution or an invalid reference. */
 export const COLOR_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = {
+  'colors.setByValue': { read: () => ({ scheme: null }), touches: () => [] },
+  'colors.setHighlightColor': { read: () => ({ color: '' }), touches: () => [] },
   'colors.setSeriesColor': {
     read: (chart: ChartSpec, input: unknown) => {
       const ref = readRef(input, 'ref');

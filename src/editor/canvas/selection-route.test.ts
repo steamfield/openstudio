@@ -9,11 +9,14 @@ const spec = {
   annotations: [{ id: 'peak', type: 'text' as const, x: '2020', y: 300, text: 'Peak' }],
 };
 const note: ElementRef = { type: 'annotation', id: 'peak', index: 0, path: '/annotations/0' };
-test('routes a unique annotation only on Annotate', () => {
+test('routes a unique annotation on Annotate and opens Annotate from Refine', () => {
   expect(routeSelection(note, spec, { name: 'visualize', tab: 'annotate' })).toEqual({
     part: { kind: 'annotation', id: 'peak' },
   });
-  expect(routeSelection(note, spec, { name: 'visualize', tab: 'refine' })).toBeNull();
+  expect(routeSelection(note, spec, { name: 'visualize', tab: 'refine' })).toEqual({
+    part: { kind: 'annotation', id: 'peak' },
+    tab: 'annotate',
+  });
   expect(routeSelection(note, spec, { name: 'publish' })).toBeNull();
 });
 test('does not route chrome or repeated annotation ids', () => {
@@ -28,4 +31,45 @@ test('does not route chrome or repeated annotation ids', () => {
       route,
     ),
   ).toBeNull();
+});
+
+test.each([
+  'chart-type',
+  'refine',
+  'layout',
+] as const)('opens Refine from %s for axis, series and legend', (tab) => {
+  for (const [element, part] of [
+    [
+      { type: 'axis', axis: 'x' },
+      { kind: 'axis', axis: 'x' },
+    ],
+    [
+      { type: 'series', series: 'Amazon' },
+      { kind: 'series', name: 'Amazon' },
+    ],
+    [{ type: 'legend' }, { kind: 'legend' }],
+  ] as const)
+    expect(routeSelection(element, spec, { name: 'visualize', tab })).toEqual({
+      part,
+      tab: 'refine',
+    });
+});
+test('axis clicks stay on Annotate and y2 or Publish clicks route nowhere', () => {
+  expect(
+    routeSelection({ type: 'axis', axis: 'x' }, spec, { name: 'visualize', tab: 'annotate' }),
+  ).toEqual({ part: { kind: 'axis', axis: 'x' } });
+  expect(
+    routeSelection({ type: 'axis', axis: 'y2' }, spec, { name: 'visualize', tab: 'refine' }),
+  ).toBeNull();
+  for (const element of [
+    { type: 'axis', axis: 'x' },
+    { type: 'series', series: 'Amazon' },
+    { type: 'legend' },
+    note,
+  ] as const)
+    expect(routeSelection(element, spec, { name: 'publish' })).toBeNull();
+  for (const tab of ['chart-type', 'refine', 'layout', 'annotate'] as const)
+    expect(
+      routeSelection({ type: 'chrome', key: 'title' }, spec, { name: 'visualize', tab }),
+    ).toBeNull();
 });

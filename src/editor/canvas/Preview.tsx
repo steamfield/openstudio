@@ -7,10 +7,8 @@ import {
   type ChartInstance,
   createChart,
   createGeoMap,
-  createReader,
   createTable,
   type GeoMapInstance,
-  type ReaderController,
   type TableInstance,
 } from '@opendata-ai/openchart-vanilla';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -20,6 +18,7 @@ import type { SupportedSpec } from '../../core/spec-kind';
 import { designReview } from './design-review';
 import type { PreviewHandle, PreviewProps } from './preview-contract';
 import { exportPreview } from './preview-export';
+import { useChartInteraction } from './useChartInteraction';
 import { useTableColumnSelect } from './useTableColumnSelect';
 import { useTableDefaultSort } from './useTableDefaultSort';
 
@@ -34,7 +33,8 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     spec,
     editSource = spec,
     replay,
-    editing = false,
+    interaction = 'read',
+    onPlacementToolChange,
     onReview,
     onSelect,
     onDeselect,
@@ -51,7 +51,6 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
 ) {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | TableInstance | GeoMapInstance | null>(null);
-  const reader = useRef<ReaderController | null>(null);
   const callbacks = {
     spec,
     editSource,
@@ -63,6 +62,8 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     onDeselect,
     onDrawn,
     selectedElement,
+    interaction,
+    onPlacementToolChange,
   };
   const latest = useRef(callbacks);
   latest.current = callbacks;
@@ -70,6 +71,13 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   useEffect(() => latest.current.onError?.(error || null), [error]);
   const kind = 'type' in spec ? spec.type : 'chart';
   const mountedSpec = useRef<SupportedSpec | null>(spec);
+  const { reader, startReader, stopReader } = useChartInteraction({
+    interaction,
+    instance,
+    container,
+    mountedSpec,
+    onInspect,
+  });
   const defaultSort = useTableDefaultSort(spec);
   const retryMount = useRef<(() => void) | null>(null);
   // Only a table has columns to select, so a chart or map never remounts when this changes.
@@ -100,7 +108,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         return exportPreview(kind, instance.current, format);
       },
       select(element) {
-        if (!editing || kind !== 'chart' || !instance.current) return;
+        if (interaction === 'read' || kind !== 'chart' || !instance.current) return;
         const chart = instance.current as ChartInstance;
         if (element) chart.select(element);
         else chart.deselect();
@@ -113,10 +121,14 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
           announcement: 'Selection dismissed.',
         });
       },
+      setPlacementTool(tool) {
+        const chart = instance.current;
+        if (chart && 'setPlacementTool' in chart) chart.setPlacementTool(tool);
+      },
     }),
-    [kind, error, editing],
+    [kind, error, interaction, reader],
   );
-  // Select mode is a mount option, so turning it on or off also recreates the table.
+  // Table column selection is a mount option, so toggling it recreates only the table.
   // biome-ignore lint/correctness/useExhaustiveDependencies: kind and replay intentionally recreate the imperative renderer.
   useEffect(() => {
     if (!container.current) return;
@@ -160,21 +172,17 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
         else {
           const chart = createChart(container.current, current as ChartSpec, {
             darkMode: 'off',
-            interaction: editing ? 'edit' : 'read',
-            ...(editing
-              ? {
-                  onEdit: edit,
-                  onSelect: (element: ElementRef) => latest.current.onSelect?.(element),
-                  onDeselect: (element: ElementRef) => latest.current.onDeselect?.(element),
-                  selectedElement: latest.current.selectedElement ?? undefined,
-                }
-              : {}),
+            selectionColor:
+              getComputedStyle(container.current).getPropertyValue('--accent').trim() || undefined,
+            interaction: latest.current.interaction,
+            onEdit: edit,
+            onSelect: (element: ElementRef) => latest.current.onSelect?.(element),
+            onDeselect: (element: ElementRef) => latest.current.onDeselect?.(element),
+            selectedElement: latest.current.selectedElement ?? undefined,
+            onPlacementToolChange: (tool) => latest.current.onPlacementToolChange?.(tool),
           });
           instance.current = chart;
-          if (!editing)
-            reader.current = createReader(container.current, chart, current as ChartSpec, (state) =>
-              latest.current.onInspect(state),
-            );
+          if (latest.current.interaction === 'read') startReader(chart, current as ChartSpec);
         }
         mountedSpec.current = authored;
         defaultSort.mounted(authored);
@@ -196,12 +204,11 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     return () => {
       observer.disconnect();
       retryMount.current = null;
-      reader.current?.destroy();
-      reader.current = null;
+      stopReader();
       instance.current?.destroy();
       instance.current = null;
     };
-  }, [kind, replay, editing, drawn, selectsColumns, defaultSort]);
+  }, [kind, replay, drawn, selectsColumns, defaultSort, startReader, stopReader]);
   useEffect(() => {
     if (spec === mountedSpec.current) return;
     if (!instance.current) {
@@ -235,14 +242,13 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     } catch (reason) {
       // A failed update can leave the renderer half drawn. Drop it, so the next spec, even the
       // one Undo returns, mounts a fresh renderer and clears this error.
-      reader.current?.destroy();
-      reader.current = null;
+      stopReader();
       instance.current?.destroy();
       instance.current = null;
       mountedSpec.current = null;
       setError(messageOf(reason));
     }
-  }, [spec, drawn, columnSelect, defaultSort]);
+  }, [spec, drawn, columnSelect, defaultSort, reader, stopReader]);
   return (
     <>
       {error && !onError && (

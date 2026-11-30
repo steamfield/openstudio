@@ -81,6 +81,34 @@ function withStack(chart: ChartSpec, choice: 'stacked' | 'grouped' | 'percent'):
 /** Mark operations preserve authored settings outside their controls. @throws Through each operation's parse and run. */
 export const refineMarkOperations = [
   defineOperation({
+    name: 'lines.setInterpolation',
+    callInput: callInput<{ curve: 'monotone' | 'linear' | 'step' }>(),
+    parse: (input) => ({ curve: readOneOf(input, 'curve', ['monotone', 'linear', 'step']) }),
+    label: ({ curve }) =>
+      ({
+        monotone: 'Draw smooth lines',
+        linear: 'Draw straight lines',
+        step: 'Draw stepped lines',
+      })[curve],
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
+  defineOperation({
+    name: 'lines.setPoints',
+    callInput: callInput<{ choice: 'none' | 'all' | 'endpoints' }>(),
+    parse: (input) => ({ choice: readOneOf(input, 'choice', ['none', 'all', 'endpoints']) }),
+    label: ({ choice }) =>
+      ({
+        none: 'Hide points on the lines',
+        all: 'Show points on the lines',
+        endpoints: 'Show points at the line ends',
+      })[choice],
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
+  defineOperation({
     name: 'mark.setStack',
     callInput: callInput<{ choice: 'stacked' | 'grouped' | 'percent' }>(),
     parse: (input) => ({ choice: readOneOf(input, 'choice', ['stacked', 'grouped', 'percent']) }),

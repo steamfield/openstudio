@@ -77,6 +77,35 @@ function withAxisAffixes(channel: EncodingChannel, axis: Axis, prefix: string, s
 /** Axis operations preserve unrelated channel settings. @throws Through each operation's parse and run. */
 export const refineAxisScaleOperations = [
   defineOperation({
+    name: 'axis.setScaleType',
+    callInput: callInput<{ axis: Axis; type: 'linear' | 'log' }>(),
+    parse: (input) => ({
+      axis: axisInput(input),
+      type: readOneOf(input, 'type', ['linear', 'log']),
+    }),
+    label: ({ axis, type }) => `Use a ${type} scale on the ${AXIS_NAMES[axis]}`,
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
+  defineOperation({
+    name: 'axis.setTickStep',
+    callInput: callInput<{ axis: Axis; step: number | null }>(),
+    parse: (input) => {
+      const axis = axisInput(input);
+      const step = readNullable(input, 'step', readNumber);
+      if (step !== null && step <= 0) throw new OperationInputError('“step” must be above 0.');
+      return { axis, step };
+    },
+    label: ({ axis, step }) =>
+      step === null
+        ? `Use automatic tick spacing on the ${AXIS_NAMES[axis]}`
+        : `Show a tick every ${step} on the ${AXIS_NAMES[axis]}`,
+    run: () => {
+      throw new Error('not implemented');
+    },
+  }),
+  defineOperation({
     name: 'axis.setRange',
     callInput: callInput<{ axis: Axis; min: number | null; max: number | null }>(),
     parse: rangeInput,

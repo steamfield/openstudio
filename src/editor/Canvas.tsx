@@ -1,6 +1,6 @@
 /** The chart canvas, preview controls and observation details. */
 import type { ReaderSelection } from '@opendata-ai/openchart-core';
-import { type JSX, type RefObject, useRef, useState } from 'react';
+import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
 import { type SupportedSpec, tableOf } from '../core/spec-kind';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -13,7 +13,7 @@ import { useCanvasEdit, useCanvasParts } from './canvas/useCanvasParts';
 import { useRevealInView } from './canvas/useRevealInView';
 import { useEditor } from './EditorProvider';
 import { EMPTY_SELECTION } from './state/selection';
-import { deskHint, isCanvasEditing } from './state/selectors';
+import { canvasInteraction, deskHint } from './state/selectors';
 import type { TableColumnSelection } from './state/state';
 import { selectedColumnIndex } from './state/table-column-selection';
 
@@ -120,7 +120,13 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
   const shownPreview = useShownValue(currentPreview, isHidden);
   const spec = shownSpec ?? currentSpec;
   const previewSpec = shownPreview ?? currentPreview;
-  const editing = useShownValue(isCanvasEditing(route, previewSpec, spec), isHidden) ?? false;
+  const interaction =
+    useShownValue(canvasInteraction(route, previewSpec, spec), isHidden) ?? 'read';
+  useEffect(() => {
+    // Data keeps the hidden renderer in its last mode, but must release its armed tool.
+    if (route.name !== 'visualize' || route.tab !== 'annotate')
+      previewRef.current?.setPlacementTool(null);
+  }, [route, previewRef]);
   const edit = useCanvasEdit(spec);
   const parts = useCanvasParts(spec, previewSpec);
   const columnSelect = useColumnSelect(spec, isHidden);
@@ -137,7 +143,8 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
         {shownPreview && (
           <Preview
             ref={previewRef}
-            editing={editing}
+            interaction={interaction}
+            onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
             editSource={spec}
@@ -179,7 +186,7 @@ function useReaderSelection(resets: number): {
 
 /** The desk with its toolbar, the paper holding the chart, and the observation details. */
 export function Canvas({ isHidden }: CanvasProps): JSX.Element {
-  const { state, spec, isChart, hasData, previewRef } = useEditor();
+  const { state, spec, previewSpec, route, isChart, hasData, previewRef } = useEditor();
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
   const selection = useReaderSelection(state.selectionResets);
@@ -202,11 +209,13 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
         <RepeatsBanner />
         <Paper paperRef={paperRef} isHidden={isHidden} onInspect={selection.set} />
         {isChart && hasData && <EditHint />}
-        <ObservationDetails
-          selection={selection.current}
-          spec={spec}
-          onClose={closeObservationDetails}
-        />
+        {canvasInteraction(route, previewSpec, spec) === 'read' && (
+          <ObservationDetails
+            selection={selection.current}
+            spec={spec}
+            onClose={closeObservationDetails}
+          />
+        )}
       </div>
     </section>
   );

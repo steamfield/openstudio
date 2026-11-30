@@ -5,11 +5,11 @@ import { annotationRow, openAddWithValues } from '../../../test/annotate-step';
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
 import { refineProject } from '../../../test/fixtures/refine-projects';
 import { renderStudio } from '../../../test/studio';
-import { preview, readDocument, sectionHead } from '../../../test/visualize-step';
+import { preview, readDocument, sectionHead, select } from '../../../test/visualize-step';
 
 const hash = '#/visualize/annotate';
 const phoneHelp =
-  'On, the note stays on the chart at every width. Off, a narrow chart can move it to the numbered list below; below 400px one note stays on the chart.';
+  'A narrow chart can move the note to the numbered list below; below 400px one note stays on the chart.';
 test('empty notes show the hint, None summary and empty list copy', async () => {
   const studio = await renderStudio({ hash });
   await expect.element(sectionHead(studio, 'Annotations None')).toBeVisible();
@@ -143,10 +143,8 @@ test('text, connector and phone settings each commit a named note edit', async (
     text: 'Peak',
     connector: false,
   });
-  const phones = studio.getByRole('checkbox', { name: 'Show on phones', exact: true });
   await expect.element(studio.getByText(phoneHelp, { exact: true })).toBeVisible();
-  (await phones.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
+  await select(studio, /On phones/, 'Keep on the chart');
   await expect.element(undo).toHaveAccessibleDescription('Show the note “Peak” on phones');
   expect(chartOf(await readDocument(studio))?.annotations?.[0]).toEqual({
     id: 'peak',
@@ -158,8 +156,7 @@ test('text, connector and phone settings each commit a named note edit', async (
     responsive: false,
   });
   await expect.element(studio.getByText(phoneHelp, { exact: true })).not.toBeInTheDocument();
-  (await phones.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
+  await select(studio, /On phones/, 'Move to the numbered list');
   await expect.element(studio.getByText(phoneHelp, { exact: true })).toBeVisible();
 });
 test('unlabelled ranges list their start and range and line settings use their own anchors', async () => {
@@ -172,9 +169,7 @@ test('unlabelled ranges list their start and range and line settings use their o
   await annotationRow(studio, '2020').click();
   for (const name of ['Label', 'Range start year', 'Range end year'])
     await expect.element(studio.getByRole('textbox', { name, exact: true })).toBeVisible();
-  await expect
-    .element(studio.getByRole('checkbox', { name: 'Show on phones', exact: true }))
-    .toBeVisible();
+  await expect.element(studio.getByRole('button', { name: /On phones/ })).toBeVisible();
   await expect
     .element(studio.getByRole('checkbox', { name: 'Draw a connector to the anchor', exact: true }))
     .not.toBeInTheDocument();
@@ -186,7 +181,7 @@ test('unlabelled ranges list their start and range and line settings use their o
     .element(studio.getByRole('textbox', { name: 'Line value', exact: true }))
     .toHaveValue('300');
 });
-test('phone preset moves one responsive note below the chart until Show on phones is checked', async () => {
+test('phone preset moves one responsive note below the chart until Keep on the chart is chosen', async () => {
   const studio = await renderStudio({
     hash,
     project: annotatedProject([
@@ -209,9 +204,7 @@ test('phone preset moves one responsive note below the chart until Show on phone
     )
     .toBeVisible();
   await annotationRow(studio, 'Later').click();
-  const phones = studio.getByRole('checkbox', { name: 'Show on phones', exact: true });
-  (await phones.findElement()).focus();
-  await studio.userEvent.keyboard(' ');
+  await select(studio, /On phones/, 'Keep on the chart');
   for (const text of ['Peak', 'Later'])
     await expect.element(chart.getByText(text, { exact: true })).toBeVisible();
   await expect.element(chart.getByText('1', { exact: true })).not.toBeInTheDocument();

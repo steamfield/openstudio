@@ -10,8 +10,8 @@ function preview(studio: Studio) {
   return studio.getByRole('region', { name: 'Chart preview', exact: true });
 }
 
-test('the chart SVG and pinned evidence survive a trip through Data, Publish and Visualize', async () => {
-  const studio = await renderStudio();
+test('the chart SVG and pinned evidence survive Publish to Data to Publish', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
   await pinObservation(studio);
   const title = preview(studio).getByText(SAMPLE_TITLE, { exact: true });
   const chart = (await title.findElement()).closest('svg');
@@ -24,7 +24,7 @@ test('the chart SVG and pinned evidence survive a trip through Data, Publish and
   await expect.element(preview(studio)).not.toBeInTheDocument();
   expect(chart?.isConnected, 'The original chart SVG stays connected on Data').toBe(true);
 
-  for (const name of [/^Publish(, \d+ checks?)?$/, /^Visualize$/]) {
+  for (const name of [/^Publish(, \d+ checks?)?$/]) {
     const link = steps.getByRole('link', { name });
     await link.click();
     await expect.element(link).toHaveAttribute('aria-current', 'step');
@@ -41,7 +41,7 @@ test('the chart SVG and pinned evidence survive a trip through Data, Publish and
 });
 
 test('Close observation details clears the pinned evidence', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/publish' });
   await pinObservation(studio);
 
   const close = details(studio).getByRole('button', { name: 'Close observation details' });
@@ -53,7 +53,7 @@ test('Close observation details clears the pinned evidence', async () => {
 });
 
 test('Escape dismisses keyboard-pinned evidence that shows the exact source values', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/publish' });
   await pinObservation(studio);
   await expect.element(details(studio).getByText('280', { exact: true })).toBeVisible();
   await expect.element(details(studio).getByText('Amazon', { exact: true })).toBeVisible();
@@ -66,7 +66,7 @@ test('Escape dismisses keyboard-pinned evidence that shows the exact source valu
 });
 
 test('filtering out a pinned observation in Data removes its details', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/publish' });
   await pinObservation(studio);
   const observation = details(studio);
   const company = observation.getByText('Amazon', { exact: true });
@@ -85,7 +85,7 @@ test('filtering out a pinned observation in Data removes its details', async () 
     .element(studio.getByText('6 prepared rows. Edit Source data to change values.'))
     .toBeVisible();
   await expect.element(pinnedRow).not.toBeInTheDocument();
-  await goToStep(studio, 'Visualize');
+  await goToStep(studio, 'Publish');
 
   await expect
     .element(observation.getByRole('heading', { name: 'Inspect the evidence' }))

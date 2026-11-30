@@ -110,6 +110,42 @@ it.each([
 });
 
 describe('stable refs back to engine elements', () => {
+  it('maps Cartesian axes and named series with canonical paths', () => {
+    expect(refFromElement({ type: 'axis', axis: 'x' }, revenueSpec)).toEqual({
+      kind: 'axis',
+      axis: 'x',
+    });
+    expect(refFromElement({ type: 'axis', axis: 'y2' }, revenueSpec)).toBeNull();
+    expect(refFromElement({ type: 'series', series: 'Amazon' }, revenueSpec)).toEqual({
+      kind: 'series',
+      name: 'Amazon',
+    });
+    expect(refFromElement({ type: 'series', series: null }, revenueSpec)).toBeNull();
+    expect(refFromElement({ type: 'series', series: '' }, revenueSpec)).toEqual({
+      kind: 'series',
+      name: '',
+    });
+    expect(elementFromRef({ kind: 'axis', axis: 'y' }, revenueSpec)).toEqual({
+      type: 'axis',
+      axis: 'y',
+      path: '/encoding/y/axis',
+    });
+    expect(elementFromRef({ kind: 'series', name: 'Amazon' }, revenueSpec)).toEqual({
+      type: 'series',
+      series: 'Amazon',
+      path: '/encoding/color',
+    });
+    for (const ref of [
+      { kind: 'axis', axis: 'y' },
+      { kind: 'series', name: 'Amazon' },
+      { kind: 'legend' },
+      { kind: 'annotation', id: 'peak' },
+    ] as const) {
+      const element = elementFromRef(ref, withNotes);
+      expect(element).not.toBeNull();
+      if (element) expect(refFromElement(element, withNotes)).toEqual(ref);
+    }
+  });
   it('uses the current annotation index and refuses missing or repeated ids', () => {
     const spec = {
       ...revenueSpec,
@@ -143,8 +179,6 @@ describe('stable refs back to engine elements', () => {
       type: 'legend',
       path: '/legend',
     });
-    expect(elementFromRef({ kind: 'axis', axis: 'y' }, revenueSpec)).toBeNull();
-    expect(elementFromRef({ kind: 'series', name: 'Apple' }, revenueSpec)).toBeNull();
     expect(elementFromRef({ kind: 'column', field: 'revenue' }, revenueSpec)).toBeNull();
     expect(elementFromRef({ kind: 'observation', id: 'a' }, revenueSpec)).toBeNull();
   });

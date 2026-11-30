@@ -1,7 +1,18 @@
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Button as AriaButton, Disclosure, DisclosurePanel, Heading } from 'react-aria-components';
+import { Button } from './Button';
 import { classes } from './classes';
 import { Icon } from './Icon';
+
+/** A canvas selection marking this disclosure. @throws Never. */
+export interface SectionMark {
+  clearLabel: string;
+  onClear(): void;
+  revealKey: string;
+}
+
+/** The mark for the immediate section, never its nested disclosures. @throws Never. */
+export const SectionMarkContext = createContext<SectionMark | null>(null);
 
 /**
  * Section: the inspector disclosure, React Aria's Disclosure on a `line`
@@ -30,11 +41,18 @@ function SectionHead({
   title,
   meta,
   isExpanded,
+  mark,
 }: Pick<SectionProps, 'title' | 'meta'> & {
   isExpanded: boolean;
+  mark: SectionMark | null;
 }) {
   return (
-    <Heading>
+    <Heading
+      className={classes(
+        'flex items-center',
+        mark && 'bg-panel inset-shadow-[0_-1px_0] inset-shadow-accent',
+      )}
+    >
       <AriaButton slot="trigger" className={HEAD_CLASSES}>
         <span
           className={classes(
@@ -45,24 +63,43 @@ function SectionHead({
           <Icon name="caret-right" />
         </span>
         {title}
-        {meta && <span className="type-caption ml-auto text-muted">{meta}</span>}
+        {!mark && meta && <span className="type-caption ml-auto text-muted">{meta}</span>}
       </AriaButton>
+      {mark && (
+        <Button variant="ghost" icon="close" aria-label={mark.clearLabel} onPress={mark.onClear} />
+      )}
     </Heading>
   );
 }
 
 /** A collapsible inspector section; its head is a button with `aria-expanded`. @throws Never. */
 export function Section({ title, meta, defaultExpanded = true, children }: SectionProps) {
+  const mark = useContext(SectionMarkContext);
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [revealed, setRevealed] = useState<string | undefined>(undefined);
+  const section = useRef<HTMLDivElement>(null);
+  const revealKey = mark?.revealKey;
+  if (revealKey !== revealed) {
+    setRevealed(revealKey);
+    if (revealKey !== undefined) setExpanded(true);
+  }
+  useEffect(() => {
+    if (revealKey !== undefined) section.current?.scrollIntoView({ block: 'nearest' });
+  }, [revealKey]);
   return (
     <Disclosure
-      defaultExpanded={defaultExpanded}
+      ref={section}
+      isExpanded={expanded}
+      onExpandedChange={setExpanded}
       className="group border-t border-line first:border-t-0"
     >
       {({ isExpanded }) => (
         <>
-          <SectionHead title={title} meta={meta} isExpanded={isExpanded} />
+          <SectionHead title={title} meta={meta} isExpanded={isExpanded} mark={mark} />
           <DisclosurePanel>
-            <div className="grid gap-2 px-3 pt-1 pb-3">{children}</div>
+            <SectionMarkContext.Provider value={null}>
+              <div className="grid gap-2 px-3 pt-1 pb-3">{children}</div>
+            </SectionMarkContext.Provider>
           </DisclosurePanel>
         </>
       )}

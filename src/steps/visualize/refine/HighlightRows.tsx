@@ -1,9 +1,10 @@
 /** Series highlight choices and their rendered colors. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import type { OperationName } from '../../../core/operations/types';
 import { colorModeOf, highlightOf } from '../../../core/refine/color-controls';
 import { Checkbox, Field, Segmented, Select } from '../../../ui';
+import { RefineRowMarkContext } from './refine-mark';
 
 /** Shows a checkbox and a static swatch for each series. @throws Never. */
 export function HighlightRows({
@@ -17,6 +18,7 @@ export function HighlightRows({
   colors: ReadonlyMap<string, string> | undefined;
   onChange(values: string[]): void;
 }) {
+  const marked = useContext(RefineRowMarkContext);
   return (
     <>
       <div className="grid">
@@ -26,7 +28,8 @@ export function HighlightRows({
           return (
             <div
               key={name}
-              className={`flex items-center justify-between gap-2 border-l-2 px-2 ${checked ? 'border-accent bg-panel' : 'border-transparent'}`}
+              aria-current={marked === name ? 'true' : undefined}
+              className={`flex items-center justify-between gap-2 border-l-2 px-2 ${checked || marked === name ? 'border-accent bg-panel' : 'border-transparent'}`}
             >
               <Checkbox
                 label={`Highlight ${name}`}
