@@ -1,4 +1,4 @@
-/** Drafted text with either blur commits or frame-coalesced live operations. */
+/** Drafted text with blur and Enter commits or frame-coalesced live operations. */
 import { type JSX, useEffect, useRef, useState } from 'react';
 import type { TypedOperationCall } from '../core/operations/registry';
 import { useEditor } from '../editor/EditorProvider';
@@ -20,49 +20,52 @@ interface FieldProps {
   width?: 'full' | 'short';
 }
 
-/** One commit mode for a drafted field. @throws Through the supplied operation builder or commit callback. */
-export type DraftTextFieldProps = FieldProps &
-  (
-    | { onCommit(value: string): void; operation?: never }
-    | { operation(value: string): TypedOperationCall; onCommit?: never }
-  );
+/** Local commit behavior, including retries of refused saved text. */
+interface CommitProps extends FieldProps {
+  onCommit(value: string): void;
+  /** Inline refusal from the enclosing Field; retry even when restoring the saved text. */
+  error?: string;
+  /** Confirms even saved text, such as leaving an empty custom-format editor. */
+  commitUnchanged?: boolean;
+}
 
-/** The field with its local draft; remounted by {@link DraftTextField} when `value` changes. */
+/** One commit mode for a drafted field. @throws Through the supplied operation builder or commit callback. */
+export type DraftTextFieldProps =
+  | (CommitProps & { operation?: never })
+  | (FieldProps & { operation(value: string): TypedOperationCall; onCommit?: never });
+
+/** Keeps a local draft until blur or Enter, resetting after project changes. */
 function DraftInput({
-  label,
   value,
   onCommit,
-  rows,
-  placeholder,
-  isMono,
-  width,
-}: FieldProps & { onCommit(value: string): void }): JSX.Element {
+  error,
+  commitUnchanged,
+  ...props
+}: CommitProps): JSX.Element {
+  const { state } = useEditor();
+  const project = state.history.present;
+  const [saved, setSaved] = useState({ project, value });
   const [draft, setDraft] = useState(value);
+  if (saved.project !== project || saved.value !== value) {
+    setSaved({ project, value });
+    setDraft(value);
+  }
   const commit = () => {
-    if (draft !== value) onCommit(draft);
+    if (draft !== value || error || commitUnchanged) onCommit(draft);
   };
-  if (rows !== undefined)
-    return (
-      <TextArea
-        label={label}
-        value={draft}
-        onChange={setDraft}
-        onBlur={commit}
-        rows={rows}
-        placeholder={placeholder}
-        isMono={isMono}
-      />
-    );
+  const input = { ...props, value: draft, onChange: setDraft, onBlur: commit };
+  if (props.rows !== undefined) return <TextArea {...input} rows={props.rows} />;
   return (
-    <TextField
-      label={label}
-      value={draft}
-      onChange={setDraft}
-      onBlur={commit}
-      placeholder={placeholder}
-      isMono={isMono}
-      width={width}
-    />
+    <form
+      noValidate
+      className={props.width === 'short' ? 'max-w-full' : 'w-full min-w-0'}
+      onSubmit={(event) => {
+        event.preventDefault();
+        commit();
+      }}
+    >
+      <TextField {...input} />
+    </form>
   );
 }
 
@@ -148,5 +151,5 @@ function LiveInput(
 /** Text that commits live with grouped undo, or on blur with a local draft. @throws Through the supplied operation builder or commit callback. */
 export function DraftTextField(props: DraftTextFieldProps): JSX.Element {
   if (props.operation) return <LiveInput {...props} operation={props.operation} />;
-  return <DraftInput key={props.value} {...props} />;
+  return <DraftInput {...props} />;
 }

@@ -9,6 +9,7 @@ import type { OperationName } from '../../../core/operations/types';
 import type { StudioProject } from '../../../core/project';
 import { colorModeOf, highlightOf, paletteOf } from '../../../core/refine/color-controls';
 import { PALETTES, paletteName, paletteSwatches } from '../../../core/refine/palettes';
+import { MAX_SERIES_ROWS } from '../../../core/refine/readers';
 import {
   categoryField,
   seriesColors,
@@ -78,7 +79,7 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
     markOf(chart) !== 'arc' &&
     mode !== 'highlight' &&
     mode !== 'value' &&
-    (mode === 'single' || names.length <= 20);
+    (mode === 'single' || names.length <= MAX_SERIES_ROWS);
   const { colors, single } = useSeriesColors(chart, canUseSingle);
   const change: typeof applyInDialog = (call) => {
     const outcome = applyInDialog(call);
@@ -108,9 +109,9 @@ export function ColorsSection({ chart, operations }: ColorsSectionProps) {
           Colors repeat after 12. Consider highlighting a few.
         </p>
       )}
-      {mode !== 'value' && names.length > 20 && (
+      {mode !== 'value' && names.length > MAX_SERIES_ROWS && (
         <p className="type-caption text-muted">
-          Rows for single colors stop at 20 series; this chart has {names.length}{' '}
+          Rows for single colors stop at {MAX_SERIES_ROWS} series; this chart has {names.length}{' '}
           {bar ? 'categories' : 'series'}.
         </p>
       )}
@@ -142,7 +143,7 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
         <PaletteRow chart={chart} change={change} />
       )}
       {!hasSeries &&
-        (mode === 'single' || names.length <= 20) &&
+        (mode === 'single' || names.length <= MAX_SERIES_ROWS) &&
         operations.includes('colors.setSingleColor') &&
         (single ? (
           <Field label={bar ? 'Bar color' : 'Chart color'}>
@@ -162,7 +163,7 @@ function ColorRows({ chart, operations, names, colors, single, bar, mode, change
         ) : (
           <output className="type-caption text-muted">The chart color could not be read.</output>
         ))}
-      {names.length <= 20 &&
+      {names.length <= MAX_SERIES_ROWS &&
         operations.includes('colors.setSeriesColor') &&
         names.map((name) => {
           const color = colors?.get(name);

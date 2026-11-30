@@ -9,7 +9,7 @@ import { checkContext, checkMessage } from './checks';
 import { PublishedData } from './PublishedData';
 import { useImageLinkCheck } from './useImageLinkCheck';
 
-/** Props for {@link ChecksSection}. */
+/** Props for {@link ChecksSection}. @throws Never. */
 export interface ChecksSectionProps {
   /** The checks the preview reported. */
   diagnostics: DesignDiagnostic[];
@@ -17,7 +17,9 @@ export interface ChecksSectionProps {
   failedChecks: number;
   /** Opens the fix dialog for a check's patch. */
   onPreview(patch: SpecPatch): void;
+  /** Shows advice to replace the chart's generated alt text. */
   automaticAltText: boolean;
+  /** Opens Annotate to write alt text. */
   onOpenAnnotate(): void;
 }
 
@@ -70,7 +72,9 @@ interface CheckListProps {
   imageMessages: string[];
   /** Opens the fix dialog for a check's patch. */
   onPreview(patch: SpecPatch): void;
+  /** Shows advice to replace the chart's generated alt text. */
   automaticAltText: boolean;
+  /** Opens Annotate to write alt text. */
   onOpenAnnotate(): void;
 }
 
@@ -134,7 +138,7 @@ function TableCheckList({
   );
 }
 
-/** The checks section. */
+/** The checks section. @throws Never. */
 export function ChecksSection({
   diagnostics,
   failedChecks,

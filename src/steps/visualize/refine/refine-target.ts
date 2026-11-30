@@ -4,6 +4,7 @@ import type { ChartRef } from '../../../core/chart-ref';
 import type { RefineSection } from '../../../core/chart-types/types';
 import { encodingRows } from '../../../core/composition';
 import { refineOf } from '../../../core/refine/controls';
+import { MAX_SERIES_ROWS } from '../../../core/refine/readers';
 import { seriesNames } from '../../../core/series-style';
 
 /** A section and optional row named by a canvas selection. @throws Never. */
@@ -28,6 +29,7 @@ export function refineTargetOf(
   );
   return {
     section: 'colors',
-    series: hasRows && names.length <= 20 && names.includes(ref.name) ? ref.name : null,
+    series:
+      hasRows && names.length <= MAX_SERIES_ROWS && names.includes(ref.name) ? ref.name : null,
   };
 }

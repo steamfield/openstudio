@@ -7,6 +7,23 @@ import { annotatedProject } from '../../../test/fixtures/annotate-projects';
 import { expectUndo, readChartDocument } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
 
+test('Enter on an unchanged date anchor preserves its authored time without history', async () => {
+  const studio = await renderStudio({
+    hash: '#/visualize/annotate',
+    project: annotatedProject([
+      { id: 'peak', type: 'text', x: '2022-01-01T12:00:00Z', y: 300, text: 'Peak' },
+    ]),
+  });
+  await annotationRow(studio, 'Peak').click();
+  const before = await readChartDocument(studio);
+  const anchor = studio.getByRole('textbox', { name: 'Anchor year', exact: true });
+  await expect.element(anchor).toHaveValue('2022-01-01');
+  await anchor.click();
+  await studio.userEvent.keyboard('{Enter}');
+  await expectUndo(studio, 'Nothing to undo');
+  expect(await readChartDocument(studio)).toEqual(before);
+});
+
 test('phone choices explain their effects and Hide undoes as one step', async () => {
   const project = annotatedProject();
   const studio = await renderStudio({ hash: '#/visualize/annotate', project });

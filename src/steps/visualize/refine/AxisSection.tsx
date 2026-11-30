@@ -3,7 +3,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { type JSX, useState } from 'react';
 import type { OperationName } from '../../../core/operations/types';
-import { zeroBaselineValue } from '../../../core/refine/readers';
+import { axisConfigOf, zeroBaselineValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Button, Checkbox, Field, NumberField, Section, Segmented, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
@@ -45,7 +45,7 @@ export function AxisSection({
       <AxisGridRows chart={chart} axis={axis} operations={operations} />
       <AxisScaleRows chart={chart} axis={axis} operations={operations} />
       {operations.includes('axis.setFormat') && chart.encoding[axis]?.type === 'quantitative' && (
-        <FormatBuilder chart={chart} axis={axis} />
+        <FormatBuilder chart={chart} axis={axis} operations={operations} />
       )}
       {operations.includes('axis.setFormat') && chart.encoding[axis]?.type === 'temporal' && (
         <AxisDateFormat chart={chart} axis={axis} />
@@ -60,7 +60,7 @@ function AxisIdentity({ chart, axis }: AxisSectionProps) {
   const channel = chart.encoding[axis];
   if (!channel) return null;
   const name = axis.toUpperCase();
-  const config = typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
+  const config = axisConfigOf(channel);
 
   return (
     <>
@@ -84,7 +84,7 @@ function AxisGridRows({ chart, axis, operations = [] }: AxisSectionProps) {
   const { apply, state } = useEditor();
   const channel = chart.encoding[axis];
   if (!channel) return null;
-  const config = typeof channel.axis === 'object' && channel.axis ? channel.axis : {};
+  const config = axisConfigOf(channel);
   const numeric = channel.type === 'quantitative';
   return (
     <>
@@ -129,7 +129,7 @@ function AxisSwap({ chart }: { chart: ChartSpec }) {
   const { apply } = useEditor();
   const name = (axis: 'x' | 'y') => {
     const channel = chart.encoding[axis];
-    const config = typeof channel?.axis === 'object' && channel.axis ? channel.axis : {};
+    const config = axisConfigOf(channel);
     return config.title ?? channel?.title ?? channel?.field;
   };
   return (

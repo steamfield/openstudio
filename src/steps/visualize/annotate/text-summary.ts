@@ -1,3 +1,4 @@
+/** Summarizes authored chart text for the Annotate section heading. */
 import type { ChromeKey } from '@opendata-ai/openchart-core';
 import { altTextOf } from '../../../core/operations/alt-text';
 import { namesText } from '../../../core/replace-notice';

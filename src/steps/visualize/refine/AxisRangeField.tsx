@@ -1,6 +1,7 @@
 /** Optional range bounds and inline refusal for a numeric axis. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { useEffect, useState } from 'react';
+import { authoredDomainOf, axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Notice, NumberField } from '../../../ui';
 
@@ -26,12 +27,9 @@ function useRangeDraft({ chart, axis, onInvalid }: RangeProps) {
     return () => onInvalid(false);
   }, [current, onInvalid]);
   const channel = chart.encoding[axis];
-  const scale = channel?.scale;
-  const domain = scale?.domain;
-  const numericDomain =
-    domain?.length === 2 && domain.every((end) => typeof end === 'number') ? domain : undefined;
-  const min = current ? current.min : (scale?.domainMin ?? numericDomain?.[0] ?? null);
-  const max = current ? current.max : (scale?.domainMax ?? numericDomain?.[1] ?? null);
+  const domain = authoredDomainOf(channel);
+  const min = current ? current.min : (domain?.min ?? null);
+  const max = current ? current.max : (domain?.max ?? null);
   const commit = (min: number | null, max: number | null) => {
     const outcome = applyInDialog({ name: 'axis.setRange', input: { axis, min, max } });
     setDraft(outcome.ok ? null : { project, min, max, message: outcome.message });
@@ -44,8 +42,9 @@ export function AxisRangeField(props: RangeProps) {
   const { state } = useEditor();
   const { min, max, message, commit } = useRangeDraft(props);
   const ticks = state.drawnTicks[props.axis];
-  const axis = props.chart.encoding[props.axis]?.axis;
-  const config = typeof axis === 'object' && axis ? axis : {};
+  const channel = props.chart.encoding[props.axis];
+  const config = axisConfigOf(channel);
+  const range = authoredDomainOf(channel) ? 'last' : 'automatic';
   return (
     <>
       <Field label="Range">
@@ -69,7 +68,7 @@ export function AxisRangeField(props: RangeProps) {
       {message && (
         <div role="alert">
           <Notice tone="warning" title="Range not applied" isLive={false}>
-            {message} The chart keeps its last range until this is fixed.
+            {message} The chart keeps its {range} range until this is fixed.
           </Notice>
         </div>
       )}

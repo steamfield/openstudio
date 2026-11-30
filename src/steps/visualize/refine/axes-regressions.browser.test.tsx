@@ -6,6 +6,21 @@ import { expectUndo, readChartDocument, typeNumber } from '../../../test/refine-
 import { renderStudio } from '../../../test/studio';
 import { select } from '../../../test/visualize-step';
 
+test('a refused log range keeps the automatic range when no bounds were authored', async () => {
+  const studio = await renderStudio();
+  await studio.getByText('Log scale', { exact: true }).click();
+  await expectUndo(studio, 'Use a log scale on the vertical axis');
+  const before = await readChartDocument(studio);
+  expect(before.encoding.y?.scale).toEqual({ type: 'log' });
+  await typeNumber(studio, 'Range minimum', '0');
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent(
+      'Range not appliedA log scale needs a minimum above zero. The chart keeps its automatic range until this is fixed.',
+    );
+  expect(await readChartDocument(studio)).toEqual(before);
+});
+
 test.each([
   ['Number format', ',.0f', '.1%%'],
   ['Date format', '%Y', '%K%%'],

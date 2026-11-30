@@ -22,9 +22,11 @@ function topBar(studio: Studio): string | null {
 test('Value sort draws the largest bar at the top', async () => {
   const studio = await renderStudio();
   await chooseSample(studio, 'A clear comparison');
-  await pressChoice(studio, 'Bar order', 'Value');
+  await pressChoice(studio, 'Bar order', 'Name');
   await expect.poll(() => drawnBars(studio).length).toBe(10);
-  expect(topBar(studio)).toContain('India');
+  await expect.poll(() => topBar(studio)).not.toBe('India');
+  await pressChoice(studio, 'Bar order', 'Value');
+  await expect.poll(() => topBar(studio)).toBe('India');
 });
 
 test('The first listed bar is drawn on top', async () => {

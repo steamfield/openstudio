@@ -1,3 +1,4 @@
+/** What the Publish aside says about each check. Pure. */
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 
 /** The reader-facing sentence for a chart check. @throws Never. */
@@ -8,8 +9,6 @@ export function checkMessage(item: DesignDiagnostic): string {
   if (!count || !axis) return item.message;
   return `${count} ${Number(count) === 1 ? 'point falls' : 'points fall'} outside the ${axis} axis.`;
 }
-
-/** What the Publish aside says about each check. Pure. */
 
 /**
  * A check's context line: "Needs context" for an uncheckable check, else its

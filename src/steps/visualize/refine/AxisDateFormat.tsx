@@ -1,8 +1,10 @@
 /** Date formatting choices for temporal axes. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { useState } from 'react';
+import { axisConfigOf } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Field, Select, TextField } from '../../../ui';
+import { Field, Select } from '../../../ui';
+import { DraftTextField } from '../../DraftTextField';
 import { AXIS_DATE_FORMATS } from './date-formats';
 
 const OPTIONS = [
@@ -18,7 +20,7 @@ export function AxisDateFormat({ chart, axis }: { chart: ChartSpec; axis: 'x' | 
   const [custom, setCustom] = useState(false);
   const [error, setError] = useState<{ project: typeof project; message: string } | null>(null);
   const channel = chart.encoding[axis];
-  const config = typeof channel?.axis === 'object' && channel.axis ? channel.axis : {};
+  const config = axisConfigOf(channel);
   const format = config.format ?? channel?.format ?? '';
   const selected =
     custom || (format && !AXIS_DATE_FORMATS.some((item) => item.value === format))
@@ -46,48 +48,16 @@ export function AxisDateFormat({ chart, axis }: { chart: ChartSpec; axis: 'x' | 
         />
       </Field>
       {selected === '__custom__' && (
-        <DateFormatInput
-          value={format}
-          error={error?.project === project ? error.message : undefined}
-          onCommit={commit}
-        />
+        <Field label="Date format" error={error?.project === project ? error.message : undefined}>
+          <DraftTextField
+            label="Date format"
+            value={format}
+            error={error?.project === project ? error.message : undefined}
+            onCommit={commit}
+            isMono
+          />
+        </Field>
       )}
     </>
-  );
-}
-
-function DateFormatInput({
-  value,
-  error,
-  onCommit,
-}: {
-  value: string;
-  error?: string;
-  onCommit(value: string): void;
-}) {
-  const { state } = useEditor();
-  const project = state.history.present;
-  const [saved, setSaved] = useState({ project, value });
-  const [draft, setDraft] = useState(value);
-  if (saved.project !== project || saved.value !== value) {
-    setSaved({ project, value });
-    setDraft(value);
-  }
-  const commit = () => {
-    if (draft !== value || error) onCommit(draft);
-  };
-  return (
-    <Field label="Date format" error={error}>
-      <form
-        noValidate
-        className="w-full min-w-0"
-        onSubmit={(event) => {
-          event.preventDefault();
-          commit();
-        }}
-      >
-        <TextField label="Date format" value={draft} onChange={setDraft} onBlur={commit} isMono />
-      </form>
-    </Field>
   );
 }

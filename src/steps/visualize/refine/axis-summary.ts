@@ -2,6 +2,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { DrawnAxisTicks } from '../../../core/axis-ticks';
 import { categoryOrderOf } from '../../../core/refine/category-order';
+import { authoredDomainOf } from '../../../core/refine/readers';
 
 /** Summarizes the authored range using drawn bounds for automatic ends. @throws Error When chart transforms cannot prepare categories. */
 export function axisSummary(
@@ -20,12 +21,7 @@ export function axisSummary(
       ? `${categories[0]} to ${categories[categories.length - 1]}`
       : undefined;
   }
-  const scale = channel.scale;
-  const domain = scale?.domain;
-  const numericDomain =
-    domain?.length === 2 && domain.every((end) => typeof end === 'number') ? domain : undefined;
-  const min = scale?.domainMin ?? numericDomain?.[0];
-  const max = scale?.domainMax ?? numericDomain?.[1];
+  const { min, max } = authoredDomainOf(channel) ?? {};
   const first = min ?? ticks?.first;
   const last = max ?? ticks?.last;
   if (first === undefined || last === undefined) return 'Automatic';
