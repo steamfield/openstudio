@@ -11,6 +11,11 @@ export default defineConfig({
       provider: playwright(),
       instances: [{ browser: 'chromium' }],
       headless: true,
+      commands: {
+        async setEmbedColorScheme({ page }, colorScheme: 'light' | 'dark') {
+          await page.emulateMedia({ colorScheme });
+        },
+      },
     },
   },
 });

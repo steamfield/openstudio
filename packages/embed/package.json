@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./runtime": "./src/runtime.ts",
-    "./loader": "./src/loader.ts"
+    "./loader": "./src/loader.ts",
+    "./build": "./scripts/build-embed.mjs"
   },
   "dependencies": {
     "@openstudio/core": "workspace:*",

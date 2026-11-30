@@ -118,7 +118,7 @@ export function embedFolder(input: EmbedFolderInput): EmbedFolder {
   return {
     files: files.map((file) => ({ ...file, path: `${slug}/${file.path}` })),
     snippets: {
-      responsive: `<div data-openstudio="${url}"></div>\n<script async src="${url}embed.js"></script>`,
+      responsive: `<div data-openstudio="${url}" title="${html(chart.title)}"></div>\n<script async src="${url}embed.js"></script>`,
       iframe: `<iframe src="${url}index.html" title="${html(chart.title)}" width="100%" height="${fallback.height}" style="border:0"></iframe>`,
     },
   };
