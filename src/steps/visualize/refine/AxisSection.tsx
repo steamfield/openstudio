@@ -4,11 +4,12 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
 import { markOf } from '../../../core/chart-type';
 import { encodingFields, encodingRows } from '../../../core/composition';
+import { zeroBaselineValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Checkbox, Field, Section, Select } from '../../../ui';
 import { DraftTextField } from '../../DraftTextField';
 import { fieldOptions } from '../../field-options';
-import { ZERO_BASELINE_OPTIONS, zeroBaselineValue } from './chart-options';
+import { ZERO_BASELINE_OPTIONS } from './chart-options';
 import { NumberFormatSelect } from './NumberFormatSelect';
 
 /** Props for {@link AxisSection}. */

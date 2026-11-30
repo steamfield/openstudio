@@ -3,14 +3,10 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
 import { markOf } from '../../../core/chart-type';
+import { dataLabelsValue, endpointLabelsValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Select } from '../../../ui';
-import {
-  DATA_LABEL_OPTIONS,
-  dataLabelsValue,
-  ENDPOINT_LABEL_OPTIONS,
-  endpointLabelsValue,
-} from './chart-options';
+import { DATA_LABEL_OPTIONS, ENDPOINT_LABEL_OPTIONS } from './chart-options';
 
 /** Props for {@link LabelsSection}. */
 export interface LabelsSectionProps {

@@ -4,10 +4,11 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
 import { markOf } from '../../../core/chart-type';
 import { encodingFields, encodingRows } from '../../../core/composition';
+import { areaComparisonValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Select } from '../../../ui';
 import { fieldOptions, fromOption, toOption, withNone } from '../../field-options';
-import { AREA_COMPARISON_OPTIONS, areaComparisonValue, markSectionTitle } from './chart-options';
+import { AREA_COMPARISON_OPTIONS, markSectionTitle } from './chart-options';
 
 /** Props for {@link MarkSection}. */
 export interface MarkSectionProps {

@@ -10,13 +10,22 @@ const line = {
   endpointLabels: { format: '.1%' },
   labels: { format: '.2f' },
 } satisfies ChartSpec;
-const { x } = line.encoding;
 /** The second palette color a chart colored by Company assigns, written out from the design tokens. */
 const BETA_DEFAULT = '#bf7e1f';
 const area: ChartSpec = { ...line, mark: 'area' };
+const bar: ChartSpec = {
+  ...line,
+  mark: 'bar',
+  encoding: {
+    x: { field: 'Rate', type: 'quantitative' },
+    y: { field: 'Company', type: 'nominal' },
+  },
+};
 const categoryChart: ChartSpec = {
   ...line,
-  encoding: { ...line.encoding, x: { ...x, type: 'ordinal' } },
+  mark: 'bar',
+  data: line.data.map((row, index) => ({ ...row, Region: `Region ${index}` })),
+  encoding: { x: { field: 'Region', type: 'ordinal' }, y: { field: 'Rate', type: 'quantitative' } },
 };
 const range: ChartSpec = {
   mark: 'range',
@@ -129,9 +138,18 @@ const cases: RefineCase[] = [
   {
     name: 'labels.setDataLabels',
     label: 'Show all data labels',
+    start: bar,
     input: { choice: 'all' },
     invalid: ['choice', 7],
-    expected: { ...line, labels: { format: '.2f', density: 'all' } },
+    expected: {
+      ...line,
+      mark: 'bar',
+      encoding: {
+        x: { field: 'Rate', type: 'quantitative' },
+        y: { field: 'Company', type: 'nominal' },
+      },
+      labels: { format: '.2f', density: 'all' },
+    },
   },
   {
     name: 'colors.setField',
@@ -191,7 +209,7 @@ const cases: RefineCase[] = [
       ...categoryChart,
       encoding: {
         ...categoryChart.encoding,
-        x: { field: 'Year', type: 'ordinal', axis: false, sort: 'ascending' },
+        x: { field: 'Region', type: 'ordinal', sort: 'ascending' },
       },
     },
   },

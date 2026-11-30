@@ -18,36 +18,46 @@ export type CategoryOrderChoice = Parameters<typeof withCategoryOrder>[1] | 'cus
 /** "Area comparison": stacked totals, share of total, or overlapping series. @throws Never. */
 export type AreaComparisonChoice = Parameters<typeof withAreaComparison>[1];
 
-/** The "Endpoint labels" choice: `false` or `{show:false}` is off, `true` or `{show:true}` on. @throws Error Until implemented. */
-export function endpointLabelsValue(_chart: ChartSpec): EndpointLabelsChoice {
-  throw new Error('not implemented');
+/** The "Endpoint labels" choice: `false` or `{show:false}` is off, `true` or `{show:true}` on. @throws Never. */
+export function endpointLabelsValue(chart: ChartSpec): EndpointLabelsChoice {
+  const labels = chart.endpointLabels;
+  if (labels === false || (typeof labels === 'object' && labels.show === false)) return 'off';
+  if (labels === true || (typeof labels === 'object' && labels.show === true)) return 'on';
+  return 'auto';
 }
 
-/** The "Data labels" choice: `false` is none, an object's `density`, else auto. @throws Error Until implemented. */
-export function dataLabelsValue(_chart: ChartSpec): DataLabelsChoice {
-  throw new Error('not implemented');
+/** The "Data labels" choice: `false` is none, an object's `density`, else auto. @throws Never. */
+export function dataLabelsValue(chart: ChartSpec): DataLabelsChoice {
+  if (chart.labels === false) return 'none';
+  if (typeof chart.labels === 'object') return chart.labels.density ?? 'auto';
+  return 'auto';
 }
 
-/** The "Zero baseline" choice for a quantitative channel. @throws Error Until implemented. */
-export function zeroBaselineValue(_channel: EncodingChannel): ZeroBaselineChoice {
-  throw new Error('not implemented');
+/** The "Zero baseline" choice for a quantitative channel. @throws Never. */
+export function zeroBaselineValue(channel: EncodingChannel): ZeroBaselineChoice {
+  const zero = channel.scale?.zero;
+  if (zero === undefined) return 'auto';
+  return zero ? 'true' : 'false';
 }
 
-/** The category order of a nominal or ordinal channel; an order array reads `custom`. @throws Error Until implemented. */
-export function categoryOrderValue(_channel: EncodingChannel): CategoryOrderChoice {
-  throw new Error('not implemented');
+/** The category order of a nominal or ordinal channel; an order array reads `custom`. @throws Never. */
+export function categoryOrderValue(channel: EncodingChannel): CategoryOrderChoice {
+  if (channel.sort === 'ascending' || channel.sort === 'descending') return channel.sort;
+  return channel.sort ? 'custom' : 'source';
 }
 
-/** The "Area comparison" choice: y's `stack` null or false is overlap, 'normalize' is share. @throws Error Until implemented. */
-export function areaComparisonValue(_chart: ChartSpec): AreaComparisonChoice {
-  throw new Error('not implemented');
+/** The "Area comparison" choice: y's `stack` null or false is overlap, 'normalize' is share. @throws Never. */
+export function areaComparisonValue(chart: ChartSpec): AreaComparisonChoice {
+  const stack = chart.encoding.y?.stack;
+  if (stack === null || stack === false) return 'overlap';
+  return stack === 'normalize' ? 'normalize' : 'zero';
 }
 
-/** Reads an axis title. @throws Error Until implemented. */
-export function axisTitleOf(_channel: EncodingChannel): string {
-  throw new Error('not implemented');
+/** Reads an axis title. @throws Never. */
+export function axisTitleOf(channel: EncodingChannel): string {
+  return typeof channel.axis === 'object' && channel.axis ? (channel.axis.title ?? '') : '';
 }
-/** Reads axis visibility. @throws Error Until implemented. */
-export function axisShownOf(_channel: EncodingChannel): boolean {
-  throw new Error('not implemented');
+/** Reads axis visibility. @throws Never. */
+export function axisShownOf(channel: EncodingChannel): boolean {
+  return channel.axis !== false && channel.axis !== null;
 }
