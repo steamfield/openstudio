@@ -2,10 +2,8 @@
 import type { Axis } from '../operations/refine-chart-edit';
 import type { RefineControl } from './controls';
 import {
-  areaComparisonValue,
   axisShownOf,
   axisTitleOf,
-  categoryOrderValue,
   dataLabelsValue,
   endpointLabelsValue,
   sortOf,
@@ -56,16 +54,4 @@ export const CHART_CONTROLS: Readonly<Record<string, RefineControl<unknown>>> = 
     read: (chart) => dataLabelsValue(chart),
     touches: () => ['/labels'],
   } satisfies RefineControl<'auto' | 'none' | 'all' | 'endpoints'>,
-  'mark.setAreaComparison': {
-    read: (chart) => areaComparisonValue(chart),
-    touches: () => ['/encoding/y/stack'],
-  } satisfies RefineControl<'zero' | 'normalize' | 'overlap'>,
-  'sorting.setCategoryOrder': {
-    read: (chart, { axis }) => {
-      const channel = chart.encoding[axis];
-      const choice = channel ? categoryOrderValue(channel) : 'source';
-      return { axis, choice: choice === 'custom' ? 'source' : choice };
-    },
-    touches: (_chart, { axis }) => [`/encoding/${axis}/sort`],
-  } satisfies RefineControl<{ axis: Axis; choice: 'source' | 'ascending' | 'descending' }>,
 };

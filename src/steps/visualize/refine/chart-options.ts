@@ -1,10 +1,6 @@
 /** Maps authored chart settings to the option names shown in Refine. */
 
-import type {
-  CategoryOrderChoice,
-  EndpointLabelsChoice,
-  ZeroBaselineChoice,
-} from '../../../core/refine/readers';
+import type { EndpointLabelsChoice, ZeroBaselineChoice } from '../../../core/refine/readers';
 import type { SegmentedOption, SelectOption } from '../../../ui';
 
 /** Automatic, Shown, "Hidden · use legend". @throws Never. */
@@ -18,13 +14,6 @@ export const ZERO_BASELINE_OPTIONS: readonly SelectOption<ZeroBaselineChoice>[] 
   { value: 'auto', label: 'Automatic for this chart' },
   { value: 'true', label: 'Include zero' },
   { value: 'false', label: 'Fit the observations' },
-];
-/** Source, ascending, descending and retained custom ordering. @throws Never. */
-export const CATEGORY_ORDER_OPTIONS: readonly SelectOption<CategoryOrderChoice>[] = [
-  { value: 'source', label: 'Source order' },
-  { value: 'ascending', label: 'Ascending' },
-  { value: 'descending', label: 'Descending' },
-  { value: 'custom', label: 'Authored custom order (retained)', isDisabled: true },
 ];
 /** Bar stack choices in display order. @throws Never. */
 export const STACK_OPTIONS_BARS: readonly SegmentedOption<'grouped' | 'stacked' | 'percent'>[] = [

@@ -18,11 +18,9 @@ import { AXIS_NAMES, type Axis, axisEdit, axisInput, chartEdit } from './refine-
 import {
   checkedEncoding,
   sortNoun,
-  withAreaComparison,
   withAxisFormat,
   withAxisShown,
   withAxisTitle,
-  withCategoryOrder,
   withDataLabels,
   withEndpointLabels,
   withIntervalEndpoint,
@@ -48,11 +46,6 @@ const DATA_LABELS = {
   none: 'Hide data labels',
   all: 'Show all data labels',
   endpoints: 'Show data labels at endpoints',
-};
-const AREA_COMPARISONS = {
-  zero: 'Compare areas by stacked totals',
-  normalize: 'Compare areas by share of total',
-  overlap: 'Compare overlapping areas',
 };
 
 /** Every chart Refine operation, in the order the registry lists them. @throws Through each operation's parse and run. */
@@ -166,44 +159,6 @@ export const refineChartOperations = [
       chartEdit(project, (chart) =>
         checkedEncoding(chart, withNominalField(chart, 'facet', field)),
       ),
-  }),
-  defineOperation({
-    name: 'mark.setAreaComparison',
-    callInput: callInput<{ choice: keyof typeof AREA_COMPARISONS }>(),
-    parse: (input) => readOneOf(input, 'choice', ['zero', 'normalize', 'overlap']),
-    label: (choice) => AREA_COMPARISONS[choice],
-    run: (project, choice) => {
-      requireRefineOperation(project, 'mark.setAreaComparison');
-      return chartEdit(project, (chart) => {
-        if (markOf(chart) !== 'area' || !chart.encoding.y)
-          throw new OperationRefusedError(
-            'Area comparison requires an area chart with a vertical axis.',
-          );
-        return checkedEncoding(chart, withAreaComparison(chart, choice));
-      });
-    },
-  }),
-  defineOperation({
-    name: 'sorting.setCategoryOrder',
-    callInput: callInput<{ axis: Axis; choice: 'source' | 'ascending' | 'descending' }>(),
-    parse: (input) => ({
-      axis: axisInput(input),
-      choice: readOneOf(input, 'choice', ['source', 'ascending', 'descending']),
-    }),
-    label: ({ axis, choice }) =>
-      choice === 'source'
-        ? `Use source order on the ${AXIS_NAMES[axis]}`
-        : `Sort the ${AXIS_NAMES[axis]} in ${choice} order`,
-    run: (project, { axis, choice }) => {
-      requireRefineOperation(project, 'sorting.setCategoryOrder');
-      return axisEdit(project, axis, (channel) => {
-        if (channel.type !== 'nominal' && channel.type !== 'ordinal')
-          throw new OperationRefusedError(
-            `Category sorting requires a category field on the ${AXIS_NAMES[axis]}.`,
-          );
-        return withCategoryOrder(channel, choice);
-      });
-    },
   }),
   defineOperation({
     name: 'sorting.setOrder',

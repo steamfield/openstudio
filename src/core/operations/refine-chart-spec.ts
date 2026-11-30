@@ -110,25 +110,6 @@ export function withNominalField(
   return encoding;
 }
 
-/** Sets the area stack, with null drawing overlapping areas. @throws Never. */
-export function withAreaComparison(
-  chart: ChartSpec,
-  choice: 'zero' | 'normalize' | 'overlap',
-): Encoding {
-  const { y } = chart.encoding;
-  return y
-    ? { ...chart.encoding, y: { ...y, stack: choice === 'overlap' ? null : choice } }
-    : chart.encoding;
-}
-
-/** Sets category sorting, with null retaining source order. @throws Never. */
-export function withCategoryOrder(
-  channel: EncodingChannel,
-  choice: 'source' | 'ascending' | 'descending',
-): EncodingChannel {
-  return { ...channel, sort: choice === 'source' ? null : choice };
-}
-
 /** A category order requested through Refine. @throws Never. */
 export interface SortOrder {
   axis: Axis;

@@ -46,20 +46,6 @@ const cases = [
     'bar',
     'Value labeling does not apply to a line chart.',
   ],
-  [
-    'mark.setAreaComparison',
-    { choice: 'overlap' },
-    'line',
-    'area',
-    'Area comparison does not apply to a line chart.',
-  ],
-  [
-    'sorting.setCategoryOrder',
-    { axis: 'y', choice: 'ascending' },
-    'point',
-    'bar',
-    'Category sorting does not apply to a scatter plot.',
-  ],
 ] as const;
 it.each(cases)('%s refuses %s on %s', (name, input, refused, _allowed, message) => {
   expect(run(refineProject(refused), name, input)).toEqual({

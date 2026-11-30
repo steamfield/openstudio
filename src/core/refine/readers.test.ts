@@ -3,25 +3,16 @@ import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import {
-  withAreaComparison,
-  withCategoryOrder,
   withDataLabels,
   withEndpointLabels,
   withZeroBaseline,
 } from '../operations/refine-chart-spec';
-import {
-  areaComparisonValue,
-  categoryOrderValue,
-  dataLabelsValue,
-  endpointLabelsValue,
-  zeroBaselineValue,
-} from './readers';
+import { dataLabelsValue, endpointLabelsValue, zeroBaselineValue } from './readers';
 
 function withLabels(endpointLabels: ChartSpec['endpointLabels']): ChartSpec {
   return { ...revenueSpec, endpointLabels };
 }
 const measure: EncodingChannel = { field: 'revenue', type: 'quantitative' };
-const category: EncodingChannel = { field: 'company', type: 'nominal' };
 describe('Refine readers', () => {
   it.each<[ChartSpec['endpointLabels'], string]>([
     [false, 'off'],
@@ -58,22 +49,5 @@ describe('Refine readers', () => {
     expect(zeroBaselineValue(included)).toBe('true');
     expect(zeroBaselineValue(withZeroBaseline(measure, 'false'))).toBe('false');
     expect(withZeroBaseline(included, 'auto').scale?.zero).toBeUndefined();
-  });
-
-  it('writes source order as null and reads an authored order as custom', () => {
-    expect(categoryOrderValue(category)).toBe('source');
-    expect(withCategoryOrder(category, 'source').sort).toBeNull();
-    expect(categoryOrderValue(withCategoryOrder(category, 'descending'))).toBe('descending');
-    expect(categoryOrderValue({ ...category, sort: ['Meta', 'Apple'] })).toBe('custom');
-  });
-
-  it('writes overlapping areas as a null stack', () => {
-    const area = { ...revenueSpec, mark: 'area' } as ChartSpec;
-    expect(withAreaComparison(area, 'overlap').y?.stack).toBeNull();
-    const overlapping = { ...area, encoding: withAreaComparison(area, 'overlap') } as ChartSpec;
-    expect(areaComparisonValue(overlapping)).toBe('overlap');
-    const share = { ...area, encoding: withAreaComparison(area, 'normalize') } as ChartSpec;
-    expect(areaComparisonValue(share)).toBe('normalize');
-    expect(areaComparisonValue(area)).toBe('zero');
   });
 });

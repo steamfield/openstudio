@@ -34,8 +34,6 @@ export function refineInputs(chart: ChartSpec, name: OperationName): unknown[] {
     case 'axis.setGrid': return axes.map((axis) => ({ axis, choice: 'on' }));
     case 'axis.setAffixes': return axes.map((axis) => ({ axis, prefix: '$', suffix: 'bn' }));
     case 'axis.swap': return [{}];
-    case 'mark.setAreaComparison': return [{ choice: 'normalize' }];
-    case 'sorting.setCategoryOrder': return category ? [{ axis: category, choice: 'ascending' }] : [];
     case 'sorting.setOrder': return category ? ['data', 'value', 'name', 'manual'].map((by) => ({ axis: category, by, descending: false, ...(by === 'manual' ? { order: [...new Set(chart.data.map((row) => String(row[chart.encoding[category]?.field ?? ''])))].reverse() } : {}) })) : [];
   }
   throw new Error(`No representative input for ${name}.`);

@@ -14,7 +14,6 @@ const line = {
 } satisfies ChartSpec;
 /** The second palette color a chart colored by Company assigns, written out from the design tokens. */
 const BETA_DEFAULT = '#bf7e1f';
-const area: ChartSpec = { ...line, mark: 'area' };
 const bar: ChartSpec = {
   ...line,
   mark: 'bar',
@@ -22,12 +21,6 @@ const bar: ChartSpec = {
     x: { field: 'Rate', type: 'quantitative' },
     y: { field: 'Company', type: 'nominal' },
   },
-};
-const categoryChart: ChartSpec = {
-  ...line,
-  mark: 'bar',
-  data: line.data.map((row, index) => ({ ...row, Region: `Region ${index}` })),
-  encoding: { x: { field: 'Region', type: 'ordinal' }, y: { field: 'Rate', type: 'quantitative' } },
 };
 const range: ChartSpec = {
   mark: 'range',
@@ -188,31 +181,6 @@ const cases: RefineCase[] = [
     expected: {
       ...line,
       encoding: { ...line.encoding, facet: { field: 'Region', type: 'nominal' } },
-    },
-  },
-  {
-    name: 'mark.setAreaComparison',
-    label: 'Compare areas by share of total',
-    start: area,
-    input: { choice: 'normalize' },
-    invalid: ['choice', 'pie'],
-    expected: {
-      ...area,
-      encoding: { ...area.encoding, y: { ...area.encoding.y!, stack: 'normalize' } },
-    },
-  },
-  {
-    name: 'sorting.setCategoryOrder',
-    label: 'Sort the horizontal axis in ascending order',
-    start: categoryChart,
-    input: { axis: 'x', choice: 'ascending' },
-    invalid: ['choice', 'custom'],
-    expected: {
-      ...categoryChart,
-      encoding: {
-        ...categoryChart.encoding,
-        x: { field: 'Region', type: 'ordinal', sort: 'ascending' },
-      },
     },
   },
 ];

@@ -46,7 +46,7 @@ describe('Refine declarations', () => {
   });
   it.each([
     ['pie', 'axis.setTitle', 'Axis title does not apply to a pie chart.'],
-    ['area', 'sorting.setCategoryOrder', 'Category sorting does not apply to an area chart.'],
+    ['area', 'sorting.setOrder', 'Sorting does not apply to an area chart.'],
     ['histogram', 'legend.setShown', 'Legend visibility does not apply to a histogram.'],
   ] as const)('refuses %s / %s with its setting name', (type, name, message) => {
     expect(() => requireRefineOperation(refineProject(type), name)).toThrow(

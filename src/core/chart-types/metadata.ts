@@ -32,7 +32,7 @@ const SERIES_COLORS = [
 ] as const;
 const SLICE_COLORS = ['colors.setSeriesColor', 'colors.setPalette', 'colors.setHighlight'] as const;
 const STACK_COLORS = SLICE_COLORS;
-const SORTING = ['sorting.setCategoryOrder', 'sorting.setOrder'] as const;
+const SORTING = ['sorting.setOrder'] as const;
 const LEGEND = ['legend.setPosition', 'legend.setShown'] as const;
 
 const axes = { section: 'axes', operations: AXES } as const;
@@ -57,7 +57,7 @@ const lines = { section: 'lines', operations: ['lines.setWidth', 'lines.setSerie
 const endLabels = { section: 'labels', operations: END_LABELS } as const;
 const areas = {
   section: 'areas',
-  operations: ['mark.setAreaComparison', 'mark.setStack'],
+  operations: ['mark.setStack'],
 } as const;
 const sorting = { section: 'sorting', operations: SORTING } as const;
 const legend = { section: 'legend', operations: LEGEND } as const;

@@ -68,7 +68,7 @@ const seriesColors = [
   'colors.setHighlight',
 ];
 const sliceColors = ['colors.setSeriesColor', 'colors.setPalette', 'colors.setHighlight'];
-const sorting = ['sorting.setCategoryOrder', 'sorting.setOrder'];
+const sorting = ['sorting.setOrder'];
 const legend = ['legend.setPosition', 'legend.setShown'];
 const expectedRefine: Record<GalleryTypeId, { section: string; operations: string[] }[]> = {
   bar: [
@@ -155,14 +155,14 @@ const expectedRefine: Record<GalleryTypeId, { section: string; operations: strin
     { section: 'axes', operations: axes },
     { section: 'colors', operations: seriesColors },
     { section: 'labels', operations: endLabels },
-    { section: 'areas', operations: ['mark.setAreaComparison', 'mark.setStack'] },
+    { section: 'areas', operations: ['mark.setStack'] },
     { section: 'legend', operations: legend },
   ],
   'stacked-area': [
     { section: 'axes', operations: axes },
     { section: 'colors', operations: seriesColors },
     { section: 'labels', operations: endLabels },
-    { section: 'areas', operations: ['mark.setAreaComparison', 'mark.setStack'] },
+    { section: 'areas', operations: ['mark.setStack'] },
     { section: 'legend', operations: legend },
   ],
   pie: [

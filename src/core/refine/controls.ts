@@ -47,8 +47,6 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   'colors.setHighlight': 'Highlight',
   'legend.setPosition': 'Legend position',
   'legend.setShown': 'Legend visibility',
-  'mark.setAreaComparison': 'Area comparison',
-  'sorting.setCategoryOrder': 'Category sorting',
   'labels.setEndpointAffixes': 'Endpoint label prefix and suffix',
   'mark.setStack': 'Stack mode',
   'bars.setSpacing': 'Bar spacing',

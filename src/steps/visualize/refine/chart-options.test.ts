@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { checkedEncoding } from '../../../core/operations/refine-chart-spec';
 import { revenueSpec } from '../../../samples/patterns';
 import {
-  CATEGORY_ORDER_OPTIONS,
   ENDPOINT_LABEL_OPTIONS,
   LINE_STYLE_OPTIONS,
   PLACEMENT_OPTIONS,
@@ -23,12 +22,6 @@ describe('refine chart options', () => {
       'Automatic for this chart',
       'Include zero',
       'Fit the observations',
-    ]);
-    expect(CATEGORY_ORDER_OPTIONS.map((option) => option.value)).toEqual([
-      'source',
-      'ascending',
-      'descending',
-      'custom',
     ]);
   });
 
