@@ -16,7 +16,7 @@ test('clearing Show axis hides the vertical axis', async () => {
   const studio = await renderStudio();
   const title = preview(studio).getByText('Revenue · $ billions', { exact: true });
   await expect.element(title).toBeVisible();
-  const axis = studio.getByRole('group', { name: 'Vertical axis', exact: true });
+  const axis = studio.getByRole('group', { name: /^Vertical axis/ });
   (await axis.getByRole('checkbox', { name: 'Show axis', exact: true }).findElement()).focus();
   await studio.userEvent.keyboard(' ');
   await expect.element(title).not.toBeInTheDocument();

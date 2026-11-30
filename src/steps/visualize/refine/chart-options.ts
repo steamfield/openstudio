@@ -3,6 +3,13 @@
 import type { EndpointLabelsChoice, ZeroBaselineChoice } from '../../../core/refine/readers';
 import type { SegmentedOption, SelectOption } from '../../../ui';
 
+/** Axis grid choices in display order. @throws Never. */
+export const GRID_OPTIONS: readonly SegmentedOption<'auto' | 'on' | 'off'>[] = [
+  { value: 'auto', label: 'Automatic' },
+  { value: 'on', label: 'On' },
+  { value: 'off', label: 'Off' },
+];
+
 /** Automatic, Shown, "Hidden · use legend". @throws Never. */
 export const ENDPOINT_LABEL_OPTIONS: readonly SelectOption<EndpointLabelsChoice>[] = [
   { value: 'auto', label: 'Automatic' },

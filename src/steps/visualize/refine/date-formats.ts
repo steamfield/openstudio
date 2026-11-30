@@ -39,4 +39,10 @@ export function dateFormatValue(current?: string): string {
   return current && isDateFormat(current) ? current : AUTOMATIC;
 }
 /** Axis date label choices with a format notation beside each example. @throws Never. */
-export const AXIS_DATE_FORMATS: readonly { value: string; label: string; meta: string }[] = [];
+export const AXIS_DATE_FORMATS: readonly { value: string; label: string; meta: string }[] = [
+  { value: '%Y', label: '2024', meta: 'YYYY' },
+  { value: '’%y', label: '’24', meta: '’YY' },
+  { value: '%b %Y', label: 'Jan 2024', meta: 'MMM YYYY' },
+  { value: '%B %Y', label: 'January 2024', meta: 'MMMM YYYY' },
+  { value: '%Y-%m', label: '2024-01', meta: 'YYYY-MM' },
+];
