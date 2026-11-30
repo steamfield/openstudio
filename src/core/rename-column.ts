@@ -45,6 +45,11 @@ function renamedReferences(value: unknown, rename: Rename): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => {
       if (key === 'data') return [key, child];
+      if (key === 'fold' && Array.isArray(child))
+        return [
+          key,
+          child.map((field) => (typeof field === 'string' ? renamed(field, rename) : field)),
+        ];
       if (FIELD_REFERENCE_KEYS.has(key) && typeof child === 'string')
         return [key, renamed(child, rename)];
       return [key, renamedReferences(child, rename)];

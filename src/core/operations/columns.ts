@@ -4,6 +4,7 @@ import { deriveChartType, markOf } from '../chart-type';
 import { checkAssignment, profileColumns, readAssignment } from '../chart-types/assign';
 import { groupChannel, keyEncoding } from '../chart-types/build-base';
 import { carryOver } from '../chart-types/carry-over';
+import { columnsFold } from '../chart-types/columns-fold';
 import { chartTypeDef } from '../chart-types/registry';
 import type { ChartTypeDef, ColumnAssignment, RoleId } from '../chart-types/types';
 import { assertCompositionObservations, CompositionError, encodingRows } from '../composition';
@@ -12,6 +13,7 @@ import { withColumnsStack } from '../recipe/columns-stack';
 import type { StackRecipeStep } from '../recipe/stack';
 import type { RecipeStep } from '../recipe/types';
 import { chartOf, type SupportedSpec } from '../spec-kind';
+import { needsColumnsFold, withColumnsFold, withoutColumnsFold } from './columns-fold';
 import { callInput, defineOperation, readBoolean, readColumnNames, readOneOf } from './define';
 import { type AnyOperationDef, type OperationContext, OperationRefusedError } from './types';
 
@@ -65,7 +67,7 @@ export function columnInputSpec(project: StudioProject): SupportedSpec {
   const stack = assignedStack(project);
   return stack
     ? preparedForBuild(project, project.recipe.slice(0, project.recipe.indexOf(stack)))
-    : project.spec;
+    : withoutColumnsFold(project.spec);
 }
 
 function availableHeading(base: string, taken: ReadonlySet<string>): string {
@@ -80,19 +82,23 @@ function valuesStack(
   context: OperationContext,
 ): StackRecipeStep {
   const current = assignedStack(project);
+  const fold = columnsFold(project.spec);
   const inputSpec = columnInputSpec(project);
+  const available = new Set(encodingRows(inputSpec).flatMap(Object.keys));
+  const missing = columns.find((column) => !available.has(column));
+  if (missing) throw new CompositionError(`${missing} is not in the data.`);
   const taken = new Set([
     ...project.source.flatMap(Object.keys),
     ...inputSpec.data.flatMap(Object.keys),
-    ...encodingRows(inputSpec).flatMap(Object.keys),
+    ...available,
   ]);
   return {
     id: current?.id ?? context.newId(),
     owner: 'columns',
     kind: 'stack',
     columns,
-    key: current?.key ?? availableHeading('Series', taken),
-    value: current?.value ?? availableHeading('Value', taken),
+    key: current?.key ?? fold?.as?.[0] ?? availableHeading('Series', taken),
+    value: current?.value ?? fold?.as?.[1] ?? availableHeading('Value', taken),
   };
 }
 
@@ -114,8 +120,15 @@ export function buildColumnAssignment(
   if (stack && assignment.groupBy?.length)
     throw new OperationRefusedError('Use several Values or a Group by column, not both.');
   const previous = assignedStack(project);
-  const recipe = stack || previous ? withColumnsStack(project.recipe, stack) : project.recipe;
-  const spec = stack || previous ? preparedForBuild(project, recipe) : project.spec;
+  const previousFold = columnsFold(project.spec);
+  const folded = stack && needsColumnsFold(columnInputSpec(project), values);
+  const recipe =
+    stack || previous ? withColumnsStack(project.recipe, folded ? null : stack) : project.recipe;
+  const input = { ...project, spec: withoutColumnsFold(project.spec) };
+  const prepared = stack || previous || previousFold ? preparedForBuild(input, recipe) : input.spec;
+  const spec = folded
+    ? withColumnsFold(prepared, { fold: values, as: [stack.key, stack.value] })
+    : prepared;
   const columns = stack
     ? { ...assignment, values: [stack.value], groupBy: [stack.key] }
     : { ...assignment, ...(values.length ? { values: values.slice(0, 1) } : {}) };
@@ -142,14 +155,6 @@ function setColumns(
   const inputSpec = columnInputSpec(project);
   const reason = checkAssignment(def, current, role, columns, profileColumns(inputSpec));
   if (reason) throw new OperationRefusedError(reason);
-  if (role === 'values' && columns.length > 1) {
-    const available = new Set(inputSpec.data.flatMap(Object.keys));
-    const calculated = columns.find((column) => !available.has(column));
-    if (calculated)
-      throw new OperationRefusedError(
-        `${calculated} comes from a calculation, so it can't be stacked with other Values. Choose columns from the data.`,
-      );
-  }
   try {
     return buildColumnAssignment(project, def, { ...current, [role]: columns }, context);
   } catch (cause) {
@@ -164,7 +169,10 @@ function setSmallMultiples(project: StudioProject, on: boolean): StudioProject {
   if (!def || !chart) throw new OperationRefusedError('Choose a chart type first.');
   if (!def.smallMultiples)
     throw new OperationRefusedError(`${def.plural} have no small multiples.`);
-  const group = assignedStack(project)?.key ?? readAssignment(project.spec).groupBy?.[0];
+  const group =
+    assignedStack(project)?.key ??
+    columnsFold(project.spec)?.as?.[0] ??
+    readAssignment(project.spec).groupBy?.[0];
   if (!group) throw new OperationRefusedError('Choose a Group by column or several Values first.');
   const next = withFacet(chart, on ? group : undefined);
   const nextChart = chartOf(next)!;
