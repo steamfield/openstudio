@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 6007 --strictPort",
-    "build": "vite build",
+    "build": "vite build && node ../../packages/embed/scripts/build-embed.mjs dist/embed",
     "preview": "vite preview --host 127.0.0.1 --port 6008 --strictPort"
   },
   "dependencies": {
     "@openstudio/core": "workspace:*",
+    "@openstudio/embed": "workspace:*",
     "@openstudio/mount": "workspace:*",
     "@opendata-ai/openchart-core": "catalog:",
     "@opendata-ai/openchart-engine": "catalog:",

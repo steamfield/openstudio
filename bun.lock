@@ -30,6 +30,7 @@
         "@opendata-ai/openchart-engine": "catalog:",
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@openstudio/core": "workspace:*",
+        "@openstudio/embed": "workspace:*",
         "@openstudio/mount": "workspace:*",
         "d3-dsv": "catalog:",
         "fflate": "catalog:",
