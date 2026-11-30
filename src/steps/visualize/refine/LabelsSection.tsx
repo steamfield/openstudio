@@ -3,6 +3,7 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import type { JSX } from 'react';
 import { markOf } from '../../../core/chart-type';
+import type { OperationName } from '../../../core/operations/types';
 import { dataLabelsValue, endpointLabelsValue } from '../../../core/refine/readers';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Select } from '../../../ui';
@@ -12,6 +13,8 @@ import { DATA_LABEL_OPTIONS, ENDPOINT_LABEL_OPTIONS } from './chart-options';
 export interface LabelsSectionProps {
   /** The chart whose labels these are. */
   chart: ChartSpec;
+  /** Operations declared for this section. */
+  operations?: readonly OperationName[];
 }
 
 /** The labels section. */

@@ -22,12 +22,13 @@ import {
   DialogTrigger,
   Input,
   Popover,
+  parseColor,
   SliderTrack,
 } from 'react-aria-components';
 import { classes } from './classes';
 import { useFieldContext } from './Field';
 
-/** Props for {@link ColorField}. */
+/** Props for {@link ColorField}. @throws Never. */
 export interface ColorFieldProps {
   /** Theme colors offered below the hue slider. */
   swatches?: readonly string[];
@@ -47,8 +48,8 @@ export interface ColorFieldProps {
   isDisabled?: boolean;
 }
 
-/** A color swatch with a hex input and a picker. */
-export function ColorField({ label, value, onChange, isDisabled }: ColorFieldProps) {
+/** A color swatch with a hex input and a picker. @throws Error When the supplied color is invalid. */
+export function ColorField({ label, value, onChange, isDisabled, swatches }: ColorFieldProps) {
   const [picker, setPicker] = useState<{ draft: Color | null } | null>(null);
   const field = useFieldContext();
   const description = [field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
@@ -71,6 +72,7 @@ export function ColorField({ label, value, onChange, isDisabled }: ColorFieldPro
           label={label}
           value={picker?.draft ?? value}
           onChange={(draft) => setPicker({ draft })}
+          swatches={swatches}
         />
       </DialogTrigger>
       <HexInput label={label} value={value} onChange={onChange} isDisabled={isDisabled} />
@@ -153,10 +155,12 @@ function Picker({
   label,
   value,
   onChange,
+  swatches,
 }: {
   label: string;
   value: Color | string;
   onChange: (color: Color) => void;
+  swatches?: readonly string[];
 }) {
   return (
     <Popover offset={8} placement="bottom start" className="overlay-frame">
@@ -176,6 +180,27 @@ function Picker({
               <ColorThumb className="top-1/2 h-icon w-2 rounded-xs border-2 border-canvas outline-1 outline-ink data-focus-visible:focus-ring" />
             </SliderTrack>
           </ColorSlider>
+          {swatches && (
+            <fieldset aria-label="Palette colors" className="flex flex-wrap gap-2">
+              {swatches.map((color) => (
+                <Button
+                  key={color}
+                  aria-label={color}
+                  aria-pressed={
+                    (typeof value === 'string' ? value : value.toString('hex')).toLowerCase() ===
+                    color.toLowerCase()
+                  }
+                  onPress={() => onChange(parseColor(color))}
+                  className="grid size-control cursor-pointer place-items-center rounded-xs border border-transparent data-hovered:bg-panel data-focus-visible:focus-ring aria-pressed:border-ink"
+                >
+                  <span
+                    className="size-5 rounded-xs border border-swatch-edge"
+                    style={{ backgroundColor: color }}
+                  />
+                </Button>
+              ))}
+            </fieldset>
+          )}
         </ColorPicker>
       </Dialog>
     </Popover>

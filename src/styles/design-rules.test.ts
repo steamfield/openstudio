@@ -87,7 +87,14 @@ const rules: Rule[] = [
     name: 'a style prop',
     pattern: /\bstyle=/,
     // Runtime values only: the swatch's color and the paper's width.
-    allow: ['src/ui/ColorField.tsx', 'src/editor/Canvas.tsx'],
+    allow: [
+      'src/ui/ColorField.tsx',
+      'src/editor/Canvas.tsx',
+      // Palette strips read authored range or theme colors at runtime.
+      'src/ui/PalettePicker.tsx',
+      // Highlight swatches read the document's rendered series or theme color at runtime.
+      'src/steps/visualize/refine/HighlightRows.tsx',
+    ],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },
   { name: 'a studio.css import', pattern: /studio\.css/ },

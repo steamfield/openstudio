@@ -1,5 +1,6 @@
 /** Status and feedback primitives with interactive chart-tile specimens. */
 
+import { resolveTheme } from '@opendata-ai/openchart-core';
 import { useState } from 'react';
 import { chartTypeDef, GALLERY_GROUPS } from '../core/chart-types/registry';
 import type { GalleryTypeId } from '../core/chart-types/types';
@@ -11,6 +12,7 @@ import {
   Dropzone,
   MultiSelect,
   Notice,
+  PalettePicker,
   Tile,
   TileGrid,
   Tooltip,
@@ -116,6 +118,7 @@ export function StatusSpecimens() {
 
       <TileGridSpecimen />
       <MultiSelectSpecimen />
+      <PalettePickerSpecimen />
 
       <SpecimenSection title="Dropzone">
         <Dropzone
@@ -139,6 +142,29 @@ export function StatusSpecimens() {
         <CodeBlock title="Embed code" code={embed} />
       </SpecimenSection>
     </>
+  );
+}
+
+/** Shows the named palette strips with a selection echo. */
+function PalettePickerSpecimen() {
+  const [palette, setPalette] = useState('theme');
+  return (
+    <SpecimenSection title="Palette picker">
+      <PalettePicker
+        label="Palette"
+        value={palette}
+        onChange={setPalette}
+        options={[
+          {
+            id: 'theme',
+            name: 'Theme',
+            colors: resolveTheme().colors.categorical,
+          },
+          { id: 'blue', name: 'Blues', colors: resolveTheme().colors.sequential.blue },
+        ]}
+      />
+      <Echo name="Palette" value={palette} />
+    </SpecimenSection>
   );
 }
 

@@ -3,7 +3,7 @@ import { renderStudio } from '../../../test/studio';
 import type { Studio } from '../../../test/visualize-step';
 
 function hex(studio: Studio) {
-  return studio.getByRole('textbox', { name: 'Color for Amazon', exact: true });
+  return studio.getByRole('textbox', { name: 'Amazon color', exact: true });
 }
 
 async function hexValue(studio: Studio) {
@@ -17,14 +17,14 @@ function history(studio: Studio, name: 'Undo' | 'Redo') {
 }
 
 async function openPicker(studio: Studio) {
-  await studio.getByRole('button', { name: /^Color for Amazon, #/ }).click();
-  return studio.getByRole('dialog', { name: 'Color for Amazon', exact: true });
+  await studio.getByRole('button', { name: /^Amazon color, #/ }).click();
+  return studio.getByRole('dialog', { name: 'Amazon color', exact: true });
 }
 
 async function closePicker(studio: Studio) {
   await studio.userEvent.keyboard('{Escape}');
   await expect
-    .element(studio.getByRole('dialog', { name: 'Color for Amazon', exact: true }))
+    .element(studio.getByRole('dialog', { name: 'Amazon color', exact: true }))
     .not.toBeInTheDocument();
 }
 
