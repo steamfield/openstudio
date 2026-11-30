@@ -1,6 +1,7 @@
 /** Refine operations for table reading settings and individual columns. */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
+import { isDateFormat } from '../date-format';
 import { fieldType } from '../document';
 import { isNumberFormat } from '../number-format';
 import {
@@ -108,19 +109,6 @@ function readPriority(input: unknown): 1 | 2 | 3 {
 
 /** The kinds of column that take a format. */
 type FormattableKind = 'number' | 'date';
-
-/** Complete d3-time-format directives and escaped percent signs. */
-const DATE_DIRECTIVE = /%%|%[-_0]?[aAbBcdefgGHIjLmMpqQsSuUVwWxXyYZ]/g;
-
-/** Whether all directives are known and at least one formats a date. @throws Never. */
-export function isDateFormat(format: string): boolean {
-  let hasDate = false;
-  const literal = format.replace(DATE_DIRECTIVE, (directive) => {
-    if (directive !== '%%') hasDate = true;
-    return '';
-  });
-  return hasDate && !literal.includes('%');
-}
 
 /** The kind of values the column holds when a format applies to them, else null. */
 function formattableKind(spec: TableSpec, { key }: TableColumn): FormattableKind | null {

@@ -1,4 +1,4 @@
-import { isDateFormat } from '../../../core/operations/refine-table';
+import { isDateFormat } from '../../../core/date-format';
 import type { SelectOption } from '../../../ui';
 import { AUTOMATIC } from './number-formats';
 
