@@ -15,6 +15,7 @@ import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { createRouter } from './router';
 import { chartRoutes } from './routes/charts';
+import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
 
 export interface AppOptions {
@@ -24,7 +25,8 @@ export interface AppOptions {
   token: string;
   version: string;
   assets: { dir: string } | { devProxy: string };
-  store: ChartStore & { misnamed?(): Promise<string[]> };
+  store: ChartStore & { misnamed?(): Promise<string[]>; subscribe?: ChartEventSource['subscribe'] };
+  events?: Omit<EventOptions, 'heartbeatMs'>;
   now?: () => number;
   logger?: Logger;
   maxBodyBytes?: number;
@@ -62,6 +64,17 @@ export function createApp(options: AppOptions) {
 
   app.route('/', healthRoutes(options.version));
   app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now }));
+  if (options.store.subscribe)
+    app.route(
+      '/_studio/v1',
+      eventRoutes(
+        { subscribe: options.store.subscribe.bind(options.store) },
+        {
+          ...options.events,
+          heartbeatMs: 20_000,
+        },
+      ),
+    );
   const assets = assetRoutes(options.assets, {
     token: options.token,
     folder: options.folderLabel ?? options.folder,

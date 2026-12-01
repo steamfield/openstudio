@@ -377,6 +377,8 @@ async function waitForListenerClose(port: number): Promise<void> {
       });
       socket.once('error', (error) => {
         if ('code' in error && error.code === 'ECONNREFUSED') done(true);
+        // A reset means the listener is still going away; poll again until it refuses.
+        else if ('code' in error && error.code === 'ECONNRESET') done(false);
         else reject(error);
       });
     });
