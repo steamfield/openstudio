@@ -393,7 +393,7 @@ export interface SignInLimits { limitUsd: number; expiresInDays: number }   // d
 export class PopupBlockedError extends Error {}
 export class SignInError extends Error {}                                    // state mismatch, exchange refused; message shown
 export function signInWithPopup(limits: SignInLimits, signal: AbortSignal): Promise<string>;   // the key
-export function signInInThisTab(limits: SignInLimits, returnTo: string): void;
+export function signInInThisTab(limits: SignInLimits, returnTo: string): Promise<void>;   // async: S256 needs WebCrypto; resolves once verifier and state are stored and navigation starts
 export function finishSignInInThisTab(): Promise<string | null>;             // on load; clears sessionStorage either way
 ```
 
