@@ -6,8 +6,9 @@ import {
 } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { filteredPublication, ratesTable } from '../test/fixtures/phase-3-projects';
-import { EmbedRefusedError, embedDocument, readEmbedDocument } from './embed-document';
-import { newProject } from './project';
+import { EmbedRefusedError, embedDocument } from './embed-document';
+import { newProject, prepareProject } from './project';
+import { readEmbedDocument } from './read-embed-document';
 
 const input = { runtime: 'runtime-hash', width: 640 };
 const chart: ChartSpec = {
@@ -177,7 +178,7 @@ it('marks Get the data on and off without adding its extra columns to the chart'
     embedDocument({ ...project, published: { columns: 'chart', getTheData: ['Note'] } }, input),
     embedDocument({ ...project, published: { columns: 'chart', getTheData: [] } }, input),
     embedDocument({ ...project, published: { columns: 'chart' } }, input),
-  ]).toEqual([{ ...off, getTheData: true }, { ...off, getTheData: true }, off]);
+  ]).toEqual([{ ...off, getTheData: true }, off, off]);
 });
 
 it('keeps every prepared year instead of a preview year', () => {
@@ -322,4 +323,29 @@ it('describes a map with styled title and subtitle as plain text', () => {
     darkMode: 'off',
     getTheData: false,
   });
+});
+
+it('turns Get the data off when prepared rows no longer contain any offered column', () => {
+  const project = newProject(chart);
+  expect(
+    embedDocument({ ...project, published: { columns: 'chart', getTheData: ['Note'] } }, input)
+      .getTheData,
+  ).toBe(true);
+  const prepared = prepareProject(
+    { ...project, published: { columns: 'chart', getTheData: ['Note'] } },
+    [
+      {
+        id: 'summary',
+        owner: 'data',
+        kind: 'summarize',
+        groupby: ['Year'],
+        field: 'Rate',
+        op: 'sum',
+      },
+    ],
+  );
+  const { getTheData, ...policy } = prepared.published ?? { columns: 'chart' };
+  expect(embedDocument(prepared, input)).toEqual(
+    embedDocument({ ...prepared, published: policy }, input),
+  );
 });

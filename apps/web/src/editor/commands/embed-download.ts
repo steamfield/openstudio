@@ -6,8 +6,9 @@ import {
   type EmbedFolderInput,
   type EmbedManifest,
   embedFolder,
+  embedSlug,
 } from '@openstudio/core/embed-folder';
-import { DEFAULT_IMAGE_OPTIONS, embedSlug, MAX_CANVAS_AREA } from '@openstudio/core/export-options';
+import { DEFAULT_IMAGE_OPTIONS, MAX_CANVAS_AREA } from '@openstudio/core/export-options';
 import type { StudioProject } from '@openstudio/core/project';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { strToU8, type Zippable, zip } from 'fflate';
@@ -89,6 +90,8 @@ export async function makeEmbedFolder(
     slug: embedSlug(project),
     document: { ...chart, runtime: manifest.runtime },
     loader: loader.bytes,
+    entry: manifest.entry,
+    styles: manifest.styles,
     runtimeFiles: assets
       .filter(({ path }) => path.startsWith('runtime/'))
       .map(({ path, bytes }) => ({ path: path.slice('runtime/'.length), bytes })),

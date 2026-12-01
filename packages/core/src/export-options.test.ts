@@ -1,9 +1,9 @@
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { rates, ratesTable } from '../test/fixtures/phase-3-projects';
+import { embedSlug } from './embed-folder';
 import {
   DEFAULT_IMAGE_OPTIONS,
-  embedSlug,
   fileName,
   imageFileName,
   imageSize,
@@ -186,5 +186,14 @@ it('uses authored string, object and empty titles consistently for image and dat
     },
     { title: '東京の売上', png: '東京の売上.png', csv: '東京の売上.csv', slug: '東京の売上' },
     { title: '', png: 'chart.png', csv: 'chart.csv', slug: 'chart' },
+  ]);
+});
+
+it('uses the top-level chart title for every export when chrome has no title', () => {
+  const project = newProject({ ...rates, title: { text: 'Top level title' }, chrome: {} });
+  expect([imageTitle(project), imageFileName(project, 'png'), embedSlug(project)]).toEqual([
+    'Top level title',
+    'top-level-title.png',
+    'top-level-title',
   ]);
 });

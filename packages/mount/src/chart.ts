@@ -3,6 +3,9 @@ import { createChart, type ReaderController } from '@opendata-ai/openchart-vanil
 import { chartOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
 
+/** Creates the chart renderer and its interaction lifecycle.
+ * @throws {Error} When the spec has the wrong kind or OpenChart cannot draw it.
+ */
 export const createRenderer: CreateRenderer = (container, spec, options) => {
   let current = chartOf(spec);
   if (!current) throw new Error('The visualization requires a chart spec.');

@@ -378,6 +378,7 @@ test('Test locally draws a malicious cell as data with no injected code and revo
     chrome: { title: attack },
     data: [{ Year: attack, Rate: 2 }],
   });
+  project.published = { columns: 'chart', getTheData: ['Year'] };
   const studio = await renderStudio({ hash: '#/publish', project });
   const tabs: Window[] = [];
   const realOpen = window.open.bind(window);
@@ -411,7 +412,7 @@ test('Test locally draws a malicious cell as data with no injected code and revo
     'text/html',
   );
   const fallbackURL = source.querySelector('img')?.src;
-  const fontSheet = source.querySelector<HTMLLinkElement>('link[href^="blob:"]:last-of-type');
+  const fontSheet = source.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')[1];
   const css = await (await fetch(fontSheet?.href ?? '')).text();
   const fontURL = css.match(/url\("([^"]+)"\)/)?.[1];
   expect(fallbackURL?.startsWith('blob:')).toBe(true);
@@ -430,13 +431,18 @@ test('Test locally draws a malicious cell as data with no injected code and revo
   ];
   expect(urls.every((url) => url.startsWith('blob:'))).toBe(true);
   if (!fallbackURL || !fontURL) throw new Error('Missing fallback or font URL.');
-  const firstURLs = [...urls, fallbackURL, fontURL];
+  const csvURL = tab.document.querySelector<HTMLAnchorElement>('a[download="data.csv"]')?.href;
+  if (!csvURL) throw new Error('Missing first preview CSV.');
+  const firstURLs = [...urls, fallbackURL, fontURL, csvURL];
+  const firstStyles = await (await fetch(urls[1])).text();
   await embed(studio).getByRole('button', { name: 'Test locally', exact: true }).click();
   await expect.poll(() => tabs.length).toBe(2);
   await expect
     .poll(() => tabs[1].document.querySelector('#openstudio-embed svg') !== null)
     .toBe(true);
-  for (const url of firstURLs) await expect(fetch(url)).rejects.toThrow();
+  for (const url of firstURLs) expect((await fetch(url)).ok).toBe(true);
+  expect(await (await fetch(csvURL)).text()).toBe(`Year\n${attack}`);
+  expect(await (await fetch(urls[1])).text()).toBe(firstStyles);
   const secondPage = new DOMParser().parseFromString(
     await (await fetch(tabs[1].location.href)).text(),
     'text/html',
@@ -450,6 +456,22 @@ test('Test locally draws a malicious cell as data with no injected code and revo
   const secondFallback = secondPage.querySelector('img')?.src;
   if (!secondFont || !secondFallback) throw new Error('Missing second preview assets.');
   const secondURLs = [tabs[1].location.href, ...secondSheets, secondFont, secondFallback];
+  tabs[0].close();
+  await expect
+    .poll(
+      async () => {
+        try {
+          await fetch(firstURLs[0]);
+          return false;
+        } catch {
+          return true;
+        }
+      },
+      { timeout: 3000 },
+    )
+    .toBe(true);
+  for (const url of firstURLs) await expect(fetch(url)).rejects.toThrow();
+  for (const url of secondURLs) expect((await fetch(url)).ok).toBe(true);
   await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   for (const url of [...firstURLs, ...secondURLs]) await expect(fetch(url)).rejects.toThrow();
 });
@@ -725,4 +747,54 @@ test('Test locally offers the chosen CSV from a blob download link', async () =>
   const response = await fetch(link.href);
   expect(response.headers.get('content-type')).toBe('text/csv');
   expect(await response.text()).toBe('Year\n2023\n2025');
+});
+
+test('Site address fills both snippets, survives reopening the app and clears to the placeholder', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  const snippets = embed(studio).getByRole('region', { name: 'Embed code' });
+  const address = embed(studio).getByRole('textbox', { name: 'Site address', exact: true });
+  const responsive = (site: string) =>
+    `<div data-openstudio="${site}/rates-growth/" title="Rates &amp; growth"></div> <script async src="${site}/rates-growth/embed.js"></script>`;
+  await expect.element(address).toHaveValue('');
+  await expect.element(snippets).toHaveTextContent(responsive('https://YOUR-SITE'));
+  await address.fill('https://graphics.example.org/charts');
+  await expect
+    .element(snippets)
+    .toHaveTextContent(responsive('https://graphics.example.org/charts'));
+  // Recreate all app state while keeping the browser's storage, as a reload does.
+  await studio.rerender(null);
+  await studio.rerender(<App />);
+  await expect.element(address).toHaveValue('https://graphics.example.org/charts');
+  await expect
+    .element(snippets)
+    .toHaveTextContent(responsive('https://graphics.example.org/charts'));
+  await pressChoice(studio, 'Code', 'Iframe');
+  const size = await measureImage(
+    publicChart,
+    DEFAULT_IMAGE_OPTIONS,
+    768,
+    new AbortController().signal,
+  );
+  const iframe = (site: string) =>
+    `<iframe src="${site}/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${Math.ceil(size.height)}" style="border:0"></iframe>`;
+  await expect.element(snippets).toHaveTextContent(iframe('https://graphics.example.org/charts'));
+  await address.fill('');
+  await expect.element(snippets).toHaveTextContent(iframe('https://YOUR-SITE'));
+});
+
+test('Iframe includes a data link row when the chart has no source line', async () => {
+  const studio = await renderStudio({ hash: '#/publish', project: newProject(chart) });
+  await embed(studio).getByText('Get the data', { exact: true }).click();
+  await pressChoice(studio, 'Code', 'Iframe');
+  const size = await measureImage(
+    publicChart,
+    DEFAULT_IMAGE_OPTIONS,
+    768,
+    new AbortController().signal,
+  );
+  await expect
+    .element(embed(studio).getByRole('region', { name: 'Embed code' }))
+    .toHaveTextContent(
+      `<iframe src="https://YOUR-SITE/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${Math.ceil(size.height) + 26}" style="border:0"></iframe>`,
+    );
 });

@@ -3,7 +3,7 @@ import { newProject } from '@openstudio/core/project';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test } from 'vitest';
 import { embedAssetURL } from '../../editor/commands/embed-download';
-import { choose, goToTab } from '../../test/data-step';
+import { choose, columnButton, goToTab } from '../../test/data-step';
 import { captureProjectDownloadBytes } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
 import { goToStep } from '../../test/visualize-step';
@@ -172,4 +172,40 @@ test('The switch explains how to enable it when no columns are shipped', async (
   await expect.element(toggle).toBeDisabled();
   await expect.element(embed.getByText(reason, { exact: true })).toBeVisible();
   await expect.element(toggle).toHaveAccessibleDescription(reason);
+});
+
+test('Deleting the only offered column turns the switch off and removes CSV from the folder', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: {
+      ...newProject(chart),
+      published: { columns: 'chart', getTheData: ['Secret'] },
+    },
+  });
+  const embed = studio.getByRole('group', { name: 'Embed', exact: true });
+  await expect.element(embed.getByRole('switch', { name: 'Get the data' })).toBeChecked();
+  await goToStep(studio, 'Data');
+  await columnButton(studio.getByRole('region', { name: 'Data editor' }), 'Secret').click();
+  await studio.getByRole('menuitem', { name: /^Delete/ }).click();
+  await goToStep(studio, 'Publish');
+  await expect.element(embed.getByRole('switch', { name: 'Get the data' })).not.toBeChecked();
+  await expect
+    .element(embed.getByRole('group', { name: 'Columns readers can download' }))
+    .not.toBeInTheDocument();
+  const downloads = captureProjectDownloadBytes();
+  await embed.getByRole('button', { name: 'Download embed' }).click();
+  await expect.poll(() => downloads.map(({ name }) => name), folderMade).toEqual(['rates.zip']);
+  const files = unzipSync(await downloads[0].bytes);
+  const manifest = await (await fetch(embedAssetURL('files.json'))).json();
+  expect(Object.keys(files).sort()).toEqual(
+    [
+      'index.html',
+      ...manifest.files.map(({ path }: { path: string }) => path),
+      'fonts/fonts.css',
+      'fonts/font-1.woff2',
+      'fallback.png',
+    ]
+      .map((path) => `rates/${path}`)
+      .sort(),
+  );
 });

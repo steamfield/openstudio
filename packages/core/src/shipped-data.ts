@@ -236,7 +236,7 @@ export function shippedData(project: StudioProject): ShippedData {
     offerableColumns: prepared,
     rows: projectRows(spec.data, columns),
     withheld,
-    getTheData: getColumns
+    getTheData: getTheData.length
       ? { columns: getTheData, rows: projectRows(spec.data, getTheData) }
       : null,
   };

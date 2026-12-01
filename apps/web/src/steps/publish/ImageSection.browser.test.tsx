@@ -4,7 +4,7 @@ import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { exportImage, measureImage } from '../../editor/commands/image-export';
+import { downloadImageFile, measureImage } from '../../editor/commands/image-export';
 import { captureProjectDownload } from '../../test/document-menu';
 import { pressChoice, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -318,7 +318,7 @@ test('A pending measurement keeps the previous caption and a new option cancels 
   });
   await pressChoice(studio, 'Size', 'Phone');
   await expect.element(caption).toHaveTextContent(previous ?? 'missing caption');
-  await expect.element(imageButton(studio)).toBeEnabled();
+  await expect.element(imageButton(studio)).toBeDisabled();
   ready.mockRestore();
   await pressChoice(studio, 'Size', 'Social card');
   await expect
@@ -421,13 +421,105 @@ test('Custom width is capped at 16384 and an oversized raster can still export S
     .element(studio.getByText(`first-page.svg · ${width} by ${height} px`, { exact: true }))
     .toBeVisible();
   await expect(
-    exportImage(
+    downloadImageFile(
       project,
       project.spec,
       { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'custom', width: 16384 }, scale: 1 },
       768,
+      new AbortController().signal,
     ),
-  ).rejects.toThrow(
-    `Image ${width} by ${height} at 1x exceeds the 16777216 pixel limit. Largest available scale: 0x.`,
-  );
+  ).rejects.toMatchObject({
+    name: 'ImageTooLargeError',
+    message: 'Too large at 1x. Choose a smaller size.',
+  });
+});
+
+test('Leaving a chart with image fonts pending downloads nothing and shows no notice', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await expect.element(imageButton(studio)).toBeEnabled();
+  let release = () => {};
+  const fonts = new Promise<FontFaceSet>((resolve) => {
+    release = () => resolve(document.fonts);
+  });
+  const ready = vi.spyOn(document.fonts, 'ready', 'get').mockReturnValue(fonts);
+  const hosts: Node[] = [];
+  const append = document.body.append.bind(document.body);
+  const appended = vi.spyOn(document.body, 'append').mockImplementation((...nodes) => {
+    hosts.push(...nodes.filter((node): node is Node => node instanceof Node));
+    append(...nodes);
+  });
+  onTestFinished(() => appended.mockRestore());
+  const files = captureImages();
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => {
+    ready.mockRestore();
+    release();
+    log.mockRestore();
+  });
+  await imageButton(studio).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Exporting…', exact: true }))
+    .toBeDisabled();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  expect(hosts.map((node) => node.isConnected)).toEqual([false]);
+  ready.mockRestore();
+  release();
+  await fonts;
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  expect(files).toEqual([]);
+  expect(log.mock.calls).toEqual([]);
+  await expect
+    .element(studio.getByRole('region', { name: 'Notification', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+test('Changing to an oversized width keeps Export disabled until the current measurement finishes', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await pressChoice(studio, 'Size', 'Custom width');
+  await pressChoice(studio, 'Scale', '3x');
+  await expect.element(imageButton(studio)).toBeEnabled();
+  let release = () => {};
+  const fonts = new Promise<FontFaceSet>((resolve) => {
+    release = () => resolve(document.fonts);
+  });
+  const ready = vi.spyOn(document.fonts, 'ready', 'get').mockReturnValue(fonts);
+  onTestFinished(() => {
+    ready.mockRestore();
+    release();
+  });
+  await typeNumber(studio, 'Width', '4000');
+  await expect.element(imageButton(studio)).toBeDisabled();
+  ready.mockRestore();
+  release();
+  await expect
+    .element(studio.getByText('Too large at 3x. Largest available: 2x', { exact: true }))
+    .toBeVisible();
+  await expect.element(imageButton(studio)).toBeDisabled();
+});
+
+test('An oversized retry reports the scale limit instead of a generic image failure', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  await pressChoice(studio, 'Size', 'Custom width');
+  await pressChoice(studio, 'Scale', '3x');
+  await expect.element(imageButton(studio)).toBeEnabled();
+  const failure = new Error('Font readiness failed');
+  const ready = vi.spyOn(document.fonts, 'ready', 'get').mockRejectedValue(failure);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => {
+    ready.mockRestore();
+    log.mockRestore();
+  });
+  await typeNumber(studio, 'Width', '4000');
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('The image could not be made. Try again.');
+  await expect.element(imageButton(studio)).toBeEnabled();
+  ready.mockRestore();
+  const files = captureImages();
+  await imageButton(studio).click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('Too large at 3x. Largest available: 2x');
+  expect(files).toEqual([]);
+  expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
 });

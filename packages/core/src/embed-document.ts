@@ -9,6 +9,7 @@ import {
   type GeoMapSpec,
   generateAltText,
 } from '@opendata-ai/openchart-core';
+import { imageTitle } from './export-options';
 import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
 import { chartColumns, type ShippedData, shippedData } from './shipped-data';
@@ -122,7 +123,7 @@ export function embedDocument(project: StudioProject, input: EmbedDocumentInput)
   }
   const spec = shippedSpec(project, shipped);
   const chart = chartOf(spec);
-  const title = text(spec.chrome?.title) || text(chart?.title);
+  const title = imageTitle(project);
   const subtitle = text(spec.chrome?.subtitle);
   const darkMode = project.theme?.darkMode ?? 'off';
   return {
@@ -136,8 +137,6 @@ export function embedDocument(project: StudioProject, input: EmbedDocumentInput)
     spec,
     darkMode: darkMode === 'auto' || darkMode === 'force' ? darkMode : 'off',
     width: input.width,
-    getTheData: shipped.getTheData !== null,
+    getTheData: Boolean(shipped.getTheData?.columns.length),
   };
 }
-
-export { readEmbedDocument } from './read-embed-document';

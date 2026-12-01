@@ -3,6 +3,9 @@ import { createGeoMap } from '@opendata-ai/openchart-vanilla';
 import { mapOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
 
+/** Creates the map renderer and its interaction lifecycle.
+ * @throws {Error} When the spec has the wrong kind or OpenChart cannot draw it.
+ */
 export const createRenderer: CreateRenderer = (container, spec, options) => {
   const map = mapOf(spec);
   if (!map) throw new Error('The visualization requires a map spec.');

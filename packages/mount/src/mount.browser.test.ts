@@ -256,3 +256,26 @@ test('waiting for a drawn table preserves its pinned observation and announcemen
   await mounted.whenDrawn();
   expect(inspections).toEqual(before);
 });
+
+test('repeated SVG exports warn only once for each missing font family', async () => {
+  const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const { mounted } = mount({ ...bars, theme: { fonts: { family: 'MissingMountFont' } } });
+  await mounted.whenDrawn();
+  await mounted.export({ format: 'svg', scale: 1 });
+  await mounted.export({ format: 'svg', scale: 1 });
+  mounted.update({ ...bars, theme: { fonts: { family: 'OtherMissingFont' } } });
+  await mounted.whenDrawn();
+  await mounted.export({ format: 'svg', scale: 1 });
+  await mounted.export({ format: 'svg', scale: 1 });
+  expect(log.mock.calls).toEqual([
+    [
+      'The export could not embed the MissingMountFont font.',
+      { family: 'MissingMountFont', weight: '400', style: 'normal', reason: 'no-source' },
+    ],
+    [
+      'The export could not embed the OtherMissingFont font.',
+      { family: 'OtherMissingFont', weight: '400', style: 'normal', reason: 'no-source' },
+    ],
+  ]);
+});

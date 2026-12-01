@@ -52,7 +52,7 @@ async function buildTestPage(
   return assetURL('index.html', page);
 }
 
-/** Opens during the click, clears opener, and revokes the previous click's blobs when a new tab opens. @throws {Error} On refusal, failure, or cancellation. */
+/** Opens during the click and owns each tab's blobs until that tab or the chart closes. @throws {Error} On refusal, failure, or cancellation. */
 export async function openTestEmbed(
   project: StudioProject,
   width: number,
@@ -63,14 +63,28 @@ export async function openTestEmbed(
   const tab = window.open('about:blank', '_blank');
   if (!tab) throw new TestEmbedBlockedError();
   tab.opener = null;
-  for (const url of session.urls) URL.revokeObjectURL(url);
-  session.urls.clear();
+  const tabSession: ChartExportSession = { urls: new Set(), signal: session.signal };
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const release = () => {
+    clearInterval(timer);
+    session.signal.removeEventListener('abort', release);
+    for (const url of tabSession.urls) {
+      URL.revokeObjectURL(url);
+      session.urls.delete(url);
+    }
+    tabSession.urls.clear();
+  };
+  session.signal.addEventListener('abort', release, { once: true });
   try {
-    tab.location.href = await buildTestPage(project, width, session, chart);
+    tab.location.href = await buildTestPage(project, width, tabSession, chart);
+    for (const url of tabSession.urls) session.urls.add(url);
+    timer = setInterval(() => {
+      if (tab.closed) release();
+    }, 1000);
+    if (tab.closed || session.signal.aborted) release();
   } catch (error) {
     tab.close();
-    for (const url of session.urls) URL.revokeObjectURL(url);
-    session.urls.clear();
+    release();
     throw error;
   }
 }

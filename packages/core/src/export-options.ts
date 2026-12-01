@@ -55,17 +55,14 @@ export function imageSize(options: ImageOptions): { width?: number; height?: num
 /** Authored title text, without the library's placeholder for an untitled chart. */
 export function imageTitle(project: StudioProject): string {
   const title = project.spec.chrome?.title;
-  return typeof title === 'string' ? title : (title?.text ?? '');
+  const authored = typeof title === 'string' ? title : (title?.text ?? '');
+  const fallback = !('type' in project.spec) ? project.spec.title : undefined;
+  return authored || (typeof fallback === 'string' ? fallback : (fallback?.text ?? ''));
 }
 
 /** One title-based name for image captions and image or data downloads. */
 export function imageFileName(project: StudioProject, extension: string): string {
   return fileName(imageTitle(project), extension);
-}
-
-/** The title-based folder name shared by embed archives and paste-in URLs. @throws Never. */
-export function embedSlug(project: StudioProject): string {
-  return fileName(imageTitle(project), '');
 }
 
 /**

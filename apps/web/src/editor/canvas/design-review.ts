@@ -1,9 +1,12 @@
 /** Reviews the rendered geometry against the authored document. */
-import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
+import type { ChartLayout, DesignDiagnostic } from '@opendata-ai/openchart-core';
 import { diagnoseChart } from '@opendata-ai/openchart-engine';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 
-import type { PreviewRenderer } from './mountRenderer';
+/** The drawn layout consumed by the editor's geometry review. */
+export type PreviewRenderer =
+  | { kind: 'chart'; instance: { layout: ChartLayout } }
+  | { kind: 'table' | 'map' };
 
 /** Reports chart diagnostics or the review scope for tables and maps. @throws {Error} When chart diagnosis fails. */
 export function designReview(

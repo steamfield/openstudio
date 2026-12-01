@@ -3,6 +3,9 @@ import { createTable } from '@opendata-ai/openchart-vanilla';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { CreateRenderer } from './renderer';
 
+/** Creates the table renderer and its interaction lifecycle.
+ * @throws {Error} When the spec has the wrong kind or OpenChart cannot draw it.
+ */
 export const createRenderer: CreateRenderer = (container, spec, options) => {
   let current = tableOf(spec);
   if (!current) throw new Error('The visualization requires a table spec.');

@@ -200,7 +200,8 @@ function policyWithout(policy: PublishedDataPolicy, column: string): PublishedDa
   const keep = (name: string) => name !== column;
   const columns = policy.columns === 'chart' ? policy.columns : policy.columns.filter(keep);
   const getTheData = policy.getTheData?.filter(keep);
-  return { ...policy, columns, ...(getTheData && { getTheData }) };
+  const { getTheData: _offered, ...rest } = policy;
+  return { ...rest, columns, ...(getTheData?.length ? { getTheData } : {}) };
 }
 
 /**
