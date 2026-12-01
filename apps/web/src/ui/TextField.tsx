@@ -14,6 +14,8 @@ export interface TextFieldProps {
   inputRef?: Ref<HTMLInputElement>;
   /** The accessible name, such as "Headline" or "Text after the number". */
   label: string;
+  /** Masks provider keys while preserving the normal input states. */
+  type?: 'text' | 'password';
   /** The current text. */
   value: string;
   /** Called with the text on every keystroke. */
@@ -37,6 +39,7 @@ export interface TextFieldProps {
 export function TextField({
   label,
   inputRef,
+  type = 'text',
   value,
   onChange,
   onBlur,
@@ -61,6 +64,8 @@ export function TextField({
     >
       <Input
         ref={inputRef}
+        type={type}
+        autoComplete={type === 'password' ? 'off' : undefined}
         placeholder={placeholder}
         className={classes(
           'block h-control w-full rounded-xs border border-line-control bg-canvas px-2 text-ink placeholder:text-muted placeholder:opacity-100',

@@ -4,6 +4,7 @@
  * {@link Field} it takes the Field's help and error.
  */
 
+import type { ComponentProps } from 'react';
 import { TextArea as AriaTextArea, TextField as AriaTextField } from 'react-aria-components';
 import { classes } from './classes';
 import { useFieldContext } from './Field';
@@ -20,6 +21,8 @@ export interface TextAreaProps {
   onFocus?: () => void;
   /** Called when the field loses focus; the editor commits text here. */
   onBlur?: () => void;
+  /** Handles keyboard commands without replacing the textarea. */
+  onKeyDown?: ComponentProps<typeof AriaTextField>['onKeyDown'];
   /** Muted text shown while the field is empty; may span lines. */
   placeholder?: string;
   /** Visible lines before it scrolls. Defaults to 3. */
@@ -37,6 +40,7 @@ export function TextArea({
   onChange,
   onBlur,
   onFocus,
+  onKeyDown,
   placeholder,
   rows = 3,
   isMono,
@@ -53,6 +57,7 @@ export function TextArea({
       onChange={onChange}
       onBlur={onBlur}
       onFocus={onFocus}
+      onKeyDown={onKeyDown}
       isDisabled={isDisabled}
       isInvalid={field?.isInvalid}
       className="w-full min-w-0"

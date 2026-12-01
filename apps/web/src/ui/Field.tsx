@@ -38,6 +38,8 @@ export function useFieldContext(): FieldContextValue | null {
 export interface FieldProps {
   /** The visible label, such as "Range" or "Before the number". */
   label: string;
+  /** Omits visible label text; the control still supplies its accessible name. */
+  hideLabel?: boolean;
   /** Label beside the control (`row`, the default) or above it (`stack`). */
   layout?: 'row' | 'stack';
   /** Help under the control in `type-caption`; may hold a text Button. */
@@ -58,7 +60,14 @@ const STACK_CLASSES = 'grid grid-cols-[minmax(0,1fr)] gap-y-1';
 const ROW_NOTE_CLASSES = 'col-start-2';
 
 /** A labelled inspector row that provides {@link FieldContextValue} to its controls. */
-export function Field({ label, layout = 'row', help, error, children }: FieldProps) {
+export function Field({
+  label,
+  hideLabel = false,
+  layout = 'row',
+  help,
+  error,
+  children,
+}: FieldProps) {
   const descriptionId = useId();
   const errorId = useId();
   const hasHelp = help !== undefined && help !== null && help !== false;
@@ -71,12 +80,13 @@ export function Field({ label, layout = 'row', help, error, children }: FieldPro
     }),
     [hasHelp, hasError, descriptionId, errorId],
   );
-  const noteClasses = layout === 'row' ? ROW_NOTE_CLASSES : undefined;
+  const isRow = layout === 'row' && !hideLabel;
+  const noteClasses = isRow ? ROW_NOTE_CLASSES : undefined;
 
   return (
     <FieldContext.Provider value={context}>
-      <div className={layout === 'row' ? ROW_CLASSES : STACK_CLASSES}>
-        <span className="type-label text-ink-2">{label}</span>
+      <div className={isRow ? ROW_CLASSES : STACK_CLASSES}>
+        {!hideLabel && <span className="type-label text-ink-2">{label}</span>}
         <div className="flex min-w-0 items-center gap-2">{children}</div>
         {hasHelp && (
           <p id={descriptionId} className={classes('type-caption text-muted', noteClasses)}>

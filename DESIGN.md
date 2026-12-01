@@ -149,13 +149,13 @@ Every component shows default, hover, focus and disabled states, and inputs also
 
 | Component | Rule |
 | --- | --- |
-| Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. Ghost has no edge until hovered. A selected toggle button has a `panel` fill, a `line-strong` edge and `ink` text. Icon buttons are square and carry an `aria-label` |
+| Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. While assistant setup is visible, its primary action leads and every other candidate is secondary. Ghost has no edge until hovered. A selected toggle button has a `panel` fill, a `line-strong` edge and `ink` text. Icon buttons are square and carry an `aria-label`. A current change row carries `aria-current="true"` and uses `type-body-strong` in `ink`. External links may open a new tab with `noopener noreferrer` |
 | ToolButtons | A single group of toggle buttons with zero or one pressed; uses the segmented control frame and selected fill |
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |
 | Select and combobox | A `line-control` edge and a caret. The field picker shows a type icon per column and a search input when open |
 | MultiSelect | One trigger with a `line-control` edge and a caret shows the selection ("Apple, Microsoft and 3 more"); a checked list opens in a popover. The field's help sits under the control in `type-caption` |
-| Text input, textarea | A `line-control` edge. Format strings use `type-data` |
+| Text input, textarea | A `line-control` edge. Format strings use `type-data`. Password fields mask keys and use the same focus, disabled and error states |
 | Number input | Right-aligned mono digits with the unit in `muted` inside the frame |
 | Checkbox, radio, switch | Filled with `ink` when on. The switch is square |
 | Slider | A 2px rule with a square `ink` thumb, paired with a number input |

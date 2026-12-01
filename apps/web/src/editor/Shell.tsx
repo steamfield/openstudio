@@ -3,6 +3,7 @@
 import { type JSX, useRef, useState } from 'react';
 import { LazySurface } from '../app/LazySurface';
 import { useKeyPresent } from '../assistant/key-present';
+import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
@@ -85,15 +86,17 @@ function AssistantDock({
       hidden={!open}
       className="min-h-0 min-w-0 col-start-2 row-start-3 overflow-auto border-l border-line-strong bg-canvas dock:col-start-1 dock:w-inspector dock:border-l-0 dock:border-r"
     >
-      {loaded && <LazySurface load={loadPanel} props={{ onClose }} />}
+      {loaded && <LazySurface load={loadPanel} props={{ onClose, isOpen: open }} />}
     </div>
   );
 }
 
 function useAssistantDisclosure() {
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [assistantLoaded, setAssistantLoaded] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(
+    () => sessionStorage.getItem(OPENROUTER_CALLBACK_KEY) !== null,
+  );
+  const [assistantLoaded, setAssistantLoaded] = useState(assistantOpen);
   const toggleAssistant = () => {
     setAssistantLoaded(true);
     setAssistantOpen((open) => !open);

@@ -1,6 +1,6 @@
 /** Provides action, link and selected-state buttons with the design system's shared looks. */
 
-import type { ReactNode, Ref } from 'react';
+import type { AriaAttributes, ReactNode, Ref } from 'react';
 import { Button as AriaButton, Link as AriaLink, ToggleButton } from 'react-aria-components';
 import { classes } from './classes';
 import { Icon, type IconName } from './Icon';
@@ -21,6 +21,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'text';
 interface ButtonLook {
   /** Focuses this action when it mounts, including inside a dialog. */
   autoFocus?: boolean;
+  /** Marks the current change row and gives its text strong weight. */
+  'aria-current'?: AriaAttributes['aria-current'];
   /** The look. Defaults to `secondary`. */
   variant?: ButtonVariant;
   /** Disables the button: `muted` on `panel` with a `line` edge, and no press. */
@@ -63,6 +65,10 @@ interface PressAction {
 interface LinkAction {
   /** Renders a link that looks like a button, for navigation such as "Open library". */
   href: string;
+  /** Opens external key-management pages without leaving the chart. */
+  target?: '_blank' | '_self';
+  /** Relationship tokens for the link, including opener isolation. */
+  rel?: string;
   onPress?: never;
   'aria-describedby'?: never;
 }
@@ -124,6 +130,7 @@ function ActionButton({
     autoFocus: button.autoFocus,
     isDisabled: button.isDisabled,
     'aria-label': button['aria-label'],
+    'aria-current': button['aria-current'],
     'aria-describedby': button['aria-describedby'],
     'aria-controls': button['aria-controls'],
     className,
@@ -150,13 +157,19 @@ function ActionButton({
 /** A control-height action, toggle or link button. @throws Propagates errors thrown by onPress. */
 export function Button(props: ButtonProps) {
   const { variant = 'secondary', isDisabled, icon, children } = props;
-  const className = buttonClasses(variant, icon !== undefined);
+  const className = classes(
+    buttonClasses(variant, icon !== undefined),
+    'aria-[current=true]:type-body-strong aria-[current=true]:text-ink',
+  );
   const content = icon ? <Icon name={icon} /> : children;
   if (props.href !== undefined) {
     return (
       <AriaLink
         autoFocus={props.autoFocus}
         href={props.href}
+        target={props.target}
+        rel={props.rel}
+        aria-current={props['aria-current']}
         isDisabled={isDisabled}
         aria-label={props['aria-label']}
         className={className}

@@ -1,12 +1,13 @@
 /** Renders the sections declared by the chart's derived type. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { formatRef } from '@openstudio/core/chart-ref';
+import { formatRef, parseRef } from '@openstudio/core/chart-ref';
 import type { RefineSection } from '@openstudio/core/chart-types/types';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { refineOf } from '@openstudio/core/refine/controls';
 import { useClearPart } from '../../../editor/canvas/useCanvasParts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { SectionMarkContext } from '../../../ui';
+import { changeSection } from '../change-section';
 import { AreasSection } from './AreasSection';
 import { AxisSection } from './AxisSection';
 import { BarsSection } from './BarsSection';
@@ -20,30 +21,45 @@ import { SortingSection } from './SortingSection';
 
 /** Shows only the declared controls, in section order. @throws Error When color resolution fails. */
 export function RefineSections({ chart }: { chart: ChartSpec }) {
-  const { state } = useEditor();
+  const { state, dispatch } = useEditor();
   const clearPart = useClearPart();
   const sections = refineOf(chart);
-  const target = refineTargetOf(
-    state.selectedPart,
+  const refTarget = refineTargetOf(
+    state.selectedPart ?? (state.markedChange?.ref ? parseRef(state.markedChange.ref) : null),
     chart,
     sections.map(({ section }) => section),
     sections,
   );
+  const declared = state.markedChange
+    ? changeSection(state.markedChange.operation, chart)?.section
+    : undefined;
+  const target = state.selectedPart || refTarget?.section === declared ? refTarget : null;
+  const targetSection = state.selectedPart ? target?.section : declared;
   const mark = state.selectedPart
     ? {
         clearLabel: 'Clear the selection',
         onClear: clearPart,
         revealKey: formatRef(state.selectedPart),
       }
-    : null;
+    : state.markedChange
+      ? {
+          clearLabel: 'Clear the mark',
+          onClear: () => dispatch({ type: 'changeMarked', change: null }),
+          revealKey: state.markedChange.key,
+        }
+      : null;
   return sections.map(({ section, operations }) => (
-    <SectionMarkContext.Provider key={section} value={target?.section === section ? mark : null}>
+    <SectionMarkContext.Provider key={section} value={targetSection === section ? mark : null}>
       {section === 'axes' ? (
         <div>
           {(['x', 'y'] as const).map((axis) => (
             <SectionMarkContext.Provider
               key={axis}
-              value={target?.section === 'axes' && target.axis === axis ? mark : null}
+              value={
+                targetSection === 'axes' && (target?.section !== 'axes' || target.axis === axis)
+                  ? mark
+                  : null
+              }
             >
               <AxisSection chart={chart} operations={operations} axis={axis} />
             </SectionMarkContext.Provider>
