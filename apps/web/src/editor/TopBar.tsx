@@ -2,17 +2,17 @@
  * The editor's top bar, with links between steps and back to the chart library.
  */
 
-import type { JSX } from 'react';
+import type { JSX, RefObject } from 'react';
 import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
 import { Brand } from '../shared/Brand';
-import { Badge } from '../ui';
+import { Badge, Button } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
 import { selectCheckCount, selectPublishLabel } from './state/selectors';
 
 const BAR_CLASSES =
   'flex min-h-topbar min-w-0 items-center gap-x-4 gap-y-1 border-b border-line-strong px-4 ' +
-  'col-span-2 h-topbar flex-nowrap';
+  'col-span-full h-topbar flex-nowrap';
 const STEP_LINK_CLASSES =
   'type-body-strong -mb-px inline-flex min-h-topbar items-center gap-2 border-b-2 border-transparent pt-0.5 ' +
   'text-muted no-underline transition-chrome hover:text-ink ' +
@@ -49,8 +49,16 @@ function StepLink({ step }: { step: Step }): JSX.Element {
   );
 }
 
-/** The mark and name, the document menu, the save state and the step links. @throws Never. */
-export function TopBar(): JSX.Element {
+/** Renders the document controls, step links and Assistant toggle. @throws Never. */
+export function TopBar({
+  assistantOpen,
+  onToggleAssistant,
+  assistantToggleRef,
+}: {
+  assistantOpen: boolean;
+  onToggleAssistant(): void;
+  assistantToggleRef: RefObject<HTMLButtonElement | null>;
+}): JSX.Element {
   return (
     <header className={BAR_CLASSES}>
       <Brand />
@@ -63,6 +71,15 @@ export function TopBar(): JSX.Element {
           <StepLink key={step} step={step} />
         ))}
       </nav>
+      <Button
+        ref={assistantToggleRef}
+        variant="ghost"
+        isSelected={assistantOpen}
+        onPress={onToggleAssistant}
+        aria-controls="assistant"
+      >
+        Assistant
+      </Button>
     </header>
   );
 }
