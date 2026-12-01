@@ -1,0 +1,112 @@
+/** Location copy and folder files through the real library and local server. */
+import { serializeProject } from '@openstudio/core/project';
+import { titledChart } from '@openstudio/library/test/chart-fixtures';
+import { expect, test } from 'vitest';
+import { openStore } from '../store/open-store';
+import { renderStudio } from '../test/studio';
+
+function wholeText(text: string): RegExp {
+  return new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+}
+
+const locations = [undefined, 'local'] as const;
+
+test.each(locations)('the library names its storage location (%s)', async (store) => {
+  const studio = await renderStudio({ store, hash: '#/' });
+  const library = studio.getByRole('main');
+  const sentence = studio.local
+    ? `Stored in ${studio.local.folder}/charts.`
+    : 'Stored in this browser. Back up to keep them safe.';
+  await expect.element(library.getByText(sentence, { exact: true })).toBeVisible();
+  await expect.element(library.getByRole('status')).not.toBeInTheDocument();
+});
+
+test.each(locations)('a missing routed chart names its storage location (%s)', async (store) => {
+  const studio = await renderStudio({ store, hash: '#/chart/missing/data' });
+  const library = studio.getByRole('main');
+  await expect.element(library.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect
+    .element(
+      library.getByText(
+        store ? 'That chart is not in the folder.' : 'That chart is not in this browser.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+});
+
+test.each(
+  locations,
+)('a row action on a removed chart names its storage location (%s)', async (store) => {
+  const project = titledChart('Removed chart');
+  const studio = await renderStudio({ store, project, hash: '#/' });
+  const library = studio.getByRole('main');
+  await expect
+    .element(library.getByRole('link', { name: 'Removed chart', exact: true }))
+    .toBeVisible();
+  const { store: charts } = await openStore();
+  const meta = (await charts.list()).find((meta) => meta.title === 'Removed chart');
+  if (!meta) throw new Error('Expected the seeded chart.');
+  await charts.delete(meta.id, Date.now());
+  await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  await expect
+    .element(library.getByRole('alert'))
+    .toMatchTextContent(
+      wholeText(
+        `Could not duplicate the chart. This chart is no longer in ${store ? 'the folder' : 'this browser'}. Refresh the list.`,
+      ),
+    );
+});
+
+test.each([
+  { names: ['Jobs Report.studio.json'] },
+  { names: ['Jobs Report.studio.json', 'conflicted copy.studio.json'] },
+])('misnamed files are listed with the rename step (%j)', async ({ names }) => {
+  const studio = await renderStudio({ store: 'local', hash: '#/new' });
+  if (!studio.local) throw new Error('Expected the local server.');
+  for (const name of names)
+    await studio.local.writeFile(`charts/${name}`, serializeProject(titledChart('Hidden file')));
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const notice = studio.getByRole('main').getByRole('status');
+  await expect
+    .element(notice)
+    .toMatchTextContent(
+      wholeText(
+        `${names.length === 1 ? '1 file in charts was not opened' : '2 files in charts were not opened'}Rename ${names.length === 1 ? 'it' : 'them'} to letters, digits and dashes.${names.join('')}`,
+      ),
+    );
+  expect(
+    notice
+      .getByRole('list', { name: 'Files not opened' })
+      .getByRole('listitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(names);
+  await expect.element(notice.getByRole('button')).not.toBeInTheDocument();
+});
+
+test('a linked file is damaged with no raw download while a damaged file keeps it', async () => {
+  const studio = await renderStudio({ store: 'local', hash: '#/new' });
+  if (!studio.local) throw new Error('Expected the local server.');
+  await studio.local.writeFile(
+    'target.studio.json',
+    serializeProject(titledChart('Linked target')),
+  );
+  await studio.local.link('target.studio.json', 'charts/rainfall.studio.json');
+  await studio.local.writeFile('charts/broken.studio.json', '{ damaged');
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const rows = studio.getByRole('list', { name: 'Charts', exact: true });
+  const linked = rows.getByRole('listitem').filter({ hasText: 'Linked files are not opened.' });
+  const damaged = rows
+    .getByRole('listitem')
+    .filter({ hasText: "This chart's file is damaged and cannot be opened here." });
+  await expect
+    .element(linked)
+    .toMatchTextContent(wholeText('Untitled chartLinked files are not opened.Edited just now'));
+  await expect.element(linked.getByRole('button')).not.toBeInTheDocument();
+  await expect
+    .element(damaged.getByRole('button', { name: 'Download raw file', exact: true }))
+    .toBeVisible();
+  await expect.element(studio.getByText('4 charts, 2 damaged', { exact: true })).toBeVisible();
+});

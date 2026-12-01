@@ -244,6 +244,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
         chartExports,
         chart: {
           store,
+          location: storeLocation,
           id: chartId,
           route,
           isOpen: session !== null,
@@ -266,7 +267,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
           flush,
         },
       }),
-    [navigate, store, chartId, route, session, reload, save, flush, chartExports],
+    [navigate, store, storeLocation, chartId, route, session, reload, save, flush, chartExports],
   );
   useFirstSuggestion(session, commands, state.history.present.spec);
   const derived = useDerivedValues(state, route);

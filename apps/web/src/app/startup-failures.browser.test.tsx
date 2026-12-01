@@ -234,7 +234,12 @@ test.each([
       {screen === 'route' ? (
         <RouteFallback />
       ) : (
-        <RecoveryScreen message="" onDownloadDraft={() => {}} onRestart={() => {}} />
+        <RecoveryScreen
+          location={{ kind: 'browser' }}
+          message=""
+          onDownloadDraft={() => {}}
+          onRestart={() => {}}
+        />
       )}
     </StoreProvider>,
   );

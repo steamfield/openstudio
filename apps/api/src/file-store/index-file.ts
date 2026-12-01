@@ -4,6 +4,7 @@ import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from '@hono/zod-openapi';
 import { isChartId } from '@openstudio/library/chart-id';
+import { LINKED_FILE_REASON } from '@openstudio/library/chart-record';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { FileStoreFs } from './file-store';
@@ -86,7 +87,6 @@ export function hashText(text: string): string {
 }
 
 export const SUFFIX = '.studio.json';
-export const LINK_REASON = 'Linked files are not opened.';
 
 /** Exact directory names are the authority, including on case-insensitive disks. */
 export async function chartNames(directory: string, fs: FileStoreFs): Promise<string[]> {
@@ -164,7 +164,7 @@ function derivedEntry(
   previous: IndexEntry | null,
   file: { body: string | null; stat: Stats; sha256: string },
 ) {
-  if (file.body === null) meta = { ...meta, status: 'damaged', statusReason: LINK_REASON };
+  if (file.body === null) meta = { ...meta, status: 'damaged', statusReason: LINKED_FILE_REASON };
   meta.revision = (previous?.meta.revision ?? 0) + 1;
   if (previous?.meta.deletedAt !== undefined) meta.deletedAt = previous.meta.deletedAt;
   const { thumbnail: _thumbnail, ...indexedMeta } = meta;

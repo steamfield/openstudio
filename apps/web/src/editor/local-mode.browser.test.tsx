@@ -171,6 +171,10 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
     .toBeInTheDocument();
   await expect
     .poll(() => ({
+      text: notice
+        .getByRole('status')
+        .elements()
+        .map((status) => status.textContent),
       alerts: notice
         .getByRole('alert')
         .elements()
@@ -180,7 +184,11 @@ test('a stopped server keeps the canvas edit and the next edit saves both after 
         .elements()
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
     }))
-    .toEqual({ alerts: [], buttons: [] });
+    .toEqual({
+      text: ['OpenStudio on this computer stoppedStart it again; your edits are kept in this tab.'],
+      alerts: [],
+      buttons: [],
+    });
   expect(await studio.local.readFile(path)).toBe(pretty(initial));
   await studio.local.restart();
   // An independent edit must preserve the title that failed to save.

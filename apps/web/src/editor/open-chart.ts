@@ -7,6 +7,7 @@ import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { libraryFailureDetail } from '../charts/library-failure';
+import { storeWords } from '../charts/store-words';
 import type { EditorAction } from './state/state';
 
 /** Opens the library with a notice saved on its history entry. */
@@ -48,7 +49,7 @@ export function useOpenChart(
       if (!isCurrent()) return;
       if (opened.status !== 'ready') {
         const message =
-          opened.status === 'missing' ? 'That chart is not in this browser.' : opened.reason;
+          opened.status === 'missing' ? storeWords(storeLocation).missing : opened.reason;
         openLibrary({ message }, true);
         return;
       }
@@ -65,7 +66,7 @@ export function useOpenChart(
       if (!isCurrent()) return;
       console.error('Could not open the chart.', error);
       openLibrary(
-        { message: `The chart could not be opened. ${libraryFailureDetail(error)}` },
+        { message: `The chart could not be opened. ${libraryFailureDetail(error, storeLocation)}` },
         true,
       );
     }

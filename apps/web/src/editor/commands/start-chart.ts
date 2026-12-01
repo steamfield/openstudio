@@ -6,9 +6,11 @@ import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { StoreFullError } from '@openstudio/library/errors';
+import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
 import { createChart } from '../../charts/library-actions';
+import { storeWords } from '../../charts/store-words';
 import type { CommandDeps } from './commands';
 
 /** Whether a new chart opened, or the reason it did not, for a caller to show on its own surface. */
@@ -26,14 +28,15 @@ export class UnsavedEditsError extends Error {
 /** Storage and navigation for starting a document. */
 export interface StartDocumentDeps {
   store: ChartStore;
+  location: StoreLocation;
   now(): number;
   navigate(hash: string): void;
 }
 
 /** The sentence for a chart the store could not create, with the next step for a full store. */
-function creationFailureMessage(error: unknown): string {
+function creationFailureMessage(error: unknown, location: StoreLocation): string {
   return error instanceof StoreFullError
-    ? 'The chart was not created. This browser is out of space; download a project or delete charts.'
+    ? storeWords(location).creationFull
     : 'The chart was not created. Reload the page and try again.';
 }
 
@@ -51,7 +54,7 @@ export async function startDocument(
     chart = await createChart(deps.store, project, deps.now());
   } catch (error) {
     console.error('Could not create the chart.', error);
-    return { ok: false, message: creationFailureMessage(error), cause: error };
+    return { ok: false, message: creationFailureMessage(error, deps.location), cause: error };
   }
   deps.navigate(chartHash(chart.id, route));
   return { ok: true, value: undefined };
@@ -72,6 +75,7 @@ function chartDestination(
   const from = chart.currentHash();
   return {
     store: chart.store,
+    location: chart.location,
     now: Date.now,
     navigate(hash) {
       if (chart.currentHash() === from)

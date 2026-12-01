@@ -11,7 +11,9 @@ import {
   StoreFullError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
+import type { StoreLocation } from '@openstudio/library/location';
 import { ChartLockedError } from './library-actions';
+import { storeWords } from './store-words';
 
 const GENERIC_NEXT_STEP = 'Reload the page and try again.';
 
@@ -19,15 +21,12 @@ const GENERIC_NEXT_STEP = 'Reload the page and try again.';
  * What went wrong and what to do next for `cause`, as one fixed sentence
  * (a format refusal's own message, which is already written for the author).
  */
-export function libraryFailureDetail(cause: unknown): string {
-  if (cause instanceof StoreFullError)
-    return 'This browser is out of space; download a project or delete charts.';
-  if (cause instanceof StoreUnavailableError)
-    return 'Chart storage is not working. Reload the page and try again.';
-  if (cause instanceof StaleWriteError)
-    return 'This chart changed in another tab. Refresh the list and try again.';
-  if (cause instanceof ChartNotFoundError)
-    return 'This chart is no longer in this browser. Refresh the list.';
+export function libraryFailureDetail(cause: unknown, location: StoreLocation): string {
+  const words = storeWords(location);
+  if (cause instanceof StoreFullError) return words.libraryFull;
+  if (cause instanceof StoreUnavailableError) return words.libraryStopped;
+  if (cause instanceof StaleWriteError) return words.libraryConflict;
+  if (cause instanceof ChartNotFoundError) return words.libraryMissing;
   if (cause instanceof ChartLockedError) return cause.message;
   if (cause instanceof ProjectFormatError || cause instanceof ImportRefusedError)
     return cause.message;

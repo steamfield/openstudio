@@ -9,6 +9,7 @@ import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
+import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryTopBar } from './LibraryTopBar';
 import { countLine, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
@@ -40,6 +41,7 @@ export function LibraryScreen() {
           isBackingUp={backup.isBackingUp}
           isImporting={backup.isImporting}
         />
+        {charts && <FolderProblemsNotice />}
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         {migrationProblem && (
           <Notice
