@@ -32,7 +32,7 @@ export async function goToStep(studio: Studio, step: 'Data' | 'Visualize' | 'Pub
     name: step === 'Publish' ? /^Publish(, \d+ checks?)?$/ : step,
     exact: true,
   });
-  await link.click();
+  if (link.query()?.getAttribute('aria-current') !== 'step') await link.click();
   await expect.element(link).toHaveAttribute('aria-current', 'step');
 }
 

@@ -17,7 +17,7 @@ function values(studio: Studio) {
 }
 
 async function openLine() {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, wide);
   await goToTab(studio, 'Chart type');
   await expect
@@ -161,7 +161,7 @@ test('the small multiples switch under Group by shows one panel per company and 
 });
 
 test('Pie with five Values and the switch on draws five pies', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(
     studio,
     wide

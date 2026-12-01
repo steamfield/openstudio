@@ -53,7 +53,7 @@ async function filterTo(studio: Studio, value: string) {
 }
 
 test('preparation applies the filter before the summary', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, `${REGIONS}\nNorth,2024,5`);
   await filterTo(studio, 'North');
   await showData(studio, 'Prepared data');
@@ -63,7 +63,7 @@ test('preparation applies the filter before the summary', async () => {
 });
 
 test('Restore all source rows clears the applied filter and summary', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, REGIONS);
   await filterTo(studio, 'North');
   await summarize(studio, 'Sum', 'region', 'value');
@@ -74,7 +74,7 @@ test('Restore all source rows clears the applied filter and summary', async () =
 });
 
 test('Apply preparation waits for a grouping field', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, REGIONS);
   await choose(studio, 'Summary', 'Mean', recipe(studio));
   await expect.element(applyButton(studio)).toBeDisabled();
@@ -86,7 +86,7 @@ test('Apply preparation waits for a grouping field', async () => {
 });
 
 test('the CSV buttons download all source rows and only the plotted rows, respectively', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, REGIONS);
   await filterTo(studio, 'South');
   await showData(studio, 'Source data');
@@ -130,7 +130,7 @@ async function openColumnsSummary(studio: Studio) {
 }
 
 test('an imported filter can show a Columns summary value', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await openColumnsSummary(studio);
   await expectPrepared(studio, 'North 2');
   await expect.element(select(recipe(studio), 'Filter field')).toHaveTextContent('Row count');
@@ -138,7 +138,7 @@ test('an imported filter can show a Columns summary value', async () => {
 });
 
 test('clearing Data preparation preserves the summary managed in Columns', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await openColumnsSummary(studio);
   await recipe(studio).getByRole('button', { name: 'Clear Data preparation' }).click();
   await expectPrepared(studio, 'North 2', 'South 1');
@@ -148,7 +148,7 @@ test('clearing Data preparation preserves the summary managed in Columns', async
 });
 
 test('a mean excludes missing measurements', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, SUMMARY_ROWS);
   await summarize(studio, 'Mean', 'region', 'value');
   await showData(studio, 'Prepared data');
@@ -156,7 +156,7 @@ test('a mean excludes missing measurements', async () => {
 });
 
 test('JSON apply and project reopen preserve the recipe and source rows', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, SUMMARY_ROWS);
   await summarize(studio, 'Mean', 'region', 'value');
   await showData(studio, 'Prepared data');
@@ -186,7 +186,7 @@ test('JSON apply and project reopen preserve the recipe and source rows', async 
 });
 
 test('the prepared table aligns sparse rows under the matching columns', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, SPARSE_TABLE);
   await showData(studio, 'Prepared data');
   await expect
@@ -196,7 +196,7 @@ test('the prepared table aligns sparse rows under the matching columns', async (
 });
 
 test('counts discard percentage formatting and keep the table reading settings', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, SPARSE_TABLE);
   await summarize(studio, 'Count of rows', 'name');
   await goToTab(studio, 'Refine');
@@ -209,7 +209,7 @@ test('counts discard percentage formatting and keep the table reading settings',
 });
 
 test('restoring after a count recovers the original columns and percentage format', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, SPARSE_TABLE);
   await summarize(studio, 'Count of rows', 'name');
   await recipe(studio).getByRole('button', { name: 'Restore all source rows' }).click();

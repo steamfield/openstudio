@@ -71,7 +71,10 @@ export async function renderStudio({
   const route = hash === undefined ? null : parseAppRoute(hash);
   if (route?.name === 'legacy') setHash(chartHash(id, route.route));
   else setHash(hash ?? chartHash(id, DEFAULT_ROUTE));
-  await page.viewport(viewport.width, viewport.height);
+  // Browser files reuse their viewport between tests. Avoid a provider round trip and resize
+  // when the next test asks for the size already in use; custom viewport cases still resize.
+  if (window.innerWidth !== viewport.width || window.innerHeight !== viewport.height)
+    await page.viewport(viewport.width, viewport.height);
 
   const studio = await render(<App />);
   await expect

@@ -72,7 +72,7 @@ for (const [group, name, image] of [
   ['Tables and maps', 'Table', null],
 ] as const) {
   test(`picking a tile in ${group} redraws the chart and selects ${name}`, async () => {
-    const studio = await renderStudio();
+    const studio = await renderStudio({ hash: '#/data' });
     await importData(
       studio,
       JSON.stringify({
@@ -210,7 +210,7 @@ for (const [profile, contents, names] of [
   ['text only', 'Label\nAlpha\nBeta', []],
 ] as const) {
   test(`the suggestion row shows up to three tiles in ranking order: ${profile}`, async () => {
-    const studio = await renderStudio({ hash: chartType });
+    const studio = await renderStudio({ hash: contents ? '#/data' : chartType });
     if (contents) await importData(studio, contents);
     await goToTab(studio, 'Chart type');
     const row = suggestions(studio);
@@ -265,7 +265,7 @@ test('switch keeps notes and colors: Line to Stacked area', async () => {
 });
 
 test('the caption’s Undo restores a dropped note after switching to Pie', async () => {
-  const studio = await renderStudio({ hash: chartType });
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Label,Value\nA,10\nB,20\nC,30');
   await goToTab(studio, 'Chart type');
   await tile(studio, 'Lines and areas', 'Line').click();
@@ -344,7 +344,7 @@ test('the question select lists its six options; Parts of a whole narrows the ro
 });
 
 test('Relationship with only one numeric column offers no suggestion and keeps the gallery available', async () => {
-  const studio = await renderStudio({ hash: chartType });
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, 'Label,Value\nA,10\nB,20');
   await goToTab(studio, 'Chart type');
   const before = await readDocument(studio);
