@@ -6,7 +6,6 @@ import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartStore } from '@openstudio/library/types';
 import { BadRequestError, errorResponse } from '../errors';
-import type { Logger } from '../logging';
 import { type AppEnv, createRouter } from '../router';
 import { ChartMetaSchema } from '../schemas/charts';
 
@@ -154,7 +153,7 @@ function precondition(
 
 export function chartRoutes(
   store: ChartStore & { misnamed?(): Promise<string[]> },
-  options: { now: () => number; logger: Logger },
+  options: { now: () => number },
 ): OpenAPIHono<AppEnv> {
   return createRouter()
     .openapi(list, async (c) =>

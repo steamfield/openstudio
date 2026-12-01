@@ -105,7 +105,12 @@ it('a second 403 is unavailable and does not refresh or retry again', async () =
       return 'still-wrong';
     },
   });
-  await expect(store.list()).rejects.toBeInstanceOf(StoreUnavailableError);
+  const result = store.list();
+  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty(
+    'message',
+    'OpenStudio refused its connection after refreshing the token.',
+  );
   expect(exchanges).toEqual([
     `GET ${base}/_studio/v1/charts expired`,
     `GET ${base}/ null`,
@@ -125,7 +130,11 @@ it('a refused connection is unavailable with its original cause', async () => {
     reloadToken: async () => null,
   });
   const result = store.list();
-  await expect(result).rejects.toBeInstanceOf(StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty(
+    'message',
+    'OpenStudio on this computer stopped. Start it again to save.',
+  );
   await expect(result).rejects.toMatchObject({ cause: expect.any(Error) });
 });
 
@@ -141,7 +150,11 @@ it.each(['missing', 'throws'])('an unusable token refresh (%s) is unavailable', 
     },
   });
   const result = store.list();
-  await expect(result).rejects.toBeInstanceOf(StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty(
+    'message',
+    'OpenStudio could not refresh its connection.',
+  );
   if (refresh === 'throws') await expect(result).rejects.toMatchObject({ cause });
 });
 
@@ -158,9 +171,9 @@ it('missing delete and restore remain typed failures rather than null', async ()
 });
 
 it.each([
-  'html',
-  'unknown-code',
-])('an unreadable or unknown error response (%s) is unavailable', async (failure) => {
+  ['html', 'OpenStudio returned an unreadable error (HTTP 502).'],
+  ['unknown-code', 'OpenStudio could not complete the request (HTTP 502).'],
+])('an unreadable or unknown error response (%s) is unavailable', async (failure, message) => {
   // The transport is outside the application: a proxy may return a non-API failure body.
   const store = createHttpStore('http://127.0.0.1', {
     token: 'token',
@@ -176,7 +189,9 @@ it.each([
       { preconnect: fetch.preconnect },
     ),
   });
-  await expect(store.list()).rejects.toBeInstanceOf(StoreUnavailableError);
+  const result = store.list();
+  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty('message', message);
 });
 
 it('derives a referenced theme and UTF-8 byte size from pretty project text over HTTP', async () => {
@@ -196,4 +211,63 @@ it('derives a referenced theme and UTF-8 byte size from pretty project text over
     bytes: new TextEncoder().encode(body).length,
   });
   expect(await store.get('themed')).toEqual({ meta, body });
+});
+
+it.each([
+  'stream',
+  'non-JSON',
+])('an unreadable successful %s body is unavailable for every JSON operation', async (failure) => {
+  const cause = new Error('Response stream interrupted.');
+  const store = createHttpStore('http://127.0.0.1', {
+    token: 'token',
+    reloadToken: async () => null,
+    fetch: Object.assign(
+      async () =>
+        new Response(
+          failure === 'stream'
+            ? new ReadableStream({
+                start(controller) {
+                  controller.error(cause);
+                },
+              })
+            : 'not JSON',
+        ),
+      { preconnect: fetch.preconnect },
+    ),
+  });
+  for (const operation of [
+    () => store.list(),
+    () => store.get('chart-1'),
+    () => store.getMeta('chart-1'),
+    () => store.put(chartFixture()),
+    () => store.purge(0),
+  ]) {
+    const result = operation();
+    await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+    await expect(result).rejects.toHaveProperty(
+      'message',
+      'OpenStudio returned an unreadable response (HTTP 200).',
+    );
+    if (failure === 'stream') await expect(result).rejects.toHaveProperty('cause', cause);
+    else await expect(result).rejects.toHaveProperty('cause.constructor', SyntaxError);
+  }
+});
+
+it.each([
+  null,
+  { charts: null, misnamed: [] },
+  { charts: [], misnamed: null },
+])('an invalid list shape %j is unavailable', async (page) => {
+  const store = createHttpStore('http://127.0.0.1', {
+    token: 'token',
+    reloadToken: async () => null,
+    fetch: Object.assign(async () => Response.json(page), { preconnect: fetch.preconnect }),
+  });
+  const result = store.list();
+  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty(
+    'message',
+    'OpenStudio returned an invalid chart list.',
+  );
+  expect(store.folderProblems()).toEqual([]);
 });

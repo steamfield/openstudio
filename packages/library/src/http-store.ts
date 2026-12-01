@@ -63,19 +63,32 @@ export function createHttpStore(
     return response;
   }
 
+  async function readJson<T>(response: Response): Promise<T> {
+    try {
+      return await response.json();
+    } catch (cause) {
+      throw new StoreUnavailableError(
+        `OpenStudio returned an unreadable response (HTTP ${response.status}).`,
+        { cause },
+      );
+    }
+  }
+
   const chartPath = (id: string) => `/charts/${encodeURIComponent(id)}`;
   return {
     kind: 'http',
     folderProblems: () => [...problems],
     async list({ includeDeleted } = {}) {
       const response = await request(`/charts${includeDeleted ? '?includeDeleted=1' : ''}`);
-      const page: { charts: ChartMeta[]; misnamed: string[] } = await response.json();
+      const page = await readJson<{ charts: ChartMeta[]; misnamed: string[] } | null>(response);
+      if (!page || !Array.isArray(page.charts) || !Array.isArray(page.misnamed))
+        throw new StoreUnavailableError('OpenStudio returned an invalid chart list.');
       problems = [...page.misnamed];
       return page.charts;
     },
     async get(id): Promise<ChartRecord | null> {
       try {
-        return await (await request(chartPath(id))).json();
+        return await readJson<ChartRecord>(await request(chartPath(id)));
       } catch (error) {
         if (error instanceof ChartNotFoundError) return null;
         throw error;
@@ -83,7 +96,7 @@ export function createHttpStore(
     },
     async getMeta(id): Promise<ChartMeta | null> {
       try {
-        return await (await request(`${chartPath(id)}/meta`)).json();
+        return await readJson<ChartMeta>(await request(`${chartPath(id)}/meta`));
       } catch (error) {
         if (error instanceof ChartNotFoundError) return null;
         throw error;
@@ -93,9 +106,9 @@ export function createHttpStore(
       const headers = new Headers({ 'Content-Type': 'text/plain' });
       if (expectedRevision === null) headers.set('If-None-Match', '*');
       else headers.set('If-Match', expectedRevision === undefined ? '*' : `"${expectedRevision}"`);
-      return await (
-        await request(chartPath(record.meta.id), { method: 'PUT', headers, body: record.body })
-      ).json();
+      return await readJson<ChartMeta>(
+        await request(chartPath(record.meta.id), { method: 'PUT', headers, body: record.body }),
+      );
     },
     async delete(id, at) {
       await request(`${chartPath(id)}?at=${encodeURIComponent(at)}`, { method: 'DELETE' });
@@ -109,7 +122,7 @@ export function createHttpStore(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ before, keep }),
       });
-      const result: { purged: number } = await response.json();
+      const result = await readJson<{ purged: number }>(response);
       return result.purged;
     },
   };

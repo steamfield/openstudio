@@ -81,6 +81,12 @@ it('checks revisions and create-only preconditions, returning the complete curre
   const updated = await app.request(path, put({ 'If-Match': '"1"' }));
   const current = { ...expected, revision: 2 };
   expect([updated.status, await updated.json()]).toEqual([200, current]);
+  const read = await app.request(path);
+  expect([read.status, read.headers.get('ETag'), await read.json()]).toEqual([
+    200,
+    '"2"',
+    { meta: current, body },
+  ]);
   for (const headers of [{ 'If-Match': '"1"' }, { 'If-None-Match': '*' }] satisfies HeadersInit[]) {
     await failure(
       await app.request(path, put(headers, chartFixture('chart-1', { title: 'Refused' }).body)),
@@ -120,11 +126,17 @@ it.each([
 });
 
 it.each([
-  '',
-  '{broken',
-  '{"version":2}',
-  JSON.stringify({ format: 'openchart-studio', version: 3 }),
-])('invalid raw project %j is 422 before any store access and leaves the old record intact', async (invalid) => {
+  ['', 'This is not a valid Studio project.'],
+  ['{broken', 'This is not a valid Studio project.'],
+  [
+    '{"version":2}',
+    'Spec error: spec must have a "mark" field for charts, a "layer" array for layered charts, or a "type" field for tables/graphs/sankey/tilemap/map/barlist/race',
+  ],
+  [
+    JSON.stringify({ format: 'openchart-studio', version: 3 }),
+    'Saved by a newer OpenStudio. Update this install to open it.',
+  ],
+])('invalid raw project %j is 422 before any store access and leaves the old record intact', async (invalid, expectedMessage) => {
   const memory = createMemoryStore();
   const meta = await memory.put(chartFixture());
   const original = await memory.get(meta.id);
@@ -138,7 +150,7 @@ it.each([
   expect(error).toEqual({
     error: {
       code: 'unprocessable',
-      message: expect.any(String),
+      message: expectedMessage,
       requestId: response.headers.get('x-request-id') ?? '',
     },
   });
@@ -231,12 +243,12 @@ it.each([
 });
 
 it.each([
-  'a'.repeat(65),
-  '..%2F',
-  'encoded%2Fslash',
-  'bad_name',
-  'bad%ZZ',
-])('invalid id %s is 404 before any store call on every id route', async (id) => {
+  ['a'.repeat(65), 'a'.repeat(65)],
+  ['..%2F', '../'],
+  ['encoded%2Fslash', 'encoded/slash'],
+  ['bad_name', 'bad_name'],
+  ['bad%ZZ', 'bad%ZZ'],
+])('invalid id %s is 404 before any store call on every id route', async (id, echoedId) => {
   const forbidden = () => {
     throw new Error('Invalid id reached store');
   };
@@ -264,8 +276,8 @@ it.each([
     expect(error).toEqual({
       error: {
         code: 'not_found',
-        id: expect.any(String),
-        message: `There is no chart ${error.error.id}.`,
+        id: echoedId,
+        message: `There is no chart ${echoedId}.`,
         requestId: response.headers.get('x-request-id') ?? '',
       },
     });

@@ -4,6 +4,7 @@
  */
 
 import { afterEach, expect, it } from 'bun:test';
+import { deriveMeta } from '@openstudio/library/derive-meta';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { type RunningServer, startServer } from '../src/server';
 import { testApp } from './helpers/app';
@@ -23,20 +24,24 @@ it('serves health and a created chart over HTTP', async () => {
   const base = `http://127.0.0.1:${server.port}`;
   const health = await fetch(`${base}/_studio/v1/health`);
   expect([health.status, await health.json()]).toEqual([200, { version: 'test-version' }]);
+  const body = chartFixture().body;
   const created = await fetch(`${base}/_studio/v1/charts/chart-1`, {
     method: 'PUT',
     headers: { 'x-openstudio-token': 'test-token', origin: base, 'If-None-Match': '*' },
-    body: chartFixture().body,
+    body,
   });
   const meta = await created.json();
-  expect(created.status).toBe(200);
+  expect([created.status, meta]).toEqual([
+    200,
+    { ...deriveMeta('chart-1', body, null, 1000), revision: 1 },
+  ]);
   const fetched = await fetch(`${base}/_studio/v1/charts/chart-1`, {
     headers: { 'x-openstudio-token': 'test-token' },
   });
   expect([fetched.status, fetched.headers.get('ETag'), await fetched.json()]).toEqual([
     200,
     '"1"',
-    { meta, body: chartFixture().body },
+    { meta, body },
   ]);
 });
 

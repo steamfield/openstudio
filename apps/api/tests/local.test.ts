@@ -15,7 +15,9 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { deriveMeta } from '@openstudio/library/derive-meta';
 import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { Hono } from 'hono';
 import { type AppOptions, createApp } from '../src/app';
 import { createLogger } from '../src/logging';
@@ -149,31 +151,49 @@ test('studio routes require the exact token, except the public version health pr
 });
 
 test('non-GET studio requests require the exact Origin including port, and OPTIONS is refused everywhere', async () => {
-  const { app, folder } = await fixture();
-  const sentinel = join(folder, 'unchanged.studio.json');
-  await writeFile(sentinel, 'original chart');
-  for (const method of ['PUT', 'POST', 'DELETE', 'HEAD']) {
-    for (const origin of [
-      undefined,
-      'https://evil.example',
-      'http://127.0.0.1:6171',
-      'https://127.0.0.1:6170',
+  const store = createMemoryStore();
+  const body = chartFixture().body;
+  const { app } = await fixture({ store, now: () => 1000 });
+  const paths = {
+    PUT: '/_studio/v1/charts/chart-1',
+    POST: '/_studio/v1/charts/chart-1/restore',
+    DELETE: '/_studio/v1/charts/chart-1?at=1',
+    HEAD: '/_studio/v1/charts/chart-1',
+  };
+  for (const [method, path] of Object.entries(paths)) {
+    for (const [origin, token] of [
+      [undefined, 'folder-token'],
+      ['https://evil.example', 'folder-token'],
+      ['http://127.0.0.1:6171', 'folder-token'],
+      ['https://127.0.0.1:6170', 'folder-token'],
+      ['http://127.0.0.1:6170', undefined],
     ]) {
-      const headers = new Headers({ 'x-openstudio-token': 'folder-token' });
+      const headers = new Headers();
       if (origin !== undefined) headers.set('origin', origin);
-      const response = await request(app, '/_studio/v1/charts/chart', { method, headers });
-      expect([response.status, await response.text(), await readFile(sentinel, 'utf8')]).toEqual([
-        403,
-        '',
-        'original chart',
-      ]);
+      if (token !== undefined) headers.set('x-openstudio-token', token);
+      const response = await request(app, path, {
+        method,
+        headers,
+        body: method === 'HEAD' ? undefined : body,
+      });
+      expect([
+        response.status,
+        await response.text(),
+        await store.list({ includeDeleted: true }),
+      ]).toEqual([403, '', []]);
     }
   }
-  const accepted = await request(app, '/_studio/v1/charts/chart', {
+  const accepted = await request(app, '/_studio/v1/charts/chart-1', {
     method: 'PUT',
+    body,
     headers: { origin: 'http://127.0.0.1:6170', 'x-openstudio-token': 'folder-token' },
   });
-  expect(accepted.status).toBe(422);
+  const meta = { ...deriveMeta('chart-1', body, null, 1000), revision: 1 };
+  expect([accepted.status, await accepted.json(), await store.get('chart-1')]).toEqual([
+    200,
+    meta,
+    { meta, body },
+  ]);
   for (const path of ['/', '/some/path', '/_studio/v1/charts']) {
     const response = await request(app, path, { method: 'OPTIONS' });
     expect([response.status, await response.text()]).toEqual([405, '']);

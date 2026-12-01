@@ -106,7 +106,7 @@ it.each([
   [507, { error: { code: 'unprocessable', message: 'Mismatched status' } }],
 ])('HTTP %s with malformed or unknown envelope %j is unavailable', (status, body) => {
   const error = errorFor(status, body);
-  expect(error).toBeInstanceOf(StoreUnavailableError);
+  expect(error.constructor).toBe(StoreUnavailableError);
   expect(error.message).toBe(`OpenStudio could not complete the request (HTTP ${status}).`);
 });
 
@@ -119,7 +119,9 @@ it('a rejecting transport is unavailable with the refusal as cause', async () =>
     token: 'token',
     reloadToken: async () => null,
   });
-  const result = store.list();
-  await expect(result).rejects.toBeInstanceOf(StoreUnavailableError);
-  await expect(result).rejects.toMatchObject({ cause });
+  const error: unknown = await store.list().catch((error: unknown) => error);
+  if (!(error instanceof Error)) throw new Error('Expected an Error from the refused transport.');
+  expect(error.constructor).toBe(StoreUnavailableError);
+  expect(error.message).toBe('OpenStudio on this computer stopped. Start it again to save.');
+  expect(error.cause).toBe(cause);
 });

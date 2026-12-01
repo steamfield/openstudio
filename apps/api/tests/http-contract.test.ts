@@ -174,6 +174,34 @@ describe('errors', () => {
     ]);
   });
 
+  it('a missing chart passes through onError with the 404 envelope and one request record', async () => {
+    const { app, requests } = testApp();
+    const response = await app.request('/_studio/v1/charts/chart-1');
+    expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+      404,
+      {
+        error: {
+          code: 'not_found',
+          message: 'There is no chart chart-1.',
+          id: 'chart-1',
+          requestId: response.headers.get('x-request-id') ?? '',
+        },
+      },
+    ]);
+    expect(requests()).toEqual([
+      {
+        level: 'info',
+        time: expect.any(String),
+        msg: 'request',
+        requestId: response.headers.get('x-request-id'),
+        method: 'GET',
+        route: '/_studio/v1/charts/:id',
+        status: 404,
+        durationMs: expect.any(Number),
+      },
+    ]);
+  });
+
   it('a wrong method is the 404 envelope with one request record', async () => {
     const { app, requests } = testApp();
     await expectEnvelope(await app.request('/_studio/v1/charts', { method: 'POST' }), 'not_found');
@@ -193,13 +221,19 @@ describe('errors', () => {
     expect(requests()).toEqual([expect.objectContaining({ method: 'GET', status: 200 })]);
   });
 
-  it('a thrown defect is a generic 500; the log has its class, not its message', async () => {
+  it('a thrown defect is a generic 500; the log has class and cause code without either message', async () => {
     const failing = {
       ...createMemoryStore(),
-      list: () => Promise.reject(new TypeError('db password=hunter2\ncontinued-secret')),
+      list: () =>
+        Promise.reject(
+          new TypeError('db password=hunter2\ncontinued-secret', {
+            cause: Object.assign(new Error('secret'), { code: 'EACCES' }),
+          }),
+        ),
     };
     const { app, records } = testApp({ store: failing });
     const res = await app.request('/_studio/v1/charts');
+    expect(await res.clone().text()).not.toContain('secret');
     const envelope = await expectEnvelope(res, 'internal');
     expect(JSON.stringify(envelope)).not.toContain('hunter2');
     const logged = records.filter((record) => record.msg === 'unhandled error');
@@ -209,11 +243,13 @@ describe('errors', () => {
         time: expect.any(String),
         msg: 'unhandled error',
         errorClass: 'TypeError',
+        causeClass: 'Error',
+        causeCode: 'EACCES',
         requestId: envelope.error.requestId,
         stack: expect.stringMatching(/at /),
       },
     ]);
     expect(JSON.stringify(records)).not.toContain('hunter2');
-    expect(JSON.stringify(records)).not.toContain('continued-secret');
+    expect(JSON.stringify(records)).not.toContain('secret');
   });
 });
