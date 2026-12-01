@@ -1,5 +1,5 @@
 import { contrastRatio } from '@opendata-ai/openchart-core';
-import { paletteFlags } from '@openstudio/core/theme/checks';
+import { paletteFlags } from './checks';
 import { describe, expect, test } from 'vitest';
 
 describe('palette flags', () => {
