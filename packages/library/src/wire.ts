@@ -1,5 +1,8 @@
+/** Maps typed library refusals to HTTP envelopes and reconstructs them on the client. */
+
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
+import { AssistantRecordError } from './assistant-record';
 import {
   ChartNotFoundError,
   StaleWriteError,
@@ -8,7 +11,9 @@ import {
 } from './errors';
 import type { ChartMeta } from './types';
 
+/** Codes shared by the server and browser store for expected refusals. */
 export type WireCode =
+  | 'invalid_assistant'
   | 'not_found'
   | 'conflict'
   | 'precondition_failed'
@@ -16,8 +21,9 @@ export type WireCode =
   | 'unprocessable'
   | 'insufficient_storage';
 
+/** A safe expected refusal and its HTTP status. */
 export type WireError = {
-  status: 404 | 409 | 412 | 413 | 422 | 507;
+  status: 400 | 404 | 409 | 412 | 413 | 422 | 507;
   code: WireCode;
   message: string;
   current?: ChartMeta | null;
@@ -26,6 +32,8 @@ export type WireError = {
 
 /** Maps expected store failures to the shared HTTP error envelope. */
 export function statusFor(error: unknown, request: { conditional: boolean }): WireError | null {
+  if (error instanceof AssistantRecordError)
+    return { status: 400, code: 'invalid_assistant', message: error.message };
   if (error instanceof ChartNotFoundError)
     return {
       status: 404,
@@ -78,6 +86,8 @@ export function errorFor(status: number, body: unknown): Error {
   if (!isPlainObject(body) || !isPlainObject(body.error)) return unavailable();
   const error = body.error;
   if (typeof error.message !== 'string') return unavailable();
+  if (status === 400 && error.code === 'invalid_assistant')
+    return new AssistantRecordError(error.message, options);
   if (status === 404 && error.code === 'not_found' && typeof error.id === 'string')
     return new ChartNotFoundError(error.id, options);
   if (

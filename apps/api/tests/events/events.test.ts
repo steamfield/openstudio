@@ -333,6 +333,7 @@ test('the memory store does not mount an events route', async () => {
   expect(Object.keys(spec.paths).sort()).toEqual([
     '/_studio/v1/charts',
     '/_studio/v1/charts/{id}',
+    '/_studio/v1/charts/{id}/assistant',
     '/_studio/v1/charts/{id}/meta',
     '/_studio/v1/charts/{id}/restore',
     '/_studio/v1/health',

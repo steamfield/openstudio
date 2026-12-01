@@ -1,13 +1,16 @@
+/** Declares chart resources and their private assistant subresource through the shared router. */
+
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { parseProject } from '@openstudio/core/project';
+import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartStore, PutOptions } from '@openstudio/library/types';
 import { BadRequestError, errorResponse } from '../errors';
 import { type AppEnv, createRouter } from '../router';
-import { ChartMetaSchema } from '../schemas/charts';
+import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
 
 const json = <T>(schema: T) => ({ 'application/json': { schema } });
 const params = z.object({ id: z.string() });
@@ -74,6 +77,43 @@ const put = createRoute({
     412: errorResponse('Revision changed or chart already exists'),
     413: errorResponse('Project exceeds 20 MB'),
     422: errorResponse('Invalid project'),
+    507: errorResponse('Store is full'),
+  },
+});
+const getAssistant = createRoute({
+  method: 'get',
+  path: '/charts/{id}/assistant',
+  operationId: 'getChartAssistant',
+  request: { params },
+  responses: {
+    200: { description: 'Private assistant state, or null', content: json(AssistantRecordSchema) },
+    ...failure,
+  },
+});
+const putAssistant = createRoute({
+  method: 'put',
+  path: '/charts/{id}/assistant',
+  operationId: 'putChartAssistant',
+  request: {
+    params,
+    body: {
+      required: true,
+      content: json(
+        z
+          .unknown()
+          .transform((value): AssistantRecord | null =>
+            value === null ? null : parseAssistantRecord(value),
+          )
+          .openapi({ allOf: [{ $ref: '#/components/schemas/AssistantRecord' }] }),
+      ),
+    },
+  },
+  responses: {
+    204: { description: 'Assistant state saved without changing the chart revision' },
+    400: errorResponse('Malformed assistant record'),
+    413: errorResponse('Request too large'),
+    415: errorResponse('Expected JSON'),
+    ...failure,
     507: errorResponse('Store is full'),
   },
 });
@@ -151,6 +191,7 @@ function precondition(
   return revision;
 }
 
+/** A chart store whose metadata may be derived by the folder implementation. */
 export type RouteStore = ChartStore &
   (
     | {
@@ -163,6 +204,7 @@ export type RouteStore = ChartStore &
     | { readonly derivesMeta?: false }
   ) & { misnamed?(): Promise<string[]> };
 
+/** Builds chart routes with shared parsing, revision checks and error envelopes. */
 export function chartRoutes(
   store: RouteStore,
   options: { now: () => number },
@@ -182,7 +224,15 @@ export function chartRoutes(
       const record = await store.get(id);
       if (!record) throw new ChartNotFoundError(id);
       c.header('ETag', `"${record.meta.revision}"`);
-      return c.json(record, 200);
+      return c.json({ meta: record.meta, body: record.body }, 200);
+    })
+    .openapi(getAssistant, async (c) => {
+      const id = chartId(c.req.valid('param').id);
+      return c.json(await store.getAssistant(id), 200);
+    })
+    .openapi(putAssistant, async (c) => {
+      await store.putAssistant(chartId(c.req.valid('param').id), c.req.valid('json'));
+      return c.body(null, 204);
     })
     .openapi(meta, async (c) => {
       const id = chartId(c.req.valid('param').id);

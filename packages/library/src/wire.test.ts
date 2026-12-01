@@ -1,6 +1,7 @@
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { describe, expect, it } from 'vitest';
 import { chartFixture } from '../test/chart-fixtures';
+import { AssistantRecordError } from './assistant-record';
 import {
   ChartNotFoundError,
   StaleWriteError,
@@ -25,6 +26,11 @@ function tokenHolder(value: string, reload: () => Promise<string | null>): Store
 describe('store failures on the wire', () => {
   const current = chartFixture().meta;
   it.each([
+    [
+      new AssistantRecordError('The assistant "sendRows" field must be true or false.'),
+      false,
+      { status: 400, code: 'invalid_assistant' },
+    ],
     [
       new ChartNotFoundError('missing'),
       false,
@@ -97,6 +103,7 @@ it('rebuilds a 404 from the id rather than the server message', () => {
 });
 
 it.each([
+  [400, { error: { code: 'bad_request', message: 'Invalid request.' } }],
   [500, null],
   [500, 'failure'],
   [404, {}],

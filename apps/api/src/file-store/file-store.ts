@@ -1,8 +1,11 @@
+/** Stores project files and their private index, thumbnail and assistant sidecars. */
+
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
+import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { isChartId } from '@openstudio/library/chart-id';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
@@ -10,6 +13,7 @@ import type { ChartEvent } from '@openstudio/library/events';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio/library/types';
 import { createLogger, type Logger } from '../logging';
+import { readAssistant, writeAssistant } from './assistant-file';
 import {
   chartNames,
   entryFromFile,
@@ -30,11 +34,12 @@ export type FileStoreFs = Pick<
   'mkdir' | 'readdir' | 'lstat' | 'readFile' | 'writeFile' | 'rename' | 'unlink'
 >;
 
+/** A folder-backed chart store with change notifications and derived metadata. */
 export type FileStore = ChartStore & {
   kind: 'file';
   readonly derivesMeta: true;
   put(
-    record: { meta: Pick<ChartMeta, 'id'>; body: string },
+    record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
     options?: PutOptions,
   ): Promise<ChartMeta>;
   misnamed(): Promise<string[]>;
@@ -43,6 +48,11 @@ export type FileStore = ChartStore & {
   close(): Promise<void>;
 };
 
+/**
+ * Opens or initializes a chart folder and its private sidecar directories.
+ * @throws {StoreFullError} When the filesystem has no space for initialization.
+ * @throws {Error} When the folder or its index cannot be read or written.
+ */
 export async function createFileStore(
   folder: string,
   options: {
@@ -288,6 +298,7 @@ class DiskStore implements FileStore {
       this.thumbnails.delete(id);
       await this.persist();
       await remove(this.thumbnailPath(id), this.fs);
+      await writeAssistant(this.folder, id, null, this.fs);
       const revision = previous.meta.revision + 1;
       this.removedRevisions.set(id, revision);
       this.emit(id, revision);
@@ -470,17 +481,22 @@ class DiskStore implements FileStore {
     const path = await this.exactPath(id, meta.deletedAt !== undefined);
     if (!path) return null;
     const body = await readProjectText(path, this.fs);
-    if (body !== null && hashText(body) === this.entry(id)?.sha256) return { meta, body };
+    if (body !== null && hashText(body) === this.entry(id)?.sha256) {
+      const assistant = await readAssistant(this.folder, id, this.fs, this.logger);
+      return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
+    }
     return force ? null : this.readRecord(id, true);
   }
 
   put(
-    record: { meta: Pick<ChartMeta, 'id'>; body: string },
+    record: { meta: Pick<ChartMeta, 'id'>; body: string; assistant?: AssistantRecord | null },
     { expectedRevision }: PutOptions = {},
   ): Promise<ChartMeta> {
     const id = record.meta.id;
     if (!isChartId(id)) return Promise.reject(new ProjectFormatError('Choose a valid chart id.'));
     return this.queued(id, async () => {
+      const assistant =
+        record.assistant == null ? record.assistant : parseAssistantRecord(record.assistant);
       const project = parseProject(record.body);
       const body = JSON.stringify(project, null, 2);
       const bytes = new TextEncoder().encode(body).length;
@@ -500,23 +516,61 @@ class DiskStore implements FileStore {
       };
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
-      const path = this.path(id, meta.deletedAt !== undefined);
-      const stat = await atomicWrite(this.folder, path, body, this.fs);
-      const { thumbnail, ...indexedMeta } = meta;
-      await this.save(
-        id,
-        {
-          meta: indexedMeta,
-          mtimeMs: stat.mtimeMs,
-          ino: stat.ino,
-          size: stat.size,
-          sha256: hashText(body),
-        },
-        thumbnail,
-      );
-      this.removedRevisions.delete(id);
-      this.emit(id, meta.revision);
-      return this.meta(id) ?? meta;
+      return this.writeRecord(meta, body, previous ? assistant : (assistant ?? null));
+    });
+  }
+
+  private async writeRecord(
+    meta: ChartMeta,
+    body: string,
+    assistant?: AssistantRecord | null,
+  ): Promise<ChartMeta> {
+    const { id } = meta;
+    if (assistant !== undefined) await writeAssistant(this.folder, id, assistant, this.fs);
+    const path = this.path(id, meta.deletedAt !== undefined);
+    const stat = await atomicWrite(this.folder, path, body, this.fs);
+    const { thumbnail, ...indexedMeta } = meta;
+    await this.save(
+      id,
+      {
+        meta: indexedMeta,
+        mtimeMs: stat.mtimeMs,
+        ino: stat.ino,
+        size: stat.size,
+        sha256: hashText(body),
+      },
+      thumbnail,
+    );
+    this.removedRevisions.delete(id);
+    this.emit(id, meta.revision);
+    return this.meta(id) ?? meta;
+  }
+
+  /**
+   * Reads the private sidecar after checking the chart's path without opening its body.
+   * @throws {ChartNotFoundError} When no chart has the id.
+   * @throws {Error} When the chart directories cannot be listed.
+   */
+  getAssistant(id: string): Promise<AssistantRecord | null> {
+    if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
+    return this.queued(id, async () => {
+      if (!(await this.exactPath(id, false)) && !(await this.exactPath(id, true)))
+        throw new ChartNotFoundError(id);
+      return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
+    });
+  }
+
+  /**
+   * Writes assistant state under the same per-chart queue without advancing the revision.
+   * @throws {ChartNotFoundError} When the chart does not exist.
+   * @throws {AssistantRecordError} When the assistant record is malformed.
+   * @throws {Error} When the filesystem cannot persist the sidecar.
+   */
+  putAssistant(id: string, assistant: AssistantRecord | null): Promise<void> {
+    if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
+    return this.queued(id, async () => {
+      if (!(await this.refresh(id))) throw new ChartNotFoundError(id);
+      await writeAssistant(this.folder, id, assistant, this.fs);
     });
   }
 

@@ -94,6 +94,7 @@ it('refreshes ./ once on 403, reads its escaped tag, retries with the new token 
     [`${base}/`, null],
     [`${base}/_studio/v1/charts/chart-1`, 'test-token'],
     [`${base}/_studio/v1/charts/chart-1`, 'test-token'],
+    [`${base}/_studio/v1/charts/chart-1/assistant`, 'test-token'],
   ]);
 });
 

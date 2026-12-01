@@ -1,6 +1,9 @@
+/** Declares chart metadata and private assistant shapes for the HTTP contract. */
+
 import { z } from '@hono/zod-openapi';
 import type { ChartMeta } from '@openstudio/library/types';
 
+/** Metadata returned by chart resources and conflict refusals. */
 export const ChartMetaSchema = z
   .object({
     id: z.string(),
@@ -28,3 +31,46 @@ export type ChartMetaSchemaMatches = Assert<
       : false
     : false
 >;
+
+/** Private assistant state, or null when a chart has none. */
+export const AssistantRecordSchema = z
+  .object({
+    sendRows: z.boolean(),
+    transcript: z.object({
+      entries: z.array(
+        z.discriminatedUnion('role', [
+          z.object({
+            role: z.literal('you'),
+            id: z.string(),
+            text: z.string(),
+            context: z.string().optional(),
+          }),
+          z.object({ role: z.literal('divider'), id: z.string(), text: z.string() }),
+          z.object({
+            role: z.literal('assistant'),
+            id: z.string(),
+            text: z.string(),
+            status: z.enum([
+              'running',
+              'done',
+              'stopped',
+              'refused',
+              'failed',
+              'limit',
+              'providerError',
+            ]),
+            changes: z.array(
+              z.object({
+                label: z.string(),
+                operation: z.string().regex(/^[^.\s]+\.[^.\s]+$/),
+                ref: z.string().optional(),
+              }),
+            ),
+            error: z.string().optional(),
+          }),
+        ]),
+      ),
+    }),
+  })
+  .nullable()
+  .openapi('AssistantRecord');

@@ -1,9 +1,15 @@
-import type { Transcript } from '@openstudio/core/assistant/transcript';
+/** Validates assistant state kept separately from a chart's portable project body. */
 
-/**
- * A chart's assistant state, stored beside the chart record but never in its body,
- * listings, backups, bundles or embeds (RFC 19).
- */
+import {
+  settleTranscript,
+  type Transcript,
+  type TranscriptEntry,
+} from '@openstudio/core/assistant/transcript';
+import { ProjectFormatError } from '@openstudio/core/errors';
+import type { OperationName } from '@openstudio/core/operations/types';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
+
+/** A chart's rows permission and conversation, excluded from portable project output. */
 export interface AssistantRecord {
   /** The chart's "Send rows for this chart" switch. */
   sendRows: boolean;
@@ -11,10 +17,97 @@ export interface AssistantRecord {
   transcript: Transcript;
 }
 
+/** A malformed assistant field, distinguished from an invalid project on the HTTP wire. */
+export class AssistantRecordError extends ProjectFormatError {
+  override name = 'AssistantRecordError';
+}
+
+function object(value: unknown, field: string): Record<string, unknown> {
+  if (!isPlainObject(value))
+    throw new AssistantRecordError(`The assistant "${field}" field must be an object.`);
+  return value;
+}
+
+function text(value: unknown, field: string): string {
+  if (typeof value !== 'string')
+    throw new AssistantRecordError(`The assistant "${field}" field must be text.`);
+  return value;
+}
+
+function optionalText(value: unknown, field: string): string | undefined {
+  return value === undefined ? undefined : text(value, field);
+}
+
+function change(value: unknown, field: string) {
+  const item = object(value, field);
+  const label = text(item.label, `${field}.label`);
+  const operation = text(item.operation, `${field}.operation`);
+  if (!isOperationName(operation))
+    throw new AssistantRecordError(
+      `The assistant "${field}.operation" field must name an operation.`,
+    );
+  const ref = optionalText(item.ref, `${field}.ref`);
+  return { label, operation, ...(ref === undefined ? {} : { ref }) };
+}
+
+function isOperationName(value: string): value is OperationName {
+  return /^[^.\s]+\.[^.\s]+$/.test(value);
+}
+
+function entry(value: unknown, index: number): TranscriptEntry {
+  const field = `transcript.entries.${index}`;
+  const item = object(value, field);
+  const id = text(item.id, `${field}.id`);
+  const content = text(item.text, `${field}.text`);
+  if (item.role === 'divider') return { role: item.role, id, text: content };
+  if (item.role === 'you') {
+    const context = optionalText(item.context, `${field}.context`);
+    return { role: item.role, id, text: content, ...(context === undefined ? {} : { context }) };
+  }
+  if (item.role !== 'assistant')
+    throw new AssistantRecordError(
+      `The assistant "${field}.role" field must be you, assistant or divider.`,
+    );
+  const status = item.status;
+  if (
+    status !== 'running' &&
+    status !== 'done' &&
+    status !== 'stopped' &&
+    status !== 'refused' &&
+    status !== 'failed' &&
+    status !== 'limit' &&
+    status !== 'providerError'
+  )
+    throw new AssistantRecordError(`The assistant "${field}.status" field is not a reply status.`);
+  if (!Array.isArray(item.changes))
+    throw new AssistantRecordError(`The assistant "${field}.changes" field must be a list.`);
+  const changes = Array.from(item.changes, (value, index) =>
+    change(value, `${field}.changes.${index}`),
+  );
+  const error = optionalText(item.error, `${field}.error`);
+  return {
+    role: item.role,
+    id,
+    text: content,
+    status,
+    changes,
+    ...(error === undefined ? {} : { error }),
+  };
+}
+
 /**
  * Reads a stored assistant record, settling a reply saved mid-run as stopped.
- * @throws {ProjectFormatError} When a field is missing or malformed, naming the field.
+ * @throws {AssistantRecordError} When a field is missing or malformed, naming the field.
  */
-export function parseAssistantRecord(_value: unknown): AssistantRecord {
-  throw new Error('not implemented');
+export function parseAssistantRecord(value: unknown): AssistantRecord {
+  const record = object(value, 'record');
+  if (typeof record.sendRows !== 'boolean')
+    throw new AssistantRecordError('The assistant "sendRows" field must be true or false.');
+  const transcript = object(record.transcript, 'transcript');
+  if (!Array.isArray(transcript.entries))
+    throw new AssistantRecordError('The assistant "transcript.entries" field must be a list.');
+  return {
+    sendRows: record.sendRows,
+    transcript: settleTranscript({ entries: Array.from(transcript.entries, entry) }),
+  };
 }

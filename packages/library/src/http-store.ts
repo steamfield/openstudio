@@ -1,3 +1,6 @@
+/** Adapts chart and private assistant HTTP resources to the library store contract. */
+
+import { type AssistantRecord, parseAssistantRecord } from './assistant-record';
 import {
   ChartNotFoundError,
   StoreFolderChangedError,
@@ -13,6 +16,7 @@ export interface StoreToken {
   refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
 }
 
+/** Creates a token-authenticated store over the local server's chart resources. */
 export function createHttpStore(
   base: string,
   options: {
@@ -84,6 +88,19 @@ export function createHttpStore(
   }
 
   const chartPath = (id: string) => `/charts/${encodeURIComponent(id)}`;
+  async function getAssistant(id: string): Promise<AssistantRecord | null> {
+    const assistant = await readJson<unknown>(await request(`${chartPath(id)}/assistant`));
+    return assistant === null ? null : parseAssistantRecord(assistant);
+  }
+
+  async function putAssistant(id: string, assistant: AssistantRecord | null): Promise<void> {
+    await request(`${chartPath(id)}/assistant`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(assistant),
+    });
+  }
+
   return {
     kind: 'http',
     folderProblems: () => [...problems],
@@ -100,7 +117,20 @@ export function createHttpStore(
     },
     async get(id): Promise<ChartRecord | null> {
       try {
-        return await readJson<ChartRecord>(await request(chartPath(id)));
+        const record = await readJson<ChartRecord>(await request(chartPath(id)));
+        let assistant: AssistantRecord | null = null;
+        try {
+          assistant = await getAssistant(id);
+        } catch (error) {
+          console.warn('Could not read the chart assistant record.', {
+            errorClass: error instanceof Error ? error.constructor.name : typeof error,
+          });
+        }
+        return {
+          meta: record.meta,
+          body: record.body,
+          ...(assistant === null ? {} : { assistant }),
+        };
       } catch (error) {
         if (error instanceof ChartNotFoundError) return null;
         throw error;
@@ -115,10 +145,12 @@ export function createHttpStore(
       }
     },
     async put(record, { expectedRevision } = {}): Promise<ChartMeta> {
+      const assistant =
+        record.assistant == null ? record.assistant : parseAssistantRecord(record.assistant);
       const headers = new Headers({ 'Content-Type': 'text/plain' });
       if (expectedRevision === null) headers.set('If-None-Match', '*');
       else headers.set('If-Match', expectedRevision === undefined ? '*' : `"${expectedRevision}"`);
-      return await readJson<ChartMeta>(
+      const meta = await readJson<ChartMeta>(
         await request(chartPath(record.meta.id), {
           method: 'PUT',
           headers,
@@ -128,7 +160,11 @@ export function createHttpStore(
             : {}),
         }),
       );
+      if (assistant !== undefined) await putAssistant(record.meta.id, assistant);
+      return meta;
     },
+    getAssistant,
+    putAssistant,
     async delete(id, at) {
       await request(`${chartPath(id)}?at=${encodeURIComponent(at)}`, { method: 'DELETE' });
     },

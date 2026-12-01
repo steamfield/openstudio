@@ -4,6 +4,8 @@
  * server implement. The store knows nothing about projects. Types only.
  */
 
+import type { AssistantRecord } from './assistant-record';
+
 /** What the library lists about a chart; never the project body. */
 export interface ChartMeta {
   id: string;
@@ -33,6 +35,8 @@ export interface ChartMeta {
 export interface ChartRecord {
   meta: ChartMeta;
   body: string;
+  /** Undefined preserves stored state on put; null clears it; a value replaces it. */
+  assistant?: AssistantRecord | null;
 }
 
 /** Options for {@link ChartStore.list}. */
@@ -58,17 +62,36 @@ export interface ChartStore {
   readonly kind: 'indexeddb' | 'memory' | 'file' | 'http';
   /** Metadata of every chart, newest `updatedAt` first; reads no bodies. */
   list(options?: ListOptions): Promise<ChartMeta[]>;
-  /** The chart with its body, or null; deleted charts too. */
+  /**
+   * The chart with its body and assistant state, or null; deleted charts too.
+   * Unreadable assistant state is omitted and logged without its contents.
+   */
   get(id: string): Promise<ChartRecord | null>;
   /** The chart's metadata without reading its body, or null; deleted charts too. */
   getMeta(id: string): Promise<ChartMeta | null>;
   /**
    * Writes meta and body in one transaction and returns the stored meta.
    * The stored chart supplies the deletion state. New charts start live.
+   * The HTTP store writes assistant state after the chart; a failed assistant write leaves the chart saved.
    * @throws {StaleWriteError} When `expectedRevision` does not match or the conditional put targets a deleted chart.
-   * @throws {StoreFullError} When the browser refuses the write for space.
+   * @throws {StoreFullError} When storage refuses the write for space.
+   * @throws {AssistantRecordError} When supplied assistant state is malformed.
    */
   put(record: ChartRecord, options?: PutOptions): Promise<ChartMeta>;
+  /**
+   * Reads assistant state without reading the project body; null means none is stored.
+   * @throws {ChartNotFoundError} When no chart has `id`.
+   * @throws {StoreUnavailableError} When the store cannot read the record.
+   */
+  getAssistant(id: string): Promise<AssistantRecord | null>;
+  /**
+   * Replaces or clears assistant state without changing the chart revision.
+   * @throws {ChartNotFoundError} When no chart has `id`.
+   * @throws {AssistantRecordError} When the assistant record is malformed.
+   * @throws {StoreFullError} When storage refuses the write for space.
+   * @throws {StoreUnavailableError} When the store cannot write the record.
+   */
+  putAssistant(id: string, assistant: AssistantRecord | null): Promise<void>;
   /**
    * Soft delete: sets `deletedAt` to `at`.
    * @throws {ChartNotFoundError} When no chart has `id`.
