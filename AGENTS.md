@@ -4,4 +4,44 @@ Before writing or changing any test, read `.claude/rules/testing.md` and follow 
 
 Source layout and import direction: `docs/architecture.md`. The editor is in `apps/web`,
 the pure domain in `packages/core`, and cross-package imports use package names.
-Run the root scripts from the worktree root; Vitest covers core, web-node and web-browser.
+Run the root scripts from the worktree root. Vitest covers core, mount, embed, web-node and web-browser.
+How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules: `DESIGN.md`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `bun install --frozen-lockfile` | Install; a fresh worktree needs it before anything else |
+| `bunx playwright install chromium` | Browser for the browser projects and Playwright, once per machine |
+| `bun run lint` | Biome over `apps` and `packages` |
+| `bun run typecheck` | `tsc --noEmit` |
+| `bun run test` | Every Vitest project |
+| `bun run test -- <path>` | One test file; `--project web-browser` (or core, mount, embed, web-node) for one project |
+| `bun run test:e2e` | Builds, then Playwright (`e2e/`); only for the cases `docs/testing.md` keeps there |
+
+The full gate is `bun run lint && bun run typecheck && bun run test && bun run test:e2e`.
+
+## Invariants
+
+These hold across the code. A change that touches one of them covers every path listed.
+
+- One writer for edits. Every project change goes through an operation in `packages/core/src/operations/` and reaches the editor only through `applyOperationResult` in `apps/web/src/editor/commands/run-operation.ts`. `apply.ts` never throws, validates the result with `validateSpec`, and applies a batch all or nothing as one undo step. `apps/web/src/editor/commands/one-path.test.ts` enforces the single writer and that every registered operation has a test. An operation's `run` returns a new project and never mutates its input.
+- Per-chart editor state is reset in two places: `chartOpened` and `imported` in `apps/web/src/editor/state/state.ts`. New per-chart state goes in both. Undo and redo re-check the table-column selection.
+- One mount path. The editor preview (`editor/canvas/Preview.tsx`), image export (`editor/commands/image-export.ts`) and the embed runtime (`packages/embed/src/runtime.ts`) all draw through `mountVisualization` in `packages/mount`. A mounting change covers all three, and all three kinds (chart, table, map). Thumbnails are separate: `charts/thumbnail.ts` renders charts statically.
+- A mount's public methods never throw; failures go to `onError`. A failed update destroys the renderer and the next good spec mounts fresh. State that survives `update`: the selected element, an armed placement tool and the font-warning set. A table interaction change remounts the table and keeps only the selection. `darkMode` is fixed at mount.
+- Specs given to OpenChart are `structuredClone`d first. Published output derives from `imageSpec` (image export and embed) and `shippedData` (CSV, embed and publish); change the shared function, not one caller.
+- Library writes happen in `chart-session.ts`, `library-actions.ts`, `legacy-migration.ts` and `bootstrap.ts`. They build metadata with `recordFor` or `newChartMeta` and call `announceLibraryChange`. The memory and IndexedDB stores share one contract test (`store/contract.test.ts`).
+- Saved projects: `parseEnvelope` in `packages/core/src/project-format/parse.ts` migrates v1, validates v2 and refuses newer versions with `NewerProjectError`. A new optional field gets a checker in `parseProject`; a shape change needs a migration.
+- Autosave runs 350 ms after an edit, on pagehide or a hidden tab, and when leaving the chart, and only in the tab that owns the chart lock. Viewer tabs can't change history.
+- Expected refusals are typed (`ProjectFormatError`, `CellReadError`, `ImportRefusedError` and `Result` in `packages/core/src/errors.ts`, store errors in `apps/web/src/store/errors.ts`, `OperationInputError` and `OperationRefusedError` for operations) and their message is shown as is. Anything else shows a fixed sentence and logs. The refusal lists in `operations/apply.ts`, `editor/commands/importing.ts`, `charts/chart-session.ts` and `charts/library-failure.ts` must agree.
+- Chart types are listed in `GalleryTypeId`, `CHART_TYPE_METADATA` and `GALLERY_GROUPS`, `BEHAVIORS` and `CHART_TYPE_LABELS`; `packages/core/src/chart-types/registry.test.ts` pins the set.
+- Imports follow `docs/architecture.md`. `apps/web/src/test/workspace-boundary.test.ts` and `packages/core/src/core-boundary.test.ts` enforce the package rules; the folder rules inside `apps/web` are by convention.
+
+## Code Review Rules
+
+- Every invariant above that the change touches is covered on every path it lists, not only the one the task named.
+- Inputs a user can supply (imported files, spec values, saved projects) get a defined result: a typed refusal with its message, never a crash.
+- Tests follow `.claude/rules/testing.md`: the real store, operations and OpenChart, no mocks of our modules, queries by role and visible text, condition waits, whole-result assertions, each new test seen failing once. No test-only exports or branches in product code.
+- A changed operation's test asserts the exact undo label.
+- UI changes follow `DESIGN.md`; its "Do not" rows not checked by `design-rules` are checked by eye in review.
+- No new `.skip`, `.only`, `biome-ignore` or `@ts-expect-error`, and no shorter wait than the 5 s default.
