@@ -43,6 +43,8 @@ const rules: Rule[] = [
       'packages/core/samples/patterns.ts',
       // Built-in chart themes pin palette and typography colors, independent of editor chrome.
       'packages/core/src/theme/built-in.ts',
+      // The assistant's color tool specs give chart colors as example inputs.
+      'packages/core/src/assistant/tool-specs/colors.ts',
       'apps/web/src/ui/ColorField.tsx',
       'apps/web/src/specimen/InputSpecimens.tsx',
     ],
