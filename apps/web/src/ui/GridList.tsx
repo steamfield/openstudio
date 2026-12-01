@@ -1,7 +1,7 @@
 /**
  * GridList: React Aria's GridList with single selection, for rows that each need their own action
  * button (a listbox option may not hold interactive content). Rows are hairline-separated option
- * rows; a row's More button (`dots-three`) sits in its own cell and opens a menu. Knows nothing
+ * rows; a row's More button (`dots-three`) opens a menu. Knows nothing
  * about what the rows hold.
  */
 
@@ -47,8 +47,8 @@ export function GridList<T extends { id: string; name: string }>({
       <AriaGridList
         aria-labelledby={labelId}
         items={items}
+        dependencies={[renderRow, rowMenu]}
         selectionMode="single"
-        selectionBehavior="replace"
         disallowEmptySelection
         selectedKeys={selectedKey === null ? [] : [selectedKey]}
         onSelectionChange={(keys) => {

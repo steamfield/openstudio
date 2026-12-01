@@ -1,8 +1,10 @@
 /** Measures the latest image options while retaining the last completed layout. */
 import type { ImageOptions } from '@openstudio/core/export-options';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { darkModeOf } from '@openstudio/core/theme/dark-mode';
 import { useEffect, useState } from 'react';
 import { measureImage } from '../../editor/commands/image-export';
+import { useEditor } from '../../editor/EditorProvider';
 import type { EditorAction } from '../../editor/state/state';
 
 /** Cancels obsolete renders and reports genuine measurement failures once. */
@@ -13,6 +15,8 @@ export function useImageMeasurement(
   enabled: boolean,
   dispatch: (action: EditorAction) => void,
 ) {
+  const { state } = useEditor();
+  const darkMode = darkModeOf(state.history.present);
   const [result, setResult] = useState<{
     size: { width: number; height: number } | null;
     finished: boolean;
@@ -20,14 +24,23 @@ export function useImageMeasurement(
     options: ImageOptions | null;
     spec: SupportedSpec | null;
     previewWidth: number;
-  }>({ size: null, finished: false, failed: false, options: null, spec: null, previewWidth: 0 });
+    darkMode: typeof darkMode | null;
+  }>({
+    size: null,
+    finished: false,
+    failed: false,
+    options: null,
+    spec: null,
+    previewWidth: 0,
+    darkMode: null,
+  });
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    void measureImage(spec, options, previewWidth, controller.signal).then(
+    void measureImage(spec, options, previewWidth, controller.signal, darkMode).then(
       (size) => {
         if (!controller.signal.aborted)
-          setResult({ size, finished: true, failed: false, options, spec, previewWidth });
+          setResult({ size, finished: true, failed: false, options, spec, previewWidth, darkMode });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -38,24 +51,27 @@ export function useImageMeasurement(
           options,
           spec,
           previewWidth,
+          darkMode,
         }));
         console.error('Image measurement failed.', error);
         dispatch({ type: 'exportFailed', message: 'The image could not be made. Try again.' });
       },
     );
     return () => controller.abort();
-  }, [spec, options, previewWidth, enabled, dispatch]);
+  }, [spec, options, previewWidth, enabled, dispatch, darkMode]);
   return {
     measurement: result.size,
     finished:
       result.finished &&
       result.options === options &&
       result.spec === spec &&
-      result.previewWidth === previewWidth,
+      result.previewWidth === previewWidth &&
+      result.darkMode === darkMode,
     current:
       !result.failed &&
       result.options === options &&
       result.spec === spec &&
-      result.previewWidth === previewWidth,
+      result.previewWidth === previewWidth &&
+      result.darkMode === darkMode,
   };
 }

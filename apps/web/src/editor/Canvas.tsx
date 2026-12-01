@@ -141,6 +141,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
   }, [paperRef, isHidden, dispatch]);
   const shownSpec = useShownValue(currentSpec, isHidden);
   const shownPreview = useShownValue(currentPreview, isHidden);
+  const darkMode = useShownValue(darkModeOf(state.history.present), isHidden) ?? 'off';
   const spec = shownSpec ?? currentSpec;
   const previewSpec = shownPreview ?? currentPreview;
   const interaction =
@@ -170,7 +171,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
             onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
-            darkMode={darkModeOf(state.history.present)}
+            darkMode={darkMode}
             editSource={spec}
             replay={state.replay}
             onEdit={edit}

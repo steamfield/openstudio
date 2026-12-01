@@ -24,7 +24,7 @@ export async function withImage<T>(
   previewWidth: number,
   signal: AbortSignal,
   read: (mounted: ReturnType<typeof mountVisualization>, signal: AbortSignal) => Promise<T> | T,
-  darkMode: DarkModeSetting = 'off',
+  darkMode: DarkModeSetting,
 ): Promise<T> {
   signal.throwIfAborted();
   const size = imageSize(options);
@@ -120,9 +120,15 @@ export function measureImage(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
+  darkMode: DarkModeSetting,
 ) {
-  return withImage(spec, options, previewWidth, signal, (mounted, signal) =>
-    imageDimensions(mounted, signal),
+  return withImage(
+    spec,
+    options,
+    previewWidth,
+    signal,
+    (mounted, signal) => imageDimensions(mounted, signal),
+    darkMode,
   );
 }
 

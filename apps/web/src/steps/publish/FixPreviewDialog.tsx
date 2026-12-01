@@ -33,6 +33,7 @@ interface StaticPreviewProps {
   heading: string;
   /** The spec to draw, without its entrance animation. */
   spec: SupportedSpec;
+  /** The project color scheme. */
   darkMode: DarkModeSetting;
 }
 
@@ -55,6 +56,7 @@ function StaticPreview({ heading, spec, darkMode }: StaticPreviewProps): JSX.Ele
 export function FixPreviewDialog(): JSX.Element {
   const { state, dispatch, spec, applyInDialog } = useEditor();
   const { patch } = state;
+  const darkMode = darkModeOf(state.history.present);
   const preview = useMemo(() => proposeSpec(spec, patch), [spec, patch]);
   const [applyError, setApplyError] = useState<string | null>(null);
   const error = applyError ?? preview?.message;
@@ -91,16 +93,8 @@ export function FixPreviewDialog(): JSX.Element {
       </p>
       {preview?.spec && (
         <>
-          <StaticPreview
-            darkMode={darkModeOf(state.history.present)}
-            heading="Before"
-            spec={spec}
-          />
-          <StaticPreview
-            darkMode={darkModeOf(state.history.present)}
-            heading="After"
-            spec={preview.spec}
-          />
+          <StaticPreview darkMode={darkMode} heading="Before" spec={spec} />
+          <StaticPreview darkMode={darkMode} heading="After" spec={preview.spec} />
         </>
       )}
       {error && <Notice tone="danger" title={error} />}
