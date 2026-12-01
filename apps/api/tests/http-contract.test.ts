@@ -26,7 +26,7 @@ describe('health and the OpenAPI document', () => {
     const { app, requests } = testApp();
     const res = await app.request('/_studio/v1/health');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok' });
+    expect(await res.json()).toEqual({ version: 'test-version' });
     expect(res.headers.get('x-request-id')).toMatch(/^[\w=-]+$/);
     expect(requests()).toMatchObject([
       { level: 'debug', route: '/_studio/v1/health', status: 200 },
@@ -147,7 +147,7 @@ describe('errors', () => {
   });
 
   it.each([
-    ['an unknown path', 'GET', '/nope'],
+    ['an unknown path', 'GET', '/nope.json'],
     ['a missing note', 'GET', `/v1/notes/${MISSING_ID}`],
     ['a wrong method', 'DELETE', '/v1/notes'],
   ])('%s is the 404 envelope with one request record', async (_, method, path) => {

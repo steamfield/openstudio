@@ -23,7 +23,7 @@ it('serves health and a created note over HTTP', async () => {
 
   const health = await fetch(`${base}/_studio/v1/health`);
   expect(health.status).toBe(200);
-  expect(await health.json()).toEqual({ status: 'ok' });
+  expect(await health.json()).toEqual({ version: 'test-version' });
 
   const created = await fetch(`${base}/v1/notes`, jsonBody({ title: 'Over the wire' }));
   expect(created.status).toBe(201);

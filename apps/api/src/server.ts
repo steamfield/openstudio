@@ -13,11 +13,17 @@ export type RunningServer = {
 };
 
 /** Serves the app on loopback. The only module that touches the HTTP server. */
-export async function startServer(app: App, port: number): Promise<RunningServer> {
+export async function startServer(
+  app: Pick<App, 'fetch'>,
+  port: number,
+  hostname = '127.0.0.1',
+): Promise<RunningServer> {
   const server = Bun.serve({
-    hostname: '127.0.0.1',
+    hostname,
     port,
-    fetch: app.fetch,
+    reusePort: false,
+    fetch: (request, server) =>
+      app.fetch(request, { remoteAddress: server.requestIP(request)?.address }),
     idleTimeout: 60,
   });
   const boundPort = server.port;

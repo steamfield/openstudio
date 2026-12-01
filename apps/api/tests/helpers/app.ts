@@ -3,6 +3,7 @@
  * tests. It also builds JSON request options shared by the HTTP and socket checks.
  */
 
+import { resolve } from 'node:path';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
 import { createMemoryNotes, type NotesStore } from '../../src/services/notes';
@@ -21,10 +22,21 @@ export function testApp(options: { notes?: NotesStore; maxBodyBytes?: number } =
     },
   });
   const app = createApp({
-    config: { maxBodyBytes: options.maxBodyBytes ?? 65_536 },
+    mode: 'local',
+    folder: '/tmp/example',
+    token: 'test-token',
+    version: 'test-version',
+    assets: { dir: resolve(import.meta.dirname, '../../../web') },
+    maxBodyBytes: options.maxBodyBytes ?? 65_536,
     logger,
     notes: options.notes ?? createMemoryNotes(),
   });
+  const request = app.request.bind(app);
+  app.request = (input, init, env, executionCtx) => {
+    const headers = new Headers(init?.headers);
+    headers.set('host', '127.0.0.1');
+    return request(input, { ...init, headers }, env, executionCtx);
+  };
   const requests = () => records.filter((record) => record.msg === 'request');
   return { app, records, requests };
 }

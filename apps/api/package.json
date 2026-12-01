@@ -18,6 +18,7 @@
     "@openstudio/core": "workspace:*"
   },
   "devDependencies": {
-    "@types/bun": "catalog:"
+    "@types/bun": "catalog:",
+    "@opendata-ai/openchart-vanilla": "catalog:"
   }
 }

@@ -10,10 +10,15 @@ or {
     $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
     or {
       and {
-        $src <: r"[\"'](?:node:[^\"']+|bun|bun:[^\"']*|@hono/node-server[^\"']*)[\"']",
+        $src <: r"[\"'](?:bun|bun:[^\"']*|@hono/node-server[^\"']*)[\"']",
         $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:main|server)\.ts",
         $src <: not r"[\"']bun:test[\"']",
         register_diagnostic(span=$src, message="Runtime imports belong in src/server.ts and src/main.ts; keep the app a platform-free fetch handler.")
+      },
+      and {
+        $src <: r"[\"']node:[^\"']+[\"']",
+        $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:(?:main|server|token|assets|guards)\.ts|file-store/.*)",
+        register_diagnostic(span=$src, message="Node imports belong in src/server.ts, src/main.ts or the local filesystem and guard modules.")
       },
       and {
         $src <: r"[\"']zod(?:/[^\"']*)?[\"']",
