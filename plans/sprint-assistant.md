@@ -347,11 +347,93 @@ Scaffold: `apps/web/package.json` gains `@openstudio/assistant`; `docs/architect
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/keys/vault.ts, apps/web/src/assistant/keys/vault.test.ts | | | codex:gpt-6.1-sol | pending | | |
+| a | M | apps/web/src/assistant/keys/vault.ts, apps/web/src/assistant/keys/vault.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
 | b | M | apps/web/vite.config.ts, apps/web/index.html, .github/workflows/ci.yml, playwright.config.ts, e2e/assistant-csp.spec.ts, .rr.yaml | | | codex:gpt-6.1-sol | pending | | |
-| c | M | apps/web/src/assistant/keys/openrouter-pkce.ts, apps/web/src/assistant/keys/openrouter-pkce.test.ts, apps/web/public/openrouter-callback.html, apps/web/public/openrouter-callback.js, e2e/assistant-signin.spec.ts | | | codex:gpt-6.1-sol | pending | | |
+| c | M | apps/web/src/assistant/keys/openrouter-pkce.ts, apps/web/src/assistant/keys/openrouter-pkce.browser.test.tsx, apps/web/public/openrouter-callback.html, apps/web/public/openrouter-callback.js, e2e/assistant-signin.spec.ts | | | codex:gpt-6.1-sol | pending | | |
 | d | M | apps/web/src/editor/commands/run-operation.ts, packages/core/src/history.ts, packages/core/src/history.test.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/commands/commands.ts, apps/web/src/steps/DraftTextField.tsx, apps/web/src/editor/commands/assistant-call.browser.test.tsx | | | agy:gemini-4-neon | pending | | |
-| e | M | packages/library/src/types.ts, packages/library/src/memory-store.ts, packages/library/src/http-store.ts, packages/library/src/wire.ts, packages/library/test/describe-chart-store.ts, apps/web/src/store/indexeddb-store.ts, apps/api/src/file-store/, apps/web/src/charts/chart-session.ts, apps/web/src/charts/assistant-record.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
+| e | M | packages/library/src/assistant-record.ts, packages/library/src/types.ts, packages/library/src/memory-store.ts, packages/library/src/http-store.ts, packages/library/src/wire.ts, packages/library/test/describe-chart-store.ts, apps/web/src/store/indexeddb-store.ts, apps/api/src/file-store/, apps/web/src/charts/chart-session.ts, apps/web/src/charts/assistant-record.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
+
+Phase 3 contracts (scaffold declares; lanes implement):
+
+```ts
+// packages/library/src/assistant-record.ts (3/e implements the parser; the type is the scaffold's)
+export interface AssistantRecord { sendRows: boolean; transcript: Transcript }   // Transcript from core assistant/transcript.ts
+export function parseAssistantRecord(value: unknown): AssistantRecord;            // @throws ProjectFormatError naming the field
+// ChartRecord gains `assistant?: AssistantRecord | null`: on put, undefined keeps the stored value, null clears it, a value replaces it.
+// get() returns it when stored. It is never part of `body`, list(), getMeta(), backups, bundles or embeds.
+
+// apps/web/src/editor/commands/run-operation.ts (3/d)
+export interface AssistantReply { id: string; firstLabel?: string }
+export function applyAssistantCall(deps: CommandDeps, call: OperationCall, reply: AssistantReply): ApplyOutcome;  // ApplyOutcome from @openstudio/assistant
+export function undoAssistantReply(deps: CommandDeps, replyId: string): boolean;  // undoes only when the newest entry is that reply's open group
+// state.ts: { type: 'editGroupClosed'; group?: string }; core history.ts: closeGroup(history, group?)
+
+// apps/web/src/assistant/keys/vault.ts (3/a)
+export interface KeyLine { provider: ProviderId; label: string; remembered: boolean; baseUrl?: string }   // label '••••3f9a'
+export interface KeptKey extends KeyLine { key: string }
+export function keyLabel(key: string): string;
+export function rememberAllowed(hostname: string): boolean;   // false on *.github.io
+export function getKey(provider: ProviderId): Promise<KeptKey | null>;
+export function keepKey(provider: ProviderId, key: string, options: { remember: boolean; baseUrl?: string }): Promise<KeyLine>;
+export function forgetKey(provider: ProviderId): Promise<void>;
+export function keyLines(): Promise<KeyLine[]>;
+
+// apps/web/src/assistant/keys/openrouter-pkce.ts (3/c)
+export interface SignInLimits { limitUsd: number; expiresInDays: number }   // defaults 10 and 30
+export class PopupBlockedError extends Error {}
+export class SignInError extends Error {}                                    // state mismatch, exchange refused; message shown
+export function signInWithPopup(limits: SignInLimits, signal: AbortSignal): Promise<string>;   // the key
+export function signInInThisTab(limits: SignInLimits, returnTo: string): void;
+export function finishSignInInThisTab(): Promise<string | null>;             // on load; clears sessionStorage either way
+```
+
+Phase 3 test cases:
+- vault (browser, real IndexedDB and WebCrypto): a session key is returned by `getKey` and absent after the module's session map is cleared (a new page load, simulated by `vi.resetModules` and a fresh import); a remembered key survives that; the stored record holds only `provider`, `label`, `iv`, `ciphertext` (and `baseUrl` for custom), never the key text; the `CryptoKey` is not extractable; `forgetKey` removes both; `keyLabel('sk-or-v1-abc3f9a')` is `'••••3f9a'`; `rememberAllowed('tryopendata.github.io')` is false and `'localhost'` true; the library database is never opened.
+- CSP (Playwright, built app): the built `index.html` has the policy with the given script path; an injected inline script and a script from outside the path are blocked; Test locally still renders; Chromium and WebKit.
+- PKCE: the popup URL carries `callback_url`, S256 `code_challenge`, `limit`, `expiration`, `key_label=OpenStudio` and `state`; the callback with the wrong `state` is ignored; the exchange posts the code and verifier and returns the key; a blocked popup throws `PopupBlockedError`; the same-tab path stores verifier and state (never the key) in `sessionStorage`, and `finishSignInInThisTab` exchanges and clears them; an exchange 400 is a `SignInError` with OpenRouter's message (Playwright for the real popup and navigation; browser tests for the rest).
+- grouped undo (browser): a reply of three calls (add a note, move it, change chart type) is one undo entry labelled "Assistant: " + the first label; a note added then moved in one reply is labelled against the present project; a field blur in `DraftTextField` during a reply leaves the reply one entry, and the field's own edit stays its own entry; `editGroupClosed` with another group's id closes nothing; `undoAssistantReply` undoes the reply's group and refuses when a manual edit came after it; a viewer tab's call is refused; the notice comes back in the outcome.
+- assistant record: the shared `describeChartStore` contract covers put with undefined (kept), null (cleared) and a value (replaced) on every store; list and getMeta never carry it; the file store keeps it outside the chart file (under `.openstudio/`); a malformed record from the HTTP wire is refused; autosave keeps the rows switch and the transcript across a reopen (browser).
+
+#### Lane 3/a brief
+
+- Goal: the key vault, as the RFC's Keys section and the contract above.
+- Behavior: the vault test cases. Database `openstudio-keys`, store `keys` keyed by provider, plus one record holding the non-extractable AES-GCM `CryptoKey` (generated on first remember, stored by structured clone). A fresh 12-byte IV per write.
+- Invalid inputs: an empty key is refused with a message; a record that fails to decrypt is deleted and reads as no key (logged once, without the record).
+- Mutations: the key text stored in the record; one IV reused; `extractable: true`.
+- Out of scope: UI, sign-in.
+- Done when: `bunx vitest run apps/web/src/assistant/keys/vault --project web-browser` and `bun run typecheck` pass.
+
+#### Lane 3/b brief
+
+- Goal: the meta CSP from the RFC's Content Security Policy section in the built `index.html`, with the Pages path from CI, and the Playwright spec in Chromium and a new `studio-webkit` project scoped to it.
+- Behavior: the CSP test cases. The dev server gets no policy. `.rr.yaml` and `ci.yml` install WebKit for the new project.
+- Mutations: `default-src` set; `'unsafe-inline'` in `script-src`; the Pages path ignored.
+- Done when: `bun run build` writes the policy; `bun run test:e2e -- e2e/assistant-csp.spec.ts` passes in both projects; `STUDIO_TEST_BASE_PATH=/openstudio/` passes too.
+
+#### Lane 3/c brief
+
+- Goal: OpenRouter sign-in by PKCE, popup and same-tab, per the RFC's Keys section and the contract above.
+- Behavior: the PKCE test cases. The callback page has its own external script and meta CSP, no inline script, and posts the code on a `BroadcastChannel` named `openstudio-openrouter-<state>`.
+- Invalid inputs: missing code or state on the callback shows a sentence and posts nothing.
+- Mutations: the key written to `sessionStorage`; `state` not checked; plain `code_challenge_method`.
+- Done when: the browser tests and `e2e/assistant-signin.spec.ts` pass, and `bun run typecheck`.
+
+#### Lane 3/d brief
+
+- Goal: one undo step per reply: `applyAssistantCall`, `undoAssistantReply`, grouped close in history and state, `DraftTextField` closing only its own group.
+- Interface: the contract above; `applyOperationResult` stays for every other caller. This lane touches the single-writer invariant: `one-path.test.ts` must still pass and must accept `applyAssistantCall` as a path through `applyOperationResult`'s commit, not a second writer.
+- Behavior: the grouped-undo test cases. Labels: each call labelled against the present project; the recorded label is `'Assistant: ' + (reply.firstLabel ?? label)`.
+- Mutations: `closeGroup` ignoring the id; label taken from the newest call; `undoAssistantReply` undoing a manual edit.
+- Done when: `bunx vitest run packages/core/src/history apps/web/src/editor/commands --project core --project web-browser` and `bun run typecheck` pass.
+
+#### Lane 3/e brief
+
+- Goal: the chart record's `assistant` field across every store, and chart-session writing it with autosave.
+- Interface: the contract above, `describeChartStore` (add the cases to the shared contract so every store runs them), the HTTP wire (`wire.ts`) and the file store (`.openstudio/assistant/<id>.json`, written atomically like the index).
+- Behavior: the assistant-record test cases. Autosave's put carries the record whenever the editor holds one.
+- Invalid inputs: a malformed record on the wire is a 400 through `statusFor`; a malformed file in `.openstudio/assistant/` reads as none.
+- Mutations: undefined treated as clear; the record inside `body`; list() reading it.
+- Done when: `bun run test -- packages/library`, `bun run test:server` and the browser test pass, and `bun run typecheck`.
 
 ### Phase 4: the panel
 
