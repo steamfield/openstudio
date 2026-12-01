@@ -32,6 +32,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
   const keyPresent = useKeyPresent();
   const editor = useEditor();
   const [draft, setDraft] = useState('');
+  const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const [checks, setChecks] = useState<string[]>();
   const appliedRequestKey = useRef<string | null>(null);
   const request = editor.state.assistantRequest;
@@ -40,7 +41,10 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
     if (key === appliedRequestKey.current) return;
     appliedRequestKey.current = key;
     setChecks(request?.checks);
-    if (request) setDraft(request.text);
+    if (request) {
+      setDraft(request.text);
+      setRequestFocusKey(request.key);
+    }
   }, [request]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
@@ -126,7 +130,13 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
         keyPresent &&
         !view.readOnly &&
         editor.route.name === 'data' &&
-        editor.hasData && <LazySurface load={loadNewChartSuggest} props={{ view, session }} />}
+        editor.hasData && (
+          <LazySurface
+            load={loadNewChartSuggest}
+            props={{ view, session, onPicked: () => setRequestFocusKey(crypto.randomUUID()) }}
+            fallback={<p className="type-caption p-3 text-muted">Loading</p>}
+          />
+        )}
       {!connecting && (connected || hasTranscript) && (
         <Conversation
           entries={view.transcript.entries}
@@ -160,7 +170,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
       {!connecting && (connected || hasTranscript) && (
         <Composer
           panelRef={panelRef}
-          requestKey={isOpen ? request?.key : undefined}
+          requestKey={isOpen ? requestFocusKey : undefined}
           value={draft}
           selected={
             editor.state.selectedPart

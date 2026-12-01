@@ -1,5 +1,6 @@
 /** Drives Data-step suggestions through the real editor and recorded provider streams. */
 
+import auth from '@openstudio/assistant/test/recordings/openai/acceptance-http-401.json';
 import length from '@openstudio/assistant/test/recordings/openai/length.json';
 import candidates from '@openstudio/assistant/test/recordings/openai/session-candidates.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
@@ -9,6 +10,7 @@ import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import { afterEach, expect, it, vi } from 'vitest';
+import { svgDataUrl } from '../library/ChartThumb';
 import { openStore } from '../store/open-store';
 import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
@@ -57,6 +59,11 @@ function provider(exchanges: readonly RecordedExchange[] = candidates.exchanges,
     }
     const exchange = exchanges[current];
     if (!exchange) throw new Error('No recorded candidate response remains.');
+    if (exchange.status !== 200)
+      return new Response(exchange.events.map(({ frame }) => frame).join(''), {
+        status: exchange.status,
+        headers: { 'content-type': 'application/json' },
+      });
     return sseResponse(
       exchange.events.map(({ frame }) => frame),
       exchange.status,
@@ -65,13 +72,14 @@ function provider(exchanges: readonly RecordedExchange[] = candidates.exchanges,
   });
 }
 
-async function connect(studio: Studio) {
+async function connect(studio: Studio, remember = false) {
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
     .getByRole('textbox', { name: 'Base URL', exact: true })
     .fill('http://localhost:11434/v1');
   await studio.getByLabelText('Key, if it needs one', { exact: true }).fill('FAKE-5B-TEST-KEY');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+  if (remember) await studio.getByText('Remember on this device', { exact: true }).click();
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
 }
@@ -85,7 +93,6 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   provider();
   const studio = await renderStudio({ hash: '#/data' });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await expect.element(studio.getByRole('heading', { name: HEADING })).not.toBeInTheDocument();
   await connect(studio);
   const entry = studio.getByRole('region', { name: HEADING });
   await expect.element(entry).toBeVisible();
@@ -93,11 +100,17 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   await studio.getByRole('textbox', { name: HEADING }).fill('   ');
   await expect.element(entry.getByRole('button', { name: 'Suggest charts' })).toBeDisabled();
   await expect
-    .element(entry.getByRole('paragraph'))
+    .element(
+      entry.getByText('No rows are sent. Pick a chart to open it in the editor.', { exact: true }),
+    )
     .toHaveTextContent('No rows are sent. Pick a chart to open it in the editor.');
   await studio.getByText('Send rows for this chart', { exact: true }).click();
   await expect
-    .element(entry.getByRole('paragraph'))
+    .element(
+      entry.getByText('Rows are sent for this chart. Pick a chart to open it in the editor.', {
+        exact: true,
+      }),
+    )
     .toHaveTextContent('Rows are sent for this chart. Pick a chart to open it in the editor.');
   for (const step of ['Visualize', 'Publish']) {
     await studio.getByRole('link', { name: step, exact: true }).click();
@@ -119,24 +132,42 @@ it('shows the entry only with a connection, rows and an editable Data step, and 
   await expect.element(entry).not.toBeInTheDocument();
 });
 
-it('keeps the entry hidden when the connected chart has no rows', async () => {
+it('removes the entry after importing a points-only map with no rows', async () => {
   provider();
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  const entry = studio.getByRole('region', { name: HEADING });
+  await expect.element(entry).toBeVisible();
   const mapSpec = referencePatterns.find(({ id }) => id === 'map')?.spec;
   if (!mapSpec || !('type' in mapSpec) || mapSpec.type !== 'map') throw new Error('Missing map.');
-  const project = newProject({
-    ...structuredClone(mapSpec),
+  const spec = {
+    ...mapSpec,
     data: [],
     points: {
       data: [{ lat: 40, lon: -74 }],
       latitude: { field: 'lat', type: 'quantitative' },
       longitude: { field: 'lon', type: 'quantitative' },
     },
-  });
-  const studio = await renderStudio({ hash: '#/data', project });
+  };
+  await studio
+    .getByRole('banner')
+    .getByRole('button', { name: /, document menu$/ })
+    .click();
+  await studio.getByRole('button', { name: 'View JSON', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Portable JSON document', exact: true });
+  await dialog.getByRole('textbox', { name: 'JSON spec', exact: true }).fill(JSON.stringify(spec));
+  await dialog.getByRole('button', { name: 'Apply document', exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await connect(studio);
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await expect.element(studio.getByText('Loading', { exact: true })).not.toBeInTheDocument();
-  await expect.element(studio.getByRole('heading', { name: HEADING })).not.toBeInTheDocument();
+  await expect
+    .element(
+      studio.getByText('No observations. Import data to start a visualization.', { exact: true }),
+    )
+    .toBeVisible();
+  await expect.element(entry).not.toBeInTheDocument();
 });
 
 it.each([
@@ -176,18 +207,24 @@ it.each([
   if (!renamed.ok) throw new Error(renamed.message);
   const specs = [changed.project.spec, project.spec, renamed.project.spec];
   for (const [index, title] of TITLES.entries()) {
-    const svg = thumbnailFor(specs[index]);
-    const image = group.getByRole('img', { name: `Thumbnail: ${title}`, exact: true });
-    await expect.element(image).toBeVisible();
-    if (svg)
+    const button = group.getByRole('button', { name: title, exact: true });
+    await expect.element(button).toHaveAccessibleDescription(CAPTIONS[index]);
+    if (kind === 'table' && index > 0) {
       await expect
-        .element(image)
-        .toHaveAttribute('src', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
-    else await expect.element(image).not.toHaveAttribute('src');
+        .element(button.getByLabelText('table chart type sketch', { exact: true }))
+        .toBeInTheDocument();
+    } else {
+      const svg = thumbnailFor(specs[index]);
+      if (!svg) throw new Error(`Expected an SVG thumbnail for ${title}.`);
+      await expect
+        .element(button.getByAltText('', { exact: true }))
+        .toHaveAttribute('src', svgDataUrl(svg));
+    }
   }
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toBeDisabled();
   await group.getByRole('button', { name: TITLES[0], exact: true }).click();
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toHaveFocus();
   await expect
     .element(studio.getByRole('link', { name: 'Visualize', exact: true }))
     .toHaveAttribute('aria-current', 'step');
@@ -225,6 +262,7 @@ it('shows finished candidates during a run, stops through the composer and clear
   ).toEqual([`${TITLES[0]}${CAPTIONS[0]}`]);
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await studio.getByRole('button', { name: 'Clear suggestions', exact: true }).click();
+  await expect.element(studio.getByRole('textbox', { name: HEADING, exact: true })).toHaveFocus();
   await expect.element(group).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('button', { name: 'Clear suggestions' }))
@@ -243,6 +281,9 @@ it('shows the session limit message and allows a new suggestion run', async () =
     { exact: true },
   );
   await expect.element(message).toBeVisible();
+  await expect
+    .element(studio.getByRole('group', { name: 'Suggested charts' }))
+    .not.toBeInTheDocument();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await studio.getByRole('button', { name: 'Suggest charts', exact: true }).click();
   await expect
@@ -253,4 +294,80 @@ it('shows the session limit message and allows a new suggestion run', async () =
     )
     .toBeEnabled();
   await expect.element(message).not.toBeInTheDocument();
+});
+
+it('keeps finished candidates pickable after an auth error and explains that new suggestions need a connection', async () => {
+  provider([candidates.exchanges[0], ...auth.exchanges]);
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio, true);
+  await suggest(studio);
+  const entry = studio.getByRole('region', { name: HEADING });
+  await expect
+    .element(entry.getByText('Connect a provider to suggest charts.', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(entry.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(entry.getByRole('alert'))
+    .toHaveTextContent(
+      'Custom endpoint no longer accepts this key. Sign in again or paste a new key.',
+    );
+  const group = entry.getByRole('group', { name: 'Suggested charts' });
+  expect(
+    group
+      .getByRole('button')
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual([`${TITLES[0]}${CAPTIONS[0]}`]);
+  const pick = group.getByRole('button', { name: TITLES[0], exact: true });
+  await expect.element(pick).toBeEnabled();
+  await pick.click();
+  await expect
+    .element(studio.getByRole('link', { name: 'Visualize', exact: true }))
+    .toHaveAttribute('aria-current', 'step');
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('Assistant: Revenue by company');
+});
+
+it('Enter suggests charts while Shift+Enter and IME composition keep the request editable', async () => {
+  provider();
+  const studio = await renderStudio({ hash: '#/data' });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await connect(studio);
+  const request = studio.getByRole('textbox', { name: HEADING, exact: true });
+  await expect
+    .element(request)
+    .toHaveAccessibleDescription('Enter sends. Shift+Enter starts a new line.');
+  await request.fill('Compare revenue');
+  await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+  await studio.userEvent.keyboard('across companies');
+  await expect.element(request).toHaveValue('Compare revenue\nacross companies');
+  request.element().dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Enter',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  request
+    .element()
+    .dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true, cancelable: true }),
+    );
+  await expect
+    .element(studio.getByRole('button', { name: 'Suggest charts', exact: true }))
+    .toBeEnabled();
+  await studio.userEvent.keyboard('{Enter}');
+  const group = studio.getByRole('group', { name: 'Suggested charts' });
+  await expect.element(group.getByRole('button', { name: TITLES[2], exact: true })).toBeEnabled();
+  expect(
+    group
+      .getByRole('button')
+      .elements()
+      .map((button) => button.textContent),
+  ).toEqual(TITLES.map((title, index) => `${title}${CAPTIONS[index]}`));
 });
