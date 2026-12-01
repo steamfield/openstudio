@@ -262,10 +262,35 @@ Demo: stopping and restarting the server while a tab holds an unsaved edit saves
 Depends on: phase 3
 Checkpoint: none
 
+Scaffold: none. The only contract the lanes share is the events wire format, which lane a writes first in `packages/library/src/events.ts`. Lane b's browser tests need lane a's route on a real server, so the lanes run in sequence: b starts from lane a's merge (phase 3 ran its lanes in parallel and lost a round to that dependency).
+
+Wire format (lane a, `packages/library/src/events.ts`, node Vitest): `ChartEvent = { id: string; revision: number }`. `formatChartEvent(event): string` gives one server-sent event, `data: <JSON>\n\n`; `HEARTBEAT` is the comment `: ping\n\n`. `readChartEvents(body: ReadableStream<Uint8Array>, onEvent: (event: ChartEvent) => void): Promise<void>` reads a stream to its end, splits events across chunk boundaries, ignores comments and drops an event whose data is not a valid `ChartEvent`. No `fetch` here (the library boundary test forbids it).
+
+Test cases (each seen failing once):
+- Wire (node): a stream split mid-event and mid-UTF-8 character gives the whole event list; comments give none; a malformed event is dropped and the next one still arrives.
+- Lane a, server (`bun test`, real folder, real `fs.watch`): an outside write to a chart file gives exactly one `{ id, revision }` with the advanced revision; an editor `PUT` gives exactly one event (the watcher's echo of the rename adds none); touching a file with the same bytes gives none; delete and restore each give one; a heartbeat arrives within 25 s with a fake clock; closing the client unsubscribes (no listener left on the store); `GET /_studio/v1/events` without the token is 403 like every other route.
+- Lane b, browser (`renderStudio({ store: 'local' })`): an outside edit to the open chart while saved changes the canvas title within a second, and Undo, labelled "Undo: change made outside the editor", restores the old title (the title was correct before the write); an own save produces no reload (the undo label stays the editor's own); with unsaved edits an outside write changes nothing until the next save, which shows the folder conflict notice; a stopped server, then a restart, saves the stopped edit with no new edit and clears the stopped notice; an event that arrives during an in-flight save is held until the save settles.
+- Lane b, node: `library-events` messages carry the revision; events-stream reconnects with capped backoff and fires its reconnect callback once per reconnect.
+- Lane b, Playwright `local-mode.spec.ts`: two tabs on one origin, an outside write reaches the library list in both while exactly one `/_studio/v1/events` request is open (counted on both pages); closing the tab holding the stream passes it to the other.
+
+#### Lane a brief (phase 4)
+
+- Goal: the server tells open tabs about every chart write, its own and outside ones, as `{ id, revision }` server-sent events. Spec: RFC 16 "Live changes (phase 1b)", "Risks" (`fs.watch` gaps, the rename window), "Security" (the events route takes the same guards), "Testing" (events bullet).
+- Interface: the wire module above; `FileStore.subscribe(listener: (event: ChartEvent) => void): () => void`; `watchCharts(folder, onChange: (fileName: string) => void): { close(): void }` in `file-store/watch.ts` (`fs.watch` on `charts/`, coalescing bursts per file); `eventRoutes(source: { subscribe }, options: { heartbeatMs: number })` registered with `createRoute` and mounted under `/_studio/v1` only when the store can subscribe; `main.ts` starts the watcher with the file store and closes both on shutdown.
+- Behavior: the store emits after a `put`, `delete` or `restore` lands, and after a watched change whose refresh advanced the revision. One event per real write. The heartbeat runs every 20 s; `server.ts` already sets `idleTimeout: 60`.
+- Out of scope: everything in `apps/web` (lane b); polling as a fallback for missed watch events (RFC Risks accept the gap).
+
+#### Lane b brief (phase 4)
+
+- Goal: open tabs follow outside changes, and a save that failed while the server was gone retries when it comes back. Spec: RFC 16 "Live changes (phase 1b)", "Interface" (the 1b row), "Errors" (server stopped: retry on reconnect).
+- Interface: `startEventsStream(options)` in `charts/events-stream.ts` runs only under a folder location: it holds the Web Lock `openstudio.events`, reads `/_studio/v1/events` with the HTTP store's token through `readChartEvents`, rebroadcasts each event on `LIBRARY_CHANNEL` and also delivers it in its own tab (a channel does not deliver to its sender), reconnects with capped backoff, and broadcasts a reconnect message. `library-events.ts` messages gain `revision: number | null` (browser announcements pass the revision they wrote). Started from `StoreProvider` when the location is a folder.
+- Behavior: the lane b test cases above. A chart session ignores an event for a revision it wrote or already holds and holds events during an in-flight save. An outside change to an open chart with no unsaved edits reloads in place as one undo step labelled "change made outside the editor" through core's `recordOperation`; with unsaved edits it does nothing (the next save conflicts). On reconnect `autosave.ts` retries a stopped save without a new edit.
+- Out of scope: the server (lane a); changing the stopped notice's words.
+
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/routes/events.ts, apps/api/src/file-store/watch.ts, apps/api/tests/events/ | RFC 16 Live changes (phase 1b); Risks | | gpt-6.1-sol | pending | | one event per real write, own-revision filter, heartbeat within 25 s with a fake clock |
-| b | M | apps/web/src/charts/library-events.ts, apps/web/src/charts/events-stream.ts, apps/web/src/charts/chart-session.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/editor/state/ | RFC 16 Live changes (phase 1b) | | gpt-6.1-sol | pending | | outside edit reloads as one undo step; own save produces no reload; one stream per origin |
+| a | M | packages/library/src/events.ts, packages/library/src/events.test.ts, apps/api/src/routes/events.ts, apps/api/src/file-store/watch.ts, apps/api/src/file-store/file-store.ts, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/tests/events/, apps/api/docs/ | RFC 16 Live changes (phase 1b); Risks | | gpt-6.1-sol | pending | | one event per real write (own puts included, touched-but-equal bytes excluded), heartbeat within 25 s with a fake clock, the stream ends and unsubscribes when the client goes |
+| b | M | apps/web/src/charts/library-events.ts, apps/web/src/charts/library-events.test.ts, apps/web/src/charts/events-stream.ts, apps/web/src/charts/events-stream.test.ts, apps/web/src/charts/chart-session.ts, apps/web/src/charts/chart-session.test.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/editor/state/, apps/web/src/library/useLibraryCharts.ts, apps/web/src/app/StoreProvider.tsx, apps/web/src/editor/live-changes.browser.test.tsx, e2e/local-mode.spec.ts | RFC 16 Live changes (phase 1b) | | gpt-6.1-sol | pending | | outside edit reloads as one undo step; own save produces no reload; one stream per origin; a stopped save retries on reconnect with no new edit |
 
 ### Phase 5: distribution (RFC phase 2)
 
