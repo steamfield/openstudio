@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.10/shared/scripts/plan_graph.py
-Status: RUNNING. Started: 2026-12-01 from main at ada0d34 (RFC 10 phase 1 merged). Timebox: none. Landing branch: deliver/local-mode. Progress: phase 1 done (tag `local-mode-phase-1`, 2026-12-01); phase 2 done (tag `local-mode-phase-2`, 2026-12-01); phase 3 done (tag `local-mode-phase-3`, 2026-12-01); phase 4 done (tag `local-mode-phase-4`, 2026-12-01); phase 5 done (tag `local-mode-phase-5`, 2026-12-01); final review fixes landed 2026-12-01; awaiting approval to merge to main.
+Status: DONE (merged to main 2026-12-01). Started: 2026-12-01 from main at ada0d34 (RFC 10 phase 1 merged). Timebox: none. Landing branch: deliver/local-mode. Progress: phase 1 done (tag `local-mode-phase-1`, 2026-12-01); phase 2 done (tag `local-mode-phase-2`, 2026-12-01); phase 3 done (tag `local-mode-phase-3`, 2026-12-01); phase 4 done (tag `local-mode-phase-4`, 2026-12-01); phase 5 done (tag `local-mode-phase-5`, 2026-12-01); final review fixes landed 2026-12-01; merged to main 2026-12-01.
 Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e` (about 260s), or `rr gate` once `.rr.yaml` gains the `test:server` task. Filtered tests: `bunx vitest run <path or pattern>`; server suites `bun test <path>`; one Playwright spec: `bunx playwright test e2e/<name>.spec.ts`. Typecheck: `bun run typecheck`.
 Runner: `rr gate` for the full gate; plain commands inside lanes.
 Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromium`.
