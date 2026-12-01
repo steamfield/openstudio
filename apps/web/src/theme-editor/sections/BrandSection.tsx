@@ -1,6 +1,6 @@
 import type { ThemeLogo } from '@opendata-ai/openchart-core';
 import { checkThemeLogo, MAX_LOGO_BYTES, ThemeFormatError } from '@openstudio/core/theme/parse';
-import { useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { Button, Dropzone, Field, NumberField, Section, Select, TextField } from '../../ui';
 import type { ThemeSectionProps } from './types';
 
@@ -25,16 +25,31 @@ export function BrandSection({
   disabled,
   onChange,
   onUploadingChange,
+  uploadEpoch,
 }: ThemeSectionProps & {
+  uploadEpoch: RefObject<number>;
   onUploadingChange(value: boolean): void;
 }) {
   const [error, setError] = useState<string>();
+  const alive = useRef(true);
+  const sequence = useRef(0);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      onUploadingChange(false);
+    };
+  }, [onUploadingChange]);
   const latest = useRef(theme);
   latest.current = theme;
   const prefix = theme.config.chrome?.source?.prefix ?? '';
   const [prefixDraft, setPrefixDraft] = useState({ value: prefix, text: prefix.trimEnd() });
   if (prefixDraft.value !== prefix) setPrefixDraft({ value: prefix, text: prefix.trimEnd() });
   async function upload(file: File) {
+    const epoch = uploadEpoch.current;
+    const request = ++sequence.current;
+    const active = () =>
+      alive.current && uploadEpoch.current === epoch && sequence.current === request;
     setError(undefined);
     onUploadingChange(true);
     try {
@@ -43,6 +58,7 @@ export function BrandSection({
         return;
       }
       const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!active()) return;
       const type = logoType(bytes);
       if (!type) {
         setError(LOGO_REFUSAL);
@@ -64,6 +80,7 @@ export function BrandSection({
       checkThemeLogo(src);
       onChange(next);
     } catch (cause) {
+      if (!active()) return;
       if (!(cause instanceof ThemeFormatError)) console.error('The logo could not be read.', cause);
       setError(
         cause instanceof ThemeFormatError
@@ -71,7 +88,7 @@ export function BrandSection({
           : 'This logo could not be read. Choose the file again.',
       );
     } finally {
-      onUploadingChange(false);
+      if (alive.current && sequence.current === request) onUploadingChange(false);
     }
   }
   const logo = theme.config.logo;

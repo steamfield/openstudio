@@ -217,8 +217,9 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
       return transaction(database, ['themes', 'themeBodies'], 'readonly', async (tx) => {
         const meta: StoredThemeMeta | undefined = await tx.objectStore('themes').get(id);
         const entry: BodyEntry | undefined = await tx.objectStore('themeBodies').get(id);
-        return meta && meta.deletedAt === undefined && entry
-          ? { meta: checkedMeta({ meta, body: entry.body }, meta.revision), body: entry.body }
+        const body = entry?.body ?? '';
+        return meta && meta.deletedAt === undefined
+          ? { meta: checkedMeta({ meta, body }, meta.revision), body }
           : null;
       });
     },

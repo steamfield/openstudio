@@ -12,6 +12,7 @@ import {
 import {
   chartsByTheme,
   importTheme,
+  MAX_THEME_FILE_BYTES,
   planThemeImport,
   readThemeFile,
   type ThemeImportPlan,
@@ -32,9 +33,14 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
   const [error, setError] = useState<{ title: string; message: string } | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const selection = useRef(0);
 
   function close(open: boolean) {
+    if (saving) return;
+    finishClose(open);
+  }
+  function finishClose(open: boolean) {
     if (!open) {
       selection.current += 1;
       setBusy(false);
@@ -46,12 +52,15 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
     onOpenChange(open);
   }
   async function choose(file: File) {
+    if (saving) return;
     const request = ++selection.current;
     setFileName(file.name);
     setPlan(null);
     setError(null);
     setBusy(true);
     try {
+      if (file.size > MAX_THEME_FILE_BYTES)
+        throw new ThemeFormatError('This file is too large to be a theme file.');
       const theme = await readThemeFile(new Uint8Array(await file.arrayBuffer()));
       const next = await planThemeImport(themes, theme);
       let chartCount: number | null = null;
@@ -91,14 +100,15 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
     };
   }
   async function save(choice: 'add' | 'replace' | 'copy') {
-    if (!plan || plan.kind === 'same') return;
+    if (saving || !plan || plan.kind === 'same') return;
+    setSaving(true);
     const request = selection.current;
     setBusy(true);
     setError(null);
     try {
       const result = await importTheme(themes, plan, choice);
       if (request !== selection.current) return;
-      close(false);
+      finishClose(false);
       onImported(result.theme);
     } catch (cause) {
       if (request !== selection.current) return;
@@ -141,6 +151,7 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
         });
       }
     } finally {
+      setSaving(false);
       if (request === selection.current) setBusy(false);
     }
   }
@@ -151,7 +162,9 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
       onOpenChange={close}
       actions={
         <>
-          <Button onPress={() => close(false)}>Cancel</Button>
+          <Button isDisabled={saving} onPress={() => close(false)}>
+            Cancel
+          </Button>
           {plan?.kind === 'collision' ? (
             <>
               {plan.canReplace && (
@@ -186,7 +199,9 @@ export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportTh
               if (file) void choose(file);
             }}
           >
-            <Button variant="text">Choose another file</Button>
+            <Button variant="text" isDisabled={saving}>
+              Choose another file
+            </Button>
           </FileTrigger>
         </div>
       ) : (

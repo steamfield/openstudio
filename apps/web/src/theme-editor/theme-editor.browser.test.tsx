@@ -288,3 +288,23 @@ test('the shared brand opens the chart library from the theme screen', async () 
   await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
   await expect.poll(() => location.hash).toBe('#/');
 });
+
+test('newer theme storage displays its specific fallback reason', async () => {
+  const { vi, onTestFinished } = await import('vitest');
+  const original = IDBFactory.prototype.open;
+  const open = vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(function (
+    this: IDBFactory,
+    name,
+    version,
+  ) {
+    if (name === 'openstudio-themes')
+      throw new DOMException('Newer theme database', 'VersionError');
+    return original.call(this, name, version);
+  });
+  onTestFinished(() => open.mockRestore());
+  const studio = await renderStudio({ hash: '#/themes' });
+  await expectNotices(studio, [
+    'This browser holds themes from a newer version of OpenStudio. Reload to use them.',
+  ]);
+  await expect.poll(() => themeRows(studio)).toEqual(builtInRows);
+});

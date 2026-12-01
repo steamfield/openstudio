@@ -5,7 +5,7 @@ import type { ThemeFont } from '@openstudio/core/theme/types';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { ThemeStore } from '../../store/theme-types';
 import { BUNDLED_CHART_FAMILIES } from '../../themes/fonts';
-import { uploadFont } from '../../themes/theme-library';
+import { prepareFont } from '../../themes/theme-library';
 import { Button, Checkbox, Dropzone, Field, Select, TextField } from '../../ui';
 import { themeFailure } from '../theme-failure';
 import type { ThemeSectionProps } from './types';
@@ -84,8 +84,12 @@ export function FontUpload({
   onAttestedChange,
   uploadEpoch,
   onUploadingChange,
+  pendingFonts,
+  onPendingFont,
 }: ThemeSectionProps & {
   store: ThemeStore;
+  pendingFonts: ReadonlyMap<string, Uint8Array>;
+  onPendingFont(id: string, bytes: Uint8Array): void;
   attested: boolean;
   onAttestedChange(value: boolean): void;
   uploadEpoch: RefObject<number>;
@@ -106,6 +110,11 @@ export function FontUpload({
         .filter(Boolean)
         .map(async (id) => {
           if (sizeCache.current.has(id)) return;
+          const pending = pendingFonts.get(id);
+          if (pending) {
+            sizeCache.current.set(id, pending.byteLength);
+            return;
+          }
           const asset = await store.getAsset(id);
           if (asset) sizeCache.current.set(id, asset.size);
         }),
@@ -120,7 +129,7 @@ export function FontUpload({
     return () => {
       active = false;
     };
-  }, [assetKey, store]);
+  }, [assetKey, pendingFonts, store]);
   const latest = useRef(theme);
   latest.current = theme;
   const queue = useRef(Promise.resolve());
@@ -162,8 +171,9 @@ export function FontUpload({
             continue;
           }
           try {
-            const assetId = await uploadFont(store, file);
+            const { assetId, bytes } = await prepareFont(file);
             if (!active()) return;
+            onPendingFont(assetId, bytes);
             sizeCache.current.set(assetId, file.size);
             setSizes(new Map(sizeCache.current));
             const font = { ...fileFace(file.name), assetId };
