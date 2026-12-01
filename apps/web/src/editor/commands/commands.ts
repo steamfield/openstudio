@@ -13,6 +13,7 @@ import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
+import type { ThemeStore } from '../../store/theme-types';
 import type { EditorAction, EditorState } from '../state/state';
 import {
   downloadCurrentEmbed,
@@ -57,6 +58,7 @@ export interface CommandDeps {
   /** Storage and session controls, when the commands have a chart route. */
   chart?: {
     store: ChartStore;
+    themes: ThemeStore;
     location: StoreLocation;
     id: string;
     route: EditorRoute;

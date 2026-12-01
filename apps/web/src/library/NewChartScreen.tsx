@@ -7,13 +7,16 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { chartHash, STEP_LABELS } from '../app/routes';
-import { useChartStore } from '../app/StoreProvider';
+import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { isTextEntry } from '../shared/text-entry';
+import type { ThemeStore } from '../store/theme-types';
+import { defaultTheme } from '../themes/theme-library';
 import { Button, Dropzone, Field, Notice, TextArea } from '../ui';
 import { LibraryTopBar } from './LibraryTopBar';
 import {
@@ -147,11 +150,12 @@ function useStartChart() {
 async function fileProject(
   file: File,
   chooseSheet: SheetChoice['chooseSheet'],
+  themes: ThemeStore,
 ): Promise<StudioProject | null> {
-  const opened = await readChartImportFile(file);
+  const opened = await readChartImportFile(file, themes);
   if (opened.kind === 'project') return opened.project;
   const sheet = await chooseSheet(opened.sheets);
-  return sheet && sheetProject(sheet);
+  return sheet && sheetProject(sheet, themes);
 }
 
 /**
@@ -175,11 +179,13 @@ function usePagePaste(onText: (text: string) => void) {
 /** Starts a new chart from the library and opens it on Data after it is saved. */
 export function NewChartScreen() {
   const [text, setText] = useState('');
+  const { themes } = useThemeStore();
+  const fromText = async (pasted: string) =>
+    newChartFromText(pasted, (await defaultTheme(themes)) ?? undefined);
   const { unavailableReason, start, pending, failure } = useStartChart();
   const { chooseSheet, sheetPicker } = useSheetChoice();
   usePagePaste(
-    (pasted) =>
-      void start(() => newChartFromText(pasted), { firstSuggestion: !isJsonDocument(pasted) }),
+    (pasted) => void start(() => fromText(pasted), { firstSuggestion: !isJsonDocument(pasted) }),
   );
   return (
     <>
@@ -192,7 +198,7 @@ export function NewChartScreen() {
             title={INTAKE_TITLE}
             accept={CHART_IMPORT_TYPES}
             onFile={(file) =>
-              void start(() => fileProject(file, chooseSheet), {
+              void start(() => fileProject(file, chooseSheet, themes), {
                 get firstSuggestion() {
                   return importFormat(file) !== 'json';
                 },
@@ -224,7 +230,7 @@ export function NewChartScreen() {
             variant="primary"
             isDisabled={pending || !text.trim()}
             onPress={() =>
-              void start(() => newChartFromText(text), { firstSuggestion: !isJsonDocument(text) })
+              void start(() => fromText(text), { firstSuggestion: !isJsonDocument(text) })
             }
           >
             {pending ? 'Creating chart' : 'Create chart'}
@@ -237,7 +243,16 @@ export function NewChartScreen() {
         )}
         <SampleChoices
           pending={pending}
-          onChoose={(project) => void start(project, { firstSuggestion: false })}
+          onChoose={(buildProject) =>
+            void start(
+              async () => {
+                const theme = await defaultTheme(themes);
+                const project = buildProject();
+                return theme ? withTheme(project, theme) : project;
+              },
+              { firstSuggestion: false },
+            )
+          }
         />
       </main>
       {sheetPicker}

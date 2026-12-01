@@ -13,6 +13,7 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, validateProjectSpec } from '@openstudio/core/project';
 import { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
+import { defaultTheme } from '../../themes/theme-library';
 import type { CommandDeps, ImportOptions } from './commands';
 
 /** The actions an import or JSON edit can take. */
@@ -105,7 +106,10 @@ export function importTable(
   edits: DocumentEdits,
 ): Promise<Result> {
   return refusing(async () => {
-    if (options.mode === 'new') return edits.startNew(tableProject(imported), true);
+    if (options.mode === 'new') {
+      const theme = deps.chart ? await defaultTheme(deps.chart.themes) : null;
+      return edits.startNew(tableProject(imported, theme ?? undefined), true);
+    }
     const replaced = edits.applyInDialog({
       name: 'data.replaceData',
       input: { imported, mapping: options.mapping },

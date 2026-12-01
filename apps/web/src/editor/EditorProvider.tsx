@@ -15,7 +15,7 @@ import {
   useRef,
 } from 'react';
 import { chartHash, type EditorRoute } from '../app/routes';
-import { useChartStore } from '../app/StoreProvider';
+import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
@@ -186,6 +186,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   }, [state]);
   const previewRef = useRef<PreviewHandle | null>(null);
   const { store, unavailableReason, location: storeLocation } = useChartStore();
+  const { themes } = useThemeStore();
   const navigate = useCallback(
     (next: EditorRoute) => {
       const hash = chartHash(chartId, next);
@@ -244,6 +245,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
         chartExports,
         chart: {
           store,
+          themes,
           location: storeLocation,
           id: chartId,
           route,
@@ -267,7 +269,19 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
           flush,
         },
       }),
-    [navigate, store, storeLocation, chartId, route, session, reload, save, flush, chartExports],
+    [
+      navigate,
+      store,
+      themes,
+      storeLocation,
+      chartId,
+      route,
+      session,
+      reload,
+      save,
+      flush,
+      chartExports,
+    ],
   );
   useFirstSuggestion(session, commands, state.history.present.spec);
   const derived = useDerivedValues(state, route);
