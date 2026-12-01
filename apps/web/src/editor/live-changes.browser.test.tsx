@@ -48,6 +48,55 @@ async function outsideWrite(studio: Studio, project: StudioProject) {
   unsubscribe();
 }
 
+interface RequestTrace {
+  readonly requests: { method: string; path: string }[];
+  /** Starts the trace once the chart's open-time reads have finished. */
+  start(): Promise<void>;
+}
+
+// A folder session reads its chart when it opens and again after subscribing, and the events
+// stream's first connection asks open sessions to check once more; which of the last two land
+// depends on timing. A trace starts only after the stream is connected and no chart read is in
+// flight, so it holds the requests the test's own steps cause.
+function traceRequests(
+  afterResponse: (init: RequestInit | undefined) => Promise<void> = async () => {},
+): RequestTrace {
+  const requests: { method: string; path: string }[] = [];
+  let tracing = false;
+  let streamConnected = false;
+  let chartReads = 0;
+  let readsInFlight = 0;
+  const network = globalThis.fetch.bind(globalThis);
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const path = new URL(String(input), location.origin).pathname;
+    const method = init?.method ?? 'GET';
+    const chartRead = method === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path);
+    if (tracing) requests.push({ method, path });
+    else if (chartRead) {
+      chartReads += 1;
+      readsInFlight += 1;
+    }
+    try {
+      const response = await network(input, init);
+      if (path === '/_studio/v1/events' && response.ok) streamConnected = true;
+      if (tracing) await afterResponse(init);
+      return response;
+    } finally {
+      if (chartRead && !tracing) readsInFlight -= 1;
+    }
+  });
+  onTestFinished(() => fetch.mockRestore());
+  return {
+    requests,
+    async start() {
+      await expect
+        .poll(() => ({ streamConnected, settled: chartReads >= 2 && readsInFlight === 0 }))
+        .toEqual({ streamConnected: true, settled: true });
+      tracing = true;
+    },
+  };
+}
+
 test('an outside edit updates the saved canvas and Undo restores the previous chart as one named step', async () => {
   const initial = newProject(structuredClone(revenueSpec));
   const original = chartTitle(initial.spec);
@@ -82,32 +131,17 @@ test('an outside edit updates the saved canvas and Undo restores the previous ch
 
 test('an own save keeps its editor undo step when its event arrives before the save response', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  const requests: { method: string; path: string }[] = [];
-  let intercept = false;
-  // Opening a chart in a folder checks it once after subscribing, so a write made before the
-  // subscription isn't missed; the trace starts after that check so it holds only the rename.
-  const chartReads: string[] = [];
-  const network = globalThis.fetch.bind(globalThis);
   const responseReady = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const path = new URL(String(input), location.origin).pathname;
-    if (intercept) requests.push({ method: init?.method ?? 'GET', path });
-    else if ((init?.method ?? 'GET') === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path))
-      chartReads.push(path);
-    const response = await network(input, init);
-    if (intercept && init?.method === 'PUT') {
+  const trace = traceRequests(async (init) => {
+    if (init?.method === 'PUT') {
       responseReady.resolve();
       await release.promise;
     }
-    return response;
   });
-  onTestFinished(() => fetch.mockRestore());
   const studio = await renderStudio({ store: 'local', project: initial });
-  // One read opens the chart and one is the check after subscribing.
-  await expect.poll(() => chartReads.length).toBe(2);
-  intercept = true;
+  await trace.start();
   const event = Promise.withResolvers<void>();
   onTestFinished(onLibraryChange(() => event.resolve()));
   await renameDocument(studio, 'Saved by this editor');
@@ -120,7 +154,7 @@ test('an own save keeps its editor undo step when its event arrives before the s
   await expectTooltip(studio, undo, /^Undo: rename to “Saved by this editor”$/);
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart.');
-  expect(requests).toEqual([
+  expect(trace.requests).toEqual([
     { method: 'GET', path: `/_studio/v1/charts/${route.id}/meta` },
     { method: 'PUT', path: `/_studio/v1/charts/${route.id}` },
   ]);
@@ -130,22 +164,9 @@ test('an own save keeps its editor undo step when its event arrives before the s
 
 test('unsaved edits survive an outside event and the next save reports the folder conflict', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  let intercept = false;
-  const requests: { method: string; path: string }[] = [];
-  const chartReads: string[] = [];
-  const network = globalThis.fetch.bind(globalThis);
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    const path = new URL(String(input), location.origin).pathname;
-    if (intercept) requests.push({ method: init?.method ?? 'GET', path });
-    else if ((init?.method ?? 'GET') === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path))
-      chartReads.push(path);
-    return network(input, init);
-  });
-  onTestFinished(() => fetch.mockRestore());
+  const trace = traceRequests();
   const studio = await renderStudio({ store: 'local', project: initial });
-  // The trace starts after the open read and the check after subscribing.
-  await expect.poll(() => chartReads.length).toBe(2);
-  intercept = true;
+  await trace.start();
   holdAutosave();
   await renameDocument(studio, 'Unsaved in this tab');
   // Check before any waiting assertion advances the held autosave delay.
@@ -156,7 +177,7 @@ test('unsaved edits survive an outside event and the next save reports the folde
   ).toEqual(['Unsaved in this tab, document menu']);
   const outside = titled(initial, 'Outside while dirty');
   await outsideWrite(studio, outside);
-  expect(requests).toEqual([{ method: 'GET', path: '/_studio/v1/charts' }]);
+  expect(trace.requests).toEqual([{ method: 'GET', path: '/_studio/v1/charts' }]);
   expect(
     title(studio, 'Unsaved in this tab')
       .elements()
