@@ -100,6 +100,7 @@ export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
     (deps.openStore ?? openStore)(undefined, options),
     (deps.openThemeStore ?? openThemeStore)(undefined, options),
   ]);
+  if (opened.location.kind === 'folder') return { ...opened, ...themes, migrationProblem: null };
   const now = deps.now?.() ?? Date.now();
   const storage = startupStorage(deps.storage);
   const temporary = opened.unavailableReason !== null;

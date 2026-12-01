@@ -74,6 +74,9 @@ export const localServerCommands = {
 export const localServerProxy: ProxyOptions = {
   target: 'http://127.0.0.1',
   configure(proxy) {
+    proxy.on('error', (error, _request, response) => {
+      if ('code' in error && error.code === 'ECONNREFUSED') response.destroy(error);
+    });
     proxy.before('web', 'stream', (request, response, options) => {
       const token = request.headers['x-openstudio-token'];
       const server = typeof token === 'string' ? servers.get(token) : undefined;

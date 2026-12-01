@@ -26,13 +26,17 @@ export interface LocalServer extends ServerTag {
   origin: string;
   port: number;
   stop(): Promise<void>;
-  restart(): Promise<void>;
+  restart(options?: { folder?: string }): Promise<void>;
   dispose(): Promise<void>;
 }
 
 /** Owns a fresh folder and a child process; callers register dispose in their finalizer. */
-export async function startLocalServer(devProxy?: string): Promise<LocalServer> {
+export async function startLocalServer(
+  devProxy?: string,
+  options: { assets?: string } = {},
+): Promise<LocalServer> {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'openstudio-local-test-')));
+  let activeFolder = folder;
   let child: ChildProcess | undefined;
   let exited: Promise<void> | undefined;
   let output = '';
@@ -60,13 +64,17 @@ export async function startLocalServer(devProxy?: string): Promise<LocalServer> 
       [
         'apps/api/src/main.ts',
         'local',
-        folder,
+        activeFolder,
         '--port',
         String(port),
         '--no-open',
         ...(devProxy ? ['--dev-proxy', devProxy] : []),
       ],
-      { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] },
+      {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, ...(options.assets ? { OPENSTUDIO_ASSETS: options.assets } : {}) },
+      },
     );
     child.stdout?.on('data', (chunk) => {
       output += chunk.toString();
@@ -114,8 +122,9 @@ export async function startLocalServer(devProxy?: string): Promise<LocalServer> 
       version,
       origin: `http://127.0.0.1:${port}`,
       stop,
-      async restart() {
+      async restart(options = {}) {
         await stop();
+        activeFolder = options.folder ?? activeFolder;
         await start();
       },
       async dispose() {

@@ -4,15 +4,19 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
-import { StaleWriteError, StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import {
+  StaleWriteError,
+  StoreFullError,
+  StoreStoppedError,
+  StoreUnavailableError,
+} from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
 import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { requestPersistence } from '../store/persistence';
 import { announceLibraryChange } from './library-events';
-
-const DELETED_CHART = 'This chart was deleted in another tab.';
+import { storeWords } from './store-words';
 
 /** The outcome of trying to open one chart from the library. */
 export type OpenedChart = ReadChartResult | { status: 'missing'; id: string };
@@ -31,11 +35,12 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
 export type SaveResult =
   | { status: 'saved'; meta: ChartMeta }
   | { status: 'conflict'; current: ChartMeta }
-  | { status: 'full' | 'failed'; message: string };
+  | { status: 'full' | 'failed' | 'stopped'; message: string };
 
 /** The one revision-aware writer for an open chart. */
 export interface ChartSession {
   readonly id: string;
+  readonly location: StoreLocation;
   /** Saves when the revision still matches, coalescing overlapping edits. */
   save(project: StudioProject): Promise<SaveResult>;
   /** Saves against the latest live revision instead of the last one this editor saw. */
@@ -43,24 +48,26 @@ export interface ChartSession {
 }
 
 /** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
-function saveFailureMessage(error: unknown): string {
+function saveFailureMessage(error: unknown, location: StoreLocation): string {
   return error instanceof ProjectFormatError ||
     error instanceof ImportRefusedError ||
     error instanceof StoreUnavailableError
     ? error.message
-    : 'This browser could not save the chart.';
+    : storeWords(location).saveFailed;
 }
 
-function saveFailure(error: unknown): SaveResult {
+function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   if (error instanceof StaleWriteError) {
     if (!error.current || error.current.deletedAt !== undefined)
-      return { status: 'failed', message: DELETED_CHART };
+      return { status: 'failed', message: storeWords(location).deleted };
     return { status: 'conflict', current: error.current };
   }
   if (error instanceof StoreFullError)
-    return { status: 'full', message: 'This browser is out of space' };
+    return { status: 'full', message: storeWords(location).full };
+  if (error instanceof StoreStoppedError && location.kind === 'folder')
+    return { status: 'stopped', message: error.message };
   console.error('Could not save the chart.', error);
-  return { status: 'failed', message: saveFailureMessage(error) };
+  return { status: 'failed', message: saveFailureMessage(error, location) };
 }
 
 /**
@@ -72,16 +79,21 @@ async function readLiveMeta(
   store: ChartStore,
   id: string,
   overwrite: boolean,
+  location: StoreLocation,
 ): Promise<{ meta: ChartMeta } | { failure: string }> {
   if (!overwrite) {
     const meta = await store.getMeta(id);
-    if (!meta || meta.deletedAt !== undefined) return { failure: DELETED_CHART };
+    if (!meta || meta.deletedAt !== undefined) return { failure: storeWords(location).deleted };
     if (meta.status === 'ok') return { meta };
   }
   const record = await store.get(id);
-  if (!record || record.meta.deletedAt !== undefined) return { failure: DELETED_CHART };
+  if (!record || record.meta.deletedAt !== undefined)
+    return { failure: storeWords(location).deleted };
   const readable = readChart(record);
-  return readable.status === 'ready' ? { meta: record.meta } : { failure: readable.reason };
+  return readable.status === 'ready' ||
+    (overwrite && location.kind === 'folder' && readable.status === 'damaged')
+    ? { meta: record.meta }
+    : { failure: readable.reason };
 }
 
 interface PendingSave {
@@ -92,8 +104,8 @@ interface PendingSave {
 
 const persistenceRequested = new WeakSet<ChartStore>();
 
-function requestChartPersistence(store: ChartStore): void {
-  if (store.kind !== 'indexeddb' || persistenceRequested.has(store)) return;
+function requestChartPersistence(store: ChartStore, location: StoreLocation): void {
+  if (location.kind !== 'browser' || persistenceRequested.has(store)) return;
   persistenceRequested.add(store);
   void requestPersistence();
 }
@@ -105,8 +117,12 @@ function requestChartPersistence(store: ChartStore): void {
 export function createChartSession(
   store: ChartStore,
   opened: Extract<OpenedChart, { status: 'ready' }>,
-  deps: { now(): number; thumbnail?(spec: SupportedSpec): string | null } = { now: Date.now },
-  _location: StoreLocation = { kind: 'browser' },
+  deps: {
+    now(): number;
+    thumbnail?(spec: SupportedSpec): string | null;
+    unavailableReason?: string | null;
+  } = { now: Date.now },
+  location: StoreLocation,
 ): ChartSession {
   const { id } = opened;
   const renderThumbnail = deps.thumbnail ?? thumbnailFor;
@@ -117,7 +133,7 @@ export function createChartSession(
   async function write(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
     let meta: ChartMeta;
     try {
-      const live = await readLiveMeta(store, id, overwrite);
+      const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
       const current = live.meta;
       if (!overwrite && current.revision !== revision) return { status: 'conflict', current };
@@ -132,10 +148,10 @@ export function createChartSession(
         { expectedRevision: overwrite ? current.revision : revision },
       );
     } catch (error) {
-      return saveFailure(error);
+      return saveFailure(error, location);
     }
     revision = meta.revision;
-    requestChartPersistence(store);
+    if (deps.unavailableReason == null) requestChartPersistence(store, location);
     announceLibraryChange(id);
     return { status: 'saved', meta };
   }
@@ -160,6 +176,7 @@ export function createChartSession(
 
   return {
     id,
+    location,
     save: (project) => queue(project, false),
     overwrite: (project) => queue(project, true),
   };

@@ -21,6 +21,7 @@ import {
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
 import { canvasReducers } from './canvasReducers';
@@ -240,8 +241,9 @@ export type EditorAction =
   | { type: 'storeResumed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
+  | { type: 'saveStopped' }
   | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
-  | { type: 'saveConflicted'; current: ChartMeta }
+  | { type: 'saveConflicted'; current: ChartMeta; location: StoreLocation }
   | { type: 'chartLockLost' }
   | { type: 'chartLockGained' }
   | { type: 'routeChanged'; route: EditorRoute };
@@ -276,6 +278,7 @@ const documentReducers = {
     ...state,
     history: { past: [], present: project, future: [] },
     autosaveArmed: false,
+    storeStopped: false,
     saveStatus: 'saved',
     saveFailureKind: null,
     unsavedSince: null,
@@ -325,9 +328,8 @@ const inspectorReducers = {
 } satisfies Partial<ActionReducers>;
 
 const reducers: ActionReducers = {
-  // Lane a supplies stopped-server behavior; the scaffold only declares the actions.
-  storeStopped: (state) => state,
-  storeResumed: (state) => state,
+  storeStopped: (state) => (state.storeStopped ? state : { ...state, storeStopped: true }),
+  storeResumed: (state) => (state.storeStopped ? { ...state, storeStopped: false } : state),
   ...documentReducers,
   ...inspectorReducers,
   ...canvasReducers,

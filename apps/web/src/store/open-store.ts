@@ -1,6 +1,7 @@
 /** Opens the library database or supplies a page-local store with an explanation. */
 
-import type { StoreLocation } from '@openstudio/library/location';
+import { createHttpStore } from '@openstudio/library/http-store';
+import { readServerTag, type StoreLocation } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import type { ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
@@ -50,6 +51,35 @@ export async function openStore(
   factory?: IDBFactory,
   options?: { onVersionChange?: () => void },
 ): Promise<{ store: ChartStore; unavailableReason: string | null; location: StoreLocation }> {
+  const content =
+    globalThis.document?.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')
+      ?.content ?? null;
+  if (content !== null) {
+    const tag = readServerTag(content);
+    if (!tag)
+      return {
+        store: createMemoryStore(),
+        unavailableReason: 'OpenStudio sent a page it could not read. Reload the page.',
+        location: { kind: 'browser' },
+      };
+    return {
+      store: createHttpStore(globalThis.location.origin, {
+        fetch: globalThis.fetch.bind(globalThis),
+        token: tag.token,
+        async reloadToken() {
+          const response = await globalThis.fetch('./');
+          if (!response.ok) return null;
+          const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+          const refreshed = readServerTag(
+            page.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')?.content ?? null,
+          );
+          return refreshed?.folder === tag.folder ? refreshed.token : null;
+        },
+      }),
+      unavailableReason: null,
+      location: { kind: 'folder', path: tag.folder },
+    };
+  }
   let unavailableReason = UNAVAILABLE;
   try {
     factory ??= globalThis.indexedDB;

@@ -1,6 +1,11 @@
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
-import { StaleWriteError, StoreFullError } from '@openstudio/library/errors';
+import {
+  StaleWriteError,
+  StoreFullError,
+  StoreStoppedError,
+  StoreUnavailableError,
+} from '@openstudio/library/errors';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import type { ChartStore } from '@openstudio/library/types';
@@ -72,7 +77,7 @@ it('saves the serialized project at the next revision and leaves a damaged neigh
   const damaged = await store.put(
     chartFixture('broken', { status: 'damaged', formatVersion: null }, raw),
   );
-  const session = createChartSession(store, opened, { now: () => 200 });
+  const session = createChartSession(store, opened, { now: () => 200 }, { kind: 'browser' });
   const project = titledChart('Second title');
   const result = await session.save(project);
   expect(result).toMatchObject({
@@ -97,6 +102,7 @@ it('autosaves a readable chart without reading its stored body', async () => {
     },
     opened,
     { now: () => 200, thumbnail: () => null },
+    { kind: 'browser' },
   );
   const latest = titledChart('Second save');
   expect(await session.save(titledChart('First save'))).toMatchObject({
@@ -112,7 +118,7 @@ it('autosaves a readable chart without reading its stored body', async () => {
 
 it('reports a concurrent save as conflict and leaves the other tab’s record intact', async () => {
   const { store, opened } = await readyChart();
-  const session = createChartSession(store, opened);
+  const session = createChartSession(store, opened, undefined, { kind: 'browser' });
   const change = chartFixture(id, { title: 'Other tab edit' });
   const current = await store.put(change, { expectedRevision: opened.revision });
   expect(await session.save(titledChart('My edit'))).toEqual({ status: 'conflict', current });
@@ -121,7 +127,7 @@ it('reports a concurrent save as conflict and leaves the other tab’s record in
 
 it('overwrites a live chart using its latest revision', async () => {
   const { store, opened } = await readyChart();
-  const session = createChartSession(store, opened);
+  const session = createChartSession(store, opened, undefined, { kind: 'browser' });
   const current = await store.put(chartFixture(id, { title: 'Other tab edit' }));
   const kept = titledChart('My edit');
   expect(await session.overwrite(kept)).toMatchObject({
@@ -136,7 +142,7 @@ it.each([
   'purged',
 ] as const)('cannot overwrite a chart that was %s in another tab', async (state) => {
   const { store, opened } = await readyChart();
-  const session = createChartSession(store, opened);
+  const session = createChartSession(store, opened, undefined, { kind: 'browser' });
   await store.delete(id, 200);
   if (state === 'purged') await store.purge(201);
   const before = await store.get(id);
@@ -163,6 +169,8 @@ it('checks the live revision again when a deletion races the overwrite', async (
       },
     },
     opened,
+    undefined,
+    { kind: 'browser' },
   );
   expect(await session.overwrite(titledChart('My edit'))).toEqual({
     status: 'failed',
@@ -184,6 +192,8 @@ it('treats a stale write without current metadata as a deletion during save', as
       },
     },
     opened,
+    undefined,
+    { kind: 'browser' },
   );
   expect(await session.save(titledChart('My edit'))).toEqual({
     status: 'failed',
@@ -202,6 +212,8 @@ it('reports full storage and keeps the last saved project', async () => {
       },
     },
     opened,
+    undefined,
+    { kind: 'browser' },
   );
   expect(await session.save(titledChart('My edit'))).toMatchObject({
     status: 'full',
@@ -227,6 +239,8 @@ it('runs only the latest of three saves queued behind a write already in flight'
       },
     },
     opened,
+    undefined,
+    { kind: 'browser' },
   );
 
   const first = session.save(titledChart('First'));
@@ -259,12 +273,17 @@ it('announces the chart id after a save and stays silent on conflicts and failed
   const conflictMeta = await conflictStore.put(
     chartFixture('conflict-chart', { title: 'Original' }),
   );
-  const conflictSession = createChartSession(conflictStore, {
-    status: 'ready',
-    id: 'conflict-chart',
-    project: titledChart('Original'),
-    revision: conflictMeta.revision,
-  });
+  const conflictSession = createChartSession(
+    conflictStore,
+    {
+      status: 'ready',
+      id: 'conflict-chart',
+      project: titledChart('Original'),
+      revision: conflictMeta.revision,
+    },
+    undefined,
+    { kind: 'browser' },
+  );
   await conflictStore.put(chartFixture('conflict-chart', { title: 'Other tab' }), {
     expectedRevision: conflictMeta.revision,
   });
@@ -287,11 +306,13 @@ it('announces the chart id after a save and stays silent on conflicts and failed
       project: titledChart('Full'),
       revision: fullMeta.revision,
     },
+    undefined,
+    { kind: 'browser' },
   );
   expect(await fullSession.save(titledChart('Unsaved'))).toMatchObject({ status: 'full' });
 
   const { store, opened } = await readyChart();
-  const session = createChartSession(store, opened);
+  const session = createChartSession(store, opened, undefined, { kind: 'browser' });
   expect(await session.save(titledChart('Saved edit'))).toMatchObject({ status: 'saved' });
 
   await expect.poll(() => heard).toEqual([id]);
@@ -320,6 +341,7 @@ it('renders a thumbnail only for saves that write to the store', async () => {
     },
     opened,
     { now: () => 200, thumbnail },
+    { kind: 'browser' },
   );
 
   const first = session.save(titledChart('First'));
@@ -363,7 +385,12 @@ it('still resolves this save and the next when announcing the change throws', as
   onTestFinished(() => warn.mockRestore());
 
   const { store, opened } = await readyChart();
-  const session = createChartSession(store, opened, { now: () => 200, thumbnail: () => null });
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 200, thumbnail: () => null },
+    { kind: 'browser' },
+  );
   const first = titledChart('Saved without announcing');
   const second = titledChart('Saved again');
 
@@ -388,6 +415,8 @@ it('shows a fixed sentence, not the raw message, when a save fails for an unexpe
       },
     },
     opened,
+    undefined,
+    { kind: 'browser' },
   );
   expect(await session.save(titledChart('My edit'))).toEqual({
     status: 'failed',
@@ -398,10 +427,123 @@ it('shows a fixed sentence, not the raw message, when a save fails for an unexpe
 
 it('keeps a format refusal’s sentence when a save is refused for size', async () => {
   const { store, opened } = await readyChart();
-  const session = createChartSession(store, opened);
+  const session = createChartSession(store, opened, undefined, { kind: 'browser' });
   const oversize = { ...titledChart('Big'), source: [{ note: 'x'.repeat(20_000_001) }] };
   expect(await session.save(oversize)).toEqual({
     status: 'failed',
     message: 'This project exceeds 20 MB. Reduce the source data before saving.',
+  });
+});
+
+it.each([
+  ['deleted', "This chart's file was deleted or moved."],
+  ['full', 'This computer is out of disk space'],
+  ['failed', "OpenStudio could not write the chart's file."],
+] as const)('uses folder copy for a %s save even over a memory adapter', async (failure, message) => {
+  const { store, opened } = await readyChart();
+  const before = await store.get(id);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  if (failure === 'deleted') await store.delete(id, 300);
+  const session = createChartSession(
+    {
+      ...store,
+      async put() {
+        if (failure === 'full') throw new StoreFullError('Private disk details');
+        throw new Error('Private write details');
+      },
+    },
+    opened,
+    undefined,
+    { kind: 'folder', path: '/charts' },
+  );
+  expect(await session.save(titledChart('Unsaved'))).toEqual({
+    status: failure === 'full' ? 'full' : 'failed',
+    message,
+  });
+  expect(await store.get(id)).toEqual(
+    failure === 'deleted'
+      ? {
+          ...before,
+          meta: { ...before?.meta, revision: opened.revision + 1, deletedAt: 300 },
+        }
+      : before,
+  );
+});
+
+it.each([
+  'damaged',
+  'newer',
+] as const)('keeping the tab may replace a %s folder file only when readable by this version', async (status) => {
+  const { store, opened } = await readyChart();
+  const raw =
+    status === 'damaged'
+      ? '{broken'
+      : JSON.stringify({ ...titledChart('Future chart'), version: 3, writtenBy: '3.0.0' });
+  const meta = await store.put(
+    chartFixture(id, { status, formatVersion: status === 'damaged' ? null : 3 }, raw),
+  );
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 200, thumbnail: () => null },
+    { kind: 'folder', path: '/charts' },
+  );
+  const project = titledChart('Kept in this tab');
+  if (status === 'damaged') {
+    const result = await session.overwrite(project);
+    expect(result).toMatchObject({
+      status: 'saved',
+      meta: { revision: meta.revision + 1, title: 'Kept in this tab', status: 'ok' },
+    });
+    expect(await store.get(id)).toEqual({
+      meta: result.status === 'saved' && result.meta,
+      body: serializeProject(project),
+    });
+  } else {
+    expect(await session.overwrite(project)).toEqual({
+      status: 'failed',
+      message: 'Saved by OpenStudio 3.0.0. Update this install to open it.',
+    });
+    expect(await store.get(id)).toEqual({ meta, body: raw });
+  }
+});
+
+it.each([
+  ['browser', 'unavailable', 'failed'],
+  ['folder', 'unavailable', 'failed'],
+  ['folder', 'stopped', 'stopped'],
+] as const)('distinguishes a %s %s store and saves the next complete edit when requests resume', async (location, failure, status) => {
+  const ErrorType = failure === 'stopped' ? StoreStoppedError : StoreUnavailableError;
+  const { store, opened } = await readyChart();
+  const before = await store.get(id);
+  let stopped = true;
+  const session = createChartSession(
+    {
+      ...store,
+      async getMeta(id) {
+        if (stopped) throw new ErrorType('Store request failed.');
+        return store.getMeta(id);
+      },
+    },
+    opened,
+    { now: () => 200, thumbnail: () => null },
+    location === 'folder' ? { kind: 'folder', path: '/charts' } : { kind: 'browser' },
+  );
+  expect(await session.save(titledChart('First unsaved edit'))).toEqual({
+    status,
+    message: 'Store request failed.',
+  });
+  expect(await store.get(id)).toEqual(before);
+  stopped = false;
+  const project = titledChart('Next edit');
+  const result = await session.save(project);
+  expect(result).toMatchObject({
+    status: 'saved',
+    meta: { title: 'Next edit', revision: opened.revision + 1 },
+  });
+  expect(await store.get(id)).toEqual({
+    meta: result.status === 'saved' && result.meta,
+    body: serializeProject(project),
   });
 });

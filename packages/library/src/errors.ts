@@ -29,6 +29,11 @@ export class StoreUnavailableError extends Error {
   override name = 'StoreUnavailableError';
 }
 
+/** The local connection stopped or was refused after refreshing its token. */
+export class StoreStoppedError extends StoreUnavailableError {
+  override name = 'StoreStoppedError';
+}
+
 /** No chart has the id a delete or restore named. */
 export class ChartNotFoundError extends Error {
   override name = 'ChartNotFoundError';

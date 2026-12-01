@@ -5,6 +5,7 @@ import {
   ChartNotFoundError,
   StaleWriteError,
   StoreFullError,
+  StoreStoppedError,
   StoreUnavailableError,
 } from './errors';
 import { createHttpStore } from './http-store';
@@ -110,7 +111,7 @@ it.each([
   expect(error.message).toBe(`OpenStudio could not complete the request (HTTP ${status}).`);
 });
 
-it('a rejecting transport is unavailable with the refusal as cause', async () => {
+it('a rejecting transport is stopped with the refusal as cause', async () => {
   const cause = new TypeError('Connection refused');
   const store = createHttpStore('http://127.0.0.1', {
     fetch: async () => {
@@ -121,7 +122,8 @@ it('a rejecting transport is unavailable with the refusal as cause', async () =>
   });
   const error: unknown = await store.list().catch((error: unknown) => error);
   if (!(error instanceof Error)) throw new Error('Expected an Error from the refused transport.');
-  expect(error.constructor).toBe(StoreUnavailableError);
+  expect(error.constructor).toBe(StoreStoppedError);
+  expect(error).toBeInstanceOf(StoreUnavailableError);
   expect(error.message).toBe('OpenStudio on this computer stopped. Start it again to save.');
   expect(error.cause).toBe(cause);
 });

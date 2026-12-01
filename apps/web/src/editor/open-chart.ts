@@ -58,7 +58,9 @@ export function useOpenChart(
         revision: opened.revision,
         unavailableReason,
       });
-      setSession(createChartSession(store, opened, undefined, storeLocation));
+      setSession(
+        createChartSession(store, opened, { now: Date.now, unavailableReason }, storeLocation),
+      );
     } catch (error) {
       if (!isCurrent()) return;
       console.error('Could not open the chart.', error);

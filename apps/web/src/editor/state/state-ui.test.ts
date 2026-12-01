@@ -1,5 +1,6 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { describe, expect, it } from 'vitest';
 import {
   diagnostic,
@@ -8,6 +9,7 @@ import {
   titled,
   withHistory,
 } from '../../test/fixtures/editor-state-fixtures';
+import { selectPrimaryAction } from './selectors';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
 function deepFreeze<T>(value: T): T {
@@ -316,4 +318,77 @@ it('keeps equal drawn ticks by identity and stores changed bounds', () => {
     ...state,
     drawnTicks: ticks,
   });
+});
+
+it('records a stopped store until a request resumes without dropping the edited document', () => {
+  const state = withHistory(titled('Saved'), titled('Unsaved'));
+  const stopped = run(state, { type: 'storeStopped' });
+  expect(stopped).toEqual({ ...state, storeStopped: true });
+  const failed = run(stopped, { type: 'saveStopped' });
+  expect(failed).toEqual({
+    ...stopped,
+    saveStatus: 'failed',
+    saveFailureKind: 'failed',
+    notice: null,
+  });
+  expect(selectPrimaryAction(failed, { name: 'visualize', tab: 'refine' })).toBe('proceed');
+  const pending = run(failed, { type: 'saveScheduled' });
+  expect(pending).toEqual({ ...failed, saveStatus: 'pending' });
+  const resumed = run(pending, { type: 'storeResumed' });
+  expect(resumed).toEqual({ ...pending, storeStopped: false });
+  expect(run(resumed, { type: 'saveSucceeded' })).toEqual({
+    ...resumed,
+    saveStatus: 'saved',
+    saveFailureKind: null,
+    unsavedSince: null,
+  });
+});
+
+it('records folder conflict copy from the save location', () => {
+  const state = initialEditorState();
+  const current = chartFixture('conflict').meta;
+  expect(
+    run(state, { type: 'saveConflicted', current, location: { kind: 'folder', path: '/charts' } }),
+  ).toEqual({
+    ...state,
+    saveStatus: 'conflict',
+    saveFailureKind: null,
+    notice: {
+      tone: 'danger',
+      source: 'conflict',
+      message: "This chart's file was changed outside this tab.",
+    },
+  });
+});
+
+it('shows an unrelated failed-save notice even while the store is stopped', () => {
+  const state = { ...withHistory(titled('Saved'), titled('Unsaved')), storeStopped: true };
+  expect(
+    run(state, {
+      type: 'saveFailed',
+      kind: 'failed',
+      message: 'The edit lock was lost. Your edits were not saved.',
+    }),
+  ).toEqual({
+    ...state,
+    saveStatus: 'failed',
+    saveFailureKind: 'failed',
+    notice: {
+      tone: 'danger',
+      source: 'save',
+      kind: 'failed',
+      message: 'The edit lock was lost. Your edits were not saved.',
+    },
+  });
+});
+
+it('repeated availability actions preserve the state object', () => {
+  const initial = initialEditorState();
+  expect(run(initial, { type: 'storeResumed' })).toBe(initial);
+  const stopped = run(initial, { type: 'storeStopped' });
+  expect(stopped).toEqual({ ...initial, storeStopped: true });
+  expect(run(stopped, { type: 'storeStopped' })).toBe(stopped);
+  const resumed = run(stopped, { type: 'storeResumed' });
+  expect(resumed).toEqual(initial);
+  expect(run(resumed, { type: 'storeResumed' })).toBe(resumed);
 });

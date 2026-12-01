@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { deriveMeta } from '@openstudio/library/derive-meta';
-import { ChartNotFoundError, StoreUnavailableError } from '@openstudio/library/errors';
+import {
+  ChartNotFoundError,
+  StoreStoppedError,
+  StoreUnavailableError,
+} from '@openstudio/library/errors';
 import { createHttpStore } from '@openstudio/library/http-store';
 import { readServerTag } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
@@ -83,7 +87,7 @@ it('refreshes ./ once on 403, reads its escaped tag, retries with the new token 
   ]);
 });
 
-it('a second 403 is unavailable and does not refresh or retry again', async () => {
+it('a second 403 is stopped and does not refresh or retry again', async () => {
   const server = await startServer(testApp().app, 0);
   servers.push(server);
   const base = `http://127.0.0.1:${server.port}`;
@@ -106,7 +110,8 @@ it('a second 403 is unavailable and does not refresh or retry again', async () =
     },
   });
   const result = store.list();
-  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty('constructor', StoreStoppedError);
+  await expect(result).rejects.toBeInstanceOf(StoreUnavailableError);
   await expect(result).rejects.toHaveProperty(
     'message',
     'OpenStudio refused its connection after refreshing the token.',
@@ -118,7 +123,7 @@ it('a second 403 is unavailable and does not refresh or retry again', async () =
   ]);
 });
 
-it('a refused connection is unavailable with its original cause', async () => {
+it('a refused connection is stopped with its original cause', async () => {
   // Closing a port allocated by Bun exercises a real refused connection without fixed ports.
   const server = await startServer(testApp().app, 0);
   const base = `http://127.0.0.1:${server.port}`;
@@ -130,7 +135,8 @@ it('a refused connection is unavailable with its original cause', async () => {
     reloadToken: async () => null,
   });
   const result = store.list();
-  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty('constructor', StoreStoppedError);
+  await expect(result).rejects.toBeInstanceOf(StoreUnavailableError);
   await expect(result).rejects.toHaveProperty(
     'message',
     'OpenStudio on this computer stopped. Start it again to save.',
@@ -270,4 +276,27 @@ it.each([
     'OpenStudio returned an invalid chart list.',
   );
   expect(store.folderProblems()).toEqual([]);
+});
+
+it.each([
+  400, 415, 500,
+])('a running server HTTP %d failure is unavailable without being stopped', async (status) => {
+  const store = createHttpStore('http://127.0.0.1', {
+    token: 'token',
+    reloadToken: async () => null,
+    fetch: Object.assign(
+      async () =>
+        Response.json(
+          { error: { code: 'internal_error', message: 'Request failed.' } },
+          { status },
+        ),
+      { preconnect: fetch.preconnect },
+    ),
+  });
+  const result = store.list();
+  await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
+  await expect(result).rejects.toHaveProperty(
+    'message',
+    `OpenStudio could not complete the request (HTTP ${status}).`,
+  );
 });
