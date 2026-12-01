@@ -4,9 +4,12 @@ import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { chartTheme, themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type JSX, useEffect, useState } from 'react';
+import { themesHash } from '../../../app/routes';
 import { useThemeStore } from '../../../app/StoreProvider';
 import { useEditor } from '../../../editor/EditorProvider';
 import type { ThemeStore } from '../../../store/theme-types';
+import { ImportThemeDialog } from '../../../theme-editor/ImportThemeDialog';
+import { onThemeChange } from '../../../themes/theme-events';
 import {
   type ListedTheme,
   listThemes,
@@ -47,15 +50,23 @@ export function ThemeSection(): JSX.Element {
   const project = state.history.present;
   const ref = chartTheme(project).ref;
   const [loaded, setLoaded] = useState<LoadedThemes | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    void loadThemes(themes).then((result) => {
-      if (active) setLoaded(result);
-    });
+    let sequence = 0;
+    const refresh = () => {
+      const request = ++sequence;
+      void loadThemes(themes).then((result) => {
+        if (active && request === sequence) setLoaded(result);
+      });
+    };
+    const unsubscribe = onThemeChange(refresh);
+    refresh();
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [themes]);
 
@@ -126,7 +137,12 @@ export function ThemeSection(): JSX.Element {
         </Notice>
       )}
       {loaded && !loaded.listing.failed && ref && !current && (
-        <Notice isLive={false} tone="warning" title="Theme not in this browser">
+        <Notice
+          isLive={false}
+          tone="warning"
+          title="Theme not in this browser"
+          actions={<Button onPress={() => setImportOpen(true)}>Import theme</Button>}
+        >
           This chart uses “{ref.name}”, which is not in this browser. It keeps its look. Import the
           theme or choose another to change it.
         </Notice>
@@ -148,12 +164,22 @@ export function ThemeSection(): JSX.Element {
           if (row) choose(row);
         }}
         rowMenu={(row) =>
-          row.selectable && row.id !== loaded?.defaultId
+          row.selectable
             ? [
+                ...(row.id !== loaded?.defaultId
+                  ? [
+                      {
+                        label: 'Use for new charts',
+                        onAction: () => {
+                          void useForNewCharts(row.id);
+                        },
+                      },
+                    ]
+                  : []),
                 {
-                  label: 'Use for new charts',
+                  label: 'Edit theme',
                   onAction: () => {
-                    void useForNewCharts(row.id);
+                    location.hash = themesHash(row.id, location.hash);
                   },
                 },
               ]
@@ -173,6 +199,16 @@ export function ThemeSection(): JSX.Element {
           </span>
         )}
       />
+      <div>
+        <Button
+          onPress={() => {
+            location.hash = themesHash(ref?.id ?? 'clarity', location.hash);
+          }}
+        >
+          Edit themes
+        </Button>
+      </div>
+      <ImportThemeDialog isOpen={importOpen} onOpenChange={setImportOpen} onImported={() => {}} />
       {hasSeriesColors && (
         <p className="type-caption text-muted">Series colors set in Refine stay as they are.</p>
       )}

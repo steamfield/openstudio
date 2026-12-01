@@ -109,8 +109,8 @@ test('a missing theme notice stays in Theme and the chart keeps its snapshot col
   await expect.element(section.getByText(missing, { exact: true })).toBeVisible();
   await expect.element(section.getByRole('alert')).not.toBeInTheDocument();
   await expect
-    .element(section.getByRole('button', { name: 'Import theme' }))
-    .not.toBeInTheDocument();
+    .element(section.getByRole('button', { name: 'Import theme', exact: true }))
+    .toBeVisible();
   const host = await preview(studio).findElement();
   await expect.poll(() => seriesColors(host)[0], RENDERED_DOWNLOAD).toBe('#a12345');
   const oldColors = seriesColors(host);
