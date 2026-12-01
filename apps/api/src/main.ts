@@ -1,14 +1,18 @@
 /** Local-mode command, filesystem setup and process lifecycle. */
 import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, mkdir, readdir, realpath, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { access, realpath } from 'node:fs/promises';
+import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
-import { isChartId } from '@openstudio/library/chart-id';
-import { createMemoryStore } from '@openstudio/library/memory-store';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { recordFor } from '@openstudio/library/chart-record';
 import { type AppOptions, createApp } from './app';
+import { createFileStore, type FileStore } from './file-store/file-store';
+import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
+import { readIndex, writeIndex } from './file-store/index-file';
 import { createLogger } from './logging';
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
@@ -118,24 +122,54 @@ export function startLines(args: {
   ];
 }
 
-async function prepareFolder(path: string): Promise<string> {
+function folderFailure(path: string, error: unknown): never {
+  if (error instanceof Error && 'syscall' in error && error.syscall === 'scandir') throw error;
+  if (
+    !hasCode(error, 'EACCES') &&
+    !hasCode(error, 'EPERM') &&
+    !hasCode(error, 'EROFS') &&
+    !hasCode(error, 'ENOTDIR')
+  )
+    throw error;
+  throw new UsageError(`Cannot write to ${path}. Choose a folder you can write to.`, {
+    cause: error,
+  });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RETENTION_MS = 30 * DAY_MS;
+
+async function openLocalStore(folder: string): Promise<FileStore> {
+  const store = await createFileStore(folder, { now: Date.now });
+  const index = await readIndex(folder);
+  if (index?.seeded) return store;
+  if ((await store.list({ includeDeleted: true })).length === 0) {
+    const project = newProject(structuredClone(revenueSpec));
+    await store.put(
+      {
+        meta: recordFor(project, null, Date.now()),
+        body: serializeProject(project),
+      },
+      { expectedRevision: null },
+    );
+  }
+  // Reopen after recording the first-run decision so subsequent writes retain the marker.
+  await store.close();
+  const seeded = await readIndex(folder);
+  if (!seeded) throw new Error('The chart index disappeared during startup.');
+  seeded.seeded = true;
+  await writeIndex(folder, seeded);
+  return createFileStore(folder, { now: Date.now });
+}
+
+function isRunning(pid: number): boolean {
   try {
-    await mkdir(path, { recursive: true });
-    const folder = await realpath(path);
-    await mkdir(join(folder, 'charts'), { recursive: true });
-    await mkdir(join(folder, '.openstudio'), { recursive: true });
-    await access(join(folder, 'charts'), constants.W_OK);
-    await access(join(folder, '.openstudio'), constants.W_OK);
-    try {
-      await writeFile(join(folder, '.openstudio/.gitignore'), '*', { flag: 'wx' });
-    } catch (error) {
-      if (!hasCode(error, 'EEXIST')) throw error;
-    }
-    return folder;
+    process.kill(pid, 0);
+    return true;
   } catch (error) {
-    throw new UsageError(`Cannot write to ${path}. Choose a folder you can write to.`, {
-      cause: error,
-    });
+    if (hasCode(error, 'ESRCH')) return false;
+    if (hasCode(error, 'EPERM')) return true;
+    throw error;
   }
 }
 
@@ -153,65 +187,97 @@ function openEditor(url: string): void {
 
 async function main(): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
-  const folder = await prepareFolder(args.folder);
-  const token = await readOrCreateToken(folder).catch((error: unknown) => {
-    throw new UsageError(
-      `Cannot read ${join(folder, '.openstudio/token')}. Delete it or fix its permissions.`,
-      { cause: error },
-    );
-  });
-  const logger = createLogger('warn', {
-    write: (line: string) => {
-      process.stderr.write(line);
-    },
-  });
-  const assets: AppOptions['assets'] =
-    args.devProxy === undefined
-      ? { dir: process.env.OPENSTUDIO_ASSETS || resolve(import.meta.dirname, '../../web/dist') }
-      : { devProxy: args.devProxy };
-  if ('dir' in assets) await checkAssets(assets.dir);
-  const app = createApp({
-    mode: 'local',
-    folder,
-    folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
-    token,
-    version: APP_VERSION,
-    assets,
-    store: createMemoryStore(), // Lane 2/a replaces this with the file store.
-    logger,
-  });
-  const charts = (await readdir(join(folder, 'charts'))).filter(
-    (name) => name.endsWith('.studio.json') && isChartId(name.slice(0, -'.studio.json'.length)),
-  ).length;
-  let server: Awaited<ReturnType<typeof startServer>>;
+  const lock = await takeFolderLock(args.folder, {
+    pid: process.pid,
+    hostname: hostname(),
+    isRunning,
+  }).catch((error: unknown) => folderFailure(args.folder, error));
+  let store: FileStore | undefined;
   try {
-    server = await startServer(app, args.port, args.host);
-  } catch (error) {
-    if (!hasCode(error, 'EADDRINUSE')) throw error;
-    throw new UsageError(`Port ${args.port} is in use. Stop the other program or pass --port.`, {
-      cause: error,
-    });
-  }
-  let stopping = false;
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => {
-      if (stopping) return;
-      stopping = true;
-      const deadline = setTimeout(() => process.exit(0), 5_000);
-      deadline.unref();
-      server.close().then(
-        () => process.exit(0),
-        (error: unknown) => {
-          logFailure(error, 'close failed');
-          process.exit(1);
-        },
+    const folder = await realpath(args.folder);
+    store = await openLocalStore(folder).catch((error: unknown) =>
+      folderFailure(args.folder, error),
+    );
+    await store.purge(Date.now() - RETENTION_MS);
+    const token = await readOrCreateToken(folder).catch((error: unknown) => {
+      throw new UsageError(
+        `Cannot read ${join(folder, '.openstudio/token')}. Delete it or fix its permissions.`,
+        { cause: error },
       );
     });
+    const logger = createLogger('warn', {
+      write: (line: string) => {
+        process.stderr.write(line);
+      },
+    });
+    const assets: AppOptions['assets'] =
+      args.devProxy === undefined
+        ? { dir: process.env.OPENSTUDIO_ASSETS || resolve(import.meta.dirname, '../../web/dist') }
+        : { devProxy: args.devProxy };
+    if ('dir' in assets) await checkAssets(assets.dir);
+    const app = createApp({
+      mode: 'local',
+      folder,
+      folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
+      token,
+      version: APP_VERSION,
+      assets,
+      store,
+      logger,
+    });
+    const charts = (await store.list()).length;
+    let server: Awaited<ReturnType<typeof startServer>>;
+    try {
+      server = await startServer(app, args.port, args.host);
+    } catch (error) {
+      if (!hasCode(error, 'EADDRINUSE')) throw error;
+      throw new UsageError(`Port ${args.port} is in use. Stop the other program or pass --port.`, {
+        cause: error,
+      });
+    }
+    const activeStore = store;
+    const dailyPurge = setInterval(() => {
+      activeStore
+        .purge(Date.now() - RETENTION_MS)
+        .catch((error: unknown) => logFailure(error, 'purge failed'));
+    }, DAY_MS);
+    dailyPurge.unref();
+    let stopping = false;
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+      process.once(signal, () => {
+        if (stopping) return;
+        stopping = true;
+        clearInterval(dailyPurge);
+        const deadline = setTimeout(() => {
+          logFailure(new Error('Shutdown did not finish within five seconds.'), 'close timed out');
+          process.exit(1);
+        }, 5_000);
+        deadline.unref();
+        server
+          .close()
+          .then(() => activeStore.close())
+          .finally(() => lock.release())
+          .then(
+            () => process.exit(0),
+            (error: unknown) => {
+              logFailure(error, 'close failed');
+              process.exit(1);
+            },
+          );
+      });
+    }
+    process.stdout.write(
+      `${startLines({ version: APP_VERSION, folder, charts, port: server.port }).join('\n')}\n`,
+    );
+    if (args.open) openEditor(`http://127.0.0.1:${server.port}/`);
+  } catch (error) {
+    try {
+      await store?.close();
+    } finally {
+      await lock.release();
+    }
+    throw error;
   }
-  process.stdout.write(
-    `${startLines({ version: APP_VERSION, folder, charts, port: server.port }).join('\n')}\n`,
-  );
-  if (args.open) openEditor(`http://127.0.0.1:${server.port}/`);
 }
 
 async function checkAssets(path: string): Promise<void> {
@@ -248,7 +314,8 @@ function logFailure(error: unknown, message: string): void {
 
 if (import.meta.main) {
   main().catch((error: unknown) => {
-    if (error instanceof UsageError) process.stderr.write(`${error.message}\n`);
+    if (error instanceof UsageError || error instanceof FolderLockedError)
+      process.stderr.write(`${error.message}\n`);
     else logFailure(error, 'local server failed');
     process.exitCode = 1;
   });
