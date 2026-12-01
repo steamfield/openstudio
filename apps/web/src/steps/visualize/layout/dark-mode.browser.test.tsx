@@ -188,7 +188,7 @@ test('download embed carries dark mode and renders a matching fallback', async (
   expect(auto.color).toEqual(light.color);
 });
 
-test('a selected canvas note stays open after dark mode remounts', async () => {
+test('a selected canvas note stays selected when dark mode changes in place', async () => {
   const studio = await renderStudio({ hash: '#/visualize/annotate', project: annotatedProject() });
   const chart = await preview(studio).findElement();
   await preview(studio).getByText('Peak', { exact: true }).click();
@@ -196,12 +196,8 @@ test('a selected canvas note stays open after dark mode remounts', async () => {
     .element(studio.getByRole('textbox', { name: 'Text', exact: true }))
     .toHaveValue('Peak');
   const light = chartBackground(chart);
-  await studio.getByRole('tab', { name: 'Layout' }).click();
-  await studio
-    .getByRole('radiogroup', { name: 'Dark mode' })
-    .getByText('Dark', { exact: true })
-    .click();
-  await expect.poll(() => chartBackground(chart), RENDERED_DOWNLOAD).not.toBe(light);
+  const svg = chart.querySelector('svg');
+  expect(svg).not.toBeNull();
   const selectedOutline = () => {
     const svg = chart.querySelector('svg');
     if (!svg) return false;
@@ -210,6 +206,21 @@ test('a selected canvas note stays open after dark mode remounts', async () => {
       (rect) => rect.getAttribute('stroke') === accent,
     );
   };
+  await expect.poll(selectedOutline, RENDERED_DOWNLOAD).toBe(true);
+  await studio.getByRole('tab', { name: 'Layout' }).click();
+  await studio
+    .getByRole('radiogroup', { name: 'Dark mode' })
+    .getByText('Dark', { exact: true })
+    .click();
+  await expect.poll(() => chartBackground(chart), RENDERED_DOWNLOAD).not.toBe(light);
+  await expect.poll(selectedOutline, RENDERED_DOWNLOAD).toBe(true);
+  expect(chart.querySelector('svg')).toBe(svg);
+  await studio
+    .getByRole('radiogroup', { name: 'Dark mode' })
+    .getByText('Light', { exact: true })
+    .click();
+  await expect.poll(() => chartBackground(chart), RENDERED_DOWNLOAD).toBe(light);
+  expect(chart.querySelector('svg')).toBe(svg);
   await expect.poll(selectedOutline, RENDERED_DOWNLOAD).toBe(true);
   await studio.getByRole('tab', { name: 'Annotate' }).click();
   await expect

@@ -16,6 +16,7 @@ export interface Renderer {
   readonly layout: ChartLayout | null;
   update: MountedVisualization['update'];
   destroy(): void;
+  setDarkMode: MountedVisualization['setDarkMode'];
   setInteraction?(mode: MountOptions['interaction']): void;
   select?: MountedVisualization['select'];
   setPlacementTool?: MountedVisualization['setPlacementTool'];

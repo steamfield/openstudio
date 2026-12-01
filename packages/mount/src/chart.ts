@@ -82,6 +82,9 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
     replay() {
       chart.replayEntrance();
     },
+    setDarkMode(mode) {
+      chart.setTheme({ darkMode: mode });
+    },
     destroy() {
       stopReader();
       chart.destroy();

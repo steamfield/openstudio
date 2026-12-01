@@ -31,6 +31,9 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       if (!next) throw new Error('The visualization requires a map spec.');
       instance.update(next);
     },
+    setDarkMode(mode) {
+      instance.setTheme({ darkMode: mode });
+    },
     destroy() {
       instance.destroy();
     },
