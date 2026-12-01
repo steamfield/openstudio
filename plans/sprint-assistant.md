@@ -211,6 +211,7 @@ Test cases:
 
 Demo: `bunx vitest run packages/assistant` passes; `bun run eval:assistant --provider openrouter --model <id> --shape named` runs the 30 cases when the user sets `OPENSTUDIO_EVAL_KEY`.
 Depends on: phase 1
+Scaffold: e3bb9d9
 
 Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest, TurnEvent, NativeTurn, ModelInfo, ProviderId, ProviderError and its kinds), `src/providers.ts` profiles (hosts, adapter, key check path, limited-key page, tested model lists), stubs for the loop, the three adapters and `schema-lowering.ts`, `test/scripted-client.ts` and `test/sse.ts` (fixture replay over a stubbed `fetch`), and the documented-format SSE fixtures in `test/recordings/`. Tests for 2/a to 2/e come from `codex:gpt-6.1-terra` test lanes before dispatch.
 
