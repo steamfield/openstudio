@@ -1,0 +1,136 @@
+/** Presents the first-run explanation and the available provider connection paths. */
+
+import { useState } from 'react';
+import { Button, Checkbox, Field, Notice, NumberField, Select } from '../ui';
+import type { AssistantSession, AssistantView } from './assistant-session';
+import { DEFAULT_SIGN_IN_LIMITS } from './keys/openrouter-pkce';
+import { rememberAllowed } from './keys/vault';
+import { SetupForms } from './SetupForms';
+import { useSignIn } from './useSignIn';
+
+const EXPIRY_OPTIONS = [1, 7, 30, 90, 180, 365].map((days) => ({
+  value: String(days),
+  label: `In ${days} days`,
+}));
+
+/** Renders first-run, waiting, pasted-key and endpoint setup states. */
+export function SetupCard({
+  session,
+  view,
+  save,
+}: {
+  session: AssistantSession;
+  view: AssistantView;
+  save(): Promise<boolean>;
+}) {
+  const [page, setPage] = useState<'first' | 'paste' | 'endpoint'>('first');
+  const [remember, setRemember] = useState(false);
+  const [limitUsd, setLimitUsd] = useState(DEFAULT_SIGN_IN_LIMITS.limitUsd);
+  const [expiry, setExpiry] = useState(String(DEFAULT_SIGN_IN_LIMITS.expiresInDays));
+  const mayRemember = rememberAllowed(location.hostname);
+  const checking = view.connection.state === 'checking';
+  const signIn = useSignIn(
+    session,
+    { limitUsd, expiresInDays: Number(expiry) },
+    remember && mayRemember,
+    save,
+  );
+  const rememberControl = (
+    <Checkbox
+      label="Remember on this device"
+      value={remember}
+      onChange={setRemember}
+      isDisabled={!mayRemember || checking || signIn.waiting || view.readOnly}
+      description="Off, the key is gone when this tab closes. On, it stays in this browser, encrypted, until you forget it."
+    />
+  );
+  const sameTabControl = (
+    <Button variant="text" onPress={signIn.sameTab}>
+      Open OpenRouter in this tab
+    </Button>
+  );
+  return (
+    <div className="flex flex-col gap-3 p-3">
+      {signIn.error && <Notice tone="danger" title={signIn.error} />}
+      {signIn.waiting ? (
+        <>
+          <h3 className="type-headline-small text-ink">Finish in the OpenRouter window</h3>
+          <p className="type-body text-ink-2">
+            Sign in there and approve the key. This panel picks it up as soon as you do.
+          </p>
+          <Button onPress={signIn.cancel}>Cancel</Button>
+          <p className="type-caption text-muted">No window? Your browser may have blocked it.</p>
+          {sameTabControl}
+        </>
+      ) : page === 'first' ? (
+        <>
+          <h3 className="type-headline-small text-ink">Ask for a change in plain words</h3>
+          <p className="type-body text-ink-2">
+            The assistant changes this chart with the same controls you see on the right, lists each
+            change under its reply, and Undo takes it back.
+          </p>
+          <p className="type-body text-ink-2">
+            Each request goes from this browser straight to the provider you connect, with the
+            chart’s settings, column names and types, number ranges and category values.
+          </p>
+          <p className="type-body text-ink-2">
+            No rows are sent unless you turn that on for a chart, and OpenStudio never sees your key
+            or your requests.
+          </p>
+          <h4 className="type-label-strong border-t border-line-strong pt-3 text-ink">
+            Connect a provider
+          </h4>
+          <Field label="Spend limit" layout="stack">
+            <NumberField
+              label="Spend limit in US dollars"
+              value={limitUsd}
+              onChange={(value) => {
+                if (value !== null) setLimitUsd(value);
+              }}
+              minValue={0.01}
+              maxValue={999999.99}
+              step={0.01}
+              unit="USD"
+              isRequired
+            />
+          </Field>
+          <Field label="Key expires" layout="stack">
+            <Select
+              label="Key expires"
+              value={expiry}
+              options={EXPIRY_OPTIONS}
+              onChange={setExpiry}
+            />
+          </Field>
+          <Button variant="primary" onPress={signIn.signIn} isDisabled={checking || view.readOnly}>
+            Sign in with OpenRouter
+          </Button>
+          <p className="type-caption text-muted">
+            OpenRouter opens in a new window and makes a key with this limit and expiry. You can
+            change both there.
+          </p>
+          {signIn.error && sameTabControl}
+          {rememberControl}
+          {view.connectError && <Notice tone="danger" title={view.connectError} />}
+          <p className="type-body text-ink-2">
+            Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on this
+            computer?
+          </p>
+          <div className="flex gap-2">
+            <Button onPress={() => setPage('paste')}>Paste a key</Button>
+            <Button onPress={() => setPage('endpoint')}>Use an endpoint</Button>
+          </div>
+        </>
+      ) : (
+        <SetupForms
+          endpoint={page === 'endpoint'}
+          view={view}
+          session={session}
+          remember={remember && mayRemember}
+          rememberControl={rememberControl}
+          onBack={() => setPage('first')}
+        />
+      )}
+    </div>
+  );
+}

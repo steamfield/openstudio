@@ -1,0 +1,261 @@
+/** Drives the panel through real editor commands and the custom provider's recorded network. */
+
+import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
+import suggestions from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
+import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
+import { afterEach, expect, it, vi } from 'vitest';
+import { openStore } from '../store/open-store';
+import { holdChartLock } from '../test/chart-lock';
+import { renderStudio } from '../test/studio';
+import { forgetKey } from './keys/vault';
+
+const STOPPED = 'Stopped. The changes made before that are kept as one step you can undo.';
+const encoder = new TextEncoder();
+afterEach(async () => {
+  await forgetKey('custom');
+  vi.restoreAllMocks();
+});
+
+async function panel(responses: (() => Response)[] = []) {
+  const original = globalThis.fetch;
+  const bodies: unknown[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
+    bodies.push(await request.json());
+    const next = responses.shift();
+    if (!next) throw new Error('No recorded provider response remains.');
+    return next();
+  });
+  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  await studio
+    .getByRole('textbox', { name: 'Base URL', exact: true })
+    .fill('http://localhost:11434/v1');
+  await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  const log = studio.getByRole('log');
+  return { ...studio, request, log, bodies };
+}
+function replay(exchange: RecordedExchange) {
+  return () =>
+    sseResponse(
+      exchange.events.map(({ frame }) => frame),
+      exchange.status,
+    );
+}
+function held() {
+  let controller: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({
+    start(next) {
+      controller = next;
+    },
+  });
+  return {
+    response: () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
+    push: (frame: string) => controller.enqueue(encoder.encode(frame)),
+    end: () => {
+      controller.enqueue(
+        encoder.encode(
+          'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+        ),
+      );
+      controller.close();
+    },
+  };
+}
+const delta = (text: string) =>
+  `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] })}\n\n`;
+
+it('Enter sends trimmed multiline text, clears and focuses the field, and blank cannot send', async () => {
+  const live = held();
+  const studio = await panel([live.response]);
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  await studio.request.fill('   ');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.log).toHaveTextContent('');
+  await studio.request.fill('  First line');
+  await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+  await studio.userEvent.keyboard('Second line  {Enter}');
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Your request' }))
+    .toHaveTextContent('YouFirst line Second line');
+  await expect
+    .poll(() => studio.log.getByRole('article', { name: 'Your request' }).element().textContent)
+    .toEqual('YouFirst line\nSecond line');
+  await expect.element(studio.request).toHaveValue('');
+  await expect.element(studio.request).toHaveFocus();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'true');
+  await expect
+    .element(studio.getByRole('status', { name: 'Working' }))
+    .toHaveTextContent('Working');
+  await studio.request.fill('Draft for later');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.request).toHaveValue('Draft for later');
+  await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
+  live.end();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await expect.element(studio.getByRole('status', { name: 'Working' })).not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Stop', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('deltas append in order without changing earlier turns, and Stop returns focus and keeps its changes', async () => {
+  const live = held();
+  const next = held();
+  const studio = await panel([...title.exchanges.map(replay), live.response, next.response]);
+  await studio.request.fill('Set a title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”Undo',
+    );
+  await studio.request.fill('Explain');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log.getByRole('button', { name: 'Undo', exact: true }))
+    .not.toBeInTheDocument();
+  live.push(delta('First.'));
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst.Working',
+    );
+  live.push(delta(' Second.'));
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst. Second.Working',
+    );
+  await studio.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect.element(studio.request).toHaveFocus();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistant${STOPPED}`,
+    );
+  await studio.request.fill('Again');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistant${STOPPED}YouAgainAssistantWorking`,
+    );
+  next.end();
+});
+
+it('only the latest settled reply with changes offers Undo, and undo restores its whole step', async () => {
+  const second = title.exchanges.map(
+    (exchange) => () =>
+      sseResponse(
+        exchange.events.map(({ frame }) =>
+          frame
+            .replaceAll('Assistant title', 'Second title')
+            .replaceAll('Updated the title.', 'Updated again.'),
+        ),
+        exchange.status,
+      ),
+  );
+  const studio = await panel([
+    ...title.exchanges.map(replay),
+    ...second,
+    () =>
+      sseResponse([
+        delta('No changes.'),
+        'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+      ]),
+  ]);
+  for (const text of ['First', 'Second']) {
+    await studio.request.fill(text);
+    await studio.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  }
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'YouFirstAssistantUpdated the title.Set the title to “Assistant title”YouSecondAssistantUpdated again.Set the title to “Second title”Undo',
+    );
+  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.log.getByRole('button', { name: 'Undo', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.request.fill('No edits');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'YouFirstAssistantUpdated the title.Set the title to “Assistant title”YouSecondAssistantUpdated again.Set the title to “Second title”YouNo editsAssistantNo changes.',
+    );
+});
+
+it('shows title options, applies Use this, previews the exact next body and forgets the connection', async () => {
+  const live = held();
+  const studio = await panel([...suggestions.exchanges.map(replay), live.response]);
+  await studio.request.fill('Suggest a title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('YouSuggest a titleAssistantHere are two options.');
+  await expect.element(studio.getByText('Revenue by company', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('Big Tech revenue', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Use this', exact: true }).nth(1).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Big Tech revenue, document menu', exact: true }))
+    .toBeVisible();
+  await studio.getByText('Send rows for this chart', { exact: true }).click();
+  await expect
+    .element(studio.getByRole('switch', { name: 'Send rows for this chart', exact: true }))
+    .toBeChecked();
+  await expect
+    .element(studio.getByText('Rows are sent for this chart.', { exact: true }))
+    .toBeVisible();
+  await studio.request.fill('Explain the data');
+  await studio.getByRole('button', { name: 'See what is sent', exact: true }).click();
+  const body = studio
+    .getByRole('region', { name: 'Request body', exact: true })
+    .element().textContent;
+  await studio
+    .getByRole('button', { name: 'Close What is sent to Custom endpoint', exact: true })
+    .click();
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => studio.bodies.at(-1)).toEqual(JSON.parse(body ?? ''));
+  live.end();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .toBeVisible();
+  await expect.element(studio.request).toBeDisabled();
+});
+
+it('a viewer keeps the composer disabled and never gets reply Undo', async () => {
+  const studio = await panel(title.exchanges.map(replay));
+  await studio.request.fill('Set a title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  await holdChartLock(chart.id);
+  await studio.getByRole('link', { name: 'Assistant title', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .toBeDisabled();
+  await expect.element(studio.getByText(/This chart is open in another tab/)).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Forget key', exact: true }))
+    .toBeDisabled();
+  await expect
+    .element(studio.getByRole('log').getByRole('button', { name: 'Undo', exact: true }))
+    .not.toBeInTheDocument();
+});

@@ -7,6 +7,7 @@ import { refineOf } from '@openstudio/core/refine/controls';
 import { useClearPart } from '../../../editor/canvas/useCanvasParts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { SectionMarkContext } from '../../../ui';
+import { changeSection } from '../change-section';
 import { AreasSection } from './AreasSection';
 import { AxisSection } from './AxisSection';
 import { BarsSection } from './BarsSection';
@@ -20,7 +21,7 @@ import { SortingSection } from './SortingSection';
 
 /** Shows only the declared controls, in section order. @throws Error When color resolution fails. */
 export function RefineSections({ chart }: { chart: ChartSpec }) {
-  const { state } = useEditor();
+  const { state, dispatch } = useEditor();
   const clearPart = useClearPart();
   const sections = refineOf(chart);
   const target = refineTargetOf(
@@ -29,21 +30,34 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
     sections.map(({ section }) => section),
     sections,
   );
+  const markedSection =
+    state.markedChange && changeSection(state.markedChange.operation, chart).section;
+  const targetSection = target?.section ?? markedSection;
   const mark = state.selectedPart
     ? {
         clearLabel: 'Clear the selection',
         onClear: clearPart,
         revealKey: formatRef(state.selectedPart),
       }
-    : null;
+    : state.markedChange
+      ? {
+          clearLabel: 'Clear the mark',
+          onClear: () => dispatch({ type: 'changeMarked', change: null }),
+          revealKey: state.markedChange.key,
+        }
+      : null;
   return sections.map(({ section, operations }) => (
-    <SectionMarkContext.Provider key={section} value={target?.section === section ? mark : null}>
+    <SectionMarkContext.Provider key={section} value={targetSection === section ? mark : null}>
       {section === 'axes' ? (
         <div>
           {(['x', 'y'] as const).map((axis) => (
             <SectionMarkContext.Provider
               key={axis}
-              value={target?.section === 'axes' && target.axis === axis ? mark : null}
+              value={
+                targetSection === 'axes' && (target?.section !== 'axes' || target.axis === axis)
+                  ? mark
+                  : null
+              }
             >
               <AxisSection chart={chart} operations={operations} axis={axis} />
             </SectionMarkContext.Provider>

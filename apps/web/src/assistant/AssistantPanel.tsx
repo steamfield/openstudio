@@ -1,19 +1,186 @@
-/** The assistant panel. A placeholder until lane 4/b builds it. */
+/** Composes the assistant's connection, transcript, request and provider controls. */
 
-import { Button } from '../ui';
+import { PROVIDERS } from '@openstudio/assistant/providers';
+import type { ReplyChange } from '@openstudio/core/assistant/transcript';
+import { formatRef, refLabel } from '@openstudio/core/chart-ref';
+import { useCallback, useState } from 'react';
+import { useStickToBottom } from 'use-stick-to-bottom';
+import { useEditor } from '../editor/EditorProvider';
+import { changeSection } from '../steps/visualize/change-section';
+import { Button, Field, Notice, Select, TextField } from '../ui';
+import { Composer } from './Composer';
+import { Conversation } from './Conversation';
+import { SentDialog } from './SentDialog';
+import { SetupCard } from './SetupCard';
+import { useAssistant } from './useAssistant';
 
 /** What the shell passes the panel. */
 export interface AssistantPanelProps {
   onClose(): void;
 }
 
-/** Renders the assistant panel region. */
+/** Renders the assistant panel region using the open chart's session. */
 export default function AssistantPanel({ onClose }: AssistantPanelProps) {
+  const { view, session } = useAssistant();
+  const editor = useEditor();
+  const [draft, setDraft] = useState('');
+  const [showSent, setShowSent] = useState(false);
+  const [currentChange, setCurrentChange] = useState<ReplyChange>();
+  const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
+  const connected = view.connection.state === 'connected' ? view.connection : undefined;
+  const context = {
+    selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
+  };
+  function send() {
+    session.send(draft.trim(), context);
+    setDraft('');
+    void bottom.scrollToBottom({ animation: 'instant' });
+  }
+  const openChange = useCallback(
+    (change: ReplyChange) => {
+      setCurrentChange(change);
+      editor.dispatch({
+        type: 'changeMarked',
+        change: { operation: change.operation, key: crypto.randomUUID() },
+      });
+      const target = changeSection(change.operation, editor.spec);
+      const area = change.operation.split('.')[0];
+      editor.navigate(
+        area === 'data' || area === 'recipe'
+          ? { name: 'data' }
+          : { name: 'visualize', tab: target.tab },
+      );
+    },
+    [editor.dispatch, editor.navigate, editor.spec],
+  );
   return (
-    <section aria-label="Assistant" className="flex flex-col gap-2 p-3">
-      <Button variant="secondary" onPress={onClose}>
-        Close
-      </Button>
+    <section aria-label="Assistant" className="flex h-full min-h-0 flex-col bg-canvas">
+      <header className="flex min-h-10 items-center gap-2 border-b border-line pr-1 pl-3">
+        <h2 className="type-label-strong flex-1 text-ink">Assistant</h2>
+        <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
+      </header>
+      {!connected && (
+        <div className="min-h-0 flex-1 overflow-auto">
+          <SetupCard
+            view={view}
+            session={session}
+            save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
+          />
+        </div>
+      )}
+      {(connected || view.transcript.entries.length > 0) && (
+        <Conversation
+          entries={view.transcript.entries}
+          bottom={bottom}
+          undoReplyId={view.readOnly ? undefined : view.undoReplyId}
+          onUndo={session.undo}
+          onChange={openChange}
+          currentChange={editor.state.markedChange ? currentChange : undefined}
+        />
+      )}
+      {view.suggestions && (
+        <div className="flex flex-col gap-2 px-3 py-2">
+          {view.suggestions.options.map((option) => (
+            <div key={option} className="flex items-start gap-2">
+              <p className="type-body flex-1 text-ink">{option}</p>
+              <Button
+                isDisabled={view.readOnly || view.running}
+                onPress={() => session.applySuggestion(option)}
+              >
+                Use this
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      {!connected && (
+        <div className="px-3">
+          <Notice title="The assistant needs a connection. Everything else works offline." />
+        </div>
+      )}
+      <Composer
+        value={draft}
+        selected={
+          editor.state.selectedPart
+            ? refLabel(editor.state.selectedPart, editor.state.history.present)
+            : undefined
+        }
+        onChange={setDraft}
+        disabled={!connected || view.readOnly}
+        running={view.running}
+        sendRows={view.sendRows}
+        onSend={send}
+        onStop={session.stop}
+        onRows={session.setSendRows}
+        onPreview={() => setShowSent(true)}
+      />
+      {connected && (
+        <footer className="flex flex-col gap-1 border-t border-line px-3 py-2">
+          {connected.key.provider === 'custom' ? (
+            <CustomModel
+              key={connected.model}
+              model={connected.model}
+              onChoose={session.chooseModel}
+              disabled={view.readOnly || view.running}
+            />
+          ) : (
+            <Select
+              label="Model"
+              value={connected.model}
+              options={connected.models.map((model) => ({ value: model.id, label: model.label }))}
+              onChange={session.chooseModel}
+              isDisabled={view.readOnly || view.running}
+            />
+          )}
+          {view.costUsd !== undefined && (
+            <p className="type-caption text-muted">This conversation: ${view.costUsd.toFixed(3)}</p>
+          )}
+          <div className="flex items-center gap-2">
+            <p className="type-caption flex-1 text-muted">
+              {PROVIDERS[connected.key.provider].label}
+              {connected.key.label ? ` key ${connected.key.label}` : ''},{' '}
+              {connected.key.remembered ? 'remembered on this device' : 'this tab only'}
+            </p>
+            <Button variant="text" onPress={() => void session.forget()} isDisabled={view.readOnly}>
+              Forget key
+            </Button>
+          </div>
+        </footer>
+      )}
+      {showSent && (
+        <SentDialog
+          preview={session.preview(draft, context)}
+          provider={connected ? PROVIDERS[connected.key.provider].label : undefined}
+          onClose={() => setShowSent(false)}
+        />
+      )}
     </section>
+  );
+}
+
+/** Commits an endpoint model on blur so typing does not start a conversation per keystroke. */
+function CustomModel({
+  model,
+  onChoose,
+  disabled,
+}: {
+  model: string;
+  onChoose(model: string): void;
+  disabled: boolean;
+}) {
+  const [draft, setDraft] = useState(model);
+  return (
+    <Field label="Model" layout="stack" help="Untested. The model must support tool calls.">
+      <TextField
+        label="Model"
+        value={draft}
+        onChange={setDraft}
+        isDisabled={disabled}
+        onBlur={() => {
+          if (draft.trim()) onChoose(draft.trim());
+          else setDraft(model);
+        }}
+      />
+    </Field>
   );
 }

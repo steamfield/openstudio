@@ -284,3 +284,38 @@ it('stores a placement tool and clears it only when leaving Annotate or opening 
   ).toBeNull();
   expect(editorReducer(armed, { type: 'imported' }).placementTool).toBeNull();
 });
+
+describe('assistant change marks', () => {
+  const change = { operation: 'axis.setTitle', key: 'press-1' } as const;
+  it('marks a section in a viewer without changing the chart or arming autosave', () => {
+    const state = { ...initialEditorState(), access: 'viewer' as const };
+    expect(editorReducer(state, { type: 'changeMarked', change })).toEqual({
+      ...state,
+      selectedPart: null,
+      markedChange: change,
+    });
+  });
+  const before = titled('Before');
+  const after = titled('After');
+  const actions: EditorAction[] = [
+    { type: 'chartOpened', project: after, revision: 1 },
+    { type: 'imported' },
+    { type: 'outsideChartChanged', project: after, base: before },
+    { type: 'undone' },
+    { type: 'redone' },
+    { type: 'partSelected', part: { kind: 'axis', axis: 'y' } },
+  ];
+  for (const action of actions)
+    it(`${action.type} clears the change mark`, () => {
+      const state = { ...withHistory(before, after), unsavedSince: null };
+      if (action.type === 'outsideChartChanged')
+        state.history = { past: [], present: before, future: [] };
+      if (action.type === 'redone')
+        state.history = { past: [], present: before, future: [{ project: after, label: 'Edit' }] };
+      const baseline = editorReducer(state, action);
+      expect(editorReducer({ ...state, markedChange: change }, action)).toEqual({
+        ...baseline,
+        markedChange: null,
+      });
+    });
+});

@@ -1,0 +1,237 @@
+/** Verifies real scroll geometry and inspector links while the provider streams. */
+import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
+import { sseResponse } from '@openstudio/assistant/test/sse';
+import { afterEach, expect, it, vi } from 'vitest';
+import { renderStudio } from '../test/studio';
+import { forgetKey } from './keys/vault';
+
+const STOPPED = 'Stopped. The changes made before that are kept as one step you can undo.';
+const encoder = new TextEncoder();
+afterEach(async () => {
+  await forgetKey('custom');
+  vi.restoreAllMocks();
+});
+
+function held() {
+  let writer: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      writer = controller;
+    },
+  });
+  return {
+    response: () => new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
+    text: (text: string) =>
+      writer.enqueue(
+        encoder.encode(
+          `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: text }, finish_reason: null }] })}\n\n`,
+        ),
+      ),
+    end: () => {
+      writer.enqueue(
+        encoder.encode(
+          'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+        ),
+      );
+      writer.close();
+    },
+  };
+}
+async function connected(responses: (() => Response)[]) {
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
+    const next = responses.shift();
+    if (!next) throw new Error('No recorded provider response remains.');
+    return next();
+  });
+  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  await studio
+    .getByRole('textbox', { name: 'Base URL', exact: true })
+    .fill('http://localhost:11434/v1');
+  await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  return { ...studio, request, log: studio.getByRole('log') };
+}
+
+it('pins streaming text, preserves a scrolled-up reader, jumps instantly and re-pins on send', async () => {
+  const live = held();
+  const second = held();
+  const studio = await connected([live.response, second.response]);
+  await studio.request.fill('Long reply');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  const log = studio.log.element();
+  const gap = () => log.scrollHeight - log.scrollTop - log.clientHeight;
+  let text = Array.from({ length: 60 }, (_, i) => `Line ${i}\n`).join('');
+  live.text(text);
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(`Assistant${text.replaceAll('\n', ' ').trim()} Working`);
+  await expect.poll(gap).toBeLessThanOrEqual(1);
+  await expect
+    .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
+    .not.toBeInTheDocument();
+  log.scrollTop -= 200;
+  await expect
+    .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
+    .toBeVisible();
+  const escaped = log.scrollTop;
+  live.text('More text\n'.repeat(20));
+  text += 'More text\n'.repeat(20);
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(`Assistant${text.replaceAll('\n', ' ').trim()} Working`);
+  expect(log.scrollTop).toBe(escaped);
+  await studio.getByRole('button', { name: 'Jump to latest', exact: true }).click();
+  await expect.poll(gap).toBeLessThanOrEqual(1);
+  live.text('Still pinned\n'.repeat(20));
+  text += 'Still pinned\n'.repeat(20);
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(`Assistant${text.replaceAll('\n', ' ').trim()} Working`);
+  await expect.poll(gap).toBeLessThanOrEqual(1);
+  await expect
+    .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
+    .not.toBeInTheDocument();
+  live.end();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  log.scrollTop -= 200;
+  await expect
+    .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
+    .toBeVisible();
+  await studio.request.fill('Next request');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(gap).toBeLessThanOrEqual(1);
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Your request' }).last())
+    .toHaveTextContent('YouNext request');
+  await expect
+    .element(studio.getByRole('button', { name: 'Jump to latest', exact: true }))
+    .not.toBeInTheDocument();
+  second.end();
+});
+
+it('shows Working after a change without text and Stop keeps the change as an undoable reply', async () => {
+  const live = held();
+  const studio = await connected([
+    () => sseResponse(title.exchanges[0].events.map(({ frame }) => frame)),
+    live.response,
+  ]);
+  await studio.request.fill('Set a title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('YouSet a titleAssistantSet the title to “Assistant title”Working');
+  await expect
+    .element(studio.getByRole('status', { name: 'Working', exact: true }))
+    .toHaveTextContent('Working');
+  await studio.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'YouSet a titleAssistantStopped. The changes made before that are kept as one step you can undo.Set the title to “Assistant title”Undo',
+    );
+  await expect.element(studio.request).toHaveFocus();
+  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .element(
+      studio.getByRole('button', {
+        name: 'Amazon pulls away from its peers, document menu',
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+});
+
+it('change links open Annotate and reveal Refine sections, and undo clears the mark', async () => {
+  const axisCall = title.exchanges[0].events.map(({ frame }) => {
+    if (!frame.startsWith('data: {')) return frame;
+    const chunk = JSON.parse(frame.slice(6));
+    const call = chunk.choices?.[0]?.delta?.tool_calls?.[0];
+    if (call) {
+      call.function.name = 'axis_setTitle';
+      call.function.arguments = JSON.stringify({ axis: 'y', title: 'Income' });
+    }
+    return `data: ${JSON.stringify(chunk)}\n\n`;
+  });
+  const studio = await connected([
+    ...title.exchanges.map(
+      (exchange) => () => sseResponse(exchange.events.map(({ frame }) => frame)),
+    ),
+    () => sseResponse(axisCall),
+    () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
+  ]);
+  await studio.request.fill('Set a title');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await studio.log
+    .getByRole('button', { name: 'Set the title to “Assistant title”', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title', exact: true }))
+    .toHaveValue('Assistant title');
+  await studio.request.fill('Name the axis');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log.getByRole('list', { name: 'What changed', exact: true }).last())
+    .toHaveTextContent('Set the vertical axis title to “Income”');
+  await studio.log
+    .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('tab', { name: 'Refine', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect
+    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }).first())
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: /^Vertical axis/ }))
+    .toHaveAttribute('aria-expanded', 'true');
+  await studio.getByRole('button', { name: /^Vertical axis/ }).click();
+  await studio.log
+    .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
+    .click();
+  await expect
+    .element(studio.getByRole('button', { name: /^Vertical axis/ }))
+    .toHaveAttribute('aria-expanded', 'true');
+  await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('Enter during IME composition keeps the draft without sending', async () => {
+  const studio = await connected([]);
+  await studio.request.fill('日本語');
+  studio.request.element().dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      isComposing: true,
+      cancelable: true,
+    }),
+  );
+  await expect.element(studio.request).toHaveValue('日本語');
+  await expect.element(studio.log).toHaveTextContent('');
+});
+
+it('a manual inspector edit stops a reply without taking focus out of that field', async () => {
+  const live = held();
+  const studio = await connected([live.response]);
+  await studio.request.fill('Wait');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  const titleField = studio.getByRole('textbox', { name: 'Title', exact: true });
+  await titleField.fill('Manual title');
+  await expect.element(studio.log).toHaveTextContent(`YouWaitAssistant${STOPPED}`);
+  await expect.element(titleField).toHaveFocus();
+});

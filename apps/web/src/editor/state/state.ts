@@ -19,6 +19,7 @@ import {
   undoHistory,
 } from '@openstudio/core/history';
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
+import type { OperationName } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
@@ -127,6 +128,8 @@ export interface EditorState {
   tableColumn: TableColumnSelection | null;
   /** The chart part selected on the canvas, or null. */
   selectedPart: ChartRef | null;
+  /** The assistant change whose inspector section is revealed; each press has a fresh key. */
+  markedChange: { operation: OperationName; key: string } | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
   /** Numeric ticks drawn in the canonical layout. */
@@ -180,6 +183,7 @@ export function initialEditorState(): EditorState {
     diagnostics: [],
     tableColumn: null,
     selectedPart: null,
+    markedChange: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -212,6 +216,7 @@ export type EditorAction =
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
+  | { type: 'changeMarked'; change: { operation: OperationName; key: string } | null }
   | { type: 'partSelected'; part: ChartRef }
   | { type: 'partDeselected'; part: ChartRef }
   | { type: 'placementReported'; ids: string[] }
@@ -279,6 +284,7 @@ function restoreHistory(state: EditorState, history: NamedHistory): EditorState 
   if (next === state) return state;
   return {
     ...next,
+    markedChange: null,
     tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec),
     selectedPart: partAfterHistory(next.selectedPart, history.present.spec),
   };
@@ -305,6 +311,7 @@ function openedProject(
     selectionResets: state.selectionResets + 1,
     tableColumn: null,
     selectedPart: null,
+    markedChange: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -336,6 +343,7 @@ const documentReducers = {
               present: project,
             },
       patch: null,
+      markedChange: null,
       dialog: state.dialog === 'fix' ? null : state.dialog,
       saveStatus: 'saved',
       saveFailureKind: null,
@@ -370,6 +378,7 @@ const documentReducers = {
     selectionResets: state.selectionResets + 1,
     tableColumn: null,
     selectedPart: null,
+    markedChange: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -380,6 +389,7 @@ const documentReducers = {
 
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
+  changeMarked: (state, { change }) => ({ ...state, markedChange: change, selectedPart: null }),
   tableColumnSelected: (state, { selection }) => ({ ...state, tableColumn: selection }),
 } satisfies Partial<ActionReducers>;
 
@@ -390,6 +400,10 @@ const reducers: ActionReducers = {
   ...inspectorReducers,
   ...canvasReducers,
   ...partReducers,
+  partSelected: (state, action) => ({
+    ...partReducers.partSelected(state, action),
+    markedChange: null,
+  }),
   ...overlayReducers,
 };
 
