@@ -1,0 +1,273 @@
+# Plan: themes
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.10/shared/scripts/plan_graph.py
+Started: 2026-11-30. Timebox: none. Landing branch: deliver/themes, cut from main at 7487f11 (OpenChart 9.6.1), in the landing worktree `/Users/riley/Projects/openstudio/.claude/worktrees/themes`. The OpenChart phase runs in `/Users/riley/Projects/openchart` on its own landing branch `deliver/themes`, cut from OpenChart main at 5cda8428 (9.6.1).
+Gate: `rr gate` (lint, typecheck, vitest and Playwright sharded across hosts), or locally `bun run lint && bun run typecheck && bun run test && bun run test:e2e` (about 240 s). Before the merge to main also `STUDIO_TEST_BASE_PATH=/openstudio/ bun run test:e2e`, which is what CI's Linux job runs. Filtered tests: `bunx vitest run <path or pattern>`; one Playwright spec: `STUDIO_TEST_PORT=<port> bunx playwright test e2e/<name>.spec.ts`. Typecheck: `bun run typecheck`.
+Runner: `rr gate` for the full gate; plain filtered commands inside lanes, never the full suite.
+Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromium`.
+Suppressions: biome-ignore, @ts-expect-error, test.fixme
+Manifests: bun.lock
+
+Product plan: [10 Themes, branding and locale](10-themes-and-branding.md). Technical RFC: [technical/10-themes-and-branding.md](technical/10-themes-and-branding.md) (reviewed 2026-11-29, refreshed against main and OpenChart 9.6.1 on 2026-11-30). Design boards: `Layout`, `ThemeColors`, `ThemeType`, `ThemeDialogs`, `ThemeChecks` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), mirrored in `plans/design/mocks/`. `ThemePhone` is out of scope (the editor is laptop-only). Consumes RFC 11 ([technical/11-export-and-embed-bundle.md](technical/11-export-and-embed-bundle.md)): `packages/mount`, the `svg-with-fonts` export and Download embed's fonts. Index of all plans: [README.md](README.md).
+
+Progress (updated at every landing, here, in RFC 10's row of plans/README.md and in the RFC's Status line): plan written and critiqued; phase 1 not started.
+
+Lanes run as Codex delegates through foreman (`foreman start <name> --new-worktree --from <scaffold sha> --setup "<worktree setup>" --contract <file> --write --model <model> --wait`, in the background). Models: `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled ones, never a 6.2 model. Each contract carries the lane brief below, names `.claude/rules/testing.md`, the RFC sections and the boards to read, and asks for a "Read" line per document in the hand-off. The contract drops foreman's in-run Codex review: every lane gets a lane review by a `ce:code-reviewer` agent on opus, phase 1 gets an opus phase boundary review, and the final review is opus. The orchestrator reads every diff and runs `check-lane` and the gate before merging. Files and folders move only with `git mv` or a script looping it. A test that exposes a product bug means fixing the product, never reshaping fixtures or setup to pass. Any `expect.poll` that waits on an off-screen render, a font load or a download uses `RENDERED_DOWNLOAD` from `apps/web/src/test/document-menu.ts`. No pixel comparisons: compare SVG text boxes, fills and `FontFace` status, as `drawingOf` and `drift` in `e2e/support/embed.ts` do.
+
+## Spec
+
+A chart's theme becomes a named, stored thing: authors pick Clarity, a built-in (Broadsheet, Wire, High contrast) or their organization's theme in Layout, set dark mode, and get the default theme on every new chart born from data or a sample; designers build themes in a theme editor with a live four-chart sheet, upload WOFF2 fonts, import, export and back them up; charts that follow a changed or missing theme say so and keep their look until applied. The engine pieces RFC 10 needs (title font, logo, locale, source prefix, header and footer alignment, dark pairs for continuous palettes) land in OpenChart in this run as general features and are then exposed in the editor.
+
+In scope: RFC 10 phases 1 to 4 as refreshed on 2026-11-30, re-cut by dependency into the phases below; an OpenChart phase that implements and releases Engine work items 1 to 6; uploaded fonts in image exports and Download embed (no longer engine-gated); the theme muted color field (shipped as `ThemeConfig.colors.muted`).
+Out of scope: the editor phone layout (`ThemePhone`); RFC 11 phase 4's HTML table fallback (waits on an RFC 21 item not in this run); RFC 12's server `ThemeStore`, RFC 15's permissions and republish; dark editor chrome.
+Settled decisions (2026-11-29, not reopened): project files carry no font files; a required attestation checkbox at upload ("I may embed this font in published charts"); Broadsheet, Wire and High contrast are the three built-ins; 2 MB per font file and four files per theme.
+Decisions (2026-11-30, this run): the engine items land in OpenChart in this run on a parallel track and ship under the standing release permission; RFC 11 phase 4 (dark mode and theme fonts in the embed) is put to the user once phase 1 tags.
+Assumptions (the user can override):
+- Phase 1 is the theme model, theme storage and dark mode end to end, not the whole of RFC phase 1. RFC phase 1's three lanes cannot run together: the Layout list calls the store and the core functions the other two lanes write. Dark mode is the end-to-end slice (control, operation, canvas, export, embed); picking a theme is phase 3.
+- Built-in fonts: Broadsheet sets Source Serif 4 (OFL, the family OpenChart's `essay` preset names), vendored in the phase 1 scaffold as `apps/web/src/assets/fonts/SourceSerif4-Variable.woff2` (Latin subset, from `@fontsource-variable/source-serif-4` 5.3.1) with an `@font-face` named "Source Serif 4", the family OpenChart's `essay` preset names, matching how the repo vendors Newsreader and Inter; Wire and High contrast set Inter, which is already bundled. Wire's compactness comes from sizes and spacing, not a mono face (OpenChart's `wire` preset asks for JetBrains Mono, which reads as code in a newsroom dashboard).
+- Reserved built-in ids are refused by `ThemeStore.put` and `delete` with `ThemeNotAllowedError` ("Built-in themes cannot be changed. Duplicate it to edit."), the same refusal RFC 15 uses for permissions.
+- The new `GridList` primitive gets its row in DESIGN.md's component table in the phase 1 scaffold; the design system artifact (https://claude.ai/artifact/JALGhkALph8ja4FSh4xVHr) gains it as orchestrator work during phase 1, before phase 3 uses it in Layout.
+- The muted color field (Colors, under Grid lines, same `ColorField` row) is not on the `ThemeColors` board. The board gains it before phase 4 starts (orchestrator work during phase 3).
+- Lanes write their own tests from the test-case lists (Codex delegates, each new test seen failing once), as in the export-embed sprint; the orchestrator reads them against the lists before merging.
+Error model: as RFC 10 "Errors". Expected refusals are typed errors (`ThemeFormatError extends ProjectFormatError`, `StaleThemeError` carrying `current`, `ThemeNotFoundError`, `ThemeNotAllowedError`, `StoreFullError`, `OperationInputError`, `OperationRefusedError`) shown inline at the control that caused them with the RFC's sentences. Standing conditions (theme updated, theme missing, theme database in memory, default missing, fallback font) are `Notice` rows with `isLive={false}`, never alerts, and never change rendering. Unexpected store failures log one `console.error` in `themes/` and show "Themes could not be loaded. Reload the page to try again." with built-ins still listed.
+
+## Contracts (scaffold commit)
+
+Layout (bare editor folders are under `apps/web/src/`):
+
+    packages/core/src/theme/types.ts        StudioTheme, ThemeFont, ThemeInput, ChartTheme, DarkModeSetting, BUILT_IN_IDS; types only
+    packages/core/src/theme/dark-mode.ts    darkModeOf(project) and exportDarkMode(mode); implemented in the scaffold
+    packages/core/src/theme/parse.ts        parseTheme, ThemeFormatError; validates a theme body or file
+    packages/core/src/theme/chart-theme.ts  chartTheme, withTheme, themeIsCurrent; a chart's relation to a theme; pure
+    packages/core/src/theme/built-in.ts     BUILT_IN_THEMES, CLARITY_SNAPSHOT, builtInTheme; the four themes in code
+    packages/core/src/theme/files.ts        phase 3: WOFF2 and logo checks
+    packages/core/src/operations/theme.ts   themeOperations: theme.setDarkMode (scaffold), theme.apply (lane 1/a)
+    store/theme-types.ts                    ThemeMeta, ThemeStore, ThemeRecord
+    store/theme-errors.ts                   StaleThemeError, ThemeNotFoundError, ThemeNotAllowedError; implemented in the scaffold
+    store/open-theme-store.ts               createIndexedDbThemeStore, createMemoryThemeStore, openThemeStore; the only module that touches openstudio-themes
+    themes/theme-library.ts                 listThemes, defaultTheme, setDefaultTheme (phase 1 read side); save, duplicate, delete, import (phase 3)
+    ui/GridList.tsx                         React Aria GridList, single selection, a row action cell
+
+Phase 1 scaffold contents:
+
+```ts
+// packages/core/src/theme/types.ts
+export type DarkModeSetting = 'off' | 'force' | 'auto';
+/** The project's `theme` field (RFC 10). Absent: derived by chartTheme(). */
+export interface ChartTheme {
+  ref?: { id: string; name: string };
+  /** Unknown values read as 'off' through darkModeOf and are kept as written. */
+  darkMode?: string;
+}
+export interface ThemeFont { family: string; weight: string; style: 'normal' | 'italic'; assetId: string; data?: string }
+export interface StudioTheme {
+  format: 'openstudio-theme'; version: 1; id: string; name: string;
+  config: ThemeConfig; fonts: ThemeFont[]; footer: { attribution: boolean };
+}
+/** What theme.apply and withTheme take: a resolved theme, since operations are pure. */
+export type ThemeInput = Pick<StudioTheme, 'id' | 'name' | 'config' | 'footer'>;
+export const BUILT_IN_IDS = ['clarity', 'broadsheet', 'wire', 'high-contrast'] as const;
+export type BuiltInId = (typeof BUILT_IN_IDS)[number];
+
+// packages/core/src/theme/dark-mode.ts (implemented)
+export function darkModeOf(project: StudioProject): DarkModeSetting;      // 'off' for absent or unknown
+export function exportDarkMode(mode: DarkModeSetting): 'off' | 'force';   // image exports render auto as off
+
+// packages/core/src/theme/parse.ts (stub)
+export class ThemeFormatError extends ProjectFormatError {}
+/** @throws ThemeFormatError naming the field. */
+export function parseTheme(value: unknown): StudioTheme;
+
+// packages/core/src/theme/chart-theme.ts (stubs)
+/** project.theme when present; else a ref to Clarity when spec.theme deep-equals CLARITY_SNAPSHOT; else {}. */
+export function chartTheme(project: StudioProject): ChartTheme;
+/** Replaces spec.theme with theme.config, sets theme.ref, keeps darkMode, sets spec.watermark from footer.attribution. */
+export function withTheme(project: StudioProject, theme: ThemeInput): StudioProject;
+/** Deep-compares theme.config with spec.theme; ignores the name. */
+export function themeIsCurrent(project: StudioProject, theme: ThemeInput): boolean;
+
+// packages/core/src/theme/built-in.ts (stubs)
+export const CLARITY_SNAPSHOT: Readonly<ThemeConfig>;
+export const BUILT_IN_THEMES: readonly StudioTheme[];           // clarity, broadsheet, wire, high-contrast, in that order
+export function builtInTheme(id: string): StudioTheme | undefined;
+
+// packages/core/src/operations/theme.ts
+// theme.setDarkMode { mode } implemented: writes project.theme.darkMode, labels
+//   "Set dark mode to Light" / "Dark" / "Reader’s device", OperationInputError naming `mode` otherwise.
+// theme.apply { theme: ThemeInput } stub (lane 1/a), label "Apply theme “<name>”".
+// Both registered in AREA_OPERATIONS (registry.ts).
+
+// packages/core/src/project-format/types.ts: `theme?: ChartTheme` in place of `theme?: Reserved`.
+// packages/core/src/new-chart.ts: tableProject(imported, theme?: ThemeInput) and newChartFromText(text, theme?: ThemeInput)
+//   signatures, bodies unchanged until lane 1/a (an absent theme keeps today's Clarity).
+
+// apps/web/src/store/theme-types.ts
+export interface ThemeMeta {
+  id: string; name: string; revision: number; updatedAt: number;
+  status: 'ok' | 'damaged' | 'newer'; assetIds: string[]; editable: boolean;
+}
+export interface ThemeRecord { meta: ThemeMeta; body: string }
+export interface ThemeStore { /* exactly RFC 10 "Modules and boundaries" */ }
+
+// apps/web/src/store/open-theme-store.ts (stubs)
+export const THEMES_DB = 'openstudio-themes';
+export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore;
+export function createMemoryThemeStore(): ThemeStore;
+/** Never rejects: a failure gives a memory store and a reason. A newer database (VersionError) gets its own reason. */
+export function openThemeStore(factory?: IDBFactory, options?: { onVersionChange?: () => void }): Promise<{ themes: ThemeStore; themesUnavailableReason: string | null }>;
+
+// apps/web/src/store/open-store.ts: openStore gains the same optional `options.onVersionChange`, called after it closes
+// the database; its result type is unchanged (themes are opened separately by bootstrapLibrary, in parallel).
+// apps/web/src/store/types.ts: ChartMeta gains `themeId?: string`.
+
+// apps/web/src/themes/theme-library.ts (phase 1 stubs)
+export interface ThemeListing { themes: ListedTheme[]; failed: boolean }
+export interface ListedTheme { id: string; name: string; builtIn: boolean; selectable: boolean; swatches: string[]; theme: StudioTheme | null }
+export function listThemes(store: ThemeStore): Promise<ThemeListing>;    // built-ins first, then stored by name
+export function defaultTheme(store: ThemeStore): Promise<StudioTheme>;   // never rejects: Clarity when unset, missing, damaged, newer or unreadable
+export function setDefaultTheme(store: ThemeStore, id: string | null): Promise<void>;
+// themeAssets(store, project) and the write side are phase 3.
+```
+
+The scaffold also fixes every file its contract changes break in typecheck that no lane owns (for example the `ChartMeta` fakes), vendors Source Serif 4 and its `@font-face` in `apps/web/src/styles/app.css` beside Inter's, the GridList row in DESIGN.md, `GridList` exported from `apps/web/src/ui/index.ts`, and `docs/architecture.md` rows for `themes/` and `theme-editor/` with their import lists (RFC 10 "Modules and boundaries").
+
+## Phases
+
+### Phase 1: theme model, theme storage and dark mode (MVP)
+
+Demo: open a chart, Visualize, Layout, Dark mode: Dark. The canvas redraws dark; Undo's tooltip reads "Undo: set dark mode to Dark"; Publish, Export image as SVG gives a dark background; Download embed's `index.html` carries `"darkMode":"force"` and its `fallback.png` is drawn dark. `bunx vitest run packages/core/src/theme apps/web/src/store/theme` passes.
+Test cases:
+- Core, theme model (lane a, node):
+  - `parseTheme` accepts every built-in and a full theme with two fonts; refuses, naming the field: wrong `format`; `version` other than 1; missing or empty `name`; `id` with characters outside `[a-z0-9-]`; a font family outside `[A-Za-z0-9 _-]{1,64}` (`Herald;}` and a 65-character name); a weight that is not a number string or a range like `100 900`; a style other than `normal` or `italic`; more than four fonts; a `footer` without boolean `attribution`; `config` that is not an object.
+  - A theme with font `data` round-trips through `parseTheme(JSON.parse(JSON.stringify(theme)))` unchanged.
+  - `chartTheme`: field absent and `spec.theme` equal to `CLARITY_SNAPSHOT` gives `{ ref: { id: 'clarity', name: 'Clarity' } }`; field absent and a pasted spec with its own theme gives `{}`; a present ref naming no known theme is returned as written.
+  - `themeIsCurrent` is true when only the theme's name differs, false after one categorical color changes.
+  - `withTheme` replaces `spec.theme` whole (a key the old theme set and the new one lacks is gone), sets `theme.ref`, keeps `darkMode`, sets `spec.watermark` from `footer.attribution` both ways, and keeps an encoding's color scale range set in Refine.
+  - `theme.apply`: result as `withTheme`; label "Apply theme “Herald”"; `OperationInputError` when the input fails `parseTheme`; the operation refuses through `validateSpec` when the config is invalid for the spec; near miss: `darkMode: 'force'` survives.
+  - `document.replaceSpec` drops `theme.ref` when the incoming `spec.theme` differs and keeps it when only the title changed.
+  - `checkProjectExtensions`: `theme.ref.id` or `theme.ref.name` not text, or `darkMode` not text, throws `ProjectFormatError` naming `theme.ref.id`, `theme.ref.name` or `theme.darkMode`; unknown keys under `theme` survive a parse and serialize round trip; `darkMode: 'dim'` round-trips as written and `darkModeOf` reads it as `off`.
+  - `tableProject(imported, broadsheet)` and `newChartFromText(csv, broadsheet)` carry Broadsheet's config and ref; without a theme they keep Clarity; `newChartFromText(json, broadsheet)` keeps the JSON's own theme.
+  - Built-ins: `BUILT_IN_THEMES` ids equal `BUILT_IN_IDS` in order; each passes `parseTheme` and `validateSpec` on the revenue sample; each sets the same set of editor-exposed key paths (categorical and fill palettes, sequential and diverging palettes, background, text, gridline, axis, muted, family, sizes, weights, `chromeToChart`, `chartToFooter`, title and source chrome); Broadsheet's family starts with `"Source Serif 4"`; High contrast's text on background is at least 7:1 (`contrastRatio`).
+  - `CLARITY_SNAPSHOT` deep-equals OpenChart 9.6.1's `clarity` (a guard that fails when an upgrade changes the deprecated preset, so the snapshot stays frozen and existing charts keep reading as Clarity).
+  - `theme.setDarkMode` (scaffold code, tests by lane a): each mode's result and label; `'dim'` is an `OperationInputError` naming `mode`.
+- Store and startup (lane b):
+  - Contract suite run against both `createIndexedDbThemeStore` (fake-indexeddb) and `createMemoryThemeStore`: a new put with `expectedRevision: null` returns revision 1; a put with an old revision throws `StaleThemeError` whose `current` is the stored meta; delete with an old revision throws `StaleThemeError`; delete of a missing id throws `ThemeNotFoundError`; put or delete of each built-in id throws `ThemeNotAllowedError`; `putAsset` returns the same id for the same bytes and a different id for different bytes; an asset no theme references is gone after the put or delete that dropped the last reference, and one still referenced stays; `getDefaultId` is null until `setDefaultId`, and `setDefaultId(null)` clears it; `list` marks an unparsable body `damaged` and a `version: 2` body `newer`.
+  - `openThemeStore` opens `openstudio-themes` at version 1 with stores `themes`, `themeBodies`, `themeAssets`, `settings`, and the chart database `openstudio` stays at version 1; when opening throws, it returns a memory store and a `themesUnavailableReason`.
+  - `recordFor` writes `themeId` from `project.theme.ref?.id`, and `rename` of a chart whose new project has no ref writes `themeId: undefined` over an old value.
+  - `bootstrapLibrary` and `useThemeStore()` (new, beside `useChartStore()`) expose `themes` and `themesUnavailableReason`.
+  - Browser: opening either database at a higher version from the test (a second connection) shows the standing notice "OpenStudio was updated in another tab. Reload to keep saving." in the editor and in the library (`startup-failures.browser.test.tsx` pattern); a fresh render after the previous test deleted the databases shows no notice.
+  - `listThemes` puts built-ins first in `BUILT_IN_IDS` order, then stored themes by name; damaged and newer themes are listed with `selectable: false`; a `list` failure gives `failed: true`, built-ins still listed, and one `console.error`. `defaultTheme` returns the stored default, or Clarity with one `console.warn` per session when the id names a missing theme.
+  - `renderStudio` gains `themes?: { stored?: StudioTheme[]; defaultId?: string | null }`, seeded through a new `seedThemes` in `apps/web/src/test/storage.ts`, and deletes `openstudio-themes` before seeding as it does `openstudio`. (Reading seeded themes in the mounted app is first observable in phase 3's Theme list and is tested there.)
+  - Asset collection: upload an asset, then save a different theme: the asset is still there; save theme A referencing the asset, then save A without it: gone; two themes sharing an asset, delete one: kept. An unreferenced asset older than 24 hours is gone after `openThemeStore`; a younger one stays.
+  - `openThemeStore` against a database at version 2 gives the newer-database reason, not the generic one. `defaultTheme` resolves Clarity when `getDefaultId` rejects (one `console.error`) and when the default is damaged or newer (one `console.warn`).
+- Dark mode in the editor (lane c, browser):
+  - Layout's Appearance section shows "Dark mode" as a `Segmented` with Light, Dark, Reader’s device above Motion, for charts, tables and maps; Light is checked on a chart with no `theme` field.
+  - Choosing Dark redraws the canvas with a dark background (the chart's background fill, read from the rendered SVG, changes from light to dark), the radio reads checked, and the Undo tooltip reads "Undo: set dark mode to Dark" (`HistoryButtons.tsx:18` lowercases only the first character); Undo restores the light fill. A canvas selection made before the change is still selected after it.
+  - Dark survives leaving to Data and coming back (transition: the segment and the fill both).
+  - Image export (Publish, SVG) with Dark has the dark background; with Reader’s device it is light (`exportDarkMode`); a table and a map export follow the same rule.
+  - Download embed with Dark: the downloaded `index.html`'s inline document has `"darkMode":"force"` (the existing Download embed helper) and `fallback.png` is rendered with `force` (its decoded corner pixel is the dark background's color, compared as a color value, not a pixel diff); with Reader’s device the fallback is light.
+  - `GridList`: arrow keys move between rows, Enter or click selects one row, the selected row is announced, the row's More button is its own grid cell reachable with arrow keys, and its menu opens; shown in the specimen.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/theme/parse.ts, packages/core/src/theme/chart-theme.ts, packages/core/src/theme/built-in.ts, packages/core/src/theme/theme.test.ts, packages/core/src/theme/built-in.test.ts, packages/core/src/theme/theme-regressions.test.ts, packages/core/src/operations/theme.ts, packages/core/src/operations/theme.test.ts, packages/core/src/operations/document.ts, packages/core/src/operations/document.test.ts, packages/core/src/project-format/fields.ts, packages/core/src/project-format/parse.test.ts, packages/core/src/new-chart.ts, packages/core/src/new-chart.test.ts, apps/web/src/styles/design-rules.test.ts | contracts; RFC 10 "Project format and operations", "Engine work"; packages/core/src/operations/layout.ts | | gpt-6.1-sol | pending | | core theme tests pass; typecheck |
+| b | M | apps/web/src/store/store.regressions.test.ts, apps/web/src/store/open-theme-store.ts, apps/web/src/store/theme-contract.test.ts, apps/web/src/store/theme-regressions.test.ts, apps/web/src/charts/bootstrap.ts, apps/web/src/charts/bootstrap.test.ts, apps/web/src/charts/chart-record.ts, apps/web/src/charts/chart-record.test.ts, apps/web/src/app/StoreProvider.tsx, apps/web/src/app/startup-failures.browser.test.tsx, apps/web/src/store/open-store.ts, apps/web/src/themes/theme-library.ts, apps/web/src/themes/theme-library.test.ts, apps/web/src/themes/theme-library.browser.test.tsx, apps/web/src/test/studio.tsx, apps/web/src/test/storage.ts | contracts; RFC 10 "Modules and boundaries", "Errors"; apps/web/src/store/contract.test.ts, apps/web/src/store/indexeddb-store.ts | | gpt-6.1-sol | pending | | store, bootstrap and theme-library tests pass; typecheck |
+| c | M | apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/steps/visualize/layout/LayoutTab.browser.test.tsx, apps/web/src/steps/visualize/layout/dark-mode.browser.test.tsx, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/editor/canvas/preview-contract.ts, apps/web/src/editor/Canvas.tsx, apps/web/src/steps/publish/FixPreviewDialog.tsx, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/embed-download.ts, apps/web/src/ui/GridList.tsx, apps/web/src/ui/GridList.browser.test.tsx, apps/web/src/specimen/StatusSpecimens.tsx | contracts; RFC 10 "Interface"; plans/design/mocks/Layout.dc.html; apps/web/src/ui/ReorderList.tsx | | gpt-6.1-terra | pending | | dark mode and GridList browser tests pass; typecheck |
+
+#### Lane a brief
+
+- Goal: implement the pure theme model in `packages/core/src/theme/` and the theme operations, so a chart can carry, apply and compare a theme, and the four built-ins exist in code.
+- Interface: implement the stubs in `parse.ts`, `chart-theme.ts`, `built-in.ts` and `theme.apply` in `operations/theme.ts` exactly as declared in the contracts; do not change `types.ts`, `dark-mode.ts` or `theme.setDarkMode`. Extend `checkProjectExtensions` in `project-format/fields.ts` with the `theme` shape check (remove `'theme'` from `RESERVED_OBJECTS` and check it separately). Fill in `tableProject` and `newChartFromText` (delimited branch only) to call `withTheme` when a theme is given. `replaceSpec` in `operations/document.ts` drops `theme.ref` when `spec.theme` changes.
+- Behavior: every case under "Core, theme model" above. Error sentences: `parseTheme` messages read `The theme's "<path>" field <problem>.` (for example `The theme's "fonts.0.family" field may use only letters, digits, spaces, hyphens and underscores, up to 64 characters.`). `theme.apply` wraps a `ThemeFormatError` as `OperationInputError` with the same message. Built-ins: Clarity is `CLARITY_SNAPSHOT` with name "Clarity" and attribution on; Broadsheet starts from OpenChart's `broadsheet` preset with family `"Source Serif 4", Georgia, serif`; Wire starts from `wire` with Inter and tighter sizes and spacing; High contrast starts from Clarity with text, axis and gridline colors at 7:1 or better and a categorical palette whose adjacent pairs pass `checkPaletteDistinguishability` for deuteranopia. Each built-in writes every editor-exposed key so an OpenChart upgrade cannot move it. Hex values in `built-in.ts` get a named allow entry with its reason in `design-rules.test.ts`, beside `patterns.ts`.
+- Decisions already made: "updated" is decided by content, not revision; the snapshot lives in `spec.theme`; `createChart` stays theme-agnostic; imported files, pasted specs, duplicates and backups keep the theme they carry.
+- Out of scope: any UI; `files.ts`; locale, logo or title font; changing sample specs in `packages/core/samples/`.
+- Done when: `bunx vitest run packages/core/src/theme packages/core/src/operations/theme packages/core/src/operations/document packages/core/src/project-format packages/core/src/new-chart` and `bun run typecheck` pass, each new test seen failing once (say how).
+
+#### Lane b brief
+
+- Goal: themes get their own storage behind `ThemeStore` in a separate IndexedDB database, startup exposes it, and the read side of the theme library works.
+- Interface: implement `open-theme-store.ts` and the phase 1 functions of `theme-library.ts` as declared. `bootstrapLibrary` opens the theme store in parallel with the chart store (its own 5 s timeout, so a blocked open adds no startup time) and its result gains `themes` and `themesUnavailableReason`; `openStore`'s result is unchanged. `StoreProvider` adds `useThemeStore(): { themes: ThemeStore; themesUnavailableReason: string | null }`. `recordFor` writes `themeId` (always the key, `undefined` included, because `rename` spreads the old meta under it). Both opens take `onVersionChange`; `StoreProvider` passes a callback that sets React state and renders a standing `Notice` (`isLive={false}`) above the app, "OpenStudio was updated in another tab. Reload to keep saving.", on every screen. It does not use `app/notices.ts`, which is the library's transient one-message channel. Because the flag is component state, a test harness that deletes the databases after unmounting cannot leak it into the next test.
+- Behavior: every case under "Store and startup" above. Asset ids are the hex SHA-256 of the bytes (`crypto.subtle`), stored with `addedAt`. Collection on put or delete removes only assets the previous body of that theme referenced and no stored theme references after the write, inside the same transaction; an asset uploaded for a theme not yet saved is never collected by another theme's write. `openThemeStore` also removes assets no theme references whose `addedAt` is over 24 hours old (abandoned uploads). A `VersionError` on open gives the memory store with "This browser holds themes from a newer version of OpenStudio. Reload to use them." (proposed copy); any other failure gives "This browser is not keeping themes. Export themes to save them." A body is `damaged` when `JSON.parse` or `parseTheme` fails and `newer` when its `version` is above 1; neither throws from `list`.
+- Decisions already made: a separate database so old tabs keep saving charts and a rollback loses only themes; no chart database version bump; the memory fallback has its own banner (shown in phase 3).
+- Out of scope: the write side of the theme library (save, duplicate, delete, import) and `themeAssets`; any Layout UI; font registration.
+- Done when: `bunx vitest run apps/web/src/store apps/web/src/charts/bootstrap apps/web/src/charts/chart-record apps/web/src/themes apps/web/src/app/startup-failures` and `bun run typecheck` pass, each new test seen failing once.
+
+#### Lane c brief
+
+- Goal: authors set dark mode in Layout and every output follows it; the `GridList` primitive exists for phase 3's theme list.
+- Interface: `LayoutTab` renders an "Appearance" section for every spec kind holding "Dark mode" (`Segmented`, options Light `off`, Dark `force`, Reader’s device `auto`, value `darkModeOf(project)`, change through `theme.setDarkMode`), and Motion below it for charts only, as the `Layout` board draws. `PreviewProps` (`editor/canvas/preview-contract.ts`) gains `darkMode: DarkModeSetting`, which `editor/Canvas.tsx` and `steps/publish/FixPreviewDialog.tsx` pass from `darkModeOf(project)`; `Preview.tsx` remounts when it changes (its mount effect keys on `kind` and `darkMode`) and re-applies the controlled selection after the remount. The remount replays the entrance; that is the stated interim until OpenChart item 7 (in-place color scheme change) lets `packages/mount` switch without remounting in phase 5. `withImage` in `image-export.ts` takes the dark mode and passes `exportDarkMode(...)`, so image export and Download embed's fallback image (`embed-download.ts`) follow the chart. `GridList<T extends { id: string; name: string }>` in `ui/GridList.tsx` (the row's accessible name is `name`): props `label`, `items`, `selectedKey`, `onSelectionChange`, `renderRow(item)` and an optional `rowMenu(item): { label: string; onAction: () => void }[]`, rows styled with the `option-row` utility, the More button (`dots-three` icon, `aria-label` "More for <row name>") in its own cell.
+- Behavior: every case under "Dark mode in the editor" above. The canvas renders `auto` as the author's own device setting (OpenChart does this).
+- Decisions already made: dark mode is a mount option, not a spec field; image exports render `auto` as light; the embed already reads `project.theme.darkMode`.
+- Out of scope: the Theme list in Layout, output locale and logo controls; dark editor chrome; changing `packages/mount` (in-place switching waits for OpenChart item 7).
+- Done when: `bunx vitest run apps/web/src/steps/visualize/layout apps/web/src/ui/GridList apps/web/src/editor/export-failure` and `bun run typecheck` pass, each new test seen failing once.
+
+### Phase 2: OpenChart engine items (release 9.7.0)
+
+Repo: `/Users/riley/Projects/openchart`. Landing branch `deliver/themes`; lane branches `deliver/themes-2a` onward; tag `themes-phase-2` in OpenChart. Gate: OpenChart's CI commands (`.github/workflows/ci.yml`), recorded in the Log on the scaffold. Briefs, OpenChart contracts and the test-case list are written against OpenChart's code while phase 1 runs; each item carries its reason for fitting a standalone library (RFC 10 "Engine work"). Release: version bump, changelog and publish of the six packages, then OpenStudio's catalog bump lands in phase 5's scaffold.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/types/theme-chrome.ts, packages/engine/src/chrome/ | | | gpt-6.1-sol | pending | | title font, header and footer alignment, source prefix |
+| b | M | packages/core/src/types/logo.ts, packages/engine/src/logo/, packages/vanilla/src/logo/ | | | gpt-6.1-sol | pending | | theme logo and per-spec off switch |
+| c | L | packages/core/src/locale/, packages/core/src/types/locale.ts | | | gpt-6.1-sol | pending | | locale-aware number and date formatting |
+| d | S | packages/core/src/types/palette-pairs.ts, packages/engine/src/scales/continuous-palettes.ts | | | gpt-6.1-terra | pending | | dark pairs for sequential and diverging palettes |
+| e | S | packages/vanilla/src/color-scheme/ | | | gpt-6.1-terra | pending | | in-place color scheme change on chart, map and table instances (item 7) |
+
+(Owned paths are placeholders until the OpenChart scaffold is planned against its code; they are rewritten before dispatch.)
+
+Boundary rule (owner direction, 2026-11-30): OpenChart gets only what a standalone charting library would want on its own, named and shaped in OpenChart's terms. Nothing in OpenChart names OpenStudio, themes-as-stored-records, theme ids, refs or snapshots, "theme updated" detection, font upload checks or the attestation, upload size caps, or editor-only hooks; those stay in `packages/core/src/theme/` and `apps/web/src/themes/`. What does belong there: rendering features any author can set in a spec or `ThemeConfig` (title font, logo drawing and its `data:` scheme limit, which protects any host page; locale formatting and the supported-tag list; source prefix; alignment; continuous dark pairs), and engine bugs found here (filed as issues with a minimal repro built against OpenChart main first). How it is enforced: every OpenChart lane brief carries a "Why this belongs in OpenChart" line per item; each OpenChart lane review gets one extra check, "anything in this diff that only OpenStudio needs, or that is named for OpenStudio's model rather than the library's", and a finding there moves the code back to OpenStudio rather than being fixed in place; OpenStudio's own lanes get the matching check, "logic drawn around an engine gap instead of landing the gap in OpenChart". Releases are cut under the standing permission once the phase's gate is green.
+
+### Phase 3: pick a theme, the default for new charts, and the theme notices
+
+Demo: Layout lists Clarity, Broadsheet, Wire, High contrast and stored themes with three swatches each; picking Broadsheet redraws the chart in Source Serif 4; "Use for new charts" on a row, then a chart made from pasted CSV opens in Broadsheet; a seeded chart whose snapshot is older than its stored theme shows "Theme updated" with Apply; a chart whose theme is not stored shows the missing-theme notice and renders unchanged.
+Depends on: phase 1
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/steps/visualize/layout/ThemeSection.tsx, apps/web/src/steps/visualize/layout/ThemeSection.browser.test.tsx, apps/web/src/steps/visualize/layout/theme-notices.browser.test.tsx, apps/web/src/steps/visualize/layout/LayoutTab.tsx | | | gpt-6.1-sol | pending | | |
+| b | M | apps/web/src/library/NewChartScreen.tsx, apps/web/src/library/new-chart-import.ts, apps/web/src/editor/commands/importing.ts, apps/web/src/editor/commands/start-chart.ts, apps/web/src/app/RecoveryBoundary.tsx, apps/web/src/library/new-chart-theme.browser.test.tsx, e2e/themes.spec.ts | | | gpt-6.1-sol | pending | | |
+
+(Test cases and briefs written during phase 1.)
+
+### Phase 4: the theme editor, theme files, backups and uploaded fonts in exports
+
+Demo: Edit themes opens `#/themes/<id>`; duplicate Clarity as Herald, change a palette color and the muted color, upload a WOFF2 with the attestation ticked, save; the sheet shows four charts light and dark; an open Herald chart shows "Theme updated"; export and re-import the theme; a backup zip carries themes and the default; an exported SVG and the embed folder carry the uploaded font.
+Depends on: phase 3
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/themes/theme-library.ts, apps/web/src/themes/theme-events.ts, apps/web/src/themes/fonts.ts, packages/core/src/theme/files.ts | | | gpt-6.1-sol | pending | | |
+| b | L | apps/web/src/theme-editor/, packages/core/samples/theme-sheet.ts, apps/web/src/app/routes.ts, apps/web/src/app/App.tsx | | | gpt-6.1-sol | pending | | |
+| c | M | apps/web/src/charts/backup.ts, apps/web/src/charts/import-projects.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/steps/publish/ | | | gpt-6.1-sol | pending | | |
+
+(Lane 4/b's dialogs split from 4/a and 4/c per the RFC when briefed; test cases and briefs written during phase 3.)
+
+### Phase 5: engine items in the editor
+
+Demo: toggling dark mode no longer replays the chart's entrance (`packages/mount` uses OpenChart's in-place switch); in the theme editor, set a title font, a logo bottom right, a source prefix, centered header alignment and a dark sequential ramp; in Layout set Output locale to German (Germany) and toggle the logo; the chart, its exports and embed follow.
+Depends on: phase 4, phase 2
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/operations/theme-locale.ts, packages/core/src/operations/layout-logo.ts, apps/web/src/charts/thumbnail.ts, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/steps/visualize/layout/OutputSection.tsx, packages/mount/src/ | | | gpt-6.1-sol | pending | | |
+| b | M | apps/web/src/theme-editor/sections/BrandSection.tsx, apps/web/src/theme-editor/sections/TypographyTitle.tsx | | | gpt-6.1-sol | pending | | |
+
+(Owned files settled when phase 4's layout exists; test cases and briefs written during phase 4.)
+
+### Phase 6: contrast and colorblind flags, and apply a theme to all my charts
+
+Demo: Herald's palette flags two colors hard to tell apart with red-green color blindness and one low-contrast swatch with its ratio; "Apply theme to all my charts" updates every Herald chart not open in another tab and reports the skipped ones.
+Depends on: phase 5
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | S | packages/core/src/theme/checks.ts, apps/web/src/theme-editor/sections/PaletteChecks.tsx | | | gpt-6.1-terra | pending | | |
+| b | M | apps/web/src/themes/apply-all.ts | | | gpt-6.1-sol | pending | | |
+
+## Log
+
+- 2026-11-30: RFC 10 refreshed against main 7487f11 and OpenChart 9.6.1: re-pathed to the workspace layout; tryopendata/openchart#147 and #148 shipped in 9.4.0, so uploaded-font export moves from RFC phase 3 to this plan's phase 4; E2 shipped as `ThemeConfig.colors.muted`; title font, logo, locale, source prefix, alignment and continuous dark pairs are not in 9.6.1. The embed already reads `project.theme.darkMode` (`embed-document.ts:128`).
+- 2026-11-30: grill: OpenChart track in this run; Dependabot PR #9 closed as stale (main already on 9.6.1); RFC 16 local mode started in its own session.
+- 2026-11-30: plan critique (opus devil's-advocate, 8 findings), all checked against the code and applied: (1) `Preview` gets only `spec` and remounts only on `kind`, and `MountedVisualization` cannot change dark mode, so lane 1/c owns `preview-contract.ts`, `editor/Canvas.tsx` and `FixPreviewDialog.tsx` and remounts on a dark mode change; OpenChart has no in-place switch outside races, so it becomes engine item 7 (any host with a dark-mode toggle needs it; its own wrappers recreate today), used by phase 5; (2) `app/notices.ts` is the library's transient channel, and `store/` may not import `app/`, so both opens take `onVersionChange` and `StoreProvider` renders the standing notice from state; (3) scaffold fixes the typecheck fallout (`ChartMeta.themeId`, `store.regressions.test.ts` fake) and `openStore`'s result stays unchanged, themes opened separately in parallel; `renderStudio` deletes `openstudio-themes` per test; (4) the Undo tooltip lowercases only the first character, so the expected text is "Undo: set dark mode to Dark"; (5) asset collection removes only assets the written theme's previous body referenced, plus a 24-hour sweep of abandoned uploads at open; (6) `defaultTheme` never rejects, `VersionError` gets its own reason, and the themes open runs in parallel with its own timeout; (7) Download embed's fallback image follows dark mode (lane 1/c owns `embed-download.ts`); (8) phase 5 lane a owns the Layout tab, and the unobservable phase 1 `listThemes` browser case moves to phase 3.
+- 2026-11-30: owner direction: OpenChart work must belong in OpenChart; boundary rule and review checks added under phase 2.
