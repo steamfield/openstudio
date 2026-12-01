@@ -1,6 +1,133 @@
-import type { ToolSpecs } from '../json-schema';
+/** Describes edits to a table column selected by field and optional absolute index. */
+import { CELL_VISUALIZATIONS } from '../../table/cell-fit';
+import type { JsonSchema, ToolSpec, ToolSpecs } from '../json-schema';
 
-/** Tool specs for `tableColumn.hide`, `tableColumn.move`, `tableColumn.moveEarlier`, `tableColumn.setAlign`, `tableColumn.setCellVisualization`, `tableColumn.setFormat`, `tableColumn.setHeading`, `tableColumn.setPriority`, `tableColumn.setSortable`, `tableColumn.setWidth`. */
+const text: JsonSchema = { type: 'string' };
+const columnRef: JsonSchema = {
+  anyOf: [
+    { type: 'string', pattern: '^column:[\\s\\S]+$' },
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: { kind: { const: 'column' }, field: { type: 'string', minLength: 1 } },
+      required: ['kind', 'field'],
+    },
+  ],
+};
+const position: JsonSchema = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
+const target = { ref: 'column:Rate' };
+const repeatedTarget = { ref: { kind: 'column', field: 'Rate' }, columnIndex: 1 };
+
+function columnSpec(
+  description: string,
+  properties: Readonly<Record<string, JsonSchema>>,
+  required: readonly string[],
+  accepted: readonly unknown[],
+  rejected: readonly unknown[],
+): ToolSpec {
+  return {
+    description: `${description} Use a column:field ref or its object form; columnIndex is the zero-based absolute index required when that field is repeated.`,
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { ref: columnRef, columnIndex: position, ...properties },
+      required: ['ref', ...required],
+    },
+    examples: { accepted, rejected },
+  };
+}
 
 /** Assistant tool specifications for table-column operations. */
-export const tableColumnToolSpecs: ToolSpecs = {};
+export const tableColumnToolSpecs: ToolSpecs = {
+  'tableColumn.setHeading': columnSpec(
+    'Set the displayed column heading, with empty text falling back to its field name.',
+    { heading: text },
+    ['heading'],
+    [
+      { ...target, heading: 'Rate (%)' },
+      { ...repeatedTarget, heading: '' },
+    ],
+    [{ ...target, heading: 1 }, { heading: 'Rate (%)' }],
+  ),
+  'tableColumn.setPriority': columnSpec(
+    'Set phone priority to 1 (essential), 2 (supporting), or 3 (secondary).',
+    { priority: { type: 'number', enum: [1, 2, 3] } },
+    ['priority'],
+    [
+      { ...target, priority: 1 },
+      { ...repeatedTarget, priority: 3 },
+    ],
+    [{ ...target, priority: '1' }, { priority: 2 }],
+  ),
+  'tableColumn.setSortable': columnSpec(
+    'Allow readers to sort by the column when sortable is true, or disable it when false.',
+    { sortable: { type: 'boolean' } },
+    ['sortable'],
+    [
+      { ...target, sortable: true },
+      { ...repeatedTarget, sortable: false },
+    ],
+    [{ ...target, sortable: 'true' }, { sortable: true }],
+  ),
+  'tableColumn.setFormat': columnSpec(
+    'Set a number or date format string, or omit format to restore automatic formatting.',
+    { format: text },
+    [],
+    [{ ...target, format: ',.1f' }, repeatedTarget],
+    [{ ...target, format: 1 }, { format: '.1f' }],
+  ),
+  'tableColumn.setCellVisualization': columnSpec(
+    'Draw cells as plain text, bars, a heatmap, delta chips, sparklines, images, flags or colored categories when the data supports it.',
+    { visualization: { type: 'string', enum: CELL_VISUALIZATIONS } },
+    ['visualization'],
+    [
+      { ...target, visualization: 'bar' },
+      { ...repeatedTarget, visualization: 'plain' },
+    ],
+    [{ ...target, visualization: true }, { visualization: 'bar' }],
+  ),
+  'tableColumn.moveEarlier': columnSpec(
+    'Move a column one position earlier, keeping the first column in place.',
+    {},
+    [],
+    [target, repeatedTarget],
+    [{ ref: 1 }, {}],
+  ),
+  'tableColumn.setAlign': columnSpec(
+    'Align cells left, center or right, or use auto to follow the column type.',
+    { align: { type: 'string', enum: ['auto', 'left', 'center', 'right'] } },
+    ['align'],
+    [
+      { ...target, align: 'right' },
+      { ...repeatedTarget, align: 'auto' },
+    ],
+    [{ ...target, align: true }, { align: 'left' }],
+  ),
+  'tableColumn.setWidth': columnSpec(
+    'Set column width to a whole number from 60 to 800 pixels, or null for automatic width.',
+    { width: { type: ['integer', 'null'], minimum: 60, maximum: 800 } },
+    ['width'],
+    [
+      { ...target, width: 160 },
+      { ...repeatedTarget, width: null },
+    ],
+    [{ ...target, width: '160' }, { width: 160 }],
+  ),
+  'tableColumn.move': columnSpec(
+    'Move the column to the zero-based absolute index to, which must be within the table when applied.',
+    { to: position },
+    ['to'],
+    [
+      { ...target, to: 0 },
+      { ...repeatedTarget, to: 2 },
+    ],
+    [{ ...target, to: '0' }, { to: 0 }],
+  ),
+  'tableColumn.hide': columnSpec(
+    'Hide the column while keeping its settings for later restoration; the only column or the only default-sort column cannot be hidden.',
+    {},
+    [],
+    [target, repeatedTarget],
+    [{ ref: false }, {}],
+  ),
+};

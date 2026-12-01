@@ -1,6 +1,109 @@
+/** Describes table reading controls, default sorting and shown fields. */
 import type { ToolSpecs } from '../json-schema';
 
-/** Tool specs for `table.setPhoneLayout`, `table.setRowsPerPage`, `table.setSearch`, `table.setSort`, `table.setStickyFirstColumn`, `table.setTotalRow`, `table.showColumn`. */
-
 /** Assistant tool specifications for table operations. */
-export const tableToolSpecs: ToolSpecs = {};
+export const tableToolSpecs: ToolSpecs = {
+  'table.setSearch': {
+    description: 'Show table search when search is true, or hide it when false.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { search: { type: 'boolean' } },
+      required: ['search'],
+    },
+    examples: {
+      accepted: [{ search: true }, { search: false }],
+      rejected: [{ search: 'true' }, {}],
+    },
+  },
+  'table.setRowsPerPage': {
+    description:
+      'Set the number of table rows per page as a whole number. Zero disables pagination and shows all rows.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        rowsPerPage: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+      },
+      required: ['rowsPerPage'],
+    },
+    examples: {
+      accepted: [{ rowsPerPage: 25 }, { rowsPerPage: 0 }],
+      rejected: [{ rowsPerPage: '25' }, {}],
+    },
+  },
+  'table.setPhoneLayout': {
+    description:
+      'Choose the table’s phone layout: priority columns, row cards, or horizontal scrolling.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { layout: { type: 'string', enum: ['priority', 'cards', 'scroll'] } },
+      required: ['layout'],
+    },
+    examples: {
+      accepted: [{ layout: 'priority' }, { layout: 'cards' }],
+      rejected: [{ layout: true }, {}],
+    },
+  },
+  'table.setSort': {
+    description:
+      'Set the default table sort by a shown column and direction (asc or desc). Set column to null to restore data order; direction is then ignored.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        column: { type: ['string', 'null'] },
+        direction: { type: 'string', enum: ['asc', 'desc'] },
+      },
+      required: ['column'],
+      anyOf: [
+        { properties: { column: { type: 'null' } }, required: ['column'] },
+        {
+          properties: { column: { type: 'string' }, direction: { type: 'string' } },
+          required: ['column', 'direction'],
+        },
+      ],
+    },
+    examples: {
+      accepted: [{ column: 'Rate', direction: 'desc' }, { column: null }],
+      rejected: [{ column: 1 }, { column: 'Rate' }],
+      parseAccepts: [{ column: null, direction: 1 }],
+    },
+  },
+  'table.setStickyFirstColumn': {
+    description:
+      'Keep the first table column visible during horizontal scrolling when sticky is true, or let it scroll when false.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { sticky: { type: 'boolean' } },
+      required: ['sticky'],
+    },
+    examples: {
+      accepted: [{ sticky: true }, { sticky: false }],
+      rejected: [{ sticky: 'true' }, {}],
+    },
+  },
+  'table.setTotalRow': {
+    description: 'Show the table’s totals row when show is true, or hide it when false.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { show: { type: 'boolean' } },
+      required: ['show'],
+    },
+    examples: { accepted: [{ show: true }, { show: false }], rejected: [{ show: 'true' }, {}] },
+  },
+  'table.showColumn': {
+    description:
+      'Append a hidden data field to the table, restoring any kept column settings. The field must exist and must not already be shown.',
+    input: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { field: { type: 'string' } },
+      required: ['field'],
+    },
+    examples: { accepted: [{ field: 'Rate' }, { field: 'Region' }], rejected: [{ field: [] }, {}] },
+  },
+};
