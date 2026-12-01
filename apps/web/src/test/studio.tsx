@@ -2,6 +2,7 @@ import '@opendata-ai/openchart-core/styles.css';
 import '../styles/app.css';
 import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { StudioTheme } from '@openstudio/core/theme/types';
 import { deleteDB } from 'idb';
 import { expect, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -10,11 +11,14 @@ import { App } from '../app/App';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { recordFor } from '../charts/chart-record';
 import { LIBRARY_DB, openStore } from '../store/open-store';
+import { THEMES_DB } from '../store/open-theme-store';
+import { seedThemes } from './storage';
 
 interface StudioOptions {
   hash?: string;
   project?: StudioProject;
   charts?: StudioProject[];
+  themes?: { stored?: StudioTheme[]; defaultId?: string | null };
   viewport?: { width: number; height: number };
 }
 
@@ -29,16 +33,18 @@ export async function renderStudio({
   hash,
   project = newProject(structuredClone(revenueSpec)),
   charts = [],
+  themes,
   viewport = { width: 1280, height: 900 },
 }: StudioOptions = {}) {
   onTestFinished(async () => {
     await cleanup();
-    await deleteDB(LIBRARY_DB);
+    await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
     localStorage.clear();
     setHash('');
   });
 
-  await deleteDB(LIBRARY_DB);
+  await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
+  if (themes) await seedThemes(themes);
   const { store } = await openStore();
   const now = Date.now();
   for (const [index, extra] of charts.entries()) {

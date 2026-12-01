@@ -20,8 +20,8 @@ import { TopBar } from './TopBar';
 
 /** Row 3 holds the canvas, the aside and the Data step. */
 const FRAME_CLASSES =
-  'min-h-screen min-w-desk bg-canvas type-body text-ink ' +
-  'grid h-screen grid-cols-desk grid-rows-[auto_auto_minmax(0,1fr)]';
+  'min-h-0 min-w-desk bg-canvas type-body text-ink ' +
+  'grid h-full grid-cols-desk grid-rows-[auto_auto_minmax(0,1fr)]';
 const DATA_CLASSES = 'min-w-0 col-span-2 col-start-1 row-start-3 overflow-auto';
 const ASIDE_CLASSES = 'min-w-0 col-start-2 row-start-3 overflow-auto border-l border-line-strong';
 

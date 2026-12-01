@@ -1,9 +1,11 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { StudioTheme } from '@openstudio/core/theme/types';
 import { openDB } from 'idb';
 import { onTestFinished } from 'vitest';
 import { recordFor } from '../charts/chart-record';
 import { LIBRARY_DB, openStore } from '../store/open-store';
+import { openThemeStore } from '../store/open-theme-store';
 
 const originalPut = IDBObjectStore.prototype.put;
 
@@ -67,4 +69,34 @@ export async function holdChartWrites(): Promise<() => Promise<void>> {
     if (!(await held))
       throw new Error('The test did not release chart writes before the deadline.');
   };
+}
+
+/** Seeds themes and their default through the same store as the mounted app. */
+export async function seedThemes({
+  stored = [],
+  defaultId = null,
+}: {
+  stored?: StudioTheme[];
+  defaultId?: string | null;
+}): Promise<void> {
+  const { themes, themesUnavailableReason } = await openThemeStore();
+  if (themesUnavailableReason !== null) throw new Error(themesUnavailableReason);
+  for (const theme of stored) {
+    await themes.put(
+      {
+        meta: {
+          id: theme.id,
+          name: theme.name,
+          revision: 0,
+          updatedAt: Date.now(),
+          status: 'ok',
+          assetIds: theme.fonts.map(({ assetId }) => assetId),
+          editable: true,
+        },
+        body: JSON.stringify(theme),
+      },
+      { expectedRevision: null },
+    );
+  }
+  await themes.setDefaultId(defaultId);
 }

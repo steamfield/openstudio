@@ -29,6 +29,7 @@ export function recordFor(
     bytes: new TextEncoder().encode(serializeProject(project)).length,
     formatVersion: project.version,
     status: 'ok',
+    themeId: project.theme?.ref?.id,
   };
 }
 

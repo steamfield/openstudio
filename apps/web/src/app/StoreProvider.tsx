@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { bootstrapLibrary } from '../charts/bootstrap';
-import { Button } from '../ui';
+import type { ThemeStore } from '../store/theme-types';
+import { Button, Notice } from '../ui';
 
 type LibraryStore = Awaited<ReturnType<typeof bootstrapLibrary>>;
 
@@ -23,10 +24,15 @@ function LibraryUnavailable() {
 /** Opens the library before mounting its screens or the editor. */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [library, setLibrary] = useState<LibraryStore | null>(null);
+  const [updatedElsewhere, setUpdatedElsewhere] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    void bootstrapLibrary().then(
+    void bootstrapLibrary({
+      onVersionChange: () => {
+        if (active) setUpdatedElsewhere(true);
+      },
+    }).then(
       (result) => {
         if (active) setLibrary(result);
       },
@@ -40,9 +46,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
-  if (failed) return <LibraryUnavailable />;
-  if (!library) return <p className="type-body">Opening your charts</p>;
-  return <StoreContext.Provider value={library}>{children}</StoreContext.Provider>;
+  const content = failed ? (
+    <LibraryUnavailable />
+  ) : !library ? (
+    <p className="type-body">Opening your charts</p>
+  ) : (
+    <StoreContext.Provider value={library}>{children}</StoreContext.Provider>
+  );
+  return (
+    <div className="flex h-screen min-w-0 flex-col bg-canvas type-body text-ink">
+      {updatedElsewhere && (
+        <section aria-label="Application notice" className="shrink-0 bg-canvas px-4">
+          <Notice
+            isLive={false}
+            title="OpenStudio was updated in another tab. Reload to keep saving."
+          />
+        </section>
+      )}
+      <div className="min-h-0 flex-1 overflow-auto">{content}</div>
+    </div>
+  );
 }
 
 /** The active library store and the reason for falling back to memory, if any. */
@@ -50,4 +73,10 @@ export function useChartStore(): LibraryStore {
   const library = useContext(StoreContext);
   if (!library) throw new Error('The library needs a StoreProvider.');
   return library;
+}
+
+/** The theme store and the reason it is temporary, if any. */
+export function useThemeStore(): { themes: ThemeStore; themesUnavailableReason: string | null } {
+  const { themes, themesUnavailableReason } = useChartStore();
+  return { themes, themesUnavailableReason };
 }

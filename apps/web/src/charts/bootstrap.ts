@@ -4,6 +4,7 @@ import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { StaleWriteError } from '../store/errors';
 import { openStore } from '../store/open-store';
+import { openThemeStore } from '../store/open-theme-store';
 import type { ChartStore } from '../store/types';
 import { newChartMeta } from './chart-record';
 import {
@@ -21,6 +22,8 @@ const SAMPLE_ID = 'revenue-sample';
 /** Indirection for the browser storage, clock and legacy keys used on startup. */
 export interface BootstrapDeps {
   openStore?: typeof openStore;
+  openThemeStore?: typeof openThemeStore;
+  onVersionChange?(): void;
   storage?: LegacyStorage;
   now?(): number;
 }
@@ -92,7 +95,11 @@ async function prepareLibrary(
  * @throws Error when an injected opener or clock fails.
  */
 export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
-  const opened = await (deps.openStore ?? openStore)();
+  const options = { onVersionChange: deps.onVersionChange };
+  const [opened, themes] = await Promise.all([
+    (deps.openStore ?? openStore)(undefined, options),
+    (deps.openThemeStore ?? openThemeStore)(undefined, options),
+  ]);
   const now = deps.now?.() ?? Date.now();
   const storage = startupStorage(deps.storage);
   const temporary = opened.unavailableReason !== null;
@@ -111,5 +118,5 @@ export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
   } catch (cause) {
     console.warn('This browser could not clear expired charts.', cause);
   }
-  return { ...opened, migrationProblem: preparation.migrationProblem };
+  return { ...opened, ...themes, migrationProblem: preparation.migrationProblem };
 }
