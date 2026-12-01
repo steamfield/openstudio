@@ -11,6 +11,7 @@ import { stepLabel } from '../recipe/labels';
 import type { RecipeStep } from '../recipe/types';
 import type { SupportedSpec } from '../spec-kind';
 import { mapOf } from '../spec-kind';
+import { identityColumns, withheldColumns } from './withheld';
 
 /** Options controlling what `buildAssistantContext` includes for a turn. */
 export interface AssistantContextOptions {
@@ -161,20 +162,6 @@ function dateRange(cells: unknown[]): Partial<ColumnSummary> {
   return { earliest: ordered[0], latest: ordered[ordered.length - 1] };
 }
 
-function identityColumns(project: StudioProject): Set<string> {
-  const names = new Set<string>();
-  for (const [name, field] of [
-    ...Object.entries(project.sourceFields ?? {}),
-    ...Object.entries(project.spec.fields ?? {}),
-  ])
-    if (field.role === 'identity') names.add(name);
-  const spec = project.spec;
-  const key = 'type' in spec && spec.type === 'table' ? spec.rowKey : spec.encoding.key?.field;
-  if (key !== undefined) names.add(key);
-  if (project.sourceKey !== undefined) names.add(project.sourceKey);
-  return names;
-}
-
 function summarizeColumn(
   project: StudioProject,
   name: string,
@@ -261,26 +248,24 @@ export function buildAssistantContext(
   project: StudioProject,
   options: AssistantContextOptions,
 ): AssistantContext {
+  const withheld = withheldColumns(project);
+  // Summaries keep hidden names and types, but omit identities even when hidden.
   const identities = identityColumns(project);
   const pointIdentities = new Set(identities);
   const pointKey = mapOf(project.spec)?.points?.key?.field;
   if (pointKey !== undefined) pointIdentities.add(pointKey);
-  const hidden = Object.keys(project.columns ?? {}).filter(
-    (name) => project.columns?.[name]?.hidden,
-  );
-  const rows = allowedRows(
-    project.spec.data,
-    new Set([...identities, ...hidden]),
-    options.sendRows,
-  );
+  const rows = allowedRows(project.spec.data, withheld.rows, options.sendRows);
   const pointRows = allowedRows(
     mapOf(project.spec)?.points?.data ?? [],
-    new Set([...pointIdentities, ...hidden]),
+    withheld.points,
     options.sendRows,
   );
   return {
     settings: settingsWithoutRows(project.spec),
-    columns: [...summarizeColumns(project, identities), ...pointColumns(project, pointIdentities)],
+    columns: [
+      ...summarizeColumns(project, identities),
+      ...pointColumns(project, pointIdentities),
+    ],
     recipe: summarizeRecipe(project.recipe),
     ...(options.selected === undefined ? {} : { selected: formatRef(options.selected) }),
     ...(options.checks === undefined ? {} : { checks: [...options.checks] }),

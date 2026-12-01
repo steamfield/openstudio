@@ -4,8 +4,8 @@ import { resolveNumberFormatter } from '@opendata-ai/openchart-core';
 import { readAssignment } from '../chart-types/assign';
 import { fieldType } from '../document';
 import { decimalsIn } from '../number-format';
-import { readObject, readOptional, readString } from '../operations/define';
-import { type OperationCall, OperationInputError, type OperationName } from '../operations/types';
+import { operations } from '../operations/registry';
+import type { OperationCall, OperationName } from '../operations/types';
 import type { StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import type { ComputeResult } from './compute';
@@ -208,37 +208,43 @@ export const DRAFTING_OPERATIONS: readonly OperationName[] = [
   `${DOCUMENT_AREA}.rename`,
 ];
 
-function tooltipTitles(input: unknown): string[] {
-  const fields = readObject(input, []).fields;
-  if (!Array.isArray(fields)) throw new OperationInputError('“fields” must be an array.');
-  return fields.flatMap((field) => {
-    const title = readOptional(field, 'title', readString);
-    return title === undefined ? [] : [title];
-  });
-}
-
-function draftingText(call: OperationCall): string[] {
-  if (call.name === 'annotation.add') return [readString(call.input, ['draft', 'text'])];
-  if (call.name === 'tooltip.set') return tooltipTitles(call.input);
-  if (call.name === 'tableColumn.setHeading') return [readString(call.input, 'heading')];
-  if (call.name === 'axis.setTitle' || call.name === `${DOCUMENT_AREA}.rename`)
-    return [readString(call.input, 'title')];
-  if (call.name === 'text.set') {
-    const key = readString(call.input, 'key');
-    if (key === 'source' || key === 'byline') return [];
+function draftingText(name: OperationName, input: unknown): string[] {
+  // The registry erases each parser's output type; narrow its parsed result here.
+  if (typeof input === 'string') return [input];
+  if (!isPlainObject(input)) return [];
+  if (name === 'text.set' && (input.key === 'source' || input.key === 'byline')) return [];
+  if (name === 'tooltip.set')
+    return Array.isArray(input.fields)
+      ? input.fields.flatMap((field) =>
+          isPlainObject(field) && typeof field.title === 'string' ? [field.title] : [],
+        )
+      : [];
+  if (name === 'annotation.update') {
+    const changes = input.changes;
+    return isPlainObject(changes)
+      ? [changes.text, changes.label].filter((text): text is string => typeof text === 'string')
+      : [];
   }
-  if (call.name !== 'annotation.update') return [readString(call.input, 'text')];
-  const changes = readObject(call.input, 'changes');
-  return ['text', 'label'].flatMap((field) => {
-    const text = readOptional(changes, field, readString);
-    return text === undefined ? [] : [text];
-  });
+  const text =
+    name === 'tableColumn.setHeading'
+      ? input.value
+      : name === 'axis.setTitle'
+        ? input.title
+        : input.text;
+  return typeof text === 'string' ? [text] : [];
 }
 
-/** Checks prose before applying a drafting call. @throws {OperationInputError} When a prose field has the wrong type. */
+/** Checks parsed prose before applying a drafting call; invalid input is left for apply. */
 export function checkDraftingCall(call: OperationCall, source: FigureSource): FigureCheck {
   if (!DRAFTING_OPERATIONS.includes(call.name)) return { ok: true };
-  for (const text of draftingText(call)) {
+  let parsed: unknown;
+  try {
+    parsed = operations[call.name].parse(call.input);
+  } catch {
+    // Apply reports parse failures through the operation error path.
+    return { ok: true };
+  }
+  for (const text of draftingText(call.name, parsed)) {
     const checked = checkFigures(text, source);
     if (!checked.ok) return checked;
   }

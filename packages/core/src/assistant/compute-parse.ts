@@ -250,6 +250,8 @@ function transform(value: unknown, path: string): ComputeTransform {
 /** Parses a computation without needing the project. @throws {OperationInputError} Naming the full invalid field path. */
 export function parseComputeInput(value: unknown): ComputeInput {
   const input = at(value, 'input', readObject);
+  const table =
+    input.table === undefined ? undefined : choice(input.table, 'table', ['rows', 'points']);
   const transforms = list(input.transforms, 'transforms').map((step, i) =>
     transform(step, `transforms[${i}]`),
   );
@@ -270,6 +272,7 @@ export function parseComputeInput(value: unknown): ComputeInput {
           };
         });
   return {
+    ...(table === undefined ? {} : { table }),
     transforms,
     ...(columns === undefined ? {} : { columns }),
     ...(limit === undefined ? {} : { limit }),
