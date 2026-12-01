@@ -2,6 +2,9 @@
 import type { ExportRequest } from './index';
 import type { DrawnRenderer } from './renderer';
 
+/** Exports the drawn figure and warns once per missing font family for this mount.
+ * @throws {Error} When a table requests JPG or OpenChart cannot export the figure.
+ */
 export async function exportVisualization(
   renderer: DrawnRenderer,
   request: ExportRequest,

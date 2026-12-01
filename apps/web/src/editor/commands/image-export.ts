@@ -5,14 +5,17 @@ import {
   imageSize,
   imageSpec,
   largestScale,
-  MAX_CANVAS_AREA,
 } from '@openstudio/core/export-options';
 import type { StudioProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
 
-/** Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds. */
+/**
+ * Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds.
+ * @throws {DOMException} On cancellation or the ten-second rendering deadline.
+ * @throws {Error} When mounting, drawing or the supplied reader fails.
+ */
 export async function withImage<T>(
   spec: SupportedSpec,
   options: ImageOptions,
@@ -78,7 +81,11 @@ export async function withImage<T>(
   }
 }
 
-/** Table export uses OpenChart's static layout, whose height differs from the live table's. */
+/**
+ * Measures the export figure, using the static layout for a table.
+ * @throws {DOMException} When cancelled during table export.
+ * @throws {Error} When export fails or the table SVG has no valid viewBox.
+ */
 export async function imageDimensions(
   mounted: ReturnType<typeof mountVisualization>,
   signal: AbortSignal,
@@ -100,7 +107,11 @@ export async function imageDimensions(
   return { width: bounds.width, height: bounds.height };
 }
 
-/** Measures the actual layout at the chosen width, including table rows and chart chrome. */
+/**
+ * Measures the actual layout at the chosen width, including table rows and chart chrome.
+ * @throws {DOMException} On cancellation or timeout.
+ * @throws {Error} When drawing or measuring fails.
+ */
 export function measureImage(
   spec: SupportedSpec,
   options: ImageOptions,
@@ -112,33 +123,42 @@ export function measureImage(
   );
 }
 
-/** Downloads an image drawn at the requested size. Failures are reported by the caller. */
-export async function exportImage(
+/** A raster export exceeds the browser canvas limit at the requested scale. */
+export class ImageTooLargeError extends Error {
+  constructor(maximum: number) {
+    super(
+      maximum === 0
+        ? 'Too large at 1x. Choose a smaller size.'
+        : `Too large at ${maximum + 1}x. Largest available: ${maximum}x`,
+    );
+    this.name = 'ImageTooLargeError';
+  }
+}
+
+/**
+ * Downloads an image drawn at the requested size. The caller reports failures.
+ * @throws {ImageTooLargeError} When the requested raster scale exceeds the canvas limit.
+ * @throws {DOMException} On cancellation or timeout.
+ * @throws {Error} When drawing, measuring or exporting fails.
+ */
+export async function downloadImageFile(
   project: StudioProject,
   spec: SupportedSpec,
   options: ImageOptions,
   previewWidth: number,
+  signal: AbortSignal,
 ): Promise<void> {
-  await withImage(
-    spec,
-    options,
-    previewWidth,
-    new AbortController().signal,
-    async (mounted, signal) => {
-      const { width, height } = await imageDimensions(mounted, signal);
-      const maximum = options.format === 'svg' ? 3 : largestScale(width, height);
-      if (options.format !== 'svg' && options.scale > maximum)
-        throw new Error(
-          `Image ${width} by ${height} at ${options.scale}x exceeds the ${MAX_CANVAS_AREA} pixel limit. Largest available scale: ${maximum}x.`,
-        );
-      const exported = await mounted.export({
-        format: options.format,
-        scale: options.format === 'svg' ? 1 : options.scale,
-      });
-      signal.throwIfAborted();
-      const blob =
-        typeof exported === 'string' ? new Blob([exported], { type: 'image/svg+xml' }) : exported;
-      downloadBlob(blob, imageFileName(project, options.format));
-    },
-  );
+  await withImage(spec, options, previewWidth, signal, async (mounted, signal) => {
+    const { width, height } = await imageDimensions(mounted, signal);
+    const maximum = options.format === 'svg' ? 3 : largestScale(width, height);
+    if (options.format !== 'svg' && options.scale > maximum) throw new ImageTooLargeError(maximum);
+    const exported = await mounted.export({
+      format: options.format,
+      scale: options.format === 'svg' ? 1 : options.scale,
+    });
+    signal.throwIfAborted();
+    const blob =
+      typeof exported === 'string' ? new Blob([exported], { type: 'image/svg+xml' }) : exported;
+    downloadBlob(blob, imageFileName(project, options.format));
+  });
 }

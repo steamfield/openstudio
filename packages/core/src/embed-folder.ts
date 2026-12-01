@@ -3,6 +3,16 @@
  * paste-in snippets (RFC 11, "The folder"). Pure: callers fetch the files and zip the result.
  */
 import type { EmbedDocument } from './embed-document';
+import { fileName, imageTitle } from './export-options';
+import type { StudioProject } from './project';
+
+/** Height reserved when the data link needs its own row. */
+export const DATA_LINK_ROW_HEIGHT = 26;
+
+/** The title-based folder name shared by archives and paste-in URLs. @throws Never. */
+export function embedSlug(project: StudioProject): string {
+  return fileName(imageTitle(project), '');
+}
 
 /** The reference width when a caller has no preview width. */
 export const DEFAULT_EMBED_WIDTH = 640;
@@ -32,6 +42,9 @@ export interface EmbedFolderInput {
   /** Runtime files by path relative to runtime/, the stylesheet included. */
   runtimeFiles: { path: string; bytes: Uint8Array }[];
   loader: Uint8Array;
+  /** Entry and stylesheet paths from the build manifest, relative to the folder. */
+  entry: string;
+  styles: string;
   fonts: EmbedFont[];
   fallback: { bytes: Uint8Array; width: number; height: number };
   /** Present only when Get the data is on. */
@@ -74,12 +87,17 @@ function inlineJSON(value: EmbedDocument): string {
   );
 }
 
-/** Builds the folder. @throws {Error} When Get the data is on but no CSV was given. */
+/** Builds the folder.
+ * @throws {Error} When Get the data is on without CSV, or the manifest stylesheet is missing.
+ */
 export function embedFolder(input: EmbedFolderInput): EmbedFolder {
   const { document: chart, fallback, slug } = input;
   if (chart.getTheData && input.csv === undefined)
     throw new Error(`Get the data is on for "${slug}" but no CSV was given.`);
+  const styles = input.runtimeFiles.find(({ path }) => `runtime/${path}` === input.styles);
+  if (!styles) throw new Error(`Missing ${input.styles} in runtime files.`);
   const base = `${(input.runtimeBase ?? 'runtime/').replace(/\/+$/, '')}/`;
+  const runtimeURL = (path: string) => `${base}${path.replace(/^runtime\//, '')}`;
   const fontFiles = input.fonts.map((font, index) => ({
     path: `fonts/font-${index + 1}.woff2`,
     contents: font.bytes,
@@ -96,14 +114,15 @@ export function embedFolder(input: EmbedFolderInput): EmbedFolder {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${input.contentSecurityPolicy ? `<meta http-equiv="Content-Security-Policy" content="${html(input.contentSecurityPolicy)}">\n` : ''}<title>${html(chart.title)}</title>
-<link rel="stylesheet" href="${html(input.assetURL?.('runtime/openchart.css', input.runtimeFiles.find(({ path }) => path === 'openchart.css')?.bytes ?? '') ?? `${base}openchart.css`)}">
+<link rel="stylesheet" href="${html(input.assetURL?.(input.styles, styles.bytes) ?? runtimeURL(input.styles))}">
 <link rel="stylesheet" href="${html(input.assetURL?.('fonts/fonts.css', fontsCSS) ?? 'fonts/fonts.css')}">
+<style>body{margin:0}#openstudio-embed img{display:block;max-width:100%;height:auto}</style>
 ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="text/csv" href="${html(input.assetURL?.('data.csv', input.csv) ?? 'data.csv')}">\n` : ''}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
-<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${fallback.width}" height="${Math.ceil(fallback.height)}"></div>
+<div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${Math.round(fallback.width)}" height="${Math.ceil(fallback.height)}"></div>
 <script type="application/json" id="openstudio-chart">${inlineJSON(chart)}</script>
-<script type="module" src="${html(`${base}runtime.js`)}"></script>
+<script type="module" src="${html(runtimeURL(input.entry))}"></script>
 </body>
 </html>`;
   const files: EmbedFolderFile[] = [
@@ -119,7 +138,13 @@ ${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="tex
   ];
   return {
     files: files.map((file) => ({ ...file, path: `${slug}/${file.path}` })),
-    snippets: embedSnippets(slug, chart.title, fallback.height, input.siteAddress),
+    snippets: embedSnippets(
+      slug,
+      chart.title,
+      fallback.height,
+      input.siteAddress,
+      chart.getTheData,
+    ),
   };
 }
 
@@ -129,11 +154,12 @@ export function embedSnippets(
   title: string,
   height: number,
   siteAddress?: string,
+  getTheData = false,
 ): EmbedFolder['snippets'] {
   const site = siteAddress?.trim() || 'https://YOUR-SITE';
   const url = html(`${site.replace(/\/+$/, '')}/${slug}/`);
   return {
     responsive: `<div data-openstudio="${url}" title="${html(title)}"></div>\n<script async src="${url}embed.js"></script>`,
-    iframe: `<iframe src="${url}index.html" title="${html(title)}" width="100%" height="${Math.ceil(height)}" style="border:0"></iframe>`,
+    iframe: `<iframe src="${url}index.html" title="${html(title)}" width="100%" height="${Math.ceil(height) + (getTheData ? DATA_LINK_ROW_HEIGHT : 0)}" style="border:0"></iframe>`,
   };
 }

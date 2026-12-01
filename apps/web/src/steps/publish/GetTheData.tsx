@@ -10,6 +10,7 @@ export function GetTheData() {
   const { columns: shipped, offerableColumns: columns } = shippedData(project);
   const selected = project.published?.getTheData;
   const checked = columns.filter((column) => selected?.includes(column));
+  const on = checked.length > 0;
   const emptyId = useId();
   const lastId = useId();
 
@@ -17,21 +18,21 @@ export function GetTheData() {
     <div className="grid gap-2">
       <Switch
         label="Get the data"
-        value={selected !== undefined}
-        isDisabled={selected === undefined && shipped.length === 0}
-        aria-describedby={selected === undefined && shipped.length === 0 ? emptyId : undefined}
+        value={on}
+        isDisabled={!on && shipped.length === 0}
+        aria-describedby={!on && shipped.length === 0 ? emptyId : undefined}
         onChange={(value) =>
           value
             ? apply({ name: 'published.setGetTheData', input: { columns: shipped } })
             : apply({ name: 'published.turnOffGetTheData', input: {} })
         }
       />
-      {selected === undefined && shipped.length === 0 && (
+      {!on && shipped.length === 0 && (
         <p id={emptyId} className="type-caption text-muted">
           Choose fields for the chart in Visualize, or import a project that publishes columns.
         </p>
       )}
-      {selected !== undefined && (
+      {on && (
         <>
           <fieldset
             aria-label="Columns readers can download"

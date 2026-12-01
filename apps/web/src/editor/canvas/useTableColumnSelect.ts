@@ -3,6 +3,7 @@ import type { ElementRef } from '@opendata-ai/openchart-core';
 import { useMemo } from 'react';
 import type { TableColumnSelection } from '../state/state';
 
+/** Connects table column presses to the editor selection and clears obsolete selections. */
 export function useTableColumnSelect(enabled: boolean, selected: TableColumnSelection | null) {
   const field = selected?.field;
   const index = selected?.index;

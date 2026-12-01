@@ -31,7 +31,14 @@ export function useImageMeasurement(
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        setResult((previous) => ({ ...previous, finished: true, failed: true }));
+        setResult((previous) => ({
+          ...previous,
+          finished: true,
+          failed: true,
+          options,
+          spec,
+          previewWidth,
+        }));
         console.error('Image measurement failed.', error);
         dispatch({ type: 'exportFailed', message: 'The image could not be made. Try again.' });
       },
@@ -40,7 +47,11 @@ export function useImageMeasurement(
   }, [spec, options, previewWidth, enabled, dispatch]);
   return {
     measurement: result.size,
-    finished: result.finished,
+    finished:
+      result.finished &&
+      result.options === options &&
+      result.spec === spec &&
+      result.previewWidth === previewWidth,
     current:
       !result.failed &&
       result.options === options &&

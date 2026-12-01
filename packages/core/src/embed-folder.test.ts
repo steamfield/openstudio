@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { embedDocument, readEmbedDocument } from './embed-document';
+import { embedDocument } from './embed-document';
 import {
   DEFAULT_EMBED_WIDTH,
   type EmbedFolderInput,
@@ -7,6 +7,7 @@ import {
   embedSnippets,
 } from './embed-folder';
 import { newProject } from './project';
+import { readEmbedDocument } from './read-embed-document';
 
 function folderInput(): EmbedFolderInput {
   return {
@@ -27,8 +28,10 @@ function folderInput(): EmbedFolderInput {
       { path: 'openchart.css', bytes: new Uint8Array([3]) },
     ],
     loader: new Uint8Array([4]),
+    entry: 'runtime/runtime.js',
+    styles: 'runtime/openchart.css',
     fonts: [{ family: 'Inter', weight: '100 900', style: 'normal', bytes: new Uint8Array([5]) }],
-    fallback: { bytes: new Uint8Array([6]), width: 640, height: 397 },
+    fallback: { bytes: new Uint8Array([6]), width: 640.2, height: 397 },
   };
 }
 
@@ -47,6 +50,7 @@ function page(
 <title>${title}</title>
 <link rel="stylesheet" href="${base}openchart.css">
 <link rel="stylesheet" href="fonts/fonts.css">
+<style>body{margin:0}#openstudio-embed img{display:block;max-width:100%;height:auto}</style>
 ${data}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
@@ -93,8 +97,7 @@ it.each([
     snippets: {
       responsive:
         '<div data-openstudio="https://YOUR-SITE/rates/" title="Rates"></div>\n<script async src="https://YOUR-SITE/rates/embed.js"></script>',
-      iframe:
-        '<iframe src="https://YOUR-SITE/rates/index.html" title="Rates" width="100%" height="397" style="border:0"></iframe>',
+      iframe: `<iframe src="https://YOUR-SITE/rates/index.html" title="Rates" width="100%" height="${getTheData ? 423 : 397}" style="border:0"></iframe>`,
     },
   });
   expect(input).toEqual(before);
@@ -231,4 +234,25 @@ it('uses the supplied CSV asset URL in the page and keeps the CSV bytes', () => 
     '<link rel="alternate" type="text/csv" href="blob:data.csv">',
   );
   expect(result.files.at(-1)).toEqual({ path: 'rates/data.csv', contents: input.csv });
+});
+
+it('reads entry and stylesheet paths from the manifest and refuses a missing stylesheet', () => {
+  const input = folderInput();
+  input.entry = 'runtime/entry-custom.js';
+  input.styles = 'runtime/theme-custom.css';
+  input.runtimeFiles = [
+    { path: 'entry-custom.js', bytes: new Uint8Array([1]) },
+    { path: 'theme-custom.css', bytes: new Uint8Array([2]) },
+  ];
+  const result = embedFolder(input);
+  expect(result.files[0]).toEqual({
+    path: 'rates/index.html',
+    contents: page(JSON.stringify(input.document))
+      .replace('runtime/runtime.js', 'runtime/entry-custom.js')
+      .replace('runtime/openchart.css', 'runtime/theme-custom.css'),
+  });
+  input.runtimeFiles.pop();
+  expect(() => embedFolder({ ...input, assetURL: () => 'blob:missing' })).toThrow(
+    new Error('Missing runtime/theme-custom.css in runtime files.'),
+  );
 });

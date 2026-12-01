@@ -1,18 +1,20 @@
 /** The portable folder, local preview and paste-in embed code. */
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
-import { embedSnippets } from '@openstudio/core/embed-folder';
-import { DEFAULT_IMAGE_OPTIONS, embedSlug } from '@openstudio/core/export-options';
+import { DATA_LINK_ROW_HEIGHT, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
+import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import { measureImage } from '../../editor/commands/image-export';
 import { useEditor } from '../../editor/EditorProvider';
+import { readSiteAddress, writeSiteAddress } from '../../editor/state/browser-settings';
 import { selectActionVariant } from '../../editor/state/selectors';
-import { Button, CodeBlock, Field, Section, Segmented } from '../../ui';
+import { Button, CodeBlock, Field, Section, Segmented, TextField } from '../../ui';
 import { GetTheData } from './GetTheData';
 
 /** Uses the published spec, so neither preview-year nor image controls alter the embed. */
 export function EmbedSection(): JSX.Element {
   const { state, hasData, primaryAction, downloadEmbed, openTestEmbed } = useEditor();
   const project = state.history.present;
+  const [siteAddress, setSiteAddress] = useState(readSiteAddress);
   const [code, setCode] = useState<'responsive' | 'iframe'>('responsive');
   const [working, setWorking] = useState<'download' | 'test' | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -57,15 +59,21 @@ export function EmbedSection(): JSX.Element {
     );
     return () => controller.abort();
   }, [code, chart, hasData, state.renderError, state.width, slug]);
-  const height = measurement?.chart === chart ? measurement?.height : undefined;
+  const height =
+    measurement?.chart === chart && measurement.height !== undefined
+      ? measurement.height + (chart?.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
+      : undefined;
   const refusal =
     standingRefusal ?? (feedback?.project === project ? feedback.download : undefined);
   const testMessage = feedback?.project === project ? feedback.test : undefined;
   const measurementError = measurement?.chart === chart ? measurement.error : undefined;
   const snippetTitle = chart?.title;
   const snippets = useMemo(
-    () => (snippetTitle === undefined ? null : embedSnippets(slug, snippetTitle, height ?? 0)),
-    [slug, snippetTitle, height],
+    () =>
+      snippetTitle === undefined
+        ? null
+        : embedSnippets(slug, snippetTitle, height ?? 0, siteAddress),
+    [slug, snippetTitle, height, siteAddress],
   );
   const disabled = !hasData || state.renderError !== null || state.exporting;
   async function run(action: 'download' | 'test') {
@@ -119,6 +127,21 @@ export function EmbedSection(): JSX.Element {
           Fix the chart in Visualize to export it.
         </p>
       )}
+      <Field
+        label="Site address"
+        layout="stack"
+        help="Where you upload the folder. The embed code uses it; left empty, the code keeps a placeholder to replace."
+      >
+        <TextField
+          label="Site address"
+          value={siteAddress}
+          placeholder="https://YOUR-SITE"
+          onChange={(address) => {
+            setSiteAddress(address);
+            writeSiteAddress(address);
+          }}
+        />
+      </Field>
       <Field label="Code">
         <Segmented
           label="Code"

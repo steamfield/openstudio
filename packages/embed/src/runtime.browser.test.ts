@@ -414,3 +414,32 @@ test('an animated chart without static has entrance animations', async () => {
   await boot();
   expect(host.getAnimations({ subtree: true }).length).toBeGreaterThan(0);
 });
+
+test('static suppresses a map tooltip that shows when the same feature is hovered without static', async () => {
+  const { host } = inline({ ...places, geo: { ...places.geo, projection: 'mercator' } });
+  const stop = await boot();
+  const feature = page.getByLabelText('Alpha: 2', { exact: true });
+  await expect.element(feature).toBeVisible();
+  const hover = async () => {
+    const bounds = feature.element().getBoundingClientRect();
+    const area = host.getBoundingClientRect();
+    await page.elementLocator(host).hover({
+      position: {
+        x: bounds.x + bounds.width / 2 - area.x,
+        y: bounds.y + bounds.height / 2 - area.y,
+      },
+    });
+  };
+  await hover();
+  await expect.element(page.getByRole('tooltip')).toBeVisible();
+  const text = page.getByRole('tooltip').element().textContent;
+  expect(text).toBe('RegionAlpharate2');
+  stop();
+  expect(page.getByRole('tooltip').elements()).toEqual([]);
+  query('?static');
+  await boot();
+  await expect.element(feature).toBeVisible();
+  await hover();
+  expect(page.getByRole('tooltip').elements()).toEqual([]);
+  expect(host.getAnimations({ subtree: true })).toEqual([]);
+});

@@ -236,6 +236,16 @@ describe('data.setColumnHidden', () => {
 });
 
 describe('data.deleteColumn', () => {
+  it('drops Get the data when its last offered column is deleted', () => {
+    const project = {
+      ...filteredPublication(),
+      published: { columns: 'chart' as const, getTheData: ['Note'] },
+    };
+    const result = applied(project, 'data.deleteColumn', { column: 'Note' });
+    expect(result.project.published).toEqual({ columns: 'chart' });
+    expect(shippedData(result.project).getTheData).toBeNull();
+  });
+
   it('removes a column nothing uses from the source and the prepared rows', () => {
     const result = applied(filteredPublication(), 'data.deleteColumn', { column: 'Note' });
     expect(result.label).toBe('Delete the column Note');
