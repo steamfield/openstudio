@@ -39,6 +39,8 @@ export const RENDERED_THEME_KEYS = [
   'borderRadius',
   'isDark',
   'seriesStrategy',
+  'locale',
+  'logo',
 ] as const satisfies readonly (keyof ResolvedTheme)[];
 
 /** Compares resolved light and dark appearance, so sparse legacy Clarity stays current. */

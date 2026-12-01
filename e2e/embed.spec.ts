@@ -253,25 +253,25 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
     if (file.path.startsWith('runtime/')) hash.update(file.path).update('\0').update(bytes);
   }
   expect(hash.digest('hex')).toBe(manifest.runtime);
-  // Measured gzip bytes: embed 770, chart 768, chart-export-gif 415, chunk 100293,
-  // dist 18824, export-gif 2033, map 407, openchart-vanilla 136, CSS 10256,
-  // runtime 229153, simulation-worker 6466, table 689, table-export 4238.
+  // Measured gzip bytes on OpenChart 9.7.1: embed 770, chart 770, chart-export-gif 412,
+  // chunk 101897, dist 20112, export-gif 2031, map 406, openchart-vanilla 136, CSS 10256,
+  // runtime 236907, simulation-worker 6466, table 692, table-export 4237.
   // Allow 1% headroom, or 500 bytes for files smaller than 10 kB.
   // Hashed chunk names are normalized so a content change exercises the same budget.
   const measured: Record<string, number> = {
     'embed.js': 770,
-    'runtime/chart.js': 768,
-    'runtime/chart-export-gif.js': 415,
-    'runtime/chunk.js': 100293,
-    'runtime/dist.js': 18824,
-    'runtime/export-gif.js': 2033,
-    'runtime/map.js': 407,
+    'runtime/chart.js': 770,
+    'runtime/chart-export-gif.js': 412,
+    'runtime/chunk.js': 101897,
+    'runtime/dist.js': 20112,
+    'runtime/export-gif.js': 2031,
+    'runtime/map.js': 406,
     'runtime/openchart-vanilla.js': 136,
     'runtime/openchart.css': 10256,
-    'runtime/runtime.js': 229153,
+    'runtime/runtime.js': 236907,
     'runtime/simulation-worker.js': 6466,
-    'runtime/table.js': 689,
-    'runtime/table-export.js': 4238,
+    'runtime/table.js': 692,
+    'runtime/table-export.js': 4237,
   };
   const budgetNames = Object.keys(sizes).map((file) =>
     file.replace(/(?:-[A-Za-z0-9_-]{8})+(?=\.js$)/, ''),

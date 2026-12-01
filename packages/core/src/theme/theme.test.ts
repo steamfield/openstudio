@@ -200,6 +200,25 @@ describe('a chart’s theme', () => {
     ).toBe(false);
   });
 
+  it('detects a locale or logo edit to a theme', () => {
+    const project = withTheme(newProject(revenueSpec), herald);
+    expect(
+      themeIsCurrent(project, { ...herald, config: { ...herald.config, locale: 'de-DE' } }),
+    ).toBe(false);
+    expect(
+      themeIsCurrent(project, {
+        ...herald,
+        config: {
+          ...herald.config,
+          logo: {
+            src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+            height: 16,
+          },
+        },
+      }),
+    ).toBe(false);
+  });
+
   it.each([
     true,
     false,
