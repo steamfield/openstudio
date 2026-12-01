@@ -216,6 +216,128 @@ Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest,
 | e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | pending | | |
 | f | M | packages/assistant/eval/, package.json | | | codex:gpt-6.1-sol | pending | | |
 
+Phase 2 contracts (scaffold writes these; lanes implement, never change them without asking):
+
+```ts
+// packages/assistant/src/model-client.ts
+export type { ProviderId } from './provider-id';
+/** A provider's own message, kept verbatim and whole; the loop never looks inside. */
+export interface NativeMessage { readonly provider: ProviderId; readonly message: unknown }
+export interface ToolDefinition { name: string; description: string; input: JsonSchema }  // JsonSchema from core, unlowered
+export interface ToolResult { id: string; name: string; content: string; isError: boolean }
+export interface TurnRequest { model: string; system: string; messages: readonly NativeMessage[]; tools: readonly ToolDefinition[]; maxTokens: number }
+export type TurnEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'toolCall'; id: string; name: string; input: unknown }   // input parsed from the streamed JSON; a call whose JSON does not parse has input as the raw string
+  | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd?: number }
+  | { type: 'done'; stop: 'end' | 'toolCalls' | 'maxTokens' | 'refusal'; native: NativeMessage };
+export interface ModelInfo { id: string; label: string; tested: boolean }
+export interface ModelClient {
+  readonly provider: ProviderId;
+  checkKey(signal: AbortSignal): Promise<void>;                 // @throws ProviderError
+  listModels(signal: AbortSignal): Promise<ModelInfo[]>;        // tool-capable only; tested list first
+  streamTurn(request: TurnRequest, signal: AbortSignal): AsyncIterable<TurnEvent>;  // @throws ProviderError; an abort rethrows the AbortError
+  userMessage(text: string): NativeMessage;
+  toolResults(results: readonly ToolResult[]): NativeMessage;   // one message answering every call of the previous turn, in call order
+}
+export type ProviderErrorKind = 'auth' | 'credit' | 'rateLimit' | 'overloaded' | 'contextLength' | 'network' | 'badRequest';
+export class ProviderError extends Error { readonly kind: ProviderErrorKind; readonly provider: ProviderId; readonly status?: number }  // message is the provider's own
+export interface ClientOptions { key: string; baseUrl?: string }   // baseUrl required for 'custom', optional override otherwise
+
+// packages/assistant/src/providers.ts
+export interface ProviderProfile { id: ProviderId; label: string; adapter: 'openai-chat' | 'anthropic-messages' | 'gemini'; baseUrl: string; limitedKeyUrl?: string; testedModels: readonly string[] }
+export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>>;
+export function createModelClient(provider: ProviderId, options: ClientOptions): Promise<ModelClient>;  // dynamic import() of the adapter
+
+// each adapter file exports exactly one factory
+export function createOpenAIChatClient(profile: ProviderProfile, options: ClientOptions): ModelClient;      // adapters/openai-chat.ts
+export function createAnthropicClient(profile: ProviderProfile, options: ClientOptions): ModelClient;       // adapters/anthropic-messages.ts
+export function createGeminiClient(profile: ProviderProfile, options: ClientOptions): ModelClient;          // adapters/gemini.ts
+
+// packages/assistant/src/schema-lowering.ts
+export type LoweringTarget = 'openai' | 'anthropic' | 'gemini';
+export type Lowered = { ok: true; schema: Record<string, unknown> } | { ok: false; reason: string };
+export function lowerSchema(schema: JsonSchema, target: LoweringTarget): Lowered;
+export function lowerTools(tools: readonly ToolDefinition[], target: LoweringTarget): { tools: ToolDefinition[]; left: { name: string; reason: string }[] };
+
+// packages/assistant/src/loop.ts
+export type ApplyOutcome = { ok: true; label: string; notice?: string; ref?: string } | { ok: false; message: string };
+export type ReplyEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'change'; change: ReplyChange }                         // ReplyChange from core transcript.ts
+  | { type: 'suggestions'; field: SuggestInput['field']; options: string[] }
+  | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd?: number };
+export type ReplyEnding =
+  | { kind: 'done' } | { kind: 'stopped' } | { kind: 'refused' }
+  | { kind: 'failed'; operation: string; message: string }
+  | { kind: 'limit'; which: 'toolCalls' | 'turns' | 'maxTokens' }
+  | { kind: 'providerError'; error: ProviderError };
+export interface ReplyResult { ending: ReplyEnding; messages: NativeMessage[]; changes: ReplyChange[] }
+export interface ReplyOptions {
+  client: ModelClient; model: string; system: string;
+  messages: readonly NativeMessage[];     // the conversation so far
+  request: string;                        // the author's text with the rendered context, as one user message
+  tools: readonly AssistantTool[];        // from core assistantTools(); compute_rows and suggest_text are added by the loop
+  project(): StudioProject;               // the present project, read before each call
+  apply(call: OperationCall): ApplyOutcome;
+  signal: AbortSignal;
+  onEvent(event: ReplyEvent): void;
+}
+export const REPLY_LIMITS: { toolCalls: 12; turns: 6; maxTokens: 4096 };
+export const SYSTEM_PROMPT: string;        // names the <data> block as untrusted content
+export function runReply(options: ReplyOptions): Promise<ReplyResult>;   // rejects only on an unexpected failure
+```
+
+Phase 2 decisions:
+- OpenAI-compatible tools are sent without `strict`. Strict mode makes every optional property required and nullable, which collides with operations where `null` already means something (`axis.setRange`'s automatic bound). `lowerSchema(..., 'openai')` therefore only removes keywords OpenAI rejects; `parse` stays the validator.
+- `messages` in `ReplyResult` is the conversation to send next time. On `done` it is the input plus this reply's user message, every assistant turn and every tool-results message. On any other ending it is the input unchanged: a half-finished exchange is never kept, and the next reply's context shows the chart as it is.
+- The adapters are tested by replacing the global `fetch` (`vi.stubGlobal`), which is network the app does not own. The official SDK is used where it accepts that `fetch` and its chunk is under 100 kB gzipped by the spike's `spike:sizes`; otherwise the adapter is written on `fetch` with the provider's SSE format. The scaffold records the choice per adapter from the spike's numbers.
+
+Phase 2 test cases:
+- loop (scripted client): text-only reply ends `done` with the text events in order; a tool call applies through `apply` and the model sees the label (and notice) as the tool result; parallel calls in one turn are applied in order and answered in one `toolResults` message; `compute_rows` is answered from `computeRows` on `project()` and never reaches `apply`; a drafting call with an invented number is refused before `apply` with the figure message, while one using a number from an earlier `compute_rows` result in the same reply passes; `suggest_text` emits `suggestions` and changes nothing, and an option with an invented number is refused; an unknown tool name gets an error result; a failed call goes back once, and a second failure of the same tool ends `failed` with its message; a different tool failing once each does not end the reply; the 13th tool call ends `limit: toolCalls` without applying it; a seventh turn is never requested (`limit: turns`); `maxTokens` ends `limit: maxTokens`; `refusal` ends `refused`; a `ProviderError` ends `providerError`; an abort before, during the stream, and between two calls ends `stopped` with the changes made so far reported and no further `apply`; `messages` on done is input + user + every turn, on any other ending the input unchanged; a non-ProviderError thrown by the client rejects.
+- each adapter (recorded SSE over stubbed fetch): text deltas; one tool call with arguments split across chunks; two parallel tool calls; the next request carries the previous assistant message unchanged (Anthropic thinking block with signature; Gemini `thoughtSignature` on the first function call; OpenRouter `reasoning_details`); `max_tokens`/`length` stop; refusal (OpenAI `refusal` content or `content_filter`, Anthropic `stop_reason: refusal`, Gemini `finishReason: SAFETY`/`PROHIBITED_CONTENT`); usage (with OpenRouter cost); HTTP 401, 402, 429, 413 or context-length message, 500, 529 map to auth, credit, rateLimit, contextLength, overloaded, overloaded with the provider's message; a stream that ends without its terminal event is `network`; a fetch `TypeError` is `network`; an abort rethrows; `checkKey` hits the profile's key-check path and maps 401/403 to `auth`; `listModels` filters OpenRouter's list on `tools` in `supported_parameters` and intersects the tested list elsewhere; the request carries the key only in that provider's header; Anthropic sends `anthropic-dangerous-direct-browser-access: true`.
+- schema-lowering: every exposed tool's schema lowers for each target or is listed in `left` with a reason, and the test pins that list; each lowered schema still accepts that operation's accepted examples (Ajv, for the JSON Schema targets; for Gemini, a structural check); Gemini: `const` becomes a one-value `enum`, a `type` array with `null` becomes `nullable`, `oneOf` becomes `anyOf`, unsupported keywords are dropped only where the description carries the constraint; OpenAI and Anthropic keep the schema except keywords they reject.
+
+#### Lane 2/a brief
+
+- Goal: `runReply` in `loop.ts`, the one place a reply is driven: stream a turn, run its tool calls, feed results back, stop.
+- Interface: the `loop.ts` contract above; core's `assistantTools`/`toolOperation`, `COMPUTE_TOOL`/`parseComputeInput`/`computeRows`, `SUGGEST_TOOL`/`parseSuggestInput`, `checkFigures`/`checkDraftingCall`.
+- Behavior: the loop test cases. The tools sent are the operation tools plus `compute_rows` and `suggest_text`. Tool input that fails `parse` comes back from `apply` as `{ ok: false }` and counts toward the retry rule like any failure; a compute or suggest input error counts the same way under its tool name. The figure source is `{ project: project(), computed }` with every `compute_rows` result of this reply. Abort is checked before each turn and each call; an `AbortError` from the client while `signal.aborted` is `stopped`.
+- Entry points: `useAssistant` (phase 4) and the eval runner (2/f).
+- Invalid inputs: a tool call whose input is a raw string (unparsable JSON) gets an error result naming the tool; it counts as a failure.
+- Mutations: retry counted per reply instead of per tool; the limit check after applying the 13th call; `messages` kept on a stopped reply; computed results not passed to the figure check.
+- Out of scope: providers, lowering (the adapter lowers), React.
+- Done when: `bunx vitest run packages/assistant/src/loop` and `bun run typecheck` pass.
+
+#### Lane 2/b, 2/c, 2/d brief (one adapter each)
+
+- Goal: one `ModelClient` per wire format: 2/b `openai-chat.ts` (OpenRouter, OpenAI, custom endpoints), 2/c `anthropic-messages.ts`, 2/d `gemini.ts`.
+- Interface: the `model-client.ts` contract and the adapter's factory; `lowerTools` from `schema-lowering.ts` (its stub until 2/e lands; the tests use the identity lowering through the scaffold's stub). The provider's documented streaming format, read from its docs (context7 or the provider's reference); the scaffold's fixtures in `test/recordings/<provider>/` are written from those docs.
+- Behavior: the adapter test cases. `NativeMessage.message` is the provider's own assistant message reassembled from the stream, every field kept (thinking blocks and signatures, `thoughtSignature`, `reasoning_details`, `refusal`), and is sent back unchanged. Tool names are the `AssistantTool` names (dots already underscores). A tool left out by lowering is not sent.
+- Entry points: `createModelClient` in `providers.ts`.
+- Invalid inputs: malformed SSE lines are skipped; a stream that closes early is `network`; an unparsable tool-argument JSON yields `toolCall` with the raw string.
+- Mutations: the native message rebuilt from text and tool calls only (drops signatures); 529 mapped to rateLimit; the key sent in a query string.
+- Decisions already made: no strict mode for OpenAI tools; SDK or `fetch` per the scaffold's recorded choice; the key goes only in the provider's header.
+- Out of scope: retries (the author retries), model choice, cost estimation beyond what the stream reports.
+- Done when: `bunx vitest run packages/assistant/src/adapters/<file>` and `bun run typecheck` pass.
+
+#### Lane 2/e brief
+
+- Goal: `schema-lowering.ts`: the one JSON Schema to each provider's accepted subset.
+- Interface: the contract above. Read Gemini's function-declaration schema docs (context7: `@google/genai`; check whether `parametersJsonSchema` accepts JSON Schema directly, and if it does, use it and lower only what it rejects), OpenAI's function-calling docs (non-strict) and Anthropic's tool-use docs.
+- Behavior: the lowering test cases; `left` lists every tool a target cannot take, with the reason, and the test pins it.
+- Mutations: a nullable type array passed through to Gemini; `const` kept for Gemini; a dropped `pattern` with no description fallback.
+- Done when: `bunx vitest run packages/assistant/src/schema-lowering` and `bun run typecheck` pass.
+
+#### Lane 2/f brief
+
+- Goal: `bun run eval:assistant --provider <id> --model <id> --shape named|area|patch [--cases <glob>]` runs the model cases through `runReply` with a real client and prints success, broken charts, median time to first change, cost and each failure.
+- Interface: `packages/assistant/eval/run-model-case.ts` exporting `runModelCase(case, client, shape, load): Promise<ModelCaseResult>`; `eval/cli.ts`; the root `package.json` script. `apply` is `applyOperations` on a headless project with the evaluation's fixed context (`newId` gives `id-1`..., `now` gives 0). Shapes: `named` uses `assistantTools()`; `area` one tool per area with `operation` and `input`; `patch` one `patch_spec { pointer, value }[]` tool applied through `validateSpec`. The key comes from `OPENSTUDIO_EVAL_KEY` and is never printed or written.
+- Behavior: a scripted client (`test/scripted-client.ts`) drives one case per shape in a test, so the runner is tested without a key; broken chart means the final project fails `validateSpec` or OpenChart's compile.
+- Invalid inputs: missing key prints which variable to set and exits 1; unknown provider or shape exits 1 naming the choices.
+- Out of scope: running against a real provider in this run (the user does that).
+- Done when: `bunx vitest run packages/assistant/eval` and `bun run typecheck` pass and `bun run eval:assistant` with no key prints the variable to set.
+
 ### Phase 3: editor plumbing
 
 Demo: the vault, CSP, sign-in and grouped-undo tests pass; `bun run build` writes the meta policy.
@@ -263,3 +385,4 @@ Depends on: phase 4
 - 2026-12-01: Lane 1/e merged. Review (opus) found five holes in the case set (pinned title wording, notes checked without position, filters checked by one field, case names missing from errors, four settings cases all `layout.setMotion`); all fixed, each case now run with a correct and a plausible wrong operation sequence. Accepted choice: `axis.swap` is refused for bar charts by the current operation, so the settings cases use legend, data labels and zero baseline instead.
 - 2026-12-01: Lane 1/b asked whether `DRAFTING_OPERATIONS` should cover every exposed operation that carries reader-visible prose. Kept the locked four (`annotation.add`, `annotation.update`, `text.set`, `text.setAltText`); `document.rename`, `axis.setTitle` and `tooltip.set` are not figure-checked yet. Revisit after phase 1 if the boundary review thinks titles need it.
 - 2026-12-01: Lane 1/c finished (sol, 42 refine specs, one turn). Label and map number formats use a `pattern` that refuses literal suffixes ("use suffix for unit text"), recorded as `parseAccepts`.
+- 2026-12-01: Lane 1/s finished (sol). `spike:sizes` gzipped chunks: OpenAI 82.63 KiB, Anthropic 84.25 KiB, Gemini 78.56 KiB, all under the RFC's 100 kB line, so all three adapters use the official SDK. Live CORS, the localhost endpoint from https and the real recordings wait on the user's own keys. Phase 2 contracts, test cases and briefs written.
