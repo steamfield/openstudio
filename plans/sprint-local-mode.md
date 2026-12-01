@@ -120,6 +120,7 @@ The stack import, the scaffold's first commit, as RFC 16 "Scaffolding" says: `st
 
 Demo: `bun run build && bun apps/api/src/main.ts local /tmp/os-demo --no-open` prints the four start lines; `http://127.0.0.1:6170/` opens the editor (still on IndexedDB, since no HTTP store exists yet) and its HTML carries the `openstudio-server` meta tag; `curl -H 'Host: evil.example' http://127.0.0.1:6170/` gets 421; a second start on 6170 prints the port refusal; `bun run test:server` and the full gate pass.
 Checkpoint: none (no timebox)
+Scaffold: 3155df9
 Test cases:
 - The full gate passes with every existing test; none skipped, none deleted; the moved tests keep their assertions (only imports change).
 - `describeChartStore` with the caller-meta variant passes for the memory store (Vitest, `packages/library`) and for IndexedDB (Vitest, `apps/web/src/store/contract.test.ts`), asserting everything today's `contract.test.ts` asserts.
@@ -141,8 +142,8 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/library/src/, packages/library/test/, apps/web/src/store/, apps/web/src/charts/, apps/web/src/library/, apps/web/src/editor/, apps/web/src/test/, apps/web/src/steps/, apps/web/src/app/routes.ts, apps/web/src/app/RecoveryBoundary.tsx, apps/web/src/app/startup-failures.browser.test.tsx, apps/web/src/styles/design-rules.test.ts | plans/technical/16-local-mode.md (Modules and boundaries; The file-backed store, contract paragraph), packages/core/src/core-boundary.test.ts | | gpt-6.1-terra | pending | | full gate green; describeChartStore passes for memory and IndexedDB; library boundary test seen failing once |
-| b | M | apps/api/src/, apps/api/tests/ | plans/technical/16-local-mode.md (Router choice; Scaffolding; How the editor picks a store, first paragraph; Security; CLI), apps/api/docs/ | | gpt-6.1-sol | pending | | `bun run test:server` passes with every phase 1 server case; lint and typecheck pass |
+| a | M | packages/library/src/, packages/library/test/, apps/web/src/store/, apps/web/src/charts/, apps/web/src/library/, apps/web/src/editor/, apps/web/src/test/, apps/web/src/steps/, apps/web/src/app/routes.ts, apps/web/src/app/RecoveryBoundary.tsx, apps/web/src/app/startup-failures.browser.test.tsx, apps/web/src/styles/design-rules.test.ts | plans/technical/16-local-mode.md (Modules and boundaries; The file-backed store, contract paragraph), packages/core/src/core-boundary.test.ts | | gpt-6.1-terra | running | foreman/lm-1a | full gate green; describeChartStore passes for memory and IndexedDB; library boundary test seen failing once |
+| b | M | apps/api/src/, apps/api/tests/ | plans/technical/16-local-mode.md (Router choice; Scaffolding; How the editor picks a store, first paragraph; Security; CLI), apps/api/docs/ | | gpt-6.1-sol | running | foreman/lm-1b | `bun run test:server` passes with every phase 1 server case; lint and typecheck pass |
 
 #### Lane a brief
 
