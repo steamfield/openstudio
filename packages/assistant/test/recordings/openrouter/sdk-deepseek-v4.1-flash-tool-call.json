@@ -1,0 +1,588 @@
+{
+  "provider": "openrouter",
+  "transport": "sdk",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "date": "2026-12-01T16:42:54.499Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call set_title exactly once with title \"Provider spike\". After receiving the tool result, confirm the title in one sentence. Do not call another tool."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "set_title",
+              "description": "Set the chart title.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json",
+        "x-stainless-arch": "unknown",
+        "x-stainless-lang": "js",
+        "x-stainless-os": "Unknown",
+        "x-stainless-package-version": "7.66.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "browser:chrome",
+        "x-stainless-runtime-version": "158.0.0"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"redacted-id-1\",\"object\":\"chat.completion.chunk\",\"created\":1796143374,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Pareto Inference\",\"choices\":[{\"index\":0,\"delta\":{\"content\":null,\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"redacted-id-2\",\"type\":\"function\",\"function\":{\"name\":\"set_title\",\"arguments\":\"\"}}]},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-1",
+            "object": "chat.completion.chunk",
+            "created": 1796143374,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Pareto Inference",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": null,
+                  "role": "assistant",
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "id": "redacted-id-2",
+                      "type": "function",
+                      "function": {
+                        "name": "set_title",
+                        "arguments": ""
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-1\",\"object\":\"chat.completion.chunk\",\"created\":1796143374,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Pareto Inference\",\"choices\":[{\"index\":0,\"delta\":{\"content\":null,\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"title\\\":\\\"Provider spike\\\"}\"}}]},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-1",
+            "object": "chat.completion.chunk",
+            "created": 1796143374,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Pareto Inference",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": null,
+                  "role": "assistant",
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "function": {
+                        "arguments": "{\"title\":\"Provider spike\"}"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-1\",\"object\":\"chat.completion.chunk\",\"created\":1796143374,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Pareto Inference\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\"},\"finish_reason\":\"tool_calls\",\"native_finish_reason\":\"tool_calls\"}]}\n\n",
+          "payload": {
+            "id": "redacted-id-1",
+            "object": "chat.completion.chunk",
+            "created": 1796143374,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Pareto Inference",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant"
+                },
+                "finish_reason": "tool_calls",
+                "native_finish_reason": "tool_calls"
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-1\",\"object\":\"chat.completion.chunk\",\"created\":1796143374,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Pareto Inference\",\"service_tier\":null,\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\"},\"finish_reason\":\"tool_calls\",\"native_finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":321,\"completion_tokens\":40,\"total_tokens\":361,\"cost\":0.000036075,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.000036075,\"upstream_inference_prompt_cost\":0.000024075,\"upstream_inference_completions_cost\":0.000012},\"completion_tokens_details\":{\"reasoning_tokens\":0,\"image_tokens\":0,\"audio_tokens\":0}}}\n\n",
+          "payload": {
+            "id": "redacted-id-1",
+            "object": "chat.completion.chunk",
+            "created": 1796143374,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Pareto Inference",
+            "service_tier": null,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant"
+                },
+                "finish_reason": "tool_calls",
+                "native_finish_reason": "tool_calls"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 321,
+              "completion_tokens": 40,
+              "total_tokens": 361,
+              "cost": 0.000036075,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.000036075,
+                "upstream_inference_prompt_cost": 0.000024075,
+                "upstream_inference_completions_cost": 0.000012
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            }
+          }
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ],
+      "sdkPayloads": [
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143374,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Pareto Inference",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "redacted-id-2",
+                    "type": "function",
+                    "function": {
+                      "name": "set_title",
+                      "arguments": ""
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143374,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Pareto Inference",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"title\":\"Provider spike\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143374,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Pareto Inference",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant"
+              },
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls"
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143374,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Pareto Inference",
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant"
+              },
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 321,
+            "completion_tokens": 40,
+            "total_tokens": 361,
+            "cost": 0.000036075,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000036075,
+              "upstream_inference_prompt_cost": 0.000024075,
+              "upstream_inference_completions_cost": 0.000012
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "sdkMissing": []
+    },
+    {
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call set_title exactly once with title \"Provider spike\". After receiving the tool result, confirm the title in one sentence. Do not call another tool."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "redacted-id-2",
+                "function": {
+                  "name": "set_title",
+                  "arguments": "{\"title\":\"Provider spike\"}"
+                },
+                "type": "function"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "redacted-id-2",
+            "content": "Title set"
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "set_title",
+              "description": "Set the chart title.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json",
+        "x-stainless-arch": "unknown",
+        "x-stainless-lang": "js",
+        "x-stainless-os": "Unknown",
+        "x-stainless-package-version": "7.66.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "browser:chrome",
+        "x-stainless-runtime-version": "158.0.0"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143383,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Novita\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The chart title has been set to \\\"Provider spike\",\"role\":\"assistant\"},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143383,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Novita",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "The chart title has been set to \"Provider spike",
+                  "role": "assistant"
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143383,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Novita\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\\\".\",\"role\":\"assistant\"},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143383,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Novita",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "\".",
+                  "role": "assistant"
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143383,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Novita\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\"},\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\"}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143383,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Novita",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant"
+                },
+                "finish_reason": "stop",
+                "native_finish_reason": "stop"
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143383,\"model\":\"deepseek/deepseek-v4.1-flash-1017\",\"provider\":\"Novita\",\"service_tier\":null,\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\"},\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":376,\"completion_tokens\":13,\"total_tokens\":389,\"cost\":0.00007062,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00007062,\"upstream_inference_prompt_cost\":0.00006204,\"upstream_inference_completions_cost\":0.00000858},\"completion_tokens_details\":{\"reasoning_tokens\":0,\"image_tokens\":0,\"audio_tokens\":0}}}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143383,
+            "model": "deepseek/deepseek-v4.1-flash-1017",
+            "provider": "Novita",
+            "service_tier": null,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant"
+                },
+                "finish_reason": "stop",
+                "native_finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 376,
+              "completion_tokens": 13,
+              "total_tokens": 389,
+              "cost": 0.00007062,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00007062,
+                "upstream_inference_prompt_cost": 0.00006204,
+                "upstream_inference_completions_cost": 0.00000858
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 0,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            }
+          }
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ],
+      "sdkPayloads": [
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143383,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Novita",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "The chart title has been set to \"Provider spike",
+                "role": "assistant"
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143383,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Novita",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "\".",
+                "role": "assistant"
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143383,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Novita",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant"
+              },
+              "finish_reason": "stop",
+              "native_finish_reason": "stop"
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143383,
+          "model": "deepseek/deepseek-v4.1-flash-1017",
+          "provider": "Novita",
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant"
+              },
+              "finish_reason": "stop",
+              "native_finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 376,
+            "completion_tokens": 13,
+            "total_tokens": 389,
+            "cost": 0.00007062,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00007062,
+              "upstream_inference_prompt_cost": 0.00006204,
+              "upstream_inference_completions_cost": 0.00000858
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "sdkMissing": []
+    }
+  ]
+}
