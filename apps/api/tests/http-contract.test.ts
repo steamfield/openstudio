@@ -147,7 +147,6 @@ describe('errors', () => {
   });
 
   it.each([
-    ['an unknown path', 'GET', '/nope.json'],
     ['a missing note', 'GET', `/v1/notes/${MISSING_ID}`],
     ['a wrong method', 'DELETE', '/v1/notes'],
   ])('%s is the 404 envelope with one request record', async (_, method, path) => {
@@ -158,9 +157,22 @@ describe('errors', () => {
     expect(requests()[0]).toMatchObject({ status: 404 });
   });
 
+  it('an unknown page path serves the fixture editor with its server tag', async () => {
+    const { app, requests } = testApp();
+    const response = await app.request('/nope');
+    expect([response.status, response.headers.get('cache-control'), await response.text()]).toEqual(
+      [
+        200,
+        'no-store',
+        '<html lang="en"><head><meta name="openstudio-server" content="{&quot;token&quot;:&quot;test-token&quot;,&quot;folder&quot;:&quot;/tmp/example&quot;,&quot;version&quot;:&quot;test-version&quot;}"></head><body>API fixture editor</body></html>\n',
+      ],
+    );
+    expect(requests()).toEqual([expect.objectContaining({ method: 'GET', status: 200 })]);
+  });
+
   it('a thrown defect is a generic 500; the log has its class, not its message', async () => {
     const failing: NotesStore = {
-      list: () => Promise.reject(new TypeError('db password=hunter2')),
+      list: () => Promise.reject(new TypeError('db password=hunter2\ncontinued-secret')),
       get: () => Promise.reject(new Error('unused')),
       create: () => Promise.reject(new Error('unused')),
     };
@@ -174,5 +186,6 @@ describe('errors', () => {
       requestId: envelope.error.requestId,
     });
     expect(JSON.stringify(records)).not.toContain('hunter2');
+    expect(JSON.stringify(records)).not.toContain('continued-secret');
   });
 });

@@ -1,8 +1,20 @@
 /** Local-mode HTTP security and asset contracts over real files and a real proxy. */
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { type AppOptions, createApp } from '../src/app';
 import { createLogger } from '../src/logging';
@@ -120,7 +132,7 @@ test('page requests on localhost and IPv6 redirect with their port, path and que
 
 test('studio routes require the exact token, except the public version health probe', async () => {
   const { app } = await fixture();
-  for (const token of [undefined, '', 'wrong']) {
+  for (const token of [undefined, '', 'wrong', 'folder-tokeX', 'folder-token-extra']) {
     const response = await request(app, '/_studio/v1/charts', {
       headers: token === undefined ? {} : { 'x-openstudio-token': token },
     });
@@ -175,8 +187,39 @@ test('non-GET studio requests require the exact Origin including port, and OPTIO
   }
 });
 
-test('every response has the four security headers and no CORS permission, including refusals and errors', async () => {
+async function unusedPort(): Promise<number> {
+  const probe = createServer();
+  try {
+    await new Promise<void>((done, reject) => {
+      probe.once('error', reject);
+      probe.listen(0, '127.0.0.1', done);
+    });
+    const address = probe.address();
+    if (address === null || typeof address === 'string') throw new Error('Expected a TCP port');
+    return address.port;
+  } finally {
+    await new Promise<void>((done, reject) =>
+      probe.close((error) => (error ? reject(error) : done())),
+    );
+  }
+}
+
+test('every response has security headers and no access-control or hop-by-hop headers', async () => {
   const { app } = await fixture();
+  const upstream = new Hono().all('*', (c) => {
+    c.header('Access-Control-Allow-Origin', '*');
+    c.header('Access-Control-Allow-Credentials', 'true');
+    c.header('Access-Control-Expose-Headers', 'x-secret');
+    c.header('Connection', 'keep-alive, x-secret');
+    c.header('Keep-Alive', 'timeout=5');
+    c.header('x-secret', 'upstream-only');
+    return c.req.path === '/' ? c.html('<html><head></head></html>') : c.text('asset');
+  });
+  const server = await startServer(upstream, 0);
+  servers.push(server);
+  const proxied = (await fixture({ assets: { devProxy: `http://127.0.0.1:${server.port}` } })).app;
+  const failed = (await fixture({ assets: { devProxy: `http://127.0.0.1:${await unusedPort()}` } }))
+    .app;
   const responses = [
     await request(app, '/'),
     await request(app, '/app.js'),
@@ -186,8 +229,33 @@ test('every response has the four security headers and no CORS permission, inclu
     await request(app, '/', {}, 'evil.example'),
     await request(app, '/', {}, 'localhost:6170'),
     await request(app, '/', { method: 'OPTIONS' }),
+    await request(proxied, '/'),
+    await request(proxied, '/asset.js'),
+    await request(failed, '/'),
+    await request(app, '/_studio/v1/charts/chart', {
+      method: 'PUT',
+      headers: { origin: 'https://evil.example', 'x-openstudio-token': 'folder-token' },
+    }),
   ];
+  expect(responses.map((response) => response.status)).toEqual([
+    200, 200, 404, 200, 403, 421, 308, 405, 200, 200, 500, 403,
+  ]);
   for (const response of responses) {
+    const forbidden = [...response.headers.keys()].filter(
+      (name) =>
+        name.startsWith('access-control-') ||
+        [
+          'connection',
+          'keep-alive',
+          'te',
+          'trailer',
+          'transfer-encoding',
+          'upgrade',
+          'proxy-connection',
+          'x-secret',
+        ].includes(name),
+    );
+    expect(forbidden).toEqual([]);
     expect(
       Object.fromEntries(
         [
@@ -195,7 +263,6 @@ test('every response has the four security headers and no CORS permission, inclu
           'referrer-policy',
           'cross-origin-resource-policy',
           'content-security-policy',
-          'access-control-allow-origin',
         ].map((key) => [key, response.headers.get(key)]),
       ),
     ).toEqual({
@@ -203,8 +270,8 @@ test('every response has the four security headers and no CORS permission, inclu
       'referrer-policy': 'no-referrer',
       'cross-origin-resource-policy': 'same-origin',
       'content-security-policy': "frame-ancestors 'none'",
-      'access-control-allow-origin': null,
     });
+    await response.text();
   }
 });
 
@@ -214,7 +281,7 @@ test('the editor HTML has exactly one escaped server tag, no-store, and the opti
   // An existing injected tag must be replaced, rather than accumulated.
   await writeFile(
     join(assets, 'index.html'),
-    '<html><head><meta name="openstudio-server" content="old"></head><body>Editor</body></html>',
+    '<html><head><meta name="openstudio-server" content="old"><META NAME=openstudio-server content=y></head><body>Editor</body></html>',
   );
   for (const path of ['/', '/some/path', '/index.html']) {
     const response = await request(app, path);
@@ -240,6 +307,10 @@ test('assets use the real root, serve file bytes and MIME, and refuse encoded tr
   await writeFile(join(assets, 'LICENSE'), 'extensionless asset');
   for (const path of [
     '/..%2Foutside.txt',
+    '/%252e%252e%252foutside.txt',
+    '/..%5Coutside.txt',
+    '/outside.txt%00.js',
+    '/%2e%2e/outside.txt',
     '/%2e%2e%2foutside.txt',
     '/linked-dir%2foutside.txt',
     '/linked.txt',
@@ -317,19 +388,23 @@ test('dev proxy forwards paths, queries and bodies, injects HTML and strips upst
     null,
     { path: '/echo', query: { query: 'value' }, method: 'POST', body: 'forwarded body' },
   ]);
-  for (const path of ['/v1/notes', '/openapi.json']) {
-    const proxied = await request(app, path);
-    expect([proxied.status, await proxied.json()]).toEqual([
-      200,
-      { path, query: {}, method: 'GET', body: '' },
-    ]);
-  }
+  const notes = await request(app, '/v1/notes');
+  expect([notes.status, await notes.json()]).toEqual([200, { items: [], nextCursor: null }]);
+  const documented = await request(app, '/openapi.json');
+  const direct = await request((await fixture()).app, '/openapi.json');
+  expect([documented.status, await documented.json()]).toEqual([200, await direct.json()]);
   const health = await request(app, '/_studio/v1/health');
   expect(await health.json()).toEqual({ version: '1.2.3' });
 });
 
 test('guard refusals log one warning per remote address without tokens or raw URLs', async () => {
-  const { app, warnings } = await fixture();
+  const warnings: unknown[] = [];
+  const logger = createLogger('debug', {
+    write: (line: string) => {
+      warnings.push(JSON.parse(line));
+    },
+  });
+  const { app } = await fixture({ logger });
   for (const remoteAddress of ['127.0.0.2', '127.0.0.2', '127.0.0.3']) {
     await app.request(
       'http://127.0.0.1/?token=secret',
@@ -346,4 +421,132 @@ test('guard refusals log one warning per remote address without tokens or raw UR
       msg: 'local request refused',
     })),
   );
+});
+
+test('the refusal warning history clears at 1024 addresses so an old address warns again', async () => {
+  const { app, warnings } = await fixture();
+  const addresses = Array.from(
+    { length: 1025 },
+    (_, index) => `127.1.${Math.floor(index / 256)}.${index % 256}`,
+  );
+  for (const remoteAddress of [...addresses, addresses[0]]) {
+    await app.request(
+      'http://127.0.0.1/',
+      { headers: { host: 'evil.example' } },
+      { remoteAddress },
+    );
+  }
+  expect(warnings).toEqual(
+    [...addresses, addresses[0]].map((remoteAddress) => ({
+      level: 'warn',
+      time: expect.any(String),
+      remoteAddress,
+      status: 421,
+      msg: 'local request refused',
+    })),
+  );
+});
+
+test.each([
+  ['empty', '', 0o600],
+  ['invalid', 'not-a-token', 0o600],
+  ['newline-terminated', `${'a'.repeat(64)}\n`, 0o600],
+  ['overly permissive', 'b'.repeat(64), 0o644],
+])('repairs a %s token file while retaining valid trimmed hex tokens', async (_, text, mode) => {
+  const { folder } = await fixture();
+  await mkdir(join(folder, '.openstudio'));
+  const path = join(folder, '.openstudio/token');
+  await writeFile(path, text, { mode });
+  const token = await readOrCreateToken(folder);
+  expect(token).toMatch(/^[a-f0-9]{64}$/);
+  const valid = /^[a-f0-9]{64}$/.test(text.trim());
+  if (valid) expect(token).toBe(text.trim());
+  expect(await readFile(path, 'utf8')).toBe(valid ? text : token);
+  expect((await stat(path)).mode & 0o777).toBe(0o600);
+  expect(await readdir(join(folder, '.openstudio'))).toEqual(['token']);
+  expect(await readOrCreateToken(folder)).toBe(token);
+});
+
+test('the proxy strips credentials and nominated or standard hop-by-hop request headers', async () => {
+  const upstream = new Hono().all('*', (c) => c.json([...c.req.raw.headers.keys()].sort()));
+  const server = await startServer(upstream, 0);
+  servers.push(server);
+  const { app } = await fixture({ assets: { devProxy: `http://127.0.0.1:${server.port}` } });
+  const response = await request(app, '/echo', {
+    method: 'POST',
+    body: 'body',
+    headers: {
+      'x-openstudio-token': 'secret',
+      cookie: 'private=yes',
+      'proxy-authorization': 'private',
+      connection: 'keep-alive, x-private, X-Second, invalid header',
+      'keep-alive': 'timeout=5',
+      te: 'trailers',
+      trailer: 'x-trailer',
+      'transfer-encoding': 'chunked',
+      upgrade: 'websocket',
+      'proxy-connection': 'close',
+      'x-private': 'private',
+      'x-second': 'private',
+      'x-visible': 'public',
+      'content-type': 'text/plain',
+    },
+  });
+  expect([response.status, await response.json()]).toEqual([
+    200,
+    [
+      'accept',
+      'accept-encoding',
+      'connection',
+      'content-length',
+      'content-type',
+      'host',
+      'user-agent',
+      'x-visible',
+    ],
+  ]);
+});
+
+test('the proxy decodes gzip non-HTML bytes and drops encoding, length and hop-by-hop response headers', async () => {
+  const body = '{"asset":"decoded exactly once"}';
+  const compressed = gzipSync(body);
+  const upstream = new Hono().all(
+    '*',
+    () =>
+      new Response(compressed, {
+        headers: {
+          'content-type': 'application/json',
+          'content-encoding': 'gzip',
+          'content-length': String(compressed.length),
+          connection: 'keep-alive, x-upstream',
+          'keep-alive': 'timeout=5',
+          'x-upstream': 'private',
+          te: 'trailers',
+          trailer: 'x-trailer',
+          'proxy-connection': 'close',
+          upgrade: 'example',
+        },
+      }),
+  );
+  const server = await startServer(upstream, 0);
+  servers.push(server);
+  const { app } = await fixture({ assets: { devProxy: `http://127.0.0.1:${server.port}` } });
+  const response = await request(app, '/asset.json');
+  expect([response.status, await response.text()]).toEqual([200, body]);
+  expect(
+    [...response.headers.keys()].filter((name) =>
+      [
+        'content-encoding',
+        'content-length',
+        'connection',
+        'keep-alive',
+        'te',
+        'trailer',
+        'transfer-encoding',
+        'upgrade',
+        'proxy-connection',
+        'x-upstream',
+      ].includes(name),
+    ),
+  ).toEqual([]);
 });

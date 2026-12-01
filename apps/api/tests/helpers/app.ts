@@ -26,7 +26,7 @@ export function testApp(options: { notes?: NotesStore; maxBodyBytes?: number } =
     folder: '/tmp/example',
     token: 'test-token',
     version: 'test-version',
-    assets: { dir: resolve(import.meta.dirname, '../../../web') },
+    assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
     maxBodyBytes: options.maxBodyBytes ?? 65_536,
     logger,
     notes: options.notes ?? createMemoryNotes(),

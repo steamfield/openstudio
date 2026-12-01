@@ -1,6 +1,6 @@
-/** Persists the folder's bearer token with owner-only file permissions. */
+/** Persists 32 random bytes as 64 lowercase hex characters with owner-only permissions. */
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export async function readOrCreateToken(folder: string): Promise<string> {
@@ -8,16 +8,21 @@ export async function readOrCreateToken(folder: string): Promise<string> {
   await mkdir(dir, { recursive: true });
   const path = join(dir, 'token');
   try {
-    return await readFile(path, 'utf8');
+    const token = (await readFile(path, 'utf8')).trim();
+    if (/^[a-f0-9]{64}$/.test(token)) {
+      if (((await stat(path)).mode & 0o177) !== 0) await chmod(path, 0o600);
+      return token;
+    }
   } catch (error) {
     if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error;
   }
   const token = randomBytes(32).toString('hex');
+  const temporary = join(dir, `.token-${randomBytes(16).toString('hex')}`);
   try {
-    await writeFile(path, token, { flag: 'wx', mode: 0o600 });
-    return token;
-  } catch (error) {
-    if (!(error instanceof Error) || !('code' in error) || error.code !== 'EEXIST') throw error;
-    return readFile(path, 'utf8');
+    await writeFile(temporary, token, { flag: 'wx', mode: 0o600 });
+    await rename(temporary, path);
+  } finally {
+    await rm(temporary, { force: true });
   }
+  return token;
 }

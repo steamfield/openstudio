@@ -28,7 +28,10 @@ export function serverTagHtml(tag: ServerTag): string {
 }
 
 function inject(html: string, tag: ServerTag): string {
-  const clean = html.replace(/<meta\b[^>]*\bname\s*=\s*["']openstudio-server["'][^>]*>/gi, '');
+  const clean = html.replace(
+    /<meta\b[^>]*\sname\s*=\s*(?:"openstudio-server"|'openstudio-server'|openstudio-server(?=[\s/>]))[^>]*>/gi,
+    '',
+  );
   return /<\/head\s*>/i.test(clean)
     ? clean.replace(/<\/head\s*>/i, () => `${serverTagHtml(tag)}</head>`)
     : `${serverTagHtml(tag)}${clean}`;
@@ -109,17 +112,40 @@ async function proxy(request: Request, origin: string, tag: ServerTag): Promise<
   const target = new URL(origin);
   target.pathname = url.pathname;
   target.search = url.search;
-  const headers = new Headers(request.headers);
-  headers.delete('host');
+  const headers = endToEndHeaders(request.headers);
+  for (const name of ['host', 'x-openstudio-token', 'cookie', 'proxy-authorization'])
+    headers.delete(name);
   const response = await fetch(new Request(target, new Request(request, { headers })), {
     redirect: 'manual',
   });
-  if (!response.headers.get('content-type')?.includes('text/html')) return response;
-  const outputHeaders = new Headers(response.headers);
-  for (const name of ['content-length', 'content-encoding', 'etag']) outputHeaders.delete(name);
-  outputHeaders.set('cache-control', 'no-store');
-  return new Response(inject(await response.text(), tag), {
+  const outputHeaders = endToEndHeaders(response.headers);
+  for (const name of ['content-length', 'content-encoding']) outputHeaders.delete(name);
+  const isHtml = response.headers.get('content-type')?.includes('text/html');
+  if (isHtml) {
+    outputHeaders.delete('etag');
+    outputHeaders.set('cache-control', 'no-store');
+  }
+  return new Response(isHtml ? inject(await response.text(), tag) : response.body, {
     status: response.status,
     headers: outputHeaders,
   });
+}
+
+const HOP_BY_HOP = [
+  'connection',
+  'keep-alive',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'proxy-connection',
+];
+
+function endToEndHeaders(source: Headers): Headers {
+  const headers = new Headers(source);
+  const nominated = (headers.get('connection') ?? '').split(',').map((name) => name.trim());
+  for (const name of [...HOP_BY_HOP, ...nominated]) {
+    if (/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)) headers.delete(name);
+  }
+  return headers;
 }

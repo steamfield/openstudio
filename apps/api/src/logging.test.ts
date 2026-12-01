@@ -70,3 +70,17 @@ describe('requestLogger', () => {
     expect(JSON.stringify(lines)).not.toMatch(/secret/);
   });
 });
+
+it('guard refusals do not produce per-request records even at debug level', async () => {
+  const { logger, lines } = capture();
+  const app = new Hono()
+    .use(requestId())
+    .use(requestLogger(logger))
+    .get('/host', (c) => c.body(null, 421))
+    .get('/token', (c) => c.body(null, 403));
+  for (const path of ['/host', '/token']) {
+    const response = await app.request(path);
+    expect([response.status, await response.text()]).toEqual([path === '/host' ? 421 : 403, '']);
+  }
+  expect(lines).toEqual([]);
+});

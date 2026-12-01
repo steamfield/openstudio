@@ -42,6 +42,7 @@ export function createApp(options: AppOptions) {
     if (c.res.status !== 421 && c.res.status !== 403) return;
     const address = c.env?.remoteAddress ?? 'in-process';
     if (warned.has(address)) return;
+    if (warned.size >= 1024) warned.clear();
     warned.add(address);
     logger.warn({ remoteAddress: address, status: c.res.status }, 'local request refused');
   });
@@ -63,7 +64,6 @@ export function createApp(options: AppOptions) {
     folder: options.folderLabel ?? options.folder,
     version: options.version,
   });
-  if ('devProxy' in options.assets) app.route('/', assets);
   app.route('/', notesRoutes(notes));
 
   app.doc31('/openapi.json', {
@@ -71,7 +71,7 @@ export function createApp(options: AppOptions) {
     info: { title: 'API', version: '1' },
   });
 
-  if ('dir' in options.assets) app.route('/', assets);
+  app.route('/', assets);
 
   // A wrong method on a declared path is a miss too: Hono answers both with the 404 envelope.
   app.notFound((c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
@@ -84,7 +84,10 @@ export function createApp(options: AppOptions) {
         {
           requestId: c.get('requestId'),
           errorClass: error.constructor.name,
-          stack: error.stack?.split('\n').slice(1).join('\n'),
+          stack: error.stack
+            ?.split('\n')
+            .filter((line) => /^\s+at\s/.test(line))
+            .join('\n'),
         },
         'unhandled error',
       );

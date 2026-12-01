@@ -1,4 +1,5 @@
 /** Loopback, CSRF and response-header rules for the local editor. */
+import { timingSafeEqual } from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
 
 const studioPath = (path: string) => path === '/_studio' || path.startsWith('/_studio/');
@@ -22,16 +23,23 @@ export function hostGuard(): MiddlewareHandler {
 }
 
 export function tokenGuard(token: string): MiddlewareHandler {
+  const expected = Buffer.from(token);
   return async (c, next) => {
     if (
       studioPath(c.req.path) &&
       c.req.path !== '/_studio/v1/health' &&
-      c.req.header('x-openstudio-token') !== token
+      !matchesToken(c.req.header('x-openstudio-token'), expected)
     ) {
       return c.body(null, 403);
     }
     await next();
   };
+}
+
+function matchesToken(value: string | undefined, expected: Buffer): boolean {
+  if (value === undefined) return false;
+  const actual = Buffer.from(value);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 export function originGuard(): MiddlewareHandler {
@@ -55,6 +63,8 @@ export function securityHeaders(): MiddlewareHandler {
     c.header('Referrer-Policy', 'no-referrer');
     c.header('Cross-Origin-Resource-Policy', 'same-origin');
     c.header('Content-Security-Policy', "frame-ancestors 'none'");
-    c.res.headers.delete('Access-Control-Allow-Origin');
+    for (const name of [...c.res.headers.keys()]) {
+      if (name.startsWith('access-control-')) c.res.headers.delete(name);
+    }
   };
 }
