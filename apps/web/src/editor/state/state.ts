@@ -88,6 +88,8 @@ export interface EditorState {
   history: NamedHistory;
   /** The chart's rows permission and assistant transcript, saved beside the project body. */
   assistant: AssistantRecord | null;
+  /** A contextual request for the composer; each press gets a fresh key. Never saved. */
+  assistantRequest: { text: string; checks: string[]; key: string } | null;
   /** Set by an edit, so the next new present is saved. */
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
@@ -174,6 +176,7 @@ export function initialEditorState(): EditorState {
   return {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     assistant: null,
+    assistantRequest: null,
     autosaveArmed: false,
     saveStatus: 'idle',
     storeStopped: false,
@@ -220,6 +223,7 @@ export type EditorAction =
     }
   | { type: 'outsideChartChanged'; project: StudioProject; base: StudioProject }
   | { type: 'assistantRecordChanged'; record: AssistantRecord }
+  | { type: 'assistantRequested'; text: string; checks: string[] }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed'; group?: string }
   | { type: 'undone' }
@@ -319,6 +323,7 @@ function openedProject(
     ...state,
     history: { past: [], present: project, future: [] },
     assistant,
+    assistantRequest: null,
     autosaveArmed: false,
     storeStopped: false,
     saveStatus: 'saved',
@@ -363,6 +368,7 @@ const documentReducers = {
               present: project,
             },
       patch: null,
+      assistantRequest: null,
       markedChange: null,
       dialog: state.dialog === 'fix' ? null : state.dialog,
       saveStatus: 'saved',
@@ -393,6 +399,7 @@ const documentReducers = {
   imported: (state) => ({
     ...state,
     assistant: null,
+    assistantRequest: null,
     assistantSetupVisible: false,
     roles: {},
     previewYear: null,
@@ -410,6 +417,10 @@ const documentReducers = {
 
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
+  assistantRequested: (state, { text, checks }) => ({
+    ...state,
+    assistantRequest: { text, checks, key: crypto.randomUUID() },
+  }),
   assistantSetupVisibilityChanged: (state, { visible }) =>
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
   changeMarked: (state, { change }) => ({ ...state, markedChange: change, selectedPart: null }),
