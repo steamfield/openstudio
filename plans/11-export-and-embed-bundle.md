@@ -2,7 +2,7 @@
 
 > **Status:** PHASES 1 TO 3 DONE (2026-12-01), merged to main through [sprint-export-embed.md](sprint-export-embed.md). Phase 4 (dark mode and theme fonts, the HTML table fallback) waits on RFC 10. Open items: #32, #33, #34
 > **Technical RFC:** [technical/11-export-and-embed-bundle.md](technical/11-export-and-embed-bundle.md) (reviewed 2026-11-29)
-> **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
+> **Execution plan:** [sprint-export-embed.md](sprint-export-embed.md) (phases 1 to 3, done 2026-12-01)
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1 (core editor, no server)
