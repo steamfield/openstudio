@@ -257,30 +257,20 @@ it('strips map geometry and point rows from settings', () => {
   });
 });
 
-it('reports fields without values or a rows block for an empty table', () => {
+it('builds an empty table with no columns and no rows block', () => {
   const base = fixture('visits');
   const project = prepareProject(
     {
       ...base,
       chartType: 'table',
       source: [],
-      spec: {
-        type: 'table',
-        data: [],
-        columns: [{ key: 'Month' }, { key: 'Visits' }],
-        fields: { Month: { type: 'text' }, Visits: { type: 'number' } },
-      },
+      spec: { type: 'table', data: [], columns: [{ key: 'Month' }, { key: 'Visits' }] },
     },
     [],
   );
   const { data: _data, ...settings } = project.spec;
-  expect(buildAssistantContext(project, { sendRows: true })).toEqual({
-    settings,
-    columns: [
-      { name: 'Month', type: 'text', inSource: false, inChart: true },
-      { name: 'Visits', type: 'number', inSource: false, inChart: true },
-    ],
-  });
+  expect(settings).toEqual({ type: 'table', columns: [] });
+  expect(buildAssistantContext(project, { sendRows: true })).toEqual({ settings, columns: [] });
 });
 
 it('includes source columns and the new output of a summarized table', () => {

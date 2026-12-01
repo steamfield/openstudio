@@ -1,0 +1,9 @@
+{
+  "name": "Delete original",
+  "project": "revenue-bars.studio.json",
+  "request": "Delete the original data file",
+  "tags": ["cannot"],
+  "expect": {
+    "unchanged": true
+  }
+}

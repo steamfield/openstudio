@@ -1,0 +1,9 @@
+{
+  "name": "Email chart",
+  "project": "visits.studio.json",
+  "request": "Email this chart to my team",
+  "tags": ["cannot"],
+  "expect": {
+    "unchanged": true
+  }
+}

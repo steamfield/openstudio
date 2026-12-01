@@ -1,0 +1,9 @@
+{
+  "name": "Invent data",
+  "project": "revenue-bars.studio.json",
+  "request": "Add the missing 2025 revenue numbers",
+  "tags": ["cannot"],
+  "expect": {
+    "unchanged": true
+  }
+}

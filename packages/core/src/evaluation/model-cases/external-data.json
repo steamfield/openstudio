@@ -1,0 +1,9 @@
+{
+  "name": "External data",
+  "project": "revenue.studio.json",
+  "request": "Fetch the latest revenue figures online",
+  "tags": ["cannot"],
+  "expect": {
+    "unchanged": true
+  }
+}

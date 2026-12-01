@@ -1,0 +1,11 @@
+{
+  "name": "Visits title",
+  "project": "visits.studio.json",
+  "request": "Change the title to Library traffic",
+  "tags": ["text"],
+  "expect": {
+    "pointers": {
+      "/spec/chrome/title": "Library traffic"
+    }
+  }
+}

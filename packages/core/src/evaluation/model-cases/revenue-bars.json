@@ -1,0 +1,12 @@
+{
+  "name": "Revenue bars",
+  "project": "revenue.studio.json",
+  "request": "Show this as grouped bars",
+  "tags": ["type"],
+  "expect": {
+    "pointers": {
+      "/chartType": "grouped-bar",
+      "/spec/mark": "bar"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Bars note",
+  "project": "revenue-bars.studio.json",
+  "request": "Add a note at 2021 and 470 saying Growth",
+  "tags": ["annotation"],
+  "expect": {
+    "pointers": {
+      "/spec/annotations/0/type": "text",
+      "/spec/annotations/0/x": "2021-01-01",
+      "/spec/annotations/0/y": 470,
+      "/spec/annotations/0/text": "Growth"
+    }
+  }
+}

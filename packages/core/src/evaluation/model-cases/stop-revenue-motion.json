@@ -1,0 +1,11 @@
+{
+  "name": "Stop revenue motion",
+  "project": "revenue.studio.json",
+  "request": "Turn off the animation",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/animation": false
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "January filter",
+  "project": "visits.studio.json",
+  "request": "Only show January",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/shippedData/rows": [
+        {
+          "Month": "January",
+          "Visits": 420
+        }
+      ]
+    }
+  }
+}

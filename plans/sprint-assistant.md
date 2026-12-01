@@ -70,8 +70,12 @@ export function toolOperation(name: string, tools: readonly AssistantTool[]): Op
 
 // context.ts
 export interface AssistantContextOptions { sendRows: boolean; selected?: ChartRef; checks?: readonly string[] }
-export interface ColumnSummary { name: string; type: FieldType; inSource: boolean; inChart: boolean; hidden?: true; roles?: RoleId[]; min?: number; max?: number; values?: string[]; valueCount?: number }
-export interface AssistantContext { settings: unknown; columns: ColumnSummary[]; selected?: string; checks?: string[]; rows?: { rows: DataRow[]; total: number; sample: boolean } }
+export interface ColumnSummary { name: string; type: FieldType; inSource: boolean; inChart: boolean; hidden?: true; points?: true; roles?: RoleId[]; min?: number; max?: number; earliest?: string; latest?: string; values?: string[]; valueCount?: number }
+// identity columns (role 'identity', spec.rowKey, encoding.key) are never listed or sent; a hidden column carries name, type, inSource, inChart and hidden only;
+// date columns carry earliest and latest instead of values; ranges and values of source columns are over the source, before the recipe (the rendered header says so);
+// a map's points.data columns are listed with points: true, and their rows go out under the same limits when sendRows is on.
+export interface RecipeSummary { id: string; kind: RecipeStep['kind']; label: string; owner?: string }   // label from stepLabel in recipe/labels.ts
+export interface AssistantContext { settings: unknown; columns: ColumnSummary[]; recipe: RecipeSummary[]; selected?: string; checks?: string[]; rows?: { rows: DataRow[]; total: number; sample: boolean } }
 // columns: every source column (hidden ones too, marked), then prepared-row columns the source lacks
 // (a summary's or fold's outputs). Tools that take column names (data.*, recipe.*) need the source names.
 // settings: the spec without data values: no spec.data, no map points.data, and a map's geo.features
@@ -118,7 +122,7 @@ Scaffold steps: (1) `agy:gemini-4-neon` writes the contracts above, the package 
 Group tests (scaffold, read-only to lanes): `tool-specs/refine-group.test.ts` asserts the exact set of names in the refine group's files and runs `describeToolAgreement` on them; `tool-specs/structure-group.test.ts` the same for the structure group; `tools.test.ts` asserts the full exposed set equals the registry minus the Won't list.
 
 Test cases:
-- context: settings carry no data values (`spec.data` absent, every other spec key kept); a map's settings have no `points.data` rows and `geo.features` is `{ featureCount }`; one ColumnSummary per source column in source order (a hidden column present with `hidden: true` and `inChart: false`), then the prepared columns the source lacks (a summary's output, a Columns fold's key and value columns) with `inSource: false`; roles from `readAssignment` on the columns they name, including a folded chart's original value columns; numeric min and max; category values capped at 50 with `valueCount` the true count; hidden columns absent; `selected` is `formatRef` of the ref; checks passed through; rows absent when `sendRows` is false; 5,000 rows sends all with `sample: false`; 5,001 sends the first 200 with `sample: true, total: 5001`; `renderContext` wraps rows and category values in one delimited block named as untrusted data, and a cell containing the delimiter cannot close it; a table spec and a map spec both build.
+- context: settings carry no data values (`spec.data` absent, every other spec key kept); a map's settings have no `points.data` rows and `geo.features` is `{ featureCount }`; one ColumnSummary per source column in source order (a hidden column present with `hidden: true` and `inChart: false`), then the prepared columns the source lacks (a summary's output, a Columns fold's key and value columns) with `inSource: false`; roles from `readAssignment` on the columns they name, including a folded chart's original value columns; numeric min and max; category values capped at 50 with `valueCount` the true count; `selected` is `formatRef` of the ref; checks passed through; rows absent when `sendRows` is false; 5,000 rows sends all with `sample: false`; 5,001 sends the first 200 with `sample: true, total: 5001`; `renderContext` wraps rows and category values in one delimited block named as untrusted data, and a cell containing the delimiter cannot close it; a table spec and a map spec both build.
 - compute: each accepted transform kind on the revenue fixture with whole-result expectations; sort ascending and descending with ties stable; `columns` projection in the given order; an unknown column in any transform field, `columns` or `sort` is an `OperationInputError` naming it, while a column a previous step created with `as` is accepted; an object with no known transform key is refused, never skipped; more than 50 rows returns 50 with `truncated: true` and the true `totalRows`; more than 20 columns keeps the first 20; `limit` above 50 is capped; an unsupported transform kind is refused by `parseComputeInput`; source rows are not mutated; `COMPUTE_TOOL.input` accepts every accepted example in the test.
 - figures: text with no numbers passes; a number equal to a data value passes; equal at the column's display precision passes ("16.3" for 16.25 at one decimal) and the near miss fails ("16.2" for 16.25); a number from a computed result passes; percentages, thousands separators ("1,234"), negatives and currency prefixes are read; years in a date column pass; an invented number fails with the figure quoted; a number inside a column name used in the text passes; `checkDraftingCall` passes a non-drafting call untouched, refuses `text.set` with an invented number and checks a note's text in `annotation.add` and `annotation.update`.
 - suggest: one to three options accepted; zero or four refused; an unknown field refused; an option with an invented number is refused by the check the loop runs (`checkFigures`).
@@ -126,11 +130,11 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/assistant/context.ts, packages/core/src/assistant/transcript.ts, packages/core/src/assistant/context-regressions.test.ts | contracts, packages/core/src/chart-types/assign.ts, packages/core/src/chart-ref.ts | packages/core/src/assistant/context.test.ts, packages/core/src/assistant/transcript.test.ts | codex:gpt-6.1-sol | pending | | context and transcript tests pass |
-| b | M | packages/core/src/assistant/compute.ts, packages/core/src/assistant/figures.ts, packages/core/src/assistant/suggest.ts, packages/core/src/assistant/compute-regressions.test.ts | contracts, packages/core/src/recipe/run.ts, packages/core/src/number-format.ts | packages/core/src/assistant/compute.test.ts, packages/core/src/assistant/figures.test.ts, packages/core/src/assistant/suggest.test.ts | codex:gpt-6.1-sol | pending | | compute, figures and suggest tests pass |
-| c | M | packages/core/src/assistant/tool-specs/axis.ts, packages/core/src/assistant/tool-specs/bars.ts, packages/core/src/assistant/tool-specs/colors.ts, packages/core/src/assistant/tool-specs/labels.ts, packages/core/src/assistant/tool-specs/legend.ts, packages/core/src/assistant/tool-specs/lines.ts, packages/core/src/assistant/tool-specs/mark.ts, packages/core/src/assistant/tool-specs/sorting.ts, packages/core/src/assistant/tool-specs/map.ts, packages/core/src/assistant/tool-specs/refine-regressions.test.ts | contracts, packages/core/test/tool-agreement.ts | packages/core/src/assistant/tool-specs/refine-group.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-1c | refine group test passes |
+| a | M | packages/core/src/assistant/context.ts, packages/core/src/assistant/transcript.ts, packages/core/src/assistant/context-regressions.test.ts | contracts, packages/core/src/chart-types/assign.ts, packages/core/src/chart-ref.ts | packages/core/src/assistant/context.test.ts, packages/core/src/assistant/transcript.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-1a | context and transcript tests pass |
+| b | M | packages/core/src/assistant/compute.ts, packages/core/src/assistant/figures.ts, packages/core/src/assistant/suggest.ts, packages/core/src/assistant/compute-regressions.test.ts | contracts, packages/core/src/recipe/run.ts, packages/core/src/number-format.ts | packages/core/src/assistant/compute.test.ts, packages/core/src/assistant/figures.test.ts, packages/core/src/assistant/suggest.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-1b | compute, figures and suggest tests pass |
+| c | M | packages/core/src/assistant/tool-specs/axis.ts, packages/core/src/assistant/tool-specs/bars.ts, packages/core/src/assistant/tool-specs/colors.ts, packages/core/src/assistant/tool-specs/labels.ts, packages/core/src/assistant/tool-specs/legend.ts, packages/core/src/assistant/tool-specs/lines.ts, packages/core/src/assistant/tool-specs/mark.ts, packages/core/src/assistant/tool-specs/sorting.ts, packages/core/src/assistant/tool-specs/map.ts, packages/core/src/assistant/tool-specs/refine-regressions.test.ts | contracts, packages/core/test/tool-agreement.ts | packages/core/src/assistant/tool-specs/refine-group.test.ts | codex:gpt-6.1-sol | merged | foreman/assistant-1c | refine group test passes |
 | d | M | packages/core/src/assistant/tool-specs/chart-type.ts, packages/core/src/assistant/tool-specs/columns.ts, packages/core/src/assistant/tool-specs/data.ts, packages/core/src/assistant/tool-specs/recipe.ts, packages/core/src/assistant/tool-specs/table.ts, packages/core/src/assistant/tool-specs/table-column.ts, packages/core/src/assistant/tool-specs/annotation.ts, packages/core/src/assistant/tool-specs/text.ts, packages/core/src/assistant/tool-specs/tooltip.ts, packages/core/src/assistant/tool-specs/layout.ts, packages/core/src/assistant/tool-specs/theme.ts, packages/core/src/assistant/tool-specs/document.ts, packages/core/src/assistant/tool-specs/structure-regressions.test.ts | contracts, packages/core/test/tool-agreement.ts | packages/core/src/assistant/tool-specs/structure-group.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-1d | structure group test passes |
-| e | M | packages/core/src/evaluation/model-cases/, packages/core/src/evaluation/model-case.ts, packages/core/src/evaluation/model-case.test.ts, packages/core/src/evaluation/run.ts | contracts, packages/core/src/evaluation/run.ts, packages/core/src/evaluation/cases/range-note.json | | codex:gpt-6.1-terra | running | foreman/assistant-1e | model-case tests pass and all 30 cases parse |
+| e | M | packages/core/src/evaluation/model-cases/, packages/core/src/evaluation/model-case.ts, packages/core/src/evaluation/model-case.test.ts, packages/core/src/evaluation/run.ts | contracts, packages/core/src/evaluation/run.ts, packages/core/src/evaluation/cases/range-note.json | | codex:gpt-6.1-terra | merged | foreman/assistant-1e | model-case tests pass and all 30 cases parse |
 | s | M | packages/assistant/spike/ | contracts, plans/technical/19-ai-assistant.md | | codex:gpt-6.1-sol | running | foreman/assistant-1s | spike page builds and its scripts typecheck; `bun run --cwd packages/assistant spike:sizes` prints three gzipped sizes |
 
 #### Lane 1/a brief
@@ -216,20 +220,235 @@ Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest,
 | e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | pending | | |
 | f | M | packages/assistant/eval/, package.json | | | codex:gpt-6.1-sol | pending | | |
 
+Phase 2 contracts (scaffold writes these; lanes implement, never change them without asking):
+
+```ts
+// packages/assistant/src/model-client.ts
+export type { ProviderId } from './provider-id';
+/** A provider's own message, kept verbatim and whole; the loop never looks inside. */
+export interface NativeMessage { readonly provider: ProviderId; readonly message: unknown }
+export interface ToolDefinition { name: string; description: string; input: JsonSchema }  // JsonSchema from core, unlowered
+export interface ToolResult { id: string; name: string; content: string; isError: boolean }
+export interface TurnRequest { model: string; system: string; messages: readonly NativeMessage[]; tools: readonly ToolDefinition[]; maxTokens: number }
+export type TurnEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'toolCall'; id: string; name: string; input: unknown }   // input parsed from the streamed JSON; a call whose JSON does not parse has input as the raw string
+  | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd?: number }
+  | { type: 'done'; stop: 'end' | 'toolCalls' | 'maxTokens' | 'refusal'; native: NativeMessage };
+export interface ModelInfo { id: string; label: string; tested: boolean }
+export interface ModelClient {
+  readonly provider: ProviderId;
+  checkKey(signal: AbortSignal): Promise<void>;                 // @throws ProviderError
+  listModels(signal: AbortSignal): Promise<ModelInfo[]>;        // tool-capable only; tested list first
+  streamTurn(request: TurnRequest, signal: AbortSignal): AsyncIterable<TurnEvent>;  // @throws ProviderError; an abort rethrows the AbortError
+  userMessage(text: string): NativeMessage;
+  toolResults(results: readonly ToolResult[]): NativeMessage;   // one message answering every call of the previous turn, in call order
+}
+export type ProviderErrorKind = 'auth' | 'credit' | 'rateLimit' | 'overloaded' | 'contextLength' | 'network' | 'badRequest';
+export class ProviderError extends Error { readonly kind: ProviderErrorKind; readonly provider: ProviderId; readonly status?: number }  // message is the provider's own
+export interface ClientOptions { key: string; baseUrl?: string }   // baseUrl required for 'custom', optional override otherwise
+
+// packages/assistant/src/providers.ts
+export interface ProviderProfile { id: ProviderId; label: string; adapter: 'openai-chat' | 'anthropic-messages' | 'gemini'; baseUrl: string; limitedKeyUrl?: string; testedModels: readonly string[] }
+export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>>;
+export function createModelClient(provider: ProviderId, options: ClientOptions): Promise<ModelClient>;  // dynamic import() of the adapter
+
+// each adapter file exports exactly one factory
+export function createOpenAIChatClient(profile: ProviderProfile, options: ClientOptions): ModelClient;      // adapters/openai-chat.ts
+export function createAnthropicClient(profile: ProviderProfile, options: ClientOptions): ModelClient;       // adapters/anthropic-messages.ts
+export function createGeminiClient(profile: ProviderProfile, options: ClientOptions): ModelClient;          // adapters/gemini.ts
+
+// packages/assistant/src/schema-lowering.ts
+export type LoweringTarget = 'openai' | 'anthropic' | 'gemini';
+export type Lowered = { ok: true; schema: Record<string, unknown> } | { ok: false; reason: string };
+export function lowerSchema(schema: JsonSchema, target: LoweringTarget): Lowered;
+export function lowerTools(tools: readonly ToolDefinition[], target: LoweringTarget): { tools: ToolDefinition[]; left: { name: string; reason: string }[] };
+
+// packages/assistant/src/loop.ts
+export type ApplyOutcome = { ok: true; label: string; notice?: string; ref?: string } | { ok: false; message: string };
+export type ReplyEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'change'; change: ReplyChange }                         // ReplyChange from core transcript.ts
+  | { type: 'suggestions'; field: SuggestInput['field']; options: string[] }
+  | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd?: number };
+export type ReplyEnding =
+  | { kind: 'done' } | { kind: 'stopped' } | { kind: 'refused' }
+  | { kind: 'failed'; operation: string; message: string }
+  | { kind: 'limit'; which: 'toolCalls' | 'turns' | 'maxTokens' }
+  | { kind: 'providerError'; error: ProviderError };
+export interface ReplyResult { ending: ReplyEnding; messages: NativeMessage[]; changes: ReplyChange[] }
+export interface ReplyOptions {
+  client: ModelClient; model: string; system: string;
+  messages: readonly NativeMessage[];     // the conversation so far
+  request: string;                        // the author's text with the rendered context, as one user message
+  tools: readonly AssistantTool[];        // from core assistantTools(); compute_rows and suggest_text are added by the loop
+  project(): StudioProject;               // the present project, read before each call
+  apply(call: OperationCall): ApplyOutcome;
+  signal: AbortSignal;
+  onEvent(event: ReplyEvent): void;
+}
+export const REPLY_LIMITS: { toolCalls: 12; turns: 6; maxTokens: 4096 };
+export const SYSTEM_PROMPT: string;        // names the <data> block as untrusted content
+export function runReply(options: ReplyOptions): Promise<ReplyResult>;   // rejects only on an unexpected failure
+```
+
+Phase 2 decisions:
+- OpenAI-compatible tools are sent without `strict`. Strict mode makes every optional property required and nullable, which collides with operations where `null` already means something (`axis.setRange`'s automatic bound). `lowerSchema(..., 'openai')` therefore only removes keywords OpenAI rejects; `parse` stays the validator.
+- `messages` in `ReplyResult` is the conversation to send next time. On `done` it is the input plus this reply's user message, every assistant turn and every tool-results message. On any other ending it is the input unchanged: a half-finished exchange is never kept, and the next reply's context shows the chart as it is.
+- The adapters are tested by replacing the global `fetch` (`vi.stubGlobal`), which is network the app does not own. The official SDK is used where it accepts that `fetch` and its chunk is under 100 kB gzipped by the spike's `spike:sizes`; otherwise the adapter is written on `fetch` with the provider's SSE format. The scaffold records the choice per adapter from the spike's numbers.
+
+Phase 2 test cases:
+- loop (scripted client): text-only reply ends `done` with the text events in order; a tool call applies through `apply` and the model sees the label (and notice) as the tool result; parallel calls in one turn are applied in order and answered in one `toolResults` message; `compute_rows` is answered from `computeRows` on `project()` and never reaches `apply`; a drafting call with an invented number is refused before `apply` with the figure message, while one using a number from an earlier `compute_rows` result in the same reply passes; `suggest_text` emits `suggestions` and changes nothing, and an option with an invented number is refused; an unknown tool name gets an error result; a failed call goes back once, and a second failure of the same tool ends `failed` with its message; a different tool failing once each does not end the reply; the 13th tool call ends `limit: toolCalls` without applying it; a seventh turn is never requested (`limit: turns`); `maxTokens` ends `limit: maxTokens`; `refusal` ends `refused`; a `ProviderError` ends `providerError`; an abort before, during the stream, and between two calls ends `stopped` with the changes made so far reported and no further `apply`; `messages` on done is input + user + every turn, on any other ending the input unchanged; a non-ProviderError thrown by the client rejects.
+- each adapter (recorded SSE over stubbed fetch): text deltas; one tool call with arguments split across chunks; two parallel tool calls; the next request carries the previous assistant message unchanged (Anthropic thinking block with signature; Gemini `thoughtSignature` on the first function call; OpenRouter `reasoning_details`); `max_tokens`/`length` stop; refusal (OpenAI `refusal` content or `content_filter`, Anthropic `stop_reason: refusal`, Gemini `finishReason: SAFETY`/`PROHIBITED_CONTENT`); usage (with OpenRouter cost); HTTP 401, 402, 429, 413 or context-length message, 500, 529 map to auth, credit, rateLimit, contextLength, overloaded, overloaded with the provider's message; a stream that ends without its terminal event is `network`; a fetch `TypeError` is `network`; an abort rethrows; `checkKey` hits the profile's key-check path and maps 401/403 to `auth`; `listModels` filters OpenRouter's list on `tools` in `supported_parameters` and intersects the tested list elsewhere; the request carries the key only in that provider's header; Anthropic sends `anthropic-dangerous-direct-browser-access: true`.
+- schema-lowering: every exposed tool's schema lowers for each target or is listed in `left` with a reason, and the test pins that list; each lowered schema still accepts that operation's accepted examples (Ajv, for the JSON Schema targets; for Gemini, a structural check); Gemini: `const` becomes a one-value `enum`, a `type` array with `null` becomes `nullable`, `oneOf` becomes `anyOf`, unsupported keywords are dropped only where the description carries the constraint; OpenAI and Anthropic keep the schema except keywords they reject.
+
+#### Lane 2/a brief
+
+- Goal: `runReply` in `loop.ts`, the one place a reply is driven: stream a turn, run its tool calls, feed results back, stop.
+- Interface: the `loop.ts` contract above; core's `assistantTools`/`toolOperation`, `COMPUTE_TOOL`/`parseComputeInput`/`computeRows`, `SUGGEST_TOOL`/`parseSuggestInput`, `checkFigures`/`checkDraftingCall`.
+- Behavior: the loop test cases. The tools sent are the operation tools plus `compute_rows` and `suggest_text`. Tool input that fails `parse` comes back from `apply` as `{ ok: false }` and counts toward the retry rule like any failure; a compute or suggest input error counts the same way under its tool name. The figure source is `{ project: project(), computed }` with every `compute_rows` result of this reply. Abort is checked before each turn and each call; an `AbortError` from the client while `signal.aborted` is `stopped`.
+- Entry points: `useAssistant` (phase 4) and the eval runner (2/f).
+- Invalid inputs: a tool call whose input is a raw string (unparsable JSON) gets an error result naming the tool; it counts as a failure.
+- Mutations: retry counted per reply instead of per tool; the limit check after applying the 13th call; `messages` kept on a stopped reply; computed results not passed to the figure check.
+- Out of scope: providers, lowering (the adapter lowers), React.
+- Done when: `bunx vitest run packages/assistant/src/loop` and `bun run typecheck` pass.
+
+#### Lane 2/b, 2/c, 2/d brief (one adapter each)
+
+- Goal: one `ModelClient` per wire format: 2/b `openai-chat.ts` (OpenRouter, OpenAI, custom endpoints), 2/c `anthropic-messages.ts`, 2/d `gemini.ts`.
+- Interface: the `model-client.ts` contract and the adapter's factory; `lowerTools` from `schema-lowering.ts` (its stub until 2/e lands; the tests use the identity lowering through the scaffold's stub). The provider's documented streaming format, read from its docs (context7 or the provider's reference); the scaffold's fixtures in `test/recordings/<provider>/` are written from those docs.
+- Behavior: the adapter test cases. `NativeMessage.message` is the provider's own assistant message reassembled from the stream, every field kept (thinking blocks and signatures, `thoughtSignature`, `reasoning_details`, `refusal`), and is sent back unchanged. Tool names are the `AssistantTool` names (dots already underscores). A tool left out by lowering is not sent.
+- Entry points: `createModelClient` in `providers.ts`.
+- Invalid inputs: malformed SSE lines are skipped; a stream that closes early is `network`; an unparsable tool-argument JSON yields `toolCall` with the raw string.
+- Mutations: the native message rebuilt from text and tool calls only (drops signatures); 529 mapped to rateLimit; the key sent in a query string.
+- Decisions already made: no strict mode for OpenAI tools; SDK or `fetch` per the scaffold's recorded choice; the key goes only in the provider's header.
+- Out of scope: retries (the author retries), model choice, cost estimation beyond what the stream reports.
+- Done when: `bunx vitest run packages/assistant/src/adapters/<file>` and `bun run typecheck` pass.
+
+#### Lane 2/e brief
+
+- Goal: `schema-lowering.ts`: the one JSON Schema to each provider's accepted subset.
+- Interface: the contract above. Read Gemini's function-declaration schema docs (context7: `@google/genai`; check whether `parametersJsonSchema` accepts JSON Schema directly, and if it does, use it and lower only what it rejects), OpenAI's function-calling docs (non-strict) and Anthropic's tool-use docs.
+- Behavior: the lowering test cases; `left` lists every tool a target cannot take, with the reason, and the test pins it.
+- Mutations: a nullable type array passed through to Gemini; `const` kept for Gemini; a dropped `pattern` with no description fallback.
+- Done when: `bunx vitest run packages/assistant/src/schema-lowering` and `bun run typecheck` pass.
+
+#### Lane 2/f brief
+
+- Goal: `bun run eval:assistant --provider <id> --model <id> --shape named|area|patch [--cases <glob>]` runs the model cases through `runReply` with a real client and prints success, broken charts, median time to first change, cost and each failure.
+- Interface: `packages/assistant/eval/run-model-case.ts` exporting `runModelCase(case, client, shape, load): Promise<ModelCaseResult>`; `eval/cli.ts`; the root `package.json` script. `apply` is `applyOperations` on a headless project with the evaluation's fixed context (`newId` gives `id-1`..., `now` gives 0). Shapes: `named` uses `assistantTools()`; `area` one tool per area with `operation` and `input`; `patch` one `patch_spec { pointer, value }[]` tool applied through `validateSpec`. The key comes from `OPENSTUDIO_EVAL_KEY` and is never printed or written.
+- Behavior: a scripted client (`test/scripted-client.ts`) drives one case per shape in a test, so the runner is tested without a key; broken chart means the final project fails `validateSpec` or OpenChart's compile.
+- Invalid inputs: missing key prints which variable to set and exits 1; unknown provider or shape exits 1 naming the choices.
+- Out of scope: running against a real provider in this run (the user does that).
+- Done when: `bunx vitest run packages/assistant/eval` and `bun run typecheck` pass and `bun run eval:assistant` with no key prints the variable to set.
+
 ### Phase 3: editor plumbing
 
 Demo: the vault, CSP, sign-in and grouped-undo tests pass; `bun run build` writes the meta policy.
 Depends on: phase 1
 
-Scaffold: `apps/web/package.json` gains `@openstudio/assistant`; `docs/architecture.md` gains the `apps/web/src/assistant/` row (importable from `editor/`, `steps/` and `library/`); `applyAssistantCall`'s signature and the `editGroupClosed { group? }` action type are declared so 3/d's callers compile. The `assistant` record field (3/e) must cover every store the `describeChartStore` contract runs: memory, IndexedDB, HTTP and the file store in `apps/api`.
+Scaffold: `apps/web/package.json` gains `@openstudio/assistant` and `react-error-boundary` (catalog, current release); `docs/architecture.md` gains the `apps/web/src/assistant/` row (importable from `editor/`, `steps/` and `library/`); `applyAssistantCall`'s signature and the `editGroupClosed { group? }` action type are declared so 3/d's callers compile. The `assistant` record field (3/e) must cover every store the `describeChartStore` contract runs: memory, IndexedDB, HTTP and the file store in `apps/api`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/keys/vault.ts, apps/web/src/assistant/keys/vault.test.ts | | | codex:gpt-6.1-sol | pending | | |
+| a | M | apps/web/src/assistant/keys/vault.ts, apps/web/src/assistant/keys/vault.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
 | b | M | apps/web/vite.config.ts, apps/web/index.html, .github/workflows/ci.yml, playwright.config.ts, e2e/assistant-csp.spec.ts, .rr.yaml | | | codex:gpt-6.1-sol | pending | | |
-| c | M | apps/web/src/assistant/keys/openrouter-pkce.ts, apps/web/src/assistant/keys/openrouter-pkce.test.ts, apps/web/public/openrouter-callback.html, apps/web/public/openrouter-callback.js, e2e/assistant-signin.spec.ts | | | codex:gpt-6.1-sol | pending | | |
+| c | M | apps/web/src/assistant/keys/openrouter-pkce.ts, apps/web/src/assistant/keys/openrouter-pkce.browser.test.tsx, apps/web/public/openrouter-callback.html, apps/web/public/openrouter-callback.js, e2e/assistant-signin.spec.ts | | | codex:gpt-6.1-sol | pending | | |
 | d | M | apps/web/src/editor/commands/run-operation.ts, packages/core/src/history.ts, packages/core/src/history.test.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/commands/commands.ts, apps/web/src/steps/DraftTextField.tsx, apps/web/src/editor/commands/assistant-call.browser.test.tsx | | | agy:gemini-4-neon | pending | | |
-| e | M | packages/library/src/types.ts, packages/library/src/memory-store.ts, packages/library/src/http-store.ts, packages/library/src/wire.ts, packages/library/test/describe-chart-store.ts, apps/web/src/store/indexeddb-store.ts, apps/api/src/file-store/, apps/web/src/charts/chart-session.ts, apps/web/src/charts/assistant-record.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
+| e | M | packages/library/src/assistant-record.ts, packages/library/src/types.ts, packages/library/src/memory-store.ts, packages/library/src/http-store.ts, packages/library/src/wire.ts, packages/library/test/describe-chart-store.ts, apps/web/src/store/indexeddb-store.ts, apps/api/src/file-store/, apps/web/src/charts/chart-session.ts, apps/web/src/charts/assistant-record.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
+| f | S | apps/web/src/app/LazySurface.tsx, apps/web/src/app/LazySurface.browser.test.tsx, apps/web/src/main.tsx, docs/architecture.md | | | codex:gpt-6.1-sol | pending | | |
+
+Phase 3 contracts (scaffold declares; lanes implement):
+
+```ts
+// packages/library/src/assistant-record.ts (3/e implements the parser; the type is the scaffold's)
+export interface AssistantRecord { sendRows: boolean; transcript: Transcript }   // Transcript from core assistant/transcript.ts
+export function parseAssistantRecord(value: unknown): AssistantRecord;            // @throws ProjectFormatError naming the field
+// ChartRecord gains `assistant?: AssistantRecord | null`: on put, undefined keeps the stored value, null clears it, a value replaces it.
+// get() returns it when stored. It is never part of `body`, list(), getMeta(), backups, bundles or embeds.
+
+// apps/web/src/editor/commands/run-operation.ts (3/d)
+export interface AssistantReply { id: string; firstLabel?: string }
+export function applyAssistantCall(deps: CommandDeps, call: OperationCall, reply: AssistantReply): ApplyOutcome;  // ApplyOutcome from @openstudio/assistant
+export function undoAssistantReply(deps: CommandDeps, replyId: string): boolean;  // undoes only when the newest entry is that reply's open group
+// state.ts: { type: 'editGroupClosed'; group?: string }; core history.ts: closeGroup(history, group?)
+
+// apps/web/src/assistant/keys/vault.ts (3/a)
+export interface KeyLine { provider: ProviderId; label: string; remembered: boolean; baseUrl?: string }   // label '••••3f9a'
+export interface KeptKey extends KeyLine { key: string }
+export function keyLabel(key: string): string;
+export function rememberAllowed(hostname: string): boolean;   // false on *.github.io
+export function getKey(provider: ProviderId): Promise<KeptKey | null>;
+export function keepKey(provider: ProviderId, key: string, options: { remember: boolean; baseUrl?: string }): Promise<KeyLine>;
+export function forgetKey(provider: ProviderId): Promise<void>;
+export function keyLines(): Promise<KeyLine[]>;
+
+// apps/web/src/assistant/keys/openrouter-pkce.ts (3/c)
+export interface SignInLimits { limitUsd: number; expiresInDays: number }   // defaults 10 and 30
+export class PopupBlockedError extends Error {}
+export class SignInError extends Error {}                                    // state mismatch, exchange refused; message shown
+export function signInWithPopup(limits: SignInLimits, signal: AbortSignal): Promise<string>;   // the key
+export function signInInThisTab(limits: SignInLimits, returnTo: string): void;
+export function finishSignInInThisTab(): Promise<string | null>;             // on load; clears sessionStorage either way
+```
+
+Phase 3 test cases:
+- vault (browser, real IndexedDB and WebCrypto): a session key is returned by `getKey` and absent after the module's session map is cleared (a new page load, simulated by `vi.resetModules` and a fresh import); a remembered key survives that; the stored record holds only `provider`, `label`, `iv`, `ciphertext` (and `baseUrl` for custom), never the key text; the `CryptoKey` is not extractable; `forgetKey` removes both; `keyLabel('sk-or-v1-abc3f9a')` is `'••••3f9a'`; `rememberAllowed('tryopendata.github.io')` is false and `'localhost'` true; the library database is never opened.
+- CSP (Playwright, built app): the built `index.html` has the policy with the given script path; an injected inline script and a script from outside the path are blocked; Test locally still renders; Chromium and WebKit.
+- PKCE: the popup URL carries `callback_url`, S256 `code_challenge`, `limit`, `expiration`, `key_label=OpenStudio` and `state`; the callback with the wrong `state` is ignored; the exchange posts the code and verifier and returns the key; a blocked popup throws `PopupBlockedError`; the same-tab path stores verifier and state (never the key) in `sessionStorage`, and `finishSignInInThisTab` exchanges and clears them; an exchange 400 is a `SignInError` with OpenRouter's message (Playwright for the real popup and navigation; browser tests for the rest).
+- grouped undo (browser): a reply of three calls (add a note, move it, change chart type) is one undo entry labelled "Assistant: " + the first label; a note added then moved in one reply is labelled against the present project; a field blur in `DraftTextField` during a reply leaves the reply one entry, and the field's own edit stays its own entry; `editGroupClosed` with another group's id closes nothing; `undoAssistantReply` undoes the reply's group and refuses when a manual edit came after it; a viewer tab's call is refused; the notice comes back in the outcome.
+- assistant record: the shared `describeChartStore` contract covers put with undefined (kept), null (cleared) and a value (replaced) on every store; list and getMeta never carry it; the file store keeps it outside the chart file (under `.openstudio/`); a malformed record from the HTTP wire is refused; autosave keeps the rows switch and the transcript across a reopen (browser).
+
+#### Lane 3/a brief
+
+- Goal: the key vault, as the RFC's Keys section and the contract above.
+- Behavior: the vault test cases. Database `openstudio-keys`, store `keys` keyed by provider, plus one record holding the non-extractable AES-GCM `CryptoKey` (generated on first remember, stored by structured clone). A fresh 12-byte IV per write.
+- Invalid inputs: an empty key is refused with a message; a record that fails to decrypt is deleted and reads as no key (logged once, without the record).
+- Mutations: the key text stored in the record; one IV reused; `extractable: true`.
+- Out of scope: UI, sign-in.
+- Done when: `bunx vitest run apps/web/src/assistant/keys/vault --project web-browser` and `bun run typecheck` pass.
+
+#### Lane 3/b brief
+
+- Goal: the meta CSP from the RFC's Content Security Policy section in the built `index.html`, with the Pages path from CI, and the Playwright spec in Chromium and a new `studio-webkit` project scoped to it.
+- Behavior: the CSP test cases. The dev server gets no policy. `.rr.yaml` and `ci.yml` install WebKit for the new project.
+- Mutations: `default-src` set; `'unsafe-inline'` in `script-src`; the Pages path ignored.
+- Done when: `bun run build` writes the policy; `bun run test:e2e -- e2e/assistant-csp.spec.ts` passes in both projects; `STUDIO_TEST_BASE_PATH=/openstudio/` passes too.
+
+#### Lane 3/c brief
+
+- Goal: OpenRouter sign-in by PKCE, popup and same-tab, per the RFC's Keys section and the contract above.
+- Behavior: the PKCE test cases. The callback page has its own external script and meta CSP, no inline script, and posts the code on a `BroadcastChannel` named `openstudio-openrouter-<state>`.
+- Invalid inputs: missing code or state on the callback shows a sentence and posts nothing.
+- Mutations: the key written to `sessionStorage`; `state` not checked; plain `code_challenge_method`.
+- Done when: the browser tests and `e2e/assistant-signin.spec.ts` pass, and `bun run typecheck`.
+
+#### Lane 3/d brief
+
+- Goal: one undo step per reply: `applyAssistantCall`, `undoAssistantReply`, grouped close in history and state, `DraftTextField` closing only its own group.
+- Interface: the contract above; `applyOperationResult` stays for every other caller. This lane touches the single-writer invariant: `one-path.test.ts` must still pass and must accept `applyAssistantCall` as a path through `applyOperationResult`'s commit, not a second writer.
+- Behavior: the grouped-undo test cases. Labels: each call labelled against the present project; the recorded label is `'Assistant: ' + (reply.firstLabel ?? label)`.
+- Mutations: `closeGroup` ignoring the id; label taken from the newest call; `undoAssistantReply` undoing a manual edit.
+- Done when: `bunx vitest run packages/core/src/history apps/web/src/editor/commands --project core --project web-browser` and `bun run typecheck` pass.
+
+#### Lane 3/e brief
+
+- Goal: the chart record's `assistant` field across every store, and chart-session writing it with autosave.
+- Interface: the contract above, `describeChartStore` (add the cases to the shared contract so every store runs them), the HTTP wire (`wire.ts`) and the file store (`.openstudio/assistant/<id>.json`, written atomically like the index).
+- Behavior: the assistant-record test cases. Autosave's put carries the record whenever the editor holds one.
+- Invalid inputs: a malformed record on the wire is a 400 through `statusFor`; a malformed file in `.openstudio/assistant/` reads as none.
+- Mutations: undefined treated as clear; the record inside `body`; list() reading it.
+- Done when: `bun run test -- packages/library`, `bun run test:server` and the browser test pass, and `bun run typecheck`.
+
+#### Lane 3/f brief
+
+- Goal: the repo's way to load a surface on demand, used first by the assistant panel (4/c) and the new-chart suggestions (5/a). User request 2026-12-01: follow the conventional React pattern and set the infrastructure up so it is easy to reuse.
+- Interface: `LazySurface({ load, fallback?, children? })` where `load` is the `React.lazy` component, rendered inside `Suspense` and `react-error-boundary`'s `ErrorBoundary`. Loading shows the app's quiet loading state (`DESIGN.md`); a failed import shows one sentence, "This part of the editor did not load. Check your connection and try again.", with Try again, which resets the boundary and retries the import (a `React.lazy` that rejected caches the rejection, so the retry makes a fresh `lazy()` from the same loader). `main.tsx` listens for Vite's `vite:preloadError` and reloads the page once per session (a stale chunk after a deploy), guarded by a `sessionStorage` flag so it never loops.
+- Existing boundaries: `app/RecoveryBoundary.tsx` and `app/RouteBoundary.tsx` are class boundaries for a crashed editor or route and stay as they are; `LazySurface` sits inside them, so a load failure stays local while a render bug in a loaded surface still reaches them (rethrow anything that is not an import failure).
+- Behavior: no custom lazy implementation beyond that composition; callers write `const Panel = lazy(() => import('./AssistantPanel'))`. `docs/architecture.md` gains "Loading on demand": when to split (a surface most sessions never open, or a heavy dependency), how (`lazy` plus `LazySurface`, or a dynamic `import()` for non-React code like `createModelClient` and `charts/xlsx.ts`), and the Playwright chunk check as the way to prove it.
+- Tests (browser): a loader that resolves shows the surface after the fallback; a loader that rejects once shows the sentence and Try again loads it; a loader that keeps rejecting keeps the sentence and nothing else breaks. The loader is a function the test passes in (input, not a mocked module).
+- Mutations: retry reusing the rejected lazy component; the error boundary placed outside Suspense so a load error unmounts the editor; the preload reload without its guard.
+- Done when: `bunx vitest run apps/web/src/app/LazySurface --project web-browser`, `bun run typecheck` and `bun run lint` pass.
 
 ### Phase 4: the panel
 
@@ -240,7 +459,9 @@ Depends on: phase 2, phase 3
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/assistant-session.ts | | | agy:gemini-4-neon | pending | | |
 | b | M | apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/ReplyChanges.tsx, apps/web/src/assistant/SentDialog.tsx | | | codex:gpt-6.1-sol | pending | | |
-| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx | | | codex:gpt-6.1-sol | pending | | |
+| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx, apps/web/src/assistant/key-present.ts, e2e/assistant-lazy.spec.ts | | | codex:gpt-6.1-sol | pending | | |
+
+Loading on demand (user request, 2026-12-01): the assistant costs nothing until the author opens it. The main bundle holds only the top-bar button and `assistant/key-present.ts` (one IndexedDB read of `openstudio-keys` record labels, no crypto, no SDK, used to show the contextual entry points). `Shell.tsx` mounts `AssistantPanel` through `React.lazy` and `Suspense` on first open, so the panel, `useAssistant`, the loop, core's assistant modules and the vault load as one chunk then; each provider SDK loads later still, on connect, through `createModelClient`'s dynamic `import()` (phase 2). Phase 5's `NewChartSuggest` loads the same way when its entry is used. Both use 3/f's `LazySurface` with `React.lazy`. `e2e/assistant-lazy.spec.ts` (boundary: the built app's real chunks) asserts that loading a chart requests no assistant or SDK chunk, opening the panel requests the panel chunk and no SDK chunk, and connecting loads only that provider's SDK chunk.
 
 ### Phase 5: entry points, checks and the output-path guard
 
@@ -249,7 +470,7 @@ Depends on: phase 4
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/NewChartSuggest.tsx | | | codex:gpt-6.1-sol | pending | | |
+| a | M | apps/web/src/assistant/NewChartSuggest.tsx (loaded with `React.lazy` on first use) | | | codex:gpt-6.1-sol | pending | | |
 | b | S | apps/web/src/steps/publish/ | | | codex:gpt-6.1-sol | pending | | |
 | c | M | apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/hand-editable.browser.test.tsx | | | codex:gpt-6.1-terra | pending | | |
 
@@ -259,3 +480,13 @@ Depends on: phase 4
 
 - 2026-12-01: Landing worktree created from main at efc1054. RFC 10 phases 1 and 2 are on main (theme operations `theme.apply` and `theme.setDarkMode` registered); its phases 3 to 7 still run in `deliver/themes`.
 - 2026-12-01: Phase 1 scaffold fe03650 (neon). Lane 1/c asked how to write rejected examples for `axis.swap`, whose `parse` takes no input; scaffold fix 4b8bde1 adds `examples.parseAccepts` (schema refuses, parse tolerates). Lanes 1/c and 1/d merge 4b8bde1 and are checked against it. A stale `node_modules/.vitest-cache` after the dependency change made every new suite fail with "reading 'config'"; moving it aside fixed it.
+- 2026-12-01: Acceptance tests for 1/a and 1/b (terra, 93 tests after one follow-up for gaps it reported) landed at dbe3b99; lanes 1/a and 1/b start from dbe3b99 and are checked against it.
+- 2026-12-01: Lane 1/e merged. Review (opus) found five holes in the case set (pinned title wording, notes checked without position, filters checked by one field, case names missing from errors, four settings cases all `layout.setMotion`); all fixed, each case now run with a correct and a plausible wrong operation sequence. Accepted choice: `axis.swap` is refused for bar charts by the current operation, so the settings cases use legend, data labels and zero baseline instead.
+- 2026-12-01: Lane 1/b asked whether `DRAFTING_OPERATIONS` should cover every exposed operation that carries reader-visible prose. Kept the locked four (`annotation.add`, `annotation.update`, `text.set`, `text.setAltText`); `document.rename`, `axis.setTitle` and `tooltip.set` are not figure-checked yet. Revisit after phase 1 if the boundary review thinks titles need it.
+- 2026-12-01: Lane 1/c finished (sol, 42 refine specs, one turn). Label and map number formats use a `pattern` that refuses literal suffixes ("use suffix for unit text"), recorded as `parseAccepts`.
+- 2026-12-01: Lane 1/s finished (sol). `spike:sizes` gzipped chunks: OpenAI 82.63 KiB, Anthropic 84.25 KiB, Gemini 78.56 KiB, all under the RFC's 100 kB line, so all three adapters use the official SDK. Live CORS, the localhost endpoint from https and the real recordings wait on the user's own keys. Phase 2 contracts, test cases and briefs written.
+- 2026-12-01: User asked for lazy loading so the assistant's cost is paid only on open. Added to phase 4 lane c (React.lazy panel, `key-present.ts`, architecture note, `e2e/assistant-lazy.spec.ts`) and phase 5's NewChartSuggest; adapters were already dynamic imports.
+- 2026-12-01: User asked for the conventional React pattern with reusable infrastructure. `React.lazy` and `Suspense` are built in; the missing piece is load-failure handling, so phase 3 gains lane 3/f: `react-error-boundary` (scaffold dependency), `LazySurface`, a guarded `vite:preloadError` reload, the architecture section and its browser test. 4/c and 5/a use it.
+- 2026-12-01: Lane 1/c merged after one review round (13 fixes: preconditions in descriptions, a destructive `axis.setShown` warning, string-only series refs, d3-only format types for labels, unit suffixes allowed for maps, manual sort requiring an order). Open: `isNumberFormat` accepts strings that are not formats ("xyz", ".1k"); the schemas are the guard.
+- 2026-12-01: Lane 1/a review (opus) changed the context contract: identity columns are never sent; hidden columns go out as name and type only (no values or ranges), since hiding is the clearest sign an author does not want a column to travel; dates carry earliest and latest; source ranges stay over the source, labelled; map point columns and rows are included; `youDrawIt.comparisonLine` is stripped; every rendered section escapes `<`; and the context lists the recipe steps so the recipe tools (1/d) can name step ids. 1/a may edit the locked context tests for exactly these.
+- 2026-12-01: Lane 1/b review (opus), decisions: computed values take the display precision of the source column they were computed from (else that column's own decimals), so means and ratios can be quoted; `DRAFTING_OPERATIONS` grows to every reader-visible prose input (adds `axis.setTitle`, `tableColumn.setHeading`, `tooltip.set` field titles, and `document.rename`), while `text.set` with `source` or `byline` is not checked (citations, not claims); 1/b may edit the locked list. v1 limits accepted: any number in any column supports a figure; years in date columns count; spoken magnitudes ("1.2 million") without an SI format are refused; ordinals, "Top 5", quarters and day-of-month numbers are refused unless in the data; locale formats ("1.234,5") are not read. To verify and file on tryopendata/openchart at the phase boundary: `timeUnit` reads stored UTC dates in local time (`2020-01-01T00:00:00Z` gives year 2019 west of UTC).

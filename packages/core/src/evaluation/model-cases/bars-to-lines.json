@@ -1,0 +1,12 @@
+{
+  "name": "Bars to lines",
+  "project": "revenue-bars.studio.json",
+  "request": "Make this a line chart",
+  "tags": ["type"],
+  "expect": {
+    "pointers": {
+      "/chartType": "line",
+      "/spec/mark": "line"
+    }
+  }
+}
