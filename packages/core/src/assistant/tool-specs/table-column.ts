@@ -2,8 +2,11 @@
 import { CELL_VISUALIZATIONS } from '../../table/cell-fit';
 import type { JsonSchema, ToolSpec, ToolSpecs } from '../json-schema';
 
+const TABLE_ONLY = 'Applies to tables only.';
 const text: JsonSchema = { type: 'string' };
 const columnRef: JsonSchema = {
+  description:
+    'A column:field ref or its object form; field is the data key in the table settings’ columns[].key, not the displayed label.',
   anyOf: [
     { type: 'string', pattern: '^column:[\\s\\S]+$' },
     {
@@ -26,11 +29,19 @@ function columnSpec(
   rejected: readonly unknown[],
 ): ToolSpec {
   return {
-    description: `${description} Use a column:field ref or its object form; columnIndex is the zero-based absolute index required when that field is repeated.`,
+    description: `${description}; use a column:field ref or its object form, with field taken from the table settings’ columns[].key rather than the label; columnIndex is the zero-based absolute index required when that field is repeated. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
-      properties: { ref: columnRef, columnIndex: position, ...properties },
+      properties: {
+        ref: columnRef,
+        columnIndex: {
+          ...position,
+          description:
+            'The zero-based absolute index in the table settings’ columns array, required when the field is shown more than once.',
+        },
+        ...properties,
+      },
       required: ['ref', ...required],
     },
     examples: { accepted, rejected },
@@ -40,7 +51,7 @@ function columnSpec(
 /** Assistant tool specifications for table-column operations. */
 export const tableColumnToolSpecs: ToolSpecs = {
   'tableColumn.setHeading': columnSpec(
-    'Set the displayed column heading, with empty text falling back to its field name.',
+    'Set the displayed column heading, with empty text falling back to its field name',
     { heading: text },
     ['heading'],
     [
@@ -50,8 +61,8 @@ export const tableColumnToolSpecs: ToolSpecs = {
     [{ ...target, heading: 1 }, { heading: 'Rate (%)' }],
   ),
   'tableColumn.setPriority': columnSpec(
-    'Set phone priority to 1 (essential), 2 (supporting), or 3 (secondary).',
-    { priority: { type: 'number', enum: [1, 2, 3] } },
+    'Set phone priority to 1 (essential), 2 (supporting), or 3 (secondary)',
+    { priority: { type: 'integer', enum: [1, 2, 3] } },
     ['priority'],
     [
       { ...target, priority: 1 },
@@ -60,7 +71,7 @@ export const tableColumnToolSpecs: ToolSpecs = {
     [{ ...target, priority: '1' }, { priority: 2 }],
   ),
   'tableColumn.setSortable': columnSpec(
-    'Allow readers to sort by the column when sortable is true, or disable it when false.',
+    'Allow readers to sort by the column when sortable is true, or disable it when false',
     { sortable: { type: 'boolean' } },
     ['sortable'],
     [
@@ -70,14 +81,14 @@ export const tableColumnToolSpecs: ToolSpecs = {
     [{ ...target, sortable: 'true' }, { sortable: true }],
   ),
   'tableColumn.setFormat': columnSpec(
-    'Set a number or date format string, or omit format to restore automatic formatting.',
+    'Set d3-format for numbers (,.1f, $,.0f, .0%) or d3 time-format for dates (%b %Y), or omit format for automatic formatting; text columns refuse explicit formats; A % number format multiplies by 100, while percent columns read by data.setColumnType are stored on a 0 to 100 scale',
     { format: text },
     [],
     [{ ...target, format: ',.1f' }, repeatedTarget],
     [{ ...target, format: 1 }, { format: '.1f' }],
   ),
   'tableColumn.setCellVisualization': columnSpec(
-    'Draw cells as plain text, bars, a heatmap, delta chips, sparklines, images, flags or colored categories when the data supports it.',
+    'Draw cells as plain text, bars, a heatmap, delta chips, sparklines, images, flags or colored categories when the data supports it',
     { visualization: { type: 'string', enum: CELL_VISUALIZATIONS } },
     ['visualization'],
     [
@@ -87,14 +98,14 @@ export const tableColumnToolSpecs: ToolSpecs = {
     [{ ...target, visualization: true }, { visualization: 'bar' }],
   ),
   'tableColumn.moveEarlier': columnSpec(
-    'Move a column one position earlier, keeping the first column in place.',
+    'Move a column one position earlier, keeping the first column in place',
     {},
     [],
     [target, repeatedTarget],
     [{ ref: 1 }, {}],
   ),
   'tableColumn.setAlign': columnSpec(
-    'Align cells left, center or right, or use auto to follow the column type.',
+    'Align cells left, center or right, or use auto to follow the column type',
     { align: { type: 'string', enum: ['auto', 'left', 'center', 'right'] } },
     ['align'],
     [
@@ -104,7 +115,7 @@ export const tableColumnToolSpecs: ToolSpecs = {
     [{ ...target, align: true }, { align: 'left' }],
   ),
   'tableColumn.setWidth': columnSpec(
-    'Set column width to a whole number from 60 to 800 pixels, or null for automatic width.',
+    'Set column width to a whole number from 60 to 800 pixels, or null for automatic width',
     { width: { type: ['integer', 'null'], minimum: 60, maximum: 800 } },
     ['width'],
     [
@@ -114,8 +125,14 @@ export const tableColumnToolSpecs: ToolSpecs = {
     [{ ...target, width: '160' }, { width: 160 }],
   ),
   'tableColumn.move': columnSpec(
-    'Move the column to the zero-based absolute index to, which must be within the table when applied.',
-    { to: position },
+    'Move the column to the zero-based absolute index to, which must be within the table when applied',
+    {
+      to: {
+        ...position,
+        description:
+          'The destination’s zero-based absolute index in the table settings’ columns array, which must exist.',
+      },
+    },
     ['to'],
     [
       { ...target, to: 0 },
@@ -124,7 +141,7 @@ export const tableColumnToolSpecs: ToolSpecs = {
     [{ ...target, to: '0' }, { to: 0 }],
   ),
   'tableColumn.hide': columnSpec(
-    'Hide the column while keeping its settings for later restoration; the only column or the only default-sort column cannot be hidden.',
+    'Hide the column while keeping its settings for later restoration; the only column or the only default-sort column cannot be hidden',
     {},
     [],
     [target, repeatedTarget],

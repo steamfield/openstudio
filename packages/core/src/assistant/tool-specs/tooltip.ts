@@ -5,7 +5,7 @@ import type { ToolSpecs } from '../json-schema';
 export const tooltipToolSpecs: ToolSpecs = {
   'tooltip.set': {
     description:
-      'Choose tooltip fields in display order, with optional titles and number or date format strings. An empty fields list restores the default tooltip; empty titles and formats use defaults.',
+      'For charts only, choose tooltip fields in display order, each naming a field the chart encodes with no field listed twice, and optional titles and d3-format for numbers or d3 time-format for dates. An empty fields list restores the default tooltip; empty titles and formats use defaults.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -18,7 +18,11 @@ export const tooltipToolSpecs: ToolSpecs = {
             properties: {
               field: { type: 'string' },
               title: { type: 'string' },
-              format: { type: 'string' },
+              format: {
+                type: 'string',
+                description:
+                  'd3-format for numbers, such as ,.1f, or d3 time-format for dates, such as %b %Y; empty uses the default.',
+              },
             },
             required: ['field'],
           },

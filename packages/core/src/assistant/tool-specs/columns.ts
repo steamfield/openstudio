@@ -1,11 +1,15 @@
 /** Describes column role assignments and chart panel splitting. */
+import { CHART_TYPES } from '../../chart-types/registry';
 import type { ToolSpecs } from '../json-schema';
+
+const roleGuide = CHART_TYPES.map(
+  ({ id, roles }) => `${id}: ${roles.map((role) => role.id).join(', ') || 'none'}`,
+).join('; ');
 
 /** Assistant tool specifications for column assignment operations. */
 export const columnsToolSpecs: ToolSpecs = {
   'columns.set': {
-    description:
-      'Assign columns to a role of the current chart type, in the supplied order. An empty columns list clears that role when the chart type allows it.',
+    description: `Assign columns to a role of the current chart type in the supplied order; an empty list clears that role when allowed. Roles by type: ${roleGuide}; the context's column roles show the current assignment.`,
     input: {
       type: 'object',
       additionalProperties: false,

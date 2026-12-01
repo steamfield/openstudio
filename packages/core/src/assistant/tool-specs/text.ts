@@ -37,7 +37,7 @@ export const textToolSpecs: ToolSpecs = {
   },
   'text.setSourceLink': {
     description:
-      'Link the existing source name to an http:// or https:// URL. Empty or whitespace-only href removes the link and keeps the source name.',
+      'Link the existing source name to an http:// or https:// URL; adding a link is refused when there is no source name yet. Empty or whitespace-only href removes the link and keeps the source name.',
     input: {
       type: 'object',
       additionalProperties: false,

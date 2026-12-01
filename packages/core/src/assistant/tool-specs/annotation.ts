@@ -29,15 +29,23 @@ const changeFields: Readonly<Record<string, JsonSchema>> = {
   x2: text,
   y1: text,
   y2: text,
-  connector: { type: 'boolean' },
-  phone: { type: 'string', enum: ['show', 'notes', 'hide'] },
+  connector: {
+    type: 'boolean',
+    description: 'For text notes only: true draws a connector, false removes it.',
+  },
+  phone: {
+    type: 'string',
+    enum: ['show', 'notes', 'hide'],
+    description:
+      'On phones, show keeps the note on the chart, notes lets it move below, and hide omits it.',
+  },
 };
 
 /** Assistant tool specifications for annotation operations. */
 export const annotationToolSpecs: ToolSpecs = {
   'annotation.add': {
     description:
-      'Add a text note, reference line or range with anchors written in axis data units as strings (dates as date text). Every draft needs kind, axis, x, y and text even for unused anchors; ranges also need start and end, while empty text leaves a line or range unlabeled.',
+      'Add a note to a chart only: text reads x and y (category names on category axes), ignores axis and needs nonblank text; refline reads only x or y named by axis, and range reads start and end on axis; refline and range need a number or date axis, with dates as ISO text. Draft shapes all require kind, axis, x, y and text even for unused anchors; kind range additionally requires start and end, while text and refline omit them; empty text leaves a line or range unlabeled.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -87,7 +95,7 @@ export const annotationToolSpecs: ToolSpecs = {
   },
   'annotation.update': {
     description:
-      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, paired endpoints to ranges, and phone chooses show, notes below the chart, or hide.',
+      'Edit a note by annotation:id ref or its object form with at least one change, using string anchors in axis data units (dates as ISO text) and empty text or label to clear prose. Text and connector apply to text notes, label to lines and ranges, x and y to text notes or vertical and horizontal lines respectively, x1/x2 to x-ranges and y1/y2 to y-ranges; phone chooses show, notes below the chart, or hide.',
     input: {
       type: 'object',
       additionalProperties: false,

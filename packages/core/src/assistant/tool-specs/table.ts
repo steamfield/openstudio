@@ -1,10 +1,12 @@
 /** Describes table reading controls, default sorting and shown fields. */
 import type { ToolSpecs } from '../json-schema';
 
+const TABLE_ONLY = 'Applies to tables only.';
+
 /** Assistant tool specifications for table operations. */
 export const tableToolSpecs: ToolSpecs = {
   'table.setSearch': {
-    description: 'Show table search when search is true, or hide it when false.',
+    description: `Show table search when search is true, or hide it when false. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
@@ -17,8 +19,7 @@ export const tableToolSpecs: ToolSpecs = {
     },
   },
   'table.setRowsPerPage': {
-    description:
-      'Set the number of table rows per page as a whole number. Zero disables pagination and shows all rows.',
+    description: `Set the number of table rows per page as a whole number; zero disables pagination and shows all rows. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
@@ -33,8 +34,7 @@ export const tableToolSpecs: ToolSpecs = {
     },
   },
   'table.setPhoneLayout': {
-    description:
-      'Choose the table’s phone layout: priority columns, row cards, or horizontal scrolling.',
+    description: `Choose the table’s phone layout: priority columns, row cards, or horizontal scrolling. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
@@ -47,14 +47,21 @@ export const tableToolSpecs: ToolSpecs = {
     },
   },
   'table.setSort': {
-    description:
-      'Set the default table sort by a shown column and direction (asc or desc). Set column to null to restore data order; direction is then ignored.',
+    description: `Set the default table sort by a shown column’s data field key, not its heading; direction (asc or desc) is required when column is a field; set column to null to restore data order; direction is then ignored. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        column: { type: ['string', 'null'] },
-        direction: { type: 'string', enum: ['asc', 'desc'] },
+        column: {
+          type: ['string', 'null'],
+          description:
+            'A shown data field key from the table settings’ columns[].key, not its label; null restores data order.',
+        },
+        direction: {
+          type: 'string',
+          enum: ['asc', 'desc'],
+          description: 'Required when column is a field key; ignored when column is null.',
+        },
       },
       required: ['column'],
       anyOf: [
@@ -72,8 +79,7 @@ export const tableToolSpecs: ToolSpecs = {
     },
   },
   'table.setStickyFirstColumn': {
-    description:
-      'Keep the first table column visible during horizontal scrolling when sticky is true, or let it scroll when false.',
+    description: `Keep the first table column visible during horizontal scrolling when sticky is true, or let it scroll when false. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
@@ -86,7 +92,7 @@ export const tableToolSpecs: ToolSpecs = {
     },
   },
   'table.setTotalRow': {
-    description: 'Show the table’s totals row when show is true, or hide it when false.',
+    description: `Show the table’s totals row when show is true, or hide it when false. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,
@@ -96,8 +102,7 @@ export const tableToolSpecs: ToolSpecs = {
     examples: { accepted: [{ show: true }, { show: false }], rejected: [{ show: 'true' }, {}] },
   },
   'table.showColumn': {
-    description:
-      'Append a hidden data field to the table, restoring any kept column settings. The field must exist and must not already be shown.',
+    description: `Append a hidden data field to the table, restoring any kept column settings; the field must exist and must not already be shown. ${TABLE_ONLY}`,
     input: {
       type: 'object',
       additionalProperties: false,

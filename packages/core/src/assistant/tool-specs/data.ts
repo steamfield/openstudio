@@ -22,11 +22,23 @@ const numberFormat: JsonSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    decimal: { type: 'string', enum: ['.', ','] },
-    group: { type: 'string', enum: ['', ',', '.', ' ', "'"] },
-    prefix: text,
-    suffix: text,
-    parensNegative: { type: 'boolean' },
+    decimal: {
+      type: 'string',
+      enum: ['.', ','],
+      description: 'The decimal mark in the source text.',
+    },
+    group: {
+      type: 'string',
+      enum: ['', ',', '.', ' ', "'"],
+      description: 'The thousands separator; empty means none.',
+    },
+    prefix: { ...text, description: 'Text before the number; empty means none.' },
+    suffix: {
+      ...text,
+      description:
+        'Text after the number; % stores percentages on a 0 to 100 scale, and empty means none.',
+    },
+    parensNegative: { type: 'boolean', description: 'Whether parentheses mark a negative number.' },
   },
   required: ['decimal', 'group', 'prefix', 'suffix', 'parensNegative'],
 };
@@ -40,26 +52,43 @@ const formats: JsonSchema = {
       additionalProperties: false,
     },
     {
-      properties: { type: { const: 'date' }, date: { type: 'string', enum: datePatterns } },
+      properties: {
+        type: { const: 'date' },
+        date: {
+          type: 'string',
+          enum: datePatterns,
+          description: 'The source date pattern; ISO accepts ISO dates and timestamps.',
+        },
+      },
       required: ['type', 'date'],
       additionalProperties: false,
     },
   ],
 };
 
+const formatDescription = `Format shapes: {type:'text'}; {type:'number', number:{decimal:'.'|',', group:''|','|'.'|' '|"'", prefix:string, suffix:string, parensNegative:boolean}} with all five number fields required; {type:'date', date: one of ${datePatterns.join(', ')}}; format.type must equal type.`;
+
 /** Assistant tool specifications for exposed data operations. */
 export const dataToolSpecs: ToolSpecs = {
   'data.setColumnType': {
-    description:
-      'Read a source column as text, number or date, optionally in a matching format (a % suffix stores percentages on a 0 to 100 scale). Omit format for strict reading; unreadable defaults to refuse, while empty replaces unreadable values with null.',
+    description: `Read a source column as text, number or date; omit format for strict reading, a % suffix stores percentages on a 0 to 100 scale, and unreadable defaults to refuse while empty replaces unreadable values with null. ${formatDescription}`,
     input: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        column: text,
-        type: { type: 'string', enum: ['text', 'number', 'date'] },
-        format: formats,
-        unreadable: { type: 'string', enum: ['refuse', 'empty'] },
+        column: { ...text, description: 'The editable source column name.' },
+        type: {
+          type: 'string',
+          enum: ['text', 'number', 'date'],
+          description: 'The new reading type; any supplied format.type must match it.',
+        },
+        format: { ...formats, description: formatDescription },
+        unreadable: {
+          type: 'string',
+          enum: ['refuse', 'empty'],
+          description:
+            'refuse (default) stops on an unreadable value; empty replaces it with null.',
+        },
       },
       required: ['column', 'type'],
       oneOf: ['text', 'number', 'date'].map((type) => ({
@@ -85,7 +114,7 @@ export const dataToolSpecs: ToolSpecs = {
   },
   'data.setFilter': {
     description:
-      'Keep rows whose source column equals value as text. An empty value matches missing or empty cells.',
+      'Set the Data step’s single equality filter against stored canonical text, such as 1234.5 for a number or 2020-03 for a date; an empty value matches missing or empty cells. Use recipe.setFilter for comparisons or several conditions, with values in the column’s display format.',
     input: {
       type: 'object',
       additionalProperties: false,
@@ -108,12 +137,17 @@ export const dataToolSpecs: ToolSpecs = {
   },
   'data.setSummary': {
     description:
-      'Summarize rows by the groupby columns using sum, mean, min, max or count. An empty groupby list summarizes all rows together; count counts rows and still requires a field string.',
+      'Summarize rows using sum, mean, min, max or count, with at least one available groupby column and no repeats. For operations other than count, field must be an available column outside groupby; count counts rows and still requires a field string, which may be empty.',
     input: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        groupby: { type: 'array', items: text },
+        groupby: {
+          type: 'array',
+          minItems: 1,
+          items: text,
+          description: 'At least one available grouping column, with no repeats.',
+        },
         field: text,
         op: { type: 'string', enum: ['sum', 'mean', 'min', 'max', 'count'] },
       },
@@ -122,12 +156,13 @@ export const dataToolSpecs: ToolSpecs = {
     examples: {
       accepted: [
         { groupby: ['Region'], field: 'Rate', op: 'mean' },
-        { groupby: [], field: '', op: 'count' },
+        { groupby: ['Region'], field: '', op: 'count' },
       ],
       rejected: [
         { groupby: 'Region', field: 'Rate', op: 'mean' },
         { groupby: [], op: 'count' },
       ],
+      parseAccepts: [{ groupby: [], field: '', op: 'count' }],
     },
   },
   'data.clearSummary': {
@@ -155,7 +190,7 @@ export const dataToolSpecs: ToolSpecs = {
   },
   'data.setColumnHidden': {
     description:
-      'Hide a source column from the chart and readers when hidden is true, or show it when false. Hidden columns remain in the source.',
+      'Hide a source column from the chart and readers when hidden is true, or show it when false; hidden columns remain in the source. A column read by the chart, a Columns-owned step or any stack cannot be hidden.',
     input: {
       type: 'object',
       additionalProperties: false,

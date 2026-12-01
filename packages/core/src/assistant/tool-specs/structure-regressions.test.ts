@@ -1,4 +1,4 @@
-/** Checks schema omissions and nested input boundaries against real operation parsers. */
+/** Checks that structure schemas never accept inputs their real operation parsers refuse. */
 import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { operations } from '../../operations/registry';
@@ -33,16 +33,19 @@ function parserAccepts(definition: AnyOperationDef, input: unknown): boolean {
   }
 }
 
-function expectAgreement(name: OperationName, inputs: readonly unknown[]): void {
+function outcomes(name: OperationName, inputs: readonly unknown[]) {
   const spec = STRUCTURE_GROUP[name];
   if (spec === undefined) throw new Error(`Missing tool spec for ${name}.`);
   const validate = new Ajv2020({ strict: true, allErrors: true }).compile(spec.input);
-  expect(inputs.map((input) => Boolean(validate(input)))).toEqual(
-    inputs.map((input) => parserAccepts(operations[name], input)),
-  );
+  return inputs.map((input) => ({
+    schema: Boolean(validate(input)),
+    parse: parserAccepts(operations[name], input),
+  }));
 }
 
+type Boundary = [input: unknown, schema: boolean, parse: boolean];
 const column = { ref: 'column:Rate' };
+const stepId = 'b28a11c1-eae5-41bc-a17a-a3be245b6011';
 const numberFormat = {
   type: 'number',
   number: { decimal: ',', group: '.', prefix: '', suffix: '%', parensNegative: true },
@@ -50,139 +53,129 @@ const numberFormat = {
 const comparison = { column: 'Rate', op: 'gte', value: '10' };
 const note = { kind: 'text', axis: 'x', x: '2024', y: '10', text: 'Peak' };
 
-const boundaries: { name: OperationName; inputs: unknown[] }[] = [
-  {
-    name: 'chartType.choose',
-    inputs: [
-      { type: 'custom' },
-      { type: 'map' },
-      { type: 'unknown' },
-      { type: 'bar', assignment: { labels: [], values: ['Rate'] } },
-      { type: 'bar', assignment: { values: [1] } },
-    ],
-  },
-  {
-    name: 'columns.set',
-    inputs: [
-      { role: 'values', columns: [] },
-      { role: 'values', columns: ['Rate', 1] },
-      { role: 'unknown', columns: [] },
-    ],
-  },
-  {
-    name: 'data.setColumnType',
-    inputs: [
-      { column: 'Rate', type: 'number', format: numberFormat },
-      { column: 'Name', type: 'text', format: { type: 'text' } },
-      { column: 'Rate', type: 'text', format: numberFormat },
+const boundaries: Partial<Record<OperationName, Boundary[]>> = {
+  'chartType.choose': [
+    [{ type: 'custom' }, false, true],
+    [{ type: 'map' }, false, true],
+    [{ type: 'unknown' }, false, false],
+    [{ type: 'bar', assignment: { labels: [], values: ['Rate'] } }, true, true],
+    [{ type: 'bar', assignment: { values: [1] } }, false, false],
+  ],
+  'columns.set': [
+    [{ role: 'values', columns: [] }, true, true],
+    [{ role: 'values', columns: ['Rate', 1] }, false, false],
+    [{ role: 'unknown', columns: [] }, false, false],
+  ],
+  'data.setColumnType': [
+    [{ column: 'Rate', type: 'number', format: numberFormat }, true, true],
+    [{ column: 'Name', type: 'text', format: { type: 'text' } }, true, true],
+    [{ column: 'Rate', type: 'text', format: numberFormat }, false, false],
+    [
       {
         column: 'Rate',
         type: 'number',
         format: { ...numberFormat, number: { ...numberFormat.number, decimal: ';' } },
       },
-      { column: 'Date', type: 'date', format: { type: 'date', date: 'unknown' } },
-      { column: 'Rate', type: 'number', unreadable: 'unknown' },
+      false,
+      false,
     ],
-  },
-  {
-    name: 'data.setSummary',
-    inputs: [
-      { groupby: [], field: '', op: 'count' },
-      { groupby: [1], field: 'Rate', op: 'sum' },
-      { groupby: [], field: 'Rate', op: 'median' },
+    [{ column: 'Date', type: 'date', format: { type: 'date', date: 'unknown' } }, false, false],
+    [{ column: 'Rate', type: 'number', unreadable: 'unknown' }, false, false],
+  ],
+  'data.setSummary': [
+    [{ groupby: ['Region'], field: '', op: 'count' }, true, true],
+    [{ groupby: [], field: '', op: 'count' }, false, true],
+    [{ groupby: [1], field: 'Rate', op: 'sum' }, false, false],
+    [{ groupby: [], field: 'Rate', op: 'median' }, false, false],
+  ],
+  'recipe.setFilter': [
+    [{ match: 'all', conditions: [comparison] }, true, true],
+    [{ match: 'all', conditions: Array.from({ length: 10 }, () => comparison) }, true, true],
+    [{ match: 'all', conditions: Array.from({ length: 11 }, () => comparison) }, false, false],
+    [{ match: 'all', conditions: [] }, false, false],
+    [{ match: 'any', conditions: [{ column: 'Region', op: 'oneOf', values: [] }] }, false, true],
+    [
+      { match: 'any', conditions: [{ column: 'Region', op: 'oneOf', values: ['North'] }] },
+      true,
+      true,
     ],
-  },
-  {
-    name: 'recipe.setFilter',
-    inputs: [
-      { match: 'all', conditions: [comparison] },
-      { match: 'all', conditions: Array.from({ length: 10 }, () => comparison) },
-      { match: 'all', conditions: Array.from({ length: 11 }, () => comparison) },
-      { match: 'all', conditions: [] },
-      { match: 'any', conditions: [{ column: 'Region', op: 'oneOf', values: [] }] },
-      { match: 'any', conditions: [{ column: 'Region', op: 'oneOf', values: [1] }] },
-      { match: 'any', conditions: [{ column: 'Region', op: 'isNotEmpty' }] },
-      { match: 'all', conditions: [{ ...comparison, op: 'unknown' }] },
-      { match: 'all', conditions: [{ ...comparison, value: 10 }] },
-    ],
-  },
-  {
-    name: 'recipe.setSort',
-    inputs: [
-      { by: [] },
-      { by: [{ column: 'Rate', direction: 'ascending' }] },
-      { by: [{ column: 'Rate', direction: 'asc' }] },
-      { by: [null] },
-    ],
-  },
-  {
-    name: 'recipe.moveStep',
-    inputs: [
-      { id: 'filter-1', to: -1.5 },
-      { id: 'filter-1', to: 0 },
-      { id: 'filter-1', to: null },
-    ],
-  },
-  {
-    name: 'recipe.stack',
-    inputs: [
-      { columns: [], key: '', value: '', owner: 'columns' },
-      { columns: ['A', 'A'], key: ' Series ', value: 'Value' },
-      { columns: ['A', 1], key: 'Series', value: 'Value' },
-      { columns: [], key: '', value: '', owner: 'unknown' },
-    ],
-  },
-  {
-    name: 'table.setRowsPerPage',
-    inputs: [0, 1, Number.MAX_SAFE_INTEGER, -1, 0.5, Number.MAX_SAFE_INTEGER + 1].map(
-      (rowsPerPage) => ({ rowsPerPage }),
-    ),
-  },
-  {
-    name: 'table.setSort',
-    inputs: [
-      { column: null },
-      { column: 'Rate', direction: 'asc' },
-      { column: 'Rate', direction: 'ascending' },
-      { column: 'Rate' },
-    ],
-  },
-  {
-    name: 'tableColumn.setWidth',
-    inputs: [null, 60, 800, 59, 801, 60.5].map((width) => ({ ...column, width })),
-  },
-  {
-    name: 'tableColumn.move',
-    inputs: [
-      ...[0, Number.MAX_SAFE_INTEGER, -1, 0.5, Number.MAX_SAFE_INTEGER + 1].map((to) => ({
-        ...column,
-        to,
-      })),
-      { ref: 'column:Rate:annual\nnet', to: 0, columnIndex: 0 },
-      { ...column, to: 0, columnIndex: -1 },
-      { ...column, to: 0, columnIndex: 0.5 },
-      { ...column, to: 0, columnIndex: Number.MAX_SAFE_INTEGER + 1 },
-      { ref: 'column:', to: 0 },
-      { ref: 'annotation:note-1', to: 0 },
-      { ref: { kind: 'column', field: '' }, to: 0 },
-      { ref: { kind: 'column', field: 1 }, to: 0 },
-    ],
-  },
-  {
-    name: 'annotation.add',
-    inputs: [
-      { draft: note },
-      { draft: { ...note, kind: 'refline', text: '' } },
-      { draft: { ...note, kind: 'range', start: '2020', end: '2024' } },
-      { draft: { ...note, kind: 'range' } },
-      { draft: { ...note, kind: 'unknown' } },
-      { draft: { ...note, x: 2024 } },
-    ],
-  },
-  {
-    name: 'annotation.update',
-    inputs: [
-      { ref: 'annotation:note:1\npeak', changes: { text: '' } },
+    [{ match: 'any', conditions: [{ column: 'Region', op: 'oneOf', values: [1] }] }, false, false],
+    [{ match: 'any', conditions: [{ column: 'Region', op: 'isNotEmpty' }] }, true, true],
+    [{ match: 'all', conditions: [{ ...comparison, op: 'unknown' }] }, false, false],
+    [{ match: 'all', conditions: [{ ...comparison, value: 10 }] }, false, false],
+  ],
+  'recipe.setSort': [
+    [{ by: [] }, true, true],
+    [{ by: [{ column: 'Rate', direction: 'ascending' }] }, true, true],
+    [{ by: [{ column: 'Rate', direction: 'asc' }] }, false, false],
+    [{ by: [null] }, false, false],
+  ],
+  'recipe.moveStep': [
+    [{ id: stepId, to: -1.5 }, false, true],
+    [{ id: stepId, to: 0.5 }, false, true],
+    [{ id: stepId, to: 0 }, true, true],
+    [{ id: stepId, to: null }, false, false],
+  ],
+  'recipe.stack': [
+    [{ columns: [], key: '', value: '', owner: 'columns' }, false, true],
+    [{ columns: ['A', 'B'], key: 'Series', value: 'Value', owner: 'columns' }, false, true],
+    [{ columns: ['A'], key: 'Series', value: 'Value' }, false, true],
+    [{ columns: ['A', 'A'], key: ' Series ', value: 'Value' }, true, true],
+    [{ columns: ['A', 1], key: 'Series', value: 'Value' }, false, false],
+    [{ columns: [], key: '', value: '', owner: 'unknown' }, false, false],
+  ],
+  'table.setRowsPerPage': [
+    [{ rowsPerPage: 0 }, true, true],
+    [{ rowsPerPage: 1 }, true, true],
+    [{ rowsPerPage: Number.MAX_SAFE_INTEGER }, true, true],
+    [{ rowsPerPage: -1 }, false, false],
+    [{ rowsPerPage: 0.5 }, false, false],
+    [{ rowsPerPage: Number.MAX_SAFE_INTEGER + 1 }, false, false],
+  ],
+  'table.setSort': [
+    [{ column: null }, true, true],
+    [{ column: 'Rate', direction: 'asc' }, true, true],
+    [{ column: 'Rate', direction: 'ascending' }, false, false],
+    [{ column: 'Rate' }, false, false],
+  ],
+  'tableColumn.setWidth': [
+    [{ ...column, width: null }, true, true],
+    [{ ...column, width: 60 }, true, true],
+    [{ ...column, width: 800 }, true, true],
+    [{ ...column, width: 59 }, false, false],
+    [{ ...column, width: 801 }, false, false],
+    [{ ...column, width: 60.5 }, false, false],
+  ],
+  'tableColumn.setPriority': [
+    [{ ...column, priority: 1 }, true, true],
+    [{ ...column, priority: 1.5 }, false, false],
+  ],
+  'tableColumn.move': [
+    [{ ...column, to: 0 }, true, true],
+    [{ ...column, to: Number.MAX_SAFE_INTEGER }, true, true],
+    [{ ...column, to: -1 }, false, false],
+    [{ ...column, to: 0.5 }, false, false],
+    [{ ...column, to: Number.MAX_SAFE_INTEGER + 1 }, false, false],
+    [{ ref: 'column:Rate:annual\nnet', to: 0, columnIndex: 0 }, true, true],
+    [{ ...column, to: 0, columnIndex: -1 }, false, false],
+    [{ ...column, to: 0, columnIndex: 0.5 }, false, false],
+    [{ ...column, to: 0, columnIndex: Number.MAX_SAFE_INTEGER + 1 }, false, false],
+    [{ ref: 'column:', to: 0 }, false, false],
+    [{ ref: 'annotation:note-1', to: 0 }, false, false],
+    [{ ref: { kind: 'column', field: '' }, to: 0 }, false, false],
+    [{ ref: { kind: 'column', field: 1 }, to: 0 }, false, false],
+  ],
+  'annotation.add': [
+    [{ draft: note }, true, true],
+    [{ draft: { ...note, kind: 'refline', text: '' } }, true, true],
+    [{ draft: { ...note, kind: 'range', start: '2020', end: '2024' } }, true, true],
+    [{ draft: { ...note, kind: 'range' } }, false, false],
+    [{ draft: { ...note, kind: 'unknown' } }, false, false],
+    [{ draft: { ...note, x: 2024 } }, false, false],
+  ],
+  'annotation.update': [
+    [{ ref: 'annotation:note:1\npeak', changes: { text: '' } }, true, true],
+    [
       {
         ref: { kind: 'annotation', id: 'note-1' },
         changes: {
@@ -197,26 +190,25 @@ const boundaries: { name: OperationName; inputs: unknown[] }[] = [
           y: '1',
         },
       },
-      { ref: 'annotation:', changes: { text: 'Peak' } },
-      { ref: 'column:Rate', changes: { text: 'Peak' } },
-      { ref: { kind: 'annotation', id: '' }, changes: { text: 'Peak' } },
-      ...[{}, { text: 1 }, { phone: 'unknown' }, { connector: 1 }].map((changes) => ({
-        ref: 'annotation:note-1',
-        changes,
-      })),
+      true,
+      true,
     ],
-  },
-  {
-    name: 'tooltip.set',
-    inputs: [
-      { fields: [] },
-      { fields: [{ field: 'Rate', title: '', format: '' }] },
-      { fields: [{ field: 'Rate', title: 1 }] },
-      { fields: [{ field: 'Rate', format: null }] },
-      { fields: [null] },
-    ],
-  },
-];
+    [{ ref: 'annotation:', changes: { text: 'Peak' } }, false, false],
+    [{ ref: 'column:Rate', changes: { text: 'Peak' } }, false, false],
+    [{ ref: { kind: 'annotation', id: '' }, changes: { text: 'Peak' } }, false, false],
+    [{ ref: 'annotation:note-1', changes: {} }, false, false],
+    [{ ref: 'annotation:note-1', changes: { text: 1 } }, false, false],
+    [{ ref: 'annotation:note-1', changes: { phone: 'unknown' } }, false, false],
+    [{ ref: 'annotation:note-1', changes: { connector: 1 } }, false, false],
+  ],
+  'tooltip.set': [
+    [{ fields: [] }, true, true],
+    [{ fields: [{ field: 'Rate', title: '', format: '' }] }, true, true],
+    [{ fields: [{ field: 'Rate', title: 1 }] }, false, false],
+    [{ fields: [{ field: 'Rate', format: null }] }, false, false],
+    [{ fields: [null] }, false, false],
+  ],
+};
 
 describe('structure schema regressions', () => {
   for (const definition of Object.values(operations)) {
@@ -224,14 +216,19 @@ describe('structure schema regressions', () => {
     if (spec === undefined) continue;
     const missingFields = spec.examples.accepted.flatMap(omissions);
     if (missingFields.length === 0) continue;
-    it(`${definition.name}: missing fields agree with the parser at every depth`, () => {
-      expectAgreement(definition.name, missingFields);
+    it(`${definition.name}: omitted fields never make the schema looser than parse`, () => {
+      expect(
+        outcomes(definition.name, missingFields).map(({ schema, parse }) => !schema || parse),
+      ).toEqual(missingFields.map(() => true));
     });
   }
-
-  for (const { name, inputs } of boundaries) {
-    it(`${name}: nested values and boundaries agree with the parser`, () => {
-      expectAgreement(name, inputs);
+  for (const { name } of Object.values(operations)) {
+    const cases = boundaries[name];
+    if (cases === undefined) continue;
+    it.each(cases)(`${name}: %j has schema=%s parse=%s`, (input, schema, parse) => {
+      const observed = outcomes(name, [input]);
+      expect(observed).toEqual([{ schema, parse }]);
+      expect(observed.map((entry) => !entry.schema || entry.parse)).toEqual([true]);
     });
   }
 });

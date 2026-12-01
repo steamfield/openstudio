@@ -2,18 +2,21 @@
 import { CHART_TYPES } from '../../chart-types/registry';
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
+const roleGuide = CHART_TYPES.map(
+  ({ id, roles }) => `${id}: ${roles.map((role) => role.id).join(', ') || 'none'}`,
+).join('; ');
+
 const columnNames: JsonSchema = { type: 'array', items: { type: 'string' } };
 
 /** Assistant tool specifications for chart-type operations. */
 export const chartTypeToolSpecs: ToolSpecs = {
   'chartType.choose': {
-    description:
-      'Choose a gallery chart type, optionally assigning source columns to its roles. Omit assignment to choose columns automatically; map and custom parse but cannot be built by this tool.',
+    description: `Choose a gallery chart type, optionally assigning source columns to its roles; omit assignment to choose columns automatically. Roles by type: ${roleGuide}; the context's column roles show the current assignment.`,
     input: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        type: { type: 'string', enum: [...CHART_TYPES.map(({ id }) => id), 'map', 'custom'] },
+        type: { type: 'string', enum: CHART_TYPES.map(({ id }) => id) },
         assignment: {
           type: 'object',
           additionalProperties: false,
@@ -36,6 +39,7 @@ export const chartTypeToolSpecs: ToolSpecs = {
         { type: 'point', assignment: { x: ['Year'], y: ['Rate'], size: [] } },
       ],
       rejected: [{ type: 1 }, {}],
+      parseAccepts: [{ type: 'map' }, { type: 'custom' }],
     },
   },
   'chartType.applyFirstSuggestion': {
