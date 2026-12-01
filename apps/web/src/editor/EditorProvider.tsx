@@ -11,15 +11,15 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
+  useState,
 } from 'react';
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
-import { createCommands, type EditorCommands } from './commands/commands';
+import { type CommandDeps, createCommands, type EditorCommands } from './commands/commands';
 import { useFirstSuggestion } from './first-suggestion';
 import { openLibrary, useOpenChart } from './open-chart';
 import { useUndoKeys } from './shortcuts';
@@ -104,6 +104,8 @@ export interface EditorApi extends EditorCommands {
   redoLabel: string | null;
   /** The canvas preview, for selection and clearing a pinned observation. */
   previewRef: RefObject<PreviewHandle | null>;
+  /** The editor's command dependencies for surfaces that run operations directly. */
+  commandDeps: CommandDeps;
   /** Flushes the owning tab if possible, steals the edit lock and reloads the chart. */
   takeOver(): Promise<void>;
 }
@@ -180,13 +182,16 @@ function editorStateForRoute(): EditorState {
  * keys, with the authoring drafts around its children.
  */
 export function EditorProvider({ chartId, route, children }: EditorProviderProps): JSX.Element {
-  const [state, dispatch] = useReducer(editorReducer, undefined, editorStateForRoute);
+  const [state, setState] = useState(editorStateForRoute);
+  // The reducer runs here rather than in React so latestState always holds the dispatched
+  // state: commands can run several operations before React renders, and leave-save reads
+  // the final record after the assistant disposes.
   const latestState = useRef(state);
-  // Layout effects run before every passive effect and event handler, so the
-  // commands and autosave always read the committed state.
-  useLayoutEffect(() => {
-    latestState.current = state;
-  }, [state]);
+  const dispatch = useCallback<Dispatch<EditorAction>>((action) => {
+    const next = editorReducer(latestState.current, action);
+    latestState.current = next;
+    setState(next);
+  }, []);
   const previewRef = useRef<PreviewHandle | null>(null);
   const { store, unavailableReason, location: storeLocation } = useChartStore();
   const { themes } = useThemeStore();
@@ -205,9 +210,11 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     unavailableReason,
     dispatch,
     storeLocation,
+    latestState,
   );
   const { save, flush, stop, pendingWrite } = useAutosave(
     state.history.present,
+    state.assistant,
     session,
     latestState,
     dispatch,
@@ -240,39 +247,38 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
       chartExports.urls.clear();
     };
   }, [chartExports]);
-  const commands = useMemo(
-    () =>
-      createCommands({
-        getState: () => latestState.current,
-        dispatch,
-        navigate,
-        chartExports,
-        chart: {
-          store,
-          themes,
-          location: storeLocation,
-          id: chartId,
-          route,
-          isOpen: session !== null,
-          currentHash: () => location.hash,
-          openHash(hash, { showChartType, firstSuggestion }) {
-            location.hash = hash;
-            if (showChartType || firstSuggestion)
-              history.replaceState(
-                {
-                  ...history.state,
-                  ...(showChartType && { visualizeTab: 'chart-type' }),
-                  ...(firstSuggestion && { firstSuggestion: true }),
-                },
-                '',
-              );
-          },
-          openLibrary,
-          reload,
-          save,
-          flush,
+  const commandDeps = useMemo<CommandDeps>(
+    () => ({
+      getState: () => latestState.current,
+      dispatch,
+      navigate,
+      chartExports,
+      chart: {
+        store,
+        themes,
+        location: storeLocation,
+        id: chartId,
+        route,
+        isOpen: session !== null,
+        currentHash: () => location.hash,
+        openHash(hash, { showChartType, firstSuggestion }) {
+          location.hash = hash;
+          if (showChartType || firstSuggestion)
+            history.replaceState(
+              {
+                ...history.state,
+                ...(showChartType && { visualizeTab: 'chart-type' }),
+                ...(firstSuggestion && { firstSuggestion: true }),
+              },
+              '',
+            );
         },
-      }),
+        openLibrary,
+        reload,
+        save,
+        flush,
+      },
+    }),
     [
       navigate,
       store,
@@ -285,8 +291,10 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
       save,
       flush,
       chartExports,
+      dispatch,
     ],
   );
+  const commands = useMemo(() => createCommands(commandDeps), [commandDeps]);
   useFirstSuggestion(session, commands, state.history.present.spec);
   const derived = useDerivedValues(state, route);
   const api: EditorApi = {
@@ -299,6 +307,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     route,
     navigate,
     previewRef,
+    commandDeps,
     takeOver,
   };
   if (!session) return <p className="type-body">Opening your charts</p>;

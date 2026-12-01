@@ -2,13 +2,13 @@
 
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
-import { type Dispatch, useCallback, useEffect, useRef, useState } from 'react';
+import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { storeWords } from '../charts/store-words';
-import type { EditorAction } from './state/state';
+import type { EditorAction, EditorState } from './state/state';
 
 /** Opens the library with a notice saved on its history entry. */
 export function openLibrary(notice: AppNotice, replace = false): void {
@@ -32,6 +32,7 @@ export function useOpenChart(
   unavailableReason: string | null,
   dispatch: Dispatch<EditorAction>,
   storeLocation: StoreLocation,
+  latestState: RefObject<EditorState>,
 ): OpenChartHandle {
   const [session, setSession] = useState<ChartSession | null>(null);
   const opening = useRef<AbortController | null>(null);
@@ -58,9 +59,19 @@ export function useOpenChart(
         project: opened.project,
         revision: opened.revision,
         unavailableReason,
+        assistant: opened.assistant ?? null,
       });
       setSession(
-        createChartSession(store, opened, { now: Date.now, unavailableReason }, storeLocation),
+        createChartSession(
+          store,
+          opened,
+          {
+            now: Date.now,
+            assistant: () => latestState.current.assistant,
+            unavailableReason,
+          },
+          storeLocation,
+        ),
       );
     } catch (error) {
       if (!isCurrent()) return;
@@ -70,7 +81,7 @@ export function useOpenChart(
         true,
       );
     }
-  }, [store, chartId, unavailableReason, dispatch, storeLocation]);
+  }, [store, chartId, unavailableReason, dispatch, storeLocation, latestState]);
   useEffect(() => {
     void reload();
     return () => opening.current?.abort();

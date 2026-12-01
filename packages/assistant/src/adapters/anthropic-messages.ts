@@ -11,7 +11,7 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { lowerTools } from '../schema-lowering';
+import { anthropicRequestBody, anthropicUserMessage } from './anthropic-request';
 
 type Block = { content: Record<string, unknown>; arguments?: string };
 type TurnState = {
@@ -103,8 +103,15 @@ async function* parsedEvents(
     yield* stream;
   } catch (cause) {
     signal.throwIfAborted();
-    if (!(cause instanceof SyntaxError)) throw cause;
-    const failure = networkFailure("Anthropic sent a stream event that isn't valid JSON.");
+    // Only the body reader runs here, so a TypeError is the connection dropping mid-stream.
+    const message =
+      cause instanceof SyntaxError
+        ? "Anthropic sent a stream event that isn't valid JSON."
+        : cause instanceof TypeError
+          ? 'The provider response stream dropped.'
+          : undefined;
+    if (message === undefined) throw cause;
+    const failure = networkFailure(message);
     failure.cause = cause;
     throw failure;
   }
@@ -233,18 +240,7 @@ async function* streamTurn(
     const stream = await sdk.post<Stream<unknown>>('/v1/messages', {
       signal,
       stream: true,
-      body: {
-        model: request.model,
-        max_tokens: request.maxTokens,
-        system: request.system,
-        stream: true,
-        messages: request.messages.map(({ message }) => message),
-        tools: lowerTools(request.tools, 'anthropic').tools.map(({ name, description, input }) => ({
-          name,
-          description,
-          input_schema: input,
-        })),
-      },
+      body: anthropicRequestBody(request),
     });
     for await (const event of parsedEvents(stream, signal)) {
       signal.throwIfAborted();
@@ -317,7 +313,7 @@ export function createAnthropicClient(
       }
     },
     streamTurn: (request, signal) => streamTurn(sdk, request, signal),
-    userMessage: (text) => ({ provider: 'anthropic', message: { role: 'user', content: text } }),
+    userMessage: anthropicUserMessage,
     toolResults: (results) => ({
       provider: 'anthropic',
       message: {

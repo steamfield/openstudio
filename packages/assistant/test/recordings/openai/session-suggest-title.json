@@ -1,0 +1,47 @@
+{
+  "source": "documented",
+  "docs": "https://platform.openai.com/docs/api-reference/chat/streaming",
+  "provider": "openai",
+  "transport": "sdk",
+  "model": "gpt-6.1-sol",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": { "model": "gpt-6.1-sol", "stream": true },
+      "headers": { "accept": "application/json", "content-type": "application/json" },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-suggest-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_suggest\",\"type\":\"function\",\"function\":{\"name\":\"suggest_text\",\"arguments\":\"{\\\"field\\\":\\\"title\\\",\\\"options\\\":[\\\"Revenue by company\\\",\\\"Big Tech revenue\\\"]}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-suggest-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-suggest-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":120,\"completion_tokens\":26,\"total_tokens\":146}}\n\n"
+        },
+        { "frame": "data: [DONE]\n\n" }
+      ]
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": { "model": "gpt-6.1-sol", "stream": true },
+      "headers": { "accept": "application/json", "content-type": "application/json" },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-suggest-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Here are two options.\"},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-suggest-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-suggest-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":155,\"completion_tokens\":6,\"total_tokens\":161}}\n\n"
+        },
+        { "frame": "data: [DONE]\n\n" }
+      ]
+    }
+  ]
+}

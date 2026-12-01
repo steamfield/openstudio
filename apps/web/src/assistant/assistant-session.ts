@@ -1,11 +1,54 @@
 /** The assistant session for one open chart: connection, replies against the editor, and the stored record. */
 
-import type { ModelInfo, ProviderId } from '@openstudio/assistant/model-client';
+import {
+  type ReplyEvent,
+  type ReplyResult,
+  runReply,
+  SYSTEM_PROMPT,
+} from '@openstudio/assistant/loop';
+import {
+  type ModelClient,
+  type ModelInfo,
+  type NativeMessage,
+  ProviderError,
+  type ProviderId,
+} from '@openstudio/assistant/model-client';
+import { createModelClient, PROVIDERS } from '@openstudio/assistant/providers';
 import type { SuggestInput } from '@openstudio/core/assistant/suggest';
-import type { Transcript } from '@openstudio/core/assistant/transcript';
-import type { AssistantRecord } from '@openstudio/library/assistant-record';
+import { assistantTools } from '@openstudio/core/assistant/tools';
+import {
+  addDivider,
+  addReplyChange,
+  addRequest,
+  appendReplyText,
+  emptyTranscript,
+  endReply,
+  startReply,
+  type Transcript,
+} from '@openstudio/core/assistant/transcript';
+import type { TypedOperationCall } from '@openstudio/core/operations/registry';
+import type { StudioProject } from '@openstudio/core/project';
+import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import type { CommandDeps } from '../editor/commands/commands';
-import type { KeyLine } from './keys/vault';
+import {
+  type AssistantReply,
+  applyAssistantCall,
+  applyWithNotice,
+  undoAssistantReply,
+} from '../editor/commands/run-operation';
+import type { EditorState } from '../editor/state/state';
+import { connectCopy, endingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
+import { buildSentPreview, buildTurnMessage } from './assistant-preview';
+import { announceKeyChange } from './key-present';
+import {
+  forgetKey,
+  getKey,
+  type KeptKey,
+  type KeyLine,
+  KeyStorageError,
+  keepKey,
+  keyLines,
+} from './keys/vault';
 
 /** Whether the panel can send, and with which key and model. */
 export type Connection =
@@ -16,7 +59,8 @@ export type Connection =
 /** The next request as "See what is sent" shows it, with the key removed. */
 export interface SentPreview {
   parts: { label: string; text: string }[];
-  body: string;
+  /** The next request as JSON; absent until a provider is chosen, since the body depends on it. */
+  body?: string;
 }
 
 /** Everything the panel renders. */
@@ -58,6 +102,10 @@ export interface AssistantSession {
   setSendRows(on: boolean): void;
   send(request: string, context?: SendContext): void;
   stop(): void;
+  /** Checks committed editor changes for an external edit or lost chart lock. */
+  editorChanged(): void;
+  /** Adopts an externally replaced chart record and starts a fresh native conversation. */
+  replaceRecord(record: AssistantRecord | null): void;
   undo(replyId: string): boolean;
   applySuggestion(option: string): void;
   preview(request: string, context?: SendContext): SentPreview;
@@ -72,7 +120,664 @@ export interface SessionDeps {
   hostname: string;
 }
 
-/** Creates the session for one open chart. Lane 4/a implements it. */
-export function createAssistantSession(_deps: SessionDeps): AssistantSession {
-  throw new Error('createAssistantSession is not implemented yet.');
+interface UndoTarget {
+  replyId: string;
+  present: StudioProject;
+  beforeProject: StudioProject;
+  pastLength: number;
+}
+
+const ASSISTANT_GROUP_PREFIX = 'assistant:';
+const NONE_CONNECTION: Connection = { state: 'none' };
+
+// Remembers the tab's last connected provider and model across chart switches in memory only.
+let lastChoice: { provider: ProviderId; model?: string } | null = null;
+
+function assistantGroup(replyId: string): string {
+  return `${ASSISTANT_GROUP_PREFIX}${replyId}`;
+}
+
+function dividerText(provider: ProviderId, model: string): string {
+  return `${PROVIDERS[provider].label} · ${model}`;
+}
+
+function readInitialRecord(record: AssistantRecord | null): AssistantRecord {
+  if (record === null) return { sendRows: false, transcript: emptyTranscript() };
+  try {
+    return parseAssistantRecord(record);
+  } catch (error) {
+    console.warn('Could not read the chart assistant record.', {
+      errorClass: error instanceof Error ? error.name : typeof error,
+    });
+    return { sendRows: false, transcript: emptyTranscript() };
+  }
+}
+
+function suggestionOperation(field: SuggestInput['field'], option: string): TypedOperationCall {
+  if (field === 'alt') return { name: 'text.setAltText', input: { text: option } };
+  const key = field === 'description' ? 'subtitle' : field === 'note' ? 'footer' : 'title';
+  return { name: 'text.set', input: { key, text: option } };
+}
+
+function mergeModels(
+  provider: ProviderId,
+  listed: readonly ModelInfo[],
+  preferred?: string,
+): { models: ModelInfo[]; model: string } {
+  const models = [...listed];
+  if (preferred && !models.some((entry) => entry.id === preferred)) {
+    models.unshift({ id: preferred, label: preferred, tested: false });
+  }
+  if (!models.length) {
+    for (const id of PROVIDERS[provider].testedModels) {
+      models.push({ id, label: id, tested: true });
+    }
+  }
+  return { models, model: preferred ?? models[0]?.id ?? '' };
+}
+
+async function resolveRestoreModels(
+  client: ModelClient,
+  kept: KeptKey,
+  signal: AbortSignal,
+): Promise<{ models: ModelInfo[]; model: string }> {
+  const preferred = lastChoice?.provider === kept.provider ? lastChoice.model : undefined;
+  try {
+    return mergeModels(kept.provider, await client.listModels(signal), preferred);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    if (error instanceof ProviderError && error.kind === 'auth') throw error;
+    const fallback = mergeModels(kept.provider, [], preferred);
+    if (fallback.model) return fallback;
+    throw error;
+  }
+}
+
+async function announceVaultSessionState(): Promise<void> {
+  const lines = await keyLines();
+  announceKeyChange(lines.some((line) => !line.remembered));
+}
+
+async function firstKeptKey(): Promise<KeptKey | null> {
+  const lines = await keyLines();
+  const ordered =
+    lastChoice !== null
+      ? [
+          ...lines.filter((line) => line.provider === lastChoice?.provider),
+          ...lines.filter((line) => line.provider !== lastChoice?.provider),
+        ]
+      : lines;
+  for (const line of ordered) {
+    const kept = await getKey(line.provider);
+    if (kept) return kept;
+  }
+  return null;
+}
+
+function undoTargetForReply(
+  state: EditorState,
+  reply: AssistantReply,
+  beforeReplyProject: StudioProject,
+): UndoTarget | null {
+  const { history } = state;
+  if (
+    !reply.recorded ||
+    history.group !== assistantGroup(reply.id) ||
+    history.past.length === 0 ||
+    history.past.at(-1)?.project !== beforeReplyProject
+  ) {
+    return null;
+  }
+  return {
+    replyId: reply.id,
+    present: history.present,
+    beforeProject: beforeReplyProject,
+    pastLength: history.past.length,
+  };
+}
+
+function isUndoTargetCurrent(target: UndoTarget | null, state: EditorState): target is UndoTarget {
+  if (!target || state.access === 'viewer') return false;
+  const { history } = state;
+  return (
+    history.present === target.present &&
+    history.past.length > 0 &&
+    history.past.length === target.pastLength &&
+    history.past.at(-1)?.project === target.beforeProject
+  );
+}
+
+/**
+ * Creates the framework-free assistant session for one open chart.
+ * @throws Never.
+ */
+export function createAssistantSession(deps: SessionDeps): AssistantSession {
+  const initial = readInitialRecord(deps.record);
+  let connection: Connection = NONE_CONNECTION;
+  let connectError: string | undefined;
+  let transcript: Transcript = initial.transcript;
+  let sendRows = initial.sendRows;
+  let running = false;
+  let suggestions: AssistantView['suggestions'];
+  let costUsd: number | undefined;
+  let activeClient: ModelClient | null = null;
+  let nativeMessages: NativeMessage[] = [];
+  let undoTarget: UndoTarget | null = null;
+  let activeAbort: AbortController | null = null;
+  let connectAbort: AbortController | null = null;
+  let connectEpoch = 0;
+  let checkInterruption: (() => boolean) | null = null;
+  let activeReplyId: string | null = null;
+  let conversation = 0;
+  // The provider and model the native history belongs to; it outlives an auth reset so the
+  // next connect still knows whether it starts a new conversation.
+  let conversationModel: { provider: ProviderId; model: string } | null = null;
+  let recordVersion = 0;
+  let disposed = false;
+  let cachedView: AssistantView | null = null;
+  const listeners = new Set<() => void>();
+
+  function view(): AssistantView {
+    const editorState = deps.commands.getState();
+    const readOnly = editorState.access === 'viewer';
+    const undoReplyId =
+      !running && isUndoTargetCurrent(undoTarget, editorState) ? undoTarget.replyId : undefined;
+    if (
+      cachedView !== null &&
+      cachedView.connection === connection &&
+      cachedView.connectError === connectError &&
+      cachedView.transcript === transcript &&
+      cachedView.running === running &&
+      cachedView.sendRows === sendRows &&
+      cachedView.undoReplyId === undoReplyId &&
+      cachedView.suggestions === suggestions &&
+      cachedView.costUsd === costUsd &&
+      cachedView.readOnly === readOnly
+    ) {
+      return cachedView;
+    }
+    cachedView = {
+      connection,
+      ...(connectError === undefined ? {} : { connectError }),
+      transcript,
+      running,
+      sendRows,
+      ...(undoReplyId === undefined ? {} : { undoReplyId }),
+      ...(suggestions === undefined ? {} : { suggestions }),
+      ...(costUsd === undefined ? {} : { costUsd }),
+      readOnly,
+    };
+    return cachedView;
+  }
+
+  function notify(): void {
+    if (disposed) return;
+    const previous = cachedView;
+    const next = view();
+    if (previous === next) return;
+    for (const listener of listeners) listener();
+  }
+
+  function persistRecord(): void {
+    if (!disposed) deps.saveRecord({ sendRows, transcript });
+  }
+
+  function nextConnectAttempt(): { epoch: number; signal: AbortSignal } {
+    connectAbort?.abort();
+    connectEpoch += 1;
+    const controller = new AbortController();
+    connectAbort = controller;
+    return { epoch: connectEpoch, signal: controller.signal };
+  }
+
+  function stop(): void {
+    activeAbort?.abort();
+  }
+
+  function dispose(): void {
+    if (disposed) return;
+    stop();
+    if (activeReplyId !== null) {
+      // The stopped copy names no provider, so any id gives the same sentence.
+      transcript = endReply(
+        transcript,
+        activeReplyId,
+        'stopped',
+        endingCopy({ kind: 'stopped' }, 'openrouter'),
+      );
+      running = false;
+      persistRecord();
+    }
+    disposed = true;
+    checkInterruption = null;
+    connectEpoch += 1;
+    connectAbort?.abort();
+    connectAbort = null;
+  }
+
+  function logConnectionFailure(error: unknown, provider: ProviderId): void {
+    if (error instanceof ProviderError || error instanceof KeyStorageError) return;
+    console.error('Assistant connect failed unexpectedly.', {
+      provider,
+      errorClass: error instanceof Error ? error.name : typeof error,
+    });
+  }
+
+  function failConnection(error: unknown, provider: ProviderId, baseUrl?: string): void {
+    logConnectionFailure(error, provider);
+    activeClient = null;
+    connection = NONE_CONNECTION;
+    connectError = connectCopy(error, provider, baseUrl);
+  }
+
+  function resetConversation(): void {
+    conversation += 1;
+    nativeMessages = [];
+    costUsd = undefined;
+    suggestions = undefined;
+    undoTarget = null;
+  }
+
+  function resetConversationForSwitch(
+    provider: ProviderId,
+    model: string,
+    withDivider: boolean,
+  ): void {
+    resetConversation();
+    if (withDivider) {
+      transcript = addDivider(transcript, crypto.randomUUID(), dividerText(provider, model));
+      persistRecord();
+    }
+  }
+
+  function replaceRecord(record: AssistantRecord | null): void {
+    if (disposed) return;
+    stop();
+    recordVersion += 1;
+    activeReplyId = null;
+    resetConversation();
+    const replacement = readInitialRecord(record);
+    sendRows = replacement.sendRows;
+    transcript = replacement.transcript;
+    notify();
+  }
+
+  function editorChanged(): void {
+    if (disposed) return;
+    checkInterruption?.();
+    notify();
+  }
+
+  async function restore(): Promise<void> {
+    const { epoch, signal } = nextConnectAttempt();
+    const kept = await firstKeptKey();
+    if (epoch !== connectEpoch) return;
+    if (!kept) {
+      await announceVaultSessionState();
+      return;
+    }
+    connection = { state: 'checking', provider: kept.provider };
+    connectError = undefined;
+    notify();
+    try {
+      const client = await createModelClient(kept.provider, {
+        key: kept.key,
+        ...(kept.baseUrl ? { baseUrl: kept.baseUrl } : {}),
+      });
+      if (epoch !== connectEpoch) return;
+      const { models, model } = await resolveRestoreModels(client, kept, signal);
+      if (epoch !== connectEpoch) return;
+      const keyLine: KeyLine = {
+        provider: kept.provider,
+        label: kept.label,
+        remembered: kept.remembered,
+        ...(kept.baseUrl === undefined ? {} : { baseUrl: kept.baseUrl }),
+      };
+      activeClient = client;
+      connection = { state: 'connected', key: keyLine, models, model };
+      connectError = undefined;
+      lastChoice = { provider: kept.provider, model };
+      conversationModel = { provider: kept.provider, model };
+      await announceVaultSessionState();
+      notify();
+    } catch (error) {
+      if (epoch !== connectEpoch || signal.aborted) return;
+      failConnection(error, kept.provider, kept.baseUrl);
+      notify();
+    }
+  }
+
+  async function connect(input: ConnectInput): Promise<void> {
+    if (disposed) return;
+    stop();
+    const { epoch, signal } = nextConnectAttempt();
+    const previous = connection;
+    const previousClient = activeClient;
+    const key = (input.key ?? '').trim();
+    const baseUrl = input.baseUrl?.trim() || undefined;
+    connection = { state: 'checking', provider: input.provider };
+    connectError = undefined;
+    notify();
+    try {
+      if (input.provider !== 'custom' && !key) {
+        throw new KeyStorageError('Enter an API key before connecting.');
+      }
+      const client = await createModelClient(input.provider, {
+        key,
+        ...(baseUrl ? { baseUrl } : {}),
+      });
+      if (epoch !== connectEpoch) return;
+      await client.checkKey(signal);
+      if (epoch !== connectEpoch) return;
+      const listed = await client.listModels(signal);
+      if (epoch !== connectEpoch) return;
+      const { models, model } = mergeModels(
+        input.provider,
+        listed,
+        input.model?.trim() || undefined,
+      );
+      const keyLine = await keepKey(input.provider, key, {
+        remember: input.remember,
+        ...(baseUrl ? { baseUrl } : {}),
+        hostname: deps.hostname,
+      });
+      if (epoch !== connectEpoch) return;
+      if (
+        conversationModel !== null &&
+        (conversationModel.provider !== input.provider || conversationModel.model !== model)
+      ) {
+        resetConversationForSwitch(input.provider, model, transcript.entries.length > 0);
+      }
+      activeClient = client;
+      connection = { state: 'connected', key: keyLine, models, model };
+      connectError = undefined;
+      lastChoice = { provider: input.provider, model };
+      conversationModel = { provider: input.provider, model };
+      await announceVaultSessionState();
+      notify();
+    } catch (error) {
+      if (epoch !== connectEpoch || signal.aborted) return;
+      failConnection(error, input.provider, baseUrl);
+      if (previous.state === 'connected') {
+        connection = previous;
+        activeClient = previousClient;
+      }
+      notify();
+    }
+  }
+
+  async function forget(): Promise<void> {
+    stop();
+    const provider =
+      connection.state === 'connected'
+        ? connection.key.provider
+        : connection.state === 'checking'
+          ? connection.provider
+          : lastChoice?.provider;
+    connectEpoch += 1;
+    connectAbort?.abort();
+    connectAbort = null;
+    try {
+      if (provider) await forgetKey(provider);
+      activeClient = null;
+      resetConversation();
+      connectError = undefined;
+      connection = NONE_CONNECTION;
+      lastChoice = null;
+      conversationModel = null;
+      await announceVaultSessionState();
+    } catch (error) {
+      if (error instanceof KeyStorageError) connectError = error.message;
+      else {
+        console.error('Assistant forget failed unexpectedly.', {
+          provider,
+          errorClass: error instanceof Error ? error.name : typeof error,
+        });
+        connectError = 'Could not forget this key. Try again.';
+      }
+    }
+    notify();
+  }
+
+  function chooseModel(id: string): void {
+    if (disposed || connection.state !== 'connected') return;
+    const trimmed = id.trim();
+    if (!trimmed || trimmed === connection.model) return;
+    stop();
+    const models = connection.models.some((entry) => entry.id === trimmed)
+      ? connection.models
+      : [...connection.models, { id: trimmed, label: trimmed, tested: false }];
+    connection = { ...connection, models, model: trimmed };
+    lastChoice = { provider: connection.key.provider, model: trimmed };
+    conversationModel = { provider: connection.key.provider, model: trimmed };
+    resetConversationForSwitch(connection.key.provider, trimmed, true);
+    notify();
+  }
+
+  function setSendRows(on: boolean): void {
+    if (disposed || sendRows === on) return;
+    sendRows = on;
+    persistRecord();
+    notify();
+  }
+
+  function handleReplyEvent(replyId: string, replyConversation: number, event: ReplyEvent): void {
+    if (disposed) return;
+    if (event.type === 'text') {
+      transcript = appendReplyText(transcript, replyId, event.delta);
+      notify();
+    } else if (event.type === 'change') {
+      transcript = addReplyChange(transcript, replyId, event.change);
+      notify();
+    } else if (event.type === 'suggestions') {
+      suggestions = { replyId, field: event.field, options: event.options };
+      notify();
+    } else if (
+      event.type === 'usage' &&
+      event.costUsd !== undefined &&
+      conversation === replyConversation
+    ) {
+      costUsd = (costUsd ?? 0) + event.costUsd;
+      notify();
+    }
+  }
+
+  function settleReply(
+    reply: AssistantReply,
+    provider: ProviderId,
+    beforeReplyProject: StudioProject,
+    result: ReplyResult,
+    replyConversation: number,
+  ): void {
+    let ending = result.ending;
+    if (ending.kind === 'failed') {
+      // A reply that changed nothing has no group to undo, so it keeps its own ending.
+      if (reply.recorded && !undoAssistantReply(deps.commands, reply.id))
+        ending = { kind: 'stopped' };
+      undoTarget = null;
+      if (suggestions?.replyId === reply.id) suggestions = undefined;
+    } else {
+      undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
+    }
+    if (conversation === replyConversation) nativeMessages = result.messages;
+    if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
+      activeClient = null;
+      connection = NONE_CONNECTION;
+    }
+    transcript = endReply(transcript, reply.id, ending.kind, endingCopy(ending, provider));
+  }
+
+  function failReplyUnexpectedly(
+    reply: AssistantReply,
+    provider: ProviderId,
+    model: string,
+    cause: unknown,
+  ): void {
+    const replyId = reply.id;
+    const undone = !reply.recorded || undoAssistantReply(deps.commands, replyId);
+    undoTarget = null;
+    if (suggestions?.replyId === replyId) suggestions = undefined;
+    console.error('Assistant reply failed unexpectedly.', {
+      provider,
+      model,
+      errorClass: cause instanceof Error ? cause.name : typeof cause,
+    });
+    transcript = endReply(
+      transcript,
+      replyId,
+      undone ? 'failed' : 'stopped',
+      undone ? UNEXPECTED_REPLY_COPY : endingCopy({ kind: 'stopped' }, provider),
+    );
+  }
+
+  function send(request: string, context?: SendContext): void {
+    const trimmed = request.trim();
+    if (disposed || !trimmed || running || connection.state !== 'connected' || !activeClient)
+      return;
+    const startState = deps.commands.getState();
+    if (startState.access === 'viewer') return;
+
+    const client = activeClient;
+    const provider = connection.key.provider;
+    const model = connection.model;
+    const replyId = crypto.randomUUID();
+    const reply: AssistantReply = { id: replyId, recorded: false };
+    const beforeReplyProject = startState.history.present;
+    let lastProducedProject = beforeReplyProject;
+    const { text: userMessageText } = buildTurnMessage(
+      beforeReplyProject,
+      sendRows,
+      trimmed,
+      context,
+    );
+    const controller = new AbortController();
+    const replyConversation = conversation;
+    const replyRecordVersion = recordVersion;
+    const interrupted = (): boolean => {
+      const current = deps.commands.getState();
+      if (current.access === 'viewer' || current.history.present !== lastProducedProject)
+        controller.abort();
+      return controller.signal.aborted;
+    };
+    checkInterruption = interrupted;
+    activeAbort = controller;
+    activeReplyId = replyId;
+    running = true;
+    suggestions = undefined;
+    transcript = startReply(
+      addRequest(transcript, crypto.randomUUID(), trimmed, context?.selected),
+      replyId,
+    );
+    persistRecord();
+    notify();
+
+    void runReply({
+      client,
+      model,
+      system: SYSTEM_PROMPT,
+      messages: nativeMessages,
+      request: userMessageText,
+      tools: assistantTools(),
+      project() {
+        interrupted();
+        return deps.commands.getState().history.present;
+      },
+      apply(call) {
+        if (interrupted()) return { ok: false, message: 'Stopped.' };
+        const outcome = applyAssistantCall(deps.commands, call, reply);
+        lastProducedProject = deps.commands.getState().history.present;
+        return outcome;
+      },
+      sendRows,
+      signal: controller.signal,
+      onEvent(event) {
+        if (!interrupted()) handleReplyEvent(replyId, replyConversation, event);
+      },
+    })
+      .then(
+        (result) => {
+          if (!disposed && recordVersion === replyRecordVersion) {
+            settleReply(reply, provider, beforeReplyProject, result, replyConversation);
+          }
+        },
+        (cause) => {
+          if (!disposed && recordVersion === replyRecordVersion) {
+            failReplyUnexpectedly(reply, provider, model, cause);
+          }
+        },
+      )
+      .finally(() => {
+        deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
+        checkInterruption = null;
+        activeAbort = null;
+        activeReplyId = null;
+        running = false;
+        if (!disposed && recordVersion === replyRecordVersion) persistRecord();
+        if (!disposed) notify();
+      });
+  }
+
+  function undo(replyId: string): boolean {
+    const state = deps.commands.getState();
+    if (
+      disposed ||
+      running ||
+      !isUndoTargetCurrent(undoTarget, state) ||
+      undoTarget.replyId !== replyId
+    ) {
+      if (undoTarget !== null && !isUndoTargetCurrent(undoTarget, state)) {
+        undoTarget = null;
+        notify();
+      }
+      return false;
+    }
+    deps.commands.dispatch({ type: 'undone' });
+    undoTarget = null;
+    notify();
+    return true;
+  }
+
+  function applySuggestion(option: string): void {
+    if (disposed || !suggestions || deps.commands.getState().access === 'viewer') return;
+    if (applyWithNotice(deps.commands, suggestionOperation(suggestions.field, option))) {
+      suggestions = undefined;
+      notify();
+    }
+  }
+
+  function preview(request: string, context?: SendContext): SentPreview {
+    return buildSentPreview({
+      project: deps.commands.getState().history.present,
+      sendRows,
+      connection,
+      nativeMessages,
+      request,
+      context,
+    });
+  }
+
+  const session: AssistantSession = {
+    view,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    restore,
+    connect,
+    forget,
+    chooseModel,
+    setSendRows,
+    send,
+    stop,
+    editorChanged,
+    replaceRecord,
+    undo,
+    applySuggestion,
+    preview,
+    dispose,
+  };
+
+  return session;
 }

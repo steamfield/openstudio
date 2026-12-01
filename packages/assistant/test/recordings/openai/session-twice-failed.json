@@ -1,0 +1,50 @@
+{
+  "source": "documented",
+  "docs": "https://platform.openai.com/docs/api-reference/chat/streaming",
+  "provider": "openai",
+  "transport": "sdk",
+  "model": "gpt-6.1-sol",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": { "model": "gpt-6.1-sol", "stream": true },
+      "headers": { "accept": "application/json", "content-type": "application/json" },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_title\",\"type\":\"function\",\"function\":{\"name\":\"text_set\",\"arguments\":\"{\\\"key\\\":\\\"title\\\",\\\"text\\\":\\\"Temporary change\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_bad_1\",\"type\":\"function\",\"function\":{\"name\":\"annotation_add\",\"arguments\":\"{\\\"draft\\\":{\\\"kind\\\":\\\"text\\\",\\\"axis\\\":\\\"y\\\",\\\"x\\\":\\\"2024\\\",\\\"y\\\":\\\"600\\\",\\\"text\\\":\\\"   \\\"}}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":140,\"completion_tokens\":30,\"total_tokens\":170}}\n\n"
+        },
+        { "frame": "data: [DONE]\n\n" }
+      ]
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": { "model": "gpt-6.1-sol", "stream": true },
+      "headers": { "accept": "application/json", "content-type": "application/json" },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-fail-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_bad_2\",\"type\":\"function\",\"function\":{\"name\":\"annotation_add\",\"arguments\":\"{\\\"draft\\\":{\\\"kind\\\":\\\"text\\\",\\\"axis\\\":\\\"y\\\",\\\"x\\\":\\\"2024\\\",\\\"y\\\":\\\"600\\\",\\\"text\\\":\\\"\\\"}}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-fail-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-fail-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":180,\"completion_tokens\":22,\"total_tokens\":202}}\n\n"
+        },
+        { "frame": "data: [DONE]\n\n" }
+      ]
+    }
+  ]
+}

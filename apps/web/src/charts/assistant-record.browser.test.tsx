@@ -190,3 +190,77 @@ it('retries only assistant state after its HTTP PUT fails with the chart already
     assistant,
   });
 });
+
+const clearedRecord: AssistantRecord = {
+  sendRows: true,
+  transcript: { entries: [{ role: 'you', id: 'request', text: 'Before import' }] },
+};
+
+for (const kind of ['browser', 'folder'] as const) {
+  for (const mode of ['save', 'overwrite', 'conflict'] as const) {
+    it(`clears the assistant record when the ${mode} getter returns null in a ${kind}`, async () => {
+      const { store, record, opened, project, body, storeLocation } =
+        await chartSessionFixture(kind);
+      await store.putAssistant(opened.id, clearedRecord);
+      const withRecord = await openChart(store, opened.id);
+      if (withRecord.status !== 'ready') throw new Error('Expected a readable chart.');
+      expect(withRecord.assistant).toEqual(clearedRecord);
+      const session = createChartSession(
+        store,
+        withRecord,
+        { now: () => 200, assistant: () => null },
+        storeLocation,
+      );
+      if (mode === 'conflict') await store.put({ ...record, assistant: clearedRecord });
+      const saved =
+        mode === 'overwrite' ? await session.overwrite(project) : await session.save(project);
+      expect(saved).toEqual({ status: 'saved', meta: await store.getMeta(opened.id) });
+      expect(await store.get(opened.id)).toEqual({ meta: await store.getMeta(opened.id), body });
+      expect(await openChart(store, opened.id)).toEqual({
+        status: 'ready',
+        id: opened.id,
+        project,
+        revision: (await store.getMeta(opened.id))?.revision,
+      });
+    });
+  }
+}
+
+it('sends no assistant request when a folder chart without a record saves with a null getter', async () => {
+  const requests = vi.spyOn(globalThis, 'fetch');
+  onTestFinished(() => requests.mockRestore());
+  const { store, opened, project, body, storeLocation } = await chartSessionFixture('folder');
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 200, assistant: () => null },
+    storeLocation,
+  );
+  requests.mockClear();
+  const saved = await session.save(project);
+  const paths = requests.mock.calls.map(([input, init]) => {
+    const request = new Request(input, init);
+    return `${request.method} ${new URL(request.url).pathname}`;
+  });
+  expect(saved).toEqual({ status: 'saved', meta: await store.getMeta(opened.id) });
+  expect(paths).toEqual([
+    `GET /_studio/v1/charts/${opened.id}/meta`,
+    `PUT /_studio/v1/charts/${opened.id}`,
+  ]);
+  expect(await store.get(opened.id)).toEqual({ meta: await store.getMeta(opened.id), body });
+});
+
+it('clears a record another tab stored after open when overwriting with a null getter', async () => {
+  const { store, opened, project, body, storeLocation } = await chartSessionFixture('folder');
+  expect(opened.assistant).toBeUndefined();
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 200, assistant: () => null },
+    storeLocation,
+  );
+  await store.putAssistant(opened.id, clearedRecord);
+  const saved = await session.overwrite(project);
+  expect(saved).toEqual({ status: 'saved', meta: await store.getMeta(opened.id) });
+  expect(await store.get(opened.id)).toEqual({ meta: await store.getMeta(opened.id), body });
+});

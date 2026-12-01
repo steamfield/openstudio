@@ -1,0 +1,165 @@
+/** Pure request-context and wire-body builders shared by `send()` and `preview()`. */
+
+import {
+  anthropicRequestBody,
+  anthropicUserMessage,
+} from '@openstudio/assistant/adapters/anthropic-request';
+import {
+  geminiRequestBody,
+  geminiUserMessage,
+} from '@openstudio/assistant/adapters/gemini-request';
+import {
+  openAIChatRequestBody,
+  openAIChatUserMessage,
+} from '@openstudio/assistant/adapters/openai-chat-request';
+import { buildTurnRequest, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
+import type { NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
+import { PROVIDERS } from '@openstudio/assistant/providers';
+import {
+  type AssistantContext,
+  buildAssistantContext,
+  type ColumnSummary,
+  ROW_LIMITS,
+  renderContext,
+} from '@openstudio/core/assistant/context';
+import { assistantTools } from '@openstudio/core/assistant/tools';
+import { type ChartRef, parseRef } from '@openstudio/core/chart-ref';
+import type { StudioProject } from '@openstudio/core/project';
+import type { Connection, SendContext, SentPreview } from './assistant-session';
+
+/** Inputs needed to build the "See what is sent" preview without any API key. */
+export interface PreviewRequest {
+  project: StudioProject;
+  sendRows: boolean;
+  connection: Connection;
+  nativeMessages: readonly NativeMessage[];
+  request: string;
+  context?: SendContext;
+}
+
+function parseOptionalRef(selected?: string): ChartRef | undefined {
+  if (selected === undefined) return undefined;
+  try {
+    return parseRef(selected);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Builds the structured chart context and rendered user message sent to `runReply`.
+ * @throws Never for a valid project.
+ */
+export function buildTurnMessage(
+  project: StudioProject,
+  sendRows: boolean,
+  request: string,
+  context?: SendContext,
+): { built: AssistantContext; text: string } {
+  const selected = parseOptionalRef(context?.selected);
+  const built = buildAssistantContext(project, {
+    sendRows,
+    ...(selected === undefined ? {} : { selected }),
+    ...(context?.checks === undefined ? {} : { checks: context.checks }),
+  });
+  const rendered = renderContext(built);
+  const trimmed = request.trim();
+  const text = trimmed ? `${rendered}\n\nAuthor request:\n${trimmed}` : rendered;
+  return { built, text };
+}
+
+/** The provider and model the next request goes to, or null before any provider is chosen. */
+function previewTarget(connection: Connection): { provider: ProviderId; model: string } | null {
+  if (connection.state === 'connected') {
+    return { provider: connection.key.provider, model: connection.model };
+  }
+  // While a key is checked the model is not settled yet, so the body carries an empty one.
+  if (connection.state === 'checking') return { provider: connection.provider, model: '' };
+  return null;
+}
+
+/** Builds the wire body exactly as the provider's adapter sends it, without the SDK. */
+function wireBody(
+  provider: ProviderId,
+  model: string,
+  nativeMessages: readonly NativeMessage[],
+  text: string,
+): Record<string, unknown> {
+  const tools = assistantTools();
+  const adapter = PROVIDERS[provider].adapter;
+  if (adapter === 'anthropic-messages') {
+    const messages = [...nativeMessages, anthropicUserMessage(text)];
+    return anthropicRequestBody(
+      buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages),
+    );
+  }
+  if (adapter === 'gemini') {
+    const messages = [...nativeMessages, geminiUserMessage(provider, text)];
+    return geminiRequestBody(buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages));
+  }
+  const messages = [...nativeMessages, openAIChatUserMessage(provider, text)];
+  return openAIChatRequestBody(
+    buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages),
+    provider,
+  );
+}
+
+function summarizeColumn(column: ColumnSummary): string {
+  if (column.hidden) return `${column.name}, ${column.type}, hidden`;
+  if (column.min !== undefined && column.max !== undefined) {
+    return `${column.name}, ${column.type}, ${column.min} to ${column.max}`;
+  }
+  if (column.earliest !== undefined && column.latest !== undefined) {
+    return `${column.name}, ${column.type}, ${column.earliest} to ${column.latest}`;
+  }
+  if (column.valueCount !== undefined) {
+    return `${column.name}, ${column.type}, ${column.valueCount} values`;
+  }
+  return `${column.name}, ${column.type}`;
+}
+
+function summarizeRows(project: StudioProject, built: AssistantContext, sendRows: boolean): string {
+  const total = project.spec.data.length;
+  if (!sendRows) {
+    if (total === 0) return 'Not sent.';
+    const next =
+      total > ROW_LIMITS.full ? `the first ${ROW_LIMITS.sample} of ${total}` : `all ${total}`;
+    return `Not sent. Turn on Send rows for this chart to send ${next}.`;
+  }
+  if (!built.rows) return 'No rows in this chart.';
+  return built.rows.sample
+    ? `First ${built.rows.rows.length} of ${built.rows.total} rows.`
+    : `All ${built.rows.total} rows.`;
+}
+
+/**
+ * Formats the next outbound provider request as human-readable parts and wire JSON without any key.
+ * @throws Never for a valid project.
+ */
+export function buildSentPreview(input: PreviewRequest): SentPreview {
+  const { built, text } = buildTurnMessage(
+    input.project,
+    input.sendRows,
+    input.request,
+    input.context,
+  );
+  const target = previewTarget(input.connection);
+  const parts = [
+    {
+      label: 'Your words',
+      text: input.nativeMessages.length
+        ? 'This conversation so far, and the request you are writing'
+        : 'The request you are writing',
+    },
+    { label: 'The chart', text: 'Its settings: type, title, colors, axes, labels and notes' },
+    {
+      label: 'Columns',
+      text: built.columns.length ? built.columns.map(summarizeColumn).join('; ') : 'None',
+    },
+    { label: 'Rows', text: summarizeRows(input.project, built, input.sendRows) },
+    { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
+  ];
+  if (target === null) return { parts };
+  const body = wireBody(target.provider, target.model, input.nativeMessages, text);
+  return { parts, body: JSON.stringify(body, null, 2) };
+}

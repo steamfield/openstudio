@@ -52,10 +52,10 @@ export interface ChartSession {
     hasUnsavedEdits(): boolean;
     reload(project: StudioProject): boolean | Promise<boolean>;
   }): () => void;
-  /** Saves when the revision still matches, coalescing overlapping edits. */
-  save(project: StudioProject, assistant?: AssistantRecord): Promise<SaveResult>;
-  /** Saves against the latest live revision instead of the last one this editor saw. */
-  overwrite(project: StudioProject, assistant?: AssistantRecord): Promise<SaveResult>;
+  /** Saves when the revision still matches; null clears the assistant record, undefined keeps it. */
+  save(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
+  /** Saves against the latest live revision; null clears the assistant record, undefined keeps it. */
+  overwrite(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
 }
 
 /** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
@@ -91,14 +91,15 @@ function saveFailure(error: unknown, location: StoreLocation): SaveResult {
 /**
  * Reads what a save checks before it writes. A plain save reads only the metadata, since the
  * revision check and `put` guard the rest; the body is read only for "Keep this tab's version"
- * or when the stored status says the chart cannot be read.
+ * or when the stored status says the chart cannot be read. When it reads the record it also
+ * reports whether an assistant record is stored.
  */
 async function readLiveMeta(
   store: ChartStore,
   id: string,
   overwrite: boolean,
   location: StoreLocation,
-): Promise<{ meta: ChartMeta } | { failure: string }> {
+): Promise<{ meta: ChartMeta; holdsAssistant?: boolean } | { failure: string }> {
   if (!overwrite) {
     const meta = await store.getMeta(id);
     if (!meta || meta.deletedAt !== undefined) return { failure: storeWords(location).deleted };
@@ -110,14 +111,14 @@ async function readLiveMeta(
   const readable = readChart(record);
   return readable.status === 'ready' ||
     (overwrite && location.kind === 'folder' && readable.status === 'damaged')
-    ? { meta: record.meta }
+    ? { meta: record.meta, holdsAssistant: record.assistant != null }
     : { failure: readable.reason };
 }
 
 interface PendingSave {
   project: StudioProject;
   overwrite: boolean;
-  assistant?: AssistantRecord;
+  assistant?: AssistantRecord | null;
   completion: PromiseWithResolvers<SaveResult>;
 }
 
@@ -140,7 +141,7 @@ export function createChartSession(
   deps: {
     now(): number;
     thumbnail?(spec: SupportedSpec): string | null;
-    assistant?(): AssistantRecord | undefined;
+    assistant?(): AssistantRecord | null | undefined;
     unavailableReason?: string | null;
   } = { now: Date.now },
   location: StoreLocation,
@@ -153,6 +154,9 @@ export function createChartSession(
   let outsideRevision: number | null | undefined;
   let observer: Parameters<ChartSession['followChanges']>[0] | undefined;
   let refreshing = false;
+  // Whether this editor last saw an assistant record in the store. A null record clears one,
+  // so a chart that never had one skips the clear (an extra request in a folder).
+  let storeHasAssistant = opened.assistant !== undefined;
 
   async function refreshOutside() {
     if (inFlight || refreshing || !observer || outsideRevision === undefined) return;
@@ -185,7 +189,7 @@ export function createChartSession(
 
   async function resolveConflict(
     project: StudioProject,
-    assistant?: AssistantRecord,
+    assistant?: AssistantRecord | null,
   ): Promise<SaveResult> {
     try {
       const record = await store.get(id);
@@ -198,9 +202,11 @@ export function createChartSession(
       ) {
         if (
           assistant !== undefined &&
-          JSON.stringify(record.assistant) !== JSON.stringify(parseAssistantRecord(assistant))
+          JSON.stringify(record.assistant ?? null) !==
+            JSON.stringify(assistant === null ? null : parseAssistantRecord(assistant))
         )
           await store.putAssistant(id, assistant);
+        if (assistant !== undefined) storeHasAssistant = assistant !== null;
         revision = record.meta.revision;
         return { status: 'saved', meta: record.meta };
       }
@@ -213,14 +219,17 @@ export function createChartSession(
   async function write(
     project: StudioProject,
     overwrite: boolean,
-    assistant?: AssistantRecord,
+    requested?: AssistantRecord | null,
   ): Promise<SaveResult> {
+    let assistant = requested;
     let meta: ChartMeta;
     try {
       const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
+      if (live.holdsAssistant !== undefined) storeHasAssistant = live.holdsAssistant;
+      if (requested === null && !storeHasAssistant) assistant = undefined;
       const current = live.meta;
-      if (!overwrite && current.revision !== revision) return resolveConflict(project, assistant);
+      if (!overwrite && current.revision !== revision) return resolveConflict(project, requested);
 
       const body = serializeProject(project);
       // The HTTP store ignores caller metadata and derives it from the body.
@@ -234,9 +243,10 @@ export function createChartSession(
       );
     } catch (error) {
       const failed = saveFailure(error, location);
-      return failed.status === 'conflict' ? resolveConflict(project, assistant) : failed;
+      return failed.status === 'conflict' ? resolveConflict(project, requested) : failed;
     }
     revision = meta.revision;
+    if (assistant !== undefined) storeHasAssistant = assistant !== null;
     if (deps.unavailableReason == null) requestChartPersistence(store, location);
     announceChartWrite(id, meta.revision, location);
     return { status: 'saved', meta };

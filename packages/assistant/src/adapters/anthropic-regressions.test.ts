@@ -3,7 +3,13 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { afterEach, expect, it, vi } from 'vitest';
 import { sseResponse } from '../../test/sse';
-import type { ModelClient, NativeMessage, TurnEvent, TurnRequest } from '../model-client';
+import {
+  type ModelClient,
+  type NativeMessage,
+  ProviderError,
+  type TurnEvent,
+  type TurnRequest,
+} from '../model-client';
 import { createModelClient } from '../providers';
 
 const request: TurnRequest = {
@@ -355,6 +361,39 @@ it('uses a fixed JSON-stream error message and keeps the parsing cause', async (
     message: "Anthropic sent a stream event that isn't valid JSON.",
     cause: expect.any(SyntaxError),
   });
+});
+
+it('reports a body reader TypeError mid-stream as a dropped stream and keeps its cause', async () => {
+  const cause = new TypeError('Body reader lost the connection');
+  const [first] = turnFrames('end_turn');
+  let reads = 0;
+  vi.stubGlobal(
+    'fetch',
+    async () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (reads++ === 0) controller.enqueue(new TextEncoder().encode(first));
+            else controller.error(cause);
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  );
+  const client = await createModelClient('anthropic', { key: 'test-key' });
+  let failure: unknown;
+  try {
+    await collect(client);
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toBeInstanceOf(ProviderError);
+  expect(failure).toEqual(
+    Object.assign(
+      new ProviderError('network', 'anthropic', 'The provider response stream dropped.'),
+      { cause },
+    ),
+  );
 });
 
 it.each([

@@ -1,0 +1,74 @@
+{
+  "source": "documented",
+  "docs": "https://platform.openai.com/docs/api-reference/chat/streaming",
+  "provider": "openai",
+  "transport": "sdk",
+  "model": "gpt-6.1-sol",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": { "model": "gpt-6.1-sol", "stream": true },
+      "headers": { "accept": "application/json", "content-type": "application/json" },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_note_add\",\"type\":\"function\",\"function\":{\"name\":\"annotation_add\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"draft\\\":{\\\"kind\\\":\\\"text\\\",\\\"axis\\\":\\\"y\\\",\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"x\\\":\\\"2024\\\",\\\"y\\\":\\\"600\\\",\\\"text\\\":\\\"Peak\\\"}}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":160,\"completion_tokens\":38,\"total_tokens\":198}}\n\n"
+        },
+        { "frame": "data: [DONE]\n\n" }
+      ]
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": { "model": "gpt-6.1-sol", "stream": true },
+      "headers": { "accept": "application/json", "content-type": "application/json" },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_note_move\",\"type\":\"function\",\"function\":{\"name\":\"annotation_update\",\"arguments\":\"{\\\"ref\\\":\\\"annotation:__NOTE_ID__\\\",\\\"changes\\\":{\\\"y\\\":\\\"500\\\"}}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_type_choose\",\"type\":\"function\",\"function\":{\"name\":\"chartType_choose\",\"arguments\":\"{\\\"type\\\":\\\"stacked-area\\\",\\\"assignment\\\":{\\\"labels\\\":[\\\"year\\\"],\\\"values\\\":[\\\"revenue\\\"],\\\"groupBy\\\":[\\\"company\\\"]}}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140801,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":210,\"completion_tokens\":52,\"total_tokens\":262}}\n\n"
+        },
+        { "frame": "data: [DONE]\n\n" }
+      ]
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": { "model": "gpt-6.1-sol", "stream": true },
+      "headers": { "accept": "application/json", "content-type": "application/json" },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-3\",\"object\":\"chat.completion.chunk\",\"created\":1796140802,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Added and moved the note, then switched to stacked area.\"},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-3\",\"object\":\"chat.completion.chunk\",\"created\":1796140802,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-session-3\",\"object\":\"chat.completion.chunk\",\"created\":1796140802,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":240,\"completion_tokens\":14,\"total_tokens\":254,\"cost\":0.0042}}\n\n"
+        },
+        { "frame": "data: [DONE]\n\n" }
+      ]
+    }
+  ]
+}
