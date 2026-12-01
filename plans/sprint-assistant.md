@@ -538,3 +538,4 @@ Depends on: phase 4
 - 2026-12-01: Phase 3 gate found two regressions, fixed on the landing branch: the CSP (3/b) blocked fflate's blob: worker so the embed download hung (now `worker-src <script-src> blob:`), and the live-changes trace helper didn't wait for the assistant read 3/e added to every chart read.
 - 2026-12-01: Daemon restarted; lanes 2/a (neon), 2/b, 2/c, 2/d (sol) started. 2/e (terra) and 2/f wait for a slot.
 - 2026-12-01: 2/e asked about the locked Gemini lowering test: its example check threw on compute_rows because it looked tools up in the operation tools only. Fixed the test to use the same auxiliary-tool examples as the other targets; merged into 2/e.
+- 2026-12-01: Phase 3 tagged assistant-phase-3. Gate: lint and typecheck clean; Vitest 6050 pass with only the 131 locked phase 2 tests failing (expected until phase 2 lands); server 367 pass; e2e 65 passed, 1 skipped at the default path and at /openstudio/.
