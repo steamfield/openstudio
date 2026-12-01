@@ -1,6 +1,6 @@
 /** Complete control cases for the Refine destination. */
 import type { OperationName } from '@openstudio/core/operations/types';
-import type { Check } from './hand-editable-checks';
+import type { Check } from '../hand-editable-checks';
 /** The refine destination control cases. */
 export const refineChecks: Partial<Record<OperationName, Check[]>> = {
   'axis.swap': [

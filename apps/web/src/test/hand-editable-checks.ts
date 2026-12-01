@@ -111,7 +111,7 @@ export const tableChecks: Partial<Record<OperationName, Check[]>> = {
 };
 
 /** The Refine destination control cases. */
-export { refineChecks } from './hand-editable-refine-checks';
+export { refineChecks } from './fixtures/hand-editable-refine-checks';
 
 /** The other destination control cases. */
 export const otherChecks: Partial<Record<OperationName, Check[]>> = {

@@ -487,7 +487,7 @@ it('[18] exempts whole category values, but not substrings', () => {
 it('[19] refuses empty suggestion strings in parser and schema', () => {
   const input = { field: 'title', options: [''] };
   expect(() => parseSuggestInput(input)).toThrowError(
-    new OperationInputError('“options[0]” must contain at least one character.'),
+    new OperationInputError('“options[0]” must contain more than spaces.'),
   );
   expect(new Ajv().compile(SUGGEST_TOOL.input)(input)).toBe(false);
 });
