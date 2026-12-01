@@ -182,6 +182,7 @@ Checkpoint: none
 
 ### Phase 5: Get the data, URL parameters, and the built embed across hosts
 
+Tag: export-embed-phase-5
 Demo: turn on "Get the data" with two columns; the embed shows the link and downloads only those; `?plain&transparent&dark&static` change the reader's page; `bunx playwright test e2e/embed.spec.ts` passes.
 Depends on: phase 4
 Checkpoint: none
@@ -245,3 +246,5 @@ Checkpoint: none
 - 2026-11-30: lane 5/a merged (f279718, fixes 7cfaa42, merge 42b74d8). Read the fix diff: the link sits absolute in the positioned container beside `.oc-source` when it fits and resets on each redraw; the loader forwards only the four flags; Test locally's page carries a CSV alternate link to a text/csv blob.
 - 2026-11-30: lane 5/b merged (eb37a05, fixes on top, merge 92edc5c). shippedData exposes offerableColumns; publishedSentence separates staying columns from those Get the data offers.
 - 2026-11-30: lane 5/c merged (6c2fbba, merge df6bd73). Swapped the helper's system `unzip` for fflate (root devDependency from the catalog). On the merged branch the loader budget failed at 770 gzip bytes against 730 because lane 5/a added parameter forwarding after 5/c measured; budget re-measured and set to 800 (d9bb475). Opus review of the spec running alongside the gate.
+- 2026-11-30: first phase 5 gate: two Get the data browser cases timed out waiting 1 s for an embed download on the busy gate host (300 to 900 ms locally). Download waits in the Publish tests now use the export's 10 s deadline (fcc107e). Gate rr 7/7. Phase 5 tagged `export-embed-phase-5`.
+- 2026-11-30: lane 5/c opus review: 15 findings, all accepted, sent to a follow-up run (ee-p5c-fix) from the phase 5 tag: per-host repetition, same-site hosts, iframe found by markup and title unasserted, fallback-gone and no-script checks that cannot fail, unproven height change, Get the data's real download uncovered, loose fidelity tolerance with an unexplained 0.33% difference, unverified runtime hash, loose budgets, a stylesheet check that passes by minifier accident, cwd-relative dist, undecoded host paths, server teardown order, and a possible shared-dist race between shards.
