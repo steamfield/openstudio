@@ -31,8 +31,7 @@ describe('HTTP store over the production file-backed app', () => {
       onTestFinished(() => server.close());
       return createHttpStore(`http://127.0.0.1:${server.port}`, {
         fetch,
-        token: 'test-token',
-        reloadToken: async () => null,
+        token: { currentToken: () => 'test-token', refreshToken: async () => null },
       });
     },
     'derived-meta',

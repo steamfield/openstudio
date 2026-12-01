@@ -5,7 +5,7 @@ import { chartOf } from '@openstudio/core/spec-kind';
 import { chartTitle } from '@openstudio/library/chart-record';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { parseAppRoute } from '../app/routes';
-import { announceLibraryChange, onLibraryChange } from '../charts/library-events';
+import { announceLibraryChange, onLibraryChange, onStoreReconnect } from '../charts/library-events';
 import { openStore } from '../store/open-store';
 import { addTypedNote, annotationRow } from '../test/annotate-step';
 import { holdAutosave, saveStatus } from '../test/autosave';
@@ -55,17 +55,21 @@ interface RequestTrace {
 }
 
 // A folder session reads its chart when it opens and again after subscribing, and the events
-// stream's first connection asks open sessions to check once more; which of the last two land
-// depends on timing. A trace starts only after the stream is connected and no chart read is in
-// flight, so it holds the requests the test's own steps cause.
+// stream's first connection asks a subscribed session to check once more. Whether that third
+// read happens depends on whether the session subscribed before the stream connected, so a
+// trace starts only once the reconnect was announced and a chart read that began after it has
+// finished with none in flight: the reconnect's own read, or the subscribe read when the
+// session subscribed later. The trace then holds only the requests the test's own steps cause.
 function traceRequests(
   afterResponse: (init: RequestInit | undefined) => Promise<void> = async () => {},
 ): RequestTrace {
   const requests: { method: string; path: string }[] = [];
   let tracing = false;
-  let streamConnected = false;
+  let reconnected = false;
   let chartReads = 0;
+  let readsAfterReconnect = 0;
   let readsInFlight = 0;
+  onTestFinished(onStoreReconnect(() => (reconnected = true)));
   const network = globalThis.fetch.bind(globalThis);
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const path = new URL(String(input), location.origin).pathname;
@@ -74,11 +78,11 @@ function traceRequests(
     if (tracing) requests.push({ method, path });
     else if (chartRead) {
       chartReads += 1;
+      if (reconnected) readsAfterReconnect += 1;
       readsInFlight += 1;
     }
     try {
       const response = await network(input, init);
-      if (path === '/_studio/v1/events' && response.ok) streamConnected = true;
       if (tracing) await afterResponse(init);
       return response;
     } finally {
@@ -90,8 +94,11 @@ function traceRequests(
     requests,
     async start() {
       await expect
-        .poll(() => ({ streamConnected, settled: chartReads >= 2 && readsInFlight === 0 }))
-        .toEqual({ streamConnected: true, settled: true });
+        .poll(() => ({
+          reconnected,
+          settled: chartReads >= 2 && readsAfterReconnect >= 1 && readsInFlight === 0,
+        }))
+        .toEqual({ reconnected: true, settled: true });
       tracing = true;
     },
   };
