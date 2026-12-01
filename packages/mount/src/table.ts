@@ -11,10 +11,11 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
   if (!current) throw new Error('The visualization requires a table spec.');
   let selectedElement = options.selectedElement;
   let interaction = options.interaction;
+  let darkMode = options.darkMode;
   const mount = () => {
     if (!current) throw new Error('The visualization requires a table spec.');
     return createTable(container, current, {
-      darkMode: options.darkMode,
+      darkMode,
       autoResize: false,
       interaction,
       selectedElement,
@@ -67,6 +68,10 @@ export const createRenderer: CreateRenderer = (container, spec, options) => {
       current = next;
       if (updateOptions && 'selectedElement' in updateOptions)
         selectedElement = updateOptions.selectedElement;
+    },
+    setDarkMode(mode) {
+      darkMode = mode;
+      table.setTheme({ darkMode: mode });
     },
     setInteraction(mode) {
       if (interaction === mode) return;

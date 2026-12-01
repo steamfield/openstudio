@@ -19,7 +19,7 @@ import type { CreateRenderer, Renderer } from './renderer';
 
 /** How a mounted visualization behaves and whom it tells about draws, edits and selection. */
 export interface MountOptions {
-  /** The project's dark mode (RFC 10). Image exports pass 'off' for 'auto', since no reader's device is known. */
+  /** The initial dark mode; change it with setDarkMode. */
   darkMode: DarkMode;
   /** Charts: read, select or edit. Tables: 'select' is column select. Maps: read only. */
   interaction: 'read' | 'select' | 'edit';
@@ -62,6 +62,8 @@ export interface MountedVisualization {
    * reports through onError; the next good spec mounts fresh. @throws Never.
    */
   update(spec: SupportedSpec, options?: { selectedElement?: ElementRef | null }): void;
+  /** Changes the color scheme in place. The mode survives update, recovery after a failed update, and replay. @throws Never. */
+  setDarkMode(mode: DarkMode): void;
   /** Switches interaction in place, starting or stopping the reader. @throws Never. */
   setInteraction(mode: MountOptions['interaction']): void;
   /** Selects or deselects a part; a no-op when nothing is drawn. @throws Never. */
@@ -96,6 +98,7 @@ export function mountVisualization(
 ): MountedVisualization {
   let current = spec;
   let interaction = options.interaction;
+  let darkMode = options.darkMode;
   let selectedElement = options.selectedElement;
   let renderer: Renderer | null = null;
   let create: CreateRenderer | null = null;
@@ -123,10 +126,10 @@ export function mountVisualization(
       failed(reason);
     }
   };
-  const redraw = (updateOptions?: { selectedElement?: ElementRef | null }) => {
+  const run = (call: (renderer: Renderer) => void) => {
     if (!renderer) return;
     try {
-      renderer.update(structuredClone(current), updateOptions);
+      call(renderer);
     } catch (reason) {
       const broken = renderer;
       renderer = null;
@@ -136,6 +139,9 @@ export function mountVisualization(
     signals.clearError();
     if (kind === 'table') drawn();
   };
+  const redraw = (updateOptions?: { selectedElement?: ElementRef | null }) => {
+    run((renderer) => renderer.update(structuredClone(current), updateOptions));
+  };
   const mount = () => {
     if (!create || destroyed) return;
     options.onInspect?.({ preview: null, pinned: [], announcement: '' });
@@ -144,6 +150,7 @@ export function mountVisualization(
     renderer = create(container, structuredClone(current), {
       ...options,
       interaction,
+      darkMode,
       selectedElement,
       drawn,
       failed,
@@ -187,6 +194,13 @@ export function mountVisualization(
             announcement:
               'The visualization changed. Select an observation to inspect its current values.',
           });
+      });
+    },
+    setDarkMode(mode) {
+      attempt(() => {
+        if (mode === darkMode) return;
+        darkMode = mode;
+        run((renderer) => renderer.setDarkMode(mode));
       });
     },
     setInteraction(mode) {

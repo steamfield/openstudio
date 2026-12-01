@@ -11,24 +11,25 @@ function SheetChart({ spec, dark }: { spec: SupportedSpec; dark: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const mounted = useRef<MountedVisualization | null>(null);
   const drawn = useRef<SupportedSpec | null>(null);
-  const latest = useRef(spec);
-  latest.current = spec;
+  const latest = useRef({ spec, dark });
+  latest.current = { spec, dark };
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!host.current) return;
-    const drawing = mountVisualization(host.current, latest.current, {
-      darkMode: dark ? 'force' : 'off',
+    const drawing = mountVisualization(host.current, latest.current.spec, {
+      darkMode: latest.current.dark ? 'force' : 'off',
       interaction: 'read',
       reader: false,
       onError: setError,
     });
     mounted.current = drawing;
-    drawn.current = latest.current;
+    drawn.current = latest.current.spec;
     return () => {
       drawing.destroy();
       mounted.current = null;
     };
-  }, [dark]);
+  }, []);
+  useEffect(() => mounted.current?.setDarkMode(dark ? 'force' : 'off'), [dark]);
   useEffect(() => {
     if (drawn.current !== spec) {
       mounted.current?.update(spec);

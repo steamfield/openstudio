@@ -95,16 +95,20 @@ test('preview switches between dark and light sheets', async () => {
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
   };
   await expect.poll(rgb, RENDERED_DOWNLOAD).toBeGreaterThan(0.8);
+  const svg = region.querySelector('svg');
+  expect(svg).not.toBeNull();
   await studio
     .getByRole('radiogroup', { name: 'Preview', exact: true })
     .getByText('Dark', { exact: true })
     .click();
   await expect.poll(rgb, RENDERED_DOWNLOAD).toBeLessThan(0.2);
+  expect(region.querySelector('svg')).toBe(svg);
   await studio
     .getByRole('radiogroup', { name: 'Preview', exact: true })
     .getByText('Light', { exact: true })
     .click();
   await expect.poll(rgb, RENDERED_DOWNLOAD).toBeGreaterThan(0.8);
+  expect(region.querySelector('svg')).toBe(svg);
 });
 test('default is written immediately and clearing it names Clarity', async () => {
   const studio = await editor();
