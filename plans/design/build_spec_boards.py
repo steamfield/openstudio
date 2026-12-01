@@ -1857,7 +1857,7 @@ write('ThemePhone', page('Theme editor on a phone', 'The theme editor at 390 by 
 def top_ai(step, pressed=False, **kw):
     return top(step, ai_pressed=pressed, **kw)
 AI_SHELL = '<div class="os-shell" style="grid-template-columns: var(--inspector-w) minmax(0, 1fr) var(--inspector-w); '
-def ai_panel(body, compose=True, context='', draft='', footer=True):
+def ai_panel(body, compose=True, context='', draft='', footer=True, key='OpenRouter key ••••3f9a, this tab only'):
     ctx = f'''
         <div style="display: flex; align-items: center; gap: var(--space-2); min-height: 24px; padding: 0 2px 0 8px; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--panel)">
           <span style="{META}">Selected</span><span style="color: var(--ink); font-weight: 500">{context}</span>
@@ -1876,9 +1876,15 @@ def ai_panel(body, compose=True, context='', draft='', footer=True):
       <label class="os-choice"><input class="os-switch" type="checkbox" role="switch"><span>Send rows for this chart</span></label>
     </div>''' if compose else ''
     foot_ = f'''
-    <div style="display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line)">
-      {selbtn("Model", "Default model", style="width: 152px")}
-      <span style="margin-left: auto; {META}">This conversation: $0.004</span>
+    <div style="display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line)">
+      <div style="display: flex; align-items: center; gap: var(--space-2)">
+        {selbtn("Model", "Default model", style="width: 152px")}
+        <span style="margin-left: auto; {META}">This conversation: $0.004</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: var(--space-2)">
+        <span style="flex: 1 1 auto; {META}">{key}</span>
+        <button class="os-btn-text" type="button" style="height: 20px">Forget key</button>
+      </div>
     </div>''' if footer else ''
     return f'''  <section id="assistant" aria-label="Assistant" style="grid-row: 2; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; min-height: 0; border-right: 1px solid var(--line-strong); background: var(--canvas)">
     <div style="display: flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-1) 0 var(--space-3); border-bottom: 1px solid var(--line)">
@@ -1921,27 +1927,110 @@ second_turn = second_turn_()
 hl_inner_plain = '\n\n'.join([sec('Horizontal axis', haxis_hl, meta='Years'), sec('Vertical axis', axes_hl, head_style=''), sec('Colors', colors_hl.replace(' aria-current="true"', '').replace('; margin: 0 calc(-1 * var(--space-3)); padding: 0 var(--space-3) 0 10px; background: var(--panel); border-left: 2px solid var(--accent)', ''), meta='Highlight, Amazon'), sec('Labels', '', meta='Names at line ends', open_=False),
                         sec('Lines', lines_hl), sec('Legend', '', meta='Automatic', open_=False)])
 hl_inner_opened = hl_inner_plain.replace(sec('Colors', colors_hl.replace(' aria-current="true"', '').replace('; margin: 0 calc(-1 * var(--space-3)); padding: 0 var(--space-3) 0 10px; background: var(--panel); border-left: 2px solid var(--accent)', ''), meta='Highlight, Amazon'), sec('Colors', colors_hl.replace(' aria-current="true"', '').replace('; margin: 0 calc(-1 * var(--space-3)); padding: 0 var(--space-3) 0 10px; background: var(--panel); border-left: 2px solid var(--accent)', ''), meta='Highlight, Amazon', head_style=SEL_HEAD))
-setup_body = f'''      <div style="display: flex; flex-direction: column; gap: var(--space-3)">
-        <h3 style="margin: 0; font: 500 20px/26px var(--font-display)">Ask for a change in plain words</h3>
-        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">The assistant changes this chart with the same controls you see on the right.</p>
-        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">Every change it makes shows in a list under its reply, and Undo takes it back.</p>
-        <p class="os-field-help" style="margin: 0">The changes are edits to the chart’s settings. <a class="os-btn-text" href="DocMenu.dc.html">View JSON</a></p>
-        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">Each request sends the chart’s settings, column names and types, number ranges and category values to OpenRouter, from OpenStudio running on this computer.</p>
-        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">No rows are sent unless you turn that on for a chart.</p>
-        <button class="os-btn os-btn-primary" type="button" style="align-self: flex-start">Sign in with OpenRouter</button>
-        <p class="os-field-help" style="margin: 0">OpenRouter asks for a spend limit and an expiry on the key. The key stays with OpenStudio on this computer, never in the browser.</p>
-        <div style="border-top: 1px solid var(--line)">
-          <button class="os-section-head" type="button" aria-expanded="false" style="padding-left: 0; height: 32px; background: none">{CHEV}<span style="font-weight: 500">Paste a key instead</span></button>
+# Browser-held keys (decision 2026-11-30): the key lives in this browser and requests go from it straight to the provider, in every build.
+BODY = 'margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)'
+H3 = 'margin: 0; font: 500 20px/26px var(--font-display)'
+H4 = 'margin: 0; font: 600 13px/18px var(--font-sans); color: var(--ink)'
+REMEMBER = f'''        <div style="display: flex; flex-direction: column; gap: var(--space-1)">
+          <label class="os-choice"><input class="os-checkbox" type="checkbox"{{checked}} aria-describedby="remember-help"><span>Remember on this device</span></label>
+          <p class="os-field-help" id="remember-help" style="margin: 0">Off, the key is gone when this tab closes. On, it stays in this browser, encrypted, until you forget it.</p>
+        </div>'''
+def remember(on=False):
+    return REMEMBER.replace('{checked}', ' checked' if on else '')
+def other_ways(skip=''):
+    links = [('Paste a key', 'Paste a key'), ('Use an endpoint', 'Use an endpoint')]
+    return '          <div style="display: flex; gap: var(--space-2)">' + ''.join(f'<button class="os-btn" type="button">{text}</button>' for key, text in links if key != skip) + '</div>'
+def back_to_providers():
+    return '        <button class="os-btn-text" type="button" style="align-self: flex-start">Back to all providers</button>'
+setup_body = f'''      <div style="display: flex; flex-direction: column; gap: var(--space-4)">
+        <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+          <h3 style="{H3}">Ask for a change in plain words</h3>
+          <p style="{BODY}">The assistant changes this chart with the same controls you see on the right, lists each change under its reply, and Undo takes it back.</p>
+          <p style="{BODY}">Each request goes from this browser straight to the provider you connect, with the chart’s settings, column names and types, number ranges and category values.</p>
+          <p style="{BODY}">No rows are sent unless you turn that on for a chart, and OpenStudio never sees your key or your requests.</p>
         </div>
+        <section aria-labelledby="connect-h" style="display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line-strong)">
+          <h4 id="connect-h" style="{H4}">Connect a provider</h4>
+          <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+{field("Spend limit", number("10", "Spend limit in US dollars", unit="USD", width=96))}
+{field("Key expires", selbtn("Key expires", "In 30 days", style="width: 140px"))}
+          </div>
+          <button class="os-btn os-btn-primary" type="button" style="align-self: flex-start">Sign in with OpenRouter</button>
+          <p class="os-field-help" style="margin: 0">OpenRouter opens in a new window and makes a key with this limit and expiry. You can change both there.</p>
+{remember()}
+          <div style="display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--line)">
+            <p style="margin: 0; color: var(--ink-2)">Already have an OpenRouter, OpenAI, Anthropic or Gemini key, or a model running on this computer?</p>
+{other_ways()}
+          </div>
+        </section>
       </div>'''
-static_body = f'''      <div style="display: flex; flex-direction: column; gap: var(--space-3)">
-        <h3 style="margin: 0; font: 500 20px/26px var(--font-display)">The assistant needs local mode</h3>
-        <p style="margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2)">It sends requests with your own OpenRouter key, and this browser-only build has nowhere safe to keep one. Start OpenStudio on your computer with one command, then open the address it prints.</p>
-        <div class="os-code">
-          <div class="os-code-title"><span>Start local mode</span><button class="os-btn-text" type="button">Copy</button></div>
-          <pre aria-label="Start local mode" style="white-space: pre-wrap; overflow-wrap: anywhere">npx openstudio local</pre>
-        </div>
-        <p class="os-field-help" style="margin: 0">A self-hosted OpenStudio can also hold the key. Everything else works here as it is.</p>
+def setup_wrap(title, inner, lede=''):
+    l = f'\n        <p style="{BODY}">{lede}</p>' if lede else ''
+    return f'''      <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+        <h3 style="{H3}">{title}</h3>{l}
+{inner}
+      </div>'''
+def key_input(value, label, describedby='', invalid=False, placeholder=''):
+    inv = ' aria-invalid="true"' if invalid else ''
+    d = f' aria-describedby="{describedby}"' if describedby else ''
+    ph = f' placeholder="{placeholder}"' if placeholder else ''
+    bc = '; border-color: var(--danger)' if invalid else ''
+    return f'<input class="os-input os-input-mono" type="password" value="{value}" aria-label="{label}"{d}{inv}{ph} autocomplete="off" style="width: 100%{bc}">'
+def err(id_, text):
+    return f'<p class="os-field-error" id="{id_}" style="margin: 0; font: 500 12px/16px var(--font-sans)">{text}</p>'
+def stack_field(label, control, extra=''):
+    return f'''        <div style="display: flex; flex-direction: column; gap: var(--space-1)">
+          <span class="os-field-label">{label}</span>
+          {control}{extra}
+        </div>'''
+def paste_form(invalid=False):
+    if invalid:
+        extra = '\n          ' + err('key-err', 'OpenAI refused this key: “Incorrect API key provided.” Check that you copied all of it.')
+    else:
+        extra = '\n          <p class="os-field-help" id="key-help" style="margin: 0">Make a key with a spend limit at platform.openai.com. It goes only to OpenAI.</p>'
+    provider = stack_field("Provider", selbtn("Provider", "OpenAI", style="width: 100%"), "\n          <p class=\"os-field-help\" style=\"margin: 0\">OpenRouter, OpenAI, Anthropic or Google Gemini.</p>")
+    key = stack_field("OpenAI key", key_input("•" * 28, "OpenAI key", "key-err" if invalid else "key-help", invalid), extra)
+    return setup_wrap('Paste a key', '\n'.join([provider, key, remember(),
+        '        <button class="os-btn os-btn-primary" type="button" style="align-self: flex-start">Connect</button>', back_to_providers()]))
+endpoint_help = '<p class="os-field-help" style="margin: 0">Any server that speaks the OpenAI chat API, such as Ollama, LM Studio or a company gateway.</p>'
+def endpoint_form(notice=''):
+    url = stack_field("Base URL", '<input class="os-input os-input-mono" type="text" value="http://localhost:11434/v1" aria-label="Base URL" style="width: 100%">', '\n          ' + endpoint_help)
+    key = stack_field("Key, if it needs one", key_input("", "Key, if it needs one", placeholder="None"))
+    model = stack_field("Model", '<input class="os-input os-input-mono" type="text" value="qwen3:14b" aria-label="Model" aria-describedby="model-help" style="width: 100%">', '\n          <p class="os-field-help" id="model-help" style="margin: 0">The model name the server lists. It must support tool calls; untested models may make poor changes.</p>')
+    parts = [url, key, model]
+    if notice:
+        parts.append(notice)
+    parts += [remember(),
+              f'        <button class="os-btn os-btn-primary" type="button" style="align-self: flex-start">{"Try again" if notice else "Connect"}</button>',
+              back_to_providers()]
+    return setup_wrap('Use an OpenAI-compatible endpoint', '\n'.join(parts))
+cors_notice = f'''        <div class="os-notice os-notice-warning" role="alert" style="display: flex; flex-direction: column; gap: var(--space-1)">
+          <p class="os-notice-title">{WARN}localhost:11434 did not answer this page</p>
+          <p style="margin: 0">It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.</p>
+        </div>'''
+signin_body = setup_wrap('Finish in the OpenRouter window', f'''        <p style="{BODY}">Sign in there and approve the key. This panel picks it up as soon as you do.</p>
+        <button class="os-btn" type="button" style="align-self: flex-start">Cancel</button>
+        <p class="os-field-help" style="margin: 0">No window? Your browser may have blocked it. <button class="os-btn-text" type="button" style="height: auto; color: var(--ink); text-decoration: underline">Open OpenRouter in this tab</button>. The chart is saved and reopens when you come back.</p>''')
+def sent_row(label, value):
+    return f'''        <div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line)">
+          <dt style="{META}; padding-top: 2px">{label}</dt>
+          <dd style="margin: 0; color: var(--ink)">{value}</dd>
+        </div>'''
+sent_body = f'''      <p style="margin: 0 0 var(--space-3); color: var(--ink-2)">Each request goes from this browser to OpenRouter and nowhere else. This is the next one.</p>
+      <dl style="margin: 0; border-bottom: 1px solid var(--line)">
+{sent_row("Your words", "This conversation so far, and the request you are writing")}
+{sent_row("The chart", "Its settings: type, title, colors, axes, labels and notes")}
+{sent_row("Columns", "year, number, 2018 to 2024; Apple, Microsoft, Alphabet, Amazon and Meta, numbers, 55 to 638")}
+{sent_row("Rows", "Not sent. Turn on Send rows for this chart to send all 7.")}
+{sent_row("Tools", "Every edit it can make, described so the model can call it")}
+      </dl>
+      <div class="os-code" style="margin-top: var(--space-3)">
+        <div class="os-code-title"><span>Request body</span><button class="os-btn-text" type="button">Copy</button></div>
+        <pre aria-label="Request body">{{
+  "model": "openrouter/auto",
+  "messages": [ 3 messages ],
+  "tools": [ one per edit it can make ]
+}}</pre>
       </div>'''
 def check_ai(textline, where, fix):
     return f'''            <div style="display: flex; flex-direction: column; gap: 2px">
@@ -1960,13 +2049,26 @@ ships_ai = '''        <div style="padding: var(--space-3); border-bottom: 1px so
 pub_fix_side = side('\n\n'.join([sec('Checks', check_fix, meta='2 open'), ships_ai, sec('Embed', '', meta='Download embed', open_=False), sec('Image', '', meta='PNG, chart size', open_=False)]), label='Publish', footer=foot('Layout'))
 # Below 1440 px two docked 320 px panels leave the chart too little room (about 590 px at 1280), so the panel takes the inspector's column while open.
 ai_laptop_panel = ai_panel(first_turn + '\n' + second_turn).replace('grid-row: 2; ', 'grid-row: 2; grid-column: 2; ', 1).replace('border-right: 1px solid var(--line-strong)', 'border-left: 1px solid var(--line-strong)', 1)
-screens_page('Assistant', 'Assistant panel, setup, a reply with its changes, selection and checks', 'Seven screens of the RFC 19 assistant: the one top-bar button before setup; the first-run card docked left of the canvas with the inspector still on the right; a request and its reply with the change list and Undo on the latest reply only; a selected line added to the request as context; Fix with assistant on a design check; the browser-only build’s note on starting local mode; and a 1280 px laptop, where the open assistant takes the inspector’s column. All copy is proposed.', [
+AI_TOP = lambda: top_ai('Visualize', pressed=True, title='Big Tech revenue')
+CT_SIDE = lambda: side_to(ct_inner.replace(values_pop, ''), 'Chart type', REV_TABS, foot('DataRecipe', 'RefineHighlight', primary=False))
+def setup_screen(body):
+    return ai_shell(AI_TOP(), ai_panel(body, compose=False, footer=False), desk(rev_chart), CT_SIDE())
+screens_page('Assistant', 'Assistant panel: connect a provider, a reply with its changes, selection and checks',
+    'Twelve screens of the RFC 19 assistant with a key the browser holds: the one top-bar button before setup; first run, saying what it is, what is sent and to whom, with Sign in with OpenRouter; '
+    'the sign-in waiting on the OpenRouter window; pasting an OpenRouter, OpenAI, Anthropic or Gemini key; an OpenAI-compatible endpoint; a rejected key; an endpoint that turns away browser requests; '
+    'a reply on the browser-only build with no server, its change list, and the key-in-use line with Forget key; a selected line as context with a remembered key; what is sent, in a dialog; '
+    'Fix with assistant on a design check; and a 1280 px laptop, where the open assistant takes the inspector’s column. All copy is proposed.', [
     ('Before setup: one button in the top bar, nothing else', shell(top_ai('Visualize', title='Big Tech revenue'), desk(hl_plain), REV_SIDE(hl_inner_plain))),
-    ('First run: what it is, what is sent and to whom, Sign in with OpenRouter', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(setup_body, compose=False, footer=False), desk(rev_chart), side_to(ct_inner.replace(values_pop, ''), 'Chart type', REV_TABS, foot('DataRecipe', 'RefineHighlight', primary=False)))),
-    ('A reply with its change list; Colors: Highlight pressed, so Colors opens and is marked; Undo on the latest reply only', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(first_turn + '\n' + second_turn_('Colors: Highlight')), desk(hl_plain), REV_SIDE(hl_inner_opened))),
-    ('A line selected on the chart joins the request as context', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(first_turn + '\n' + second_turn, context='Amazon line', draft='make this dashed'), desk(hl_chart), REV_SIDE(hl_inner))),
-    ('Should: Fix with assistant on a design check', ai_shell(top_ai('Publish', pressed=True, title='Unemployment rate'), ai_panel(f'''      <p class="os-field-help" style="margin: 0">Fix with assistant put the check into the request. Send it as it is, or edit it first.</p>''', draft='Fix the check “Year labels overlap each other” at phone width, 320 px'), desk(deskbar=PUB_DESKBAR), pub_fix_side)),
-    ('Browser-only build: the button opens how to start local mode', ai_shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), ai_panel(static_body, compose=False, footer=False), desk(rev_chart), REV_SIDE(hl_inner_plain))),
+    ('First run: what it is, what is sent and to whom, Sign in with OpenRouter', setup_screen(setup_body)),
+    ('Sign in with OpenRouter: waiting on the OpenRouter window', setup_screen(signin_body)),
+    ('Paste a key: OpenRouter, OpenAI, Anthropic or Gemini, held for this tab unless remembered', setup_screen(paste_form())),
+    ('An OpenAI-compatible endpoint: base URL, optional key and a model name', setup_screen(endpoint_form())),
+    ('Key rejected: the provider’s reason under the field', setup_screen(paste_form(invalid=True))),
+    ('The endpoint turns away browser requests, or is not running', setup_screen(endpoint_form(cors_notice))),
+    ('Browser-only build, no server: a reply with its change list; the key-in-use line with Forget key', ai_shell(AI_TOP(), ai_panel(first_turn + '\n' + second_turn_('Colors: Highlight')), desk(hl_plain), REV_SIDE(hl_inner_opened))),
+    ('A line selected on the chart joins the request as context; the key is remembered on this device', ai_shell(AI_TOP(), ai_panel(first_turn + '\n' + second_turn, context='Amazon line', draft='make this dashed', key='OpenRouter key ••••3f9a, remembered on this device'), desk(hl_chart), REV_SIDE(hl_inner))),
+    ('See what is sent: the next request, item by item', ai_shell(AI_TOP(), ai_panel(first_turn + '\n' + second_turn), desk(hl_plain), REV_SIDE(hl_inner_plain)), {'overlay': dialog('What is sent to OpenRouter', sent_body, '<button class="os-btn" type="button">Close</button>', width=560)}),
+    ('Should: Fix with assistant on a design check', ai_shell(top_ai('Publish', pressed=True, title='Unemployment rate'), ai_panel('''      <p class="os-field-help" style="margin: 0">Fix with assistant put the check into the request. Send it as it is, or edit it first.</p>''', draft='Fix the check “Year labels overlap each other” at phone width, 320 px'), desk(deskbar=PUB_DESKBAR), pub_fix_side)),
     ('1280 px laptop: while open, the assistant takes the inspector’s column and the chart keeps its width', shell(top_ai('Visualize', pressed=True, title='Big Tech revenue'), desk(hl_plain), ai_laptop_panel), {'w': 1280, 'h': 800})], cols=3)
 
 # New chart: describe what you want to show, under the data, with up to three candidates

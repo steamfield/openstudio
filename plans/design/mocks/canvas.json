@@ -343,8 +343,8 @@
    "x": 0,
    "y": 28248,
    "w": 4640,
-   "h": 3052,
-   "title": "Assistant panel, setup, a reply with its changes, selection and checks"
+   "h": 4192,
+   "title": "Assistant panel: connect a provider, a reply with its changes, selection and checks"
   },
   "AssistantNewChart.dc.html": {
    "x": 4720,
@@ -353,6 +353,13 @@
    "h": 900,
    "title": "New chart, describe what you want to show",
    "expand": "fill"
+  },
+  "LocalMode.dc.html": {
+   "x": 0,
+   "y": 34140,
+   "w": 4640,
+   "h": 2484,
+   "title": "Local mode: library and editor with charts as files in a folder"
   }
  },
  "order": [
@@ -400,7 +407,8 @@
   "EmbedPage.dc.html",
   "PhoneSheets.dc.html",
   "Assistant.dc.html",
-  "AssistantNewChart.dc.html"
+  "AssistantNewChart.dc.html",
+  "LocalMode.dc.html"
  ],
  "notes": {
   "row1": {
@@ -797,8 +805,8 @@
   },
   "note-Assistant": {
    "x": 0,
-   "y": 31340,
-   "text": "New. Spec: RFC 19. Text-only Assistant button in the top bar, panel docked left with the inspector visible, first run (what is sent, to whom, every change shows in its reply's list and can be undone, with View JSON as a quieter caption, Sign in with OpenRouter), replies whose change items use the control labels and open and mark their section (Colors: Highlight pressed), Undo on the latest reply only, selection as context, Fix with assistant (Should), static build pointing to local mode.\nSend is secondary; Enter sends.\nOpen decision 19: panel placement (left dock drawn).\n1280 px laptop (last screen): below 1440 px wide, two 320 px panels would leave the chart about 590 px, so the open assistant takes the inspector's column. Not an overlay: that would be a floating panel with a shadow (DESIGN.md rule 2) and would hide the inspector all the same. Taking the column keeps the desk's width, so the chart does not reflow when the panel opens. Proposed: a change item closes the panel and opens its inspector section, and the Assistant button brings the conversation back; Proceed returns with the inspector.\nAll copy proposed, including the first-run lines 'Every change it makes shows in a list under its reply, and Undo takes it back.' and 'The changes are edits to the chart’s settings. View JSON'; 'npx openstudio local' is proposed copy, not named in RFC 16.",
+   "y": 32480,
+   "text": "Redrawn 2026-11-30 for browser-held keys. Spec: RFC 19 (product plan revised 2026-11-30; technical RFC plans/technical/19-ai-assistant.md). The author brings their own key and the browser holds it; requests go from the browser straight to the provider in every build, the browser-only one included.\nDrawn: before setup; first run (three sentences: what it does, what is sent and to whom, no rows and OpenStudio never sees the key) with spend limit and expiry set before Sign in with OpenRouter, Remember on this device off by default, and Paste a key or Use an endpoint as secondaries; waiting on the OpenRouter window with a same-tab fallback; Paste a key (OpenRouter, OpenAI, Anthropic or Gemini; only OpenRouter offers a sign-in a third-party app can use); an OpenAI-compatible endpoint (base URL, optional key, model name; no reload, since the static build sets no connect-src, RFC open decision 1); a rejected key with the provider's reason under the field; an endpoint that turns away browser requests (OLLAMA_ORIGINS, LM Studio CORS); a reply on the browser-only build with the key-in-use line and Forget key; selection as context with a remembered key; See what is sent as a dialog; Fix with assistant on a check; the 1280 px laptop, where the panel takes the inspector's column.\nLocal mode is no longer needed for the assistant. Send is secondary; Enter sends. Change items use the control labels and open and mark their inspector section; Undo on the latest reply only.\nOpen decision 19: panel placement (left dock drawn).\n1280 px laptop: below 1440 px wide, two 320 px panels would leave the chart about 590 px, so the open assistant takes the inspector's column rather than floating over it (DESIGN.md rule 2), and the chart does not reflow when it opens.\nAll copy proposed.",
    "w": 900,
    "size": "s"
   },
@@ -808,6 +816,20 @@
    "text": "New. Spec: RFC 19 line 76: 'Describe what you want to show' with up to three candidates as tiles on the Data step. Suggest charts is secondary; Proceed stays the one primary.\nAll copy proposed.",
    "w": 900,
    "size": "s"
+  },
+  "row14": {
+   "x": 0,
+   "y": 33840,
+   "text": "Local mode (RFC 16, all copy proposed)",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-LocalMode": {
+   "x": 0,
+   "y": 36664,
+   "w": 900,
+   "size": "s",
+   "text": "New. Spec: RFC 16 local mode (technical/16-local-mode.md), reviewed and signed off 2026-11-30; phase 0 on main, phases 1a and 1b not built. Follows its Interface table (store-words.ts copy per location), Errors table, 'The file-backed store' (misnamed and linked files) and CLI.\nDrawn: library strip with the folder path (Back up all and Import projects kept: they run over any ChartStore), the misnamed-files notice with its file names, a linked file as a damaged row, the folder conflict, the stopped notice, a failed write, disk full, the 1b in-place reload whose Undo tooltip reads 'Undo: change made outside the editor' (HistoryButtons' format), and the command's start lines and two refusals.\nProposed (not in the RFC): splitting the stopped and misnamed sentences into a notice title and body; no action buttons on the stopped notice (saving resumes on reconnect), and a save that fails while stopped does not move the one primary button off Proceed; a linked file is listed with status damaged and the reason 'Linked files are not opened.', so it counts as damaged, with no Download raw file (the server never opens links); no visible notice for the 1b reload, only the undo label.\nNotice actions sit under the text, as ui/Notice.tsx renders them; the older StorageFull board puts them beside it.\nLeft out: the MCP lines and paste command (phase 3, after RFC 19); --token's first-visit cookie (Open decision 7); the Import dialog's 'Your data stays on this computer.' and the other copy-only sites, which follow the RFC table as written. No Assistant button: RFC 19 is not built.\nCopy: the RFC's Interface table, itself marked proposed copy for this board."
   }
  },
  "designSystems": [
