@@ -1,32 +1,40 @@
+/** Defines reader-facing text suggestions without changing the project. */
+import { readOneOf, readStringList } from '../operations/define';
+import { OperationInputError } from '../operations/types';
 import type { JsonSchema } from './json-schema';
 
-/**
- * The `suggest_text` assistant tool: proposes one to three candidate options
- * for reader-facing chart copy without changing the chart.
- */
-
-/** Validated input to `suggest_text`, holding 1 to 3 candidate options. */
+/** Validated input to `suggest_text`, holding one to three candidate options. */
 export interface SuggestInput {
   field: 'title' | 'description' | 'note' | 'alt';
   options: string[];
 }
 
-/** Tool descriptor for `suggest_text` sent to the model. */
-export const SUGGEST_TOOL: {
-  name: 'suggest_text';
-  description: string;
-  input: JsonSchema;
-} = {
+const FIELDS = ['title', 'description', 'note', 'alt'] as const;
+const MAX_OPTIONS = 3;
+
+/** Tool descriptor for suggestions, whose figures the reply loop checks before showing them. */
+export const SUGGEST_TOOL: { name: 'suggest_text'; description: string; input: JsonSchema } = {
   name: 'suggest_text',
   description:
-    'Suggest one to three candidate text options for the chart title, description, note or alt text without modifying the chart.',
-  input: { type: 'object' },
+    'Suggest one to three options for the chart title, description, note or alt text without editing the chart. Every stated figure must match chart data or a computation from this reply.',
+  input: {
+    type: 'object',
+    properties: {
+      field: { type: 'string', enum: FIELDS },
+      options: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_OPTIONS },
+    },
+    required: ['field', 'options'],
+  },
 };
 
 /**
- * Validates raw model input for `suggest_text`.
- * @throws {OperationInputError} Naming the invalid field when `field` is unknown or `options` is not 1 to 3 strings.
+ * Validates text suggestion input; figure checks run in the reply loop with its data sources.
+ * @throws {OperationInputError} When the field is unknown or options is not one to three strings.
  */
-export function parseSuggestInput(_input: unknown): SuggestInput {
-  throw new Error('not implemented');
+export function parseSuggestInput(input: unknown): SuggestInput {
+  const field = readOneOf(input, 'field', FIELDS);
+  const options = readStringList(input, 'options');
+  if (options.length < 1 || options.length > MAX_OPTIONS)
+    throw new OperationInputError('“options” must contain one to three strings.');
+  return { field, options };
 }
