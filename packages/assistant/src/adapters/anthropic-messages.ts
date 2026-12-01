@@ -22,6 +22,33 @@ type TurnState = {
   usage: Record<string, unknown>;
 };
 
+const STOP_REASONS = new Map<string, Extract<TurnEvent, { type: 'done' }>['stop']>([
+  ['end_turn', 'end'],
+  ['stop_sequence', 'end'],
+  ['pause_turn', 'end'],
+  ['tool_use', 'toolCalls'],
+  ['max_tokens', 'maxTokens'],
+  ['model_context_window_exceeded', 'maxTokens'],
+  ['refusal', 'refusal'],
+]);
+const DELTA_FIELDS = new Map<unknown, string>([
+  ['text_delta', 'text'],
+  ['thinking_delta', 'thinking'],
+  ['signature_delta', 'signature'],
+]);
+const ERROR_KINDS = new Map<unknown, ProviderErrorKind>([
+  ['invalid_request_error', 'badRequest'],
+  ['not_found_error', 'badRequest'],
+  ['request_too_large', 'contextLength'],
+  ['timeout_error', 'overloaded'],
+  ['overloaded_error', 'overloaded'],
+  ['api_error', 'overloaded'],
+  ['rate_limit_error', 'rateLimit'],
+  ['authentication_error', 'auth'],
+  ['permission_error', 'auth'],
+  ['billing_error', 'credit'],
+]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -31,32 +58,33 @@ function networkFailure(message: string): ProviderError {
 }
 
 function errorKind(status: number | undefined, type: unknown, message: string): ProviderErrorKind {
+  if (status === 400 && /credit balance/i.test(message)) return 'credit';
   if (
-    status === 401 ||
-    status === 403 ||
-    type === 'authentication_error' ||
-    type === 'permission_error'
+    (status === 400 || type === 'invalid_request_error') &&
+    /context.{0,30}(length|limit|exceed)|prompt.{0,20}too long/i.test(message)
   )
-    return 'auth';
-  if (status === 402 || type === 'billing_error') return 'credit';
-  if (status === 429 || type === 'rate_limit_error') return 'rateLimit';
-  if (status === 413 || /context.{0,30}(length|limit|exceed)|prompt.{0,20}too long/i.test(message))
     return 'contextLength';
-  if (
-    (status !== undefined && status >= 500) ||
-    type === 'overloaded_error' ||
-    type === 'api_error'
-  )
-    return 'overloaded';
+  const kind = ERROR_KINDS.get(type);
+  if (kind) return kind;
+  if (status === 401 || status === 403) return 'auth';
+  if (status === 402) return 'credit';
+  if (status === 429) return 'rateLimit';
+  if (status === 413) return 'contextLength';
+  if (status !== undefined && status >= 500) return 'overloaded';
   return status === undefined ? 'network' : 'badRequest';
 }
 
 function providerFailure(cause: unknown, signal: AbortSignal): ProviderError {
   signal.throwIfAborted();
-  if (cause instanceof ProviderError) return cause;
+  if (!(cause instanceof Anthropic.AnthropicError)) throw cause;
   const sdkError = cause instanceof Anthropic.APIError ? cause : undefined;
-  const message =
-    sdkError?.apiMessage ?? (cause instanceof Error ? cause.message : 'Anthropic request failed.');
+  let message = cause.message;
+  if (sdkError)
+    message =
+      sdkError.apiMessage ??
+      (sdkError.status === undefined
+        ? 'Anthropic request failed.'
+        : `Anthropic returned HTTP ${sdkError.status} without an error message.`);
   const failure = new ProviderError(
     errorKind(sdkError?.status, sdkError?.type, message),
     'anthropic',
@@ -67,21 +95,30 @@ function providerFailure(cause: unknown, signal: AbortSignal): ProviderError {
   return failure;
 }
 
+async function* parsedEvents(
+  stream: Stream<unknown>,
+  signal: AbortSignal,
+): AsyncGenerator<unknown> {
+  try {
+    yield* stream;
+  } catch (cause) {
+    signal.throwIfAborted();
+    if (!(cause instanceof SyntaxError)) throw cause;
+    const failure = networkFailure("Anthropic sent a stream event that isn't valid JSON.");
+    failure.cause = cause;
+    throw failure;
+  }
+}
+
 function appendDelta(block: Block, delta: Record<string, unknown>): void {
   if (delta.type === 'input_json_delta' && typeof delta.partial_json === 'string') {
     block.arguments = (block.arguments ?? '') + delta.partial_json;
     return;
   }
-  const field =
-    delta.type === 'text_delta'
-      ? 'text'
-      : delta.type === 'thinking_delta'
-        ? 'thinking'
-        : delta.type === 'signature_delta'
-          ? 'signature'
-          : undefined;
+  const field = DELTA_FIELDS.get(delta.type);
   if (field && typeof delta[field] === 'string') {
-    block.content[field] = String(block.content[field] ?? '') + delta[field];
+    block.content[field] =
+      field === 'signature' ? delta[field] : String(block.content[field] ?? '') + delta[field];
   }
   if (delta.type === 'citations_delta') {
     const citations = block.content.citations;
@@ -111,16 +148,20 @@ function acceptEvent(state: TurnState, event: Record<string, unknown>): void {
   }
   if (event.type === 'message_delta' && isRecord(event.delta)) {
     state.stop = event.delta.stop_reason ?? state.stop;
-    if (isRecord(event.usage)) Object.assign(state.usage, event.usage);
+    if (isRecord(event.usage)) {
+      for (const [field, count] of Object.entries(event.usage)) {
+        if (typeof count === 'number') state.usage[field] = count;
+      }
+    }
   }
   if (event.type === 'message_stop') state.finished = true;
 }
 
 function toolInput(argumentsJson: string): unknown {
+  if (!argumentsJson.trim()) return {};
   try {
     return JSON.parse(argumentsJson);
-  } catch (cause) {
-    if (!(cause instanceof SyntaxError)) throw cause;
+  } catch {
     // The loop sends malformed arguments back as a tool error so the model can correct them.
     return argumentsJson;
   }
@@ -145,15 +186,16 @@ function* finishTurn(state: TurnState): Generator<TurnEvent> {
     throw networkFailure('Anthropic stream closed before the completed message.');
   const blocks = [...state.blocks.entries()].sort(([a], [b]) => a - b).map(([, block]) => block);
   const calls = toolCalls(blocks);
-  const stop =
-    state.stop === 'refusal'
-      ? 'refusal'
-      : state.stop === 'tool_use'
-        ? 'toolCalls'
-        : state.stop === 'max_tokens'
-          ? 'maxTokens'
-          : 'end';
-  if (stop !== 'refusal') yield* calls;
+  const stop = STOP_REASONS.get(state.stop);
+  if (!stop) throw networkFailure('Anthropic sent an unknown stop reason.');
+  if (stop !== 'refusal' && stop !== 'maxTokens') yield* calls;
+  const content = blocks
+    .map(({ content }) => content)
+    .filter(
+      (block) =>
+        block.type !== 'text' || typeof block.text !== 'string' || block.text.trim().length > 0,
+    );
+  if (!content.length) content.push({ type: 'text', text: '(no reply)' });
   const tokens = (key: string) => (typeof state.usage[key] === 'number' ? state.usage[key] : 0);
   yield {
     type: 'usage',
@@ -168,7 +210,7 @@ function* finishTurn(state: TurnState): Generator<TurnEvent> {
     stop,
     native: {
       provider: 'anthropic',
-      message: { role: 'assistant', content: blocks.map(({ content }) => content) },
+      message: { role: 'assistant', content },
     },
   };
 }
@@ -204,7 +246,7 @@ async function* streamTurn(
         })),
       },
     });
-    for await (const event of stream) {
+    for await (const event of parsedEvents(stream, signal)) {
       signal.throwIfAborted();
       if (!isRecord(event)) throw networkFailure('Anthropic sent a non-object stream event.');
       acceptEvent(state, event);
