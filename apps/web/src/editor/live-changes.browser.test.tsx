@@ -147,7 +147,7 @@ test('an own save keeps its editor undo step when its event arrives before the s
       await release.promise;
     }
   });
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   await trace.start();
   const event = Promise.withResolvers<void>();
   onTestFinished(onLibraryChange(() => event.resolve()));
@@ -172,7 +172,7 @@ test('an own save keeps its editor undo step when its event arrives before the s
 test('unsaved edits survive an outside event and the next save reports the folder conflict', async () => {
   const initial = newProject(structuredClone(revenueSpec));
   const trace = traceRequests();
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   await trace.start();
   holdAutosave();
   await renameDocument(studio, 'Unsaved in this tab');
@@ -206,7 +206,7 @@ test('unsaved edits survive an outside event and the next save reports the folde
 
 test('a stopped edit saves after reconnect with no new edit and clears the stopped notice', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   await studio.local.stop();
   await renameDocument(studio, 'Retry this edit');
@@ -240,7 +240,7 @@ test('an outside event during an in-flight save waits for the save to settle bef
     return response;
   });
   onTestFinished(() => fetch.mockRestore());
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   intercept = true;
   await renameDocument(studio, 'Save in flight');
   await responseReady.promise;
@@ -328,7 +328,7 @@ test('an outside write leaves Import and its pasted table open', async () => {
 
 test('a reload clears the old redo and Undo and Redo describe exactly the outside change', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   await renameDocument(studio, 'First edit');
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   await renameDocument(studio, 'Second edit');
@@ -355,7 +355,7 @@ test('a reload clears the old redo and Undo and Redo describe exactly the outsid
 
 test('a folder viewer follows the owner save with Undo and Redo unavailable', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart.');
   await holdChartLock(route.id, true);
@@ -382,7 +382,7 @@ test('a folder viewer follows the owner save with Undo and Redo unavailable', as
 
 test('Keep pressed while stopped retries the overwrite and clears the conflict after reconnect', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   holdAutosave();
   await renameDocument(studio, 'Keep this version through restart');
@@ -482,7 +482,7 @@ test('a write whose response was lost is saved on reconnect without another revi
     return response;
   });
   onTestFinished(() => fetch.mockRestore());
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   loseResponse = true;
   await renameDocument(studio, 'Landed before the response was lost');
@@ -502,7 +502,7 @@ test('a write whose response was lost is saved on reconnect without another revi
 
 test('reconnect clears a stopped notice without writing when Undo restored the saved project', async () => {
   const initial = newProject(structuredClone(revenueSpec));
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   const route = parseAppRoute(location.hash);
   if (route.name !== 'chart') throw new Error('Expected an open chart.');
@@ -541,7 +541,7 @@ test('a conditional PUT conflict adopts an identical project that already landed
     return network(input, init);
   });
   onTestFinished(() => fetch.mockRestore());
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   race = true;
   await renameDocument(studio, 'The identical project landed first');
@@ -703,7 +703,7 @@ test('an outside reload closes the stale fix preview and shows the reloaded char
 test('a formatting-only outside edit adopts its revision without adding an undo step', async () => {
   const initial = newProject(structuredClone(revenueSpec));
   const trace = traceRequests();
-  const studio = await renderStudio({ store: 'local', project: initial });
+  const studio = await renderStudio({ store: 'local', hash: '#/data', project: initial });
   if (!studio.local) throw new Error('Expected a local server.');
   await trace.start();
   const route = parseAppRoute(location.hash);

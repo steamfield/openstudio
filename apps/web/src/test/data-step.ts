@@ -12,7 +12,7 @@ export async function goToStep(studio: Studio, name: 'Data' | 'Visualize' | 'Pub
     name: name === 'Publish' ? /^Publish\b/ : name,
     exact: true,
   });
-  await link.click();
+  if (link.query()?.getAttribute('aria-current') !== 'step') await link.click();
   await expect.element(link).toHaveAttribute('aria-current', 'step');
 }
 
@@ -122,7 +122,7 @@ export async function goToTab(
 ) {
   await goToStep(studio, 'Visualize');
   const tab = studio.getByRole('tab', { name, exact: true });
-  await tab.click();
+  if (tab.query()?.getAttribute('aria-selected') !== 'true') await tab.click();
   await expect.element(tab).toHaveAttribute('aria-selected', 'true');
 }
 
