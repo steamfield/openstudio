@@ -8,7 +8,6 @@ import { useThemeStore } from '../../../app/StoreProvider';
 import { useEditor } from '../../../editor/EditorProvider';
 import type { ThemeStore } from '../../../store/theme-types';
 import {
-  defaultTheme,
   type ListedTheme,
   listThemes,
   setDefaultTheme,
@@ -21,9 +20,14 @@ interface LoadedThemes {
   defaultId: string | null;
 }
 
+/** The default's id only when it names a usable row; Layout never reads the default's body. */
 async function loadThemes(themes: ThemeStore): Promise<LoadedThemes> {
-  const [listing, theme] = await Promise.all([listThemes(themes), defaultTheme(themes)]);
-  return { listing, defaultId: theme?.id ?? null };
+  const [listing, id] = await Promise.all([
+    listThemes(themes),
+    themes.getDefaultId().catch(() => null),
+  ]);
+  const usable = listing.themes.some((row) => row.id === id && row.selectable);
+  return { listing, defaultId: usable ? id : null };
 }
 
 const BUILT_IN_ROWS: ListedTheme[] = BUILT_IN_THEMES.map((theme) => ({
