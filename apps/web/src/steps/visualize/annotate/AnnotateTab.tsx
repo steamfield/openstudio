@@ -4,32 +4,27 @@ import { chartOf } from '@openstudio/core/spec-kind';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { SectionMarkContext } from '../../../ui';
+import { useChangeMark } from '../useChangeMark';
 import { AnnotationsSection } from './AnnotationsSection';
 import { TextSection } from './TextSection';
 import { TooltipsSection } from './TooltipsSection';
 
 /** The Annotate tab. @throws Never. */
 export function AnnotateTab(): JSX.Element {
-  const { spec, state, dispatch } = useEditor();
+  const { spec } = useEditor();
   const chart = chartOf(spec);
-  const change = state.markedChange;
-  const area = change?.operation.split('.')[0];
-  const mark = change
-    ? {
-        clearLabel: 'Clear the mark',
-        onClear: () => dispatch({ type: 'changeMarked', change: null }),
-        revealKey: change.key,
-      }
-    : null;
+  const { section, mark } = useChangeMark();
   return (
     <div>
-      <TextSection />
+      <SectionMarkContext.Provider value={section === 'text' ? mark : null}>
+        <TextSection />
+      </SectionMarkContext.Provider>
       {chart && (
         <>
-          <SectionMarkContext.Provider value={area === 'annotation' ? mark : null}>
+          <SectionMarkContext.Provider value={section === 'annotations' ? mark : null}>
             <AnnotationsSection chart={chart} />
           </SectionMarkContext.Provider>
-          <SectionMarkContext.Provider value={area === 'tooltip' ? mark : null}>
+          <SectionMarkContext.Provider value={section === 'tooltips' ? mark : null}>
             <TooltipsSection chart={chart} />
           </SectionMarkContext.Provider>
         </>

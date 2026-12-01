@@ -1,12 +1,18 @@
 /** Checks that assistant credentials stay out of exported and stored chart data. */
 
-import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
-import { sseResponse } from '@openstudio/assistant/test/sse';
+import type { EmbedManifest } from '@openstudio/core/embed-folder';
 import { parseProject, serializeProject } from '@openstudio/core/project';
 import { strFromU8, unzipSync } from 'fflate';
 import { wrap } from 'idb';
 import { afterEach, expect, test, vi } from 'vitest';
-import { LIBRARY_DB, openStore } from '../store/open-store';
+import { openStore } from '../store/open-store';
+import { connectEndpoint, recordedReply } from '../test/assistant';
+import {
+  allStoredText,
+  captureConsole,
+  captureOtherRequests,
+  diagnosticText,
+} from '../test/assistant-output';
 import {
   captureProjectDownloadBytes,
   documentTrigger,
@@ -24,38 +30,52 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-async function connected() {
+function provider(failure?: 'refused' | 'failed' | 'broken') {
   const requests: Request[] = [];
   const original = globalThis.fetch;
-  const exchanges = [...title.exchanges];
+  const responses = recordedReply({
+    name: 'text.set',
+    input: { key: 'title', text: 'Assistant title' },
+  });
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     requests.push(request.clone());
     if (request.headers.get('authorization')?.includes(KEY)) {
-      if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-      const exchange = exchanges.shift();
-      if (!exchange) throw new Error('Missing recorded response.');
-      return sseResponse(
-        exchange.events.map(({ frame }) => frame),
-        exchange.status,
-      );
+      if (request.method === 'GET') {
+        if (failure === 'refused')
+          return Response.json({ error: { message: 'Rejected credential' } }, { status: 401 });
+        if (failure === 'broken')
+          return new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.error(new Error(KEY, { cause: new Error(KEY) }));
+              },
+            }),
+            { headers: { 'content-type': 'application/json' } },
+          );
+        return Response.json({ data: [{ id: 'test-model' }] });
+      }
+      if (failure === 'failed')
+        return Response.json({ error: { message: 'Upstream unavailable' } }, { status: 500 });
+      const next = responses.shift();
+      if (!next) throw new Error('Missing recorded response.');
+      return next();
     }
     return original(input, init);
   });
+  return requests;
+}
+
+async function connected() {
+  const requests = provider();
   const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
-  await studio.getByRole('textbox', { name: 'Base URL', exact: true }).fill(`${HOST}/v1`);
-  await studio.getByLabelText('Key, if it needs one', { exact: true }).fill(KEY);
-  await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
-  await studio.getByText('Remember on this device', { exact: true }).click();
-  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+  await connectEndpoint(studio, { key: KEY });
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeEnabled();
   await request.fill('Set a title');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
-    .element(studio.getByRole('log'))
+    .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
     .toHaveTextContent(
       'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”Undo',
     );
@@ -72,24 +92,18 @@ async function records(database: string) {
 }
 
 function absent(value: unknown) {
-  expect(JSON.stringify(value)).not.toContain(KEY);
+  expect(diagnosticText(value)).not.toContain(KEY);
 }
 
-function archiveWithoutKey(bytes: Uint8Array) {
+function archiveWithoutKey(bytes: Uint8Array, names: string[]) {
   const archive = unzipSync(bytes);
-  expect(Object.keys(archive).length).toBeGreaterThan(0);
+  expect(Object.keys(archive).sort()).toEqual(names.sort());
   for (const contents of Object.values(archive))
     expect(strFromU8(contents, true)).not.toContain(KEY);
 }
 
 test('the key stays out of projects, downloads, storage and console output', async () => {
-  const logs = ['log', 'info', 'warn', 'error', 'debug'].map((method) => {
-    if (method === 'log') return vi.spyOn(console, 'log');
-    if (method === 'info') return vi.spyOn(console, 'info');
-    if (method === 'warn') return vi.spyOn(console, 'warn');
-    if (method === 'error') return vi.spyOn(console, 'error');
-    return vi.spyOn(console, 'debug');
-  });
+  const logs = captureConsole();
   const { studio } = await connected();
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'View JSON', exact: true }).click();
@@ -106,7 +120,21 @@ test('the key stays out of projects, downloads, storage and console output', asy
   await expect
     .poll(() => files.map((file) => file.name), RENDERED_DOWNLOAD)
     .toEqual(['assistant-title.zip']);
-  archiveWithoutKey(await files[0].bytes);
+  const manifest: EmbedManifest = await (
+    await fetch(new URL('embed/files.json', document.baseURI))
+  ).json();
+  const embedNames = [
+    'index.html',
+    'embed.js',
+    'fallback.png',
+    'fonts/fonts.css',
+    'fonts/font-1.woff2',
+    ...manifest.files.filter(({ path }) => path.startsWith('runtime/')).map(({ path }) => path),
+  ];
+  archiveWithoutKey(
+    await files[0].bytes,
+    embedNames.map((name) => `assistant-title/${name}`),
+  );
   for (const format of ['PNG', 'SVG']) {
     await studio
       .getByRole('radiogroup', { name: 'Format', exact: true })
@@ -127,15 +155,18 @@ test('the key stays out of projects, downloads, storage and console output', asy
     .toBe(true);
   const backup = files.find((file) => file.name.startsWith('openstudio-backup-'));
   if (!backup) throw new Error('Missing backup.');
-  archiveWithoutKey(await backup.bytes);
   const { store } = await openStore();
   const [chart] = await store.list();
+  archiveWithoutKey(await backup.bytes, [
+    `assistant-title-${chart.id.slice(0, 8)}.studio.json`,
+    'themes/default.json',
+  ]);
   const saved = await store.get(chart.id);
   if (!saved) throw new Error('Missing saved project.');
   const project = serializeProject(parseProject(saved.body));
   expect(project).toContain('Assistant title');
   expect(project).not.toContain(KEY);
-  absent(await records(LIBRARY_DB));
+  expect(await allStoredText()).not.toContain(KEY);
   const keys = await records(KEYS_DATABASE);
   absent(keys);
   const keyDb = await wrap(indexedDB.open(KEYS_DATABASE));
@@ -155,23 +186,64 @@ test('the key stays out of projects, downloads, storage and console output', asy
   expect(savedKey.ciphertext).toBeInstanceOf(ArrayBuffer);
   if (!(savedKey.ciphertext instanceof ArrayBuffer)) throw new Error('Invalid ciphertext.');
   expect(new TextDecoder().decode(savedKey.ciphertext)).not.toContain(KEY);
-  absent({ ...localStorage });
-  absent({ ...sessionStorage });
+
   absent(logs.flatMap((log) => log.mock.calls));
 });
 
 test('every request carrying the key goes to the configured provider host', async () => {
+  const others = captureOtherRequests();
   const { requests } = await connected();
-  const carrying = (
-    await Promise.all(
-      requests.map(async (request) => ({
-        request,
-        contents: `${request.url} ${JSON.stringify([...request.headers])} ${await request.text()}`,
-      })),
-    )
-  )
+  const fetched = await Promise.all(
+    requests.map(async (request) => ({
+      request,
+      contents: `${request.url} ${JSON.stringify([...request.headers])} ${await request.text()}`,
+    })),
+  );
+  const carrying = [
+    ...fetched.map(({ request, contents }) => ({ url: request.url, contents })),
+    ...(await others()),
+  ]
     .filter(({ contents }) => contents.includes(KEY))
-    .map(({ request }) => request);
+    .map(({ url }) => url);
   expect(carrying.length).toBeGreaterThan(0);
-  expect(carrying.map((request) => new URL(request.url).origin)).toEqual(carrying.map(() => HOST));
+  expect(carrying.map((request) => new URL(request, location.href).origin)).toEqual(
+    carrying.map(() => HOST),
+  );
+});
+
+test.each([
+  {
+    failure: 'refused',
+    message:
+      'Custom endpoint refused this key: “Rejected credential”. Check that you copied all of it.',
+  },
+  {
+    failure: 'failed',
+    message:
+      'Custom endpoint is not answering right now. Try again in a minute, or choose another model.',
+  },
+  { failure: 'broken', message: 'Could not connect to Custom endpoint. Try again.' },
+] as const)('the key stays private after a $failure provider response', async ({
+  failure,
+  message,
+}) => {
+  const logs = captureConsole();
+  provider(failure);
+  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
+  await connectEndpoint(studio, { key: KEY });
+  if (failure === 'failed') {
+    const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+    await expect.element(request).toBeEnabled();
+    await request.fill('Set a title');
+    await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  }
+  await expect.element(studio.getByText(message, { exact: true })).toBeVisible();
+  if (failure === 'broken')
+    await expect
+      .poll(() => logs.flatMap((log) => log.mock.calls))
+      .toEqual([
+        ['Assistant connect failed unexpectedly.', { provider: 'custom', errorClass: 'TypeError' }],
+      ]);
+  expect(await allStoredText()).not.toContain(KEY);
+  absent(logs.flatMap((log) => log.mock.calls));
 });

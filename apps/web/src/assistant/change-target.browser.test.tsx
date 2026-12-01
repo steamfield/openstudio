@@ -1,11 +1,10 @@
 /** Checks repeated change targeting alongside manual inspector selections. */
 
-import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
-import { sseResponse } from '@openstudio/assistant/test/sse';
 import type { OperationCall } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { rates } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { afterEach, expect, test, vi } from 'vitest';
+import { connectEndpoint, recordedReply } from '../test/assistant';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
 import { renderStudio } from '../test/studio';
 import { readDocument, sectionHead } from '../test/visualize-step';
@@ -17,20 +16,7 @@ afterEach(async () => {
 });
 
 function provider(call: OperationCall) {
-  const responses = title.exchanges.map(
-    (exchange) => () =>
-      sseResponse(
-        exchange.events.map(({ frame }) =>
-          frame
-            .replace('text_set', call.name.replace('.', '_'))
-            .replace(
-              JSON.stringify(JSON.stringify({ key: 'title', text: 'Assistant title' })),
-              JSON.stringify(JSON.stringify(call.input)),
-            ),
-        ),
-        exchange.status,
-      ),
-  );
+  const responses = recordedReply(call);
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
@@ -45,13 +31,7 @@ function provider(call: OperationCall) {
 async function connected(project: StudioProject, call: OperationCall) {
   provider(call);
   const studio = await renderStudio({ project, viewport: { width: 1440, height: 900 } });
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
-  await studio
-    .getByRole('textbox', { name: 'Base URL', exact: true })
-    .fill('http://localhost:11434/v1');
-  await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
-  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+  await connectEndpoint(studio);
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   return studio;
 }
@@ -193,15 +173,27 @@ test('the small multiples picker edits the panel field while keeping the series 
     input: { field: 'Region' },
   });
   const change = await sendChange(studio);
+  await studio.getByRole('tab', { name: 'Chart type', exact: true }).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Region Panels by', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Company Group by', exact: true }))
+    .toBeVisible();
   await change.click();
-  const picker = studio.getByRole('button', { name: 'Region Group by', exact: true });
+  await studio.getByRole('button', { name: 'Clear the mark', exact: true }).click();
+  const picker = studio.getByRole('button', { name: 'Region Panels by', exact: true });
   await expect.element(picker).toBeVisible();
   const before = await readDocument(studio);
   if (!('encoding' in before)) throw new Error('Expected a chart encoding.');
   await picker.click();
+  const options = studio.getByRole('listbox').getByRole('option');
+  await expect.element(options).toHaveLength(3);
+  for (const [index, name] of ['None', 'Region', 'Company'].entries())
+    await expect.element(options.nth(index)).toHaveAccessibleName(name);
   await studio.getByRole('option', { name: 'Company', exact: true }).click();
   await expect
-    .element(studio.getByRole('button', { name: 'Company Group by', exact: true }))
+    .element(studio.getByRole('button', { name: 'Company Panels by', exact: true }))
     .toBeVisible();
   expect(await readDocument(studio)).toEqual({
     ...before,
@@ -210,9 +202,15 @@ test('the small multiples picker edits the panel field while keeping the series 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Split into small multiples by Company');
   await undo.click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Region Panels by', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Company Group by', exact: true }))
+    .toBeVisible();
   expect(await readDocument(studio)).toEqual(before);
   await change.click();
   await expect
-    .element(studio.getByRole('button', { name: 'Region Group by', exact: true }))
+    .element(studio.getByRole('button', { name: 'Region Panels by', exact: true }))
     .toBeVisible();
 });

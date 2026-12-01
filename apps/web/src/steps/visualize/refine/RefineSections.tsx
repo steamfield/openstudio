@@ -7,7 +7,7 @@ import { refineOf } from '@openstudio/core/refine/controls';
 import { useClearPart } from '../../../editor/canvas/useCanvasParts';
 import { useEditor } from '../../../editor/EditorProvider';
 import { SectionMarkContext } from '../../../ui';
-import { changeSection } from '../change-section';
+import { useChangeMark } from '../useChangeMark';
 import { AreasSection } from './AreasSection';
 import { AxisSection } from './AxisSection';
 import { BarsSection } from './BarsSection';
@@ -21,7 +21,8 @@ import { SortingSection } from './SortingSection';
 
 /** Shows only the declared controls, in section order. @throws Error When color resolution fails. */
 export function RefineSections({ chart }: { chart: ChartSpec }) {
-  const { state, dispatch } = useEditor();
+  const { state } = useEditor();
+  const { section: declared, mark: changeMark } = useChangeMark();
   const clearPart = useClearPart();
   const sections = refineOf(chart);
   const refTarget = refineTargetOf(
@@ -30,9 +31,6 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
     sections.map(({ section }) => section),
     sections,
   );
-  const declared = state.markedChange
-    ? changeSection(state.markedChange.operation, chart)?.section
-    : undefined;
   const target = state.selectedPart || refTarget?.section === declared ? refTarget : null;
   const targetSection = state.selectedPart ? target?.section : declared;
   const mark = state.selectedPart
@@ -41,13 +39,7 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
         onClear: clearPart,
         revealKey: formatRef(state.selectedPart),
       }
-    : state.markedChange
-      ? {
-          clearLabel: 'Clear the mark',
-          onClear: () => dispatch({ type: 'changeMarked', change: null }),
-          revealKey: state.markedChange.key,
-        }
-      : null;
+    : changeMark;
   return sections.map(({ section, operations }) => (
     <SectionMarkContext.Provider key={section} value={targetSection === section ? mark : null}>
       {section === 'axes' ? (
@@ -56,7 +48,8 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
             <SectionMarkContext.Provider
               key={axis}
               value={
-                targetSection === 'axes' && (target?.section !== 'axes' || target.axis === axis)
+                targetSection === 'axes' &&
+                (target?.section === 'axes' ? target.axis : 'y') === axis
                   ? mark
                   : null
               }

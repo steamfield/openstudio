@@ -15,7 +15,7 @@ import {
   selectionAfterHide,
   selectionAfterMove,
 } from '../../../editor/state/table-column-selection';
-import { Button, Checkbox, ReorderList } from '../../../ui';
+import { Button, Checkbox, ReorderList, Section } from '../../../ui';
 import { CELL_VISUALIZATION_OPTIONS, cellVisualization } from './table-map-options';
 
 /** Props for {@link TableColumnList}. */
@@ -111,7 +111,7 @@ export function TableColumnList({ spec }: TableColumnListProps): JSX.Element {
   };
 
   return (
-    <div className="border-t border-line px-3 pt-2 pb-3">
+    <Section title="Columns">
       <ReorderList
         label="Columns"
         items={rows}
@@ -124,6 +124,6 @@ export function TableColumnList({ spec }: TableColumnListProps): JSX.Element {
       >
         {(row) => <ColumnRow spec={spec} row={row} onShownChange={setShown} onOpen={select} />}
       </ReorderList>
-    </div>
+    </Section>
   );
 }

@@ -431,7 +431,7 @@ const inspectorReducers = {
     const table = tableOf(state.history.present.spec);
     if (part.kind !== 'column' || !table) return next;
     const index = table.columns.findIndex((column) => column.key === part.field);
-    return { ...next, tableColumn: index < 0 ? null : { field: part.field, index } };
+    return index < 0 ? next : { ...next, tableColumn: { field: part.field, index } };
   },
   tableColumnSelected: (state, { selection }) => ({
     ...state,
