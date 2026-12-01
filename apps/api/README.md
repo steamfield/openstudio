@@ -22,8 +22,8 @@ Rerun it to update.
 
 - `--port <number>` chooses a port (default: `6170`).
 - `--no-open` leaves the browser closed and prints the editor URL.
-- `--token` is reserved for shared-machine access; it currently adds no protection
-  beyond the normal local-mode token checks.
+- `--token` requires the terminal's token link on the first editor visit. Use it on
+  a shared machine; later requests use an HttpOnly, SameSite=Strict cookie.
 - `--host 127.0.0.1` listens on this computer; `0.0.0.0` is accepted only in Docker.
 - `--version` or `-v` prints the installed version.
 

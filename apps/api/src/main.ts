@@ -115,13 +115,22 @@ export function startLines(args: {
   folder: string;
   charts: number;
   port: number;
+  token?: string;
+  folderLabel?: string;
+  docker?: boolean;
 }): string[] {
   return [
     `OpenStudio ${args.version}, local mode`,
-    `Charts   ${join(args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
-    `Editor   http://127.0.0.1:${args.port}/`,
-    'Only this computer can connect. Press Ctrl+C to stop.',
+    `Charts   ${join(args.folderLabel ?? args.folder, 'charts')} (${args.charts} ${args.charts === 1 ? 'chart' : 'charts'})`,
+    `Editor   ${editorUrl(args.port, args.token)}${args.docker && args.token ? ' (container port; use the host port you mapped)' : ''}`,
+    args.docker
+      ? `The container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${args.port} mapping keeps it on this computer. Press Ctrl+C to stop.`
+      : 'Only this computer can connect. Press Ctrl+C to stop.',
   ];
+}
+
+function editorUrl(port: number, token?: string): string {
+  return `http://127.0.0.1:${port}/${token === undefined ? '' : `?token=${encodeURIComponent(token)}`}`;
 }
 
 export function folderFailure(path: string, error: unknown): never {
@@ -216,6 +225,7 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       folder,
       folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL,
       token,
+      requireEditorToken: args.token,
       version: APP_VERSION,
       assets,
       store,
@@ -278,9 +288,9 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       });
     }
     process.stdout.write(
-      `${startLines({ version: APP_VERSION, folder, charts, port: server.port }).join('\n')}\n`,
+      `${startLines({ version: APP_VERSION, folder, charts, port: server.port, token: args.token ? token : undefined, folderLabel: process.env.OPENSTUDIO_FOLDER_LABEL, docker: process.env.OPENSTUDIO_DOCKER === '1' }).join('\n')}\n`,
     );
-    if (args.open) openEditor(`http://127.0.0.1:${server.port}/`);
+    if (args.open) openEditor(editorUrl(server.port, args.token ? token : undefined));
   } catch (error) {
     watcher?.close();
     events.abort();

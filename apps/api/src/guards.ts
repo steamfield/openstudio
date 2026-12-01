@@ -1,6 +1,7 @@
 /** Loopback, CSRF and response-header rules for the local editor. */
 import { timingSafeEqual } from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 
 const studioPath = (path: string) => path === '/_studio' || path.startsWith('/_studio/');
 
@@ -22,16 +23,37 @@ export function hostGuard(): MiddlewareHandler {
   };
 }
 
-export function tokenGuard(token: string): MiddlewareHandler {
+export function tokenGuard(token: string, requireEditorToken = false): MiddlewareHandler {
   const expected = Buffer.from(token);
   return async (c, next) => {
-    if (
-      studioPath(c.req.path) &&
-      c.req.path !== '/_studio/v1/health' &&
-      !matchesToken(c.req.header('x-openstudio-token'), expected)
-    ) {
-      return c.body(null, 403);
+    if (studioPath(c.req.path)) {
+      if (
+        c.req.path !== '/_studio/v1/health' &&
+        !matchesToken(c.req.header('x-openstudio-token'), expected)
+      )
+        return c.body(null, 403);
+      return next();
     }
+    if (!requireEditorToken) return next();
+    c.header('Cache-Control', 'no-store');
+    const port = new URL(`http://${c.req.header('host')}`).port || '80';
+    const cookieName = `openstudio_token_${port}`;
+    const query = c.req.query('token');
+    if (query !== undefined && matchesToken(query, expected)) {
+      setCookie(c, cookieName, token, {
+        httpOnly: true,
+        sameSite: 'Strict',
+        path: '/',
+      });
+      const url = new URL(c.req.url);
+      url.search = '';
+      return c.redirect(url.href, 303);
+    }
+    if (query !== undefined || !matchesToken(getCookie(c, cookieName), expected))
+      return c.html(
+        '<!doctype html><html lang="en"><title>OpenStudio</title><p>Open the link the terminal printed to use OpenStudio.</p></html>',
+        401,
+      );
     await next();
   };
 }

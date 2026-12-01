@@ -16,6 +16,7 @@ import {
 import { createConnection, createServer, type Server } from 'node:net';
 import { hostname, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
@@ -85,7 +86,12 @@ function launch(
   folder: string,
   port: number,
   assets: string,
-  options: { env?: Record<string, string>; devProxy?: string } = {},
+  options: {
+    env?: Record<string, string>;
+    devProxy?: string;
+    token?: boolean;
+    open?: boolean;
+  } = {},
 ) {
   const child = spawn(
     process.execPath,
@@ -95,7 +101,9 @@ function launch(
       folder,
       '--port',
       String(port),
-      '--no-open',
+      ...(options.open ? [] : ['--no-open']),
+      ...(options.token ? ['--token'] : []),
+      ...(options.env?.OPENSTUDIO_DOCKER === '1' ? ['--host', '0.0.0.0'] : []),
       ...(options.devProxy === undefined ? [] : ['--dev-proxy', options.devProxy]),
     ],
     { env: { ...process.env, OPENSTUDIO_ASSETS: assets, ...options.env } },
@@ -117,7 +125,7 @@ function launch(
   });
   const ready = new Promise<void>((done, reject) => {
     child.stdout.on('data', () => {
-      if (stdout.includes('Only this computer can connect. Press Ctrl+C to stop.\n')) done();
+      if (stdout.includes('Press Ctrl+C to stop.\n')) done();
     });
     child.once('error', reject);
     child.once('close', () => reject(new Error(`Server stopped before readiness: ${stderr}`)));
@@ -266,7 +274,42 @@ test.each([0, 1, 2])('startup lines describe %i charts with the correct noun', (
   ]);
 });
 
-test('a spawned local command prints four lines, resolves the folder and counts valid chart names', async () => {
+test('the token flag prints and opens the folder token link', async () => {
+  const folder = await temp();
+  const assets = await assetsIn(folder);
+  const opened = join(folder, 'opened-url');
+  const opener = join(folder, process.platform === 'darwin' ? 'open' : 'xdg-open');
+  await writeFile(opener, '#!/bin/sh\nprintf "%s\\n" "$1" > "$OPENSTUDIO_OPENED_URL"\n', {
+    mode: 0o755,
+  });
+  const port = await freePort();
+  const running = launch(folder, port, assets, {
+    token: true,
+    open: true,
+    env: { PATH: `${folder}:${process.env.PATH}`, OPENSTUDIO_OPENED_URL: opened },
+  });
+  await running.ready;
+  const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
+  const url = `http://127.0.0.1:${port}/?token=${token}`;
+  expect(running.output()).toEqual({
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/charts (1 chart)\nEditor   ${url}\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    stderr: '',
+  });
+  const deadline = Date.now() + 5000;
+  let openedUrl: string | undefined;
+  while (Date.now() < deadline) {
+    try {
+      openedUrl = await readFile(opened, 'utf8');
+      if (openedUrl) break;
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error;
+    }
+    await delay(100);
+  }
+  expect(openedUrl).toBe(`${url}\n`);
+});
+
+test('a spawned local command prints the folder label and counts valid chart names', async () => {
   const folder = await temp();
   const charts = join(folder, 'charts');
   await mkdir(charts);
@@ -287,9 +330,8 @@ test('a spawned local command prints four lines, resolves the folder and counts 
   const port = await freePort();
   const running = launch(linked, port, assets, { env: { OPENSTUDIO_FOLDER_LABEL: 'My charts' } });
   await running.ready;
-  const canonical = await realpath(folder);
   expect(running.output()).toEqual({
-    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${canonical}/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   My charts/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
     stderr: '',
   });
   expect(await readFile(join(folder, '.openstudio/.gitignore'), 'utf8')).toBe('*');
@@ -304,7 +346,7 @@ test('a spawned local command prints four lines, resolves the folder and counts 
   running.child.kill('SIGINT');
   expect(await running.exited).toBe(0);
   expect(running.output().stdout).toBe(
-    `OpenStudio ${APP_VERSION}, local mode\nCharts   ${canonical}/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    `OpenStudio ${APP_VERSION}, local mode\nCharts   My charts/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
   );
   expect(
     running
@@ -593,6 +635,24 @@ test('a corrupt index with empty charts does not seed another sample at startup'
   expect(await readIndex(folder)).toEqual({ seeded: false, charts: {} });
   expect(running.output()).toEqual({
     stdout: `${startLines({ version: APP_VERSION, folder: await realpath(folder), charts: 0, port }).join('\n')}\n`,
+    stderr: '',
+  });
+});
+
+test.each([
+  false,
+  true,
+])('Docker startup prints the host label and mapping guidance (token=%s)', async (tokenFlag) => {
+  const folder = await temp();
+  const port = await freePort();
+  const running = launch(folder, port, await assetsIn(folder), {
+    token: tokenFlag,
+    env: { OPENSTUDIO_DOCKER: '1', OPENSTUDIO_FOLDER_LABEL: '/host/Charts' },
+  });
+  await running.ready;
+  const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
+  expect(running.output()).toEqual({
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (1 chart)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
     stderr: '',
   });
 });
