@@ -450,8 +450,16 @@ describe('createAssistantSession', () => {
         text: 'Added and moved the note, then switched to stacked area.',
         status: 'done',
         changes: [
-          { operation: 'annotation.add', label: 'Add the note “Peak”' },
-          { operation: 'annotation.update', label: 'Move the note “Peak”' },
+          {
+            operation: 'annotation.add',
+            label: 'Add the note “Peak”',
+            ref: `annotation:${firstNoteId(harness.state().history.present)}`,
+          },
+          {
+            operation: 'annotation.update',
+            label: 'Move the note “Peak”',
+            ref: `annotation:${firstNoteId(harness.state().history.present)}`,
+          },
           { operation: 'chartType.choose', label: 'Change chart type to Stacked area' },
         ],
       },
@@ -574,7 +582,13 @@ describe('createAssistantSession', () => {
         text: '',
         status: 'stopped',
         error: STOPPED_COPY,
-        changes: [{ operation: 'annotation.add', label: 'Add the note “Peak”' }],
+        changes: [
+          {
+            operation: 'annotation.add',
+            label: 'Add the note “Peak”',
+            ref: `annotation:${firstNoteId(harness.state().history.present)}`,
+          },
+        ],
       },
     ]);
     expect(session.view().undoReplyId).toBeUndefined();
@@ -630,7 +644,13 @@ describe('createAssistantSession', () => {
         text: '',
         status: 'stopped',
         error: STOPPED_COPY,
-        changes: [{ operation: 'annotation.add', label: 'Add the note “Peak”' }],
+        changes: [
+          {
+            operation: 'annotation.add',
+            label: 'Add the note “Peak”',
+            ref: `annotation:${firstNoteId(harness.state().history.present)}`,
+          },
+        ],
       },
     ]);
     expect(session.view().undoReplyId).toBe(reply.id);
@@ -681,7 +701,13 @@ describe('createAssistantSession', () => {
       {
         role: 'assistant',
         text: '',
-        changes: [{ operation: 'text.set', label: 'Set the title to “Temporary change”' }],
+        changes: [
+          {
+            operation: 'text.set',
+            label: 'Set the title to “Temporary change”',
+            ref: 'chrome:title',
+          },
+        ],
         status: 'failed',
         error: 'Enter text for the annotation.',
       },
@@ -738,7 +764,13 @@ describe('createAssistantSession', () => {
       {
         role: 'assistant',
         text: '',
-        changes: [{ operation: 'text.set', label: 'Set the title to “Assistant title”' }],
+        changes: [
+          {
+            operation: 'text.set',
+            label: 'Set the title to “Assistant title”',
+            ref: 'chrome:title',
+          },
+        ],
         status: 'failed',
         error: UNEXPECTED_REPLY_COPY,
       },
@@ -978,6 +1010,24 @@ describe('createAssistantSession', () => {
     session.send('Should be ignored');
     expect(session.view().running).toBe(false);
     expect(requests.length).toBe(requestsBeforeViewer);
+  });
+
+  it('reports restoring from restore start until its promise resolves without a kept key', async () => {
+    await deleteDB(KEYS_DATABASE);
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const session = createAssistantSession({
+      commands: harness.deps,
+      record: null,
+      saveRecord: harness.saveRecord,
+      hostname: 'localhost',
+    });
+    registerSessionCleanup(session);
+    const initial = session.view();
+    expect(initial.restoring).toBe(false);
+    const restoring = session.restore();
+    expect(session.view()).toEqual({ ...initial, restoring: true });
+    await restoring;
+    expect(session.view()).toEqual(initial);
   });
 
   it('restores a remembered key without repeating checkKey and forgets it cleanly', async () => {
@@ -1464,7 +1514,13 @@ describe('session review regressions', () => {
         {
           role: 'assistant',
           text: '',
-          changes: [{ operation: 'text.set', label: 'Set the title to “Temporary change”' }],
+          changes: [
+            {
+              operation: 'text.set',
+              label: 'Set the title to “Temporary change”',
+              ref: 'chrome:title',
+            },
+          ],
           status: 'stopped',
           error: STOPPED_COPY,
         },

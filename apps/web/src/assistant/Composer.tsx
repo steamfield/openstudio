@@ -1,10 +1,11 @@
 /** Renders the request field and the controls for sending, stopping and sharing rows. */
 
-import { useCallback, useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import { Button, Field, Switch, TextArea, type TextAreaProps } from '../ui';
 
 /** Inputs and actions for the request region. */
 export interface ComposerProps {
+  panelRef: RefObject<HTMLElement | null>;
   value: string;
   selected?: string;
   onChange(value: string): void;
@@ -24,19 +25,19 @@ export function Composer(props: ComposerProps) {
   useEffect(() => {
     const rememberFocus = (event: FocusEvent) => {
       if (event.target instanceof Element) {
-        const panel = region.current?.closest('section[aria-label="Assistant"]');
+        const panel = props.panelRef.current;
         lastFocusInPanel.current = Boolean(panel?.contains(event.target));
       }
     };
     document.addEventListener('focusin', rememberFocus);
     return () => document.removeEventListener('focusin', rememberFocus);
-  }, []);
+  }, [props.panelRef]);
   const wasRunning = useRef(props.running);
   const focusRequest = useCallback(() => region.current?.querySelector('textarea')?.focus(), []);
   useEffect(() => {
     if (wasRunning.current && !props.running) {
       const active = document.activeElement;
-      const panel = region.current?.closest('section[aria-label="Assistant"]');
+      const panel = props.panelRef.current;
       if (
         (active === document.body && lastFocusInPanel.current) ||
         (active && panel?.contains(active))
@@ -44,7 +45,7 @@ export function Composer(props: ComposerProps) {
         focusRequest();
     }
     wasRunning.current = props.running;
-  }, [props.running, focusRequest]);
+  }, [props.running, props.panelRef, focusRequest]);
   const canSend = Boolean(props.value.trim()) && !props.disabled && !props.running;
   const send = () => {
     if (!canSend) return;
@@ -52,7 +53,13 @@ export function Composer(props: ComposerProps) {
     focusRequest();
   };
   const keyDown: TextAreaProps['onKeyDown'] = (event) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing ||
+      event.nativeEvent.keyCode === 229
+    )
+      return;
     event.preventDefault();
     send();
   };
@@ -64,17 +71,19 @@ export function Composer(props: ComposerProps) {
           {props.selected}
         </p>
       )}
-      <Field label="Request" layout="stack" help="Enter sends. Shift+Enter starts a new line.">
-        <TextArea
-          label="Request"
-          value={props.value}
-          onChange={props.onChange}
-          onKeyDown={keyDown}
-          rows={3}
-          isDisabled={props.disabled}
-          placeholder="Ask for a change, or ask about the data"
-        />
-      </Field>
+      <div className="[&>div>span]:sr-only">
+        <Field label="Request" layout="stack" help="Enter sends. Shift+Enter starts a new line.">
+          <TextArea
+            label="Request"
+            value={props.value}
+            onChange={props.onChange}
+            onKeyDown={keyDown}
+            rows={3}
+            isDisabled={props.disabled}
+            placeholder="Ask for a change, or ask about the data"
+          />
+        </Field>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="type-caption flex-1 text-muted">
           {props.sendRows ? 'Rows are sent for this chart.' : 'No rows are sent.'}

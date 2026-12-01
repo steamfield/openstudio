@@ -4,6 +4,8 @@ import rateLimit from '@openstudio/assistant/test/recordings/openai/error-429.js
 import credit from '@openstudio/assistant/test/recordings/openrouter/error-402.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, vi } from 'vitest';
+import { holdAutosave } from '../test/autosave';
+import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
 
@@ -19,18 +21,18 @@ async function setup() {
   return studio;
 }
 
-it('first run disables Request, previews without a provider, and prefills sign-in limits', async () => {
+it('first run shows only setup, prefills limits and keeps every connection path available', async () => {
   const studio = await setup();
   await expect
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
-    .toBeDisabled();
+    .not.toBeInTheDocument();
   await expect
     .element(
       studio.getByText('The assistant needs a connection. Everything else works offline.', {
         exact: true,
       }),
     )
-    .toBeVisible();
+    .not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('textbox', { name: 'Spend limit in US dollars', exact: true }))
     .toHaveValue('10');
@@ -40,12 +42,27 @@ it('first run disables Request, previews without a provider, and prefills sign-i
   await expect
     .element(studio.getByRole('checkbox', { name: 'Remember on this device', exact: true }))
     .not.toBeChecked();
-  await studio.getByRole('button', { name: 'See what is sent', exact: true }).click();
   await expect
-    .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
-    .toHaveTextContent(
-      'What is sentEach request goes from this browser to the provider you connect and nowhere else. This is the next one.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 valuesRowsNot sent. Turn on Send rows for this chart to send all 30.ToolsEvery edit it can make, described so the model can call itConnect a provider to see the request body.',
-    );
+    .element(studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Paste a key', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Use an endpoint', exact: true }))
+    .toBeVisible();
+});
+
+it('a blocked popup offers same-tab sign-in with its refusal', async () => {
+  vi.spyOn(window, 'open').mockReturnValue(null);
+  const studio = await setup();
+  await studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('Allow popups or open OpenRouter in this tab.');
+  await expect
+    .element(studio.getByRole('button', { name: 'Open OpenRouter in this tab', exact: true }))
+    .toBeEnabled();
 });
 
 it('paste requires a key and displays the provider refusal under the key field', async () => {
@@ -77,9 +94,19 @@ it('paste requires a key and displays the provider refusal under the key field',
       'OpenAI refused this key: “Provider refused this request”. Check that you copied all of it.',
     );
   await expect.element(key).toHaveAttribute('aria-invalid', 'true');
+  expect(key.element().getAttribute('type')).toBe('password');
+  const link = studio.getByRole('link', {
+    name: 'Make a key with a spend limit at platform.openai.com',
+    exact: true,
+  });
+  await expect.element(link).toHaveAttribute('target', '_blank');
+  await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect
+    .element(studio.getByText('OpenRouter, OpenAI, Anthropic or Google Gemini.', { exact: true }))
+    .toBeVisible();
   await expect
     .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
-    .toBeDisabled();
+    .not.toBeInTheDocument();
 });
 
 it('endpoint requires its URL and model, accepts no key, and shows unreachable help', async () => {
@@ -108,6 +135,9 @@ it('endpoint requires its URL and model, accepts no key, and shows unreachable h
     .toHaveTextContent(
       'localhost:11434 did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
     );
+  await expect
+    .element(studio.getByRole('button', { name: 'Try again', exact: true }))
+    .toBeEnabled();
   await studio.getByRole('button', { name: 'Back to all providers', exact: true }).click();
   await expect
     .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
@@ -160,3 +190,41 @@ for (const [recording, copy] of [
       studio.getByRole('region', { name: 'Chart preview', exact: true }).element().textContent,
     ).toEqual(before);
   });
+
+it('unexpected sign-in failures show fixed copy and log only their error class', async () => {
+  vi.spyOn(window, 'open').mockImplementation(() => {
+    throw new Error('Private response text');
+  });
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const studio = await setup();
+  await studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+  await expect
+    .element(studio.getByRole('alert'))
+    .toHaveTextContent('OpenRouter sign-in stopped unexpectedly. Start sign-in again.');
+  expect(errors.mock.calls).toEqual([['OpenRouter sign-in failed', { errorClass: 'Error' }]]);
+});
+
+it('a failed chart save keeps this tab on the chart and offers the OpenRouter window', async () => {
+  vi.spyOn(window, 'open').mockReturnValue(null);
+  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
+  holdAutosave();
+  failChartWrites();
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  await studio.getByRole('textbox', { name: 'Title', exact: true }).fill('Unsaved chart');
+  await expect
+    .element(studio.getByRole('button', { name: 'Unsaved chart, document menu', exact: true }))
+    .toBeVisible();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+  await studio.getByRole('button', { name: 'Open OpenRouter in this tab', exact: true }).click();
+  await expect
+    .element(
+      studio.getByText(
+        "The chart could not be saved, so this tab can't leave yet. Use the OpenRouter window instead.",
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  expect(sessionStorage.getItem('openstudio-openrouter-remember')).toBeNull();
+  expect(sessionStorage.getItem('openstudio-openrouter-signin')).toBeNull();
+});

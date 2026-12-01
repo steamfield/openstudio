@@ -129,7 +129,13 @@ export interface EditorState {
   /** The chart part selected on the canvas, or null. */
   selectedPart: ChartRef | null;
   /** The assistant change whose inspector section is revealed; each press has a fresh key. */
-  markedChange: { operation: OperationName; key: string } | null;
+  markedChange: {
+    operation: OperationName;
+    key: string;
+    replyId: string;
+    changeIndex: number;
+    ref?: string;
+  } | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
   /** Numeric ticks drawn in the canonical layout. */
@@ -216,7 +222,16 @@ export type EditorAction =
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
-  | { type: 'changeMarked'; change: { operation: OperationName; key: string } | null }
+  | {
+      type: 'changeMarked';
+      change: {
+        operation: OperationName;
+        key: string;
+        replyId: string;
+        changeIndex: number;
+        ref?: string;
+      } | null;
+    }
   | { type: 'partSelected'; part: ChartRef }
   | { type: 'partDeselected'; part: ChartRef }
   | { type: 'placementReported'; ids: string[] }
@@ -400,10 +415,10 @@ const reducers: ActionReducers = {
   ...inspectorReducers,
   ...canvasReducers,
   ...partReducers,
-  partSelected: (state, action) => ({
-    ...partReducers.partSelected(state, action),
-    markedChange: null,
-  }),
+  partSelected: (state, action) => {
+    const next = partReducers.partSelected(state, action);
+    return next === state && state.markedChange === null ? state : { ...next, markedChange: null };
+  },
   ...overlayReducers,
 };
 

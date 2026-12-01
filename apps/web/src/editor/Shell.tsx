@@ -3,9 +3,11 @@
 import { type JSX, useRef, useState } from 'react';
 import { LazySurface } from '../app/LazySurface';
 import { useKeyPresent } from '../assistant/key-present';
+import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
+import { AssistantDisplayContext } from './assistant-display';
 import { Canvas } from './Canvas';
 import { EditorNotice } from './EditorNotice';
 import { useEditor } from './EditorProvider';
@@ -92,8 +94,10 @@ function AssistantDock({
 
 function useAssistantDisclosure() {
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [assistantLoaded, setAssistantLoaded] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(
+    () => sessionStorage.getItem(OPENROUTER_CALLBACK_KEY) !== null,
+  );
+  const [assistantLoaded, setAssistantLoaded] = useState(assistantOpen);
   const toggleAssistant = () => {
     setAssistantLoaded(true);
     setAssistantOpen((open) => !open);
@@ -113,6 +117,7 @@ function useAssistantDisclosure() {
 /** The editor frame: top bar, notice row, the canvas and the current step, and the dialogs. @throws Never. */
 export function Shell(): JSX.Element {
   const { route, state } = useEditor();
+  const [setupVisible, setSetupVisible] = useState(false);
   const { assistantOpen, assistantLoaded, toggleAssistant, onClose, toggleRef } =
     useAssistantDisclosure();
   // Start the shared presence read before contextual actions mount.
@@ -120,28 +125,34 @@ export function Shell(): JSX.Element {
   const isData = route.name === 'data';
   const isViewer = state.access === 'viewer';
   return (
-    <div
-      className={
-        assistantOpen ? `${FRAME_CLASSES} dock:grid-cols-[auto_minmax(0,1fr)_auto]` : FRAME_CLASSES
-      }
+    <AssistantDisplayContext.Provider
+      value={{ setupVisible: assistantOpen && setupVisible, setSetupVisible }}
     >
-      <TopBar
-        assistantOpen={assistantOpen}
-        onToggleAssistant={toggleAssistant}
-        assistantToggleRef={toggleRef}
-      />
-      <div className="min-w-0 col-span-full row-start-2">
-        <ReadOnlyNotice />
-        <EditorNotice />
+      <div
+        className={
+          assistantOpen
+            ? `${FRAME_CLASSES} dock:grid-cols-[auto_minmax(0,1fr)_auto]`
+            : FRAME_CLASSES
+        }
+      >
+        <TopBar
+          assistantOpen={assistantOpen}
+          onToggleAssistant={toggleAssistant}
+          assistantToggleRef={toggleRef}
+        />
+        <div className="min-w-0 col-span-full row-start-2">
+          <ReadOnlyNotice />
+          <EditorNotice />
+        </div>
+        <div className="contents" inert={isViewer}>
+          <Canvas isHidden={isData} className={assistantOpen ? 'dock:col-start-2' : undefined} />
+        </div>
+        <StepBody isViewer={isViewer} assistantOpen={assistantOpen} />
+        <AssistantDock open={assistantOpen} loaded={assistantLoaded} onClose={onClose} />
+        <JsonDialog />
+        <ImportDialog />
+        <FixPreviewDialog />
       </div>
-      <div className="contents" inert={isViewer}>
-        <Canvas isHidden={isData} className={assistantOpen ? 'dock:col-start-2' : undefined} />
-      </div>
-      <StepBody isViewer={isViewer} assistantOpen={assistantOpen} />
-      <AssistantDock open={assistantOpen} loaded={assistantLoaded} onClose={onClose} />
-      <JsonDialog />
-      <ImportDialog />
-      <FixPreviewDialog />
-    </div>
+    </AssistantDisplayContext.Provider>
   );
 }

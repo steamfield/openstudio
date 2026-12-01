@@ -16,13 +16,17 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-async function panel(responses: (() => Response)[] = []) {
+async function panel(
+  responses: (() => Response)[] = [],
+  models: () => Response | Promise<Response> = () =>
+    Response.json({ data: [{ id: 'test-model' }] }),
+) {
   const original = globalThis.fetch;
   const bodies: unknown[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
-    if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
+    if (request.method === 'GET') return models();
     bodies.push(await request.json());
     const next = responses.shift();
     if (!next) throw new Error('No recorded provider response remains.');
@@ -77,7 +81,15 @@ it('Enter sends trimmed multiline text, clears and focuses the field, and blank 
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   await studio.request.fill('   ');
   await studio.userEvent.keyboard('{Enter}');
-  await expect.element(studio.log).toHaveTextContent('');
+  await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
+  const requestLabel = studio
+    .getByText('Request', { exact: true })
+    .element()
+    .getBoundingClientRect();
+  expect({ width: requestLabel.width, height: requestLabel.height }).toEqual({
+    width: 1,
+    height: 1,
+  });
   await studio.request.fill('  First line');
   await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
   await studio.userEvent.keyboard('Second line  {Enter}');
@@ -218,14 +230,12 @@ it('shows title options, applies Use this, previews the exact next body and forg
   await expect
     .element(studio.getByText('Rows are sent for this chart.', { exact: true }))
     .toBeVisible();
-  await studio.request.fill('Explain the data');
+  await studio.request.fill('  Explain the data  ');
   await studio.getByRole('button', { name: 'See what is sent', exact: true }).click();
-  const body = studio
-    .getByRole('region', { name: 'Request body', exact: true })
-    .element().textContent;
-  await studio
-    .getByRole('button', { name: 'Close What is sent to Custom endpoint', exact: true })
-    .click();
+  const bodyRegion = studio.getByRole('region', { name: 'Request body', exact: true });
+  await expect.element(bodyRegion).toBeVisible();
+  const body = bodyRegion.element().textContent;
+  await studio.getByRole('button', { name: 'Close', exact: true }).click();
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => studio.bodies.at(-1)).toEqual(JSON.parse(body ?? ''));
   live.end();
@@ -235,6 +245,18 @@ it('shows title options, applies Use this, previews the exact next body and forg
     .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
     .toBeVisible();
   await expect.element(studio.request).toBeDisabled();
+  await expect
+    .element(
+      studio.getByText('The assistant needs a connection. Everything else works offline.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent(
+      'YouSuggest a titleAssistantHere are two options.YouExplain the dataAssistant',
+    );
 });
 
 it('a viewer keeps the composer disabled and never gets reply Undo', async () => {
@@ -258,4 +280,26 @@ it('a viewer keeps the composer disabled and never gets reply Undo', async () =>
   await expect
     .element(studio.getByRole('log').getByRole('button', { name: 'Undo', exact: true }))
     .not.toBeInTheDocument();
+});
+
+it('restoring shows Connecting until the saved connection is ready, without first-run controls', async () => {
+  const release = Promise.withResolvers<Response>();
+  let held = false;
+  const studio = await panel([], () =>
+    held ? release.promise : Response.json({ data: [{ id: 'test-model' }] }),
+  );
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'Amazon pulls away from its peers', exact: true }).click();
+  held = true;
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(studio.getByText('Connecting', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .not.toBeInTheDocument();
+  release.resolve(Response.json({ data: [{ id: 'test-model' }] }));
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await expect.element(studio.getByText('Connecting', { exact: true })).not.toBeInTheDocument();
 });

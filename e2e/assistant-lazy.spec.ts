@@ -7,7 +7,8 @@ const PANEL_CHUNK = /\/assets\/AssistantPanel-[^/]+\.js$/;
 const ASSISTANT_CHUNK =
   /\/assets\/(?:AssistantPanel|assistant|vault|loop|openai|anthropic|gemini|genai)[^/]*\.js$/i;
 const VAULT_CODE = /KeyStorageError|This browser can’t remember keys here/;
-const SDK_CODE = /dangerouslyAllowBrowser|generativelanguage\.googleapis\.com/;
+const SDK_CODE = /dangerouslyAllowBrowser/;
+const SDK_CHUNK = /\/assets\/(?:openai-chat|anthropic-messages|gemini)-[^/]+\.js$/;
 
 test('chart load defers the panel chunk and opening it does not fetch an SDK', async ({
   page,
@@ -31,6 +32,7 @@ test('chart load defers the panel chunk and opening it does not fetch an SDK', a
   ).toEqual([]);
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
+  expect(scripts.map(({ url }) => url).filter((url) => SDK_CHUNK.test(url))).toEqual([]);
   expect(scripts.map(({ url }) => url).filter((url) => PANEL_CHUNK.test(url))).toEqual([
     expect.stringMatching(PANEL_CHUNK),
   ]);

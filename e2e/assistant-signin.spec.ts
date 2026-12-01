@@ -8,17 +8,34 @@ const CALLBACK = 'openstudio-openrouter-callback';
 async function setup(page: Page) {
   await openEditor(page);
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Ask for a change in plain words', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }),
+  ).toBeVisible();
 }
 async function provider(context: BrowserContext) {
-  await context.route('https://openrouter.ai/api/v1/key', (route) => route.fulfill({ json: { data: { label: 'test' } } }));
-  await context.route('https://openrouter.ai/api/v1/models', (route) => route.fulfill({ json: { data: [{ id: 'test-model', name: 'Test model', supported_parameters: ['tools'] }] } }));
+  await context.route('https://openrouter.ai/api/v1/key', (route) =>
+    route.fulfill({ json: { data: { label: 'test' } } }),
+  );
+  await context.route('https://openrouter.ai/api/v1/models', (route) =>
+    route.fulfill({
+      json: { data: [{ id: 'test-model', name: 'Test model', supported_parameters: ['tools'] }] },
+    }),
+  );
 }
 function readStorage(page: Page) {
-  return page.evaluate(({ session, callback }) => ({ session: sessionStorage.getItem(session), callback: sessionStorage.getItem(callback) }), { session: SESSION, callback: CALLBACK });
+  return page.evaluate(
+    ({ session, callback }) => ({
+      session: sessionStorage.getItem(session),
+      callback: sessionStorage.getItem(callback),
+    }),
+    { session: SESSION, callback: CALLBACK },
+  );
 }
 
-test('popup survives a severed opener, rejects mismatched state, and exchanges S256 proof', async ({ page, context }) => {
+test('popup survives a severed opener, rejects mismatched state, and exchanges S256 proof', async ({
+  page,
+  context,
+}) => {
   await provider(context);
   await setup(page);
   await page.getByRole('textbox', { name: 'Spend limit in US dollars', exact: true }).fill('12');
@@ -27,7 +44,11 @@ test('popup survives a severed opener, rejects mismatched state, and exchanges S
   let authorization: URL | undefined;
   await context.route('https://openrouter.ai/auth?*', async (route) => {
     authorization = new URL(route.request().url());
-    await route.fulfill({ contentType: 'text/html', headers: { 'Cross-Origin-Opener-Policy': 'same-origin' }, body: '<p>Authorize OpenStudio</p>' });
+    await route.fulfill({
+      contentType: 'text/html',
+      headers: { 'Cross-Origin-Opener-Policy': 'same-origin' },
+      body: '<p>Authorize OpenStudio</p>',
+    });
   });
   const exchanges: { code: string; code_verifier: string; code_challenge_method: string }[] = [];
   await context.route('https://openrouter.ai/api/v1/auth/keys', async (route) => {
@@ -38,32 +59,62 @@ test('popup survives a severed opener, rejects mismatched state, and exchanges S
   await page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
   const popup = await popupReady;
   await expect(popup.getByText('Authorize OpenStudio', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Finish in the OpenRouter window', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Finish in the OpenRouter window', exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open OpenRouter in this tab', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Open OpenRouter in this tab', exact: true }),
+  ).toBeVisible();
   if (!authorization) throw new Error('The popup did not reach OpenRouter.');
   const parameters = authorization.searchParams;
   const callbackUrl = new URL('openrouter-callback.html', page.url());
-  expect(Object.fromEntries(parameters)).toEqual({ callback_url: callbackUrl.href, code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), code_challenge_method: 'S256', limit: '12', expiration: '7-days', key_label: 'OpenStudio', state: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) });
+  expect(Object.fromEntries(parameters)).toEqual({
+    callback_url: callbackUrl.href,
+    code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    code_challenge_method: 'S256',
+    limit: '12',
+    expiration: '7-days',
+    key_label: 'OpenStudio',
+    state: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+  });
   await page.evaluate((state) => {
     const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
-    channel.postMessage({ code: 'forged-code', state: 'wrong-state' }); channel.close();
+    channel.postMessage({ code: 'forged-code', state: 'wrong-state' });
+    channel.close();
   }, parameters.get('state'));
-  await expect(page.getByRole('heading', { name: 'Finish in the OpenRouter window', exact: true })).toBeVisible();
-  callbackUrl.search = new URLSearchParams({ code: 'valid-popup-code', state: parameters.get('state') ?? '' }).toString();
+  await expect(
+    page.getByRole('heading', { name: 'Finish in the OpenRouter window', exact: true }),
+  ).toBeVisible();
+  callbackUrl.search = new URLSearchParams({
+    code: 'valid-popup-code',
+    state: parameters.get('state') ?? '',
+  }).toString();
   await popup.goto(callbackUrl.href);
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
-  expect(exchanges).toEqual([{ code: 'valid-popup-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), code_challenge_method: 'S256' }]);
+  expect(exchanges).toEqual([
+    {
+      code: 'valid-popup-code',
+      code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      code_challenge_method: 'S256',
+    },
+  ]);
   expect(await readStorage(page)).toEqual({ session: null, callback: null });
   expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({});
   const proof = await page.evaluate(async (verifier) => {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
-    return btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    return btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
   }, exchanges[0].code_verifier);
   expect(parameters.get('code_challenge')).toBe(proof);
 });
 
-test('same-tab sign-in saves and returns to the actual chart, then exchanges once', async ({ page, context }) => {
+test('same-tab sign-in saves and returns to the actual chart, then exchanges once', async ({
+  page,
+  context,
+}) => {
   await provider(context);
   await setup(page);
   const returnTo = page.url();
@@ -88,47 +139,79 @@ test('same-tab sign-in saves and returns to the actual chart, then exchanges onc
   expect(authorization.searchParams.get('limit')).toBe('10');
   expect(authorization.searchParams.get('expiration')).toBe('30-days');
   const callbackUrl = new URL(authorization.searchParams.get('callback_url') ?? '');
-  callbackUrl.search = new URLSearchParams({ code: 'same-tab-code', state: 'wrong-state' }).toString();
+  callbackUrl.search = new URLSearchParams({
+    code: 'same-tab-code',
+    state: 'wrong-state',
+  }).toString();
   await page.goto(callbackUrl.href);
-  await expect(page.getByRole('status')).toHaveText('OpenRouter sign-in did not match this tab. Return to OpenStudio to start sign-in again.');
+  await expect(page.getByRole('status')).toHaveText(
+    'OpenRouter sign-in did not match this tab. Return to OpenStudio to start sign-in again.',
+  );
   const saved = JSON.parse((await readStorage(page)).session ?? 'null');
-  expect(saved).toEqual({ verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), state: authorization.searchParams.get('state'), returnTo });
+  expect(saved).toEqual({
+    verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    state: authorization.searchParams.get('state'),
+    returnTo,
+  });
   callbackUrl.searchParams.set('state', saved.state);
   await page.goto(callbackUrl.href);
   await expect(page).toHaveURL(returnTo);
-  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await expect(page.getByText(/remembered on this device/)).toBeVisible();
   expect(await readStorage(page)).toEqual({ session: null, callback: null });
   expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({});
-  expect(exchanges).toEqual([{ code: 'same-tab-code', code_verifier: saved.verifier, code_challenge_method: 'S256' }]);
+  expect(exchanges).toEqual([
+    { code: 'same-tab-code', code_verifier: saved.verifier, code_challenge_method: 'S256' },
+  ]);
   await page.getByRole('button', { name: 'Close the assistant', exact: true }).click();
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
-  expect(exchanges).toEqual([{ code: 'same-tab-code', code_verifier: saved.verifier, code_challenge_method: 'S256' }]);
+  expect(exchanges).toEqual([
+    { code: 'same-tab-code', code_verifier: saved.verifier, code_challenge_method: 'S256' },
+  ]);
 });
 
-test('Cancel aborts the waiting sign-in, and a fresh popup discards stale handshake storage', async ({ page, context }) => {
+test('Cancel aborts the waiting sign-in, and a fresh popup discards stale handshake storage', async ({
+  page,
+  context,
+}) => {
   await provider(context);
   await setup(page);
-  await context.route('https://openrouter.ai/auth?*', (route) => route.fulfill({ contentType: 'text/html', body: '<p>Authorize OpenStudio</p>' }));
+  await context.route('https://openrouter.ai/auth?*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Authorize OpenStudio</p>' }),
+  );
   const popupReady = context.waitForEvent('page');
   await page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
   const popup = await popupReady;
   await expect(popup.getByText('Authorize OpenStudio', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect.poll(() => popup.isClosed()).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Ask for a change in plain words', exact: true })).toBeVisible();
-  await page.evaluate(({ session, callback }) => {
-    sessionStorage.setItem(session, JSON.stringify({ verifier: 'a'.repeat(43), state: 'stale-state', returnTo: location.href }));
-    sessionStorage.setItem(callback, JSON.stringify({ code: 'stale-code', state: 'stale-state' }));
-    sessionStorage.setItem('unrelated', 'keep');
-  }, { session: SESSION, callback: CALLBACK });
+  await expect(
+    page.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }),
+  ).toBeVisible();
+  await page.evaluate(
+    ({ session, callback }) => {
+      sessionStorage.setItem(
+        session,
+        JSON.stringify({ verifier: 'a'.repeat(43), state: 'stale-state', returnTo: location.href }),
+      );
+      sessionStorage.setItem(
+        callback,
+        JSON.stringify({ code: 'stale-code', state: 'stale-state' }),
+      );
+      sessionStorage.setItem('unrelated', 'keep');
+    },
+    { session: SESSION, callback: CALLBACK },
+  );
   await context.unroute('https://openrouter.ai/auth?*');
   await context.route('https://openrouter.ai/auth?*', async (route) => {
     const authorization = new URL(route.request().url());
     const callback = new URL(authorization.searchParams.get('callback_url') ?? '');
-    callback.search = new URLSearchParams({ code: 'fresh-code', state: authorization.searchParams.get('state') ?? '' }).toString();
+    callback.search = new URLSearchParams({
+      code: 'fresh-code',
+      state: authorization.searchParams.get('state') ?? '',
+    }).toString();
     await route.fulfill({ status: 302, headers: { Location: callback.href } });
   });
   const exchanges: unknown[] = [];
@@ -138,7 +221,68 @@ test('Cancel aborts the waiting sign-in, and a fresh popup discards stale handsh
   });
   await page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
-  expect(exchanges).toEqual([{ code: 'fresh-code', code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), code_challenge_method: 'S256' }]);
+  expect(exchanges).toEqual([
+    {
+      code: 'fresh-code',
+      code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      code_challenge_method: 'S256',
+    },
+  ]);
   expect(await readStorage(page)).toEqual({ session: null, callback: null });
-  expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({ unrelated: 'keep' });
+  expect(await page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)))).toEqual({
+    unrelated: 'keep',
+  });
+});
+
+// Boundary: an exchanged callback key survives the originating editor being unmounted.
+test('an in-flight same-tab exchange keeps its key after leaving the chart', async ({
+  page,
+  context,
+}) => {
+  await provider(context);
+  await setup(page);
+  await page.getByText('Remember on this device', { exact: true }).click();
+  let authorization: URL | undefined;
+  await context.route('https://openrouter.ai/auth?*', async (route) => {
+    authorization = new URL(route.request().url());
+    await route.fulfill({ contentType: 'text/html', body: '<p>Authorize this tab</p>' });
+  });
+  const received = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const exchanges: unknown[] = [];
+  await context.route('https://openrouter.ai/api/v1/auth/keys', async (route) => {
+    exchanges.push(route.request().postDataJSON());
+    received.resolve();
+    await release.promise;
+    await route.fulfill({ json: { key: 'sk-or-v1-test0000' } });
+  });
+  const popupReady = context.waitForEvent('page');
+  await page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+  const popup = await popupReady;
+  await expect(popup.getByText('Authorize this tab', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Open OpenRouter in this tab', exact: true }).click();
+  await expect(page.getByText('Authorize this tab', { exact: true })).toBeVisible();
+  if (!authorization) throw new Error('Same-tab authorization did not begin.');
+  const callback = new URL(authorization.searchParams.get('callback_url') ?? '');
+  callback.search = new URLSearchParams({
+    code: 'held-code',
+    state: authorization.searchParams.get('state') ?? '',
+  }).toString();
+  await page.goto(callback.href);
+  await received.promise;
+  await page.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  const response = page.waitForResponse('https://openrouter.ai/api/v1/auth/keys');
+  release.resolve();
+  await (await response).finished();
+  await page.getByRole('link', { name: 'Amazon pulls away from its peers', exact: true }).click();
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await expect(page.getByText(/remembered on this device/)).toBeVisible();
+  expect(exchanges).toEqual([
+    {
+      code: 'held-code',
+      code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      code_challenge_method: 'S256',
+    },
+  ]);
 });

@@ -190,11 +190,43 @@ it('change links open Annotate and reveal Refine sections, and undo clears the m
     .element(studio.getByRole('tab', { name: 'Refine', exact: true }))
     .toHaveAttribute('aria-selected', 'true');
   await expect
-    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }).first())
+    .element(
+      studio
+        .getByRole('heading', { name: 'Vertical axis Clear the mark', exact: true })
+        .getByRole('button', { name: 'Clear the mark', exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
     .toBeVisible();
   await expect
     .element(studio.getByRole('button', { name: /^Vertical axis/ }))
     .toHaveAttribute('aria-expanded', 'true');
+  await expect
+    .element(
+      studio
+        .getByRole('heading', { name: /^Horizontal axis/ })
+        .getByRole('button', { name: 'Clear the mark' }),
+    )
+    .not.toBeInTheDocument();
+  await expect
+    .element(
+      studio.log.getByRole('button', {
+        name: 'Set the vertical axis title to “Income”',
+        exact: true,
+      }),
+    )
+    .toHaveAttribute('aria-current', 'true');
+  await expect
+    .poll(
+      () =>
+        getComputedStyle(
+          studio.log
+            .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
+            .element(),
+        ).fontWeight,
+    )
+    .toBe('600');
   await studio.getByRole('button', { name: /^Vertical axis/ }).click();
   await studio.log
     .getByRole('button', { name: 'Set the vertical axis title to “Income”', exact: true })
@@ -208,20 +240,29 @@ it('change links open Annotate and reveal Refine sections, and undo clears the m
     .not.toBeInTheDocument();
 });
 
-it('Enter during IME composition keeps the draft without sending', async () => {
-  const studio = await connected([]);
-  await studio.request.fill('日本語');
-  studio.request.element().dispatchEvent(
-    new KeyboardEvent('keydown', {
-      key: 'Enter',
-      bubbles: true,
-      isComposing: true,
-      cancelable: true,
-    }),
-  );
-  await expect.element(studio.request).toHaveValue('日本語');
-  await expect.element(studio.log).toHaveTextContent('');
-});
+for (const composition of [
+  { isComposing: true, keyCode: 13 },
+  { isComposing: false, keyCode: 229 },
+]) {
+  it(`IME Enter (${composition.keyCode}) keeps the draft without sending`, async () => {
+    const studio = await connected([]);
+    await studio.request.fill('日本語');
+    studio.request.element().dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        ...composition,
+      }),
+    );
+    await studio.userEvent.keyboard('の');
+    await expect.element(studio.request).toHaveValue('日本語の');
+    await expect
+      .element(studio.log.getByRole('article', { name: 'Your request' }))
+      .not.toBeInTheDocument();
+    await expect.poll(() => studio.log.element().textContent).toBe('');
+  });
+}
 
 it('a manual inspector edit stops a reply without taking focus out of that field', async () => {
   const live = held();

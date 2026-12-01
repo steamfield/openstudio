@@ -281,6 +281,22 @@ describe('selected chart parts', () => {
       selectedPart: null,
     });
   });
+  it('a repeated canvas selection clears an assistant mark once', () => {
+    const selected = run(initialEditorState(), { type: 'partSelected', part });
+    const marked = {
+      ...selected,
+      markedChange: {
+        operation: 'axis.setTitle' as const,
+        key: 'press',
+        replyId: 'reply',
+        changeIndex: 0,
+        ref: 'axis:y',
+      },
+    };
+    const cleared = run(marked, { type: 'partSelected', part });
+    expect(cleared).toEqual(selected);
+    expect(run(cleared, { type: 'partSelected', part })).toBe(cleared);
+  });
   it('preserves identity for the same ordered placement report', () => {
     const start = initialEditorState();
     const placed = run(start, { type: 'placementReported', ids: ['a', 'b'] });

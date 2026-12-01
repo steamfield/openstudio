@@ -65,6 +65,8 @@ export interface SentPreview {
 
 /** Everything the panel renders. */
 export interface AssistantView {
+  /** True while the kept connection is being restored. */
+  restoring: boolean;
   connection: Connection;
   connectError?: string;
   transcript: Transcript;
@@ -258,6 +260,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let transcript: Transcript = initial.transcript;
   let sendRows = initial.sendRows;
   let running = false;
+  let restoring = false;
   let suggestions: AssistantView['suggestions'];
   let costUsd: number | undefined;
   let activeClient: ModelClient | null = null;
@@ -284,6 +287,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       !running && isUndoTargetCurrent(undoTarget, editorState) ? undoTarget.replyId : undefined;
     if (
       cachedView !== null &&
+      cachedView.restoring === restoring &&
       cachedView.connection === connection &&
       cachedView.connectError === connectError &&
       cachedView.transcript === transcript &&
@@ -297,6 +301,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return cachedView;
     }
     cachedView = {
+      restoring,
       connection,
       ...(connectError === undefined ? {} : { connectError }),
       transcript,
@@ -409,40 +414,47 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   async function restore(): Promise<void> {
-    const { epoch, signal } = nextConnectAttempt();
-    const kept = await firstKeptKey();
-    if (epoch !== connectEpoch) return;
-    if (!kept) {
-      await announceVaultSessionState();
-      return;
-    }
-    connection = { state: 'checking', provider: kept.provider };
-    connectError = undefined;
+    restoring = true;
     notify();
     try {
-      const client = await createModelClient(kept.provider, {
-        key: kept.key,
-        ...(kept.baseUrl ? { baseUrl: kept.baseUrl } : {}),
-      });
+      const { epoch, signal } = nextConnectAttempt();
+      const kept = await firstKeptKey();
       if (epoch !== connectEpoch) return;
-      const { models, model } = await resolveRestoreModels(client, kept, signal);
-      if (epoch !== connectEpoch) return;
-      const keyLine: KeyLine = {
-        provider: kept.provider,
-        label: kept.label,
-        remembered: kept.remembered,
-        ...(kept.baseUrl === undefined ? {} : { baseUrl: kept.baseUrl }),
-      };
-      activeClient = client;
-      connection = { state: 'connected', key: keyLine, models, model };
+      if (!kept) {
+        await announceVaultSessionState();
+        return;
+      }
+      connection = { state: 'checking', provider: kept.provider };
       connectError = undefined;
-      lastChoice = { provider: kept.provider, model };
-      conversationModel = { provider: kept.provider, model };
-      await announceVaultSessionState();
       notify();
-    } catch (error) {
-      if (epoch !== connectEpoch || signal.aborted) return;
-      failConnection(error, kept.provider, kept.baseUrl);
+      try {
+        const client = await createModelClient(kept.provider, {
+          key: kept.key,
+          ...(kept.baseUrl ? { baseUrl: kept.baseUrl } : {}),
+        });
+        if (epoch !== connectEpoch) return;
+        const { models, model } = await resolveRestoreModels(client, kept, signal);
+        if (epoch !== connectEpoch) return;
+        const keyLine: KeyLine = {
+          provider: kept.provider,
+          label: kept.label,
+          remembered: kept.remembered,
+          ...(kept.baseUrl === undefined ? {} : { baseUrl: kept.baseUrl }),
+        };
+        activeClient = client;
+        connection = { state: 'connected', key: keyLine, models, model };
+        connectError = undefined;
+        lastChoice = { provider: kept.provider, model };
+        conversationModel = { provider: kept.provider, model };
+        await announceVaultSessionState();
+        notify();
+      } catch (error) {
+        if (epoch !== connectEpoch || signal.aborted) return;
+        failConnection(error, kept.provider, kept.baseUrl);
+        notify();
+      }
+    } finally {
+      restoring = false;
       notify();
     }
   }

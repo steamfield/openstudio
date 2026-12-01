@@ -1,6 +1,8 @@
 /** Runs editor operations and dispatches their changes and refusal notices. */
 
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
+import { callRef } from '@openstudio/core/assistant/call-ref';
+import { formatRef } from '@openstudio/core/chart-ref';
 import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
@@ -129,8 +131,10 @@ export function applyAssistantCall(
     commit(deps, applied, project, group, recordedLabel);
     reply.recorded = split || nextHistory.group === baseGroup;
   }
+  const ref = callRef(call, applied.project);
   return {
     ok: true,
+    ...(ref ? { ref: formatRef(ref) } : {}),
     label: applied.label,
     ...(applied.notice !== undefined && { notice: applied.notice }),
   };

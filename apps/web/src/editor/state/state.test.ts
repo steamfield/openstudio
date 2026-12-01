@@ -286,7 +286,12 @@ it('stores a placement tool and clears it only when leaving Annotate or opening 
 });
 
 describe('assistant change marks', () => {
-  const change = { operation: 'axis.setTitle', key: 'press-1' } as const;
+  const change = {
+    operation: 'axis.setTitle',
+    key: 'press-1',
+    replyId: 'reply-1',
+    changeIndex: 0,
+  } as const;
   it('marks a section in a viewer without changing the chart or arming autosave', () => {
     const state = { ...initialEditorState(), access: 'viewer' as const };
     expect(editorReducer(state, { type: 'changeMarked', change })).toEqual({

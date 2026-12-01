@@ -202,7 +202,11 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     const reply = newReply('reply-three');
 
     const added = applyAssistantCall(harness.deps, addPeakNoteCall(), reply);
-    expect(added).toEqual({ ok: true, label: 'Add the note “Peak”' });
+    expect(added).toEqual({
+      ok: true,
+      label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(harness.state().history.present)}`,
+    });
     expect(reply.recorded).toBe(true);
 
     const noteId = firstNoteId(harness.state().history.present);
@@ -214,7 +218,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
       },
       reply,
     );
-    expect(moved).toEqual({ ok: true, label: 'Move the note “Peak”' });
+    expect(moved).toEqual({ ok: true, label: 'Move the note “Peak”', ref: `annotation:${noteId}` });
 
     const switched = applyAssistantCall(
       harness.deps,
@@ -254,7 +258,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
         { name: 'text.set', input: { key: 'title', text: 'Temporary title' } },
         reply,
       ),
-    ).toEqual({ ok: true, label: 'Set the title to “Temporary title”' });
+    ).toEqual({ ok: true, label: 'Set the title to “Temporary title”', ref: 'chrome:title' });
     expect(reply.recorded).toBe(true);
 
     expect(
@@ -263,7 +267,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
         { name: 'text.set', input: { key: 'title', text: INITIAL_TITLE } },
         reply,
       ),
-    ).toEqual({ ok: true, label: `Set the title to “${INITIAL_TITLE}”` });
+    ).toEqual({ ok: true, label: `Set the title to “${INITIAL_TITLE}”`, ref: 'chrome:title' });
     expect(reply.recorded).toBe(false);
     expect(harness.state().history.past).toEqual([]);
     expect(harness.state().history.present).toEqual(initial);
@@ -271,6 +275,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     expect(applyAssistantCall(harness.deps, addPeakNoteCall(), reply)).toEqual({
       ok: true,
       label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(harness.state().history.present)}`,
     });
     expect(reply.recorded).toBe(true);
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
@@ -291,7 +296,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
         { name: 'text.set', input: { key: 'title', text: INITIAL_TITLE } },
         reply,
       ),
-    ).toEqual({ ok: true, label: `Set the title to “${INITIAL_TITLE}”` });
+    ).toEqual({ ok: true, label: `Set the title to “${INITIAL_TITLE}”`, ref: 'chrome:title' });
     expect(reply.recorded).toBe(false);
     expect(harness.state().history.past).toEqual([]);
     expect(harness.state().history.group).toBeUndefined();
@@ -299,6 +304,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     expect(applyAssistantCall(harness.deps, addPeakNoteCall(), reply)).toEqual({
       ok: true,
       label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(harness.state().history.present)}`,
     });
     expect(reply.recorded).toBe(true);
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
@@ -316,6 +322,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     expect(applyAssistantCall(harness.deps, addPeakNoteCall(), reply)).toEqual({
       ok: true,
       label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(harness.state().history.present)}`,
     });
     const noteId = firstNoteId(harness.state().history.present);
 
@@ -335,7 +342,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
         },
         reply,
       ),
-    ).toEqual({ ok: true, label: 'Move the note “Peak”' });
+    ).toEqual({ ok: true, label: 'Move the note “Peak”', ref: `annotation:${noteId}` });
 
     expect(
       applyAssistantCall(
@@ -369,7 +376,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
       { name: 'text.set', input: { key: 'title', text: 'First' } },
       reply,
     );
-    expect(first).toEqual({ ok: true, label: 'Set the title to “First”' });
+    expect(first).toEqual({ ok: true, label: 'Set the title to “First”', ref: 'chrome:title' });
 
     const beforeMismatch = harness.state();
     harness.commands.closeEditGroup('other-group');
@@ -384,7 +391,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
       { name: 'text.set', input: { key: 'title', text: 'Second' } },
       reply,
     );
-    expect(second).toEqual({ ok: true, label: 'Set the title to “Second”' });
+    expect(second).toEqual({ ok: true, label: 'Set the title to “Second”', ref: 'chrome:title' });
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
       'Assistant: Set the title to “First”',
       'Assistant: Set the title to “Second”',
@@ -398,7 +405,11 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     const reply = newReply('reply-undo');
 
     const first = applyAssistantCall(harness.deps, addPeakNoteCall(), reply);
-    expect(first).toEqual({ ok: true, label: 'Add the note “Peak”' });
+    expect(first).toEqual({
+      ok: true,
+      label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(harness.state().history.present)}`,
+    });
 
     const noteId = firstNoteId(harness.state().history.present);
     const second = applyAssistantCall(
@@ -406,7 +417,11 @@ describe('applyAssistantCall and undoAssistantReply', () => {
       { name: 'annotation.update', input: { ref: `annotation:${noteId}`, changes: { y: '450' } } },
       reply,
     );
-    expect(second).toEqual({ ok: true, label: 'Move the note “Peak”' });
+    expect(second).toEqual({
+      ok: true,
+      label: 'Move the note “Peak”',
+      ref: `annotation:${noteId}`,
+    });
 
     expect(undoAssistantReply(harness.deps, 'other-reply')).toBe(false);
     expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
@@ -427,7 +442,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
         { name: 'text.set', input: { key: 'title', text: 'Assistant title' } },
         replyTwo,
       ),
-    ).toEqual({ ok: true, label: 'Set the title to “Assistant title”' });
+    ).toEqual({ ok: true, label: 'Set the title to “Assistant title”', ref: 'chrome:title' });
     expect(
       harness.commands.apply({ name: 'text.set', input: { key: 'title', text: 'Manual title' } }),
     ).toBe(true);
@@ -446,7 +461,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
         { name: 'text.set', input: { key: 'title', text: 'Closed reply' } },
         replyClosed,
       ),
-    ).toEqual({ ok: true, label: 'Set the title to “Closed reply”' });
+    ).toEqual({ ok: true, label: 'Set the title to “Closed reply”', ref: 'chrome:title' });
     const afterClosed = structuredClone(harness.state().history.present);
     harness.commands.closeEditGroup('assistant:reply-already-closed');
     expect(undoAssistantReply(harness.deps, 'reply-already-closed')).toBe(false);
@@ -461,6 +476,7 @@ describe('applyAssistantCall and undoAssistantReply', () => {
     expect(editor().applyAssistantCall(addPeakNoteCall(), reply)).toEqual({
       ok: true,
       label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(editor().commandDeps.getState().history.present)}`,
     });
     await expect.element(undoButton).toHaveAccessibleDescription('Assistant: Add the note “Peak”');
     const afterAdd = structuredClone(editor().state.history.present);
@@ -516,6 +532,7 @@ describe('DraftTextField during an assistant reply', () => {
     expect(editor().applyAssistantCall(addPeakNoteCall(), reply)).toEqual({
       ok: true,
       label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(editor().commandDeps.getState().history.present)}`,
     });
     await expect.element(undoButton).toHaveAccessibleDescription('Assistant: Add the note “Peak”');
 
@@ -531,7 +548,7 @@ describe('DraftTextField during an assistant reply', () => {
         },
         reply,
       ),
-    ).toEqual({ ok: true, label: 'Move the note “Peak”' });
+    ).toEqual({ ok: true, label: 'Move the note “Peak”', ref: `annotation:${noteId}` });
     await expect
       .poll(() => chartOf(editor().state.history.present.spec)?.annotations)
       .toEqual([{ id: noteId, type: 'text', x: '2024', y: 525, text: 'Peak' }]);
@@ -567,6 +584,7 @@ describe('DraftTextField during an assistant reply', () => {
     expect(editor().applyAssistantCall(addPeakNoteCall(), reply)).toEqual({
       ok: true,
       label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(editor().commandDeps.getState().history.present)}`,
     });
     await expect.element(undoButton).toHaveAccessibleDescription('Assistant: Add the note “Peak”');
     const noteId = firstNoteId(editor().state.history.present);
@@ -586,7 +604,7 @@ describe('DraftTextField during an assistant reply', () => {
         },
         reply,
       ),
-    ).toEqual({ ok: true, label: 'Move the note “Peak”' });
+    ).toEqual({ ok: true, label: 'Move the note “Peak”', ref: `annotation:${noteId}` });
     await expect
       .poll(() => chartOf(editor().state.history.present.spec)?.annotations)
       .toEqual([{ id: noteId, type: 'text', x: '2024', y: 525, text: 'Peak' }]);
@@ -623,6 +641,7 @@ describe('DraftTextField during an assistant reply', () => {
     expect(editor().applyAssistantCall(addPeakNoteCall(), reply)).toEqual({
       ok: true,
       label: 'Add the note “Peak”',
+      ref: `annotation:${firstNoteId(editor().commandDeps.getState().history.present)}`,
     });
     await expect.element(undoButton).toHaveAccessibleDescription('Assistant: Add the note “Peak”');
 
@@ -642,7 +661,7 @@ describe('DraftTextField during an assistant reply', () => {
         { name: 'text.set', input: { key: 'title', text: 'Stacked area revenue' } },
         reply,
       ),
-    ).toEqual({ ok: true, label: 'Set the title to “Stacked area revenue”' });
+    ).toEqual({ ok: true, label: 'Set the title to “Stacked area revenue”', ref: 'chrome:title' });
     await expect
       .poll(() => editor().state.history.present.spec.chrome?.title)
       .toBe('Stacked area revenue');

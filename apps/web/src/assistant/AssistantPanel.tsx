@@ -2,9 +2,10 @@
 
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
-import { formatRef, refLabel } from '@openstudio/core/chart-ref';
-import { useCallback, useState } from 'react';
+import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
+import { AssistantDisplayContext } from '../editor/assistant-display';
 import { useEditor } from '../editor/EditorProvider';
 import { changeSection } from '../steps/visualize/change-section';
 import { Button, Field, Notice, Select, TextField } from '../ui';
@@ -13,6 +14,7 @@ import { Conversation } from './Conversation';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
 import { useAssistant } from './useAssistant';
+import { useFinishSignIn } from './useSignIn';
 
 /** What the shell passes the panel. */
 export interface AssistantPanelProps {
@@ -25,9 +27,18 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
   const editor = useEditor();
   const [draft, setDraft] = useState('');
   const [showSent, setShowSent] = useState(false);
-  const [currentChange, setCurrentChange] = useState<ReplyChange>();
+  const panelRef = useRef<HTMLElement>(null);
+  const display = useContext(AssistantDisplayContext);
+  const signInError = useFinishSignIn(session);
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
+  const hasTranscript = view.transcript.entries.length > 0;
+  const showingSetup = !view.restoring && !connected;
+  const setSetupVisible = display?.setSetupVisible;
+  useEffect(() => {
+    setSetupVisible?.(showingSetup);
+    return () => setSetupVisible?.(false);
+  }, [showingSetup, setSetupVisible]);
   const context = {
     selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
   };
@@ -37,29 +48,47 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
     void bottom.scrollToBottom({ animation: 'instant' });
   }
   const openChange = useCallback(
-    (change: ReplyChange) => {
-      setCurrentChange(change);
+    (replyId: string, changeIndex: number, change: ReplyChange) => {
+      if (change.ref) {
+        try {
+          parseRef(change.ref);
+        } catch (cause) {
+          if (!(cause instanceof Error)) throw cause;
+          editor.dispatch({
+            type: 'noticeShown',
+            message: 'This change no longer identifies a chart part.',
+          });
+          return;
+        }
+      }
       editor.dispatch({
         type: 'changeMarked',
-        change: { operation: change.operation, key: crypto.randomUUID() },
+        change: {
+          operation: change.operation,
+          key: crypto.randomUUID(),
+          replyId,
+          changeIndex,
+          ref: change.ref,
+        },
       });
       const target = changeSection(change.operation, editor.spec);
-      const area = change.operation.split('.')[0];
-      editor.navigate(
-        area === 'data' || area === 'recipe'
-          ? { name: 'data' }
-          : { name: 'visualize', tab: target.tab },
-      );
+      if (target?.route) editor.navigate(target.route);
     },
     [editor.dispatch, editor.navigate, editor.spec],
   );
   return (
-    <section aria-label="Assistant" className="flex h-full min-h-0 flex-col bg-canvas">
+    <section
+      ref={panelRef}
+      aria-label="Assistant"
+      className="flex h-full min-h-0 flex-col bg-canvas"
+    >
       <header className="flex min-h-10 items-center gap-2 border-b border-line pr-1 pl-3">
-        <h2 className="type-label-strong flex-1 text-ink">Assistant</h2>
+        <h2 className="type-body-strong flex-1 text-ink">Assistant</h2>
         <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
       </header>
-      {!connected && (
+      {view.restoring && <p className="type-caption p-3 text-muted">Connecting</p>}
+      {signInError && <Notice tone="danger" title={signInError} />}
+      {showingSetup && (
         <div className="min-h-0 flex-1 overflow-auto">
           <SetupCard
             view={view}
@@ -68,14 +97,14 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
           />
         </div>
       )}
-      {(connected || view.transcript.entries.length > 0) && (
+      {!view.restoring && (connected || hasTranscript) && (
         <Conversation
           entries={view.transcript.entries}
           bottom={bottom}
           undoReplyId={view.readOnly ? undefined : view.undoReplyId}
           onUndo={session.undo}
           onChange={openChange}
-          currentChange={editor.state.markedChange ? currentChange : undefined}
+          markedChange={editor.state.markedChange ?? undefined}
         />
       )}
       {view.suggestions && (
@@ -93,27 +122,30 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
           ))}
         </div>
       )}
-      {!connected && (
+      {!view.restoring && !connected && hasTranscript && (
         <div className="px-3">
           <Notice title="The assistant needs a connection. Everything else works offline." />
         </div>
       )}
-      <Composer
-        value={draft}
-        selected={
-          editor.state.selectedPart
-            ? refLabel(editor.state.selectedPart, editor.state.history.present)
-            : undefined
-        }
-        onChange={setDraft}
-        disabled={!connected || view.readOnly}
-        running={view.running}
-        sendRows={view.sendRows}
-        onSend={send}
-        onStop={session.stop}
-        onRows={session.setSendRows}
-        onPreview={() => setShowSent(true)}
-      />
+      {!view.restoring && (connected || hasTranscript) && (
+        <Composer
+          panelRef={panelRef}
+          value={draft}
+          selected={
+            editor.state.selectedPart
+              ? refLabel(editor.state.selectedPart, editor.state.history.present)
+              : undefined
+          }
+          onChange={setDraft}
+          disabled={!connected || view.readOnly}
+          running={view.running}
+          sendRows={view.sendRows}
+          onSend={send}
+          onStop={session.stop}
+          onRows={session.setSendRows}
+          onPreview={() => setShowSent(true)}
+        />
+      )}
       {connected && (
         <footer className="flex flex-col gap-1 border-t border-line px-3 py-2">
           {connected.key.provider === 'custom' ? (
@@ -149,7 +181,7 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
       )}
       {showSent && (
         <SentDialog
-          preview={session.preview(draft, context)}
+          preview={session.preview(draft.trim(), context)}
           provider={connected ? PROVIDERS[connected.key.provider].label : undefined}
           onClose={() => setShowSent(false)}
         />

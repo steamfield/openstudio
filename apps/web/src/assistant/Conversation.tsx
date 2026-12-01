@@ -11,8 +11,8 @@ export interface ConversationProps {
   entries: TranscriptEntry[];
   undoReplyId?: string;
   onUndo(id: string): void;
-  onChange(change: ReplyChange): void;
-  currentChange?: ReplyChange;
+  onChange(replyId: string, index: number, change: ReplyChange): void;
+  markedChange?: { replyId: string; changeIndex: number };
   bottom: ReturnType<typeof useStickToBottom>;
 }
 
@@ -21,12 +21,12 @@ const Entry = memo(function Entry({
   entry,
   onUndo,
   onChange,
-  currentChange,
+  markedChange,
 }: {
   entry: TranscriptEntry;
   onUndo?: () => void;
-  onChange(change: ReplyChange): void;
-  currentChange?: ReplyChange;
+  onChange(replyId: string, index: number, change: ReplyChange): void;
+  markedChange?: { replyId: string; changeIndex: number };
 }) {
   if (entry.role === 'divider')
     return <p className="type-caption border-t border-line pt-2 text-muted">{entry.text}</p>;
@@ -47,7 +47,13 @@ const Entry = memo(function Entry({
       {entry.role === 'assistant' && (
         <>
           {entry.changes.length > 0 && (
-            <ReplyChanges changes={entry.changes} current={currentChange} onChange={onChange} />
+            <ReplyChanges
+              changes={entry.changes}
+              currentIndex={
+                markedChange?.replyId === entry.id ? markedChange.changeIndex : undefined
+              }
+              onChange={(index, change) => onChange(entry.id, index, change)}
+            />
           )}
           {entry.status === 'running' && (
             <output aria-label="Working" className="type-caption text-muted">
@@ -71,7 +77,7 @@ export function Conversation({
   undoReplyId,
   onUndo,
   onChange,
-  currentChange,
+  markedChange,
   bottom,
 }: ConversationProps) {
   const previousScrollTop = useRef(0);
@@ -102,7 +108,7 @@ export function Conversation({
               key={entry.id}
               entry={entry}
               onChange={onChange}
-              currentChange={currentChange}
+              markedChange={markedChange}
               onUndo={
                 !running &&
                 entry === latest &&
