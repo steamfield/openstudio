@@ -1,0 +1,124 @@
+import { expect, it } from 'vitest';
+import { fixture, withRows } from '../../test/assistant-fixtures';
+import { checkDraftingCall, checkFigures, DRAFTING_OPERATIONS, type FigureCheck } from './figures';
+
+const revenue = fixture('revenue');
+const source = { project: revenue, computed: [] };
+function expectRefusal(result: FigureCheck, figure: string) {
+  const escaped = figure.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  expect(result).toEqual({
+    ok: false,
+    figure,
+    message: expect.stringMatching(new RegExp(`(?:“${escaped}”|"${escaped}"|'${escaped}')`)),
+  });
+}
+
+it('accepts text with no numbers', () => {
+  expect(checkFigures('Revenue increased', source)).toEqual({ ok: true });
+});
+
+it('accepts a number equal to a data value', () => {
+  expect(checkFigures('Revenue was 280', source)).toEqual({ ok: true });
+});
+
+it('uses the column display precision and rejects the neighboring displayed value', () => {
+  const project = withRows([{ Month: 'January', Visits: 16.25 }]);
+  if (!('encoding' in project.spec) || !('y' in project.spec.encoding) || !project.spec.encoding.y)
+    throw new Error('Expected y encoding');
+  project.spec.encoding.y.format = '.1f';
+  const formatted = { project, computed: [] };
+  expect(checkFigures('Visits were 16.3', formatted)).toEqual({ ok: true });
+  expectRefusal(checkFigures('Visits were 16.2', formatted), '16.2');
+});
+
+it('accepts a figure from a computation in the same reply', () => {
+  expect(
+    checkFigures('Total was 12345', {
+      project: revenue,
+      computed: [{ columns: ['total'], rows: [{ total: 12345 }], totalRows: 1, truncated: false }],
+    }),
+  ).toEqual({ ok: true });
+});
+
+const special = {
+  project: withRows([
+    { Month: 'January', Visits: 1234 },
+    { Month: 'February', Visits: -42 },
+    { Month: 'March', Visits: 25 },
+  ]),
+  computed: [],
+};
+it.each([
+  { text: 'Rate was 25%', name: 'percentage' },
+  { text: 'Total was 1,234', name: 'thousands separator' },
+  { text: 'Change was -42', name: 'negative number' },
+  { text: 'Revenue was $1,234', name: 'currency prefix' },
+])('accepts a supported $name', ({ text }) => {
+  expect(checkFigures(text, special)).toEqual({ ok: true });
+});
+
+it('accepts a year from a date column', () => {
+  expect(checkFigures('Revenue in 2019 increased', source)).toEqual({ ok: true });
+});
+
+it('refuses an invented number and quotes the figure', () => {
+  expectRefusal(checkFigures('Revenue was 9999', source), '9999');
+});
+
+it('accepts a number that is part of a column name', () => {
+  const project = withRows([{ Month: 'January', Visits: 420, '2025 target': 1 }]);
+  expect(checkFigures('The 2025 target was met', { project, computed: [] })).toEqual({ ok: true });
+});
+
+it('lists the operations carrying reader-facing prose', () => {
+  expect([...DRAFTING_OPERATIONS].sort()).toEqual([
+    'annotation.add',
+    'annotation.update',
+    'text.set',
+    'text.setAltText',
+  ]);
+});
+
+it('passes a non-drafting operation untouched', () => {
+  expect(checkDraftingCall({ name: 'chartType.choose', input: { type: 'line' } }, source)).toEqual({
+    ok: true,
+  });
+});
+
+it('refuses invented figures in text.set', () => {
+  expectRefusal(
+    checkDraftingCall(
+      { name: 'text.set', input: { key: 'title', text: 'Revenue was 9999' } },
+      source,
+    ),
+    '9999',
+  );
+});
+
+it('checks the note text in annotation.add', () => {
+  expectRefusal(
+    checkDraftingCall(
+      {
+        name: 'annotation.add',
+        input: {
+          draft: { kind: 'text', axis: 'y', x: '2019-01-01', y: '280', text: 'Revenue was 9999' },
+        },
+      },
+      source,
+    ),
+    '9999',
+  );
+});
+
+it('checks the note text in annotation.update', () => {
+  expectRefusal(
+    checkDraftingCall(
+      {
+        name: 'annotation.update',
+        input: { ref: 'annotation:peak', changes: { text: 'Revenue was 9999' } },
+      },
+      source,
+    ),
+    '9999',
+  );
+});
