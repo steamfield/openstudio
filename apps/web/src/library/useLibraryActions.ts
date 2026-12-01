@@ -4,6 +4,7 @@ import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useEffect, useRef, useState } from 'react';
 import { chartHash, DEFAULT_ROUTE } from '../app/routes';
+import { useChartStore } from '../app/StoreProvider';
 import { deleteChart, duplicateChart, restoreChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadChartFile } from './library-download';
@@ -17,6 +18,7 @@ export function openLibraryChart(id: string) {
 
 /** Runs row actions and keeps their notices available to the library screen. */
 export function useLibraryActions(store: ChartStore, refresh: () => void) {
+  const { location: storeLocation } = useChartStore();
   const [problem, setProblem] = useState('');
   const { notice, clearUndo } = useLibraryNotice(store, refresh, setProblem);
   const [undoPending, setUndoPending] = useState(false);
@@ -40,7 +42,7 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
       await action(isCurrent);
     } catch (cause) {
       console.error(description, cause);
-      if (isCurrent()) showProblem(`${description} ${libraryFailureDetail(cause)}`);
+      if (isCurrent()) showProblem(`${description} ${libraryFailureDetail(cause, storeLocation)}`);
     }
   }
 

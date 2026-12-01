@@ -13,7 +13,12 @@ function textsOf(markup: string, tag: string): string[] {
 
 function render(message: string): string {
   return renderToStaticMarkup(
-    createElement(RecoveryScreen, { message, onDownloadDraft() {}, onRestart() {} }),
+    createElement(RecoveryScreen, {
+      message,
+      location: { kind: 'browser' },
+      onDownloadDraft() {},
+      onRestart() {},
+    }),
   );
 }
 

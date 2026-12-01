@@ -13,6 +13,7 @@ declare module 'vitest/browser' {
     localRestart(token: string): Promise<void>;
     localRead(token: string, path: string): Promise<string>;
     localWrite(token: string, path: string, text: string): Promise<void>;
+    localLink(token: string, target: string, path: string): Promise<void>;
     localCharts(token: string): Promise<string[]>;
   }
 }
@@ -31,6 +32,7 @@ export async function localServer() {
     ...tag,
     readFile: (path: string) => commands.localRead(tag.token, path),
     writeFile: (path: string, text: string) => commands.localWrite(tag.token, path, text),
+    link: (target: string, path: string) => commands.localLink(tag.token, target, path),
     listCharts: () => commands.localCharts(tag.token),
     stop: () => commands.localStop(tag.token),
     restart: () => commands.localRestart(tag.token),

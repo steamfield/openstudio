@@ -7,6 +7,9 @@ import { chartTheme } from '@openstudio/core/theme/chart-theme';
 import { thumbnailFor } from './thumbnail';
 import type { ChartMeta } from './types';
 
+/** Why a linked chart file is listed as damaged and cannot be downloaded. */
+export const LINKED_FILE_REASON = 'Linked files are not opened.';
+
 /** The chart's title text, with a fallback for empty titles. */
 export function chartTitle(spec: SupportedSpec): string {
   const title = spec.chrome?.title;

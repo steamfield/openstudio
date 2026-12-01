@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ProxyOptions } from 'vite';
 import type { BrowserCommand } from 'vitest/node';
@@ -63,6 +63,10 @@ export const localServerCommands = {
   >,
   localWrite: (async (_, token: string, path: string, text: string) => {
     await writeFile(await filePath(serverFor(token), path), text, 'utf8');
+  }) satisfies BrowserCommand<[string, string, string]>,
+  localLink: (async (_, token: string, target: string, path: string) => {
+    const server = serverFor(token);
+    await symlink(await filePath(server, target), await filePath(server, path));
   }) satisfies BrowserCommand<[string, string, string]>,
   localCharts: (async (_, token: string) =>
     (await readdir(resolve(serverFor(token).folder, 'charts'))).sort()) satisfies BrowserCommand<

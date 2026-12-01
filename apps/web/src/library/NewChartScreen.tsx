@@ -89,7 +89,7 @@ function isRefusal(cause: unknown): cause is Error {
 }
 
 function useStartChart() {
-  const { store, unavailableReason } = useChartStore();
+  const { store, unavailableReason, location: storeLocation } = useChartStore();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState('');
   const saving = useRef(false);
@@ -128,7 +128,8 @@ function useStartChart() {
       const refusal = isRefusal(cause);
       // A refused file is the author's to fix; only store and unexpected failures are logged.
       if (!refusal) console.error('Could not create the chart.', cause);
-      if (isCurrent()) setFailure(refusal ? cause.message : libraryFailureDetail(cause));
+      if (isCurrent())
+        setFailure(refusal ? cause.message : libraryFailureDetail(cause, storeLocation));
     } finally {
       saving.current = false;
       if (isCurrent()) setPending(false);

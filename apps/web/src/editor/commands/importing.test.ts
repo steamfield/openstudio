@@ -36,6 +36,7 @@ function commandsOver(project: EditorState['history']['present']) {
       navigate: (next) => navigated.push(next),
       chart: {
         store,
+        location: { kind: 'browser' },
         id: 'open',
         route,
         isOpen: true,

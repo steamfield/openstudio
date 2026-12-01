@@ -29,7 +29,7 @@ const notices = {
     },
     {
       title: '1 file in charts was not opened',
-      body: 'Rename them to letters, digits and dashes.',
+      body: 'Rename it to letters, digits and dashes.',
       names: ['bad name.studio.json'],
     },
     {
@@ -48,12 +48,16 @@ it('keeps every existing browser sentence and supplies the board notice splits',
     conflict: 'This chart was changed in another tab.',
     deleted: 'This chart was deleted in another tab.',
     saveFailed: 'This browser could not save the chart.',
+    libraryStopped: 'Chart storage is not working. Reload the page and try again.',
     libraryFull: 'This browser is out of space; download a project or delete charts.',
     libraryConflict: 'This chart changed in another tab. Refresh the list and try again.',
     libraryMissing: 'This chart is no longer in this browser. Refresh the list.',
     creationFull:
       'The chart was not created. This browser is out of space; download a project or delete charts.',
     missing: 'That chart is not in this browser.',
+    recovery:
+      'Download the saved chart from this browser, or start a separate chart from an example.',
+    recoveryMissing: 'No saved chart is available in this browser.',
     dataPrivacy: 'Your data stays in this browser.',
     chartNotFound: 'There is no chart missing in this browser.',
     ...notices,
@@ -68,12 +72,16 @@ it('supplies every folder sentence with the chart folder path', () => {
     conflict: "This chart's file was changed outside this tab.",
     deleted: "This chart's file was deleted or moved.",
     saveFailed: "OpenStudio could not write the chart's file.",
+    libraryStopped: 'OpenStudio on this computer stopped. Start it again, then try again.',
     libraryFull: 'This computer is out of disk space; download a project or delete charts.',
     libraryConflict: 'This chart changed outside this tab. Refresh the list and try again.',
     libraryMissing: 'This chart is no longer in the folder. Refresh the list.',
     creationFull:
       'The chart was not created. This computer is out of disk space; download a project or delete charts.',
     missing: 'That chart is not in the folder.',
+    recovery:
+      'Download the saved chart from the folder, or start a separate chart from an example.',
+    recoveryMissing: 'No saved chart is available in the folder.',
     dataPrivacy: 'Your data stays on this computer.',
     chartNotFound: 'There is no chart missing.',
     ...notices,

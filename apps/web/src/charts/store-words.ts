@@ -1,3 +1,4 @@
+import { LINKED_FILE_REASON } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
 
 /** Copy shared by the library and editor, keyed on where charts live. */
@@ -20,6 +21,9 @@ export function storeWords(location: StoreLocation) {
     saveFailed: folder
       ? "OpenStudio could not write the chart's file."
       : 'This browser could not save the chart.',
+    libraryStopped: folder
+      ? 'OpenStudio on this computer stopped. Start it again, then try again.'
+      : 'Chart storage is not working. Reload the page and try again.',
     libraryFull: folder
       ? 'This computer is out of disk space; download a project or delete charts.'
       : 'This browser is out of space; download a project or delete charts.',
@@ -33,6 +37,12 @@ export function storeWords(location: StoreLocation) {
       ? 'The chart was not created. This computer is out of disk space; download a project or delete charts.'
       : 'The chart was not created. This browser is out of space; download a project or delete charts.',
     missing: folder ? 'That chart is not in the folder.' : 'That chart is not in this browser.',
+    recovery: folder
+      ? 'Download the saved chart from the folder, or start a separate chart from an example.'
+      : 'Download the saved chart from this browser, or start a separate chart from an example.',
+    recoveryMissing: folder
+      ? 'No saved chart is available in the folder.'
+      : 'No saved chart is available in this browser.',
     dataPrivacy: folder ? 'Your data stays on this computer.' : 'Your data stays in this browser.',
     // Match the HTTP wire's location-neutral not-found sentence for a folder.
     chartNotFound: (id: string) =>
@@ -41,14 +51,17 @@ export function storeWords(location: StoreLocation) {
       title: 'OpenStudio on this computer stopped',
       body: 'Start it again; your edits are kept in this tab.',
     },
-    linkedFile: 'Linked files are not opened.',
+    linkedFile: LINKED_FILE_REASON,
     outsideEditUndo: 'Undo: change made outside the editor',
     folderProblems: (names: string[]) => ({
       title:
         names.length === 1
           ? '1 file in charts was not opened'
           : `${names.length} files in charts were not opened`,
-      body: 'Rename them to letters, digits and dashes.',
+      body:
+        names.length === 1
+          ? 'Rename it to letters, digits and dashes.'
+          : 'Rename them to letters, digits and dashes.',
       names: [...names],
     }),
   };

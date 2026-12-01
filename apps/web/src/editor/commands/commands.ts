@@ -7,6 +7,7 @@ import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { chartTitle } from '@openstudio/library/chart-record';
+import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
@@ -56,6 +57,7 @@ export interface CommandDeps {
   /** Storage and session controls, when the commands have a chart route. */
   chart?: {
     store: ChartStore;
+    location: StoreLocation;
     id: string;
     route: EditorRoute;
     isOpen: boolean;
@@ -181,7 +183,11 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
     await deleteChart(chart.store, chart.id, Date.now());
   } catch (error) {
     console.error('Could not delete the chart.', error);
-    showNotice(deps, `Could not delete this chart. ${libraryFailureDetail(error)}`, 'danger');
+    showNotice(
+      deps,
+      `Could not delete this chart. ${libraryFailureDetail(error, chart.location)}`,
+      'danger',
+    );
     return;
   }
   if (chart.currentHash() === from) {
