@@ -5,6 +5,7 @@
 
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { chartTitle } from '@openstudio/library/chart-record';
 import {
   type Dispatch,
@@ -81,6 +82,7 @@ function reportUnsavedLeave(project: StudioProject): void {
 interface SaveAttempt {
   session: ChartSession;
   project: StudioProject;
+  assistant: AssistantRecord | null;
   completion: Promise<boolean>;
 }
 
@@ -97,6 +99,7 @@ function useChartSave(
 ) {
   const currentSession = useRef<ChartSession | null>(null);
   const savedProject = useRef<StudioProject | null>(null);
+  const savedAssistant = useRef<AssistantRecord | null>(null);
   const writing = useRef<SaveAttempt | null>(null);
   const stoppedOverwrite = useRef(false);
   const pendingReload = useRef<OutsideReload | null>(null);
@@ -104,6 +107,7 @@ function useChartSave(
   useLayoutEffect(() => {
     currentSession.current = session;
     savedProject.current = latestState.current.history.present;
+    savedAssistant.current = latestState.current.assistant;
     writing.current = null;
     stoppedOverwrite.current = false;
     return () => {
@@ -126,8 +130,14 @@ function useChartSave(
     async (overwrite = false) => {
       if (!session || latestState.current.access !== 'owner') return false;
       const project = latestState.current.history.present;
+      const assistant = latestState.current.assistant;
       const previous = writing.current;
-      if (!overwrite && previous?.session === session && previous.project === project)
+      if (
+        !overwrite &&
+        previous?.session === session &&
+        previous.project === project &&
+        previous.assistant === assistant
+      )
         return previous.completion;
 
       if (currentSession.current === session) dispatch({ type: 'saveScheduled' });
@@ -143,14 +153,18 @@ function useChartSave(
             if (saved.status !== 'saved') reportSave(dispatch, saved, session);
             else if (latest) {
               savedProject.current = project;
-              if (latestState.current.history.present === project)
+              savedAssistant.current = assistant;
+              if (
+                latestState.current.history.present === project &&
+                latestState.current.assistant === assistant
+              )
                 reportSave(dispatch, saved, session);
             }
           }
           return saved.status === 'saved';
         },
       );
-      writing.current = { session, project, completion };
+      writing.current = { session, project, assistant, completion };
       return completion;
     },
     [session, latestState, dispatch],
@@ -160,7 +174,9 @@ function useChartSave(
   const hasUnsavedEdits = useCallback(
     () =>
       session !== null &&
-      (writing.current !== null || savedProject.current !== latestState.current.history.present),
+      (writing.current !== null ||
+        savedProject.current !== latestState.current.history.present ||
+        savedAssistant.current !== latestState.current.assistant),
     [session, latestState],
   );
   useEffect(() => {
@@ -235,6 +251,7 @@ export interface AutosaveHandle {
 /** Saves edits after a short delay or immediately when the editor needs to flush. */
 export function useAutosave(
   present: StudioProject,
+  assistant: AssistantRecord | null,
   session: ChartSession | null,
   latestState: RefObject<EditorState>,
   dispatch: Dispatch<EditorAction>,
@@ -260,7 +277,12 @@ export function useAutosave(
     if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
     dispatch({ type: 'saveScheduled' });
     const flush = () => {
-      if (timer.current !== scheduled || latestState.current.history.present !== present) return;
+      if (
+        timer.current !== scheduled ||
+        latestState.current.history.present !== present ||
+        latestState.current.assistant !== assistant
+      )
+        return;
       if (hasUnsavedEdits()) void save();
       else dispatch({ type: 'saveSucceeded' });
     };
@@ -280,7 +302,7 @@ export function useAutosave(
       window.removeEventListener('pagehide', saveUnsaved);
       document.removeEventListener('visibilitychange', whenHidden);
     };
-  }, [present, session, latestState, dispatch, save, hasUnsavedEdits, access]);
+  }, [present, assistant, session, latestState, dispatch, save, hasUnsavedEdits, access]);
 
   const flush = useCallback(async () => {
     // The document menu can commit a typed title just before invoking a chart action.

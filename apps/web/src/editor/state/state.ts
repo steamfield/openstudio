@@ -21,6 +21,7 @@ import {
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
@@ -84,6 +85,8 @@ export interface TableColumnSelection {
 export interface EditorState {
   /** The document and its undo history. */
   history: NamedHistory;
+  /** The chart's rows permission and assistant transcript, saved beside the project body. */
+  assistant: AssistantRecord | null;
   /** Set by an edit, so the next new present is saved. */
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
@@ -159,6 +162,7 @@ export interface EditorState {
 export function initialEditorState(): EditorState {
   return {
     history: { past: [], present: newProject(revenueSpec), future: [] },
+    assistant: null,
     autosaveArmed: false,
     saveStatus: 'idle',
     storeStopped: false,
@@ -199,8 +203,10 @@ export type EditorAction =
       project: StudioProject;
       revision: number;
       unavailableReason?: string | null;
+      assistant?: AssistantRecord | null;
     }
   | { type: 'outsideChartChanged'; project: StudioProject; base: StudioProject }
+  | { type: 'assistantRecordChanged'; record: AssistantRecord }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed'; group?: string }
   | { type: 'undone' }
@@ -282,10 +288,12 @@ function openedProject(
   state: EditorState,
   project: StudioProject,
   unavailableReason: string | null,
+  assistant: AssistantRecord | null,
 ): EditorState {
   return {
     ...state,
     history: { past: [], present: project, future: [] },
+    assistant,
     autosaveArmed: false,
     storeStopped: false,
     saveStatus: 'saved',
@@ -312,10 +320,11 @@ function openedProject(
 
 /** Edits arm autosave so the provider saves the present they produce. */
 const documentReducers = {
-  chartOpened: (state, { project, unavailableReason = null }) =>
-    openedProject(state, project, unavailableReason),
+  chartOpened: (state, { project, unavailableReason = null, assistant = null }) =>
+    openedProject(state, project, unavailableReason, assistant),
   outsideChartChanged: (state, { project, base }) => {
     if (state.history.present !== base || state.unsavedSince !== null) return state;
+    // An outside change replaces only the chart file; the chart's assistant record stays intact.
     return {
       ...state,
       history:
@@ -336,6 +345,15 @@ const documentReducers = {
       selectedPart: partAfterHistory(state.selectedPart, project.spec),
     };
   },
+  assistantRecordChanged: (state, { record }) => {
+    if (state.access === 'viewer' || state.assistant === record) return state;
+    return {
+      ...state,
+      assistant: record,
+      autosaveArmed: true,
+      unsavedSince: state.unsavedSince ?? Date.now(),
+    };
+  },
   operationApplied: (state, { project, label, group }) =>
     applyHistory(state, recordOperation(state.history, project, label, group)),
   editGroupClosed: (state, { group }) => {
@@ -346,6 +364,7 @@ const documentReducers = {
   redone: (state) => restoreHistory(state, redoHistory(state.history)),
   imported: (state) => ({
     ...state,
+    assistant: null,
     roles: {},
     previewYear: null,
     selectionResets: state.selectionResets + 1,
