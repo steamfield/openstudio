@@ -1,3 +1,4 @@
+/** Runs browser boundary checks against static builds and local-mode sessions. */
 import type {
   Config,
   PlaywrightTestOptions,
@@ -23,7 +24,7 @@ const requestedProjects = process.argv.flatMap((arg, index, args) =>
 const localOnly =
   requestedProjects.length > 0 && requestedProjects.every((name) => name === 'local-desktop');
 
-/** Exercise the deployable artifact in desktop Chromium. @throws Never. */
+/** Exercises static artifacts in Chromium and CSP inheritance in WebKit. @throws Never. */
 export default {
   testDir: './e2e',
   globalSetup:
@@ -50,6 +51,11 @@ export default {
       use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
     },
     {
+      name: 'studio-webkit',
+      testMatch: '**/assistant-csp.spec.ts',
+      use: { browserName: 'webkit', viewport: { width: 1280, height: 900 } },
+    },
+    {
       name: 'local-desktop',
       testMatch:
         '**/{local-mode,studio,shell,project-format,backup,xlsx-upload,two-tabs,table-export}.spec.ts',
@@ -68,6 +74,9 @@ export default {
     ? undefined
     : {
         command: 'bun run build && node scripts/serve-dist.mjs',
+        env: {
+          STUDIO_CSP_SCRIPT_SRC: process.env.STUDIO_TEST_BASE_PATH ? origin : "'self'",
+        },
         url: origin,
         reuseExistingServer: false,
         timeout: 120_000,

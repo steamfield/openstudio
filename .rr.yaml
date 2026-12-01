@@ -24,6 +24,7 @@ tasks:
   # seconds.
   gate:
     description: Lint, typecheck, vitest, server tests and Playwright, balanced across hosts
+    # WebKit runs the built editor's CSP and blob-preview inheritance checks.
     setup: bun install --frozen-lockfile && bunx playwright install chromium webkit
     parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, test-server, check]
     fail_fast: false

@@ -36,8 +36,8 @@ jobs:
           node-version: '24'
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Install browser dependencies (unit tests run a Chromium project)
-        run: bunx playwright install --with-deps chromium
+      - name: Install browser dependencies (CSP checks also run in WebKit)
+        run: bunx playwright install --with-deps chromium webkit
       - name: Lint, typecheck and test
         run: |
           bun run lint
@@ -59,9 +59,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Configure Pages
+        id: pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - name: Upload the tested static artifact
+      - name: Build with the Pages script path
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          STUDIO_CSP_SCRIPT_SRC: ${{ steps.pages.outputs.base_url }}/
+        run: bun run build
+      - name: Upload the Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
