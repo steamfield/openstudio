@@ -110,6 +110,7 @@ export function startReply / appendText / addChange / endReply / addDivider ... 
 
 ### Phase 1: what the model sees, and the spike (core only, MVP)
 
+Scaffold: fe03650
 Demo: `bunx vitest run packages/core/src/assistant packages/core/src/evaluation` passes, and `bun run --cwd packages/assistant spike` opens the spike page, which streams a two-turn tool-calling conversation once the user pastes a key.
 
 Scaffold steps: (1) `agy:gemini-4-neon` writes the contracts above, the package skeleton with the three SDKs (`openai`, `@anthropic-ai/sdk`, `@google/genai`) and Ajv (dev, core), the tool-agreement harness, `tools.ts` implemented in full with its test, the two group tests (below) and the boundary updates (`core-boundary.test.ts` allows `ajv` in tests; `docs/architecture.md` gains the package; root `vitest.config.ts`, `tsconfig.json` and `biome.json` include it); (2) `codex:gpt-6.1-terra` writes the tests for 1/a and 1/b from the case lists below. The SHA after both is phase 1's scaffold. Known red at the scaffold: the 1/a, 1/b, 1/c, 1/d and 1/e tests.
