@@ -47,6 +47,15 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
     }
   }, [request]);
   const [showSent, setShowSent] = useState(false);
+  // The kind of the run going or last ended, fixed when it starts (a suggestion's own flag
+  // clears a render before `running` does). Read while rendering the end of a run.
+  const lastRun = useRef<{ running: boolean; kind: 'reply' | 'suggestion' | null }>({
+    running: false,
+    kind: null,
+  });
+  if (view.running && !lastRun.current.running)
+    lastRun.current.kind = view.candidates?.running ? 'suggestion' : 'reply';
+  lastRun.current.running = view.running;
   const panelRef = useRef<HTMLElement>(null);
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
@@ -180,6 +189,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
           onChange={setDraft}
           disabled={!connected || view.readOnly}
           running={view.running}
+          refocusAfterRun={lastRun.current.kind !== 'suggestion'}
           sendRows={view.sendRows}
           onSend={send}
           onStop={session.stop}

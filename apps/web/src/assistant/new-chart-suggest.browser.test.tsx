@@ -214,7 +214,7 @@ it.each([
         .element(button.getByLabelText('table chart type sketch', { exact: true }))
         .toBeInTheDocument();
     } else {
-      const svg = thumbnailFor(specs[index]);
+      const svg = thumbnailFor(specs[index], { width: 280, height: 160 });
       if (!svg) throw new Error(`Expected an SVG thumbnail for ${title}.`);
       await expect
         .element(button.getByAltText('', { exact: true }))
@@ -370,4 +370,6 @@ it('Enter suggests charts while Shift+Enter and IME composition keep the request
       .elements()
       .map((button) => button.textContent),
   ).toEqual(TITLES.map((title, index) => `${title}${CAPTIONS[index]}`));
+  // The field is disabled during the run; when it ends, focus returns here, not to the composer.
+  await expect.element(request).toHaveFocus();
 });

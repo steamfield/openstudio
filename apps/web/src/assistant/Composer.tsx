@@ -6,6 +6,8 @@ import { Button, Field, Switch, TextArea, type TextAreaProps } from '../ui';
 /** Inputs and actions for the request region. */
 export interface ComposerProps {
   panelRef: RefObject<HTMLElement | null>;
+  /** False when the run that just ended was not this composer's reply, so focus stays put. */
+  refocusAfterRun?: boolean;
   /** Focuses a contextual request once it is visible and editable. */
   requestKey?: string;
   value: string;
@@ -44,7 +46,7 @@ export function Composer(props: ComposerProps) {
     focusRequest();
   }, [props.requestKey, props.disabled, focusRequest]);
   useEffect(() => {
-    if (wasRunning.current && !props.running) {
+    if (wasRunning.current && !props.running && props.refocusAfterRun !== false) {
       const active = document.activeElement;
       const panel = props.panelRef.current;
       if (
@@ -54,7 +56,7 @@ export function Composer(props: ComposerProps) {
         focusRequest();
     }
     wasRunning.current = props.running;
-  }, [props.running, props.panelRef, focusRequest]);
+  }, [props.running, props.refocusAfterRun, props.panelRef, focusRequest]);
   const canSend = Boolean(props.value.trim()) && !props.disabled && !props.running;
   const send = () => {
     if (!canSend) return;

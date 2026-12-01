@@ -2,7 +2,7 @@
 
 import { deriveChartType } from '@openstudio/core/chart-type';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button as AriaButton, Group } from 'react-aria-components';
 import { useEditor } from '../editor/EditorProvider';
 import { svgDataUrl } from '../library/ChartThumb';
@@ -17,12 +17,18 @@ export interface NewChartSuggestProps {
   onPicked(): void;
 }
 
+/** Drawn at about the panel's width, so axes and a legend leave room for the marks. */
+const CANDIDATE_THUMBNAIL = { width: 280, height: 160 };
+
 /** Shows a candidate's own chart, using the type sketch when a static thumbnail is unavailable. */
 function CandidateThumbnail({ candidate }: { candidate: ChartCandidate }) {
   const spec = candidate.project.spec;
-  const svg = useMemo(() => thumbnailFor(spec), [spec]);
+  const svg = useMemo(() => thumbnailFor(spec, CANDIDATE_THUMBNAIL), [spec]);
   const kind = deriveChartType(spec);
-  if (svg) return <img alt="" src={svgDataUrl(svg)} className="block h-20 w-full object-contain" />;
+  if (svg)
+    return (
+      <img alt="" src={svgDataUrl(svg)} className="block aspect-[7/4] w-full object-contain" />
+    );
   return (
     <span
       role="img"
@@ -149,6 +155,14 @@ function SuggestionControls({
     session.clearCandidates();
     region.current?.querySelector('textarea')?.focus();
   };
+  // The request field is disabled while a suggestion runs, so focus falls to the body; give it back.
+  const suggesting = Boolean(view.candidates?.running);
+  const wasSuggesting = useRef(suggesting);
+  useEffect(() => {
+    if (wasSuggesting.current && !suggesting && document.activeElement === document.body)
+      region.current?.querySelector('textarea')?.focus();
+    wasSuggesting.current = suggesting;
+  }, [suggesting]);
   return (
     <div ref={region} className="flex flex-col gap-3">
       <SuggestionRequest request={request} onRequest={onRequest} onSuggest={suggest} />

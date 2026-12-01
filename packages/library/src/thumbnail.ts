@@ -27,23 +27,36 @@ function markOf(spec: ChartSpec): string {
   return mark ? `chart (${mark})` : 'chart';
 }
 
+/** A thumbnail's render size in CSS pixels. */
+export interface ThumbnailSize {
+  width: number;
+  height: number;
+}
+
 /**
- * Renders a 128x80 SVG thumbnail of a chart without chrome, annotations or animation.
- * Returns null for tables and maps (a map does not fit in 16 KB at a size that draws its
- * shapes), for charts over 2,000 rows without rendering them, for renders over 16 KB, and
- * for specs that throw during render, which are logged with the chart's mark.
+ * Renders an SVG thumbnail of a chart without chrome, annotations or animation, at 128x80
+ * (the stored library size) unless `size` asks for another. The 16 KB cap scales with the
+ * area. Returns null for tables and maps (a map does not fit in 16 KB at a size that draws
+ * its shapes), for charts over 2,000 rows without rendering them, for renders over the cap,
+ * and for specs that throw during render, which are logged with the chart's mark.
  */
-export function thumbnailFor(spec: SupportedSpec): string | null {
+export function thumbnailFor(
+  spec: SupportedSpec,
+  size: ThumbnailSize = { width: THUMBNAIL_WIDTH, height: THUMBNAIL_HEIGHT },
+): string | null {
   const chart = chartOf(spec);
   if (!chart || chart.data.length > MAX_THUMBNAIL_ROWS) return null;
   try {
     const svg = renderStaticSVG(withoutDecoration(chart), {
-      width: THUMBNAIL_WIDTH,
-      height: THUMBNAIL_HEIGHT,
+      width: size.width,
+      height: size.height,
       precision: THUMBNAIL_PRECISION,
       watermark: false,
     });
-    if (!svg.trim() || new TextEncoder().encode(svg).length > MAX_THUMBNAIL_BYTES) return null;
+    const maxBytes =
+      MAX_THUMBNAIL_BYTES *
+      Math.max(1, (size.width * size.height) / (THUMBNAIL_WIDTH * THUMBNAIL_HEIGHT));
+    if (!svg.trim() || new TextEncoder().encode(svg).length > maxBytes) return null;
     return svg;
   } catch (error) {
     console.warn(`Could not render thumbnail for ${markOf(chart)}.`, error);

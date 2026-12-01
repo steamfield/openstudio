@@ -32,6 +32,12 @@ describe('thumbnailFor', () => {
     expect(trimmed).not.toContain('Annual revenue');
   });
 
+  it('renders at a requested size, so a larger thumbnail leaves room for the plot', () => {
+    const spec = newProject(structuredClone(revenueSpec)).spec;
+    expect(thumbnailFor(spec)).toContain('viewBox="0 0 128 80"');
+    expect(thumbnailFor(spec, { width: 280, height: 160 })).toContain('viewBox="0 0 280 160"');
+  });
+
   it('hides the theme logo in a library thumbnail', () => {
     const spec = {
       ...structuredClone(revenueSpec),
