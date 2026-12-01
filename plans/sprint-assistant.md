@@ -444,7 +444,9 @@ Depends on: phase 2, phase 3
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/assistant-session.ts | | | agy:gemini-4-neon | pending | | |
 | b | M | apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/ReplyChanges.tsx, apps/web/src/assistant/SentDialog.tsx | | | codex:gpt-6.1-sol | pending | | |
-| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx | | | codex:gpt-6.1-sol | pending | | |
+| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx, apps/web/src/assistant/key-present.ts, e2e/assistant-lazy.spec.ts, docs/architecture.md | | | codex:gpt-6.1-sol | pending | | |
+
+Loading on demand (user request, 2026-12-01): the assistant costs nothing until the author opens it. The main bundle holds only the top-bar button and `assistant/key-present.ts` (one IndexedDB read of `openstudio-keys` record labels, no crypto, no SDK, used to show the contextual entry points). `Shell.tsx` mounts `AssistantPanel` through `React.lazy` and `Suspense` on first open, so the panel, `useAssistant`, the loop, core's assistant modules and the vault load as one chunk then; each provider SDK loads later still, on connect, through `createModelClient`'s dynamic `import()` (phase 2). Phase 5's `NewChartSuggest` loads the same way when its entry is used. No custom lazy wrapper: `React.lazy` and dynamic `import()` directly. `docs/architecture.md` gains a short "Loading on demand" section naming the pattern for later heavy surfaces. `e2e/assistant-lazy.spec.ts` (boundary: the built app's real chunks) asserts that loading a chart requests no assistant or SDK chunk, opening the panel requests the panel chunk and no SDK chunk, and connecting loads only that provider's SDK chunk.
 
 ### Phase 5: entry points, checks and the output-path guard
 
@@ -453,7 +455,7 @@ Depends on: phase 4
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/NewChartSuggest.tsx | | | codex:gpt-6.1-sol | pending | | |
+| a | M | apps/web/src/assistant/NewChartSuggest.tsx (loaded with `React.lazy` on first use) | | | codex:gpt-6.1-sol | pending | | |
 | b | S | apps/web/src/steps/publish/ | | | codex:gpt-6.1-sol | pending | | |
 | c | M | apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/hand-editable.browser.test.tsx | | | codex:gpt-6.1-terra | pending | | |
 
@@ -468,3 +470,4 @@ Depends on: phase 4
 - 2026-12-01: Lane 1/b asked whether `DRAFTING_OPERATIONS` should cover every exposed operation that carries reader-visible prose. Kept the locked four (`annotation.add`, `annotation.update`, `text.set`, `text.setAltText`); `document.rename`, `axis.setTitle` and `tooltip.set` are not figure-checked yet. Revisit after phase 1 if the boundary review thinks titles need it.
 - 2026-12-01: Lane 1/c finished (sol, 42 refine specs, one turn). Label and map number formats use a `pattern` that refuses literal suffixes ("use suffix for unit text"), recorded as `parseAccepts`.
 - 2026-12-01: Lane 1/s finished (sol). `spike:sizes` gzipped chunks: OpenAI 82.63 KiB, Anthropic 84.25 KiB, Gemini 78.56 KiB, all under the RFC's 100 kB line, so all three adapters use the official SDK. Live CORS, the localhost endpoint from https and the real recordings wait on the user's own keys. Phase 2 contracts, test cases and briefs written.
+- 2026-12-01: User asked for lazy loading so the assistant's cost is paid only on open. Added to phase 4 lane c (React.lazy panel, `key-present.ts`, architecture note, `e2e/assistant-lazy.spec.ts`) and phase 5's NewChartSuggest; adapters were already dynamic imports.
