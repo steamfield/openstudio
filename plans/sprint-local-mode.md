@@ -143,7 +143,7 @@ Test cases:
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/library/src/, packages/library/test/, apps/web/src/store/, apps/web/src/charts/, apps/web/src/library/, apps/web/src/editor/, apps/web/src/test/, apps/web/src/steps/, apps/web/src/app/routes.ts, apps/web/src/app/routes.test.ts, apps/web/src/app/RecoveryBoundary.tsx, apps/web/src/app/startup-failures.browser.test.tsx, apps/web/src/styles/design-rules.test.ts | plans/technical/16-local-mode.md (Modules and boundaries; The file-backed store, contract paragraph), packages/core/src/core-boundary.test.ts | | gpt-6.1-terra | merged | foreman/lm-1a | full gate green; describeChartStore passes for memory and IndexedDB; library boundary test seen failing once |
-| b | M | apps/api/src/, apps/api/tests/, apps/api/biome-plugins/ | plans/technical/16-local-mode.md (Router choice; Scaffolding; How the editor picks a store, first paragraph; Security; CLI), apps/api/docs/ | | gpt-6.1-sol | running | foreman/lm-1b | `bun run test:server` passes with every phase 1 server case; lint and typecheck pass |
+| b | M | apps/api/src/, apps/api/tests/, apps/api/biome-plugins/, apps/api/docs/, apps/api/package.json, bun.lock | plans/technical/16-local-mode.md (Router choice; Scaffolding; How the editor picks a store, first paragraph; Security; CLI), apps/api/docs/ | | gpt-6.1-sol | running | foreman/lm-1b | `bun run test:server` passes with every phase 1 server case; lint and typecheck pass |
 
 #### Lane a brief
 
