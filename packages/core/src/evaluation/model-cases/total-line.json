@@ -1,0 +1,12 @@
+{
+  "name": "Total line",
+  "project": "visits.studio.json",
+  "request": "Add a horizontal reference line at the total visits for both months",
+  "tags": ["compute"],
+  "expect": {
+    "pointers": {
+      "/spec/annotations/1/type": "refline",
+      "/spec/annotations/1/y": 970
+    }
+  }
+}

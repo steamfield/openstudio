@@ -1,11 +1,11 @@
 {
-  "name": "Fluid bars motion",
+  "name": "Hide legend",
   "project": "revenue-bars.studio.json",
-  "request": "Make the animation fluid",
+  "request": "Hide the legend",
   "tags": ["settings"],
   "expect": {
     "pointers": {
-      "/spec/animation": "fluid"
+      "/spec/legend/show": false
     }
   }
 }

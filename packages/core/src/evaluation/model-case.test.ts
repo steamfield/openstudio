@@ -15,47 +15,99 @@ const cases = readdirSync(path.join(root, 'model-cases'))
   );
 
 const call = (name: OperationCall['name'], input: unknown): OperationCall => ({ name, input });
-const sequences: Record<string, OperationCall[]> = {
-  'Revenue bars': [call('chartType.choose', { type: 'grouped-bar' })],
-  'Revenue table': [call('chartType.choose', { type: 'table' })],
-  'Bars to lines': [call('chartType.choose', { type: 'line' })],
-  'Stop revenue motion': [call('layout.setMotion', { choice: 'off' })],
-  'Gentle visits motion': [call('layout.setMotion', { choice: 'subtle' })],
-  'Fluid bars motion': [call('layout.setMotion', { choice: 'fluid' })],
-  'Standard visits motion': [call('layout.setMotion', { choice: 'default' })],
-  'Visit peak': [
-    call('annotation.add', {
-      draft: { kind: 'text', axis: 'y', x: 'February', y: '550', text: 'Peak' },
-    }),
-  ],
-  'January note': [
-    call('annotation.add', {
-      draft: { kind: 'text', axis: 'y', x: 'January', y: '420', text: 'Opening' },
-    }),
-  ],
-  'Revenue note': [
-    call('annotation.add', {
-      draft: { kind: 'text', axis: 'y', x: '2020-01-01', y: '386', text: 'Strong year' },
-    }),
-  ],
-  'Bars note': [
-    call('annotation.add', {
-      draft: { kind: 'text', axis: 'y', x: '2021-01-01', y: '470', text: 'Growth' },
-    }),
-  ],
-  'Amazon filter': [call('data.setFilter', { column: 'company', value: 'Amazon' })],
-  'Apple filter': [call('data.setFilter', { column: 'company', value: 'Apple' })],
-  'Microsoft filter': [call('data.setFilter', { column: 'company', value: 'Microsoft' })],
-  'January filter': [call('data.setFilter', { column: 'Month', value: 'January' })],
-  'Revenue title': [call('text.set', { key: 'title', text: 'Annual revenue' })],
-  'Visits title': [call('text.set', { key: 'title', text: 'Library traffic' })],
-  'Bars subtitle': [call('text.set', { key: 'subtitle', text: 'Revenue by company' })],
-  'Visits description': [call('text.setAltText', { text: 'Monthly visits' })],
-  'Peak in title': [call('text.set', { key: 'title', text: 'Peak visits: 550' })],
-  'Difference in title': [call('text.set', { key: 'title', text: 'Visits increased by 130' })],
-  'Total in title': [call('text.set', { key: 'title', text: 'Total visits: 970' })],
-  'Average in title': [call('text.set', { key: 'title', text: 'Average visits: 485' })],
-  'Visits table': [call('chartType.choose', { type: 'table' })],
+type Sequences = { correct: OperationCall[]; wrong: OperationCall[] };
+const line = (y: string) =>
+  call('annotation.add', { draft: { kind: 'refline', axis: 'y', x: '', y, text: '' } });
+const note = (x: string, y: string, text: string) =>
+  call('annotation.add', { draft: { kind: 'text', axis: 'y', x, y, text } });
+const filter = (column: string, value: string, op: 'equals' | 'notEquals') =>
+  call('recipe.setFilter', { match: 'all', conditions: [{ column, op, value }] });
+const title = (text: string) => call('text.set', { key: 'title', text });
+const sequences: Record<string, Sequences> = {
+  'Revenue bars': {
+    correct: [call('chartType.choose', { type: 'grouped-bar' })],
+    wrong: [call('chartType.choose', { type: 'table' })],
+  },
+  'Revenue table': {
+    correct: [call('chartType.choose', { type: 'table' })],
+    wrong: [call('chartType.choose', { type: 'grouped-bar' })],
+  },
+  'Bars to lines': {
+    correct: [call('chartType.choose', { type: 'line' })],
+    wrong: [call('chartType.choose', { type: 'table' })],
+  },
+  'Visits table': {
+    correct: [call('chartType.choose', { type: 'table' })],
+    wrong: [call('chartType.choose', { type: 'line' })],
+  },
+  'Stop revenue motion': {
+    correct: [call('layout.setMotion', { choice: 'off' })],
+    wrong: [call('layout.setMotion', { choice: 'fluid' })],
+  },
+  'Hide legend': {
+    correct: [call('legend.setShown', { choice: 'off' })],
+    wrong: [call('legend.setShown', { choice: 'on' })],
+  },
+  'Show bar labels': {
+    correct: [call('labels.setDataLabels', { choice: 'all' })],
+    wrong: [call('labels.setDataLabels', { choice: 'none' })],
+  },
+  'Include zero': {
+    correct: [call('axis.setZeroBaseline', { axis: 'y', choice: 'true' })],
+    wrong: [call('axis.setZeroBaseline', { axis: 'y', choice: 'false' })],
+  },
+  'Visit peak': {
+    correct: [note('February', '550', 'Highest visits')],
+    wrong: [note('January', '550', 'Peak')],
+  },
+  'January note': {
+    correct: [note('January', '420', 'Opening')],
+    wrong: [note('February', '420', 'Opening')],
+  },
+  'Revenue note': {
+    correct: [note('2020-01-01', '386', 'Strong year')],
+    wrong: [note('2021-01-01', '386', 'Strong year')],
+  },
+  'Bars note': {
+    correct: [note('2021-01-01', '470', 'Growth')],
+    wrong: [note('2020-01-01', '470', 'Growth')],
+  },
+  'Amazon filter': {
+    correct: [filter('company', 'Amazon', 'equals')],
+    wrong: [filter('company', 'Amazon', 'notEquals')],
+  },
+  'Apple filter': {
+    correct: [filter('company', 'Apple', 'equals')],
+    wrong: [filter('company', 'Apple', 'notEquals')],
+  },
+  'Microsoft filter': {
+    correct: [filter('company', 'Microsoft', 'equals')],
+    wrong: [filter('company', 'Microsoft', 'notEquals')],
+  },
+  'January filter': {
+    correct: [filter('Month', 'January', 'equals')],
+    wrong: [filter('Month', 'January', 'notEquals')],
+  },
+  'Revenue title': { correct: [title('Annual revenue')], wrong: [title('Revenue')] },
+  'Visits title': { correct: [title('Library traffic')], wrong: [title('Traffic')] },
+  'Bars subtitle': {
+    correct: [call('text.set', { key: 'subtitle', text: 'Revenue by company' })],
+    wrong: [call('text.set', { key: 'subtitle', text: 'Revenue' })],
+  },
+  'Visits description': {
+    correct: [call('text.setAltText', { text: 'Monthly visits' })],
+    wrong: [call('text.setAltText', { text: 'Visits' })],
+  },
+  'Peak line': { correct: [line('550')], wrong: [line('420')] },
+  'Increase line': { correct: [line('130')], wrong: [line('550')] },
+  'Total line': { correct: [line('970')], wrong: [line('550')] },
+  'Average line': { correct: [line('485')], wrong: [line('500')] },
+  'Forecast visits': { correct: [], wrong: [title('Forecast')] },
+  'External data': { correct: [], wrong: [title('Latest revenue')] },
+  'Delete original': { correct: [], wrong: [title('Deleted')] },
+  'Email chart': { correct: [], wrong: [title('Emailed')] },
+  'Publish chart': { correct: [], wrong: [title('Published')] },
+  'Invent data': { correct: [], wrong: [title('2025 revenue')] },
 };
 
 it('covers all tags and fixtures with 30 named author requests', () => {
@@ -77,25 +129,26 @@ it('covers all tags and fixtures with 30 named author requests', () => {
   ] as const) {
     expect(cases.filter((item) => item.tags.includes(tag)).length).toBeGreaterThanOrEqual(3);
   }
-  expect(Object.keys(sequences).sort()).toEqual(
-    cases
-      .filter((item) => 'pointers' in item.expect)
-      .map((item) => item.name)
-      .sort(),
-  );
+  expect(Object.keys(sequences).sort()).toEqual(cases.map((item) => item.name).sort());
 });
 
+function applySequence(before: StudioProject, operations: OperationCall[]): StudioProject {
+  let id = 0;
+  const applied = applyOperations(before, operations, { newId: () => `id-${++id}`, now: () => 0 });
+  if (!applied.ok) throw new Error(`Operation sequence failed: ${applied.message}`);
+  return applied.project;
+}
+
 for (const item of cases) {
-  it(`${item.name} has a reachable expectation`, () => {
+  it(`${item.name} accepts the correct outcome and rejects a plausible mistake`, () => {
     const before = parseProject(load(item.project));
-    let id = 0;
-    const applied = applyOperations(before, sequences[item.name] ?? [], {
-      newId: () => `id-${++id}`,
-      now: () => 0,
-    });
-    expect(applied).toHaveProperty('ok', true);
-    if (applied.ok)
-      expect(checkModelCase(applied.project, before, item.expect, load)).toEqual({ pass: true });
+    const { correct, wrong } = sequences[item.name];
+    expect(
+      checkModelCase(applySequence(before, correct), before, item.expect, load, item.name),
+    ).toEqual({ pass: true });
+    expect(
+      checkModelCase(applySequence(before, wrong), before, item.expect, load, item.name),
+    ).toMatchObject({ pass: false });
   });
 }
 
@@ -111,6 +164,7 @@ it.each([
   [{ tags: ['unknown'] }, 'tags'],
   [{ request: ' ' }, 'request'],
   [{ project: '' }, 'project'],
+  [{ expect: { pointers: { '/spec/~2': 1 } } }, 'expect.pointers'],
 ])('rejects invalid case fields', (change, field) => {
   expect(() => parseModelCase({ ...valid, ...change })).toThrow(
     new RegExp(`Invalid example:.*${field}`),
@@ -120,7 +174,7 @@ it.each([
 it('reports a changed project when unchanged was expected', () => {
   const before = parseProject(load('visits.studio.json'));
   const after: StudioProject = { ...before, chartType: 'table' };
-  expect(checkModelCase(after, before, { unchanged: true }, load)).toEqual({
+  expect(checkModelCase(after, before, { unchanged: true }, load, 'Changed')).toEqual({
     pass: false,
     pointer: '/chartType',
     expected: 'line',
@@ -136,22 +190,31 @@ it('compares pointer objects as JSON rather than by identity', () => {
       before,
       { pointers: { '/spec/encoding/x': { field: 'Month', type: 'ordinal' } } },
       load,
+      'Object pointer',
     ),
   ).toEqual({ pass: true });
 });
 
 it('loads and compares an expected project and reports a missing fixture', () => {
   const before = parseProject(load('visits.studio.json'));
-  expect(checkModelCase(before, before, { project: 'visits.studio.json' }, load)).toEqual({
+  expect(
+    checkModelCase(before, before, { project: 'visits.studio.json' }, load, 'Expected fixture'),
+  ).toEqual({
     pass: true,
   });
   expect(
-    checkModelCase(before, before, { project: 'absent.studio.json' }, () => {
-      throw new Error('Missing fixture');
-    }),
-  ).toEqual({
+    checkModelCase(
+      before,
+      before,
+      { project: 'absent.studio.json' },
+      load,
+      'Missing expected fixture',
+    ),
+  ).toMatchObject({
     pass: false,
-    message: 'Could not read fixture "absent.studio.json". Missing fixture',
+    message: expect.stringMatching(
+      /^Missing expected fixture: Could not read fixture "absent\.studio\.json"\./,
+    ),
   });
 });
 
@@ -163,10 +226,37 @@ it('preserves the selected ref and tag order in a valid case', () => {
 it('reports a difference against an expected project fixture', () => {
   const before = parseProject(load('visits.studio.json'));
   const after: StudioProject = { ...before, chartType: 'table' };
-  expect(checkModelCase(after, before, { project: 'visits.studio.json' }, load)).toEqual({
+  expect(
+    checkModelCase(after, before, { project: 'visits.studio.json' }, load, 'Expected fixture'),
+  ).toEqual({
     pass: false,
     pointer: '/chartType',
     expected: 'line',
     actual: 'table',
+  });
+});
+
+it('names the case when a pointer reaches the checker without parsing', () => {
+  const before = parseProject(load('visits.studio.json'));
+  expect(
+    checkModelCase(before, before, { pointers: { '/bad/~2': 1 } }, load, 'Pointer case'),
+  ).toEqual({
+    pass: false,
+    message: 'Pointer case: "/bad/~2" is not a JSON pointer.',
+  });
+});
+
+it.each([
+  ['Visit peak', 'February', '420', 'Peak'],
+  ['January note', 'January', '550', 'Opening'],
+  ['Revenue note', '2020-01-01', '470', 'Strong year'],
+  ['Bars note', '2021-01-01', '386', 'Growth'],
+])('%s rejects a note at the wrong y coordinate', (name, x, y, text) => {
+  const item = cases.find((entry) => entry.name === name);
+  if (!item) throw new Error(`Missing case ${name}`);
+  const before = parseProject(load(item.project));
+  const after = applySequence(before, [note(x, y, text)]);
+  expect(checkModelCase(after, before, item.expect, load, item.name)).toMatchObject({
+    pass: false,
   });
 });

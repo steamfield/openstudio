@@ -5,8 +5,9 @@
   "tags": ["annotation"],
   "expect": {
     "pointers": {
-      "/spec/annotations/1/id": "id-1",
-      "/spec/annotations/1/text": "Peak"
+      "/spec/annotations/1/type": "text",
+      "/spec/annotations/1/x": "February",
+      "/spec/annotations/1/y": 550
     }
   }
 }

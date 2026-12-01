@@ -5,7 +5,12 @@
   "tags": ["reshape"],
   "expect": {
     "pointers": {
-      "/recipe/0/conditions/0/value": "January"
+      "/shippedData/rows": [
+        {
+          "Month": "January",
+          "Visits": 420
+        }
+      ]
     }
   }
 }

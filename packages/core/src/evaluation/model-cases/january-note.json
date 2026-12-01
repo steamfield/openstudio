@@ -1,0 +1,14 @@
+{
+  "name": "January note",
+  "project": "visits.studio.json",
+  "request": "Add a note at January and 420 saying Opening",
+  "tags": ["annotation"],
+  "expect": {
+    "pointers": {
+      "/spec/annotations/1/type": "text",
+      "/spec/annotations/1/x": "January",
+      "/spec/annotations/1/y": 420,
+      "/spec/annotations/1/text": "Opening"
+    }
+  }
+}

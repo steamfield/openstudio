@@ -4,6 +4,7 @@ import { parseProject, type StudioProject } from '../project';
 import { isPlainObject } from '../project-format/fields';
 import { checkPointers, type EvaluationResult, firstDifference, jsonValue } from './run';
 
+const JSON_POINTER = /^(?:\/(?:[^~/]|~[01])*)*$/;
 const TAGS = ['type', 'settings', 'annotation', 'reshape', 'text', 'compute', 'cannot'] as const;
 type Tag = (typeof TAGS)[number];
 type Expectation =
@@ -33,8 +34,17 @@ function parseExpectation(value: unknown, name: string): Expectation {
   if (!isPlainObject(value)) throw new Error(`${name}: expect must be an object.`);
   const keys = ['pointers', 'project', 'unchanged'].filter((key) => Object.hasOwn(value, key));
   if (keys.length !== 1) throw new Error(`${name}: expect must have exactly one expectation kind.`);
-  if (keys[0] === 'pointers' && isPlainObject(value.pointers) && Object.keys(value.pointers).length)
+  if (
+    keys[0] === 'pointers' &&
+    isPlainObject(value.pointers) &&
+    Object.keys(value.pointers).length
+  ) {
+    for (const pointer of Object.keys(value.pointers)) {
+      if (!JSON_POINTER.test(pointer))
+        throw new Error(`${name}: expect.pointers has invalid JSON pointer "${pointer}".`);
+    }
     return { pointers: value.pointers };
+  }
   if (keys[0] === 'project' && nonempty(value.project)) return { project: value.project };
   if (keys[0] === 'unchanged' && value.unchanged === true) return { unchanged: true };
   throw new Error(`${name}: expect.${keys[0]} is invalid.`);
@@ -79,8 +89,9 @@ export function checkModelCase(
   before: StudioProject,
   expectation: Expectation,
   load: (file: string) => string,
+  caseName: string,
 ): EvaluationResult {
-  if ('pointers' in expectation) return checkPointers(after, expectation.pointers, 'Model case');
+  if ('pointers' in expectation) return checkPointers(after, expectation.pointers, caseName);
   if ('unchanged' in expectation)
     return firstDifference(jsonValue(before), jsonValue(after), '') ?? { pass: true };
   try {
@@ -90,7 +101,7 @@ export function checkModelCase(
     return Object.defineProperty(
       {
         pass: false,
-        message: `Could not read fixture "${expectation.project}". ${messageOf(cause)}`,
+        message: `${caseName}: Could not read fixture "${expectation.project}". ${messageOf(cause)}`,
       },
       'cause',
       { value: cause },
