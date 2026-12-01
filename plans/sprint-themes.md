@@ -335,6 +335,18 @@ Depends on: phase 5
 | a | S | packages/core/src/theme/checks.ts, apps/web/src/theme-editor/sections/PaletteChecks.tsx | | | gpt-6.1-terra | pending | | |
 | b | M | apps/web/src/themes/apply-all.ts | | | gpt-6.1-sol | pending | | |
 
+### Phase 7: RFC 11 phase 4, theme fonts and dark mode in the embed, and the HTML table fallback
+
+Folded in on 2026-12-01 at the user's request, to run after phase 4. Demo: a Herald chart in Dark downloads as an embed folder whose `fonts.css` carries Herald's uploaded fonts, renders in Dark and in Herald's fonts in Test locally, and a table's no-script fallback is an HTML table once OpenChart can produce one (until then it stays the first-page image with alt text).
+Depends on: phase 4
+
+Briefed when phase 4 lands: lane a passes `themeAssets(project)` fonts through the embed export and writes them into `fonts.css`, and checks the embed carries the chart's dark mode (it already reads `project.theme.darkMode`, `embed-document.ts`), extending the existing embed e2e drawing checks; lane b replaces the table fallback image with an HTML table only if the OpenChart static table item has shipped by then, otherwise it is cut and logged.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts, packages/core/src/embed-document.ts, packages/core/src/embed-document.test.ts, apps/web/src/editor/commands/embed-download.ts | plans/technical/11-export-and-embed-bundle.md | | gpt-6.1-sol | pending | | |
+| b | S | packages/embed/src/runtime.ts, packages/embed/src/runtime.browser.test.ts | plans/technical/11-export-and-embed-bundle.md | | gpt-6.1-terra | pending | | |
+
 ## Log
 
 - 2026-11-30: RFC 10 refreshed against main 7487f11 and OpenChart 9.6.1: re-pathed to the workspace layout; tryopendata/openchart#147 and #148 shipped in 9.4.0, so uploaded-font export moves from RFC phase 3 to this plan's phase 4; E2 shipped as `ThemeConfig.colors.muted`; title font, logo, locale, source prefix, alignment and continuous dark pairs are not in 9.6.1. The embed already reads `project.theme.darkMode` (`embed-document.ts:128`).
@@ -369,3 +381,4 @@ Depends on: phase 5
 - 2026-12-01: Added lane 2/f (gpt-6.1-terra, contract-2f, from 0015bdf6): every mount's `scheduleFontReload` watches the body family and each chrome `fontFamily`, so a webfont chrome title re-lays out once loaded. Starts after 2/b and 2/e landed (it touches `mount.ts`). Runs alongside 2/d; disjoint files.
 - 2026-12-01: Lane 2/f opus review: 15 findings, all hold (family list missed spec-level chrome overrides and watched undrawn chrome; five of seven mounts did not re-watch on update or drag-end; table reload rebuilt the DOM for nothing and cut entrances; tests could not fail for dedupe or re-watch). Decisions in followup-2f-review: families from the compiled layout, dedupe on primary name, one internal `createFontWatch` per mount, table reports state without rerendering.
 - 2026-12-01: Lane 2/f review fixes accepted (no second review). Owns widened for `set-theme-font.test.ts` (table no longer rebuilds after a font load, per decision 5). Merged into OpenChart `deliver/themes` as fc31c2f1; gate 604 files, 11,737 passed.
+- 2026-12-01: User: fold RFC 11 phase 4 in, run after phase 4 (added as phase 7, depends on phase 4). User also asked to merge to main at sensible points and clean up merged worktrees to keep main current: merge each tagged phase to main locally (no push unless asked).
