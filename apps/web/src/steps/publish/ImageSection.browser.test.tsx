@@ -346,7 +346,13 @@ test('Cancelling or timing out a draw releases its off-screen host', async () =>
     vi.useRealTimers();
   });
   const controller = new AbortController();
-  const cancelled = measureImage(revenueSpec, DEFAULT_IMAGE_OPTIONS, 768.4, controller.signal);
+  const cancelled = measureImage(
+    revenueSpec,
+    DEFAULT_IMAGE_OPTIONS,
+    768.4,
+    controller.signal,
+    'off',
+  );
   const rejected = expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
   controller.abort();
   await rejected;
@@ -357,6 +363,7 @@ test('Cancelling or timing out a draw releases its off-screen host', async () =>
     DEFAULT_IMAGE_OPTIONS,
     768.4,
     new AbortController().signal,
+    'off',
   );
   const timeout = expect(timed).rejects.toMatchObject({
     name: 'TimeoutError',

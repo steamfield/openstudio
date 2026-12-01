@@ -1,11 +1,14 @@
 /**
  * GridList: React Aria's GridList with single selection, for rows that each need their own action
  * button (a listbox option may not hold interactive content). Rows are hairline-separated option
- * rows; a row's More button (`dots-three`) sits in its own cell and opens a menu. Knows nothing
+ * rows; a row's More button (`dots-three`) opens a menu. Knows nothing
  * about what the rows hold.
  */
 
-import type { JSX, ReactNode } from 'react';
+import { type JSX, type ReactNode, useId } from 'react';
+import { GridList as AriaGridList, GridListItem } from 'react-aria-components';
+import { Button } from './Button';
+import { Menu } from './Menu';
 
 /** One item of a row's More menu. */
 export interface GridListRowAction {
@@ -27,8 +30,62 @@ export interface GridListProps<T extends { id: string; name: string }> {
 }
 
 /** A single-selection list whose rows may each carry a More menu. */
-export function GridList<T extends { id: string; name: string }>(
-  _props: GridListProps<T>,
-): JSX.Element {
-  throw new Error('not implemented: lane 1/c');
+export function GridList<T extends { id: string; name: string }>({
+  label,
+  items,
+  selectedKey,
+  onSelectionChange,
+  renderRow,
+  rowMenu,
+}: GridListProps<T>): JSX.Element {
+  const labelId = useId();
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span id={labelId} className="type-label text-ink-2">
+        {label}
+      </span>
+      <AriaGridList
+        aria-labelledby={labelId}
+        items={items}
+        dependencies={[renderRow, rowMenu]}
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={selectedKey === null ? [] : [selectedKey]}
+        onSelectionChange={(keys) => {
+          if (keys === 'all') return;
+          const [key] = keys;
+          if (key !== undefined) onSelectionChange(String(key));
+        }}
+        className="grid min-w-0 border-y border-line outline-none"
+      >
+        {(item) => {
+          const actions = rowMenu?.(item) ?? [];
+          return (
+            <GridListItem
+              id={item.id}
+              aria-label={item.name}
+              textValue={item.name}
+              className="option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome data-selected:border-l-accent data-selected:bg-panel data-focus-visible:focus-ring-inset"
+            >
+              <span className="min-w-0 flex-1">{renderRow(item)}</span>
+              {actions.length > 0 && (
+                <Menu
+                  label={item.name}
+                  trigger={
+                    <Button variant="ghost" icon="overflow" aria-label={`More for ${item.name}`} />
+                  }
+                  sections={[
+                    {
+                      id: 'actions',
+                      items: actions.map((action, index) => ({ ...action, id: String(index) })),
+                    },
+                  ]}
+                />
+              )}
+            </GridListItem>
+          );
+        }}
+      </AriaGridList>
+    </div>
+  );
 }

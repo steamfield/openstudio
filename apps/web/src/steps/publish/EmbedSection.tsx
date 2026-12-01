@@ -2,6 +2,7 @@
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
 import { DATA_LINK_ROW_HEIGHT, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
+import { darkModeOf } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import { measureImage } from '../../editor/commands/image-export';
 import { useEditor } from '../../editor/EditorProvider';
@@ -14,6 +15,7 @@ import { GetTheData } from './GetTheData';
 export function EmbedSection(): JSX.Element {
   const { state, hasData, primaryAction, downloadEmbed, openTestEmbed } = useEditor();
   const project = state.history.present;
+  const darkMode = darkModeOf(project);
   const [siteAddress, setSiteAddress] = useState(readSiteAddress);
   const [code, setCode] = useState<'responsive' | 'iframe'>('responsive');
   const [working, setWorking] = useState<'download' | 'test' | null>(null);
@@ -44,7 +46,13 @@ export function EmbedSection(): JSX.Element {
   useEffect(() => {
     if (code !== 'iframe' || !chart || !hasData || state.renderError !== null) return;
     const controller = new AbortController();
-    void measureImage(chart.spec, DEFAULT_IMAGE_OPTIONS, state.width, controller.signal).then(
+    void measureImage(
+      chart.spec,
+      DEFAULT_IMAGE_OPTIONS,
+      state.width,
+      controller.signal,
+      darkMode,
+    ).then(
       (size) => {
         if (!controller.signal.aborted) setMeasurement({ chart, height: size.height });
       },
@@ -58,7 +66,7 @@ export function EmbedSection(): JSX.Element {
       },
     );
     return () => controller.abort();
-  }, [code, chart, hasData, state.renderError, state.width, slug]);
+  }, [code, chart, hasData, state.renderError, state.width, slug, darkMode]);
   const height =
     measurement?.chart === chart && measurement.height !== undefined
       ? measurement.height + (chart?.getTheData ? DATA_LINK_ROW_HEIGHT : 0)

@@ -33,7 +33,13 @@ function ReaderPreview({ interaction }: { interaction: 'read' | 'select' | 'edit
   });
   return (
     <>
-      <Preview spec={bars} replay={0} interaction={interaction} onInspect={setSelection} />
+      <Preview
+        darkMode="off"
+        spec={bars}
+        replay={0}
+        interaction={interaction}
+        onInspect={setSelection}
+      />
       <output aria-label="Pinned evidence">
         {JSON.stringify(selection.pinned.map(({ datum }) => datum))}
       </output>
@@ -62,6 +68,7 @@ test.each([
   const onSelect = vi.fn();
   const view = await render(
     <Preview
+      darkMode="off"
       spec={bars}
       replay={0}
       interaction={interaction}
@@ -82,7 +89,7 @@ test.each([
 test('canvas selection uses the chrome accent instead of the chart palette', async () => {
   onTestFinished(cleanup);
   const view = await render(
-    <Preview spec={bars} replay={0} interaction="select" onInspect={() => {}} />,
+    <Preview darkMode="off" spec={bars} replay={0} interaction="select" onInspect={() => {}} />,
   );
   const tick = view.getByText('10', { exact: true }).first();
   await tick.click();
@@ -107,6 +114,7 @@ test('placement tools use the latest callback and the engine disarms once on lea
   const after = vi.fn<(tool: AnnotationPlacementTool | null) => void>();
   const view = await render(
     <Preview
+      darkMode="off"
       ref={ref}
       spec={bars}
       replay={0}
@@ -119,6 +127,7 @@ test('placement tools use the latest callback and the engine disarms once on lea
   expect(before).not.toHaveBeenCalled();
   await view.rerender(
     <Preview
+      darkMode="off"
       ref={ref}
       spec={bars}
       replay={0}
@@ -129,6 +138,7 @@ test('placement tools use the latest callback and the engine disarms once on lea
   );
   await view.rerender(
     <Preview
+      darkMode="off"
       ref={ref}
       spec={bars}
       replay={0}
@@ -151,11 +161,15 @@ test('reports the new layout after mount and an update', async () => {
     onInspect: () => {},
     onDrawn: (layout: ChartLayout) => layouts.push(layout),
   };
-  const view = await render(<Preview {...props} spec={spec} />);
+  const view = await render(<Preview darkMode="off" {...props} spec={spec} />);
   await expect.poll(() => layouts.length).toBeGreaterThan(0);
   const mounted = layouts.at(-1);
   await view.rerender(
-    <Preview {...props} spec={{ ...spec, chrome: { ...spec.chrome, title: 'Updated preview' } }} />,
+    <Preview
+      darkMode="off"
+      {...props}
+      spec={{ ...spec, chrome: { ...spec.chrome, title: 'Updated preview' } }}
+    />,
   );
   await expect.element(view.getByText('Updated preview', { exact: true })).toBeVisible();
   await expect.poll(() => layouts.at(-1)).not.toBe(mounted);
@@ -168,6 +182,7 @@ test('selects and deselects a drawn annotation through the imperative handle', a
   const onDeselect = vi.fn<(element: ElementRef) => void>();
   const view = await render(
     <Preview
+      darkMode="off"
       ref={ref}
       spec={spec}
       replay={0}
@@ -189,7 +204,14 @@ test('selection is a no-op on a read mount', async () => {
   const ref = createRef<PreviewHandle>();
   const onSelect = vi.fn();
   await render(
-    <Preview ref={ref} spec={spec} replay={0} onInspect={() => {}} onSelect={onSelect} />,
+    <Preview
+      darkMode="off"
+      ref={ref}
+      spec={spec}
+      replay={0}
+      onInspect={() => {}}
+      onSelect={onSelect}
+    />,
   );
   ref.current?.select({ type: 'annotation', index: 0, id: 'peak', path: '/annotations/0' });
   expect(onSelect).not.toHaveBeenCalled();

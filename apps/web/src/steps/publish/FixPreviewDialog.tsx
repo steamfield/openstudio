@@ -4,6 +4,8 @@ import type { SpecPatch } from '@opendata-ai/openchart-core';
 import { applyPublishFix } from '@openstudio/core/operations/publish';
 import { OperationRefusedError } from '@openstudio/core/operations/types';
 import { staticPreviewSpec } from '@openstudio/core/preview-spec';
+import { darkModeOf } from '@openstudio/core/theme/dark-mode';
+import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import { type JSX, useMemo, useState } from 'react';
 import { Preview, type SupportedSpec } from '../../editor/canvas/Preview';
 import { useEditor } from '../../editor/EditorProvider';
@@ -31,14 +33,21 @@ interface StaticPreviewProps {
   heading: string;
   /** The spec to draw, without its entrance animation. */
   spec: SupportedSpec;
+  /** The project color scheme. */
+  darkMode: DarkModeSetting;
 }
 
 /** A read-only chart under a heading. */
-function StaticPreview({ heading, spec }: StaticPreviewProps): JSX.Element {
+function StaticPreview({ heading, spec, darkMode }: StaticPreviewProps): JSX.Element {
   return (
     <section className="grid gap-2">
       <h3 className="type-label-strong text-ink">{heading}</h3>
-      <Preview spec={staticPreviewSpec(spec)} replay={0} onInspect={ignoreChange} />
+      <Preview
+        darkMode={darkMode}
+        spec={staticPreviewSpec(spec)}
+        replay={0}
+        onInspect={ignoreChange}
+      />
     </section>
   );
 }
@@ -47,6 +56,7 @@ function StaticPreview({ heading, spec }: StaticPreviewProps): JSX.Element {
 export function FixPreviewDialog(): JSX.Element {
   const { state, dispatch, spec, applyInDialog } = useEditor();
   const { patch } = state;
+  const darkMode = darkModeOf(state.history.present);
   const preview = useMemo(() => proposeSpec(spec, patch), [spec, patch]);
   const [applyError, setApplyError] = useState<string | null>(null);
   const error = applyError ?? preview?.message;
@@ -83,8 +93,8 @@ export function FixPreviewDialog(): JSX.Element {
       </p>
       {preview?.spec && (
         <>
-          <StaticPreview heading="Before" spec={spec} />
-          <StaticPreview heading="After" spec={preview.spec} />
+          <StaticPreview darkMode={darkMode} heading="Before" spec={spec} />
+          <StaticPreview darkMode={darkMode} heading="After" spec={preview.spec} />
         </>
       )}
       {error && <Notice tone="danger" title={error} />}
