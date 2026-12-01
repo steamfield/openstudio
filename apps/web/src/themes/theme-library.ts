@@ -33,42 +33,36 @@ export interface ListedTheme {
 export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
   const builtIns = BUILT_IN_THEMES.map((theme) => listed(theme, true));
   try {
-    const metas = (await store.list()).sort((a, b) => a.name.localeCompare(b.name));
-    const stored = await Promise.all(
-      metas.map(async (listedMeta): Promise<ListedTheme | null> => {
-        const record = await store.get(listedMeta.id);
-        if (!record) return null;
-        const { meta } = record;
-        if (meta.status === 'ok') {
-          try {
-            return listed(parseTheme(JSON.parse(record.body)), false);
-          } catch (cause) {
-            warnUnreadable(meta.id, 'damaged', cause);
-          }
-        } else warnUnreadable(meta.id, meta.status);
-        return {
-          id: meta.id,
-          name: meta.name,
-          builtIn: false,
-          selectable: false,
-          swatches: [],
-          theme: null,
-        };
-      }),
-    );
-    return { themes: [...builtIns, ...stored.filter((theme) => theme !== null)], failed: false };
+    const records = (await store.list()).sort((a, b) => a.meta.name.localeCompare(b.meta.name));
+    const stored = records.map(({ meta, body }): ListedTheme => {
+      if (meta.status === 'ok') {
+        try {
+          return listed(parseTheme(JSON.parse(body)), false);
+        } catch (cause) {
+          warnUnreadable(meta.id, 'damaged', cause);
+        }
+      } else warnUnreadable(meta.id, meta.status);
+      return {
+        id: meta.id,
+        name: meta.name,
+        builtIn: false,
+        selectable: false,
+        swatches: [],
+        theme: null,
+      };
+    });
+    return { themes: [...builtIns, ...stored], failed: false };
   } catch (cause) {
     console.error('This browser could not load themes.', cause);
     return { themes: builtIns, failed: true };
   }
 }
 
-/** The default for new charts. Never rejects: Clarity when unset, missing, damaged, newer or unreadable. */
-export async function defaultTheme(store: ThemeStore): Promise<StudioTheme> {
-  const clarity = BUILT_IN_THEMES[0];
+/** The default for new charts. Never rejects: null when unset, missing, damaged, newer or unreadable. */
+export async function defaultTheme(store: ThemeStore): Promise<StudioTheme | null> {
   try {
     const id = await store.getDefaultId();
-    if (id === null) return clarity;
+    if (id === null) return null;
     const builtIn = builtInTheme(id);
     if (builtIn) return builtIn;
     const record = await store.get(id);
@@ -77,14 +71,17 @@ export async function defaultTheme(store: ThemeStore): Promise<StudioTheme> {
         return parseTheme(JSON.parse(record.body));
       } catch (cause) {
         warnDefault(id, cause);
-        return clarity;
+        return null;
       }
     }
     warnDefault(id);
   } catch (cause) {
-    console.error('This browser could not load its default theme.', cause);
+    if (!reportedDefaultError) {
+      reportedDefaultError = true;
+      console.error('This browser could not load its default theme.', cause);
+    }
   }
-  return clarity;
+  return null;
 }
 
 /** Sets or clears the default. @throws StoreFullError, ThemeNotAllowedError, StoreUnavailableError */
@@ -93,6 +90,7 @@ export function setDefaultTheme(store: ThemeStore, id: string | null): Promise<v
 }
 
 const warned = new Set<string>();
+let reportedDefaultError = false;
 
 function warnOnce(key: string, message: string, cause?: unknown) {
   if (warned.has(key)) return;
@@ -112,7 +110,7 @@ function warnUnreadable(id: string, status: Exclude<ThemeMeta['status'], 'ok'>, 
 function warnDefault(id: string, cause?: unknown) {
   warnOnce(
     `default:${id}`,
-    `The default theme “${id}” is missing or cannot be read. Using Clarity.`,
+    `The default theme “${id}” is missing or cannot be read. Using no default theme.`,
     cause,
   );
 }

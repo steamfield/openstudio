@@ -1,9 +1,10 @@
+import { resolveTheme } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { sameJson } from '../document';
 import { newProject } from '../project';
 import { CLARITY_SNAPSHOT } from './built-in';
-import { chartTheme, themeIsCurrent, withTheme } from './chart-theme';
+import { chartTheme, RENDERED_THEME_KEYS, themeIsCurrent, withTheme } from './chart-theme';
 import { parseTheme, ThemeFormatError } from './parse';
 import type { StudioTheme } from './types';
 
@@ -232,4 +233,12 @@ describe('a chart’s theme', () => {
 it('compares JSON objects by content and preserves array order', () => {
   expect(sameJson({ a: [{ y: 2, x: 1 }], b: null }, { b: null, a: [{ x: 1, y: 2 }] })).toBe(true);
   expect(sameJson(['first', 'second'], ['second', 'first'])).toBe(false);
+});
+
+it('compares every public resolved theme key when checking whether a theme is current', () => {
+  expect(
+    Object.keys(resolveTheme(undefined))
+      .filter((key) => !key.startsWith('_'))
+      .sort(),
+  ).toEqual([...RENDERED_THEME_KEYS].sort());
 });

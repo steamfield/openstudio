@@ -29,30 +29,24 @@ export function withTheme(project: StudioProject, theme: ThemeInput): StudioProj
   };
 }
 
+/** Public resolved theme fields that describe the light and dark drawing. */
+export const RENDERED_THEME_KEYS = [
+  'colors',
+  'fonts',
+  'spacing',
+  'chrome',
+  'rule',
+  'borderRadius',
+  'isDark',
+  'seriesStrategy',
+] as const satisfies readonly (keyof ResolvedTheme)[];
+
 /** Compares resolved light and dark appearance, so sparse legacy Clarity stays current. */
 export function themeIsCurrent(project: StudioProject, theme: ThemeInput): boolean {
   const current = resolveTheme(project.spec.theme);
   const expected = resolveTheme(theme.config);
-  // Only public ResolvedTheme fields describe the drawing; future engine metadata is ignored.
-  const rendered = ({
-    colors,
-    fonts,
-    spacing,
-    chrome,
-    rule,
-    borderRadius,
-    isDark,
-    seriesStrategy,
-  }: ResolvedTheme) => ({
-    colors,
-    fonts,
-    spacing,
-    chrome,
-    rule,
-    borderRadius,
-    isDark,
-    seriesStrategy,
-  });
+  const rendered = (theme: ResolvedTheme) =>
+    Object.fromEntries(RENDERED_THEME_KEYS.map((key) => [key, theme[key]]));
   return sameJson(
     [rendered(current), rendered(adaptTheme(current))],
     [rendered(expected), rendered(adaptTheme(expected))],

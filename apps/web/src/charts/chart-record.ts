@@ -3,6 +3,7 @@
 import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { chartTheme } from '@openstudio/core/theme/chart-theme';
 import type { ChartMeta } from '../store/types';
 import { thumbnailFor } from './thumbnail';
 
@@ -29,7 +30,7 @@ export function recordFor(
     bytes: new TextEncoder().encode(serializeProject(project)).length,
     formatVersion: project.version,
     status: 'ok',
-    themeId: project.theme?.ref?.id,
+    themeId: chartTheme(project).ref?.id,
   };
 }
 

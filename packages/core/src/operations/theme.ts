@@ -4,18 +4,11 @@
  */
 
 import { withTheme } from '../theme/chart-theme';
+import { DARK_MODE_NAMES, DARK_MODES } from '../theme/dark-mode';
 import { parseTheme, ThemeFormatError } from '../theme/parse';
 import type { ThemeInput } from '../theme/types';
 import { callInput, defineOperation, readObject, readOneOf } from './define';
 import { type AnyOperationDef, OperationInputError } from './types';
-
-const DARK_MODES = ['off', 'force', 'auto'] as const;
-
-const DARK_MODE_NAMES: Record<(typeof DARK_MODES)[number], string> = {
-  off: 'Light',
-  force: 'Dark',
-  auto: 'Reader’s device',
-};
 
 /** Every operation in this area, in the order the registry lists them. */
 export const themeOperations = [

@@ -5,6 +5,7 @@ import {
   largestScale,
   SIZE_PRESETS,
 } from '@openstudio/core/export-options';
+import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useMemo } from 'react';
 import { useEditor } from '../../editor/EditorProvider';
 import { effectiveImageOptions } from '../../editor/state/selectors';
@@ -31,6 +32,7 @@ export function ImageSection(): JSX.Element {
     previewSpec,
     options,
     state.previewWidth,
+    exportDarkMode(darkModeOf(state.history.present)),
     hasData && state.renderError === null,
     dispatch,
   );

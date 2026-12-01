@@ -2,6 +2,7 @@
  * The chart document an embed page carries inline: the project's spec with only the shipped rows
  * and columns, its alt text and dark mode (RFC 11, "The folder").
  */
+
 import {
   type ChromeText,
   type DarkMode,
@@ -14,6 +15,7 @@ import { altTextOf } from './operations/alt-text';
 import type { StudioProject } from './project';
 import { chartColumns, type ShippedData, shippedData } from './shipped-data';
 import { chartOf, type SupportedSpec } from './spec-kind';
+import { darkModeOf } from './theme/dark-mode';
 
 /** What an embed page reads. */
 export interface EmbedDocument {
@@ -125,7 +127,6 @@ export function embedDocument(project: StudioProject, input: EmbedDocumentInput)
   const chart = chartOf(spec);
   const title = imageTitle(project);
   const subtitle = text(spec.chrome?.subtitle);
-  const darkMode = project.theme?.darkMode ?? 'off';
   return {
     format: 'openstudio-embed',
     version: 1,
@@ -135,7 +136,7 @@ export function embedDocument(project: StudioProject, input: EmbedDocumentInput)
       altTextOf(spec) ||
       (chart ? generateAltText(chart, spec.data) : [title, subtitle].filter(Boolean).join('. ')),
     spec,
-    darkMode: darkMode === 'auto' || darkMode === 'force' ? darkMode : 'off',
+    darkMode: darkModeOf(project),
     width: input.width,
     getTheData: Boolean(shipped.getTheData?.columns.length),
   };

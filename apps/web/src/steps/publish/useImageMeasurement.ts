@@ -1,10 +1,9 @@
 /** Measures the latest image options while retaining the last completed layout. */
 import type { ImageOptions } from '@openstudio/core/export-options';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
-import { darkModeOf } from '@openstudio/core/theme/dark-mode';
+import type { exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { useEffect, useState } from 'react';
 import { measureImage } from '../../editor/commands/image-export';
-import { useEditor } from '../../editor/EditorProvider';
 import type { EditorAction } from '../../editor/state/state';
 
 /** Cancels obsolete renders and reports genuine measurement failures once. */
@@ -12,11 +11,10 @@ export function useImageMeasurement(
   spec: SupportedSpec,
   options: ImageOptions,
   previewWidth: number,
+  darkMode: ReturnType<typeof exportDarkMode>,
   enabled: boolean,
   dispatch: (action: EditorAction) => void,
 ) {
-  const { state } = useEditor();
-  const darkMode = darkModeOf(state.history.present);
   const [result, setResult] = useState<{
     size: { width: number; height: number } | null;
     finished: boolean;
@@ -37,7 +35,7 @@ export function useImageMeasurement(
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    void measureImage(spec, options, previewWidth, controller.signal, darkMode).then(
+    void measureImage(spec, options, previewWidth, controller.signal, { darkMode }).then(
       (size) => {
         if (!controller.signal.aborted)
           setResult({ size, finished: true, failed: false, options, spec, previewWidth, darkMode });

@@ -1,11 +1,12 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { StudioTheme } from '@openstudio/core/theme/types';
-import { openDB } from 'idb';
+import { openDB, wrap } from 'idb';
 import { onTestFinished } from 'vitest';
 import { recordFor } from '../charts/chart-record';
 import { LIBRARY_DB, openStore } from '../store/open-store';
-import { openThemeStore } from '../store/open-theme-store';
+import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
+import type { ThemeRecord } from '../store/theme-types';
 
 const originalPut = IDBObjectStore.prototype.put;
 
@@ -99,4 +100,20 @@ export async function seedThemes({
     );
   }
   await themes.setDefaultId(defaultId);
+}
+
+/** Seeds already-stored theme bodies, including damaged or newer records that put refuses. */
+export async function seedRawThemes(records: ThemeRecord[], factory: IDBFactory): Promise<void> {
+  const db = await wrap(factory.open(THEMES_DB));
+  if (!db) throw new Error('The theme database did not open.');
+  try {
+    const tx = db.transaction(['themes', 'themeBodies'], 'readwrite');
+    for (const { meta, body } of records) {
+      await tx.objectStore('themes').put(meta);
+      await tx.objectStore('themeBodies').put({ id: meta.id, body, storedAt: Date.now() });
+    }
+    await tx.done;
+  } finally {
+    db.close();
+  }
 }

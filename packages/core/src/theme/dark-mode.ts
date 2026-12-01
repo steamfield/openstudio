@@ -3,12 +3,20 @@
 import type { StudioProject } from '../project';
 import type { DarkModeSetting } from './types';
 
-const SETTINGS: readonly DarkModeSetting[] = ['off', 'force', 'auto'];
+/** Supported modes in the order shown to authors. */
+export const DARK_MODES = ['off', 'force', 'auto'] as const satisfies readonly DarkModeSetting[];
+
+/** Visible names shared by the Layout control and operation labels. */
+export const DARK_MODE_NAMES: Record<DarkModeSetting, string> = {
+  off: 'Light',
+  force: 'Dark',
+  auto: 'Reader’s device',
+};
 
 /** The chart's dark mode: `project.theme.darkMode` when it is a known setting, else 'off'. */
 export function darkModeOf(project: StudioProject): DarkModeSetting {
   const value = project.theme?.darkMode;
-  return SETTINGS.find((setting) => setting === value) ?? 'off';
+  return DARK_MODES.find((setting) => setting === value) ?? 'off';
 }
 
 /** Dark mode for an image export, which has no reader device to follow, so 'auto' renders light. */

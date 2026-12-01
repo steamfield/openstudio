@@ -37,9 +37,20 @@ export class ThemeNotAllowedError extends Error {
 
   /** Defaults to the built-in refusal. */
   constructor(
-    message = 'Built-in themes cannot be changed. Duplicate it to edit.',
+    message = 'Built-in themes cannot be changed. Duplicate this one to edit it.',
     options?: ErrorOptions,
   ) {
     super(message, options);
+  }
+}
+
+/** A theme references font uploads that are no longer stored. */
+export class ThemeAssetMissingError extends Error {
+  override name = 'ThemeAssetMissingError';
+  readonly assetIds: string[];
+
+  constructor(assetIds: string[], options?: ErrorOptions) {
+    super('This theme uses a font file that is no longer stored. Upload the font again.', options);
+    this.assetIds = assetIds;
   }
 }

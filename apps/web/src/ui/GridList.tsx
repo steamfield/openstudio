@@ -1,7 +1,7 @@
 /**
  * GridList: React Aria's GridList with single selection, for rows that each need their own action
  * button (a listbox option may not hold interactive content). Rows are hairline-separated option
- * rows; a row's More button (`dots-three`) opens a menu. Knows nothing
+ * rows; a row's More button (`overflow`) opens a menu. Knows nothing
  * about what the rows hold.
  */
 
@@ -22,8 +22,10 @@ export interface GridListProps<T extends { id: string; name: string }> {
   label: string;
   items: readonly T[];
   selectedKey: string | null;
+  /** Disabled rows cannot be selected or acted on. */
+  disabledKeys?: Iterable<string>;
   onSelectionChange: (key: string) => void;
-  /** The row's content; its accessible name is the item's `name`. */
+  /** The row's content, including its full accessible name. */
   renderRow: (item: T) => ReactNode;
   /** The row's More menu; no More button when absent or empty. Its label is "More for <name>". */
   rowMenu?: (item: T) => GridListRowAction[];
@@ -34,6 +36,7 @@ export function GridList<T extends { id: string; name: string }>({
   label,
   items,
   selectedKey,
+  disabledKeys,
   onSelectionChange,
   renderRow,
   rowMenu,
@@ -48,6 +51,7 @@ export function GridList<T extends { id: string; name: string }>({
         aria-labelledby={labelId}
         items={items}
         dependencies={[renderRow, rowMenu]}
+        disabledKeys={disabledKeys}
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={selectedKey === null ? [] : [selectedKey]}
@@ -63,11 +67,15 @@ export function GridList<T extends { id: string; name: string }>({
           return (
             <GridListItem
               id={item.id}
-              aria-label={item.name}
+              render={(props) => (
+                <div {...{ ...props, 'aria-labelledby': `${labelId}-${item.id}` }} />
+              )}
               textValue={item.name}
               className="option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome data-selected:border-l-accent data-selected:bg-panel data-focus-visible:focus-ring-inset"
             >
-              <span className="min-w-0 flex-1">{renderRow(item)}</span>
+              <span id={`${labelId}-${item.id}`} className="min-w-0 flex-1">
+                {renderRow(item)}
+              </span>
               {actions.length > 0 && (
                 <Menu
                   label={item.name}

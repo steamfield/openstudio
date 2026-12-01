@@ -43,7 +43,8 @@ The folders below are relative to `apps/web/src/`.
 
 - `packages/core` imports nothing of ours outside its package; `core` and `samples` below refer to its package exports.
 - `store` and `charts` import `core`; `charts` also imports `store`.
-- `library` and `editor` import `app` (for `routes.ts`, `notices.ts` and `StoreProvider`), `charts`, `store`, `core`, `samples`, `shared` and `ui`.
+- `themes` imports `core` and `store`; it may import `charts` only for apply-to-all in phase 6.
+- `library` and `editor` import `app` (for `routes.ts`, `notices.ts` and `StoreProvider`), `charts`, `themes`, `store`, `core`, `samples`, `shared` and `ui`.
 - `steps` import `editor`; `editor/Shell.tsx` is the one place the editor mounts them.
 - `app` wires the screens together and may import any of the above.
 - Nothing imports `test` except tests.

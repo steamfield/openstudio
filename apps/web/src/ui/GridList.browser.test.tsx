@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { expect, onTestFinished, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
 import { GridList } from './GridList';
@@ -70,4 +71,70 @@ test('stable rows refresh their content and menu when callbacks change', async (
   await view.getByRole('button', { name: 'More for Alpha' }).click();
   await view.getByRole('menuitem', { name: 'Updated action' }).click();
   await expect.element(view.getByRole('status', { name: 'Result' })).toHaveTextContent('updated');
+});
+
+test('disabled rows cannot be selected by click or keyboard or open their actions', async () => {
+  onTestFinished(cleanup);
+  function Example() {
+    const [selected, setSelected] = useState<string | null>('a');
+    const [action, setAction] = useState('none');
+    return (
+      <>
+        <GridList
+          label="Themes"
+          items={[
+            { id: 'a', name: 'Alpha' },
+            { id: 'b', name: 'Beta' },
+            { id: 'c', name: 'Gamma' },
+          ]}
+          selectedKey={selected}
+          onSelectionChange={setSelected}
+          disabledKeys={['b']}
+          renderRow={(item) => (
+            <>
+              {item.name}
+              <span>Theme note</span>
+            </>
+          )}
+          rowMenu={(item) => [{ label: 'Use theme', onAction: () => setAction(item.id) }]}
+        />
+        <output aria-label="Selection">{selected}</output>
+        <output aria-label="Action">{action}</output>
+      </>
+    );
+  }
+  const view = await render(<Example />);
+  const beta = view.getByRole('row', { name: /Beta/ });
+  await expect.element(beta).toHaveAttribute('aria-disabled', 'true');
+  await beta.click({ force: true });
+  await expect.element(view.getByRole('status', { name: 'Selection' })).toHaveTextContent('a');
+  await view.getByRole('button', { name: 'More for Beta' }).click({ force: true });
+  await expect.element(view.getByRole('menu')).not.toBeInTheDocument();
+  await expect.element(view.getByRole('status', { name: 'Action' })).toHaveTextContent('none');
+  await view.getByRole('row', { name: /Alpha/ }).click();
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  await expect.element(view.getByRole('status', { name: 'Selection' })).toHaveTextContent('c');
+  await expect
+    .element(view.getByRole('row', { name: /Gamma/ }))
+    .toHaveAttribute('aria-selected', 'true');
+});
+
+test('a row’s accessible name includes its rendered note', async () => {
+  onTestFinished(cleanup);
+  const view = await render(
+    <GridList
+      label="Themes"
+      items={items}
+      selectedKey="a"
+      onSelectionChange={() => {}}
+      renderRow={(item) => (
+        <>
+          {item.name} <span>Default for new charts</span>
+        </>
+      )}
+    />,
+  );
+  await expect
+    .element(view.getByRole('row', { name: 'Alpha Default for new charts', exact: true }))
+    .toBeVisible();
 });

@@ -20,7 +20,7 @@ export function RecoveryScreen({
   onRestart,
 }: RecoveryScreenProps): JSX.Element {
   return (
-    <main className="type-body min-h-screen bg-canvas px-4 py-8 text-ink sm:px-8">
+    <main className="type-body min-h-full bg-canvas px-4 py-8 text-ink sm:px-8">
       <div className="mx-auto flex max-w-160 flex-col items-start gap-4">
         <h1 className="type-headline">The editor could not display this document</h1>
         <p className="type-body-large text-ink-2">

@@ -7,6 +7,7 @@ import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../../test/do
 import { annotatedProject } from '../../../test/fixtures/annotate-projects';
 import { pressChoice } from '../../../test/refine-controls';
 import { renderStudio } from '../../../test/studio';
+import { expectTooltip } from '../../../test/tooltip';
 import { goToStep, preview } from '../../../test/visualize-step';
 
 function rgba(fill: string): number[] {
@@ -47,35 +48,25 @@ test('dark mode redraws the canvas, persists across steps, and can be undone', a
     const host = await preview(studio).findElement();
     return chartBackground(host);
   };
-  await expect.poll(fill).toBeTruthy();
+  await expect.poll(fill, RENDERED_DOWNLOAD).toBeTruthy();
   const light = await fill();
   expect(luminance(light)).toBeGreaterThan(0.8);
   await group.getByText('Dark', { exact: true }).click();
   await expect.element(group.getByRole('radio', { name: 'Dark' })).toBeChecked();
   const undo = studio.getByRole('button', { name: 'Undo' });
-  await vi.waitFor(
-    async () => {
-      await undo.unhover();
-      await undo.hover();
-      await expect
-        .element(studio.getByRole('tooltip').filter({ hasText: /^Undo: set dark mode to Dark$/ }), {
-          timeout: 1000,
-        })
-        .toBeVisible();
-    },
-    { timeout: 10_000, interval: 200 },
-  );
-  await expect.poll(fill).not.toBe(light);
+  await expect.element(undo).toHaveAccessibleDescription('Set dark mode to Dark');
+  await expectTooltip(studio, undo, /^Undo: set dark mode to Dark$/);
+  await expect.poll(fill, RENDERED_DOWNLOAD).not.toBe(light);
   const dark = await fill();
   expect(luminance(dark)).toBeLessThan(0.2);
   await goToStep(studio, 'Data');
   await goToStep(studio, 'Visualize');
   await studio.getByRole('tab', { name: 'Layout' }).click();
   await expect.element(group.getByRole('radio', { name: 'Dark' })).toBeChecked();
-  await expect.poll(fill).toBe(dark);
+  await expect.poll(fill, RENDERED_DOWNLOAD).toBe(dark);
   await studio.getByRole('button', { name: 'Undo' }).click();
   await expect.element(group.getByRole('radio', { name: 'Light' })).toBeChecked();
-  await expect.poll(fill).toBe(light);
+  await expect.poll(fill, RENDERED_DOWNLOAD).toBe(light);
 });
 
 const map = referencePatterns.find(({ id }) => id === 'map')?.spec;
@@ -137,17 +128,18 @@ test.each([
   const canvasLight = await canvasFill();
   expect(luminance(canvasLight)).toBeGreaterThan(0.8);
   await group.getByText('Dark', { exact: true }).click();
-  await expect.poll(canvasFill).not.toBe(canvasLight);
+  await expect.poll(canvasFill, RENDERED_DOWNLOAD).not.toBe(canvasLight);
   expect(luminance(await canvasFill())).toBeLessThan(0.2);
   const dark = await getFill(1);
   expect(luminance(dark)).toBeLessThan(0.2);
   await goToStep(studio, 'Visualize');
   await studio.getByRole('tab', { name: 'Layout' }).click();
+  await group.getByText('Light', { exact: true }).click();
+  await expect.poll(canvasFill, RENDERED_DOWNLOAD).toBe(canvasLight);
   darkDevice();
   await group.getByText('Reader’s device', { exact: true }).click();
-  if (kind !== 'table') {
-    await expect.poll(() => chartBackground(host)).toBe(dark);
-  }
+  await expect.poll(canvasFill, RENDERED_DOWNLOAD).not.toBe(canvasLight);
+  expect(luminance(await canvasFill())).toBeLessThan(0.2);
   expect(await getFill(2)).toBe(light);
 });
 
@@ -181,7 +173,7 @@ test('download embed carries dark mode and renders a matching fallback', async (
   const host = await preview(studio).findElement();
   const lightFill = chartBackground(host);
   await group.getByText('Dark', { exact: true }).click();
-  await expect.poll(() => chartBackground(host)).not.toBe(lightFill);
+  await expect.poll(() => chartBackground(host), RENDERED_DOWNLOAD).not.toBe(lightFill);
   const expectedDark = rgba(chartBackground(host));
   const dark = await download(1);
   expect(dark.mode).toBe('force');
@@ -209,7 +201,7 @@ test('a selected canvas note stays open after dark mode remounts', async () => {
     .getByRole('radiogroup', { name: 'Dark mode' })
     .getByText('Dark', { exact: true })
     .click();
-  await expect.poll(() => chartBackground(chart)).not.toBe(light);
+  await expect.poll(() => chartBackground(chart), RENDERED_DOWNLOAD).not.toBe(light);
   const selectedOutline = () => {
     const svg = chart.querySelector('svg');
     if (!svg) return false;
@@ -218,7 +210,7 @@ test('a selected canvas note stays open after dark mode remounts', async () => {
       (rect) => rect.getAttribute('stroke') === accent,
     );
   };
-  await expect.poll(selectedOutline).toBe(true);
+  await expect.poll(selectedOutline, RENDERED_DOWNLOAD).toBe(true);
   await studio.getByRole('tab', { name: 'Annotate' }).click();
   await expect
     .element(studio.getByRole('textbox', { name: 'Text', exact: true }))
@@ -228,18 +220,18 @@ test('a selected canvas note stays open after dark mode remounts', async () => {
 test('undo on Data keeps the hidden preview mounted until Visualize returns', async () => {
   const studio = await renderStudio({ hash: '#/visualize/layout' });
   const chart = await preview(studio).findElement();
-  await expect.poll(() => chartBackground(chart)).toBeTruthy();
+  await expect.poll(() => chartBackground(chart), RENDERED_DOWNLOAD).toBeTruthy();
   const light = chartBackground(chart);
   await studio
     .getByRole('radiogroup', { name: 'Dark mode' })
     .getByText('Dark', { exact: true })
     .click();
-  await expect.poll(() => chartBackground(chart)).not.toBe(light);
+  await expect.poll(() => chartBackground(chart), RENDERED_DOWNLOAD).not.toBe(light);
   const svg = chart.querySelector('svg');
   await goToStep(studio, 'Data');
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.element(studio.getByRole('button', { name: 'Redo', exact: true })).toBeEnabled();
   expect(chart.querySelector('svg')).toBe(svg);
   await goToStep(studio, 'Visualize');
-  await expect.poll(() => chartBackground(chart)).toBe(light);
+  await expect.poll(() => chartBackground(chart), RENDERED_DOWNLOAD).toBe(light);
 });
