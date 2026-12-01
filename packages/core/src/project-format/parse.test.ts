@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { v1Fixture, v1Fixtures } from '../../test/fixtures/v1-fixtures';
 import { deriveChartType } from '../chart-type';
+import { ProjectFormatError } from '../errors';
+import { newProject, parseProject, serializeProject } from '../project';
 import { stepsFromPreparation } from '../recipe/legacy';
+import { darkModeOf } from '../theme/dark-mode';
 import { ProjectUpgradeError } from './migrate-v1';
 import { parseEnvelope } from './parse';
 import type { StudioProjectV2 } from './types';
@@ -261,5 +264,35 @@ describe('project format: build version', () => {
       readFileSync(path.join(import.meta.dirname, '..', '..', 'package.json'), 'utf8'),
     );
     expect(APP_VERSION).toBe(manifest.version);
+  });
+});
+
+describe('project theme extensions', () => {
+  it.each([
+    ['theme.ref.id', { ref: { id: 7, name: 'Herald' } }],
+    ['theme.ref.name', { ref: { id: 'herald', name: null } }],
+    ['theme.darkMode', { darkMode: false }],
+  ])('refuses non-text %s with a format error', (field, theme) => {
+    const error = refusal(withField('theme', theme));
+    expect(error).toBeInstanceOf(ProjectFormatError);
+    expect(error.message).toBe(`The project's "${field}" field must be text.`);
+  });
+
+  it('refuses a non-object ref', () => {
+    expect(() => parseEnvelope(withField('theme', { ref: [] }))).toThrow(
+      new ProjectFormatError('The project\'s "theme.ref" field must be an object.'),
+    );
+  });
+
+  it('keeps unknown theme fields and dark modes through parse and serialization', () => {
+    const theme = {
+      ref: { id: 'herald', name: 'Herald', later: 1 },
+      darkMode: 'dim',
+      future: { colors: ['a', 'b'] },
+    };
+    const project = { ...newProject(revenueSpec), theme };
+    const read = parseProject(serializeProject(project));
+    expect(read).toEqual(project);
+    expect(darkModeOf(read)).toBe('off');
   });
 });

@@ -47,7 +47,11 @@ function readSpec(input: unknown): SupportedSpec {
 function replaceSpec(project: StudioProject, spec: SupportedSpec): StudioProject {
   if (!sameRows(spec.data, project.spec.data))
     throw new OperationRefusedError(PREPARED_ROWS_MESSAGE);
-  const next = updateSpec(project, { ...spec, data: project.spec.data });
+  let next = updateSpec(project, { ...spec, data: project.spec.data });
+  if (!sameRows([{ theme: project.spec.theme }], [{ theme: spec.theme }]) && next.theme) {
+    const { ref: _ref, ...theme } = next.theme;
+    next = { ...next, theme };
+  }
   checkSource(next);
   return next;
 }

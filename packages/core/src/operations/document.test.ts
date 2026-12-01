@@ -72,3 +72,28 @@ describe('document.rename', () => {
     expect(result.ok === false && result.message).toContain('title');
   });
 });
+
+describe('document.replaceSpec theme references', () => {
+  const project = {
+    ...newProject(revenueSpec),
+    theme: { ref: { id: 'herald', name: 'Herald' }, darkMode: 'force', future: true },
+  };
+
+  it('drops the reference after a JSON theme edit, retaining dark mode and unknown fields', () => {
+    const spec = { ...project.spec, theme: { fonts: { family: 'Georgia' } } };
+    expect(
+      applyOperation(project, { name: 'document.replaceSpec', input: { spec } }, context),
+    ).toEqual({
+      ok: true,
+      project: { ...updateSpec(project, spec), theme: { darkMode: 'force', future: true } },
+      label: 'Edit the JSON',
+    });
+  });
+
+  it('keeps the reference after a title-only JSON edit', () => {
+    const spec = { ...project.spec, chrome: { ...project.spec.chrome, title: 'New title' } };
+    expect(
+      applyOperation(project, { name: 'document.replaceSpec', input: { spec } }, context),
+    ).toEqual({ ok: true, project: updateSpec(project, spec), label: 'Edit the JSON' });
+  });
+});
