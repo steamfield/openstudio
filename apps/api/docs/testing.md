@@ -15,3 +15,23 @@ Scope a run with `bun test <file>` or `bun test -t "<name>"` from `apps/api`, an
 `createApp` served on port 0. It imports `createHttpStore` by package name and
 closes every server in `afterEach`. Its token-refresh callback fetches `./`,
 extracts the tag content and calls `readServerTag` before returning the new token.
+
+
+`tests/events/` uses real temporary folders, `fs.watch`, and servers bound to port
+0. It compares complete event lists after a watched marker file has been handled,
+so duplicate rename notifications and unchanged-byte touches are checked without
+fixed sleeps. Bun fake timers advance the production 20-second heartbeat interval after fixture
+setup; filesystem setup and watcher tests retain real timers.
+The socket disconnect case checks the real subscription is removed, then writes
+again and advances time. The CLI lifecycle case holds an events stream open while
+sending SIGTERM and checks the complete output, exit status and lock removal.
+`packages/library/src/events.test.ts` runs under node Vitest and covers the shared
+SSE formatter and byte-stream reader.
+
+Watcher tests allow eight seconds, with named condition deadlines of three seconds.
+A backup-rename case waits for the real missing-file refresh to start after the
+40 ms coalesce, holds the missing-file gap for another 100 ms, then replaces the
+file before the 500 ms retry. Directory
+replacement and watcher startup failure both exercise re-arming. The close-race
+case starts a nameless directory scan and purge before closing and compares the complete
+index bytes and delivery lists after the scan settles.

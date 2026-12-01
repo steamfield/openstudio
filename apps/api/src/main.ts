@@ -13,7 +13,8 @@ import { StoreFullError } from '@openstudio/library/errors';
 import { type AppOptions, createApp } from './app';
 import { createFileStore, type FileStore } from './file-store/file-store';
 import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
-import { createLogger } from './logging';
+import { watchCharts } from './file-store/watch';
+import { createLogger, type Logger } from './logging';
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
 
@@ -141,8 +142,9 @@ export function folderFailure(path: string, error: unknown): never {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
 
-function openLocalStore(folder: string): Promise<FileStore> {
+function openLocalStore(folder: string, logger: Logger): Promise<FileStore> {
   return createFileStore(folder, {
+    logger,
     now: Date.now,
     seed: async (store) => {
       const project = newProject(structuredClone(revenueSpec));
@@ -179,15 +181,23 @@ function openEditor(url: string): void {
 
 async function main(): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
+  const logger = createLogger('warn', {
+    write: (line: string) => {
+      process.stderr.write(line);
+    },
+  });
+
   const lock = await takeFolderLock(args.folder, {
     pid: process.pid,
     hostname: hostname(),
     isRunning,
   }).catch((error: unknown) => folderFailure(args.folder, error));
   let store: FileStore | undefined;
+  let watcher: ReturnType<typeof watchCharts> | undefined;
+  const events = new AbortController();
   try {
     const folder = await realpath(args.folder);
-    store = await openLocalStore(folder).catch((error: unknown) =>
+    store = await openLocalStore(folder, logger).catch((error: unknown) =>
       folderFailure(args.folder, error),
     );
     await store.purge(Date.now() - RETENTION_MS);
@@ -196,11 +206,6 @@ async function main(): Promise<void> {
         `Cannot read ${join(folder, '.openstudio/token')}. Delete it or fix its permissions.`,
         { cause: error },
       );
-    });
-    const logger = createLogger('warn', {
-      write: (line: string) => {
-        process.stderr.write(line);
-      },
     });
     const assets: AppOptions['assets'] =
       args.devProxy === undefined
@@ -216,7 +221,21 @@ async function main(): Promise<void> {
       assets,
       store,
       logger,
+      events: { signal: events.signal },
     });
+    const activeStore = store;
+    watcher = watchCharts(
+      folder,
+      (name) => {
+        activeStore
+          .changed(name)
+          .catch((error: unknown) => logFailure(error, 'chart refresh failed'));
+      },
+      {
+        onError: (error) => logFailure(error, 'chart watcher failed'),
+        onRearm: () => logger.warn('chart watcher re-armed'),
+      },
+    );
     const charts = (await store.list()).length;
     let server: Awaited<ReturnType<typeof startServer>>;
     try {
@@ -227,7 +246,6 @@ async function main(): Promise<void> {
         cause: error,
       });
     }
-    const activeStore = store;
     const dailyPurge = setInterval(() => {
       activeStore
         .purge(Date.now() - RETENTION_MS)
@@ -240,6 +258,8 @@ async function main(): Promise<void> {
         if (stopping) return;
         stopping = true;
         clearInterval(dailyPurge);
+        watcher?.close();
+        events.abort();
         const deadline = setTimeout(() => {
           logFailure(new Error('Shutdown did not finish within five seconds.'), 'close timed out');
           process.exit(1);
@@ -263,6 +283,8 @@ async function main(): Promise<void> {
     );
     if (args.open) openEditor(`http://127.0.0.1:${server.port}/`);
   } catch (error) {
+    watcher?.close();
+    events.abort();
     try {
       await store?.close();
     } finally {
