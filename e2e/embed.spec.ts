@@ -180,9 +180,9 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
     });
     sizes[file.path] = file.gzip;
   }
-  // Measured gzip bytes: loader 703, entry 228144, CSS 10256, all files 373372.
+  // Measured gzip bytes: loader 770 (URL parameter forwarding), entry 229510, CSS 10324, all files 375187.
   // Ratchets round those measurements up by less than 5%; lower them after size reductions.
-  expect(sizes[manifest.loader]).toBeLessThanOrEqual(730);
+  expect(sizes[manifest.loader]).toBeLessThanOrEqual(800);
   expect(sizes[manifest.entry]).toBeLessThanOrEqual(239000);
   expect(sizes[manifest.styles]).toBeLessThanOrEqual(10700);
   expect(Object.values(sizes).reduce((sum, size) => sum + size, 0)).toBeLessThanOrEqual(390000);
