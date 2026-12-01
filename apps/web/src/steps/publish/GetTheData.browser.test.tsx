@@ -2,8 +2,11 @@ import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { newProject } from '@openstudio/core/project';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test } from 'vitest';
+import { embedAssetURL } from '../../editor/commands/embed-download';
+import { choose, goToTab } from '../../test/data-step';
 import { captureProjectDownloadBytes } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
+import { goToStep } from '../../test/visualize-step';
 
 const chart: ChartSpec = {
   mark: 'bar',
@@ -35,22 +38,29 @@ test('Get the data selects shipped columns, keeps one selected, and turns off', 
   await expect.element(list).not.toBeInTheDocument();
   await embed.getByText('Get the data', { exact: true }).click();
   await expect.element(toggle).toBeChecked();
-  expect(
-    list
-      .getByRole('checkbox')
-      .elements()
-      .map((el) => el.closest('label')?.textContent),
-  ).toEqual(['Year', 'Rate', 'Region']);
+  const boxes = list.getByRole('checkbox');
+  await expect.element(boxes).toHaveLength(4);
+  for (const [index, name] of ['Year', 'Rate', 'Region', 'Secret'].entries())
+    await expect.element(boxes.nth(index)).toHaveAccessibleName(name);
   for (const name of ['Year', 'Rate', 'Region'])
     await expect.element(list.getByRole('checkbox', { name })).toBeChecked();
+  await expect.element(list.getByRole('checkbox', { name: 'Secret' })).not.toBeChecked();
+  const reason = list.getByText('Choose at least one column, or turn off Get the data.');
+  await expect.element(reason).not.toBeInTheDocument();
   await list.getByText('Region', { exact: true }).click();
   await expect.element(list.getByRole('checkbox', { name: 'Region' })).not.toBeChecked();
   await list.getByText('Rate', { exact: true }).click();
   await expect.element(list.getByRole('checkbox', { name: 'Rate' })).not.toBeChecked();
   await expect.element(list.getByRole('checkbox', { name: 'Year' })).toBeDisabled();
+  await expect.element(reason).toBeVisible();
   await expect
-    .element(embed.getByText('Choose at least one column, or turn off Get the data.'))
-    .toBeVisible();
+    .element(list)
+    .toHaveAccessibleDescription('Choose at least one column, or turn off Get the data.');
+  for (const name of ['Rate', 'Region', 'Secret'])
+    await expect.element(list.getByRole('checkbox', { name })).toBeEnabled();
+  await list.getByText('Region', { exact: true }).click();
+  await expect.element(reason).not.toBeInTheDocument();
+  await expect.element(list.getByRole('checkbox', { name: 'Year' })).toBeEnabled();
   await embed.getByText('Get the data', { exact: true }).click();
   await expect.element(toggle).not.toBeChecked();
   await expect.element(list).not.toBeInTheDocument();
@@ -70,4 +80,90 @@ test('The embed download contains only the two selected CSV columns', async () =
   await expect.poll(() => downloads.map(({ name }) => name)).toEqual(['rates.zip']);
   const files = unzipSync(await downloads[0].bytes);
   expect(strFromU8(files['rates/data.csv'])).toBe('Year,Rate\n2023,2\n2025,4');
+  await embed.getByText('Get the data', { exact: true }).click();
+  await embed.getByRole('button', { name: 'Download embed' }).click();
+  await expect.poll(() => downloads.map(({ name }) => name)).toEqual(['rates.zip', 'rates.zip']);
+  const offFiles = unzipSync(await downloads[1].bytes);
+  const manifest = await (await fetch(embedAssetURL('files.json'))).json();
+  expect(Object.keys(offFiles).sort()).toEqual(
+    [
+      'index.html',
+      ...manifest.files.map(({ path }: { path: string }) => path),
+      'fonts/fonts.css',
+      'fonts/font-1.woff2',
+      'fallback.png',
+    ]
+      .map((path) => `rates/${path}`)
+      .sort(),
+  );
+});
+
+test('Offering a column survives removing it from the chart', async () => {
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project: newProject({ ...chart, mark: 'line' }),
+  });
+  await studio
+    .getByRole('group', { name: 'Embed', exact: true })
+    .getByText('Get the data', { exact: true })
+    .click();
+  await goToStep(studio, 'Visualize');
+  await goToTab(studio, 'Chart type');
+  await choose(studio, 'Group by', 'None');
+  await goToStep(studio, 'Publish');
+  const list = studio.getByRole('group', { name: 'Columns readers can download' });
+  const boxes = list.getByRole('checkbox');
+  await expect.element(boxes).toHaveLength(4);
+  for (const [index, name] of ['Year', 'Rate', 'Region', 'Secret'].entries())
+    await expect.element(boxes.nth(index)).toHaveAccessibleName(name);
+  for (const name of ['Year', 'Rate', 'Region'])
+    await expect.element(list.getByRole('checkbox', { name })).toBeChecked();
+  await expect.element(list.getByRole('checkbox', { name: 'Secret' })).not.toBeChecked();
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Checks' })
+        .getByText(
+          'What leaves with the chart: the Year and Rate columns, 2 rows. The Secret column stays in this project. Get the data also offers the Region column.',
+          { exact: true },
+        ),
+    )
+    .toBeVisible();
+  const downloads = captureProjectDownloadBytes();
+  await studio.getByRole('button', { name: 'Download embed' }).click();
+  await expect.poll(() => downloads.map(({ name }) => name)).toEqual(['rates.zip']);
+  expect(strFromU8(unzipSync(await downloads[0].bytes)['rates/data.csv'])).toBe(
+    'Year,Rate,Region\n2023,2,North\n2025,4,South',
+  );
+  await list.getByText('Year', { exact: true }).click();
+  await list.getByText('Rate', { exact: true }).click();
+  await expect.element(list.getByRole('checkbox', { name: 'Region' })).toBeDisabled();
+  await expect.element(list.getByRole('checkbox', { name: 'Year' })).toBeEnabled();
+});
+
+test('A long column name truncates without scrolling the Publish aside', async () => {
+  const name = 'A very long column name '.repeat(4).slice(0, 85);
+  const project = newProject({
+    ...chart,
+    data: chart.data.map((row) => ({ ...row, [name]: 'long' })),
+  });
+  const studio = await renderStudio({ hash: '#/publish', project });
+  const aside = studio.getByRole('complementary', { name: 'Publish', exact: true });
+  await aside.getByText('Get the data', { exact: true }).click();
+  const label = await aside.getByText(name, { exact: true }).findElement();
+  expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+  const panel = await aside.findElement();
+  expect(panel.scrollWidth).toBe(panel.clientWidth);
+});
+
+test('The switch explains how to enable it when no columns are shipped', async () => {
+  const project = { ...newProject(chart), published: { columns: [] } };
+  const studio = await renderStudio({ hash: '#/publish', project });
+  const embed = studio.getByRole('group', { name: 'Embed', exact: true });
+  const toggle = embed.getByRole('switch', { name: 'Get the data' });
+  const reason =
+    'Choose fields for the chart in Visualize, or import a project that publishes columns.';
+  await expect.element(toggle).toBeDisabled();
+  await expect.element(embed.getByText(reason, { exact: true })).toBeVisible();
+  await expect.element(toggle).toHaveAccessibleDescription(reason);
 });

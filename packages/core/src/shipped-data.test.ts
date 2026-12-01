@@ -33,6 +33,7 @@ it('includes tooltip fields and inputs to chart transforms', () => {
 it('ships only chart columns from the filtered rows and withholds unplotted fields', () => {
   expect(shippedData(filteredPublication())).toEqual({
     columns: ['Year', 'Rate'],
+    offerableColumns: ['Year', 'Rate', 'Region', 'Note'],
     rows: [
       { Year: '2023', Rate: 0.2 },
       { Year: '2025', Rate: 0.3 },
@@ -51,6 +52,7 @@ it('keeps prepared-row order and excludes identity even from explicit column lis
     }),
   ).toEqual({
     columns: ['Year', 'Rate'],
+    offerableColumns: ['Year', 'Rate', 'Region', 'Note'],
     rows: [
       { Year: '2023', Rate: 0.2 },
       { Year: '2025', Rate: 0.3 },
@@ -90,8 +92,31 @@ it.each([
   },
 ])('describes the publication as “$text”', ({ columns, withheld, row, count, text }) => {
   const rows: DataRow[] = Array.from({ length: count }, () => row as DataRow);
-  expect(publishedSentence({ columns, rows, withheld, getTheData: null })).toEqual({
+  expect(
+    publishedSentence({
+      columns,
+      offerableColumns: [...columns, ...withheld],
+      rows,
+      withheld,
+      getTheData: null,
+    }),
+  ).toEqual({
     lead: 'What leaves with the chart:',
     text,
+  });
+});
+
+it('describes offered columns separately from those staying in the project', () => {
+  const project = filteredPublication();
+  expect(
+    publishedSentence(
+      shippedData({
+        ...project,
+        published: { columns: 'chart', getTheData: ['Year', 'Region'] },
+      }),
+    ),
+  ).toEqual({
+    lead: 'What leaves with the chart:',
+    text: 'the Year and Rate columns, 2 rows. The Note column stays in this project. Get the data also offers the Region column.',
   });
 });
