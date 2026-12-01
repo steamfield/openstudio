@@ -1,0 +1,65 @@
+{
+  "source": "documented",
+  "docs": "https://platform.claude.com/docs/en/build-with-claude/streaming",
+  "provider": "anthropic",
+  "transport": "sdk",
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 529,
+      "request": {
+        "model": "claude-sonnet-5-5",
+        "max_tokens": 4096,
+        "stream": true,
+        "thinking": {
+          "type": "enabled",
+          "budget_tokens": 1024
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Set the chart title to Quarterly Revenue."
+          }
+        ],
+        "tools": [
+          {
+            "name": "text_set",
+            "description": "Set a chart text field.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": ["field", "value"]
+            }
+          }
+        ]
+      },
+      "headers": {
+        "anthropic-dangerous-direct-browser-access": "true",
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Provider refused this request\"}}",
+          "payload": {
+            "type": "error",
+            "error": {
+              "type": "overloaded_error",
+              "message": "Provider refused this request"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

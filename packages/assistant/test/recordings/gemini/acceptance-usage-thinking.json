@@ -1,0 +1,82 @@
+{
+  "source": "documented",
+  "docs": "https://ai.google.dev/api/generate-content",
+  "provider": "gemini",
+  "transport": "sdk",
+  "model": "gemini-3.8-flash",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "status": 200,
+      "request": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Summarize what this chart shows in one sentence."
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"The chart shows \"}]},\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":36,\"candidatesTokenCount\":4,\"totalTokenCount\":40},\"modelVersion\":\"gemini-3.8-flash\"}\n\n",
+          "payload": {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": [
+                    {
+                      "text": "The chart shows "
+                    }
+                  ]
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 36,
+              "candidatesTokenCount": 4,
+              "totalTokenCount": 40
+            },
+            "modelVersion": "gemini-3.8-flash"
+          }
+        },
+        {
+          "frame": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"quarterly revenue.\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":36,\"candidatesTokenCount\":7,\"totalTokenCount\":43,\"thoughtsTokenCount\":3},\"modelVersion\":\"gemini-3.8-flash\"}\n\n",
+          "payload": {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": [
+                    {
+                      "text": "quarterly revenue."
+                    }
+                  ]
+                },
+                "finishReason": "STOP",
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 36,
+              "candidatesTokenCount": 7,
+              "totalTokenCount": 43,
+              "thoughtsTokenCount": 3
+            },
+            "modelVersion": "gemini-3.8-flash"
+          }
+        }
+      ]
+    }
+  ]
+}

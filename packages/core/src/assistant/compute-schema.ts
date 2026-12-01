@@ -166,7 +166,11 @@ export const TRANSFORM_SHAPES: Record<string, JsonSchema> = {
           {
             type: 'object',
             properties: {
-              step: { type: 'number', exclusiveMinimum: 0 },
+              step: {
+                type: 'number',
+                exclusiveMinimum: 0,
+                description: 'Bin width, greater than 0.',
+              },
               maxbins: { type: 'integer', minimum: 1 },
               nice: { type: 'boolean' },
               extent: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
