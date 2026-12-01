@@ -1,4 +1,5 @@
 /** Configures the editor build, its script policy and development assets. */
+import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { embedAssets } from './embed-assets';
@@ -38,16 +39,26 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+const root = import.meta.dirname;
+
 /**
- * Configures the editor's relative assets and development plugins.
+ * Configures the editor and callback entries with relative assets and development plugins.
  * @throws {Error} When STUDIO_CSP_SCRIPT_SRC is invalid.
  */
 export default defineConfig({
   // Resolve OpenChart through its published exports. No repository source aliases.
-  root: import.meta.dirname,
+  root,
   base: './',
   // A per-checkout cache: worktrees share node_modules through a symlink, and one shared
   // node_modules/.vite let parallel browser test runs overwrite each other's optimized deps.
   cacheDir: '.vite',
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(root, 'index.html'),
+        openrouterCallback: resolve(root, 'openrouter-callback.html'),
+      },
+    },
+  },
   plugins: [tailwindcss(), embedAssets(), contentSecurityPolicy()],
 });

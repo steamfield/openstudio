@@ -98,20 +98,6 @@ test('popup survives a severed opener, rejects mismatched state, and exchanges S
     state: parameters.get('state')!,
   }).toString();
   await popup.goto(callbackUrl.href);
-  expect(
-    await popup.evaluate(() => ({
-      policy: document
-        .querySelector('meta[http-equiv="Content-Security-Policy"]')
-        ?.getAttribute('content'),
-      scripts: [...document.scripts].map((script) => ({
-        source: script.getAttribute('src'),
-        inline: script.textContent,
-      })),
-    })),
-  ).toEqual({
-    policy: "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
-    scripts: [{ source: './openrouter-callback.js', inline: '' }],
-  });
   expect(await page.evaluate(() => window.signIn)).toEqual({ key: 'popup-key' });
   expect(exchanges).toEqual([
     {

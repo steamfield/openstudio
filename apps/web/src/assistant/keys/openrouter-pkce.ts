@@ -1,8 +1,11 @@
 /** Starts OpenRouter PKCE sign-in and exchanges callbacks without persisting the key. */
 
-const SESSION = 'openstudio-openrouter-signin';
-const CALLBACK = 'openstudio-openrouter-callback';
-const CHANNEL = 'openstudio-openrouter-';
+import {
+  OPENROUTER_CALLBACK_KEY as CALLBACK,
+  OPENROUTER_CHANNEL_PREFIX as CHANNEL,
+  OPENROUTER_SESSION_KEY as SESSION,
+} from './openrouter-names';
+
 const EXPIRATIONS: Readonly<Record<number, string>> = {
   1: '1-day',
   7: '7-days',
