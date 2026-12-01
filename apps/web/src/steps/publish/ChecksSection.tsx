@@ -3,6 +3,7 @@
 import type { DesignDiagnostic, SpecPatch, TableSpec } from '@opendata-ai/openchart-core';
 import { tableOf } from '@openstudio/core/spec-kind';
 import type { JSX } from 'react';
+import { useKeyPresent } from '../../assistant/key-present';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Section } from '../../ui';
 import { checkContext, checkMessage } from './checks';
@@ -44,10 +45,12 @@ function CheckRow({
   onPreview,
   onOpenAnnotate,
 }: CheckRowProps): JSX.Element {
+  const { state, dispatch } = useEditor();
+  const keyPresent = useKeyPresent();
   return (
     <li className="grid gap-0.5 border-t border-line py-2 first:border-t-0 first:pt-0">
       <p className="type-body text-ink">{message}</p>
-      <div className="flex items-baseline gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="type-caption flex-1 text-muted">{context}</span>
         {fix && onPreview && (
           <Button variant="text" onPress={() => onPreview(fix)}>
@@ -57,6 +60,16 @@ function CheckRow({
         {onOpenAnnotate && (
           <Button variant="text" onPress={onOpenAnnotate}>
             Open Annotate
+          </Button>
+        )}
+        {keyPresent && state.access !== 'viewer' && (
+          <Button
+            variant="text"
+            onPress={() =>
+              dispatch({ type: 'assistantRequested', text: message, checks: [message] })
+            }
+          >
+            Fix with assistant
           </Button>
         )}
       </div>

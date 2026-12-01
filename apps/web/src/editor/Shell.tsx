@@ -1,6 +1,6 @@
 /** Places the canvas, step controls and optional assistant in the editor frame. */
 
-import { type JSX, useRef, useState } from 'react';
+import { type JSX, useEffect, useRef, useState } from 'react';
 import { LazySurface } from '../app/LazySurface';
 import { useKeyPresent } from '../assistant/key-present';
 import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
@@ -92,11 +92,18 @@ function AssistantDock({
 }
 
 function useAssistantDisclosure() {
+  const { state } = useEditor();
+  const requestKey = state.assistantRequest?.key;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const [assistantOpen, setAssistantOpen] = useState(
     () => sessionStorage.getItem(OPENROUTER_CALLBACK_KEY) !== null,
   );
   const [assistantLoaded, setAssistantLoaded] = useState(assistantOpen);
+  useEffect(() => {
+    if (!requestKey) return;
+    setAssistantLoaded(true);
+    setAssistantOpen(true);
+  }, [requestKey]);
   const toggleAssistant = () => {
     setAssistantLoaded(true);
     setAssistantOpen((open) => !open);
