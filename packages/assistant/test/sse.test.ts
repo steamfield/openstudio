@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { GoogleGenAI } from '@google/genai';
@@ -26,6 +26,23 @@ async function readChunks(response: Response): Promise<string[]> {
 }
 
 describe('replayFetch and sseResponse', () => {
+  it('records a documentation URL for every documented fixture', () => {
+    const files = readdirSync(RECORDINGS, { recursive: true, encoding: 'utf8' }).filter((name) =>
+      name.endsWith('.json'),
+    );
+    const records = files.map((name) => ({ name, recording: loadRecording(name) }));
+    expect(
+      records.map(({ name, recording }) => ({
+        name,
+        valid:
+          recording.source === undefined ||
+          (recording.source === 'documented' &&
+            typeof recording.docs === 'string' &&
+            recording.docs.startsWith('https://')),
+      })),
+    ).toEqual(files.map((name) => ({ name, valid: true })));
+  });
+
   it('replays the live DeepSeek recording through the OpenAI SDK and records both request bodies', async () => {
     const recording = loadRecording('openrouter/sdk-deepseek-v4.1-flash-tool-call.json');
     const replay = replayFetch(recording);

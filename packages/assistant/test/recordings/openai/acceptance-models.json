@@ -1,0 +1,40 @@
+{
+  "source": "documented",
+  "docs": "https://platform.openai.com/docs/api-reference/models/list",
+  "provider": "openai",
+  "transport": "sdk",
+  "model": "gpt-6.1-sol",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.openai.com/v1/models",
+      "status": 200,
+      "request": {
+        "method": "GET"
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "{\"object\":\"list\",\"data\":[{\"id\":\"gpt-6.1-sol\",\"object\":\"model\"},{\"id\":\"untested-model\",\"object\":\"model\"}]}",
+          "payload": {
+            "object": "list",
+            "data": [
+              {
+                "id": "gpt-6.1-sol",
+                "object": "model"
+              },
+              {
+                "id": "untested-model",
+                "object": "model"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

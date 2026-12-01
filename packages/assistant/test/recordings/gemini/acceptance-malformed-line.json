@@ -1,0 +1,90 @@
+{
+  "source": "documented",
+  "docs": "https://ai.google.dev/api/generate-content",
+  "provider": "gemini",
+  "transport": "sdk",
+  "model": "gemini-3.8-flash",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "status": 200,
+      "request": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Set the chart title to Quarterly Revenue."
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "text_set",
+                "description": "Set a chart text field.",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["field", "value"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": ": comment\n\n"
+        },
+        {
+          "frame": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"text_set\",\"args\":{\"field\":\"title\",\"value\":\"Quarterly Revenue\"},\"id\":\"call-1\"},\"thoughtSignature\":\"EjQKQnVpbHQtaW4tdGhvdWdodC1zaWduYXR1cmUtcmVkYWN0ZWQtMQ==\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":118,\"candidatesTokenCount\":24,\"totalTokenCount\":142},\"modelVersion\":\"gemini-3.8-flash\"}\n\n",
+          "payload": {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": [
+                    {
+                      "functionCall": {
+                        "name": "text_set",
+                        "args": {
+                          "field": "title",
+                          "value": "Quarterly Revenue"
+                        },
+                        "id": "call-1"
+                      },
+                      "thoughtSignature": "EjQKQnVpbHQtaW4tdGhvdWdodC1zaWduYXR1cmUtcmVkYWN0ZWQtMQ=="
+                    }
+                  ]
+                },
+                "finishReason": "STOP",
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 118,
+              "candidatesTokenCount": 24,
+              "totalTokenCount": 142
+            },
+            "modelVersion": "gemini-3.8-flash"
+          }
+        }
+      ]
+    }
+  ]
+}

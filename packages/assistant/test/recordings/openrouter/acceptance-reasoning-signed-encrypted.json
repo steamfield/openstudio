@@ -1,0 +1,970 @@
+{
+  "provider": "openrouter",
+  "transport": "sdk",
+  "model": "moonshotai/kimi-k3.1-pro",
+  "date": "2026-12-01T16:48:04.012Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "moonshotai/kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call set_title exactly once with title \"Provider spike\". After receiving the tool result, confirm the title in one sentence. Do not call another tool."
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "set_title",
+              "description": "Set the chart title.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["title"],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "reasoning": {
+          "enabled": true
+        }
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json",
+        "x-stainless-arch": "unknown",
+        "x-stainless-lang": "js",
+        "x-stainless-os": "Unknown",
+        "x-stainless-package-version": "7.66.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "browser:chrome",
+        "x-stainless-runtime-version": "158.0.0"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"redacted\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"moonshotai/kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"index\":0,\"text\":\"First \",\"format\":\"unknown\"}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "role": "assistant",
+                  "reasoning_details": [
+                    {
+                      "type": "reasoning.text",
+                      "index": 0,
+                      "text": "First ",
+                      "format": "unknown"
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"moonshotai/kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"index\":0,\"text\":\"second\",\"format\":\"unknown\",\"signature\":\"signed\"}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "reasoning_details": [
+                    {
+                      "type": "reasoning.text",
+                      "index": 0,
+                      "text": "second",
+                      "format": "unknown",
+                      "signature": "signed"
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"moonshotai/kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_details\":[{\"type\":\"reasoning.encrypted\",\"index\":1,\"data\":\"encrypted\",\"format\":\"unknown\"}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "reasoning_details": [
+                    {
+                      "type": "reasoning.encrypted",
+                      "index": 1,
+                      "data": "encrypted",
+                      "format": "unknown"
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"moonshotai/kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"text_set\",\"arguments\":\"{\\\"field\\\":\\\"title\\\",\\\"value\\\":\\\"Sales\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "id": "call-1",
+                      "type": "function",
+                      "function": {
+                        "name": "text_set",
+                        "arguments": "{\"field\":\"title\",\"value\":\"Sales\"}"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"moonshotai/kimi-k3.1-pro\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}\n\n",
+          "payload": {
+            "id": "redacted",
+            "object": "chat.completion.chunk",
+            "created": 1,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {},
+                "finish_reason": "tool_calls"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 10,
+              "completion_tokens": 5,
+              "total_tokens": 15
+            }
+          }
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ],
+      "sdkPayloads": [
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": "I",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "I",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": " need respond to user exact tool call once set_title title",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": " need respond to user exact tool call once set_title title",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": " Provider spike. Then after tool result confirm title in",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": " Provider spike. Then after tool result confirm title in",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": " one sentence. No other tools. Kimi should call set",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": " one sentence. No other tools. Kimi should call set",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": "_title exactly once now.",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "_title exactly once now.",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "id": "redacted-id-2",
+                    "type": "function",
+                    "function": {
+                      "name": "set_title",
+                      "arguments": ""
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"title\":\"Provider spike\"}"
+                    }
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": null
+              },
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls"
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-1",
+          "object": "chat.completion.chunk",
+          "created": 1796143684,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Doubleword",
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant"
+              },
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 199,
+            "completion_tokens": 89,
+            "total_tokens": 288,
+            "cost": 0.00086296,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00086296,
+              "upstream_inference_prompt_cost": 0.00026666,
+              "upstream_inference_completions_cost": 0.0005963
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 46,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "sdkMissing": []
+    },
+    {
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "moonshotai/kimi-k3.1-pro",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Call set_title exactly once with title \"Provider spike\". After receiving the tool result, confirm the title in one sentence. Do not call another tool."
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "reasoning": "I need respond to user exact tool call once set_title title Provider spike. Then after tool result confirm title in one sentence. No other tools. Kimi should call set_title exactly once now.",
+            "reasoning_details": [
+              {
+                "text": "I need respond to user exact tool call once set_title title Provider spike. Then after tool result confirm title in one sentence. No other tools. Kimi should call set_title exactly once now.",
+                "type": "reasoning.text",
+                "format": "unknown",
+                "index": 0
+              }
+            ],
+            "tool_calls": [
+              {
+                "id": "redacted-id-2",
+                "function": {
+                  "name": "set_title",
+                  "arguments": "{\"title\":\"Provider spike\"}"
+                },
+                "type": "function"
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "redacted-id-2",
+            "content": "Title set"
+          }
+        ],
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "set_title",
+              "description": "Set the chart title.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["title"],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "reasoning": {
+          "enabled": true
+        }
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json",
+        "x-stainless-arch": "unknown",
+        "x-stainless-lang": "js",
+        "x-stainless-os": "Unknown",
+        "x-stainless-package-version": "7.66.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "browser:chrome",
+        "x-stainless-runtime-version": "158.0.0"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\",\"reasoning\":\"Now\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"Now\",\"format\":\"unknown\",\"index\":0}]},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant",
+                  "reasoning": "Now",
+                  "reasoning_details": [
+                    {
+                      "type": "reasoning.text",
+                      "text": "Now",
+                      "format": "unknown",
+                      "index": 0
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\",\"reasoning\":\" respond one sentence confirm title. \\\"The title is set to\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\" respond one sentence confirm title. \\\"The title is set to\",\"format\":\"unknown\",\"index\":0}]},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant",
+                  "reasoning": " respond one sentence confirm title. \"The title is set to",
+                  "reasoning_details": [
+                    {
+                      "type": "reasoning.text",
+                      "text": " respond one sentence confirm title. \"The title is set to",
+                      "format": "unknown",
+                      "index": 0
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\",\"reasoning\":\" “Provider spike”.\\\" Exactly one sentence. No tools\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\" “Provider spike”.\\\" Exactly one sentence. No tools\",\"format\":\"unknown\",\"index\":0}]},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant",
+                  "reasoning": " “Provider spike”.\" Exactly one sentence. No tools",
+                  "reasoning_details": [
+                    {
+                      "type": "reasoning.text",
+                      "text": " “Provider spike”.\" Exactly one sentence. No tools",
+                      "format": "unknown",
+                      "index": 0
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\",\"reasoning\":\".\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\".\",\"format\":\"unknown\",\"index\":0}]},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant",
+                  "reasoning": ".",
+                  "reasoning_details": [
+                    {
+                      "type": "reasoning.text",
+                      "text": ".",
+                      "format": "unknown",
+                      "index": 0
+                    }
+                  ]
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The title has been set\",\"role\":\"assistant\"},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "The title has been set",
+                  "role": "assistant"
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\" to “Provider spike.”\",\"role\":\"assistant\"},\"finish_reason\":null,\"native_finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": " to “Provider spike.”",
+                  "role": "assistant"
+                },
+                "finish_reason": null,
+                "native_finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"system_fingerprint\":\"vllm-0.1.dev24218+g78e9a0c28-tp8-692021a6\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\",\"reasoning\":null},\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\"}]}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "system_fingerprint": "vllm-0.1.dev24218+g78e9a0c28-tp8-692021a6",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant",
+                  "reasoning": null
+                },
+                "finish_reason": "stop",
+                "native_finish_reason": "stop"
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"redacted-id-3\",\"object\":\"chat.completion.chunk\",\"created\":1796143687,\"model\":\"moonshotai/kimi-k3.1-pro\",\"provider\":\"Reka\",\"system_fingerprint\":\"vllm-0.1.dev24218+g78e9a0c28-tp8-692021a6\",\"service_tier\":null,\"choices\":[{\"index\":0,\"delta\":{\"content\":\"\",\"role\":\"assistant\"},\"finish_reason\":\"stop\",\"native_finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":320,\"completion_tokens\":48,\"total_tokens\":368,\"cost\":0.00112,\"is_byok\":false,\"prompt_tokens_details\":{\"cached_tokens\":0,\"cache_write_tokens\":0,\"audio_tokens\":0,\"video_tokens\":0},\"cost_details\":{\"upstream_inference_cost\":0.00112,\"upstream_inference_prompt_cost\":0.00064,\"upstream_inference_completions_cost\":0.00048},\"completion_tokens_details\":{\"reasoning_tokens\":25,\"image_tokens\":0,\"audio_tokens\":0}}}\n\n",
+          "payload": {
+            "id": "redacted-id-3",
+            "object": "chat.completion.chunk",
+            "created": 1796143687,
+            "model": "moonshotai/kimi-k3.1-pro",
+            "provider": "Reka",
+            "system_fingerprint": "vllm-0.1.dev24218+g78e9a0c28-tp8-692021a6",
+            "service_tier": null,
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "content": "",
+                  "role": "assistant"
+                },
+                "finish_reason": "stop",
+                "native_finish_reason": "stop"
+              }
+            ],
+            "usage": {
+              "prompt_tokens": 320,
+              "completion_tokens": 48,
+              "total_tokens": 368,
+              "cost": 0.00112,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00112,
+                "upstream_inference_prompt_cost": 0.00064,
+                "upstream_inference_completions_cost": 0.00048
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 25,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            }
+          }
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ],
+      "sdkPayloads": [
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": "Now",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "Now",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": " respond one sentence confirm title. \"The title is set to",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": " respond one sentence confirm title. \"The title is set to",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": " “Provider spike”.\" Exactly one sentence. No tools",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": " “Provider spike”.\" Exactly one sentence. No tools",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": ".",
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": ".",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "The title has been set",
+                "role": "assistant"
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": " to “Provider spike.”",
+                "role": "assistant"
+              },
+              "finish_reason": null,
+              "native_finish_reason": null
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "system_fingerprint": "vllm-0.1.dev24218+g78e9a0c28-tp8-692021a6",
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning": null
+              },
+              "finish_reason": "stop",
+              "native_finish_reason": "stop"
+            }
+          ]
+        },
+        {
+          "id": "redacted-id-3",
+          "object": "chat.completion.chunk",
+          "created": 1796143687,
+          "model": "moonshotai/kimi-k3.1-pro",
+          "provider": "Reka",
+          "system_fingerprint": "vllm-0.1.dev24218+g78e9a0c28-tp8-692021a6",
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "delta": {
+                "content": "",
+                "role": "assistant"
+              },
+              "finish_reason": "stop",
+              "native_finish_reason": "stop"
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 320,
+            "completion_tokens": 48,
+            "total_tokens": 368,
+            "cost": 0.00112,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00112,
+              "upstream_inference_prompt_cost": 0.00064,
+              "upstream_inference_completions_cost": 0.00048
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 25,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "sdkMissing": []
+    }
+  ],
+  "docs": "https://openrouter.ai/docs/use-cases/reasoning-tokens",
+  "source": "documented"
+}
