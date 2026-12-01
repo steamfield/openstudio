@@ -323,36 +323,40 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           </Button>
         </div>
       </header>
-      {themesUnavailableReason && (
-        <div className="px-4">
-          <Notice
-            isLive={false}
-            title="This browser is not keeping themes. Export themes to save them."
-          />
-        </div>
-      )}
-      {(listing.failed || message) && (
-        <div className="px-4">
-          <Notice
-            title={message ?? 'Themes could not be loaded. Reload the page to try again.'}
-            tone="warning"
-            actions={
-              conflict && theme ? (
-                <>
-                  <Button
-                    onPress={() => {
-                      setMessage(undefined);
-                      void load(theme.id);
-                    }}
-                  >
-                    Reload theme
-                  </Button>
-                  <Button onPress={() => copy(theme)}>Save as a copy</Button>
-                </>
-              ) : undefined
-            }
-          />
-        </div>
+      {(themesUnavailableReason || listing.failed || message) && (
+        <section aria-label="Theme notices">
+          {themesUnavailableReason && (
+            <div className="px-4">
+              <Notice
+                isLive={false}
+                title="This browser is not keeping themes. Export themes to save them."
+              />
+            </div>
+          )}
+          {(listing.failed || message) && (
+            <div className="px-4">
+              <Notice
+                title={message ?? 'Themes could not be loaded. Reload the page to try again.'}
+                tone="warning"
+                actions={
+                  conflict && theme ? (
+                    <>
+                      <Button
+                        onPress={() => {
+                          setMessage(undefined);
+                          void load(theme.id);
+                        }}
+                      >
+                        Reload theme
+                      </Button>
+                      <Button onPress={() => copy(theme)}>Save as a copy</Button>
+                    </>
+                  ) : undefined
+                }
+              />
+            </div>
+          )}
+        </section>
       )}
       <div className="flex min-h-0 flex-1">
         <aside

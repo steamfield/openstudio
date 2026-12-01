@@ -1,66 +1,95 @@
 import { expect, onTestFinished, test } from 'vitest';
+import {
+  builtInRows,
+  chart,
+  editor,
+  expectNotices,
+  expectStoredTheme,
+  herald,
+  store,
+  themeRows,
+} from '../test/theme-editor';
 import { THEMES_CHANNEL } from '../themes/theme-events';
 import { openTheme, saveTheme } from '../themes/theme-library';
-import { chart, editor, herald, store } from './test-support';
 
-test.each(['reload', 'copy'])('stale save keeps the draft and can %s', async (action) => {
+const changed = 'This theme was changed in another tab.Reload themeSave as a copy';
+const deleted = 'This theme was already deleted.Reload themeSave as a copy';
+async function staleDraft() {
   const studio = await editor();
   const themes = await store();
-  const previous = await themes.get('herald');
-  if (!previous) throw new Error('Missing seeded theme');
-  await themes.put(
-    { ...previous, body: JSON.stringify({ ...herald, name: 'Other write' }) },
-    { expectedRevision: previous.meta.revision },
+  await expectNotices(studio, []);
+  await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Herald "東京"');
+  await studio.getByRole('textbox', { name: 'Muted', exact: true }).fill('#654321');
+  await studio.userEvent.tab();
+  const other = {
+    ...herald,
+    name: 'Other write',
+    config: {
+      ...herald.config,
+      chrome: { ...herald.config.chrome, title: { ...herald.config.chrome?.title, fontSize: 31 } },
+    },
+  };
+  await saveTheme(themes, other, 1);
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, [changed, 'Unsaved changes']);
+  const draft = {
+    ...herald,
+    name: 'Herald "東京"',
+    config: { ...herald.config, colors: { ...herald.config.colors, muted: '#654321' } },
+  };
+  return { studio, themes, other, draft };
+}
+
+test('Reload after a stale save replaces the entire draft with the other write', async () => {
+  const { studio, themes, other } = await staleDraft();
+  await studio.getByRole('button', { name: 'Reload theme', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Other write');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title size', exact: true }))
+    .toHaveValue('31');
+  await expectNotices(studio, []);
+  await expectStoredTheme(themes, other, 2);
+});
+
+test('Save as a copy preserves the dirty draft and the other stored write', async () => {
+  const { studio, themes, other, draft } = await staleDraft();
+  await studio.getByRole('button', { name: 'Save as a copy', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Copy of Herald "東京"');
+  await expectStoredTheme(
+    themes,
+    { ...draft, id: 'copy-of-herald', name: 'Copy of Herald "東京"' },
+    1,
   );
-  await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Draft');
-  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
-  await expect
-    .element(studio.getByText('This theme was changed in another tab.', { exact: true }))
-    .toBeVisible();
-  if (action === 'reload') {
-    await studio.getByRole('button', { name: 'Reload theme', exact: true }).click();
-    await expect
-      .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
-      .toHaveValue('Other write');
-    await expect
-      .element(studio.getByText('Unsaved changes', { exact: true }))
-      .not.toBeInTheDocument();
-  } else {
-    await studio.getByRole('button', { name: 'Save as a copy', exact: true }).click();
-    await expect
-      .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
-      .toHaveValue('Copy of Draft');
-    const copy = await openTheme(themes, 'copy-of-draft');
-    expect(copy.kind === 'stored' ? copy.theme : copy).toEqual({
-      ...herald,
-      id: 'copy-of-draft',
-      name: 'Copy of Draft',
-    });
-    const original = await openTheme(themes, 'herald');
-    expect(original.kind === 'stored' ? original.theme : original).toEqual({
-      ...herald,
-      name: 'Other write',
-    });
-  }
+  await expectStoredTheme(themes, other, 2);
+  await expectNotices(studio, []);
 });
-test('a save after deletion offers to preserve the draft as a copy', async () => {
+
+test('a save after deletion preserves the draft as a copy', async () => {
   const studio = await editor();
-  await (await store()).delete('herald');
+  const themes = await store();
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Draft');
+  await themes.delete('herald');
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, [deleted, 'Unsaved changes']);
+  await studio.getByRole('button', { name: 'Save as a copy', exact: true }).click();
   await expect
-    .element(studio.getByText('This theme was already deleted.', { exact: true }))
-    .toBeVisible();
-  await expect
-    .element(studio.getByRole('button', { name: 'Save as a copy', exact: true }))
-    .toBeVisible();
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Copy of Draft');
+  await expectStoredTheme(themes, { ...herald, id: 'copy-of-draft', name: 'Copy of Draft' }, 1);
+  expect(await openTheme(themes, 'herald')).toEqual({ kind: 'missing' });
+  await expectNotices(studio, []);
 });
-test.each([
-  false,
-  true,
-])('Delete confirms usage and handles already deleted = %s', async (alreadyDeleted) => {
+
+async function confirmDelete() {
   const studio = await editor([chart]);
-  if (alreadyDeleted) await (await store()).delete('herald');
+  const themes = await store();
+  await expect
+    .element(studio.getByRole('row', { name: 'Herald 2 charts', exact: true }))
+    .toBeVisible();
   await studio.getByRole('button', { name: 'Herald, theme menu', exact: true }).click();
   await studio.getByRole('menuitem', { name: 'Delete theme…', exact: true }).click();
   const dialog = studio.getByRole('dialog', { name: 'Delete theme', exact: true });
@@ -80,41 +109,109 @@ test.each([
     )
     .toBeVisible();
   await expect.element(dialog.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
-  await dialog.getByRole('button', { name: 'Delete theme', exact: true }).click();
-  await expect
-    .element(studio.getByRole('row', { name: 'Herald 2 charts', exact: true }))
-    .not.toBeInTheDocument();
+  return { studio, themes, dialog };
+}
+async function expectDeleted(studio: Awaited<ReturnType<typeof editor>>) {
   await expect.poll(() => location.hash.split('?')[0]).toBe('#/themes/clarity');
-  if (alreadyDeleted)
-    await expect
-      .element(studio.getByText('This theme was already deleted.', { exact: true }))
-      .toBeVisible();
+  await expect.poll(() => themeRows(studio)).toEqual([...builtInRows, 'Herald SportNo charts']);
+  expect(await openTheme(await store(), 'herald')).toEqual({ kind: 'missing' });
+}
+
+test('Delete confirms chart usage, Cancel keeps the theme, and Delete removes it', async () => {
+  const { studio, themes, dialog } = await confirmDelete();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expectStoredTheme(themes, herald, 1);
+  await studio.getByRole('button', { name: 'Herald, theme menu', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete theme…', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Delete theme', exact: true }).click();
+  await expectDeleted(studio);
+  await expectNotices(studio, []);
 });
-test('cross-tab updates reload a clean draft and retain a dirty one', async () => {
-  const studio = await editor();
+
+test('Delete after another tab removed the theme refreshes the entire list', async () => {
+  const { studio, themes, dialog } = await confirmDelete();
+  await themes.delete('herald');
+  await dialog.getByRole('button', { name: 'Delete theme', exact: true }).click();
+  await expectDeleted(studio);
+  await expectNotices(studio, ['This theme was already deleted.']);
+});
+
+function themeChannel() {
   const channel = new BroadcastChannel(THEMES_CHANNEL);
   onTestFinished(() => channel.close());
+  return channel;
+}
+
+test('a cross-tab change reloads every edited field while clean', async () => {
+  const studio = await editor();
+  const channel = themeChannel();
   const themes = await store();
-  let record = await themes.get('herald');
-  if (!record) throw new Error('Missing seeded theme');
-  await themes.put(
-    { ...record, body: JSON.stringify({ ...herald, name: 'Clean update' }) },
-    { expectedRevision: record.meta.revision },
-  );
+  const first = await themes.get('herald');
+  if (!first) throw new Error('Missing seeded theme');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Herald');
+  const clean = {
+    ...herald,
+    name: 'Clean update',
+    config: {
+      ...herald.config,
+      chrome: { ...herald.config.chrome, title: { ...herald.config.chrome?.title, fontSize: 31 } },
+      colors: { ...herald.config.colors, muted: '#333333' },
+    },
+  };
+  await themes.put({ ...first, body: JSON.stringify(clean) }, { expectedRevision: 1 });
   channel.postMessage({ type: 'themeChanged', id: 'herald' });
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('Clean update');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title size', exact: true }))
+    .toHaveValue('31');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Muted', exact: true }))
+    .toHaveValue('#333333');
+  await expectNotices(studio, []);
+  await expectStoredTheme(themes, clean, 2);
+});
+
+test('a cross-tab change keeps every dirty draft field until Save reports the conflict', async () => {
+  const studio = await editor();
+  const channel = themeChannel();
+  const themes = await store();
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('My draft');
-  record = await themes.get('herald');
-  if (!record) throw new Error('Missing seeded theme');
-  await saveTheme(themes, { ...herald, name: 'Dirty update' }, record.meta.revision);
+  await studio.getByRole('textbox', { name: 'Title size', exact: true }).fill('31');
+  await studio.userEvent.tab();
+  await studio.getByRole('textbox', { name: 'Muted', exact: true }).fill('#333333');
+  await studio.userEvent.tab();
+  const first = await themes.get('herald');
+  if (!first) throw new Error('Missing seeded theme');
+  const other = {
+    ...herald,
+    name: 'Dirty update',
+    config: {
+      ...herald.config,
+      chrome: { ...herald.config.chrome, title: { ...herald.config.chrome?.title, fontSize: 29 } },
+      colors: { ...herald.config.colors, muted: '#444444' },
+    },
+  };
+  await themes.put({ ...first, body: JSON.stringify(other) }, { expectedRevision: 1 });
   channel.postMessage({ type: 'themeChanged', id: 'herald' });
   await expect
-    .element(studio.getByRole('row', { name: 'Dirty update 1 chart', exact: true }))
-    .toBeVisible();
+    .poll(() => themeRows(studio))
+    .toEqual([...builtInRows, 'Dirty update1 chart', 'Herald SportNo charts']);
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('My draft');
-  await expect.element(studio.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Title size', exact: true }))
+    .toHaveValue('31');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Muted', exact: true }))
+    .toHaveValue('#333333');
+  await expectNotices(studio, ['Unsaved changes']);
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, [changed, 'Unsaved changes']);
+  await expectStoredTheme(themes, other, 2);
 });

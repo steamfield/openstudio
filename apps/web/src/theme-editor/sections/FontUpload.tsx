@@ -63,6 +63,7 @@ export function FontUpload({
   uploadEpoch: RefObject<number>;
 }) {
   const [error, setError] = useState<string>();
+  const [uploading, setUploading] = useState(false);
   const files = useRef(new WeakMap<ThemeFont, { name: string; size: number }>());
   const latest = useRef(theme);
   latest.current = theme;
@@ -83,40 +84,46 @@ export function FontUpload({
     const active = () => alive.current && uploadEpoch.current === epoch;
     queue.current = queue.current.then(async () => {
       if (!active()) return;
-      setError(undefined);
-      for (const file of incoming) {
-        if (!active()) return;
-        const current = latest.current;
-        if (current.fonts.length >= MAX_THEME_FONTS) {
-          setError(
-            'A theme can hold up to four font files. Remove a font before uploading another.',
-          );
-          return;
-        }
-        const face = fileFace(file.name);
-        const invalid = fontFamilyError(face.family);
-        if (invalid) {
-          setError(invalid);
-          return;
-        }
-        try {
-          const assetId = await uploadFont(store, file);
+      setUploading(true);
+      try {
+        setError(undefined);
+        for (const file of incoming) {
           if (!active()) return;
-          const font = { ...face, assetId };
-          files.current.set(font, { name: file.name, size: file.size });
-          const next = { ...latest.current, fonts: [...latest.current.fonts, font] };
-          latest.current = next;
-          onChange(next);
-        } catch (cause) {
-          const message = themeFailure(cause);
-          if (active()) setError(`${file.name}: ${message}`);
-          return;
+          const current = latest.current;
+          if (current.fonts.length >= MAX_THEME_FONTS) {
+            setError(
+              'A theme can hold up to four font files. Remove a font before uploading another.',
+            );
+            return;
+          }
+          const face = fileFace(file.name);
+          const invalid = fontFamilyError(face.family);
+          if (invalid) {
+            setError(invalid);
+            return;
+          }
+          try {
+            const assetId = await uploadFont(store, file);
+            if (!active()) return;
+            const font = { ...face, assetId };
+            files.current.set(font, { name: file.name, size: file.size });
+            const next = { ...latest.current, fonts: [...latest.current.fonts, font] };
+            latest.current = next;
+            onChange(next);
+          } catch (cause) {
+            const message = themeFailure(cause);
+            if (active()) setError(`${file.name}: ${message}`);
+            return;
+          }
         }
+      } finally {
+        if (alive.current) setUploading(false);
       }
     });
   }
   return (
     <>
+      {uploading && <output className="type-caption text-muted">Uploading fonts</output>}
       <p className="type-label text-ink-2">Uploaded fonts, {theme.fonts.length} of 4</p>
       {theme.fonts.map((font, index) => {
         const file = files.current.get(font);

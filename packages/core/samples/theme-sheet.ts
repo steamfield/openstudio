@@ -38,6 +38,7 @@ const map: GeoMapSpec = {
 };
 const table: TableSpec = {
   type: 'table',
+  mobileLayout: 'scroll',
   data: [...stockPerformance.data].slice(0, 5),
   columns: [
     { key: 'ticker', label: 'Ticker' },

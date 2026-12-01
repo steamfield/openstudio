@@ -33,7 +33,13 @@ function SheetChart({ spec, dark }: { spec: SupportedSpec; dark: boolean }) {
   return (
     <>
       {error && <Notice tone="danger" title={error} />}
-      <div ref={host} className="studio-chart font-chart min-h-64 min-w-0" />
+      {'type' in spec && spec.type === 'map' ? (
+        <div className="h-80 min-w-0">
+          <div ref={host} className="studio-chart font-chart h-full min-w-0" />
+        </div>
+      ) : (
+        <div ref={host} className="studio-chart font-chart min-h-64 min-w-0" />
+      )}
     </>
   );
 }

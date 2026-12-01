@@ -1,18 +1,27 @@
-import { newProject } from '@openstudio/core/project';
-import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { encodeFontData } from '@openstudio/core/theme/files';
+import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, test } from 'vitest';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../test/document-menu';
 import { woff2Bytes } from '../test/fonts';
 import { renderStudio } from '../test/studio';
+import {
+  builtInRows,
+  chart,
+  expectNotices,
+  expectStoredTheme,
+  herald,
+  holdThemeTime,
+  sport,
+  store,
+  themeRows,
+} from '../test/theme-editor';
+import { announceThemeChange } from '../themes/theme-events';
 import { readThemeFile } from '../themes/theme-library';
-import { chart, herald, sport } from './test-support';
 
 test('lists built-ins and stored themes with their live chart usage', async () => {
   const studio = await renderStudio({
     project: chart,
-    charts: [withTheme(newProject(revenueSpec), herald)],
+    charts: [chart],
     themes: { stored: [herald, sport] },
     hash: '#/themes',
   });
@@ -30,14 +39,23 @@ test('lists built-ins and stored themes with their live chart usage', async () =
       'Herald2 charts',
       'Herald SportNo charts',
     ]);
+  await expectNotices(studio, []);
 });
 test('built-ins disable editing and duplicate immediately into an editable copy', async () => {
+  holdThemeTime();
   const studio = await renderStudio({ hash: '#/themes/broadsheet' });
   await expect
     .element(studio.getByText('Broadsheet is built in and opens read-only.', { exact: true }))
     .toBeVisible();
-  for (const name of ['Name', 'Color 1', 'Title size'])
-    await expect.element(studio.getByRole('textbox', { name, exact: true })).toBeDisabled();
+  const settings = studio.getByRole('complementary', { name: 'Theme settings', exact: true });
+  for (const field of await settings.getByRole('textbox').elements())
+    await expect.element(field).toBeDisabled();
+  await expect
+    .element(settings.getByRole('switch', { name: 'Include OpenChart attribution', exact: true }))
+    .toBeDisabled();
+  await expect
+    .element(settings.getByRole('checkbox', { name: 'Use for new charts', exact: true }))
+    .toBeEnabled();
   await expect
     .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
     .not.toBeInTheDocument();
@@ -48,19 +66,29 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
     .toHaveValue('Copy of Broadsheet');
   await expect.element(studio.getByRole('textbox', { name: 'Name', exact: true })).toBeEnabled();
   await expect
-    .element(studio.getByRole('row', { name: 'Copy of Broadsheet No charts', exact: true }))
-    .toBeVisible();
+    .poll(() => themeRows(studio))
+    .toEqual([...builtInRows, 'Copy of BroadsheetNo charts']);
+  const { BUILT_IN_THEMES } = await import('@openstudio/core/theme/built-in');
+  await expectStoredTheme(
+    await store(),
+    { ...BUILT_IN_THEMES[1], id: 'copy-of-broadsheet', name: 'Copy of Broadsheet' },
+    1,
+  );
+  await expectNotices(studio, []);
 });
 test('unknown theme opens the theme list and Clarity', async () => {
   const studio = await renderStudio({ hash: '#/themes/nope' });
   await expect
     .element(studio.getByText('This theme is not in this browser.', { exact: true }))
     .toBeVisible();
+  await expectNotices(studio, ['This theme is not in this browser.Open themes']);
   await studio.getByRole('button', { name: 'Open themes', exact: true }).click();
   await expect.poll(() => location.hash).toBe('#/themes');
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('Clarity');
+  await expect.poll(() => themeRows(studio)).toEqual(builtInRows);
+  await expectNotices(studio, []);
 });
 test('exports the complete theme through the theme menu', async () => {
   const files = captureProjectDownloadBytes();
@@ -69,9 +97,9 @@ test('exports the complete theme through the theme menu', async () => {
   const assetId = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
-  const theme = {
+  const theme: StudioTheme = {
     ...herald,
-    fonts: [{ family: 'Herald Sans', weight: '400', style: 'normal' as const, assetId }],
+    fonts: [{ family: 'Herald Sans', weight: '400', style: 'normal', assetId }],
   };
   const studio = await renderStudio({
     themes: { stored: [theme], assets: [bytes] },
@@ -118,6 +146,10 @@ test('an unreadable stored theme offers deletion rather than editing', async () 
     ],
     indexedDB,
   );
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Clarity');
+  announceThemeChange({ type: 'themeChanged', id: 'damaged' });
   location.hash = '#/themes/damaged';
   await expect
     .element(studio.getByText('This theme cannot be read.', { exact: true }))
@@ -128,6 +160,8 @@ test('an unreadable stored theme offers deletion rather than editing', async () 
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .not.toBeInTheDocument();
+  await expectNotices(studio, ['This theme cannot be read.Delete theme']);
+  await expect.poll(() => themeRows(studio)).toEqual([...builtInRows, 'Damaged themeDamaged']);
 });
 
 test('memory fallback explains that themes must be exported', async () => {
@@ -144,6 +178,8 @@ test('memory fallback explains that themes must be exported', async () => {
       }),
     )
     .toBeVisible();
+  await expectNotices(studio, ['This browser is not keeping themes. Export themes to save them.']);
+  await expect.poll(() => themeRows(studio)).toEqual(builtInRows);
 });
 
 test('failed theme listing keeps every built-in and explains the failure', async () => {
@@ -171,5 +207,6 @@ test('failed theme listing keeps every built-in and explains the failure', async
         await studio.getByRole('grid', { name: 'Themes', exact: true }).getByRole('row').elements()
       ).map((row) => row.textContent),
     )
-    .toEqual(['ClarityBuilt in', 'BroadsheetBuilt in', 'WireBuilt in', 'High contrastBuilt in']);
+    .toEqual(builtInRows);
+  await expectNotices(studio, ['Themes could not be loaded. Reload the page to try again.']);
 });
