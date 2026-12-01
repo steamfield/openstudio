@@ -4,6 +4,7 @@
  * so the box is easy to hit on touch.
  */
 
+import { useId } from 'react';
 import { Checkbox as AriaCheckbox } from 'react-aria-components';
 import { classes } from './classes';
 import { Icon } from './Icon';
@@ -12,6 +13,8 @@ import { Icon } from './Icon';
 export interface CheckboxProps {
   /** The visible label and accessible name, such as "Thousands separator". */
   label: string;
+  /** Supplemental result or help, linked as the checkbox description. */
+  description?: string;
   /** Whether it is checked. */
   value: boolean;
   /** Called with the new checked state. */
@@ -26,33 +29,49 @@ export interface CheckboxProps {
 }
 
 /** A checkbox with its label. */
-export function Checkbox({ label, value, onChange, isDisabled, hideLabel }: CheckboxProps) {
+export function Checkbox({
+  label,
+  description,
+  value,
+  onChange,
+  isDisabled,
+  hideLabel,
+}: CheckboxProps) {
+  const descriptionId = useId();
   return (
-    <AriaCheckbox
-      isSelected={value}
-      onChange={onChange}
-      isDisabled={isDisabled}
-      aria-label={hideLabel ? label : undefined}
-      className="group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
-    >
-      <span
-        aria-hidden="true"
-        className={classes(
-          'grid size-icon shrink-0 place-content-center rounded-xs border border-line-control bg-canvas text-canvas [&>svg]:size-3',
-          'transition-chrome',
-          'group-data-hovered:not-group-data-selected:border-line-strong',
-          'group-data-selected:not-group-data-disabled:border-ink group-data-selected:not-group-data-disabled:bg-ink',
-          'group-data-focus-visible:focus-ring',
-          'group-data-disabled:border-line group-data-disabled:bg-panel group-data-disabled:text-muted',
-        )}
+    <>
+      <AriaCheckbox
+        aria-describedby={description ? descriptionId : undefined}
+        isSelected={value}
+        onChange={onChange}
+        isDisabled={isDisabled}
+        aria-label={hideLabel ? label : undefined}
+        className="group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
       >
-        {value && <Icon name="check" />}
-      </span>
-      {!hideLabel && (
-        <span className="truncate" title={label}>
-          {label}
+        <span
+          aria-hidden="true"
+          className={classes(
+            'grid size-icon shrink-0 place-content-center rounded-xs border border-line-control bg-canvas text-canvas [&>svg]:size-3',
+            'transition-chrome',
+            'group-data-hovered:not-group-data-selected:border-line-strong',
+            'group-data-selected:not-group-data-disabled:border-ink group-data-selected:not-group-data-disabled:bg-ink',
+            'group-data-focus-visible:focus-ring',
+            'group-data-disabled:border-line group-data-disabled:bg-panel group-data-disabled:text-muted',
+          )}
+        >
+          {value && <Icon name="check" />}
         </span>
+        {!hideLabel && (
+          <span className="truncate" title={label}>
+            {label}
+          </span>
+        )}
+      </AriaCheckbox>
+      {description && (
+        <p id={descriptionId} className="type-caption text-muted">
+          {description}
+        </p>
       )}
-    </AriaCheckbox>
+    </>
   );
 }

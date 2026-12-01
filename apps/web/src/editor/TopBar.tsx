@@ -4,6 +4,7 @@
 
 import type { JSX } from 'react';
 import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
+import { Brand } from '../shared/Brand';
 import { Badge } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
@@ -17,30 +18,6 @@ const STEP_LINK_CLASSES =
   'text-muted no-underline transition-chrome hover:text-ink ' +
   'aria-[current=step]:border-accent aria-[current=step]:text-ink ' +
   'focus-visible:focus-ring';
-
-/** The mark and name link back to the library. */
-function Brand(): JSX.Element {
-  return (
-    <a
-      href="#/"
-      className="type-body-large inline-flex min-h-control min-w-0 items-center justify-center gap-2 tracking-brand text-ink no-underline hover:text-ink-2 focus-visible:focus-ring"
-    >
-      <svg viewBox="0 0 18 18" aria-hidden="true" className="size-icon">
-        <rect
-          x="0.5"
-          y="0.5"
-          width="17"
-          height="17"
-          fill="none"
-          stroke="currentColor"
-          strokeDasharray="2 2"
-        />
-      </svg>
-      {/* The type utility sets the whole font, so the weight goes on an inner span to win. */}
-      <span className="font-bold">OpenStudio</span>
-    </a>
-  );
-}
 
 /**
  * The save badge in an `<output>`, so always a polite status: a failed save's

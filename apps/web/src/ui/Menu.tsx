@@ -30,6 +30,8 @@ export interface MenuItem {
   meta?: string;
   /** Marks a destructive action, such as "Delete chart". */
   isDanger?: boolean;
+  /** Keeps an unavailable action visible without allowing it to run. */
+  isDisabled?: boolean;
 }
 
 /** A run of items; consecutive sections are split by a rule. */
@@ -75,6 +77,7 @@ function MenuItemRow({ item }: { item: MenuItem }) {
       id={item.id}
       textValue={item.label}
       onAction={item.onAction}
+      isDisabled={item.isDisabled}
       className={classes(ITEM_CLASSES, item.isDanger ? DANGER_TEXT_CLASSES : ITEM_TEXT_CLASSES)}
     >
       <Text slot="label">{item.label}</Text>
