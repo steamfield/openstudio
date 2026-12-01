@@ -18,6 +18,7 @@
     "openai": "catalog:"
   },
   "devDependencies": {
+    "ajv": "catalog:",
     "@types/node": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

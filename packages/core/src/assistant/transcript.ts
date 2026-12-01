@@ -15,6 +15,9 @@ export interface ReplyChange {
   ref?: string;
 }
 
+/** How an assistant reply ended, shared with the reply loop. */
+export type ReplyEndingKind = 'done' | 'stopped' | 'refused' | 'failed' | 'limit' | 'providerError';
+
 /** One entry in the provider-neutral conversation transcript. */
 export type TranscriptEntry =
   | { role: 'you'; id: string; text: string; context?: string }
@@ -23,7 +26,7 @@ export type TranscriptEntry =
       id: string;
       text: string;
       changes: ReplyChange[];
-      status: 'running' | 'done' | 'stopped' | 'failed';
+      status: 'running' | ReplyEndingKind;
       error?: string;
     }
   | { role: 'divider'; id: string; text: string };
@@ -104,7 +107,7 @@ export function addReplyChange(
 export function endReply(
   transcript: Transcript,
   id: string,
-  status: 'done' | 'stopped' | 'failed',
+  status: ReplyEndingKind,
   error?: string,
 ): Transcript {
   return updateReply(transcript, id, ({ error: _previousError, ...reply }) => ({
@@ -132,6 +135,19 @@ function updateReply(
   return {
     entries: transcript.entries.map((entry) =>
       entry.role === 'assistant' && entry.id === id ? update(entry) : entry,
+    ),
+  };
+}
+
+/** Stops replies interrupted by closing or reopening their chart. */
+export function settleTranscript(transcript: Transcript): Transcript {
+  if (!transcript.entries.some((entry) => entry.role === 'assistant' && entry.status === 'running'))
+    return transcript;
+  return {
+    entries: transcript.entries.map((entry) =>
+      entry.role === 'assistant' && entry.status === 'running'
+        ? { ...entry, status: 'stopped' }
+        : entry,
     ),
   };
 }

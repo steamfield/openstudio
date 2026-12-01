@@ -18,7 +18,7 @@ it('filters, calculates and projects a previously created column without changin
   };
   expect(parseComputeInput(input)).toEqual(input);
   expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
-  expect(computeRows(project, input)).toEqual({
+  expect(computeRows(project, input, { sendRows: true })).toEqual({
     columns: ['year', 'double'],
     rows: [
       { year: '2019-01-01', double: 560 },
@@ -45,11 +45,15 @@ it.each([
     { Month: 'C', Visits: 2 },
   ]);
   expect(
-    computeRows(project, {
-      transforms: [],
-      sort: [{ field: 'Visits', order }],
-      columns: ['Visits', 'Month'],
-    }),
+    computeRows(
+      project,
+      {
+        transforms: [],
+        sort: [{ field: 'Visits', order }],
+        columns: ['Visits', 'Month'],
+      },
+      { sendRows: true },
+    ),
   ).toEqual({
     columns: ['Visits', 'Month'],
     rows:
@@ -71,7 +75,7 @@ it.each([
 
 it.each([50, 51])('bounds %i results after reporting their total', (total) => {
   const rows = Array.from({ length: total }, (_, i) => ({ Month: `M${i}`, Visits: i }));
-  expect(computeRows(withRows(rows), { transforms: [], limit: 100 })).toEqual({
+  expect(computeRows(withRows(rows), { transforms: [], limit: 100 }, { sendRows: true })).toEqual({
     columns: ['Month', 'Visits'],
     rows: rows.slice(0, 50),
     totalRows: total,
@@ -86,7 +90,7 @@ it('keeps the first twenty columns', () => {
     ...Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`C${i}`, i])),
   };
   const columns = Object.keys(row).slice(0, 20);
-  expect(computeRows(withRows([row]), { transforms: [] })).toEqual({
+  expect(computeRows(withRows([row]), { transforms: [] }, { sendRows: true })).toEqual({
     columns,
     rows: [Object.fromEntries(columns.map((key) => [key, row[key]]))],
     totalRows: 1,
@@ -113,8 +117,10 @@ it.each([
   { transforms: [], columns: ['missing'] },
   { transforms: [], sort: [{ field: 'missing', order: 'ascending' as const }] },
 ])('refuses unknown columns', (input) => {
-  expect(() => computeRows(fixture('revenue'), input)).toThrow(OperationInputError);
-  expect(() => computeRows(fixture('revenue'), input)).toThrow('missing');
+  expect(() => computeRows(fixture('revenue'), input, { sendRows: true })).toThrow(
+    OperationInputError,
+  );
+  expect(() => computeRows(fixture('revenue'), input, { sendRows: true })).toThrow('missing');
 });
 
 it.each([
@@ -174,12 +180,22 @@ it.each([
     [],
   );
   const input = {
-    transforms: [{ filter: { field: 'id', equal: 'amazon_20190101' } }, transform],
+    transforms: [
+      {
+        filter: {
+          and: [
+            { field: 'company', equal: 'Amazon' },
+            { field: 'revenue', equal: 280 },
+          ],
+        },
+      },
+      transform,
+    ],
     columns,
   };
   expect(parseComputeInput(input)).toEqual(input);
   expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
-  expect(computeRows(project, input)).toEqual({
+  expect(computeRows(project, input, { sendRows: true })).toEqual({
     columns,
     rows,
     totalRows: 1,
@@ -206,8 +222,10 @@ it.each([
   { fold: ['missing'] },
 ])('refuses an unavailable transform field', (transform) => {
   const input = { transforms: [transform] };
-  expect(() => computeRows(fixture('revenue'), input)).toThrow(OperationInputError);
-  expect(() => computeRows(fixture('revenue'), input)).toThrow('missing');
+  expect(() => computeRows(fixture('revenue'), input, { sendRows: true })).toThrow(
+    OperationInputError,
+  );
+  expect(() => computeRows(fixture('revenue'), input, { sendRows: true })).toThrow('missing');
 });
 
 it('refuses a transform with two recognized keys', () => {
@@ -294,7 +312,8 @@ it.each([
   { position: 'bin field', transform: { bin: true as const, field: 'missing', as: 'result' } },
   { position: 'fold field', transform: { fold: ['revenue', 'missing'] } },
 ])('refuses an unknown column in $position', ({ transform }) => {
-  const run = () => computeRows(fixture('revenue'), { transforms: [transform] });
+  const run = () =>
+    computeRows(fixture('revenue'), { transforms: [transform] }, { sendRows: true });
   expect(run).toThrow(OperationInputError);
   expect(run).toThrow('missing');
 });
@@ -307,11 +326,27 @@ it('accepts an earlier calculated column as a later transform input', () => {
     ],
     columns: ['company', 'double'],
   };
-  expect(computeRows(fixture('revenue'), input)).toEqual({
+  expect(computeRows(fixture('revenue'), input, { sendRows: true })).toEqual({
     columns: ['company', 'double'],
     rows: [{ company: 'Amazon', double: 560 }],
     totalRows: 1,
     truncated: false,
     sources: { double: 'revenue' },
   });
+});
+
+it('refuses filtering on the revenue identity column', () => {
+  expect(() =>
+    computeRows(
+      fixture('revenue'),
+      {
+        transforms: [{ filter: { field: 'id', equal: 'amazon_20190101' } }],
+      },
+      { sendRows: true },
+    ),
+  ).toThrowError(
+    new OperationInputError(
+      '“transforms[0].filter.field” names column “id”, which is not sent to the assistant.',
+    ),
+  );
 });

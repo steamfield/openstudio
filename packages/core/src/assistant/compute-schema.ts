@@ -191,6 +191,10 @@ export const COMPUTE_TOOL: { name: 'compute_rows'; description: string; input: J
   input: {
     type: 'object',
     properties: {
+      table: {
+        enum: ['rows', 'points'],
+        description: 'Prepared chart rows (default) or independent map point rows.',
+      },
       transforms: { type: 'array', items: { oneOf: Object.values(TRANSFORM_SHAPES) } },
       sort: { type: 'array', items: { ...SORT, required: ['field', 'order'] } },
       columns: {

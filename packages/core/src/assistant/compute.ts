@@ -16,7 +16,9 @@ import { type FieldType, fieldType } from '../document';
 import { OperationInputError } from '../operations/types';
 import type { StudioProject } from '../project';
 import { sortRows } from '../recipe/sort';
+import { mapOf } from '../spec-kind';
 import { parseComputeInput } from './compute-parse';
+import { withheldColumns } from './withheld';
 
 /** Public computation parser, retained at the original entry point. */
 export { parseComputeInput } from './compute-parse';
@@ -36,6 +38,7 @@ export type ComputeTransform =
 
 /** Validated input to `computeRows`. */
 export interface ComputeInput {
+  table?: 'rows' | 'points';
   transforms: ComputeTransform[];
   sort?: { field: string; order: 'ascending' | 'descending' }[];
   columns?: string[];
@@ -182,8 +185,16 @@ function columnsAfter(
   return next;
 }
 
-function checkReferences(required: Reference[], columns: Map<string, Column>): void {
+function checkReferences(
+  required: Reference[],
+  columns: Map<string, Column>,
+  withheld: Set<string>,
+): void {
   for (const { field, path, numeric } of required) {
+    if (withheld.has(field))
+      throw new OperationInputError(
+        `“${path}” names column “${field}”, which is not sent to the assistant.`,
+      );
     const column = columns.get(field);
     if (!column) {
       const available = [...columns.keys()];
@@ -214,32 +225,54 @@ function sortedRows(rows: DataRow[], input: ComputeInput): DataRow[] {
  * Computes bounded rows, validating each step against the columns it receives.
  * @throws {OperationInputError} When a field is malformed, unavailable or has an incompatible type.
  */
-export function computeRows(project: StudioProject, input: ComputeInput): ComputeResult {
+export function computeRows(
+  project: StudioProject,
+  input: ComputeInput,
+  options: { sendRows: boolean },
+): ComputeResult {
   const parsed = parseComputeInput(input);
-  let rows = structuredClone(project.spec.data);
+  if (!options.sendRows && !parsed.transforms.some((step) => 'aggregate' in step))
+    throw new OperationInputError(
+      'Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
+    );
+  const table = parsed.table ?? 'rows';
+  const points = mapOf(project.spec)?.points;
+  if (table === 'points' && !points)
+    throw new OperationInputError('This chart has no point rows. Use table “rows” instead.');
+  const withheld = withheldColumns(project)[table];
+  let rows = structuredClone(table === 'points' ? (points?.data ?? []) : project.spec.data);
+  rows = rows.map((row) =>
+    Object.fromEntries(Object.entries(row).filter(([field]) => !withheld.has(field))),
+  );
   const fields = new Set(rows.flatMap(Object.keys));
   if (!rows.length) for (const field of Object.keys(project.spec.fields ?? {})) fields.add(field);
   let available: Map<string, Column> = new Map(
-    [...fields].map((field) => [
-      field,
-      { type: fieldType(rows, field, project.spec.fields), source: field },
-    ]),
+    [...fields]
+      .filter((field) => !withheld.has(field))
+      .map((field) => [
+        field,
+        { type: fieldType(rows, field, project.spec.fields), source: field },
+      ]),
   );
   for (const [index, step] of parsed.transforms.entries()) {
-    checkReferences(references(step, `transforms[${index}]`), available);
+    checkReferences(references(step, `transforms[${index}]`), available, withheld);
     rows = runTransforms(rows, [step]);
     available = columnsAfter(available, step, rows);
   }
   checkReferences(
     (parsed.columns ?? []).map((field, i) => ({ field, path: `columns[${i}]` })),
     available,
+    withheld,
   );
   checkReferences(
     (parsed.sort ?? []).map(({ field }, i) => ({ field, path: `sort[${i}].field` })),
     available,
+    withheld,
   );
   rows = sortedRows(rows, parsed);
-  const columns = (parsed.columns ?? [...available.keys()]).slice(0, COMPUTE_LIMITS.columns);
+  const columns = (
+    parsed.columns ?? [...available.keys()].filter((field) => !withheld.has(field))
+  ).slice(0, COMPUTE_LIMITS.columns);
   const sources = Object.fromEntries(
     [...available].flatMap(([field, column]) =>
       column.computed && column.source !== undefined ? [[field, column.source]] : [],

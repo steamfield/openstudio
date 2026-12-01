@@ -59,7 +59,7 @@ it('computes from prepared rows and reports the total before a requested limit',
     ],
   );
   const before = structuredClone(project);
-  expect(computeRows(project, { transforms: [], limit: 1 })).toEqual({
+  expect(computeRows(project, { transforms: [], limit: 1 }, { sendRows: true })).toEqual({
     columns: ['Month', 'Visits'],
     rows: [{ Month: 'B', Visits: 3 }],
     totalRows: 2,
@@ -70,15 +70,19 @@ it('computes from prepared rows and reports the total before a requested limit',
 
 it('checks nested predicate fields before executing transforms', () => {
   expect(() =>
-    computeRows(withRows([{ Month: 'A', Visits: 2 }]), {
-      transforms: [
-        {
-          filter: {
-            or: [{ field: 'Visits', equal: 2 }, { not: { field: 'missing', valid: true } }],
+    computeRows(
+      withRows([{ Month: 'A', Visits: 2 }]),
+      {
+        transforms: [
+          {
+            filter: {
+              or: [{ field: 'Visits', equal: 2 }, { not: { field: 'missing', valid: true } }],
+            },
           },
-        },
-      ],
-    }),
+        ],
+      },
+      { sendRows: true },
+    ),
   ).toThrow(
     new OperationInputError(
       '“transforms[0].filter.or[1].not.field” names unknown column “missing”. Available columns: Month, Visits.',
@@ -88,12 +92,16 @@ it('checks nested predicate fields before executing transforms', () => {
 
 it('refuses a reference to a column created only by a later transform', () => {
   expect(() =>
-    computeRows(withRows([{ Month: 'A', Visits: 2 }]), {
-      transforms: [
-        { filter: { field: 'double', gt: 1 } },
-        { calculate: { op: '*', field: 'Visits', value: 2 }, as: 'double' },
-      ],
-    }),
+    computeRows(
+      withRows([{ Month: 'A', Visits: 2 }]),
+      {
+        transforms: [
+          { filter: { field: 'double', gt: 1 } },
+          { calculate: { op: '*', field: 'Visits', value: 2 }, as: 'double' },
+        ],
+      },
+      { sendRows: true },
+    ),
   ).toThrow(
     new OperationInputError(
       '“transforms[0].filter.field” names unknown column “double”. Available columns: Month, Visits.',
@@ -191,7 +199,9 @@ it.each([
   },
 ])('[1,7,22] dropped columns are refused: $input', ({ input, message }) => {
   expect(() =>
-    computeRows(withRows([{ Month: 'A', Visits: 2 }]), parseComputeInput(input)),
+    computeRows(withRows([{ Month: 'A', Visits: 2 }]), parseComputeInput(input), {
+      sendRows: true,
+    }),
   ).toThrowError(new OperationInputError(message));
 });
 
@@ -254,7 +264,7 @@ it('[4] converts valid absolute date bounds to epoch milliseconds', () => {
     { Month: '2019-12-31', Visits: 1 },
     { Month: '2020-06-01', Visits: 2 },
   ]);
-  expect(computeRows(project, parsed)).toEqual({
+  expect(computeRows(project, parsed, { sendRows: true })).toEqual({
     columns: ['Month', 'Visits'],
     rows: [{ Month: '2020-06-01', Visits: 2 }],
     totalRows: 1,
@@ -286,7 +296,9 @@ it('[7] caps available-column suggestions at twelve names', () => {
     Visits: 2,
     ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`C${i}`, i])),
   };
-  expect(() => computeRows(withRows([row]), { transforms: [], columns: ['missing'] })).toThrowError(
+  expect(() =>
+    computeRows(withRows([row]), { transforms: [], columns: ['missing'] }, { sendRows: true }),
+  ).toThrowError(
     new OperationInputError(
       '“columns[0]” names unknown column “missing”. Available columns: Month, Visits, C0, C1, C2, C3, C4, C5, C6, C7, C8, C9, ….',
     ),
@@ -326,6 +338,7 @@ it.each([
     computeRows(
       withRows([{ Month: 'A', Visits: 2 }]),
       parseComputeInput({ transforms: [transform] }),
+      { sendRows: true },
     ),
   ).toThrowError(
     new OperationInputError(
@@ -379,9 +392,13 @@ it.each([
   },
 ])('[14] computed aliases inherit source precision: $text', ({ rows, format, text }) => {
   const project = format ? formattedVisits(rows, format) : withRows(rows);
-  const computed = computeRows(project, {
-    transforms: [{ aggregate: [{ op: 'mean', field: 'Visits', as: 'average' }], groupby: [] }],
-  });
+  const computed = computeRows(
+    project,
+    {
+      transforms: [{ aggregate: [{ op: 'mean', field: 'Visits', as: 'average' }], groupby: [] }],
+    },
+    { sendRows: true },
+  );
   expect(computed.sources).toEqual({ average: 'Visits' });
   expect(checkFigures(text, { project, computed: [computed] })).toEqual({ ok: true });
   expect(checkFigures('Mean was 999', { project, computed: [computed] })).toEqual(refused('999'));
@@ -392,10 +409,14 @@ it('[14,15] rounds a computed ratio at the first operand’s source precision', 
     { Month: 'A', Visits: 0.1 },
     { Month: 'B', Visits: 0.2 },
   ]);
-  const computed = computeRows(project, {
-    transforms: [{ calculate: { op: '/', field: 'Visits', value: 3 }, as: 'ratio' }],
-    columns: ['ratio'],
-  });
+  const computed = computeRows(
+    project,
+    {
+      transforms: [{ calculate: { op: '/', field: 'Visits', value: 3 }, as: 'ratio' }],
+      columns: ['ratio'],
+    },
+    { sendRows: true },
+  );
   expect(checkFigures('The ratio was 3%', { project, computed: [computed] })).toEqual({ ok: true });
 });
 
@@ -515,17 +536,21 @@ it('[9,14] counts text without assigning fractional source precision', () => {
     { Month: 'A', Visits: 1.25 },
     { Month: 'B', Visits: 2.25 },
   ]);
-  const computed = computeRows(project, {
-    transforms: [
-      {
-        aggregate: [
-          { op: 'count', field: 'Month', as: 'count' },
-          { op: 'distinct', field: 'Month', as: 'distinct' },
-        ],
-        groupby: [],
-      },
-    ],
-  });
+  const computed = computeRows(
+    project,
+    {
+      transforms: [
+        {
+          aggregate: [
+            { op: 'count', field: 'Month', as: 'count' },
+            { op: 'distinct', field: 'Month', as: 'distinct' },
+          ],
+          groupby: [],
+        },
+      ],
+    },
+    { sendRows: true },
+  );
   expect(computed).toEqual({
     columns: ['count', 'distinct'],
     rows: [{ count: 2, distinct: 2 }],
@@ -537,11 +562,18 @@ it('[9,14] counts text without assigning fractional source precision', () => {
 
 it('[1] keeps aggregate grouping columns in authored order', () => {
   expect(
-    computeRows(withRows([{ Month: 'A', Visits: 2, Sector: 'X' }]), {
-      transforms: [
-        { aggregate: [{ op: 'sum', field: 'Visits', as: 'total' }], groupby: ['Sector', 'Month'] },
-      ],
-    }),
+    computeRows(
+      withRows([{ Month: 'A', Visits: 2, Sector: 'X' }]),
+      {
+        transforms: [
+          {
+            aggregate: [{ op: 'sum', field: 'Visits', as: 'total' }],
+            groupby: ['Sector', 'Month'],
+          },
+        ],
+      },
+      { sendRows: true },
+    ),
   ).toEqual({
     columns: ['Sector', 'Month', 'total'],
     rows: [{ Sector: 'X', Month: 'A', total: 2 }],
