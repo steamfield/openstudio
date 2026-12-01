@@ -1,10 +1,11 @@
 /** Editor commands for chart changes, library actions and downloads. */
 
 import { validateSpec } from '@opendata-ai/openchart-engine';
+import type { ApplyOutcome } from '@openstudio/assistant/loop';
 import type { ImportedData } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio/core/errors';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
-import type { OperationResult } from '@openstudio/core/operations/types';
+import type { OperationCall, OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import { chartTitle } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
@@ -24,10 +25,13 @@ import {
 } from './downloads';
 import { applyJson, type DocumentEdits, importDocument, importTable } from './importing';
 import {
+  type AssistantReply,
+  applyAssistantCall,
   applyOperationResult,
   applyWithNotice,
   runOperation,
   runOperations,
+  undoAssistantReply,
 } from './run-operation';
 import {
   chooseSample,
@@ -76,8 +80,19 @@ export interface CommandDeps {
 export interface EditorCommands {
   /** Applies one live edit without showing notices or refusals. @throws Never. */
   applyLive(call: TypedOperationCall, group: string): boolean;
-  /** Closes the current edit group without changing the project. @throws Never. */
-  closeEditGroup(): void;
+  /**
+   * Closes the current edit group without changing the project.
+   * When `group` is given, closes only a matching open group.
+   * @throws Never.
+   */
+  closeEditGroup(group?: string): void;
+  /** Applies one assistant tool call under the reply's edit group. @throws Never. */
+  applyAssistantCall(call: OperationCall, reply: AssistantReply): ApplyOutcome;
+  /**
+   * Undoes the assistant reply's edit group when it is still the newest open group.
+   * @throws Never.
+   */
+  undoAssistantReply(replyId: string): boolean;
   /** Applies the operation `call` to the document; false, with a notice saying why, when it is refused. */
   apply(call: TypedOperationCall): boolean;
   /**
@@ -246,7 +261,12 @@ export function createCommands(deps: CommandDeps): EditorCommands {
   return {
     ...dialogCommands(deps),
     applyLive: (call, group) => applyOperationResult(deps, call, group).ok,
-    closeEditGroup: () => deps.dispatch({ type: 'editGroupClosed' }),
+    closeEditGroup: (group) =>
+      deps.dispatch(
+        group === undefined ? { type: 'editGroupClosed' } : { type: 'editGroupClosed', group },
+      ),
+    applyAssistantCall: (call, reply) => applyAssistantCall(deps, call, reply),
+    undoAssistantReply: (replyId) => undoAssistantReply(deps, replyId),
     apply: (call) => applyWithNotice(deps, call),
     applyAll: (calls, label, onRefused) =>
       runOperations(deps, calls, onRefused ?? ((message) => showNotice(deps, message)), label),

@@ -1,5 +1,7 @@
 /** Runs editor operations and dispatches their changes and refusal notices. */
 
+import type { ApplyOutcome } from '@openstudio/assistant/loop';
+import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
@@ -16,13 +18,30 @@ import type { CommandDeps } from './commands';
 /** Where a refused operation's message goes: the notice row, or a dialog's own field. @throws From the callback. */
 export type OperationReport = (message: string) => void;
 
+/** One assistant reply's identity and history-recording state for grouped undo. */
+export interface AssistantReply {
+  /** Reply identifier; its open edit group is `'assistant:' + id`. */
+  readonly id: string;
+  /** True once a call in this reply has changed history; stays true across splits. */
+  recorded: boolean;
+}
+
 /** Why a viewer's edit is refused: its tab never saves, so the edit would only be lost. */
 const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edit here.';
 
+const ASSISTANT_GROUP_PREFIX = 'assistant:';
+const ASSISTANT_SPLIT_SUFFIX = ':split';
+const ASSISTANT_LABEL_PREFIX = 'Assistant: ';
+
 const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
 
+/** The open edit group id shared by every call in one assistant reply. */
+function assistantGroup(replyId: string): string {
+  return `${ASSISTANT_GROUP_PREFIX}${replyId}`;
+}
+
 /** The refusal for an edit from a viewer tab, or null while this tab owns the chart. */
-function viewerRefusal(deps: CommandDeps): OperationResult | null {
+function viewerRefusal(deps: CommandDeps): Extract<OperationResult, { ok: false }> | null {
   if (deps.getState().access !== 'viewer') return null;
   return { ok: false, reason: 'refused', message: VIEWER_EDIT_REFUSED };
 }
@@ -43,9 +62,15 @@ function commit(
   result: OperationResult,
   before: StudioProject,
   group?: string,
+  label?: string,
 ): void {
   if (!result.ok || result.project === before) return;
-  deps.dispatch({ type: 'operationApplied', project: result.project, label: result.label, group });
+  deps.dispatch({
+    type: 'operationApplied',
+    project: result.project,
+    label: label ?? result.label,
+    group,
+  });
   if (result.notice && group === undefined)
     deps.dispatch({ type: 'noticeShown', message: result.notice });
 }
@@ -72,6 +97,57 @@ export function applyOperationResult(
   logUnexpected(call.name, applied);
   commit(deps, applied, project, group);
   return applied;
+}
+
+/**
+ * Applies one assistant tool call to the present project under the reply's edit group.
+ * Labels each call against the present project, keeps the open reply entry's label when
+ * extending it, sets `reply.recorded` when history changes, and moves later calls onto
+ * `'assistant:' + id + ':split'` if another change closed the reply's group.
+ * Returns any operation notice in the outcome instead of dispatching it to the notice row.
+ * @throws Never.
+ */
+export function applyAssistantCall(
+  deps: CommandDeps,
+  call: OperationCall,
+  reply: AssistantReply,
+): ApplyOutcome {
+  const refusal = viewerRefusal(deps);
+  if (refusal) return { ok: false, message: refusal.message };
+  const history = deps.getState().history;
+  const project = history.present;
+  const applied = applyOperation(project, call, OPERATION_CONTEXT);
+  logUnexpected(call.name, applied);
+  if (!applied.ok) return { ok: false, message: applied.message };
+  const baseGroup = assistantGroup(reply.id);
+  const split = reply.recorded && history.group !== baseGroup;
+  const group = split ? `${baseGroup}${ASSISTANT_SPLIT_SUFFIX}` : baseGroup;
+  const existingLabel = history.group === group ? history.past.at(-1)?.label : undefined;
+  const recordedLabel = existingLabel ?? `${ASSISTANT_LABEL_PREFIX}${applied.label}`;
+  const nextHistory = recordOperation(history, applied.project, recordedLabel, group);
+  if (nextHistory !== history) {
+    commit(deps, applied, project, group, recordedLabel);
+    reply.recorded = split || nextHistory.group === baseGroup;
+  }
+  return {
+    ok: true,
+    label: applied.label,
+    ...(applied.notice !== undefined && { notice: applied.notice }),
+  };
+}
+
+/**
+ * Undoes the assistant reply's edit group when it is still the newest open group.
+ * Returns false without changing history when a manual edit followed, the group was closed,
+ * or this tab is a viewer.
+ * @throws Never.
+ */
+export function undoAssistantReply(deps: CommandDeps, replyId: string): boolean {
+  const { access, history } = deps.getState();
+  if (access === 'viewer') return false;
+  if (history.group !== assistantGroup(replyId) || history.past.length === 0) return false;
+  deps.dispatch({ type: 'undone' });
+  return true;
 }
 
 /**

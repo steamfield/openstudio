@@ -110,7 +110,7 @@ function useLiveFrames(operation: (value: string) => TypedOperationCall, draft: 
   useEffect(
     () => () => {
       flush();
-      latest.current.closeEditGroup();
+      latest.current.closeEditGroup(group.current);
     },
     [flush],
   );
@@ -121,7 +121,7 @@ function useLiveFrames(operation: (value: string) => TypedOperationCall, draft: 
   const blur = () => {
     flush();
     if (!accepted.current) accepted.current = apply(operation(latest.current.draft));
-    closeEditGroup();
+    closeEditGroup(group.current);
     return accepted.current;
   };
   const focus = () => {
