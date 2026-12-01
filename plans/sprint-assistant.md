@@ -530,3 +530,4 @@ Depends on: phase 4
 - 2026-12-01: Phase 1 tagged assistant-phase-1 at the commit below. Gate (rr): 7 of 8 tasks green; mbp's vitest shard failed one dark-mode tooltip test that passes 3 of 3 locally (mbp host flake, its third browser flake today).
 - 2026-12-01: Phase 3 scaffold part 1 (5d4a826); lanes 3/a, 3/b, 3/c, 3/f started on sol; phase 2 scaffold running on neon (assistant-s2). 3/d and 3/e wait for the phase 2 scaffold, which declares ApplyOutcome.
 - 2026-12-01: Lane 3/c merged. The callback is a second Vite entry (`openrouter-callback.html` plus `keys/openrouter-callback.ts`) under the same strict policy; the handback's modulePreload filter was dropped as unneeded. Signin and CSP e2e pass at the default path and `/openstudio/`.
+- 2026-12-01: Locked adapter tests merged (101 tests across the three adapters and the SSE harness, 73 documented fixtures). All 95 adapter tests fail on the stubs with `not implemented`; lint and typecheck clean.
