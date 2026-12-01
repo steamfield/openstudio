@@ -126,13 +126,22 @@ test.each([
   await expectTheme(studio, broadsheet, source === 'sample' ? SAMPLE_TITLE : undefined);
 });
 
-test('a default changed in another tab after opening New chart applies at birth', async () => {
+test.each([
+  'sample tile',
+  'paste field',
+])('a default changed after opening New chart applies to the %s at birth', async (source) => {
   const studio = await renderStudio({ hash: '#/new' });
-  await expect.element(studio.getByRole('textbox', { name: 'Or paste data' })).toBeVisible();
+  const field = studio.getByRole('textbox', { name: 'Or paste data' });
+  await expect.element(field).toBeVisible();
   const { themes } = await openThemeStore();
   await themes.setDefaultId('broadsheet');
-  await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
-  await expectTheme(studio, broadsheet, SAMPLE_TITLE);
+  if (source === 'sample tile')
+    await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
+  else {
+    await field.fill(csv);
+    await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  }
+  await expectTheme(studio, broadsheet, source === 'sample tile' ? SAMPLE_TITLE : undefined);
 });
 
 test('a stored default supplies its whole config and first series color', async () => {
@@ -202,4 +211,24 @@ test('a missing default opens CSV in Clarity and warns once across births', asyn
   expect(warn.mock.calls).toEqual([
     ['The default theme “missing-newsroom” is missing or cannot be read. Using no default theme.'],
   ]);
+});
+
+test.each([
+  'paste field',
+  'page paste',
+])('a JSON %s never looks up an unusable default or warns', async (source) => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  const studio = await renderStudio({
+    hash: '#/new',
+    themes: { defaultId: `missing-for-json-${source}` },
+  });
+  const text = JSON.stringify(revenueSpec);
+  if (source === 'page paste') await paste(document.body, text);
+  else {
+    await studio.getByRole('textbox', { name: 'Or paste data' }).fill(text);
+    await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
+  }
+  await expectTheme(studio, undefined, SAMPLE_TITLE);
+  expect(warn.mock.calls).toEqual([]);
 });

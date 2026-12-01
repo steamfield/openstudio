@@ -3,6 +3,7 @@ import { newProject, parseProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { builtInTheme, CLARITY_SNAPSHOT } from '@openstudio/core/theme/built-in';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
+import { openDB } from 'idb';
 import { useEffect, useState } from 'react';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
@@ -207,4 +208,78 @@ test('the first-run seeded example stays Clarity even when a default exists', as
   await fresh.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
   await expectTheme(fresh, false, SAMPLE_TITLE);
   expect((await savedProject()).spec).toEqual(newProject(structuredClone(revenueSpec)).spec);
+});
+
+/** Keeps the real settings read queued behind another tab's transaction. */
+async function holdThemeRead() {
+  const db = await openDB(THEMES_DB);
+  const transaction = db.transaction('settings', 'readwrite');
+  const deadline = performance.now() + 10_000;
+  let released = false;
+  const held = (async () => {
+    try {
+      while (!released && performance.now() < deadline) await transaction.store.count();
+      await transaction.done;
+      return released;
+    } finally {
+      db.close();
+    }
+  })();
+  const release = async () => {
+    released = true;
+    if (!(await held))
+      throw new Error('The test did not release the theme read before its deadline.');
+  };
+  onTestFinished(release);
+  return release;
+}
+
+test.each([
+  'CSV import',
+  'sample',
+])('a pending %s still creates the chart without stealing later library navigation', async (source) => {
+  const studio = await renderStudio({ hash: '#/data', themes: { defaultId: 'broadsheet' } });
+  const { store } = await openStore();
+  const initial = await store.list();
+  const from = location.hash;
+  const release = await holdThemeRead();
+  if (source === 'sample')
+    await studio.getByRole('button', { name: 'Change over time', exact: true }).click();
+  else {
+    const dialog = await openImport(studio);
+    await dialog.getByRole('textbox', { name: 'Or paste data' }).fill(csv);
+    await dialog.getByRole('button', { name: 'Preview your data', exact: true }).click();
+  }
+  expect(location.hash).toBe(from);
+  // The import dialog is modal; changing the URL also covers leaving through browser history.
+  location.hash = '#/';
+  await expect.element(studio.getByRole('link', { name: 'New chart', exact: true })).toBeVisible();
+  await release();
+  await expect
+    .poll(async () => {
+      const charts = (await store.list()).filter(
+        ({ id }) => !initial.some((chart) => chart.id === id),
+      );
+      return Promise.all(
+        charts.map(async ({ id }) => {
+          const record = await store.get(id);
+          if (!record) throw new Error('Expected the new chart body.');
+          const project = parseProject(record.body);
+          return {
+            title: project.spec.chrome?.title,
+            theme: project.theme,
+            config: project.spec.theme,
+          };
+        }),
+      );
+    })
+    .toEqual([
+      {
+        title: source === 'sample' ? SAMPLE_TITLE : 'What does your data show?',
+        theme: { ref: { id: 'broadsheet', name: 'Broadsheet' } },
+        config: broadsheet.config,
+      },
+    ]);
+  expect(location.hash).toBe('#/');
+  await expect.element(studio.getByRole('link', { name: 'New chart', exact: true })).toBeVisible();
 });

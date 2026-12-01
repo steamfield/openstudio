@@ -181,7 +181,9 @@ export function NewChartScreen() {
   const [text, setText] = useState('');
   const { themes } = useThemeStore();
   const fromText = async (pasted: string) =>
-    newChartFromText(pasted, (await defaultTheme(themes)) ?? undefined);
+    isJsonDocument(pasted)
+      ? newChartFromText(pasted)
+      : newChartFromText(pasted, (await defaultTheme(themes)) ?? undefined);
   const { unavailableReason, start, pending, failure } = useStartChart();
   const { chooseSheet, sheetPicker } = useSheetChoice();
   usePagePaste(

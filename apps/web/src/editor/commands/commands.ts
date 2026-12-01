@@ -168,11 +168,12 @@ function present(deps: CommandDeps): StudioProject {
  * @throws {ProjectFormatError} When its spec is invalid.
  * @throws {TypeError} When the project cannot be serialized.
  */
-function validateNewDocument(project: StudioProject): void {
+function validateNewDocument(project: StudioProject): StudioProject {
   serializeProject(project);
   const validation = validateSpec(project.spec);
   if (!validation.valid)
     throw new ProjectFormatError(validation.errors.map((error) => error.message).join('\n'));
+  return project;
 }
 
 async function deleteOpenChart(deps: CommandDeps): Promise<void> {
@@ -220,8 +221,14 @@ function dialogCommands(deps: CommandDeps) {
   const dialogEdits: DocumentEdits = {
     applyInDialog,
     startNew(project, delimited = false) {
-      validateNewDocument(project);
-      return startEditorChart(deps, project, { name: 'data' }, delimited);
+      return startEditorChart(
+        deps,
+        typeof project === 'function'
+          ? (theme) => validateNewDocument(project(theme))
+          : validateNewDocument(project),
+        { name: 'data' },
+        delimited,
+      );
     },
   };
   return {
