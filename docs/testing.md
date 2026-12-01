@@ -4,7 +4,9 @@
 | --- | --- | --- |
 | Unit | `packages/core/{src,test}/**/*.test.ts` and `apps/web/src/**/*.test.ts`, for example `packages/core/src/history.test.ts`, beside the module it tests | Pure logic and edge cases in Node. |
 | Browser integration | `apps/web/src/**/*.browser.test.tsx`, for example `apps/web/src/editor/history.browser.test.tsx` | App behavior in Chromium. Use this for new UI cases by default. |
-| Server | `apps/api/src/**/*.test.ts` and `apps/api/tests/**/*.test.ts`, run by `bun test` (`bun run test:server`), never Vitest | The local-mode server on Bun: guards, routes, the file store and the CLI, over a real port where it matters. |
+| Server | `apps/api/src/**/*.test.ts` and `apps/api/tests/**/*.test.ts` outside `tests/release` and `tests/docker`, run by `bun test` (`bun run test:server`), never Vitest | The local-mode server on Bun: guards, routes, the file store and the CLI, over a real port where it matters. |
+| Release | `apps/api/tests/release/*.test.ts`, run by `bun run test:release` (CI's `release` job), outside the gate and `rr gate` because it builds | The packed npm package installed in a temp folder, the host's compiled binary run with no checkout beside it, `install.sh` against a stub release server, and the tag check. |
+| Docker | `apps/api/tests/docker/*.test.ts`, run by `bun run test:docker` (CI's `docker` workflow; locally after `ensure-docker`), outside the gate | The image serving a host folder with the documented `docker run` flags. |
 | End to end | `e2e/*.spec.ts`, for example `e2e/studio.spec.ts` | Journeys and browser boundaries against the built app. |
 
 ## Full gate
