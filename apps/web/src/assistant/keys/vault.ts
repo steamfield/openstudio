@@ -11,6 +11,14 @@ export interface KeyLine {
   baseUrl?: string;
 }
 
+/** Identifies an expected key refusal or unavailable browser key storage. */
+export class KeyStorageError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'KeyStorageError';
+  }
+}
+
 /** Includes the provider key for a request to that provider. */
 export interface KeptKey extends KeyLine {
   key: string;
@@ -32,17 +40,20 @@ interface KeyDatabase extends DBSchema {
 const DATABASE_NAME = 'openstudio-keys';
 const ENCRYPTION_KEY_ID = 'aes-gcm';
 const IV_BYTES = 12;
+const MINIMUM_LABEL_LENGTH = 12;
+const STORAGE_UNAVAILABLE =
+  'This browser can’t remember keys here. Keep the key for this tab only.';
 const sessionKeys = new Map<ProviderId, KeptKey>();
 
 function validateProvider(provider: ProviderId): void {
   if (!PROVIDER_IDS.some((supported) => supported === provider)) {
-    throw new TypeError('Choose a supported assistant provider.');
+    throw new KeyStorageError('Choose a supported assistant provider.');
   }
 }
 
-/** Returns a masked label containing only the key's last four characters. */
+/** Masks short keys completely and reveals only the last four characters of longer keys. */
 export function keyLabel(key: string): string {
-  return `••••${key.slice(-4)}`;
+  return key.length < MINIMUM_LABEL_LENGTH ? '••••' : `••••${key.slice(-4)}`;
 }
 
 /** Returns whether the hostname permits remembering keys outside a shared GitHub Pages origin. */
@@ -51,13 +62,32 @@ export function rememberAllowed(hostname: string): boolean {
   return host !== 'github.io' && !host.endsWith('.github.io');
 }
 
+async function accessStorage<T>(access: () => Promise<T>): Promise<T> {
+  try {
+    return await access();
+  } catch (cause) {
+    throw new KeyStorageError(STORAGE_UNAVAILABLE, { cause });
+  }
+}
+
+async function optionalStorage<T>(access: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await access();
+  } catch (error) {
+    if (!(error instanceof KeyStorageError)) throw error;
+    return fallback;
+  }
+}
+
 async function withDatabase<T>(use: (db: IDBPDatabase<KeyDatabase>) => Promise<T>): Promise<T> {
-  const db = await openDB<KeyDatabase>(DATABASE_NAME, 1, {
-    upgrade(database) {
-      database.createObjectStore('keys', { keyPath: 'provider' });
-      database.createObjectStore('crypto');
-    },
-  });
+  const db = await accessStorage(() =>
+    openDB<KeyDatabase>(DATABASE_NAME, 1, {
+      upgrade(database) {
+        database.createObjectStore('keys', { keyPath: 'provider' });
+        database.createObjectStore('crypto');
+      },
+    }),
+  );
   try {
     return await use(db);
   } finally {
@@ -65,8 +95,20 @@ async function withDatabase<T>(use: (db: IDBPDatabase<KeyDatabase>) => Promise<T
   }
 }
 
+function lineFor(
+  kept: Pick<KeyLine, 'provider' | 'label' | 'baseUrl'>,
+  remembered: boolean,
+): KeyLine {
+  return {
+    provider: kept.provider,
+    label: kept.label,
+    remembered,
+    ...(kept.baseUrl === undefined ? {} : { baseUrl: kept.baseUrl }),
+  };
+}
+
 async function encryptionKey(db: IDBPDatabase<KeyDatabase>): Promise<CryptoKey> {
-  const existing = await db.get('crypto', ENCRYPTION_KEY_ID);
+  const existing = await accessStorage(() => db.get('crypto', ENCRYPTION_KEY_ID));
   if (existing) return existing;
   const generated = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
     'encrypt',
@@ -74,11 +116,16 @@ async function encryptionKey(db: IDBPDatabase<KeyDatabase>): Promise<CryptoKey> 
   ]);
   // Crypto work cannot keep an IndexedDB transaction alive. Recheck after generation so
   // simultaneous first remembers in different tabs share the same stored key.
-  const transaction = db.transaction('crypto', 'readwrite');
-  const stored = await transaction.store.get(ENCRYPTION_KEY_ID);
-  if (!stored) await transaction.store.put(generated, ENCRYPTION_KEY_ID);
-  await transaction.done;
-  return stored ?? generated;
+  return accessStorage(async () => {
+    const transaction = db.transaction('crypto', 'readwrite');
+    const chooseKey = async () => {
+      const stored = await transaction.store.get(ENCRYPTION_KEY_ID);
+      if (!stored) await transaction.store.put(generated, ENCRYPTION_KEY_ID);
+      return stored ?? generated;
+    };
+    const [, chosen] = await Promise.all([transaction.done, chooseKey()]);
+    return chosen;
+  });
 }
 
 async function decryptKey(record: EncryptedKey, storedKey: CryptoKey | undefined): Promise<string> {
@@ -91,101 +138,135 @@ async function decryptKey(record: EncryptedKey, storedKey: CryptoKey | undefined
   return new TextDecoder().decode(plaintext);
 }
 
+async function deleteFailedRecord(
+  db: IDBPDatabase<KeyDatabase>,
+  failed: EncryptedKey,
+): Promise<boolean> {
+  return accessStorage(async () => {
+    const transaction = db.transaction('keys', 'readwrite');
+    const deleteUnchanged = async () => {
+      const current = await transaction.store.get(failed.provider);
+      if (
+        !current ||
+        current.iv.length !== failed.iv.length ||
+        !current.iv.every((byte, index) => byte === failed.iv[index])
+      )
+        return false;
+      await transaction.store.delete(failed.provider);
+      return true;
+    };
+    const [, deleted] = await Promise.all([transaction.done, deleteUnchanged()]);
+    return deleted;
+  });
+}
+
 async function readRememberedKey(
   db: IDBPDatabase<KeyDatabase>,
   provider: ProviderId,
 ): Promise<KeptKey | null> {
-  const record = await db.get('keys', provider);
+  const record = await accessStorage(() => db.get('keys', provider));
   if (!record) return null;
-  const storedKey = await db.get('crypto', ENCRYPTION_KEY_ID);
+  const storedKey = await accessStorage(() => db.get('crypto', ENCRYPTION_KEY_ID));
   let key: string;
   try {
     key = await decryptKey(record, storedKey);
   } catch (error) {
-    await db.delete('keys', provider);
-    console.error('A remembered assistant key could not be decrypted and was removed.', error);
+    if (await deleteFailedRecord(db, record)) {
+      console.error('A remembered assistant key could not be decrypted and was removed.', error);
+    }
     return null;
   }
-  return {
-    provider,
-    label: record.label,
-    remembered: true,
-    ...(record.baseUrl === undefined ? {} : { baseUrl: record.baseUrl }),
-    key,
-  };
+  return { ...lineFor(record, true), key };
 }
 
 /**
  * Returns the tab's key or decrypts its remembered key, or null when neither is available.
  * Undecryptable records are removed and logged once without their contents.
- * @throws TypeError When the provider is unsupported.
- * @throws DOMException When IndexedDB cannot read or remove a record.
+ * Unavailable storage is treated as having no remembered key.
+ * @throws KeyStorageError When the provider is unsupported.
  */
 export async function getKey(provider: ProviderId): Promise<KeptKey | null> {
   validateProvider(provider);
   const session = sessionKeys.get(provider);
   if (session) return { ...session };
-  return withDatabase((db) => readRememberedKey(db, provider));
+  return optionalStorage(() => withDatabase((db) => readRememberedKey(db, provider)), null);
 }
 
-/**
- * Replaces a provider's key in this tab or encrypts it for this device.
- * A tab-only replacement removes any previously remembered key.
- * @throws TypeError When the provider is unsupported or the key is empty or not text.
- * @throws DOMException When IndexedDB or WebCrypto cannot store the key.
- */
-export async function keepKey(
-  provider: ProviderId,
-  key: string,
-  options: { remember: boolean; baseUrl?: string },
-): Promise<KeyLine> {
-  validateProvider(provider);
-  if (typeof key !== 'string' || key.trim() === '') {
-    throw new TypeError('Enter an API key before connecting.');
-  }
-  const line: KeyLine = {
-    provider,
-    label: keyLabel(key),
-    remembered: options.remember,
-    ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
-  };
+async function rememberKey(kept: KeptKey): Promise<void> {
   await withDatabase(async (db) => {
-    if (!options.remember) return db.delete('keys', provider);
     const storedKey = await encryptionKey(db);
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
     const ciphertext = await crypto.subtle.encrypt(
       { name: 'AES-GCM', iv },
       storedKey,
-      new TextEncoder().encode(key),
+      new TextEncoder().encode(kept.key),
     );
-    const { remembered: _remembered, ...identity } = line;
-    await db.put('keys', { ...identity, iv, ciphertext });
+    const { key: _key, remembered: _remembered, ...identity } = kept;
+    await accessStorage(() => db.put('keys', { ...identity, iv, ciphertext }));
   });
-  if (options.remember) sessionKeys.delete(provider);
-  else sessionKeys.set(provider, { ...line, key });
+}
+
+function deleteRememberedKey(provider: ProviderId): Promise<void> {
+  return withDatabase((db) => accessStorage(() => db.delete('keys', provider)));
+}
+
+/**
+ * Trims and replaces a provider key for this tab or remembers it encrypted on this device.
+ * Custom endpoints with a nonempty base URL may connect without a key.
+ * @throws KeyStorageError When input is refused, the origin is shared, or remembering is unavailable.
+ * @throws DOMException When WebCrypto cannot encrypt the key.
+ */
+export async function keepKey(
+  provider: ProviderId,
+  key: string,
+  options: { remember: boolean; baseUrl?: string; hostname?: string },
+): Promise<KeyLine> {
+  validateProvider(provider);
+  if (typeof key !== 'string') throw new KeyStorageError('Enter an API key before connecting.');
+  const trimmed = key.trim();
+  const keyOptional =
+    provider === 'custom' && typeof options.baseUrl === 'string' && options.baseUrl.trim() !== '';
+  if (!trimmed && !keyOptional) throw new KeyStorageError('Enter an API key before connecting.');
+  if (options.remember && !rememberAllowed(options.hostname ?? location.hostname)) {
+    throw new KeyStorageError(
+      'This address is shared with other sites, so keys can’t be remembered here.',
+    );
+  }
+  const line = lineFor(
+    { provider, label: trimmed ? keyLabel(trimmed) : '', baseUrl: options.baseUrl },
+    options.remember,
+  );
+  if (options.remember) {
+    await rememberKey({ ...line, key: trimmed });
+    sessionKeys.delete(provider);
+  } else {
+    sessionKeys.set(provider, { ...line, key: trimmed });
+    await optionalStorage(() => deleteRememberedKey(provider), undefined);
+  }
   return line;
 }
 
 /**
  * Removes both the tab's key and the provider's remembered record.
- * @throws TypeError When the provider is unsupported.
- * @throws DOMException When IndexedDB cannot remove the record.
+ * The session entry is cleared even when persisted deletion fails.
+ * @throws KeyStorageError When the provider is unsupported or IndexedDB cannot remove the record.
  */
 export async function forgetKey(provider: ProviderId): Promise<void> {
   validateProvider(provider);
-  await withDatabase((db) => db.delete('keys', provider));
   sessionKeys.delete(provider);
+  await deleteRememberedKey(provider);
 }
 
-/**
- * Lists connected providers in display order with masked labels and no key text.
- * @throws DOMException When IndexedDB cannot read or remove a record.
- */
+/** Lists masked provider metadata without decrypting keys, with this tab's entries taking precedence. */
 export async function keyLines(): Promise<KeyLine[]> {
-  const keys = await Promise.all(PROVIDER_IDS.map(getKey));
-  return keys.flatMap((kept) => {
-    if (!kept) return [];
-    const { key: _key, ...line } = kept;
-    return [line];
+  const remembered = await optionalStorage(
+    () => withDatabase((db) => accessStorage(() => db.getAll('keys'))),
+    [],
+  );
+  const lines = new Map(remembered.map((record) => [record.provider, lineFor(record, true)]));
+  for (const kept of sessionKeys.values()) lines.set(kept.provider, lineFor(kept, false));
+  return PROVIDER_IDS.flatMap((provider) => {
+    const line = lines.get(provider);
+    return line ? [line] : [];
   });
 }
