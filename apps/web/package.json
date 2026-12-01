@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 6008 --strictPort"
   },
   "dependencies": {
+    "@openstudio/assistant": "workspace:*",
     "@openstudio/core": "workspace:*",
     "@openstudio/mount": "workspace:*",
     "@opendata-ai/openchart-core": "catalog:",
@@ -20,6 +21,7 @@
     "react": "catalog:",
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",
+    "react-error-boundary": "catalog:",
     "read-excel-file": "catalog:",
     "world-atlas": "catalog:",
     "@openstudio/library": "workspace:*"
