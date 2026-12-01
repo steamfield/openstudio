@@ -38,7 +38,9 @@ it.each([
     [call, done],
     [call, done],
   ]);
-  expect(await runModelCase(evaluation, client, 'area', () => fixture)).toEqual({
+  expect(
+    await runModelCase(evaluation, { client, model: 'eval-model' }, 'area', () => fixture),
+  ).toEqual({
     name: evaluation.name,
     pass: false,
     broken: false,
@@ -63,7 +65,7 @@ it('sends the operation schemas inside each area and preserves context, selected
     ],
     [done],
   ]);
-  await runModelCase(selected, client, 'area', () => fixture);
+  await runModelCase(selected, { client, model: 'eval-model' }, 'area', () => fixture);
   const members = assistantTools().filter((tool) => tool.operation.startsWith('text.'));
   expect(client.requests[0].tools.find((tool) => tool.name === 'text')).toEqual({
     name: 'text',
@@ -115,7 +117,9 @@ it('returns patch validation refusals through runReply without changing the proj
     [call, done],
     [call, done],
   ]);
-  expect(await runModelCase(evaluation, client, 'patch', () => fixture)).toEqual({
+  expect(
+    await runModelCase(evaluation, { client, model: 'eval-model' }, 'patch', () => fixture),
+  ).toEqual({
     name: evaluation.name,
     pass: false,
     broken: false,
@@ -134,7 +138,9 @@ it.each([
   failure,
 }) => {
   const client = scriptedClient([[{ ...done, stop }]]);
-  expect(await runModelCase(evaluation, client, 'named', () => fixture)).toEqual({
+  expect(
+    await runModelCase(evaluation, { client, model: 'eval-model' }, 'named', () => fixture),
+  ).toEqual({
     name: evaluation.name,
     pass: false,
     broken: false,
@@ -153,7 +159,7 @@ it('compiles a table using the table compiler', async () => {
   ]);
   const changed = await runModelCase(
     { ...evaluation, expect: { pointers: { '/spec/type': 'table' } } },
-    client,
+    { client, model: 'eval-model' },
     'named',
     () => fixture,
   );
@@ -212,7 +218,9 @@ it('measures the first change only and marks partially reported cost unavailable
       yield* scripted.streamTurn(...args);
     },
   };
-  expect(await runModelCase(evaluation, client, 'named', () => fixture)).toEqual({
+  expect(
+    await runModelCase(evaluation, { client, model: 'eval-model' }, 'named', () => fixture),
+  ).toEqual({
     name: evaluation.name,
     pass: true,
     broken: false,

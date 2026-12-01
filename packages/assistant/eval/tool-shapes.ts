@@ -34,9 +34,15 @@ function areaTools(tools: readonly AssistantTool[]): ToolDefinition[] {
 }
 
 function namedCall(event: TurnEvent, tools: readonly AssistantTool[]): TurnEvent {
-  if (event.type !== 'toolCall' || !isPlainObject(event.input)) return event;
+  if (event.type !== 'toolCall' || ['compute_rows', 'suggest_text'].includes(event.name))
+    return event;
+  const members = tools.filter((tool) => areaOf(tool) === event.name);
+  if (!members.length) return { ...event, name: `unknown:${event.name}` };
+  if (typeof event.input === 'string') return { ...event, name: members[0].name };
+  if (!isPlainObject(event.input)) return event;
   const { operation, input } = event.input;
-  const tool = tools.find((tool) => tool.operation === operation && areaOf(tool) === event.name);
+  const tool = members.find((tool) => tool.operation === operation);
+  // Non-members keep the area name, which is unknown to the loop's named operation list.
   return tool ? { ...event, name: tool.name, input } : event;
 }
 
@@ -50,6 +56,7 @@ export function shapeClient(
   tools: readonly AssistantTool[],
   shape: ToolShape,
   model: string,
+  observe: (event: TurnEvent) => void = () => undefined,
 ): ModelClient {
   const originalNames = new Map<string, string>();
   return {
@@ -62,6 +69,9 @@ export function shapeClient(
         replies.map((reply) => ({
           ...reply,
           name: originalNames.get(reply.id) ?? reply.name,
+          content: reply.name.startsWith('unknown:')
+            ? reply.content.replace(/^unknown:/, '')
+            : reply.content,
         })),
       ),
     async *streamTurn(request, signal) {
@@ -73,6 +83,7 @@ export function shapeClient(
         { ...request, model, tools: definitions },
         signal,
       )) {
+        observe(event);
         if (event.type === 'toolCall') originalNames.set(event.id, event.name);
         yield shape === 'area' ? namedCall(event, tools) : event;
       }

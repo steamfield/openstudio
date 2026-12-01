@@ -20,35 +20,39 @@ it.each([
   },
   {
     input: { patches: [{ pointer: '/chrome/title' }] },
-    message: 'Each patch must contain only pointer and value.',
+    message: 'patches[0].pointer "/chrome/title": Each patch must contain only pointer and value.',
   },
   {
     input: { patches: [{ pointer: '/chrome/title', value: 'a', other: 1 }] },
-    message: 'Each patch must contain only pointer and value.',
+    message: 'patches[0].pointer "/chrome/title": Each patch must contain only pointer and value.',
   },
   {
     input: { patches: [{ pointer: '/chrome/~2', value: 'a' }] },
-    message: 'pointer must be a JSON pointer relative to the spec.',
+    message:
+      'patches[0].pointer "/chrome/~2": pointer must be a JSON pointer relative to the spec.',
   },
   {
     input: { patches: [{ pointer: 1, value: 'a' }] },
-    message: 'pointer must be a JSON pointer relative to the spec.',
+    message: 'patches[0].pointer 1: pointer must be a JSON pointer relative to the spec.',
   },
   {
     input: { patches: [{ pointer: '/__proto__/polluted', value: true }] },
-    message: 'pointer must not name prototype properties.',
+    message:
+      'patches[0].pointer "/__proto__/polluted": pointer must not name prototype properties.',
   },
   {
     input: { patches: [{ pointer: '/missing/title', value: 'a' }] },
-    message: 'pointer must name an existing parent in the spec.',
+    message: 'patches[0].pointer "/missing/title": no "missing" in the spec.',
   },
   {
     input: { patches: [{ pointer: '/annotations/3', value: {} }] },
-    message: 'pointer array index must name an item or the next position.',
+    message:
+      'patches[0].pointer "/annotations/3": pointer array index must name an item or the next position.',
   },
   {
     input: { patches: [{ pointer: '/chrome/title/child', value: 'a' }] },
-    message: 'pointer must name an object property or array item.',
+    message:
+      'patches[0].pointer "/chrome/title/child": pointer must name an object property or array item.',
   },
 ])('refuses $input without mutating the original project', ({ input, message }) => {
   const before = parseProject(fixture);
@@ -66,7 +70,9 @@ it('refuses the whole batch when its final spec fails validation', () => {
         { pointer: '/data', value: 'not rows' },
       ],
     }),
-  ).toThrowError(new OperationInputError('Spec error: "data" must be an array'));
+  ).toThrowError(
+    new OperationInputError('patches[1].pointer "/data": Spec error: "data" must be an array'),
+  );
   expect(before).toEqual(parseProject(fixture));
 });
 

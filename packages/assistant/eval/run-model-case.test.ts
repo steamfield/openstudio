@@ -52,7 +52,7 @@ it.each([
   ]);
   const before = parseProject(load(evaluation.project));
   const project = { ...before, spec: { ...before.spec, chrome: { title: 'Library traffic' } } };
-  expect(await runModelCase(evaluation, client, shape, load)).toEqual({
+  expect(await runModelCase(evaluation, { client, model: 'eval-model' }, shape, load)).toEqual({
     name: evaluation.name,
     pass: true,
     broken: false,
@@ -77,7 +77,7 @@ it.each([
         {
           id: 'call-1',
           name: calls[shape].name,
-          content: shape === 'patch' ? 'Patch spec' : 'Set the title to “Library traffic”',
+          content: shape === 'patch' ? 'Edit the JSON' : 'Set the title to “Library traffic”',
           isError: false,
         },
       ],
@@ -119,7 +119,7 @@ it('keeps deterministic ids across calls and supplies the current project to the
   };
   const changed = await runModelCase(
     { ...evaluation, expect: { pointers: { '/spec/annotations/1/id': 'id-1' } } },
-    client,
+    { client, model: 'eval-model' },
     'named',
     load,
   );
@@ -139,8 +139,8 @@ it('reports a validated map whose empty topology fails the real compiler as brok
   const spec = {
     type: 'map',
     geo: { features: { type: 'Topology', objects: {}, arcs: [] } },
-    data: [{ id: 'a', value: 1 }],
-    encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+    data: parseProject(load(evaluation.project)).spec.data,
+    encoding: { key: { field: 'Month' }, color: { field: 'Visits', type: 'quantitative' } },
   };
   const client = scriptedClient([
     [
@@ -158,7 +158,7 @@ it('reports a validated map whose empty topology fails the real compiler as brok
   expect(
     await runModelCase(
       { ...evaluation, expect: { pointers: { '/spec/type': 'map' } } },
-      client,
+      { client, model: 'eval-model' },
       'patch',
       load,
     ),
@@ -168,14 +168,16 @@ it('reports a validated map whose empty topology fails the real compiler as brok
     broken: true,
     firstChangeMs: 0,
     costUsd: null,
-    failures: ['OpenChart could not compile the final spec.'],
+    failures: [
+      'OpenChart could not compile the final spec: Map spec error: geo.features.objects is empty (no geometry collections found). The TopoJSON file must contain at least one named geometry collection.',
+    ],
     project: { ...before, chartType: 'map', spec },
   });
 });
 
 it('reports a wrong outcome even when the final chart compiles', async () => {
   const client = scriptedClient([[done]]);
-  expect(await runModelCase(evaluation, client, 'named', load)).toEqual({
+  expect(await runModelCase(evaluation, { client, model: 'eval-model' }, 'named', load)).toEqual({
     name: evaluation.name,
     pass: false,
     broken: false,

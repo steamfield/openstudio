@@ -1,7 +1,7 @@
 /** Applies an evaluation-only batch of JSON pointer assignments to a cloned spec. */
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { AssistantTool } from '@openstudio/core/assistant/tools';
-import { deriveChartType } from '@openstudio/core/chart-type';
+import { messageOf } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import type { StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
@@ -53,7 +53,7 @@ function assignPointer(spec: unknown, pointer: unknown, value: unknown): unknown
   let parent = spec;
   for (const part of parts.slice(0, -1)) {
     if ((!isPlainObject(parent) && !Array.isArray(parent)) || !Object.hasOwn(parent, part))
-      throw new OperationInputError('pointer must name an existing parent in the spec.');
+      throw new OperationInputError(`no ${JSON.stringify(part)} in the spec.`);
     parent = Object.getOwnPropertyDescriptor(parent, part)?.value;
   }
   const key = parts[parts.length - 1];
@@ -70,9 +70,31 @@ function assignPointer(spec: unknown, pointer: unknown, value: unknown): unknown
   return spec;
 }
 
+function atPatch<T>(index: number, patch: unknown, assign: () => T): T {
+  try {
+    return assign();
+  } catch (cause) {
+    if (!(cause instanceof OperationInputError)) throw cause;
+    const pointer = isPlainObject(patch) ? JSON.stringify(patch.pointer) : 'undefined';
+    throw new OperationInputError(`patches[${index}].pointer ${pointer}: ${messageOf(cause)}`, {
+      cause,
+    });
+  }
+}
+
+function assignPatch(spec: unknown, patch: unknown): unknown {
+  if (
+    !isPlainObject(patch) ||
+    !Object.hasOwn(patch, 'value') ||
+    Object.keys(patch).some((key) => key !== 'pointer' && key !== 'value')
+  )
+    throw new OperationInputError('Each patch must contain only pointer and value.');
+  return assignPointer(spec, patch.pointer, patch.value);
+}
+
 /**
- * Returns the project with a validated patched spec, leaving the input untouched on refusal.
- * @throws {OperationInputError} When patches, pointers or the resulting spec are invalid.
+ * Builds a validated candidate without committing it; the runner writes it through document.replaceSpec.
+ * @throws {OperationInputError} When patches, pointers or the resulting spec are invalid, naming the patch.
  * @throws {Error} Propagates unexpected cloning or validator failures.
  */
 export function patchSpec(project: StudioProject, input: unknown): StudioProject {
@@ -84,23 +106,25 @@ export function patchSpec(project: StudioProject, input: unknown): StudioProject
   )
     throw new OperationInputError('patches must be a non-empty array of { pointer, value }.');
   let spec: unknown = structuredClone(project.spec);
-  for (const patch of input.patches) {
-    if (
-      !isPlainObject(patch) ||
-      !Object.hasOwn(patch, 'value') ||
-      Object.keys(patch).some((key) => key !== 'pointer' && key !== 'value')
-    )
-      throw new OperationInputError('Each patch must contain only pointer and value.');
-    spec = assignPointer(spec, patch.pointer, patch.value);
-  }
+  for (const [index, patch] of input.patches.entries())
+    spec = atPatch(index, patch, () => assignPatch(spec, patch));
   const validation = validateSpec(spec);
-  if (!validation.valid)
-    throw new OperationInputError(validation.errors.map((error) => error.message).join('\n'));
-  if (!validation.normalized || !isSupported(validation.normalized))
-    throw new OperationInputError('patches must produce a chart, table, or map.');
-  return {
-    ...project,
-    spec: validation.normalized,
-    chartType: deriveChartType(validation.normalized),
-  };
+  const invalidPath = validation.errors[0]?.path;
+  const index = input.patches.findLastIndex(
+    (patch) =>
+      isPlainObject(patch) &&
+      typeof patch.pointer === 'string' &&
+      (invalidPath === patch.pointer || invalidPath?.startsWith(`${patch.pointer}/`)),
+  );
+  return atPatch(
+    index < 0 ? input.patches.length - 1 : index,
+    input.patches[index < 0 ? input.patches.length - 1 : index],
+    () => {
+      if (!validation.valid)
+        throw new OperationInputError(validation.errors.map((error) => error.message).join('\n'));
+      if (!validation.normalized || !isSupported(validation.normalized))
+        throw new OperationInputError('patches must produce a chart, table, or map.');
+      return { ...project, spec: validation.normalized };
+    },
+  );
 }

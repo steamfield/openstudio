@@ -23,6 +23,11 @@ export function formatReport(cases: readonly CaseReport[]): string {
     `Broken charts: ${cases.filter((entry) => entry.broken).length}/${cases.length}`,
     `Median time to first change: ${firstChange === null ? 'n/a' : `${firstChange.toFixed(1)} ms`}`,
     `Cost: ${costKnown ? `$${knownCost.toFixed(6)}` : `unavailable (reported subtotal $${knownCost.toFixed(6)})`}`,
-    ...cases.flatMap((entry) => entry.failures.map((failure) => `FAIL ${entry.name}: ${failure}`)),
+    ...cases.flatMap((entry) =>
+      entry.failures.map(
+        (failure) =>
+          `FAIL ${entry.name}: ${failure.startsWith(`${entry.name}: `) ? failure.slice(entry.name.length + 2) : failure}`,
+      ),
+    ),
   ].join('\n');
 }

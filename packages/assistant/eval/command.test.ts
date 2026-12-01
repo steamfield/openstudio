@@ -18,11 +18,6 @@ const done: TurnEvent = { type: 'done', stop: 'end', native: { provider: 'openai
 
 it.each([
   {
-    args: [],
-    key: '',
-    output: 'Set OPENSTUDIO_EVAL_KEY to the provider key before running eval:assistant.\n',
-  },
-  {
     args: ['--provider', 'other', '--model', 'x', '--shape', 'named'],
     key: fakeKey,
     output: 'Unknown provider "other". Choices: openrouter, openai, anthropic, gemini, custom.\n',
@@ -46,19 +41,57 @@ it.each([
   {
     args: ['--unknown', 'value'],
     key: fakeKey,
-    output: 'Use --provider <id> --model <id> --shape named|area|patch [--cases <glob>].\n',
+    output:
+      'Use --provider <id> --model <id> --shape named|area|patch [--base-url <url>] [--cases <glob> relative to model-cases/].\n',
   },
-])('exits 1 with the complete safe diagnostic for $args', ({ args, key, output }) => {
-  const child = spawnSync('bun', ['packages/assistant/eval/cli.ts', ...args], {
+])('exits 1 with the complete safe diagnostic for $args', async ({ args, key, output }) => {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const status = await runEvaluationCommand(args, {
+    key,
+    createClient: async () => {
+      throw new Error('No provider should be constructed.');
+    },
+    cases: () => [evaluation],
+    load: () => '',
+    write: (text) => stdout.push(text),
+    error: (text) => stderr.push(text),
+  });
+  expect({ status, stdout, stderr }).toEqual({ status: 1, stdout: [], stderr: [output.trimEnd()] });
+});
+
+it.each([
+  {
+    args: [],
+    key: '',
+    error: 'Set OPENSTUDIO_EVAL_KEY to the provider key before running eval:assistant.',
+  },
+  {
+    args: [
+      '--cases',
+      'revenue-title.json',
+      '--provider',
+      'custom',
+      '--model',
+      'fake-model',
+      '--shape',
+      'named',
+    ],
+    key: fakeKey,
+    error: 'A custom endpoint needs --base-url <url>.',
+  },
+])('loads the CLI and routes its diagnostic for $args to stderr', ({ args, key, error }) => {
+  const child = spawnSync('bun', [fileURLToPath(new URL('./cli.ts', import.meta.url)), ...args], {
     encoding: 'utf8',
     env: { PATH: process.env.PATH, OPENSTUDIO_EVAL_KEY: key },
+    cwd: '/tmp',
   });
   expect({
     status: child.status,
     stdout: child.stdout,
     stderr: child.stderr,
     error: child.error,
-  }).toEqual({ status: 1, stdout: output, stderr: '', error: undefined });
+  }).toEqual({ status: 1, stdout: '', stderr: `${error}\n`, error: undefined });
 });
 
 it('runs the filtered fixture through the selected model and prints the complete success report', async () => {
@@ -77,6 +110,7 @@ it('runs the filtered fixture through the selected model and prints the complete
     [{ type: 'usage', inputTokens: 6, outputTokens: 1, costUsd: 0.02 }, done],
   ]);
   const output: string[] = [];
+  const errors: string[] = [];
   try {
     const status = await runEvaluationCommand([...args, '--cases', '*revenue-title.json'], {
       key: fakeKey,
@@ -90,6 +124,7 @@ it('runs the filtered fixture through the selected model and prints the complete
       },
       load: (file) => readFileSync(fileURLToPath(new URL(`fixtures/${file}`, root)), 'utf8'),
       write: (text) => output.push(text),
+      error: (text) => errors.push(text),
     });
     expect({ status, output, models: client.requests.map((request) => request.model) }).toEqual({
       status: 0,
@@ -112,31 +147,30 @@ it('redacts the key from every failed case and provider diagnostic', async () =>
     },
   };
   const output: string[] = [];
-  vi.stubEnv('OPENSTUDIO_EVAL_KEY', fakeKey);
-  try {
-    const status = await runEvaluationCommand(args, {
-      key: process.env.OPENSTUDIO_EVAL_KEY,
-      createClient: async () => client,
-      cases: () => [
-        { ...evaluation, name: fakeKey },
-        { ...evaluation, name: 'Second case' },
-      ],
-      load: (file) => readFileSync(new URL(`fixtures/${file}`, root), 'utf8'),
-      write: (text) => output.push(text),
-    });
-    expect({ status, output }).toEqual({
-      status: 1,
-      output: [
-        'Success: 0/2\nBroken charts: 0/2\nMedian time to first change: n/a\nCost: unavailable (reported subtotal $0.000000)\nFAIL [redacted]: openai auth: Rejected [redacted]\nFAIL [redacted]: /spec/chrome/title: expected "Annual revenue", got "Amazon pulls away from its peers"\nFAIL Second case: openai auth: Rejected [redacted]\nFAIL Second case: /spec/chrome/title: expected "Annual revenue", got "Amazon pulls away from its peers"',
-      ],
-    });
-  } finally {
-    vi.unstubAllEnvs();
-  }
+  const errors: string[] = [];
+
+  const status = await runEvaluationCommand(args, {
+    key: fakeKey,
+    createClient: async () => client,
+    cases: () => [
+      { ...evaluation, name: fakeKey },
+      { ...evaluation, name: 'Second case' },
+    ],
+    load: (file) => readFileSync(new URL(`fixtures/${file}`, root), 'utf8'),
+    write: (text) => output.push(text),
+    error: (text) => errors.push(text),
+  });
+  expect({ status, output }).toEqual({
+    status: 1,
+    output: [
+      'Success: 0/2\nBroken charts: 0/2\nMedian time to first change: n/a\nCost: unavailable (reported subtotal $0.000000)\nFAIL [redacted]: openai auth: Rejected [redacted]\nFAIL [redacted]: /spec/chrome/title: expected "Annual revenue", got "Amazon pulls away from its peers"\nFAIL Second case: openai auth: Rejected [redacted]\nFAIL Second case: /spec/chrome/title: expected "Annual revenue", got "Amazon pulls away from its peers"',
+    ],
+  });
 });
 
-it('names setup failures without writing their secret-bearing cause', async () => {
+it('reports fixture setup failures with their key redacted', async () => {
   const output: string[] = [];
+  const errors: string[] = [];
   const status = await runEvaluationCommand(args, {
     key: fakeKey,
     createClient: async () => scriptedClient([]),
@@ -145,17 +179,18 @@ it('names setup failures without writing their secret-bearing cause', async () =
       throw new Error(`Unreadable ${fakeKey}`);
     },
     write: (text) => output.push(text),
+    error: (text) => errors.push(text),
   });
-  expect({ status, output }).toEqual({
+  expect({ status, output, errors }).toEqual({
     status: 1,
-    output: [
-      'Success: 0/1\nBroken charts: 0/1\nMedian time to first change: n/a\nCost: unavailable (reported subtotal $0.000000)\nFAIL Revenue title: Evaluation could not complete.',
-    ],
+    output: [],
+    errors: ['Unreadable [redacted]'],
   });
 });
 
 it('refuses an empty case glob before constructing a provider client', async () => {
   const output: string[] = [];
+  const errors: string[] = [];
   const status = await runEvaluationCommand(args, {
     key: fakeKey,
     createClient: async () => {
@@ -166,6 +201,11 @@ it('refuses an empty case glob before constructing a provider client', async () 
       throw new Error('No fixture should be read.');
     },
     write: (text) => output.push(text),
+    error: (text) => errors.push(text),
   });
-  expect({ status, output }).toEqual({ status: 1, output: ['No model cases matched --cases.'] });
+  expect({ status, output, errors }).toEqual({
+    status: 1,
+    output: [],
+    errors: ['No model cases matched.'],
+  });
 });

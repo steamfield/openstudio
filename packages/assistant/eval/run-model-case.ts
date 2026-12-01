@@ -8,26 +8,14 @@ import {
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { parseRef } from '@openstudio/core/chart-ref';
+import { messageOf } from '@openstudio/core/errors';
 import { checkModelCase, type ModelEvaluationCase } from '@openstudio/core/evaluation/model-case';
-import { applyOperations } from '@openstudio/core/operations/apply';
-import { type OperationCall, OperationInputError } from '@openstudio/core/operations/types';
 import { parseProject, type StudioProject } from '@openstudio/core/project';
-import {
-  type ApplyOutcome,
-  type ReplyEnding,
-  type ReplyEvent,
-  runReply,
-  SYSTEM_PROMPT,
-} from '../src/loop';
+import { type ReplyEnding, type ReplyEvent, runReply, SYSTEM_PROMPT } from '../src/loop';
 import type { ModelClient } from '../src/model-client';
-import { PROVIDERS } from '../src/providers';
-import { PATCH_TOOL, patchSpec } from './patch-spec';
+import { operationRunner } from './operation-runner';
+import { PATCH_TOOL } from './patch-spec';
 import { shapeClient, type ToolShape } from './tool-shapes';
-
-/** A model client with an optional explicit evaluation model; otherwise uses its first tested model. */
-export interface EvaluationClient extends ModelClient {
-  model?: string;
-}
 
 /** One case's observable project, verdict, failures and provider-reported cost. */
 export interface ModelCaseResult {
@@ -54,7 +42,7 @@ function brokenChart(project: StudioProject): Error | null {
     else compileChart(spec, options);
     return null;
   } catch (cause) {
-    return new Error('OpenChart could not compile the final spec.', { cause });
+    return new Error(`OpenChart could not compile the final spec: ${messageOf(cause)}`, { cause });
   }
 }
 
@@ -63,7 +51,7 @@ function endingFailure(ending: ReplyEnding): string | undefined {
     case 'done':
       return undefined;
     case 'failed':
-      return `${ending.operation}: ${ending.message}`;
+      return `${ending.operation.replace(/^unknown:/, '')}: ${ending.message}`;
     case 'providerError':
       return `${ending.error.provider} ${ending.error.kind}: ${ending.error.message}`;
     case 'limit':
@@ -73,47 +61,6 @@ function endingFailure(ending: ReplyEnding): string | undefined {
     case 'stopped':
       return 'The reply stopped before completion.';
   }
-}
-
-function applyPatch(
-  project: StudioProject,
-  input: unknown,
-): { project: StudioProject; outcome: ApplyOutcome } {
-  try {
-    return { project: patchSpec(project, input), outcome: { ok: true, label: 'Patch spec' } };
-  } catch (cause) {
-    if (cause instanceof OperationInputError)
-      return { project, outcome: { ok: false, message: cause.message } };
-    throw cause;
-  }
-}
-
-function operationRunner(before: StudioProject, shape: ToolShape) {
-  let project = before;
-  let id = 0;
-  const context = { newId: () => `id-${++id}`, now: () => 0 };
-  return {
-    project: () => project,
-    apply(call: OperationCall): ApplyOutcome {
-      if (shape === 'patch') {
-        const patched = applyPatch(project, call.input);
-        project = patched.project;
-        return patched.outcome;
-      }
-      const applied = applyOperations(project, [call], context);
-      if (!applied.ok) {
-        if (applied.reason === 'unexpected')
-          throw new Error(applied.message, { cause: applied.cause });
-        return { ok: false, message: applied.message };
-      }
-      project = applied.project;
-      return {
-        ok: true,
-        label: applied.label,
-        ...(applied.notice === undefined ? {} : { notice: applied.notice }),
-      };
-    },
-  };
 }
 
 function replyMetrics() {
@@ -145,37 +92,40 @@ function caseRequest(evaluation: ModelEvaluationCase, project: StudioProject): s
 
 /**
  * Runs a case with deterministic operation ids and time, then checks its expectation and compile.
- * Rows are enabled for this offline evaluation. A client may bind `model` for the CLI's selection.
- * @throws {Error} When fixtures cannot load or parse, a selection is invalid, or an unexpected loop failure occurs.
+ * Rows are enabled for this offline evaluation; the caller supplies the model explicitly.
+ * @throws {Error} When fixtures cannot load or parse, or the selected reference is invalid. Unexpected loop failures are reported with metrics so far.
  */
 export async function runModelCase(
   evaluation: ModelEvaluationCase,
-  client: EvaluationClient,
+  { client, model }: { client: ModelClient; model: string },
   shape: ToolShape,
   load: (file: string) => string,
 ): Promise<ModelCaseResult> {
   const before = parseProject(load(evaluation.project));
   const runner = operationRunner(before, shape);
   const tools = shape === 'patch' ? [PATCH_TOOL] : assistantTools();
+  const request = caseRequest(evaluation, before);
   const metrics = replyMetrics();
-  const reply = await runReply({
-    client: shapeClient(
-      client,
+  let failure: string | undefined;
+  let ending: ReplyEnding = { kind: 'done' };
+  try {
+    const reply = await runReply({
+      client: shapeClient(client, tools, shape, model, runner.observe),
+      model,
+      system: SYSTEM_PROMPT,
+      messages: [],
+      request,
       tools,
-      shape,
-      client.model ?? PROVIDERS[client.provider].testedModels[0] ?? '',
-    ),
-    model: client.model ?? '',
-    system: SYSTEM_PROMPT,
-    messages: [],
-    request: caseRequest(evaluation, before),
-    tools,
-    ...runner,
-    sendRows: true,
-    signal: new AbortController().signal,
-    onEvent: metrics.onEvent,
-  });
-  return caseVerdict(evaluation, before, runner.project(), reply.ending, load, metrics.values());
+      ...runner,
+      sendRows: true,
+      signal: new AbortController().signal,
+      onEvent: metrics.onEvent,
+    });
+    ending = reply.ending;
+  } catch (cause) {
+    failure = messageOf(cause);
+  }
+  return caseVerdict(evaluation, before, runner.project(), ending, load, metrics.values(), failure);
 }
 
 function caseVerdict(
@@ -185,12 +135,13 @@ function caseVerdict(
   ending: ReplyEnding,
   load: (file: string) => string,
   metrics: Pick<ModelCaseResult, 'firstChangeMs' | 'costUsd'>,
+  unexpected?: string,
 ): ModelCaseResult {
   const expectation = checkModelCase(project, before, evaluation.expect, load, evaluation.name);
-  const failure = endingFailure(ending);
+  const failure = unexpected ?? endingFailure(ending);
   const broken = brokenChart(project);
   const failures = [
-    ...(failure ? [failure] : []),
+    ...(failure === undefined ? [] : [failure]),
     ...(expectation.pass
       ? []
       : [
@@ -208,5 +159,5 @@ function caseVerdict(
     failures,
     project,
   };
-  return broken ? Object.defineProperty(verdict, 'cause', { value: broken }) : verdict;
+  return verdict;
 }
