@@ -21,8 +21,6 @@ export const projects = [
       optimizeDeps: { include: ['react-dom/client'] },
       test: {
         name: 'web-browser',
-        // Flag browser tests above 500 ms for review without failing them.
-        slowTestThreshold: 500,
         include: ['src/**/*.browser.test.tsx'],
         // expect.poll and expect.element give up after 1 s by default. CI's single Linux job
         // runs the whole suite on a small runner, where an autosave or a render behind a wait

@@ -123,7 +123,7 @@ test('removing series grouping requires a data decision and keeps the current gr
 });
 
 test('a direct title edit updates the chart and can be undone', async () => {
-  const studio = await renderStudio({ hash: '#/visualize/annotate' });
+  const studio = await renderStudio();
   await goToTab(studio, 'Annotate');
   const title = preview(studio)
     .getByText(/Amazon pulls away/)
