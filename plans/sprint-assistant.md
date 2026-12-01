@@ -360,6 +360,7 @@ Demo: the vault, CSP, sign-in and grouped-undo tests pass; `bun run build` write
 Depends on: phase 1
 
 Scaffold: `apps/web/package.json` gains `@openstudio/assistant` and `react-error-boundary` (catalog, current release); `docs/architecture.md` gains the `apps/web/src/assistant/` row (importable from `editor/`, `steps/` and `library/`); `applyAssistantCall`'s signature and the `editGroupClosed { group? }` action type are declared so 3/d's callers compile. The `assistant` record field (3/e) must cover every store the `describeChartStore` contract runs: memory, IndexedDB, HTTP and the file store in `apps/api`.
+Tag: assistant-phase-3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
