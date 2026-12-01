@@ -8,6 +8,7 @@
   },
   "scripts": {
     "spike": "vite spike",
+    "spike:build": "bun spike/build.ts",
     "spike:sizes": "bun spike/sizes.ts"
   },
   "dependencies": {
