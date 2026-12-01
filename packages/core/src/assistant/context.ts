@@ -262,10 +262,7 @@ export function buildAssistantContext(
   );
   return {
     settings: settingsWithoutRows(project.spec),
-    columns: [
-      ...summarizeColumns(project, identities),
-      ...pointColumns(project, pointIdentities),
-    ],
+    columns: [...summarizeColumns(project, identities), ...pointColumns(project, pointIdentities)],
     recipe: summarizeRecipe(project.recipe),
     ...(options.selected === undefined ? {} : { selected: formatRef(options.selected) }),
     ...(options.checks === undefined ? {} : { checks: [...options.checks] }),
