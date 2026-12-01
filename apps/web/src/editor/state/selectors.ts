@@ -3,8 +3,8 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { ImageOptions } from '@openstudio/core/export-options';
 import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
+import { chartTitle } from '@openstudio/library/chart-record';
 import type { EditorRoute } from '../../app/routes';
-import { chartTitle } from '../../charts/chart-record';
 import type { BadgeTone, ButtonVariant } from '../../ui';
 import type { EditorNotice, EditorState, SaveStatus } from './state';
 

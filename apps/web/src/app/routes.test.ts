@@ -1,3 +1,6 @@
+import { newProject } from '@openstudio/core/project';
+import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { recordFor } from '@openstudio/library/chart-record';
 import { describe, expect, it } from 'vitest';
 import {
   type AppRoute,
@@ -36,6 +39,14 @@ describe('routes', () => {
   it.each(routes)('%s round-trips', (hash, route) => {
     expect(parseAppRoute(hash)).toEqual(route);
     expect(formatAppRoute(route)).toBe(hash);
+  });
+
+  it('round trips a generated chart id through routes', () => {
+    const meta = recordFor(newProject(revenueSpec), null, 100);
+    expect(parseAppRoute(chartHash(meta.id, DEFAULT_ROUTE))).toMatchObject({
+      name: 'chart',
+      id: meta.id,
+    });
   });
 
   it('links to Visualize, Refine when first opening a chart', () => {

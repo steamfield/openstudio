@@ -1,7 +1,7 @@
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import { BUILT_IN_IDS, type StudioTheme } from '@openstudio/core/theme/types';
+import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
 import { type IDBPDatabase, type IDBPTransaction, unwrap, wrap } from 'idb';
-import { StoreFullError, StoreUnavailableError } from './errors';
 import {
   StaleThemeError,
   ThemeAssetMissingError,

@@ -10,7 +10,7 @@ import {
   StaleWriteError,
   StoreFullError,
   StoreUnavailableError,
-} from '../store/errors';
+} from '@openstudio/library/errors';
 import { ChartLockedError } from './library-actions';
 
 const GENERIC_NEXT_STEP = 'Reload the page and try again.';

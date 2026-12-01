@@ -1,11 +1,11 @@
 /** Opens the routed chart from the library store, and returns to the library with a notice. */
 
+import type { ChartStore } from '@openstudio/library/types';
 import { type Dispatch, useCallback, useEffect, useRef, useState } from 'react';
 import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { libraryFailureDetail } from '../charts/library-failure';
-import type { ChartStore } from '../store/types';
 import type { EditorAction } from './state/state';
 
 /** Opens the library with a notice saved on its history entry. */

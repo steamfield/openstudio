@@ -1,7 +1,7 @@
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { recordFor } from '../charts/chart-record';
-import type { ChartMeta, ChartRecord } from '../store/types';
+import { recordFor } from '../src/chart-record';
+import type { ChartMeta, ChartRecord } from '../src/types';
 
 /** A revenue project with a specified title. */
 export function titledChart(title: string) {

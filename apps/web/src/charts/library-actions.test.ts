@@ -1,9 +1,10 @@
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { recordFor } from '@openstudio/library/chart-record';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { createMemoryStore } from '../store/memory-store';
-import { chartFixture, titledChart } from '../test/chart-fixtures';
 import {
   createChart,
   deleteChart,
@@ -132,4 +133,17 @@ it('reports a rename and a delete as done when telling other tabs fails', async 
     ['Could not announce the library change.', blocked],
     ['Could not announce the library change.', blocked],
   ]);
+});
+
+it('writes the project theme reference into chart metadata and clears stale references on rename', async () => {
+  const project = newProject({ ...revenueSpec, theme: { fonts: { family: 'Georgia' } } });
+  project.theme = { ref: { id: 'herald', name: 'Herald' } };
+  const meta = recordFor(project, null, 100);
+  expect(meta.themeId).toBe('herald');
+  project.theme = {};
+  const store = createMemoryStore();
+  await store.put({ meta, body: serializeProject(project) });
+  const renamed = await renameChart(store, meta.id, 'Renamed', 200);
+  expect(renamed).toHaveProperty('themeId', undefined);
+  expect((await store.get(meta.id))?.meta).toHaveProperty('themeId', undefined);
 });

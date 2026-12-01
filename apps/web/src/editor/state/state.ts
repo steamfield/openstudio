@@ -21,8 +21,8 @@ import {
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-import type { ChartMeta } from '../../store/types';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { partReducers } from './selection';

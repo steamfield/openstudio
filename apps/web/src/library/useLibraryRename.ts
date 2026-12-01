@@ -1,8 +1,8 @@
 /** Submits chart renames and tracks the rename dialog's write status. */
 
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useState } from 'react';
 import { renameChart } from '../charts/library-actions';
-import type { ChartMeta, ChartStore } from '../store/types';
 
 type RunRename = (
   description: string,

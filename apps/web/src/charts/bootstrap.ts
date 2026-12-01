@@ -2,11 +2,11 @@
 
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { StaleWriteError } from '../store/errors';
+import { newChartMeta } from '@openstudio/library/chart-record';
+import { StaleWriteError } from '@openstudio/library/errors';
+import type { ChartStore } from '@openstudio/library/types';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
-import type { ChartStore } from '../store/types';
-import { newChartMeta } from './chart-record';
 import {
   LEGACY_DRAFT_ID,
   type LegacyStorage,

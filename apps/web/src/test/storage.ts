@@ -1,9 +1,9 @@
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import { recordFor } from '@openstudio/library/chart-record';
 import { openDB, wrap } from 'idb';
 import { onTestFinished } from 'vitest';
-import { recordFor } from '../charts/chart-record';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import type { ThemeRecord } from '../store/theme-types';

@@ -1,24 +1,20 @@
 /** Opens stored charts and serializes the writes from one editor. */
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
-import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
-import { NewerProjectError } from '@openstudio/core/project-format/version';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
-import { StaleWriteError, StoreFullError, StoreUnavailableError } from '../store/errors';
+import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
+import { StaleWriteError, StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { requestPersistence } from '../store/persistence';
-import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
-import { recordFor, withThumbnail } from './chart-record';
 import { announceLibraryChange } from './library-events';
-import { thumbnailFor } from './thumbnail';
 
-const UNREADABLE_CHART = "This chart's file is damaged and cannot be opened here.";
 const DELETED_CHART = 'This chart was deleted in another tab.';
 
 /** The outcome of trying to open one chart from the library. */
-export type OpenedChart =
-  | { status: 'ready'; id: string; project: StudioProject; revision: number }
-  | { status: 'damaged' | 'newer'; id: string; raw: string; reason: string }
-  | { status: 'missing'; id: string };
+export type OpenedChart = ReadChartResult | { status: 'missing'; id: string };
 
 /**
  * Reads and migrates one chart without writing back to the library.
@@ -28,28 +24,6 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
   const record = await store.get(id);
   if (!record || record.meta.deletedAt !== undefined) return { status: 'missing', id };
   return readChart(record);
-}
-
-/** Why a chart cannot be read: a format refusal's own sentence, else the fixed one, logging a bug. */
-function damagedReason(error: unknown): string {
-  if (error instanceof ProjectFormatError || error instanceof ImportRefusedError)
-    return error.message;
-  if (!(error instanceof SyntaxError)) console.error('Could not read the chart.', error);
-  return UNREADABLE_CHART;
-}
-
-function readChart(record: ChartRecord): Exclude<OpenedChart, { status: 'missing' }> {
-  const { meta, body: raw } = record;
-  const { id } = meta;
-  try {
-    const project = parseProject(raw);
-    if (meta.status === 'ok') return { status: 'ready', id, project, revision: meta.revision };
-    return { status: meta.status, id, raw, reason: meta.statusReason ?? UNREADABLE_CHART };
-  } catch (error) {
-    if (error instanceof NewerProjectError)
-      return { status: 'newer', id, raw, reason: error.message };
-    return { status: 'damaged', id, raw, reason: meta.statusReason ?? damagedReason(error) };
-  }
 }
 
 /** The outcome of saving a chart at its last known revision. */

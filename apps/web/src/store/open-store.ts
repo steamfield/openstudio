@@ -1,9 +1,9 @@
 /** Opens the library database or supplies a page-local store with an explanation. */
 
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import type { ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
 import { createIndexedDbStore } from './indexeddb-store';
-import { createMemoryStore } from './memory-store';
-import type { ChartStore } from './types';
 
 /** Database shared by the library and browser harness. */
 export const LIBRARY_DB = 'openstudio';

@@ -1,9 +1,9 @@
 /** The local chart library, its search and its row actions. */
 
+import type { ChartMeta } from '@openstudio/library/types';
 import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
 import { downloadBlob } from '../shared/download';
-import type { ChartMeta } from '../store/types';
 import { Button, Notice, TextField } from '../ui';
 import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';

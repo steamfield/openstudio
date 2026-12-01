@@ -5,6 +5,7 @@
 
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import { chartTitle } from '@openstudio/library/chart-record';
 import {
   type Dispatch,
   type RefObject,
@@ -15,7 +16,6 @@ import {
 } from 'react';
 import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
-import { chartTitle } from '../charts/chart-record';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
