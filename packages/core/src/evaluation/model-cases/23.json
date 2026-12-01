@@ -1,0 +1,11 @@
+{
+  "name": "Total in title",
+  "project": "visits.studio.json",
+  "request": "Put the total visits for both months in the title",
+  "tags": ["compute"],
+  "expect": {
+    "pointers": {
+      "/spec/chrome/title": "Total visits: 970"
+    }
+  }
+}

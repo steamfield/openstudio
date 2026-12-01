@@ -1,0 +1,11 @@
+{
+  "name": "Gentle visits motion",
+  "project": "visits.studio.json",
+  "request": "Use subtle animation",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/animation": "subtle"
+    }
+  }
+}

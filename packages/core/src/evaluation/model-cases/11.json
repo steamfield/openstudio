@@ -1,0 +1,12 @@
+{
+  "name": "Revenue note",
+  "project": "revenue.studio.json",
+  "request": "Add a note at 2020 and 386 saying Strong year",
+  "tags": ["annotation"],
+  "expect": {
+    "pointers": {
+      "/spec/annotations/0/id": "id-1",
+      "/spec/annotations/0/text": "Strong year"
+    }
+  }
+}

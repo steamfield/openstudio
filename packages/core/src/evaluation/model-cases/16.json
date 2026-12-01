@@ -1,0 +1,11 @@
+{
+  "name": "January filter",
+  "project": "visits.studio.json",
+  "request": "Only show January",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/recipe/0/conditions/0/value": "January"
+    }
+  }
+}

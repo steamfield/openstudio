@@ -1,0 +1,11 @@
+{
+  "name": "Fluid bars motion",
+  "project": "revenue-bars.studio.json",
+  "request": "Make the animation fluid",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/animation": "fluid"
+    }
+  }
+}

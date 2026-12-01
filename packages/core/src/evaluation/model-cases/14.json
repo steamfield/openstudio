@@ -1,0 +1,11 @@
+{
+  "name": "Apple filter",
+  "project": "revenue.studio.json",
+  "request": "Only show Apple",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/recipe/0/conditions/0/value": "Apple"
+    }
+  }
+}

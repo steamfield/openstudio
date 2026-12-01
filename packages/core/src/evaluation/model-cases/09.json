@@ -1,0 +1,12 @@
+{
+  "name": "Visit peak",
+  "project": "visits.studio.json",
+  "request": "Label the February peak",
+  "tags": ["annotation"],
+  "expect": {
+    "pointers": {
+      "/spec/annotations/1/id": "id-1",
+      "/spec/annotations/1/text": "Peak"
+    }
+  }
+}

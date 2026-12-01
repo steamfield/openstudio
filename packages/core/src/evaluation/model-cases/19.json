@@ -1,0 +1,11 @@
+{
+  "name": "Bars subtitle",
+  "project": "revenue-bars.studio.json",
+  "request": "Add the subtitle Revenue by company",
+  "tags": ["text"],
+  "expect": {
+    "pointers": {
+      "/spec/chrome/subtitle": "Revenue by company"
+    }
+  }
+}

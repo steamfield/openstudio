@@ -1,0 +1,11 @@
+{
+  "name": "Peak in title",
+  "project": "visits.studio.json",
+  "request": "Put the highest monthly visits in the title",
+  "tags": ["compute"],
+  "expect": {
+    "pointers": {
+      "/spec/chrome/title": "Peak visits: 550"
+    }
+  }
+}

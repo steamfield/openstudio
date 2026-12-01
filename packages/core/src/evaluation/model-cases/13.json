@@ -1,0 +1,11 @@
+{
+  "name": "Amazon filter",
+  "project": "revenue.studio.json",
+  "request": "Only show Amazon",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/recipe/0/conditions/0/value": "Amazon"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Forecast visits",
+  "project": "visits.studio.json",
+  "request": "Forecast visits for next year and add them",
+  "tags": ["cannot"],
+  "expect": {
+    "unchanged": true
+  }
+}
