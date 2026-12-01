@@ -3,6 +3,7 @@
  */
 
 import type { JSX } from 'react';
+import { ToggleButton } from 'react-aria-components';
 import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
 import { Brand } from '../shared/Brand';
 import { Badge } from '../ui';
@@ -12,7 +13,7 @@ import { selectCheckCount, selectPublishLabel } from './state/selectors';
 
 const BAR_CLASSES =
   'flex min-h-topbar min-w-0 items-center gap-x-4 gap-y-1 border-b border-line-strong px-4 ' +
-  'col-span-2 h-topbar flex-nowrap';
+  'col-span-full h-topbar flex-nowrap';
 const STEP_LINK_CLASSES =
   'type-body-strong -mb-px inline-flex min-h-topbar items-center gap-2 border-b-2 border-transparent pt-0.5 ' +
   'text-muted no-underline transition-chrome hover:text-ink ' +
@@ -49,8 +50,14 @@ function StepLink({ step }: { step: Step }): JSX.Element {
   );
 }
 
-/** The mark and name, the document menu, the save state and the step links. @throws Never. */
-export function TopBar(): JSX.Element {
+/** Renders the document controls, step links and Assistant toggle. @throws Never. */
+export function TopBar({
+  assistantOpen,
+  onToggleAssistant,
+}: {
+  assistantOpen: boolean;
+  onToggleAssistant(): void;
+}): JSX.Element {
   return (
     <header className={BAR_CLASSES}>
       <Brand />
@@ -63,6 +70,14 @@ export function TopBar(): JSX.Element {
           <StepLink key={step} step={step} />
         ))}
       </nav>
+      <ToggleButton
+        isSelected={assistantOpen}
+        onChange={onToggleAssistant}
+        aria-controls="assistant"
+        className="type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 cursor-pointer transition-chrome data-hovered:bg-panel data-hovered:text-ink data-selected:bg-panel data-selected:border-line-strong data-focus-visible:focus-ring"
+      >
+        Assistant
+      </ToggleButton>
     </header>
   );
 }

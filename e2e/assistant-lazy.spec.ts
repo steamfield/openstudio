@@ -1,0 +1,143 @@
+/** Checks built chunk loading, retry, tab-local state and the assistant's docking boundary. */
+
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { openEditor } from './support/shell';
+
+const PANEL_CHUNK = /\/assets\/AssistantPanel-[^/]+\.js$/;
+const ASSISTANT_CHUNK =
+  /\/assets\/(?:AssistantPanel|assistant|vault|loop|openai|anthropic|gemini|genai)[^/]*\.js$/i;
+const SDK_CODE = /dangerouslyAllowBrowser|generativelanguage\.googleapis\.com/;
+
+test('key-presence entry builds without the vault, assistant engine or provider SDKs', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'openstudio-key-presence-'));
+  try {
+    const metafile = join(folder, 'meta.json');
+    execFileSync('bun', [
+      'build',
+      resolve('apps/web/src/assistant/key-present.ts'),
+      '--target=browser',
+      `--outdir=${folder}`,
+      `--metafile=${metafile}`,
+    ]);
+    const graph: { inputs: Record<string, unknown> } = JSON.parse(readFileSync(metafile, 'utf8'));
+    expect(
+      Object.keys(graph.inputs).filter((path) =>
+        /(?:keys\/vault\.ts|packages\/(?:assistant\/src|core\/src\/assistant)|node_modules\/.*(?:openai|@anthropic-ai|@google\/genai))/.test(
+          path,
+        ),
+      ),
+    ).toEqual([]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('chart load defers the panel chunk and opening it does not fetch an SDK', async ({
+  page,
+  context,
+}) => {
+  const scripts: { url: string; body: Promise<string> }[] = [];
+  page.on('response', (response) => {
+    if (response.request().resourceType() === 'script')
+      scripts.push({ url: response.url(), body: response.text() });
+  });
+  await openEditor(page);
+  expect(scripts.map(({ url }) => url).filter((url) => ASSISTANT_CHUNK.test(url))).toEqual([]);
+  expect(
+    (await Promise.all(scripts.map(({ body }) => body))).filter((body) => SDK_CODE.test(body)),
+  ).toEqual([]);
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
+  expect(scripts.map(({ url }) => url).filter((url) => PANEL_CHUNK.test(url))).toEqual([
+    expect.stringMatching(PANEL_CHUNK),
+  ]);
+  expect(
+    (await Promise.all(scripts.map(({ body }) => body))).filter((body) => SDK_CODE.test(body)),
+  ).toEqual([]);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(other.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(other.getByRole('region', { name: 'Assistant', exact: true })).toHaveCount(0);
+  await other.close();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toHaveCount(0);
+});
+
+test('Try again refetches a real failed panel chunk without reloading the chart', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('openstudio-preload-reloaded', String(Date.now()));
+  });
+  await page.route(PANEL_CHUNK, (route) => route.abort('failed'));
+  await openEditor(page);
+  const chartUrl = page.url();
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'This part of the editor did not load.' }),
+  ).toHaveText(
+    'This part of the editor did not load. Check your connection and try again.Try again',
+  );
+  await page.unroute(PANEL_CHUNK);
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(chartUrl);
+  await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+for (const width of [1440, 1439]) {
+  test(`at ${width} px the panel occupies its dock without overlapping the canvas`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openEditor(page);
+    const canvas = page.getByRole('main', { name: 'Canvas' });
+    const before = await canvas.boundingBox();
+    if (!before) throw new Error('The canvas is missing.');
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Assistant', exact: true });
+    await expect(panel).toBeVisible();
+    const dock = await panel.boundingBox();
+    const after = await canvas.boundingBox();
+    if (!dock || !after) throw new Error('The assistant or canvas is missing.');
+    const inspector = page.getByRole('complementary', { name: 'Inspector' });
+    if (width === 1440) {
+      await expect(inspector).toBeVisible();
+      const controls = await inspector.boundingBox();
+      expect(controls).toEqual({ x: 1120, y: after.y, width: 320, height: after.height });
+      expect({
+        panelLeft: dock.x,
+        panelWidth: dock.width,
+        canvasLeft: after.x,
+        canvasWidth: after.width,
+      }).toEqual({
+        panelLeft: 0,
+        panelWidth: 319,
+        canvasLeft: 320,
+        canvasWidth: 800,
+      });
+    } else {
+      await expect(inspector).toBeHidden();
+      expect(after).toEqual(before);
+      expect({ panelLeft: dock.x, panelWidth: dock.width }).toEqual({
+        panelLeft: width - 319,
+        panelWidth: 319,
+      });
+    }
+  });
+}
