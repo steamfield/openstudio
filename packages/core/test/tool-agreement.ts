@@ -38,6 +38,26 @@ function wrongValueFor(
   return { kind: 'none', reason: 'schema allows all JSON types' };
 }
 
+/** Schema nodes with an exclusive bound whose description doesn't state the bound's value. */
+function unstatedBounds(schema: JsonSchema, path = 'input'): string[] {
+  const own = (['exclusiveMinimum', 'exclusiveMaximum'] as const).flatMap((key) => {
+    const bound = schema[key];
+    if (bound === undefined) return [];
+    return schema.description?.includes(String(bound)) ? [] : [`${path}.${key}`];
+  });
+  const children: [string, JsonSchema][] = [
+    ...Object.entries(schema.properties ?? {}).map(([name, child]): [string, JsonSchema] => [
+      `${path}.${name}`,
+      child,
+    ]),
+    ...(schema.items ? [[`${path}.items`, schema.items] as [string, JsonSchema]] : []),
+    ...(['oneOf', 'anyOf'] as const).flatMap((key) =>
+      (schema[key] ?? []).map((child, i): [string, JsonSchema] => [`${path}.${key}[${i}]`, child]),
+    ),
+  ];
+  return [...own, ...children.flatMap(([childPath, child]) => unstatedBounds(child, childPath))];
+}
+
 function lookupOperation(
   registry: Readonly<Record<OperationName, AnyOperationDef>>,
   name: string,
@@ -77,6 +97,11 @@ export function describeToolAgreement(
 
       it(`${operation}: schema compiles under Ajv 2020 strict mode`, () => {
         expect(() => compileValidator()).not.toThrow();
+      });
+
+      it(`${operation}: states every exclusive bound in its description`, () => {
+        // Gemini lowering drops exclusive bounds, so the description must carry them.
+        expect(unstatedBounds(spec.input)).toEqual([]);
       });
 
       it(`${operation}: has at least two accepted and two schema-refused examples`, () => {
