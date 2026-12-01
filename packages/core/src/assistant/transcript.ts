@@ -1,9 +1,9 @@
-import type { OperationName } from '../operations/types';
-
 /**
  * Provider-neutral assistant transcript types and pure state updaters used by
  * the panel and stored in the chart library record.
  */
+
+import type { OperationName } from '../operations/types';
 
 /** One chart change recorded under an assistant reply. */
 export interface ReplyChange {
@@ -38,7 +38,7 @@ export interface Transcript {
  * @throws {Error} Never.
  */
 export function emptyTranscript(): Transcript {
-  throw new Error('not implemented');
+  return { entries: [] };
 }
 
 /**
@@ -46,28 +46,39 @@ export function emptyTranscript(): Transcript {
  * @throws {Error} Never.
  */
 export function addRequest(
-  _transcript: Transcript,
-  _id: string,
-  _text: string,
-  _context?: string,
+  transcript: Transcript,
+  id: string,
+  text: string,
+  context?: string,
 ): Transcript {
-  throw new Error('not implemented');
+  return {
+    entries: [
+      ...transcript.entries,
+      { role: 'you', id, text, ...(context === undefined ? {} : { context }) },
+    ],
+  };
 }
 
 /**
  * Returns a new transcript with a running assistant reply entry appended.
  * @throws {Error} Never.
  */
-export function startReply(_transcript: Transcript, _id: string): Transcript {
-  throw new Error('not implemented');
+export function startReply(transcript: Transcript, id: string): Transcript {
+  return {
+    entries: [
+      ...transcript.entries,
+      { role: 'assistant', id, text: '', changes: [], status: 'running' },
+    ],
+  };
 }
 
 /**
  * Returns a new transcript with `delta` appended to the assistant reply matching `id`.
+ * An unknown ID leaves the entries unchanged.
  * @throws {Error} Never.
  */
-export function appendReplyText(_transcript: Transcript, _id: string, _delta: string): Transcript {
-  throw new Error('not implemented');
+export function appendReplyText(transcript: Transcript, id: string, delta: string): Transcript {
+  return updateReply(transcript, id, (reply) => ({ ...reply, text: reply.text + delta }));
 }
 
 /**
@@ -75,30 +86,52 @@ export function appendReplyText(_transcript: Transcript, _id: string, _delta: st
  * @throws {Error} Never.
  */
 export function addReplyChange(
-  _transcript: Transcript,
-  _id: string,
-  _change: ReplyChange,
+  transcript: Transcript,
+  id: string,
+  change: ReplyChange,
 ): Transcript {
-  throw new Error('not implemented');
+  return updateReply(transcript, id, (reply) => ({
+    ...reply,
+    changes: [...reply.changes, { ...change }],
+  }));
 }
 
 /**
  * Returns a new transcript with the assistant reply matching `id` marked finished.
+ * Omitting `error` clears any earlier error on that reply.
  * @throws {Error} Never.
  */
 export function endReply(
-  _transcript: Transcript,
-  _id: string,
-  _status: 'done' | 'stopped' | 'failed',
-  _error?: string,
+  transcript: Transcript,
+  id: string,
+  status: 'done' | 'stopped' | 'failed',
+  error?: string,
 ): Transcript {
-  throw new Error('not implemented');
+  return updateReply(transcript, id, ({ error: _previousError, ...reply }) => ({
+    ...reply,
+    status,
+    ...(error === undefined ? {} : { error }),
+  }));
 }
 
 /**
  * Returns a new transcript with a conversation divider entry appended.
  * @throws {Error} Never.
  */
-export function addDivider(_transcript: Transcript, _id: string, _text: string): Transcript {
-  throw new Error('not implemented');
+export function addDivider(transcript: Transcript, id: string, text: string): Transcript {
+  return { entries: [...transcript.entries, { role: 'divider', id, text }] };
+}
+
+type AssistantReply = Extract<TranscriptEntry, { role: 'assistant' }>;
+
+function updateReply(
+  transcript: Transcript,
+  id: string,
+  update: (reply: AssistantReply) => AssistantReply,
+): Transcript {
+  return {
+    entries: transcript.entries.map((entry) =>
+      entry.role === 'assistant' && entry.id === id ? update(entry) : entry,
+    ),
+  };
 }

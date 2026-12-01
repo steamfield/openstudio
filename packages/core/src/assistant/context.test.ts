@@ -8,6 +8,7 @@ function expected(project: ReturnType<typeof withRows>) {
   const { data: _data, ...settings } = project.spec;
   return {
     settings,
+    recipe: [],
     columns: [
       {
         name: 'Month',
@@ -48,6 +49,7 @@ it.each([5000, 5001])('sends prepared rows at the %i row boundary', (total) => {
   const { data: _data, ...settings } = project.spec;
   expect(buildAssistantContext(project, { sendRows: true })).toEqual({
     settings,
+    recipe: [],
     columns: [
       {
         name: 'Month',
@@ -83,6 +85,7 @@ it('caps category values but reports the full distinct count and marks hidden co
   const { data: _data, ...settings } = project.spec;
   expect(buildAssistantContext(project, { sendRows: false })).toEqual({
     settings,
+    recipe: [],
     columns: [
       {
         name: 'Month',
@@ -108,8 +111,6 @@ it('caps category values but reports the full distinct count and marks hidden co
         inSource: true,
         inChart: false,
         hidden: true,
-        values: rows.slice(0, 50).map((row) => row.private),
-        valueCount: 51,
       },
     ],
   });
@@ -118,6 +119,7 @@ it('caps category values but reports the full distinct count and marks hidden co
 it('renders settings and columns before one untrusted block containing rows and categories', () => {
   const context = {
     settings: { mark: 'line', chrome: { title: 'Settings title' } },
+    recipe: [],
     columns: [
       {
         name: 'Place',
@@ -202,6 +204,7 @@ it('builds a table context with all settings and prepared rows', () => {
   const { data: _data, ...settings } = project.spec;
   expect(buildAssistantContext(project, { sendRows: true })).toEqual({
     settings,
+    recipe: [],
     columns: [
       {
         name: 'Month',
@@ -243,16 +246,11 @@ it('strips map geometry and point rows from settings', () => {
   const { data: _points, ...pointSettings } = points;
   expect(buildAssistantContext(project, { sendRows: false })).toEqual({
     settings: { ...other, geo: { ...geo, features: { featureCount: 0 } }, points: pointSettings },
+    recipe: [],
     columns: [
-      {
-        name: 'Month',
-        type: 'text',
-        inSource: true,
-        inChart: true,
-        values: ['January', 'February'],
-        valueCount: 2,
-      },
       { name: 'Visits', type: 'number', inSource: true, inChart: true, min: 420, max: 550 },
+      { name: 'lon', type: 'number', inSource: false, inChart: true, points: true, min: 1, max: 1 },
+      { name: 'lat', type: 'number', inSource: false, inChart: true, points: true, min: 2, max: 2 },
     ],
   });
 });
@@ -270,7 +268,11 @@ it('builds an empty table with no columns and no rows block', () => {
   );
   const { data: _data, ...settings } = project.spec;
   expect(settings).toEqual({ type: 'table', columns: [] });
-  expect(buildAssistantContext(project, { sendRows: true })).toEqual({ settings, columns: [] });
+  expect(buildAssistantContext(project, { sendRows: true })).toEqual({
+    settings,
+    columns: [],
+    recipe: [],
+  });
 });
 
 it('includes source columns and the new output of a summarized table', () => {
@@ -293,12 +295,11 @@ it('includes source columns and the new output of a summarized table', () => {
     ],
   );
   const { data: _data, ...settings } = project.spec;
-  const ids = [
-    '[{"aggregate":[{"field":"Visits","op":"count","as":"Row count"}],"groupby":["Month"]},[["string","January"]]]',
-    '[{"aggregate":[{"field":"Visits","op":"count","as":"Row count"}],"groupby":["Month"]},[["string","February"]]]',
-  ];
   expect(buildAssistantContext(project, { sendRows: false })).toEqual({
     settings,
+    recipe: [
+      { id: 's', kind: 'summarize', label: 'Summarized: count of rows by Month', owner: 'data' },
+    ],
     columns: [
       {
         name: 'Month',
@@ -310,14 +311,6 @@ it('includes source columns and the new output of a summarized table', () => {
       },
       { name: 'Visits', type: 'number', inSource: true, inChart: false, min: 420, max: 550 },
       { name: 'Row count', type: 'number', inSource: false, inChart: true, min: 1, max: 1 },
-      {
-        name: '_studioGroup',
-        type: 'text',
-        inSource: false,
-        inChart: true,
-        values: ids,
-        valueCount: 2,
-      },
     ],
   });
 });
@@ -353,6 +346,14 @@ it('describes Columns-folded fields and their original value roles', () => {
   const { data: _data, ...settings } = project.spec;
   expect(buildAssistantContext(project, { sendRows: false })).toEqual({
     settings,
+    recipe: [
+      {
+        id: 's',
+        kind: 'stack',
+        label: 'Stacked 2 columns into Measure / Amount',
+        owner: 'columns',
+      },
+    ],
     columns: [
       {
         name: 'Month',
@@ -390,14 +391,6 @@ it('describes Columns-folded fields and their original value roles', () => {
         valueCount: 2,
       },
       { name: 'Amount', type: 'number', inSource: false, inChart: true, min: 10, max: 550 },
-      {
-        name: '_studioStack',
-        type: 'text',
-        inSource: false,
-        inChart: true,
-        values: ['[0,"Visits"]', '[0,"Other"]', '[1,"Visits"]', '[1,"Other"]'],
-        valueCount: 4,
-      },
     ],
   });
 });
@@ -426,6 +419,7 @@ it('omits non-finite values from ranges and serializes object categories as JSON
   const { data: _data, ...settings } = project.spec;
   expect(buildAssistantContext(project, { sendRows: false })).toEqual({
     settings,
+    recipe: [],
     columns: [
       {
         name: 'label',
