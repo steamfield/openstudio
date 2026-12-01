@@ -4,6 +4,7 @@ export { Badge, type BadgeProps, type BadgeTone } from './Badge';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { CodeBlock, type CodeBlockProps } from './CodeBlock';
+export { ColorChips } from './ColorChips';
 export { ColorField, type ColorFieldProps } from './ColorField';
 export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox';
 export { type ClassValue, classes } from './classes';
@@ -18,7 +19,7 @@ export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
 /** Palette selection with named color strips. @throws Through PalettePicker. */
-export { ColorStrip, PalettePicker, type PalettePickerProps } from './PalettePicker';
+export { PalettePicker, type PalettePickerProps } from './PalettePicker';
 export { Popover, type PopoverProps } from './Popover';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup';
 export { ReorderList, type ReorderListProps } from './ReorderList';

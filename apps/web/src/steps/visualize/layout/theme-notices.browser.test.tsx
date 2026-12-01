@@ -241,7 +241,7 @@ test.each([
     failure === 'memory fallback'
       ? 'This browser is not keeping themes. Export themes to save them.'
       : 'Themes could not be loaded. Reload the page to try again.';
-  await expect.element(section.getByText(message, { exact: true })).toBeVisible();
+  await expect.element(section.getByRole('paragraph').filter({ hasText: message })).toBeVisible();
   await expect.element(section.getByRole('status')).not.toBeInTheDocument();
   expect(
     section
@@ -253,4 +253,37 @@ test.each([
   await expect
     .element(section.getByRole('row', { name: 'Wire In use' }))
     .toHaveAttribute('aria-selected', 'true');
+});
+
+test('a failed theme listing does not claim a stored chart theme is missing', async () => {
+  const studio = await renderStudio({
+    hash: '#/data',
+    project: withTheme(newProject(paletteSpec), herald),
+    themes: { stored: [herald] },
+  });
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const original = IDBObjectStore.prototype.getAll;
+  vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(function (
+    this: IDBObjectStore,
+    ...args
+  ) {
+    if (this.name === 'themes') throw new DOMException('Denied', 'SecurityError');
+    return original.apply(this, args);
+  });
+  await goToStep(studio, 'Visualize');
+  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+  const section = studio.getByRole('group', { name: 'Theme', exact: true });
+  await expect
+    .element(
+      section.getByText('Themes could not be loaded. Reload the page to try again.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .element(section.getByText('Theme not in this browser', { exact: true }))
+    .not.toBeInTheDocument();
 });

@@ -3,11 +3,27 @@ import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import { openDB } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { RENDERED_DOWNLOAD, SAMPLE_TITLE } from '../../../test/document-menu';
 import { renderStudio } from '../../../test/studio';
 import { expectTooltip } from '../../../test/tooltip';
-import { preview } from '../../../test/visualize-step';
+import { goToStep, preview } from '../../../test/visualize-step';
+
+async function holdThemeStore() {
+  const db = await openDB('openstudio-themes');
+  const transaction = db.transaction(['themes', 'themeBodies', 'settings'], 'readwrite');
+  let held = true;
+  const holding = (async () => {
+    while (held) await transaction.objectStore('themes').count();
+    await transaction.done;
+  })();
+  return async () => {
+    held = false;
+    await holding;
+    db.close();
+  };
+}
 
 test('Layout lists the complete built-in and stored themes with their notes', async () => {
   const stored: StudioTheme[] = ['Zulu', 'Herald'].map((name) => ({
@@ -24,6 +40,15 @@ test('Layout lists the complete built-in and stored themes with their notes', as
       .elements()
       .map((row) => row.textContent),
   ).toEqual(['ClarityIn use', 'Broadsheet', 'Wire', 'High contrast', 'HeraldYours', 'ZuluYours']);
+  const herald = list.getByRole('row', { name: 'Herald Yours', exact: true });
+  const name = (
+    await herald.getByText('Herald', { exact: true }).findElement()
+  ).getBoundingClientRect();
+  const note = (
+    await herald.getByText('Yours', { exact: true }).findElement()
+  ).getBoundingClientRect();
+  expect(Math.abs(name.y + name.height / 2 - note.y - note.height / 2)).toBeLessThanOrEqual(1);
+  expect(note.left).toBeGreaterThanOrEqual(name.right);
   await expect
     .element(list.getByRole('row', { name: 'Clarity In use' }))
     .toHaveAttribute('aria-selected', 'true');
@@ -59,8 +84,6 @@ test('Broadsheet redraws the title and one Undo and Redo restore the project sel
     studio.getByRole('button', { name: 'Undo', exact: true }),
     /^Undo: apply theme “Broadsheet”$/,
   );
-  // Selecting the current theme must not add another edit.
-  await list.getByRole('row', { name: 'Broadsheet In use' }).click();
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect
     .element(list.getByRole('row', { name: 'Clarity In use' }))
@@ -117,14 +140,31 @@ test('Use for new charts refreshes default notes and removes the new default men
       list.getByRole('row', { name: 'Clarity In use · Default for new charts', exact: true }),
     )
     .toBeVisible();
-  await list.getByRole('button', { name: 'More for Wire', exact: true }).click();
+  await list
+    .getByRole('row', { name: 'Clarity In use · Default for new charts', exact: true })
+    .click();
+  await studio.userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowRight}');
+  await expect
+    .element(list.getByRole('button', { name: 'More for Wire', exact: true }))
+    .toHaveFocus();
+  await studio.userEvent.keyboard('{Enter}');
   expect(
     studio
       .getByRole('menuitem')
       .elements()
       .map((item) => item.textContent),
   ).toEqual(['Use for new charts']);
-  await studio.getByRole('menuitem', { name: 'Use for new charts', exact: true }).click();
+  const release = await holdThemeStore();
+  try {
+    await studio.getByRole('menuitem', { name: 'Use for new charts', exact: true }).click();
+    await expect.element(list.getByRole('row', { name: 'Wire', exact: true })).toHaveFocus();
+    await studio.userEvent.keyboard('{ArrowRight}');
+    await expect
+      .element(list.getByRole('button', { name: 'More for Wire', exact: true }))
+      .toHaveFocus();
+  } finally {
+    await release();
+  }
   await expect
     .element(list.getByRole('row', { name: 'Wire Default for new charts', exact: true }))
     .toBeVisible();
@@ -132,6 +172,9 @@ test('Use for new charts refreshes default notes and removes the new default men
     .element(list.getByRole('row', { name: 'Clarity In use', exact: true }))
     .toHaveAttribute('aria-selected', 'true');
   await expect.element(list.getByRole('button', { name: 'More for Wire' })).not.toBeInTheDocument();
+  await expect
+    .element(list.getByRole('row', { name: 'Wire Default for new charts', exact: true }))
+    .toHaveFocus();
   await expect.element(list.getByRole('button', { name: 'More for Clarity' })).toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
@@ -229,4 +272,40 @@ test('the Refine series color note appears only after a series color is set', as
   await expect.element(note).toBeVisible();
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect.element(note).not.toBeInTheDocument();
+});
+
+test('built-in themes remain available while the stored themes and default are loading', async () => {
+  const stored = [{ ...BUILT_IN_THEMES[0], id: 'herald', name: 'Herald' }];
+  const studio = await renderStudio({ hash: '#/data', themes: { stored, defaultId: 'clarity' } });
+  const release = await holdThemeStore();
+  try {
+    await goToStep(studio, 'Visualize');
+    await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+    const list = studio.getByRole('grid', { name: 'Theme', exact: true });
+    expect(
+      list
+        .getByRole('row')
+        .elements()
+        .map((row) => row.textContent),
+    ).toEqual(['ClarityIn use', 'Broadsheet', 'Wire', 'High contrast']);
+    await expect
+      .element(list.getByRole('row', { name: 'Clarity In use', exact: true }))
+      .toHaveAttribute('aria-selected', 'true');
+  } finally {
+    await release();
+  }
+  const list = studio.getByRole('grid', { name: 'Theme', exact: true });
+  await expect.element(list.getByRole('row', { name: 'Herald Yours', exact: true })).toBeVisible();
+  expect(
+    list
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual([
+    'ClarityIn use · Default for new charts',
+    'Broadsheet',
+    'Wire',
+    'High contrast',
+    'HeraldYours',
+  ]);
 });

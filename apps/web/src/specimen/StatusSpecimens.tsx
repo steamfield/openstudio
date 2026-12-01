@@ -9,6 +9,7 @@ import {
   Badge,
   Button,
   CodeBlock,
+  ColorChips,
   Dropzone,
   GridList,
   MultiSelect,
@@ -121,6 +122,9 @@ export function StatusSpecimens() {
       <TileGridSpecimen />
       <MultiSelectSpecimen />
       <PalettePickerSpecimen />
+      <SpecimenSection title="ColorChips">
+        <ColorChips colors={resolveTheme().colors.categorical} />
+      </SpecimenSection>
 
       <SpecimenSection title="Dropzone">
         <Dropzone

@@ -1,4 +1,6 @@
+import { resolveTheme } from '@opendata-ai/openchart-core';
 import { chartOf } from '@openstudio/core/spec-kind';
+import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { chartTheme, themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type JSX, useEffect, useState } from 'react';
@@ -12,40 +14,27 @@ import {
   setDefaultTheme,
   type ThemeListing,
 } from '../../../themes/theme-library';
-import { Button, ColorStrip, GridList, Notice, Section } from '../../../ui';
+import { Button, ColorChips, GridList, Notice, Section } from '../../../ui';
 
 interface LoadedThemes {
   listing: ThemeListing;
   defaultId: string | null;
-  newerIds: Set<string>;
 }
 
 async function loadThemes(themes: ThemeStore): Promise<LoadedThemes> {
   const [listing, theme] = await Promise.all([listThemes(themes), defaultTheme(themes)]);
-  // listThemes intentionally omits metadata. Only unreadable rows need their format status.
-  const statuses = await Promise.allSettled(
-    listing.themes
-      .filter((row) => !row.selectable)
-      .map(async (row) => ({
-        id: row.id,
-        status: (await themes.get(row.id))?.meta.status,
-      })),
-  );
-  const newerIds = new Set<string>();
-  for (const result of statuses) {
-    if (result.status === 'fulfilled') {
-      if (result.value.status === 'newer') newerIds.add(result.value.id);
-    }
-  }
-  const failures = statuses.flatMap((result) =>
-    result.status === 'rejected' ? [result.reason] : [],
-  );
-  if (failures.length > 0) {
-    console.error('This browser could not load theme metadata.', failures);
-    listing.failed = true;
-  }
-  return { listing, defaultId: theme?.id ?? null, newerIds };
+  return { listing, defaultId: theme?.id ?? null };
 }
+
+const BUILT_IN_ROWS: ListedTheme[] = BUILT_IN_THEMES.map((theme) => ({
+  id: theme.id,
+  name: theme.name,
+  builtIn: true,
+  selectable: true,
+  unreadable: null,
+  swatches: resolveTheme(theme.config).colors.categorical.slice(0, 3),
+  theme,
+}));
 
 /** The chart's theme snapshot, the themes this browser offers, and their standing conditions. */
 export function ThemeSection(): JSX.Element {
@@ -66,7 +55,7 @@ export function ThemeSection(): JSX.Element {
     };
   }, [themes]);
 
-  const rows = loaded?.listing.themes ?? [];
+  const rows = loaded?.listing.themes ?? BUILT_IN_ROWS;
   const current = rows.find((row) => row.id === ref?.id);
   const updatedTheme =
     current?.selectable && current.theme && !themeIsCurrent(project, current.theme)
@@ -78,7 +67,6 @@ export function ThemeSection(): JSX.Element {
 
   function choose(row: ListedTheme) {
     if (!row.selectable || !row.theme) return;
-    if (row.id === ref?.id && themeIsCurrent(project, row.theme)) return;
     const { id, name, config, footer } = row.theme;
     apply({ name: 'theme.apply', input: { theme: { id, name, config, footer } } });
   }
@@ -105,10 +93,10 @@ export function ThemeSection(): JSX.Element {
       row.id === ref?.id && 'In use',
       row.id === loaded?.defaultId && 'Default for new charts',
       !row.selectable
-        ? loaded?.newerIds.has(row.id)
+        ? row.unreadable === 'newer'
           ? 'Needs a newer OpenStudio'
           : "Can't be read"
-        : !row.builtIn && 'Yours',
+        : loaded && !row.builtIn && 'Yours',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -133,7 +121,7 @@ export function ThemeSection(): JSX.Element {
           “{updatedTheme.name}” was updated. Apply it to this chart, or keep its current look.
         </Notice>
       )}
-      {loaded && ref && !current && (
+      {loaded && !loaded.listing.failed && ref && !current && (
         <Notice isLive={false} tone="warning" title="Theme not in this browser">
           This chart uses “{ref.name}”, which is not in this browser. It keeps its look. Import the
           theme or choose another to change it.
@@ -143,9 +131,7 @@ export function ThemeSection(): JSX.Element {
         <Notice isLive={false} title="Themes could not be loaded. Reload the page to try again." />
       )}
       {themesUnavailableReason !== null && (
-        <Notice isLive={false} title="Themes are temporary">
-          {themesUnavailableReason}
-        </Notice>
+        <Notice isLive={false} title={themesUnavailableReason} />
       )}
       {saveError && <Notice tone="danger" title={saveError} />}
       <GridList
@@ -171,11 +157,15 @@ export function ThemeSection(): JSX.Element {
         }
         renderRow={(row) => (
           <span className="flex min-w-0 items-center gap-2">
-            <ColorStrip colors={row.swatches} count={3} />
-            <span className="grid min-w-0 gap-1">
-              <span className="type-body">{row.name}</span>
-              {note(row) && <span className="type-caption text-muted">{note(row)}</span>}
+            <ColorChips colors={row.swatches} />
+            <span className="type-body min-w-0 flex-1 truncate" title={row.name}>
+              {row.name}
             </span>
+            {note(row) && (
+              <span className="type-caption max-w-1/2 truncate text-muted" title={note(row)}>
+                {note(row)}
+              </span>
+            )}
           </span>
         )}
       />
