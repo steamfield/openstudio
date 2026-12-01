@@ -586,14 +586,94 @@ Phase 4 test cases:
 
 ### Phase 5: entry points, checks and the output-path guard
 
-Demo: "Describe what you want to show" on the new-chart screen; "Fix with assistant" on a publish check; the sentinel test passes.
+Demo: on a new chart's Data step, open the Assistant, describe what you want to show, see three candidates drawn as thumbnails, pick one and land in Visualize with it applied as one undo step; on Publish, "Fix with assistant" on a check opens the panel with the check in the request field; the sentinel test passes.
 Depends on: phase 4
+
+Candidates design (orchestrator, 2026-12-01): the model builds candidates with the operation tools it already has, against scratch copies, instead of returning operation lists inside one tool's input. A nested "list of any operation" schema is the shape Gemini's subset and strict modes handle worst; reusing the per-operation tools keeps the schemas the lowering tests already cover, plus `compute_rows` and the figure checks. A new core tool `start_candidate { title, caption }` opens a candidate; the operation calls after it apply to a fresh copy of the chart as it was when the request was sent; at most three candidates. The session records each candidate's calls and resulting project. Picking one replays its calls on the present project with `runOperations` (one undo step labelled `'Assistant: ' + title`), then routes to Visualize. Thumbnails render statically from each candidate's spec through `charts/thumbnail.ts`. If the present project changed since the request, picking still replays the calls (an operation refusal shows its message and changes nothing).
+
+Phase 5 contracts (scaffold declares; lanes implement):
+
+```ts
+// packages/core/src/assistant/candidate.ts (5/a)
+export interface CandidateInput { title: string; caption: string }
+export const CANDIDATE_TOOL: { name: 'start_candidate'; description: string; input: JsonSchema };
+export function parseCandidateInput(input: unknown): CandidateInput;   // OperationInputError naming the field; title 1..80 chars, caption 1..60
+
+// packages/assistant/src/loop.ts (5/a)
+export interface ReplyOptions { /* ...existing... */ mode?: 'edit' | 'candidates' }
+// mode 'candidates': the loop adds CANDIDATE_TOOL (not suggest_text), uses CANDIDATE_LIMITS { toolCalls: 30; turns: 8; maxTokens: 4096 },
+// emits { type: 'candidate'; title: string; caption: string } on each start_candidate, refuses a fourth with a tool error,
+// and refuses an operation call before the first start_candidate with a tool error naming start_candidate.
+export const CANDIDATES_PROMPT: string;   // appended to SYSTEM_PROMPT in candidates mode
+
+// apps/web/src/assistant/assistant-session.ts (5/a)
+export interface ChartCandidate { title: string; caption: string; calls: OperationCall[]; project: StudioProject }
+export interface AssistantView { /* ...existing... */ candidates?: { request: string; items: ChartCandidate[]; running: boolean; error?: string } }
+export interface AssistantSession {
+  /* ...existing... */
+  suggestCharts(request: string): void;   // runs a candidates-mode reply against scratch copies; never touches history; ignored while running, read-only or not connected
+  pickCandidate(index: number): boolean;  // runOperations on the present project, one undo step; false on refusal (message in candidates.error)
+  clearCandidates(): void;
+}
+
+// apps/web/src/editor/state/state.ts (5/c): view state, not per-chart history
+// assistantRequest: { text: string; checks: string[]; key: string } | null   -- set by `assistantRequested`, consumed by the panel
+```
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/NewChartSuggest.tsx (loaded through `LazySurface` on first use) | | | codex:gpt-6.1-sol | pending | | |
-| b | S | apps/web/src/steps/publish/ | | | codex:gpt-6.1-sol | pending | | |
-| c | M | apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/hand-editable.browser.test.tsx | | | codex:gpt-6.1-terra | pending | | |
+| a | M | packages/core/src/assistant/candidate.ts, packages/core/src/assistant/candidate.test.ts, packages/assistant/src/loop.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/test/recordings/openai/, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/assistant-candidates.browser.test.tsx | | | claude:opus (ce:builder) | pending | | |
+| b | M | apps/web/src/assistant/NewChartSuggest.tsx, apps/web/src/assistant/new-chart-suggest.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
+| c | S | apps/web/src/steps/publish/ChecksSection.tsx, apps/web/src/steps/publish/fix-with-assistant.browser.test.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state.test.ts, apps/web/src/editor/Shell.tsx, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/Composer.tsx | | | codex:gpt-6.1-sol | pending | | |
+| d | M | apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/hand-editable.browser.test.tsx | | | codex:gpt-6.1-terra | pending | | |
+
+Order inside the phase: 5/a, 5/c and 5/d run together; 5/b starts once 5/a and 5/c have merged (it mounts in `AssistantPanel`, which 5/c changes, and drives 5/a's session). Neon is used only for code review this run (its quota is small), so 5/a, the foundation lane, goes to an opus `ce:builder`. Lane reviews are opus `ce:code-reviewer`.
+
+Phase 5 test cases:
+- candidate (5/a, node): `parseCandidateInput` accepts a title and caption and refuses each missing or over-long field with a message naming it.
+- loop (5/a, node, scripted `ModelClient`): candidates mode exposes `start_candidate` and not `suggest_text`; three candidates each followed by operation calls emit three `candidate` events and route every call to `apply` in order; an operation call before any candidate gets the tool error and is not applied; a fourth `start_candidate` gets the tool error; the candidates limits end the reply with `limit`.
+- session (5/a, browser, recorded SSE): `suggestCharts` yields three candidates whose `project` equals applying their calls to the request-time project, and editor history is unchanged (same `past` length, same `present` object); `pickCandidate` applies one undo step labelled `Assistant: <title>` and Undo returns the chart; a candidate whose calls the present project refuses shows the refusal and changes nothing; a viewer tab cannot suggest or pick; an aborted suggestion (Stop) keeps the candidates finished so far.
+- new chart (5/b, browser through `renderStudio`): the entry shows on the Data step only when a key is present and the chart has rows; "Suggest charts" with a request shows up to three candidates with their titles, captions and a thumbnail each; picking one opens Visualize with the chart changed and one Undo restores it; the panel copy matches the `AssistantNewChart` board ("Describe what you want to show", "No rows are sent. Pick a chart to open it in the editor.").
+- fix with assistant (5/c, browser): each publish check shows "Fix with assistant" only when a key is present; pressing it opens the panel (both widths) with the request field holding the check's sentence, and the next request sent carries the check in its context (`SendContext.checks`), asserted on the stub's received body; a viewer tab gets no button.
+- output path (5/d, browser): per the RFC Testing section, the sentinel key `sk-or-SENTINEL-…` is absent from the serialized project, the JSON dialog, a library backup zip, an embed folder, PNG and SVG exports, every library IndexedDB record, the `openstudio-keys` record (ciphertext only), localStorage, sessionStorage and captured console output; every request carrying it goes to the provider's host.
+- hand-editable (5/d, browser): for each exposed operation's first accepted example, applied through the assistant path, the change row opens a section that shows a control holding the new value; operations whose place is not a section (per `change-section.ts`) are listed in the test with the reason.
+
+#### Lane 5/a brief
+
+- Goal: chart candidates from a description, built by the model with the existing operation tools on scratch copies, per "Candidates design".
+- Interface: the Phase 5 contracts for `candidate.ts`, `loop.ts` and the session. The session's candidates-mode `apply` runs `applyOperation` (core, pure) against the current candidate's scratch project and returns its label; `project()` returns that scratch project. Nothing in candidates mode dispatches to the editor. `pickCandidate` uses `runOperations` from `editor/commands/run-operation.ts`.
+- Behavior: the 5/a test cases. Candidates mode keeps the figure checks: a candidate title stating a figure the data does not support gets the same tool error suggestions get. Usage and cost events count toward the conversation like replies do. The candidates do not enter the transcript or native history (a suggestion run is not a conversation turn).
+- Invalid inputs: an empty request is ignored; a start_candidate with bad input returns the parse message as the tool result.
+- Mutations: candidates mode applying to the editor's history; the fourth candidate accepted; pick applying calls one undo step each.
+- Out of scope: the UI (5/b).
+- Done when: `bunx vitest run packages/core/src/assistant/candidate`, `bunx vitest run packages/assistant`, `bunx vitest run apps/web/src/assistant --project web-browser`, `bun run typecheck` and `bun run lint` pass.
+
+#### Lane 5/b brief
+
+- Goal: "Describe what you want to show" in the assistant panel on a new chart's Data step, as the `AssistantNewChart` board draws it.
+- Interface: `NewChartSuggest.tsx` (default export) reads `useAssistant()` and calls `suggestCharts`, `pickCandidate`, `clearCandidates`. `AssistantPanel` mounts it through `LazySurface` with a module-level loader when the route is the Data step and the chart has rows; the conversation stays below it. Thumbnails come from `charts/thumbnail.ts` on each candidate's spec.
+- Behavior: the 5/b test cases. Picking routes to Visualize. While a suggestion runs, Stop works like a reply's.
+- Mutations: the entry shown with no key; a pick that applies without one undo step; thumbnails drawn from the present chart instead of the candidate.
+- Out of scope: candidate generation (5/a).
+- Done when: `bunx vitest run apps/web/src/assistant --project web-browser`, `bun run typecheck` and `bun run lint` pass.
+
+#### Lane 5/c brief
+
+- Goal: "Fix with assistant" on publish checks puts the check into the panel's request field for the author to send (RFC Interface table).
+- Interface: `assistantRequested { text, checks }` sets `assistantRequest` (view state with a fresh `key`; reset per chart in `chartOpened` and `imported`). Shell opens the panel when it changes; `AssistantPanel` and `Composer` put `text` in the draft once per key and pass `checks` as `SendContext.checks` on the next send only. The button shows only when `useKeyPresent()` is true and the tab is not a viewer.
+- Behavior: the 5/c test cases. The check's sentence is the same `checkMessage` the Checks section shows.
+- Mutations: checks sent on every later request; the button shown in a viewer tab; the draft overwritten on every render.
+- Out of scope: what the model does with the check.
+- Done when: `bunx vitest run apps/web/src/steps/publish apps/web/src/assistant apps/web/src/editor --project web-browser`, the web-node state tests, `bun run typecheck` and `bun run lint` pass.
+
+#### Lane 5/d brief
+
+- Goal: the RFC's output-path and hand-editable guards (Testing section).
+- Interface: tests only. They drive the real app through `renderStudio`, fake only `fetch` with recordings through `@openstudio/assistant/test/sse`, and read stores, downloads and exports the way the existing export and backup tests do (find and follow them).
+- Behavior: the 5/d test cases. A product bug these tests expose is reported in the hand-back with the failing assertion, not worked around.
+- Mutations: write the key into `localStorage`; log the request body with the key; render the key into the JSON dialog; route a sentinel request to another host. Each must fail its test.
+- Out of scope: product code.
+- Done when: `bunx vitest run apps/web/src/assistant/output-path apps/web/src/assistant/hand-editable --project web-browser`, `bun run typecheck` and `bun run lint` pass.
 
 ## Log
 
