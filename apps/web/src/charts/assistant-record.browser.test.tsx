@@ -190,3 +190,32 @@ it('retries only assistant state after its HTTP PUT fails with the chart already
     assistant,
   });
 });
+
+for (const mode of ['save', 'overwrite', 'conflict'] as const) {
+  it(`clears the assistant record when the ${mode} getter returns null`, async () => {
+    const { store, record, opened, project, body, storeLocation } =
+      await chartSessionFixture('browser');
+    const assistant: AssistantRecord = {
+      sendRows: true,
+      transcript: { entries: [{ role: 'you', id: 'request', text: 'Before import' }] },
+    };
+    await store.putAssistant(opened.id, assistant);
+    const session = createChartSession(
+      store,
+      opened,
+      { now: () => 200, assistant: () => null },
+      storeLocation,
+    );
+    if (mode === 'conflict') await store.put({ ...record, assistant });
+    const saved =
+      mode === 'overwrite' ? await session.overwrite(project) : await session.save(project);
+    expect(saved).toEqual({ status: 'saved', meta: await store.getMeta(opened.id) });
+    expect(await store.get(opened.id)).toEqual({ meta: await store.getMeta(opened.id), body });
+    expect(await openChart(store, opened.id)).toEqual({
+      status: 'ready',
+      id: opened.id,
+      project,
+      revision: (await store.getMeta(opened.id))?.revision,
+    });
+  });
+}

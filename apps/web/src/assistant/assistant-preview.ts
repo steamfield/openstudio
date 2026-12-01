@@ -1,10 +1,11 @@
 /** Pure request-context and wire-body builders shared by `send()` and `preview()`. */
 
-import { REPLY_LIMITS, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
-import type { NativeMessage, ProviderId, ToolDefinition } from '@openstudio/assistant/model-client';
+import { anthropicRequestBody } from '@openstudio/assistant/adapters/anthropic-request';
+import { geminiRequestBody } from '@openstudio/assistant/adapters/gemini-request';
+import { openAIChatRequestBody } from '@openstudio/assistant/adapters/openai-chat-request';
+import { buildTurnRequest, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
+import type { NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
-import { lowerTools } from '@openstudio/assistant/schema-lowering';
-import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import {
   type AssistantContext,
   buildAssistantContext,
@@ -12,7 +13,6 @@ import {
   ROW_LIMITS,
   renderContext,
 } from '@openstudio/core/assistant/context';
-import { SUGGEST_TOOL } from '@openstudio/core/assistant/suggest';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { type ChartRef, parseRef } from '@openstudio/core/chart-ref';
 import type { StudioProject } from '@openstudio/core/project';
@@ -59,98 +59,10 @@ export function buildTurnMessage(
   return { built, text };
 }
 
-function allToolDefinitions(): ToolDefinition[] {
-  return [
-    ...assistantTools().map(({ name, description, input }) => ({ name, description, input })),
-    COMPUTE_TOOL,
-    SUGGEST_TOOL,
-  ];
-}
-
 function userMessageForPreview(provider: ProviderId, text: string): NativeMessage {
   const adapter = PROVIDERS[provider].adapter;
   if (adapter === 'gemini') return { provider, message: { role: 'user', parts: [{ text }] } };
   return { provider, message: { role: 'user', content: text } };
-}
-
-function anthropicBody(
-  model: string,
-  messages: readonly NativeMessage[],
-  tools: readonly ToolDefinition[],
-): Record<string, unknown> {
-  return {
-    model,
-    max_tokens: REPLY_LIMITS.maxTokens,
-    system: SYSTEM_PROMPT,
-    stream: true,
-    messages: messages.map(({ message }) => message),
-    tools: lowerTools(tools, 'anthropic').tools.map(({ name, description, input }) => ({
-      name,
-      description,
-      input_schema: input,
-    })),
-  };
-}
-
-function geminiBody(
-  messages: readonly NativeMessage[],
-  tools: readonly ToolDefinition[],
-): Record<string, unknown> {
-  const lowered = lowerTools(tools, 'gemini').tools;
-  return {
-    contents: messages.map(({ message }) => message),
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-    generationConfig: { maxOutputTokens: REPLY_LIMITS.maxTokens },
-    ...(lowered.length
-      ? {
-          tools: [
-            {
-              functionDeclarations: lowered.map(({ name, description, input }) => ({
-                name,
-                description,
-                parametersJsonSchema: input,
-              })),
-            },
-          ],
-        }
-      : {}),
-  };
-}
-
-function openaiBody(
-  provider: ProviderId,
-  model: string,
-  messages: readonly NativeMessage[],
-  tools: readonly ToolDefinition[],
-): Record<string, unknown> {
-  return {
-    model,
-    messages: [
-      { role: 'system', content: SYSTEM_PROMPT },
-      ...messages.flatMap(({ message }) => (Array.isArray(message) ? message : [message])),
-    ],
-    tools: lowerTools(tools, 'openai').tools.map(({ name, description, input }) => ({
-      type: 'function',
-      function: { name, description, parameters: input },
-    })),
-    stream: true,
-    stream_options: { include_usage: true },
-    ...(provider === 'openai'
-      ? { max_completion_tokens: REPLY_LIMITS.maxTokens }
-      : { max_tokens: REPLY_LIMITS.maxTokens }),
-  };
-}
-
-function buildProviderBody(
-  provider: ProviderId,
-  model: string,
-  messages: readonly NativeMessage[],
-  tools: readonly ToolDefinition[],
-): Record<string, unknown> {
-  const adapter = PROVIDERS[provider].adapter;
-  if (adapter === 'anthropic-messages') return anthropicBody(model, messages, tools);
-  if (adapter === 'gemini') return geminiBody(messages, tools);
-  return openaiBody(provider, model, messages, tools);
 }
 
 function summarizeColumn(column: ColumnSummary): string {
@@ -196,7 +108,17 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     input.connection.state === 'connected' ? input.connection.key.provider : 'openrouter';
   const model = input.connection.state === 'connected' ? input.connection.model : '';
   const messages = [...input.nativeMessages, userMessageForPreview(provider, text)];
-  const body = buildProviderBody(provider, model, messages, allToolDefinitions());
+  const turn = buildTurnRequest(
+    { model, system: SYSTEM_PROMPT, tools: assistantTools() },
+    messages,
+  );
+  const adapter = PROVIDERS[provider].adapter;
+  const body =
+    adapter === 'anthropic-messages'
+      ? anthropicRequestBody(turn)
+      : adapter === 'gemini'
+        ? geminiRequestBody(turn)
+        : openAIChatRequestBody(turn, provider);
   const parts = [
     {
       label: 'Your words',

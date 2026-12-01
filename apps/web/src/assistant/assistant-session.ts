@@ -101,6 +101,10 @@ export interface AssistantSession {
   setSendRows(on: boolean): void;
   send(request: string, context?: SendContext): void;
   stop(): void;
+  /** Checks committed editor changes for an external edit or lost chart lock. */
+  editorChanged(): void;
+  /** Adopts an externally replaced chart record and starts a fresh native conversation. */
+  replaceRecord(record: AssistantRecord | null): void;
   undo(replyId: string): boolean;
   applySuggestion(option: string): void;
   preview(request: string, context?: SendContext): SentPreview;
@@ -122,18 +126,11 @@ interface UndoTarget {
   pastLength: number;
 }
 
-interface ActiveMonitor {
-  check(): boolean;
-  stop(): void;
-}
-
-const MONITOR_INTERVAL_MS = 25;
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const NONE_CONNECTION: Connection = { state: 'none' };
 
 // Remembers the tab's last connected provider and model across chart switches in memory only.
 let lastChoice: { provider: ProviderId; model?: string } | null = null;
-const editorSyncers = new WeakMap<AssistantSession, () => void>();
 
 function assistantGroup(replyId: string): string {
   return `${ASSISTANT_GROUP_PREFIX}${replyId}`;
@@ -250,15 +247,6 @@ function isUndoTargetCurrent(target: UndoTarget | null, state: EditorState): tar
 }
 
 /**
- * Notifies a session that the editor's committed state changed, aborting a running reply
- * immediately on external edits, chart changes or lock loss and refreshing derived view fields.
- * @throws Never.
- */
-export function syncEditorState(session: AssistantSession): void {
-  editorSyncers.get(session)?.();
-}
-
-/**
  * Creates the framework-free assistant session for one open chart.
  * @throws Never.
  */
@@ -277,7 +265,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let activeAbort: AbortController | null = null;
   let connectAbort: AbortController | null = null;
   let connectEpoch = 0;
-  let activeMonitor: ActiveMonitor | null = null;
+  let checkInterruption: (() => boolean) | null = null;
+  let activeReplyId: string | null = null;
+  let conversation = 0;
+  let recordVersion = 0;
+  let disposed = false;
   let cachedView: AssistantView | null = null;
   const listeners = new Set<() => void>();
 
@@ -315,6 +307,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function notify(): void {
+    if (disposed) return;
     const previous = cachedView;
     const next = view();
     if (previous === next) return;
@@ -322,7 +315,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function persistRecord(): void {
-    deps.saveRecord({ sendRows, transcript });
+    if (!disposed) deps.saveRecord({ sendRows, transcript });
   }
 
   function nextConnectAttempt(): { epoch: number; signal: AbortSignal } {
@@ -338,20 +331,46 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function dispose(): void {
-    activeMonitor?.stop();
-    activeMonitor = null;
-    activeAbort?.abort();
-    activeAbort = null;
+    if (disposed) return;
+    stop();
+    if (activeReplyId !== null) {
+      transcript = endReply(
+        transcript,
+        activeReplyId,
+        'stopped',
+        endingCopy({ kind: 'stopped' }, 'openrouter'),
+      );
+      running = false;
+      persistRecord();
+    }
+    disposed = true;
+    checkInterruption = null;
     connectEpoch += 1;
     connectAbort?.abort();
     connectAbort = null;
   }
 
+  function logConnectionFailure(error: unknown, provider: ProviderId): void {
+    if (error instanceof ProviderError || error instanceof KeyStorageError) return;
+    console.error('Assistant connect failed unexpectedly.', {
+      provider,
+      errorClass: error instanceof Error ? error.name : typeof error,
+    });
+  }
+
   function failConnection(error: unknown, provider: ProviderId, baseUrl?: string): void {
+    logConnectionFailure(error, provider);
     activeClient = null;
     connection = NONE_CONNECTION;
     connectError = connectCopy(error, provider, baseUrl);
-    notify();
+  }
+
+  function resetConversation(): void {
+    conversation += 1;
+    nativeMessages = [];
+    costUsd = undefined;
+    suggestions = undefined;
+    undoTarget = null;
   }
 
   function resetConversationForSwitch(
@@ -359,13 +378,29 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     model: string,
     withDivider: boolean,
   ): void {
-    nativeMessages = [];
-    costUsd = undefined;
-    suggestions = undefined;
+    resetConversation();
     if (withDivider) {
       transcript = addDivider(transcript, crypto.randomUUID(), dividerText(provider, model));
       persistRecord();
     }
+  }
+
+  function replaceRecord(record: AssistantRecord | null): void {
+    if (disposed) return;
+    stop();
+    recordVersion += 1;
+    activeReplyId = null;
+    resetConversation();
+    const replacement = readInitialRecord(record);
+    sendRows = replacement.sendRows;
+    transcript = replacement.transcript;
+    notify();
+  }
+
+  function editorChanged(): void {
+    if (disposed) return;
+    checkInterruption?.();
+    notify();
   }
 
   async function restore(): Promise<void> {
@@ -402,13 +437,16 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     } catch (error) {
       if (epoch !== connectEpoch || signal.aborted) return;
       failConnection(error, kept.provider, kept.baseUrl);
+      notify();
     }
   }
 
   async function connect(input: ConnectInput): Promise<void> {
+    if (disposed) return;
     stop();
     const { epoch, signal } = nextConnectAttempt();
     const previous = connection;
+    const previousClient = activeClient;
     const key = (input.key ?? '').trim();
     const baseUrl = input.baseUrl?.trim() || undefined;
     connection = { state: 'checking', provider: input.provider };
@@ -453,6 +491,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     } catch (error) {
       if (epoch !== connectEpoch || signal.aborted) return;
       failConnection(error, input.provider, baseUrl);
+      if (previous.state === 'connected') {
+        connection = previous;
+        activeClient = previousClient;
+      }
+      notify();
     }
   }
 
@@ -467,18 +510,29 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     connectEpoch += 1;
     connectAbort?.abort();
     connectAbort = null;
-    if (provider) await forgetKey(provider);
-    activeClient = null;
-    resetConversationForSwitch('openrouter', '', false);
-    connectError = undefined;
-    connection = NONE_CONNECTION;
-    lastChoice = null;
-    await announceVaultSessionState();
+    try {
+      if (provider) await forgetKey(provider);
+      activeClient = null;
+      resetConversation();
+      connectError = undefined;
+      connection = NONE_CONNECTION;
+      lastChoice = null;
+      await announceVaultSessionState();
+    } catch (error) {
+      if (error instanceof KeyStorageError) connectError = error.message;
+      else {
+        console.error('Assistant forget failed unexpectedly.', {
+          provider,
+          errorClass: error instanceof Error ? error.name : typeof error,
+        });
+        connectError = 'Could not forget this key. Try again.';
+      }
+    }
     notify();
   }
 
   function chooseModel(id: string): void {
-    if (connection.state !== 'connected') return;
+    if (disposed || connection.state !== 'connected') return;
     const trimmed = id.trim();
     if (!trimmed || trimmed === connection.model) return;
     stop();
@@ -492,13 +546,14 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function setSendRows(on: boolean): void {
-    if (sendRows === on) return;
+    if (disposed || sendRows === on) return;
     sendRows = on;
     persistRecord();
     notify();
   }
 
-  function handleReplyEvent(replyId: string, event: ReplyEvent): void {
+  function handleReplyEvent(replyId: string, replyConversation: number, event: ReplyEvent): void {
+    if (disposed) return;
     if (event.type === 'text') {
       transcript = appendReplyText(transcript, replyId, event.delta);
       notify();
@@ -508,7 +563,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     } else if (event.type === 'suggestions') {
       suggestions = { replyId, field: event.field, options: event.options };
       notify();
-    } else if (event.type === 'usage' && event.costUsd !== undefined) {
+    } else if (
+      event.type === 'usage' &&
+      event.costUsd !== undefined &&
+      conversation === replyConversation
+    ) {
       costUsd = (costUsd ?? 0) + event.costUsd;
       notify();
     }
@@ -519,22 +578,22 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     provider: ProviderId,
     beforeReplyProject: StudioProject,
     result: ReplyResult,
+    replyConversation: number,
   ): void {
-    if (result.ending.kind === 'failed') {
-      undoAssistantReply(deps.commands, reply.id);
+    let ending = result.ending;
+    if (ending.kind === 'failed') {
+      if (!undoAssistantReply(deps.commands, reply.id)) ending = { kind: 'stopped' };
       undoTarget = null;
       if (suggestions?.replyId === reply.id) suggestions = undefined;
     } else {
       undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
     }
-    nativeMessages = result.messages;
-    transcript = endReply(
-      transcript,
-      reply.id,
-      result.ending.kind,
-      endingCopy(result.ending, provider),
-    );
-    deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(reply.id) });
+    if (conversation === replyConversation) nativeMessages = result.messages;
+    if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
+      activeClient = null;
+      connection = NONE_CONNECTION;
+    }
+    transcript = endReply(transcript, reply.id, ending.kind, endingCopy(ending, provider));
   }
 
   function failReplyUnexpectedly(
@@ -543,35 +602,26 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     model: string,
     cause: unknown,
   ): void {
-    undoAssistantReply(deps.commands, replyId);
-    deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
+    const undone = undoAssistantReply(deps.commands, replyId);
     undoTarget = null;
     if (suggestions?.replyId === replyId) suggestions = undefined;
-    console.error('Assistant reply failed unexpectedly.', { provider, model }, cause);
-    transcript = endReply(transcript, replyId, 'failed', UNEXPECTED_REPLY_COPY);
-  }
-
-  function startInterruptionMonitor(
-    controller: AbortController,
-    startChartId: string | undefined,
-    expectedProject: () => StudioProject,
-  ): ActiveMonitor {
-    const check = (): boolean => {
-      const current = deps.commands.getState();
-      const interrupted =
-        current.access === 'viewer' ||
-        current.history.present !== expectedProject() ||
-        (startChartId !== undefined && deps.commands.chart?.id !== startChartId);
-      if (interrupted && !controller.signal.aborted) controller.abort();
-      return interrupted;
-    };
-    const interval = setInterval(check, MONITOR_INTERVAL_MS);
-    return { check, stop: () => clearInterval(interval) };
+    console.error('Assistant reply failed unexpectedly.', {
+      provider,
+      model,
+      errorClass: cause instanceof Error ? cause.name : typeof cause,
+    });
+    transcript = endReply(
+      transcript,
+      replyId,
+      undone ? 'failed' : 'stopped',
+      undone ? UNEXPECTED_REPLY_COPY : endingCopy({ kind: 'stopped' }, provider),
+    );
   }
 
   function send(request: string, context?: SendContext): void {
     const trimmed = request.trim();
-    if (!trimmed || running || connection.state !== 'connected' || !activeClient) return;
+    if (disposed || !trimmed || running || connection.state !== 'connected' || !activeClient)
+      return;
     const startState = deps.commands.getState();
     if (startState.access === 'viewer') return;
 
@@ -589,14 +639,17 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       context,
     );
     const controller = new AbortController();
-    const monitor = startInterruptionMonitor(
-      controller,
-      deps.commands.chart?.id,
-      () => lastProducedProject,
-    );
-    activeMonitor?.stop();
-    activeMonitor = monitor;
+    const replyConversation = conversation;
+    const replyRecordVersion = recordVersion;
+    const interrupted = (): boolean => {
+      const current = deps.commands.getState();
+      if (current.access === 'viewer' || current.history.present !== lastProducedProject)
+        controller.abort();
+      return controller.signal.aborted;
+    };
+    checkInterruption = interrupted;
     activeAbort = controller;
+    activeReplyId = replyId;
     running = true;
     suggestions = undefined;
     transcript = startReply(
@@ -614,11 +667,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       request: userMessageText,
       tools: assistantTools(),
       project() {
-        monitor.check();
+        interrupted();
         return deps.commands.getState().history.present;
       },
       apply(call) {
-        if (monitor.check()) return { ok: false, message: 'Stopped.' };
+        if (interrupted()) return { ok: false, message: 'Stopped.' };
         const outcome = applyAssistantCall(deps.commands, call, reply);
         lastProducedProject = deps.commands.getState().history.present;
         return outcome;
@@ -626,24 +679,40 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       sendRows,
       signal: controller.signal,
       onEvent(event) {
-        if (!monitor.check()) handleReplyEvent(replyId, event);
+        if (!interrupted()) handleReplyEvent(replyId, replyConversation, event);
       },
     })
-      .then((result) => settleReply(reply, provider, beforeReplyProject, result))
-      .catch((cause) => failReplyUnexpectedly(replyId, provider, model, cause))
+      .then(
+        (result) => {
+          if (!disposed && recordVersion === replyRecordVersion) {
+            settleReply(reply, provider, beforeReplyProject, result, replyConversation);
+          }
+        },
+        (cause) => {
+          if (!disposed && recordVersion === replyRecordVersion) {
+            failReplyUnexpectedly(replyId, provider, model, cause);
+          }
+        },
+      )
       .finally(() => {
-        monitor.stop();
-        if (activeMonitor === monitor) activeMonitor = null;
-        if (activeAbort === controller) activeAbort = null;
+        deps.commands.dispatch({ type: 'editGroupClosed', group: assistantGroup(replyId) });
+        checkInterruption = null;
+        activeAbort = null;
+        activeReplyId = null;
         running = false;
-        persistRecord();
-        notify();
+        if (!disposed && recordVersion === replyRecordVersion) persistRecord();
+        if (!disposed) notify();
       });
   }
 
   function undo(replyId: string): boolean {
     const state = deps.commands.getState();
-    if (running || !isUndoTargetCurrent(undoTarget, state) || undoTarget.replyId !== replyId) {
+    if (
+      disposed ||
+      running ||
+      !isUndoTargetCurrent(undoTarget, state) ||
+      undoTarget.replyId !== replyId
+    ) {
       if (undoTarget !== null && !isUndoTargetCurrent(undoTarget, state)) {
         undoTarget = null;
         notify();
@@ -657,7 +726,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function applySuggestion(option: string): void {
-    if (!suggestions || deps.commands.getState().access === 'viewer') return;
+    if (disposed || !suggestions || deps.commands.getState().access === 'viewer') return;
     if (applyWithNotice(deps.commands, suggestionOperation(suggestions.field, option))) {
       suggestions = undefined;
       notify();
@@ -690,16 +759,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     setSendRows,
     send,
     stop,
+    editorChanged,
+    replaceRecord,
     undo,
     applySuggestion,
     preview,
     dispose,
   };
-
-  editorSyncers.set(session, () => {
-    activeMonitor?.check();
-    notify();
-  });
 
   return session;
 }

@@ -555,3 +555,37 @@ it('reports malformed SSE with a fixed message rather than its payload', async (
     cause: expect.any(SyntaxError),
   });
 });
+
+it('maps a mid-body TypeError to network while preserving the transport cause', async () => {
+  const cause = new TypeError('Body reader lost the connection');
+  let reads = 0;
+  vi.stubGlobal(
+    'fetch',
+    async () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (reads++ === 0)
+              controller.enqueue(new TextEncoder().encode(frame({ content: 'Partial.' })));
+            else controller.error(cause);
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      ),
+  );
+  const client = await createModelClient('openai', { key: 'test-key' });
+  const events: TurnEvent[] = [];
+  let failure: unknown;
+  try {
+    for await (const event of client.streamTurn(request, signal())) events.push(event);
+  } catch (error) {
+    failure = error;
+  }
+  expect(events).toEqual([{ type: 'text', delta: 'Partial.' }]);
+  expect(failure).toBeInstanceOf(ProviderError);
+  expect(failure).toEqual(
+    Object.assign(new ProviderError('network', 'openai', 'The provider response stream dropped.'), {
+      cause,
+    }),
+  );
+});

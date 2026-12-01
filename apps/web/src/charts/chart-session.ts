@@ -52,10 +52,10 @@ export interface ChartSession {
     hasUnsavedEdits(): boolean;
     reload(project: StudioProject): boolean | Promise<boolean>;
   }): () => void;
-  /** Saves when the revision still matches, coalescing overlapping edits. */
-  save(project: StudioProject, assistant?: AssistantRecord): Promise<SaveResult>;
-  /** Saves against the latest live revision instead of the last one this editor saw. */
-  overwrite(project: StudioProject, assistant?: AssistantRecord): Promise<SaveResult>;
+  /** Saves when the revision still matches; null clears the assistant record, undefined keeps it. */
+  save(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
+  /** Saves against the latest live revision; null clears the assistant record, undefined keeps it. */
+  overwrite(project: StudioProject, assistant?: AssistantRecord | null): Promise<SaveResult>;
 }
 
 /** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
@@ -117,7 +117,7 @@ async function readLiveMeta(
 interface PendingSave {
   project: StudioProject;
   overwrite: boolean;
-  assistant?: AssistantRecord;
+  assistant?: AssistantRecord | null;
   completion: PromiseWithResolvers<SaveResult>;
 }
 
@@ -140,7 +140,7 @@ export function createChartSession(
   deps: {
     now(): number;
     thumbnail?(spec: SupportedSpec): string | null;
-    assistant?(): AssistantRecord | undefined;
+    assistant?(): AssistantRecord | null | undefined;
     unavailableReason?: string | null;
   } = { now: Date.now },
   location: StoreLocation,
@@ -185,7 +185,7 @@ export function createChartSession(
 
   async function resolveConflict(
     project: StudioProject,
-    assistant?: AssistantRecord,
+    assistant?: AssistantRecord | null,
   ): Promise<SaveResult> {
     try {
       const record = await store.get(id);
@@ -198,7 +198,8 @@ export function createChartSession(
       ) {
         if (
           assistant !== undefined &&
-          JSON.stringify(record.assistant) !== JSON.stringify(parseAssistantRecord(assistant))
+          JSON.stringify(record.assistant ?? null) !==
+            JSON.stringify(assistant === null ? null : parseAssistantRecord(assistant))
         )
           await store.putAssistant(id, assistant);
         revision = record.meta.revision;
@@ -213,7 +214,7 @@ export function createChartSession(
   async function write(
     project: StudioProject,
     overwrite: boolean,
-    assistant?: AssistantRecord,
+    assistant?: AssistantRecord | null,
   ): Promise<SaveResult> {
     let meta: ChartMeta;
     try {

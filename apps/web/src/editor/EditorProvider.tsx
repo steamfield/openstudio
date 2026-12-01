@@ -11,8 +11,8 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
+  useState,
 } from 'react';
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
@@ -182,10 +182,15 @@ function editorStateForRoute(): EditorState {
  * keys, with the authoring drafts around its children.
  */
 export function EditorProvider({ chartId, route, children }: EditorProviderProps): JSX.Element {
-  const [state, dispatch] = useReducer(editorReducer, undefined, editorStateForRoute);
+  const [state, setState] = useState(editorStateForRoute);
   const latestState = useRef(state);
-  // Layout effects run before every passive effect and event handler, so the
-  // commands and autosave always read the committed state.
+  const dispatch = useCallback<Dispatch<EditorAction>>((action) => {
+    const next = editorReducer(latestState.current, action);
+    latestState.current = next;
+    setState(next);
+  }, []);
+  // Commands can run several operations before React renders, and leave-save reads
+  // the final record after the assistant disposes. Both need the dispatched state.
   useLayoutEffect(() => {
     latestState.current = state;
   }, [state]);
@@ -288,6 +293,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
       save,
       flush,
       chartExports,
+      dispatch,
     ],
   );
   const commands = useMemo(() => createCommands(commandDeps), [commandDeps]);

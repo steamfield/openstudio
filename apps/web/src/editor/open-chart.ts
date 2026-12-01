@@ -67,7 +67,7 @@ export function useOpenChart(
           opened,
           {
             now: Date.now,
-            assistant: () => latestState.current.assistant ?? undefined,
+            assistant: () => latestState.current.assistant,
             unavailableReason,
           },
           storeLocation,

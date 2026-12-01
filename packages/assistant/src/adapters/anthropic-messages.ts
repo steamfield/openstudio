@@ -11,7 +11,7 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { lowerTools } from '../schema-lowering';
+import { anthropicRequestBody } from './anthropic-request';
 
 type Block = { content: Record<string, unknown>; arguments?: string };
 type TurnState = {
@@ -233,18 +233,7 @@ async function* streamTurn(
     const stream = await sdk.post<Stream<unknown>>('/v1/messages', {
       signal,
       stream: true,
-      body: {
-        model: request.model,
-        max_tokens: request.maxTokens,
-        system: request.system,
-        stream: true,
-        messages: request.messages.map(({ message }) => message),
-        tools: lowerTools(request.tools, 'anthropic').tools.map(({ name, description, input }) => ({
-          name,
-          description,
-          input_schema: input,
-        })),
-      },
+      body: anthropicRequestBody(request),
     });
     for await (const event of parsedEvents(stream, signal)) {
       signal.throwIfAborted();

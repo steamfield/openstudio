@@ -15,8 +15,8 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { lowerTools } from '../schema-lowering';
 import { completionEvents, type Fields, fields, mergeDelta } from './openai-chat-message';
+import { openAIChatRequestBody } from './openai-chat-request';
 
 function errorKind(
   status: number | undefined,
@@ -97,6 +97,7 @@ class ChatSDK extends OpenAI {
 
 function providerFailure(cause: unknown, profile: ProviderProfile, signal: AbortSignal): never {
   signal.throwIfAborted();
+  if (cause instanceof ProviderError) throw cause;
   const streamJSONError =
     cause instanceof SyntaxError &&
     cause.message === 'Error reading response: malformed server-sent event JSON.';
@@ -118,23 +119,24 @@ function providerFailure(cause: unknown, profile: ProviderProfile, signal: Abort
   throw failure;
 }
 
-function requestBody(request: TurnRequest, profile: ProviderProfile): Fields {
-  return {
-    model: request.model,
-    messages: [
-      { role: 'system', content: request.system },
-      ...request.messages.flatMap(({ message }) => (Array.isArray(message) ? message : [message])),
-    ],
-    tools: lowerTools(request.tools, 'openai').tools.map(({ name, description, input }) => ({
-      type: 'function',
-      function: { name, description, parameters: input },
-    })),
-    stream: true,
-    stream_options: { include_usage: true },
-    ...(profile.id === 'openai'
-      ? { max_completion_tokens: request.maxTokens }
-      : { max_tokens: request.maxTokens }),
-  };
+async function* transportChunks(
+  stream: Stream<unknown>,
+  profile: ProviderProfile,
+  signal: AbortSignal,
+): AsyncGenerator<unknown> {
+  try {
+    yield* stream;
+  } catch (cause) {
+    signal.throwIfAborted();
+    if (!(cause instanceof TypeError)) throw cause;
+    const failure = new ProviderError(
+      'network',
+      profile.id,
+      'The provider response stream dropped.',
+    );
+    failure.cause = cause;
+    throw failure;
+  }
 }
 
 function* checkedEvents(events: TurnEvent[], signal: AbortSignal): Iterable<TurnEvent> {
@@ -150,7 +152,7 @@ async function* streamTurn(
   request: TurnRequest,
   signal: AbortSignal,
 ): AsyncIterable<TurnEvent> {
-  const body = requestBody(request, profile);
+  const body = openAIChatRequestBody(request, profile.id);
   let hasOutput = false;
   try {
     signal.throwIfAborted();
@@ -164,7 +166,7 @@ async function* streamTurn(
     let assistant: Fields = { role: 'assistant', content: null };
     let finish: unknown;
     let usage: Fields = {};
-    for await (const chunk of stream) {
+    for await (const chunk of transportChunks(stream, profile, signal)) {
       signal.throwIfAborted();
       const payload = fields(chunk);
       if (payload.usage) usage = fields(payload.usage);

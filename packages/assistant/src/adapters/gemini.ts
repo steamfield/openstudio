@@ -21,7 +21,7 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { lowerTools } from '../schema-lowering';
+import { geminiRequestBody } from './gemini-request';
 
 interface StreamedTurn {
   native: Content;
@@ -176,30 +176,16 @@ function streamTransport(turn: StreamedTurn): typeof fetch {
 }
 
 function generation(request: TurnRequest, signal: AbortSignal, turn: StreamedTurn) {
-  const tools = lowerTools(request.tools, 'gemini').tools;
   return {
     model: request.model,
     contents: { role: 'user', parts: [] },
     config: {
       abortSignal: signal,
       automaticContinuation: false,
-      systemInstruction: { parts: [{ text: request.system }] },
-      maxOutputTokens: request.maxTokens,
-      tools: tools.length
-        ? [
-            {
-              functionDeclarations: tools.map(({ name, description, input }) => ({
-                name,
-                description,
-                parametersJsonSchema: input,
-              })),
-            },
-          ]
-        : undefined,
-      // The SDK filters outbound fields; native messages must cross the wire unchanged.
+      // extraBody preserves opaque native messages and the shared wire body.
       httpOptions: {
         fetch: streamTransport(turn),
-        extraBody: { contents: request.messages.map(({ message }) => message) },
+        extraBody: geminiRequestBody(request),
       },
     },
   };

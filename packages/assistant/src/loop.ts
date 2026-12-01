@@ -30,6 +30,7 @@ import {
   type ToolDefinition,
   type ToolResult,
   type TurnEvent,
+  type TurnRequest,
 } from './model-client';
 
 /** Outcome returned by the caller's operation runner for one chart edit tool call. */
@@ -139,6 +140,20 @@ function buildToolDefinitions(tools: readonly AssistantTool[]): ToolDefinition[]
   ];
 }
 
+/** Builds a provider turn with the loop's operation and auxiliary tools and token limit. */
+export function buildTurnRequest(
+  options: Pick<ReplyOptions, 'model' | 'system' | 'tools'>,
+  messages: readonly NativeMessage[],
+): TurnRequest {
+  return {
+    model: options.model,
+    system: options.system,
+    messages,
+    tools: buildToolDefinitions(options.tools),
+    maxTokens: REPLY_LIMITS.maxTokens,
+  };
+}
+
 function formatToolError(toolName: string, message: string): string {
   return `${toolName} failed: ${message}`;
 }
@@ -178,21 +193,11 @@ function recordStreamEvent(
 async function streamSingleTurn(
   options: ReplyOptions,
   messages: readonly NativeMessage[],
-  tools: readonly ToolDefinition[],
 ): Promise<StreamTurnOutcome> {
   const toolCalls: ToolCallEvent[] = [];
   let doneEvent: DoneEvent | undefined;
   try {
-    const stream = options.client.streamTurn(
-      {
-        model: options.model,
-        system: options.system,
-        messages,
-        tools,
-        maxTokens: REPLY_LIMITS.maxTokens,
-      },
-      options.signal,
-    );
+    const stream = options.client.streamTurn(buildTurnRequest(options, messages), options.signal);
     for await (const event of stream) {
       if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
       const done = recordStreamEvent(event, options.onEvent, toolCalls);
@@ -356,7 +361,6 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
   });
   if (options.signal.aborted) return halt({ kind: 'stopped' });
 
-  const tools = buildToolDefinitions(options.tools);
   const conversation: NativeMessage[] = [
     ...initialMessages,
     options.client.userMessage(options.request),
@@ -364,7 +368,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
 
   for (let turn = 1; turn <= REPLY_LIMITS.turns; turn += 1) {
     if (options.signal.aborted) return halt({ kind: 'stopped' });
-    const streamed = await streamSingleTurn(options, [...conversation], tools);
+    const streamed = await streamSingleTurn(options, [...conversation]);
     if (streamed.status === 'ended') return halt(streamed.ending);
 
     const { done, toolCalls } = streamed;

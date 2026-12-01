@@ -1,6 +1,6 @@
 /** The assistant's error and ending copy, mapped from RFC 19's Errors table. */
 
-import type { ReplyEnding } from '@openstudio/assistant/loop';
+import { REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
 import { ProviderError, type ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import { KeyStorageError } from './keys/vault';
@@ -44,21 +44,17 @@ function providerErrorCopy(error: ProviderError, label: string): string {
       return `${label} is not answering right now. Try again in a minute, or choose another model.`;
     case 'contextLength':
       return CONTEXT_LENGTH_COPY;
-    case 'badRequest': {
-      const detail = error.message.trim();
-      return detail
-        ? `${label} declined the request: ${quoteSentence(detail)}`
-        : `${label} declined the request.`;
-    }
+    case 'badRequest':
+      return `${label} declined the request. Try again, or choose another model.`;
   }
 }
 
 function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {
   if (which === 'toolCalls') {
-    return 'Stopped after 12 edits. The changes made before that are kept as one step you can undo.';
+    return `Stopped after ${REPLY_LIMITS.toolCalls} edits. The changes made before that are kept as one step you can undo.`;
   }
   if (which === 'turns') {
-    return 'Stopped after 6 steps. The changes made before that are kept as one step you can undo.';
+    return `Stopped after ${REPLY_LIMITS.turns} steps. The changes made before that are kept as one step you can undo.`;
   }
   return 'The reply reached its length limit. Ask the assistant to continue, or undo the changes made so far.';
 }
@@ -107,7 +103,10 @@ export function connectCopy(error: unknown, provider: ProviderId, baseUrl?: stri
       return `${label} is not answering right now. Try again in a minute, or choose another model.`;
     }
     if (error.kind === 'badRequest') {
-      return error.message.trim() || `${label} declined this connection request.`;
+      const detail = error.message.trim();
+      return detail
+        ? `${label} refused this connection: ${quoteSentence(detail)} Check the base URL and model name.`
+        : `${label} declined this connection request.`;
     }
     return providerErrorCopy(error, label);
   }
