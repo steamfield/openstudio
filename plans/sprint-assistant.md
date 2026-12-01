@@ -217,7 +217,7 @@ Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest,
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-regressions.test.ts | | packages/assistant/src/loop.test.ts | agy:gemini-4-neon | pending | | |
+| a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-regressions.test.ts | | packages/assistant/src/loop.test.ts | agy:gemini-4-neon | running | foreman/assistant-2a | |
 | b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-regressions.test.ts | | packages/assistant/src/adapters/openai-chat.test.ts | codex:gpt-6.1-sol | pending | | |
 | c | M | packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/anthropic-regressions.test.ts | | packages/assistant/src/adapters/anthropic-messages.test.ts | codex:gpt-6.1-sol | pending | | |
 | d | M | packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-regressions.test.ts | | packages/assistant/src/adapters/gemini.test.ts | codex:gpt-6.1-sol | pending | | |
