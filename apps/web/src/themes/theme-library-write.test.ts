@@ -1,0 +1,361 @@
+import 'fake-indexeddb/auto';
+import { readFileSync } from 'node:fs';
+import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
+import { encodeFontData } from '@openstudio/core/theme/files';
+import { ThemeFormatError } from '@openstudio/core/theme/parse';
+import type { StudioTheme } from '@openstudio/core/theme/types';
+import { StoreFullError } from '@openstudio/library/errors';
+import { wrap } from 'idb';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { createMemoryThemeStore, openThemeStore, THEMES_DB } from '../store/open-theme-store';
+import {
+  StaleThemeError,
+  ThemeAssetMissingError,
+  ThemeNotAllowedError,
+  ThemeNotFoundError,
+} from '../store/theme-errors';
+import type { ThemeStore } from '../store/theme-types';
+import { failThemeWrites, seedRawThemes } from '../test/storage';
+import { onThemeChange, type ThemeEvent } from './theme-events';
+import {
+  deleteTheme,
+  duplicateTheme,
+  exportThemeFile,
+  importTheme,
+  listThemes,
+  openTheme,
+  planThemeImport,
+  readThemeFile,
+  saveTheme,
+  setDefaultTheme,
+  themeIdFor,
+  uploadFont,
+} from './theme-library';
+
+const bytes = new Uint8Array(
+  readFileSync(new URL('../assets/fonts/IBMPlexMono-Regular.woff2', import.meta.url)),
+);
+function custom(): StudioTheme {
+  return {
+    format: 'openstudio-theme',
+    version: 1,
+    id: 'herald',
+    name: 'Herald',
+    config: { colors: { categorical: ['#123456', '#abcdef'] } },
+    fonts: [],
+    footer: { attribution: true },
+  };
+}
+const fileBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+async function hash(data: Uint8Array) {
+  return Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(data))),
+    (byte) => byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+async function fontTheme(store: ThemeStore) {
+  const assetId = await uploadFont(store, new Blob([bytes]));
+  return {
+    ...custom(),
+    fonts: [
+      {
+        family: 'Herald Sans',
+        weight: '400',
+        style: 'normal',
+        assetId,
+        data: encodeFontData(bytes),
+      },
+    ],
+  } satisfies StudioTheme;
+}
+for (const kind of ['memory', 'indexeddb'] as const)
+  describe(kind, () => {
+    async function setup() {
+      const factory = new IDBFactory();
+      const store =
+        kind === 'memory' ? createMemoryThemeStore() : (await openThemeStore(factory)).themes;
+      const events: ThemeEvent[] = [];
+      onTestFinished(onThemeChange((event) => events.push(event)));
+      return { store, factory, events };
+    }
+    it('saves without embedded data, returns complete metadata and announces only successful writes', async () => {
+      const { store, events } = await setup();
+      const theme = await fontTheme(store);
+      const original = structuredClone(theme);
+      const time = Date.now();
+      vi.spyOn(Date, 'now').mockReturnValue(time);
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      const meta = await saveTheme(store, theme, null);
+      expect(meta).toEqual({
+        id: 'herald',
+        name: 'Herald',
+        revision: 1,
+        updatedAt: time,
+        status: 'ok',
+        assetIds: [theme.fonts[0].assetId],
+        editable: true,
+      });
+      const stored = { ...theme, fonts: theme.fonts.map(({ data: _data, ...font }) => font) };
+      expect(await store.get('herald')).toEqual({ meta, body: JSON.stringify(stored) });
+      expect(theme).toEqual(original);
+      const changed = { ...theme, name: 'Changed' };
+      await expect(saveTheme(store, changed, 0)).rejects.toMatchObject({
+        name: 'StaleThemeError',
+        current: meta,
+      });
+      await expect(saveTheme(store, changed, 0)).rejects.toBeInstanceOf(StaleThemeError);
+      expect(await store.get('herald')).toEqual({ meta, body: JSON.stringify(stored) });
+      await expect(saveTheme(store, BUILT_IN_THEMES[0], null)).rejects.toThrowError(
+        new ThemeNotAllowedError(),
+      );
+      expect(events).toEqual([{ type: 'themeChanged', id: 'herald' }]);
+      expect(await openTheme(store, 'herald')).toEqual({ kind: 'stored', theme: stored, meta });
+      expect(await openTheme(store, 'clarity')).toEqual({
+        kind: 'built-in',
+        theme: BUILT_IN_THEMES[0],
+      });
+      expect(await openTheme(store, 'missing')).toEqual({ kind: 'missing' });
+    });
+    it('duplicates built-ins with stable collision names and preserves shared assets after deletion', async () => {
+      const { store } = await setup();
+      const first = await duplicateTheme(store, BUILT_IN_THEMES[0]);
+      const second = await duplicateTheme(store, BUILT_IN_THEMES[0]);
+      expect([first.theme, second.theme]).toEqual([
+        { ...BUILT_IN_THEMES[0], id: 'copy-of-clarity', name: 'Copy of Clarity' },
+        { ...BUILT_IN_THEMES[0], id: 'copy-of-clarity-2', name: 'Copy of Clarity' },
+      ]);
+      expect((await listThemes(store)).themes.map(({ theme }) => theme)).toEqual([
+        ...BUILT_IN_THEMES,
+        first.theme,
+        second.theme,
+      ]);
+      const theme = await fontTheme(store);
+      const meta = await saveTheme(store, theme, null);
+      const copy = await duplicateTheme(store, theme, 'Herald Sport');
+      expect(copy.theme).toEqual({
+        ...theme,
+        id: 'herald-sport',
+        name: 'Herald Sport',
+        fonts: theme.fonts.map(({ data: _data, ...font }) => font),
+      });
+      await deleteTheme(store, theme.id, meta.revision);
+      const asset = await store.getAsset(theme.fonts[0].assetId);
+      if (!asset) throw new Error('The shared font was collected');
+      expect(new Uint8Array(await asset.arrayBuffer())).toEqual(bytes);
+    });
+    it('deletes with revision checks, clears only its own default and announces successful changes', async () => {
+      const { store, events } = await setup();
+      const { theme, meta } = await duplicateTheme(store, BUILT_IN_THEMES[0]);
+      await setDefaultTheme(store, 'broadsheet');
+      await expect(deleteTheme(store, theme.id, 0)).rejects.toBeInstanceOf(StaleThemeError);
+      await deleteTheme(store, theme.id, meta.revision);
+      expect(await store.getDefaultId()).toBe('broadsheet');
+      const next = await duplicateTheme(store, BUILT_IN_THEMES[0]);
+      await setDefaultTheme(store, next.theme.id);
+      await deleteTheme(store, next.theme.id, next.meta.revision);
+      expect(await store.getDefaultId()).toBeNull();
+      expect((await listThemes(store)).themes.map(({ theme }) => theme)).toEqual(BUILT_IN_THEMES);
+      await expect(deleteTheme(store, next.theme.id, next.meta.revision)).rejects.toBeInstanceOf(
+        ThemeNotFoundError,
+      );
+      expect(events).toEqual([
+        { type: 'themeChanged', id: theme.id },
+        { type: 'defaultChanged' },
+        { type: 'themeChanged', id: theme.id },
+        { type: 'themeChanged', id: next.theme.id },
+        { type: 'defaultChanged' },
+        { type: 'themeChanged', id: next.theme.id },
+      ]);
+    });
+    it('plans additions, identical content and each kind of collision including reserved ids', async () => {
+      const { store } = await setup();
+      const theme = await fontTheme(store);
+      expect(await planThemeImport(store, theme)).toEqual({ kind: 'add', theme });
+      const meta = await saveTheme(store, theme, null);
+      expect(await planThemeImport(store, theme)).toEqual({ kind: 'same', theme });
+      // JSON property order has no meaning in the theme format.
+      const { name, ...rest } = theme;
+      expect(await planThemeImport(store, { name, ...rest })).toEqual({ kind: 'same', theme });
+      const differentBytes = new Uint8Array(bytes);
+      differentBytes[differentBytes.length - 1] ^= 1;
+      for (const changed of [
+        { ...theme, config: { colors: { categorical: ['#654321', '#abcdef'] } } },
+        { ...theme, name: 'Herald Sport' },
+        {
+          ...theme,
+          fonts: [
+            {
+              ...theme.fonts[0],
+              assetId: await hash(differentBytes),
+              data: encodeFontData(differentBytes),
+            },
+          ],
+        },
+      ])
+        expect(await planThemeImport(store, changed)).toEqual({
+          kind: 'collision',
+          theme: changed,
+          existing: meta,
+          canReplace: true,
+        });
+      const builtin = BUILT_IN_THEMES[0];
+      expect(await planThemeImport(store, builtin)).toEqual({ kind: 'same', theme: builtin });
+      const changed = { ...builtin, name: 'Other' };
+      expect(await planThemeImport(store, changed)).toEqual({
+        kind: 'collision',
+        theme: changed,
+        existing: null,
+        canReplace: false,
+      });
+    });
+    it('imports assets by their bytes, replaces at the planned revision, copies, and round-trips exports', async () => {
+      const { store } = await setup();
+      const source = await readThemeFile(
+        fileBytes({
+          ...custom(),
+          fonts: [
+            {
+              family: 'Herald Sans',
+              weight: '400',
+              style: 'normal',
+              assetId: 'untrusted',
+              data: encodeFontData(bytes),
+            },
+          ],
+        }),
+      );
+      expect(source.fonts[0].assetId).toBe(await hash(bytes));
+      const first = await importTheme(store, { kind: 'add', theme: source }, 'add');
+      const modified = { ...source, config: { colors: { categorical: ['#654321', '#abcdef'] } } };
+      const plan = await planThemeImport(store, modified);
+      if (plan.kind !== 'collision') throw new Error('Expected a collision');
+      const replaced = await importTheme(store, plan, 'replace');
+      expect(replaced.meta.revision).toBe(first.meta.revision + 1);
+      expect(replaced.theme.config).toEqual(modified.config);
+      expect(replaced.meta.assetIds).toEqual([await hash(bytes)]);
+      const beforeCopy = await store.get('herald');
+      const copy = await importTheme(store, plan, 'copy');
+      expect(copy.theme).toEqual({
+        ...replaced.theme,
+        id: 'copy-of-herald',
+        name: 'Copy of Herald',
+      });
+      expect(await store.get('herald')).toEqual(beforeCopy);
+      const exported = await exportThemeFile(store, replaced.theme);
+      expect(exported.name).toBe('herald.theme.json');
+      expect(await readThemeFile(exported.bytes)).toEqual({ ...modified, fonts: source.fonts });
+      await expect(importTheme(store, plan, 'replace')).rejects.toBeInstanceOf(StaleThemeError);
+      const missing = { ...custom(), fonts: [{ ...source.fonts[0], assetId: 'absent' }] };
+      await expect(exportThemeFile(store, missing)).rejects.toThrowError(
+        new ThemeAssetMissingError(['absent']),
+      );
+      const reserved = { ...BUILT_IN_THEMES[0], name: 'Modified' };
+      await expect(
+        importTheme(
+          store,
+          { kind: 'collision', theme: reserved, existing: null, canReplace: false },
+          'replace',
+        ),
+      ).rejects.toBeInstanceOf(ThemeNotAllowedError);
+    });
+  });
+
+it('makes bounded slugs and resolves collisions including built-ins', () => {
+  expect([
+    themeIdFor('Herald Sport!', new Set()),
+    themeIdFor('Clarity', new Set()),
+    themeIdFor('!!!', new Set()),
+    themeIdFor('a'.repeat(60), new Set()),
+    themeIdFor(`${'a'.repeat(39)} zz`, new Set()),
+    themeIdFor('Herald', new Set(['herald', 'herald-2'])),
+    themeIdFor('a'.repeat(60), new Set(['a'.repeat(40)])),
+  ]).toEqual([
+    'herald-sport',
+    'clarity-2',
+    'theme',
+    'a'.repeat(40),
+    'a'.repeat(39),
+    'herald-3',
+    `${'a'.repeat(38)}-2`,
+  ]);
+});
+it.each([
+  new Uint8Array([255]),
+  new TextEncoder().encode('{bad'),
+])('refuses malformed UTF-8 or JSON with the file sentence', async (data) => {
+  await expect(readThemeFile(data)).rejects.toThrowError(
+    new ThemeFormatError(
+      'This file is not a theme file. Choose a .theme.json file exported from OpenStudio.',
+    ),
+  );
+});
+it('refuses oversized theme files before parsing', async () => {
+  await expect(readThemeFile(new Uint8Array(12 * 1024 * 1024 + 1))).rejects.toThrowError(
+    new ThemeFormatError('This file is too large to be a theme file.'),
+  );
+});
+it('preserves parser refusals and names missing or invalid embedded data', async () => {
+  await expect(readThemeFile(fileBytes({ ...custom(), format: 'other' }))).rejects.toThrowError(
+    'The theme\'s "format" field must be "openstudio-theme".',
+  );
+  const font = { family: 'Herald Sans', weight: '400', style: 'normal', assetId: 'untrusted' };
+  await expect(
+    readThemeFile(fileBytes({ ...custom(), fonts: [{ ...font, family: 'Herald;}' }] })),
+  ).rejects.toThrowError(/fonts.0.family/);
+  await expect(readThemeFile(fileBytes({ ...custom(), fonts: [font] }))).rejects.toThrowError(
+    'The theme\'s "fonts.0.data" field must hold the font file.',
+  );
+  await expect(
+    readThemeFile(fileBytes({ ...custom(), fonts: [{ ...font, data: 'bad!' }] })),
+  ).rejects.toThrowError('The theme\'s "fonts.0.data" field must be base64 WOFF2 data.');
+});
+it('opens damaged and newer stored records as unreadable', async () => {
+  const factory = new IDBFactory();
+  const { themes } = await openThemeStore(factory);
+  const meta = {
+    id: 'herald',
+    name: 'Herald',
+    revision: 1,
+    updatedAt: 100,
+    status: 'ok',
+    assetIds: [],
+    editable: true,
+  } as const;
+  for (const body of ['{bad', '{"version":2}']) {
+    await seedRawThemes([{ meta: { ...meta, assetIds: [] }, body }], factory);
+    const record = await themes.get('herald');
+    expect(await openTheme(themes, 'herald')).toEqual({ kind: 'unreadable', meta: record?.meta });
+  }
+});
+it('propagates quota refusals without announcing writes', async () => {
+  const { themes } = await openThemeStore(new IDBFactory());
+  const events: ThemeEvent[] = [];
+  onTestFinished(onThemeChange((event) => events.push(event)));
+  failThemeWrites();
+  await expect(saveTheme(themes, custom(), null)).rejects.toBeInstanceOf(StoreFullError);
+  await expect(setDefaultTheme(themes, 'clarity')).rejects.toBeInstanceOf(StoreFullError);
+  await expect(uploadFont(themes, new Blob([bytes]))).rejects.toBeInstanceOf(StoreFullError);
+  expect(events).toEqual([]);
+  expect(await themes.list()).toEqual([]);
+});
+it('refuses non-WOFF2 uploads without storing an asset', async () => {
+  const store = createMemoryThemeStore();
+  const data = new Uint8Array([0, 1, 0, 0]);
+  await expect(uploadFont(store, new Blob([data]))).rejects.toMatchObject({ reason: 'not-woff2' });
+  expect(await store.getAsset(await hash(data))).toBeNull();
+});
+it('refuses export if an asset disappeared from IndexedDB', async () => {
+  const factory = new IDBFactory();
+  const { themes } = await openThemeStore(factory);
+  const theme = await fontTheme(themes);
+  await saveTheme(themes, theme, null);
+  const db = await wrap(factory.open(THEMES_DB));
+  if (!db) throw new Error('No database');
+  await db.delete('themeAssets', theme.fonts[0].assetId);
+  db.close();
+  await expect(exportThemeFile(themes, theme)).rejects.toThrowError(
+    new ThemeAssetMissingError([theme.fonts[0].assetId]),
+  );
+});
