@@ -122,10 +122,14 @@ export const builtInRows = [
   'WireBuilt in',
   'High contrastBuilt in',
 ];
-export async function drop(studio: Awaited<ReturnType<typeof renderStudio>>, files: File[]) {
+export async function drop(
+  studio: Awaited<ReturnType<typeof renderStudio>>,
+  files: File[],
+  sectionTitle = 'Drop WOFF2 files here',
+) {
   const transfer = new DataTransfer();
   for (const file of files) transfer.items.add(file);
-  const target = await studio.getByText('Drop WOFF2 files here', { exact: true }).findElement();
+  const target = await studio.getByText(sectionTitle, { exact: true }).findElement();
   target.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer }));
 }
 

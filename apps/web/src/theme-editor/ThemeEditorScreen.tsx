@@ -25,6 +25,7 @@ import {
 import { Badge, Button, Checkbox, Dialog, Field, Menu, Notice, Segmented, TextField } from '../ui';
 import { DeleteThemeDialog } from './DeleteThemeDialog';
 import { ImportThemeDialog } from './ImportThemeDialog';
+import { BrandSection } from './sections/BrandSection';
 import { ColorsSection } from './sections/ColorsSection';
 import { FontUpload, fontFamilyError } from './sections/FontUpload';
 import { FooterSection } from './sections/FooterSection';
@@ -39,7 +40,9 @@ const EMPTY_FONTS: ThemeAssetFont[] = [];
 export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) {
   const { themes: store, themesUnavailableReason } = useThemeStore();
   const { store: charts } = useChartStore();
-  const [uploading, setUploading] = useState(false);
+  const [uploadingFonts, setUploadingFonts] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const uploading = uploadingFonts || uploadingLogo;
   const draft = useThemeDraft(uploading);
   const { accept, dirtyRef } = draft;
   const acceptRef = useRef(accept);
@@ -256,8 +259,17 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
       if (draft.saved) copy(draft.saved);
     });
   }
+  function saveBlocked(theme: StudioTheme) {
+    return (
+      busy ||
+      uploading ||
+      !theme.name.trim() ||
+      (Boolean(theme.config.logo) && !theme.config.logo?.alt?.trim()) ||
+      theme.fonts.some((font) => fontFamilyError(font.family))
+    );
+  }
   function save() {
-    if (!draft.draft?.name.trim() || uploading) return;
+    if (!draft.draft || saveBlocked(draft.draft)) return;
     const theme = draft.draft;
     void action(async () => {
       const saved = await saveTheme(store, theme, meta?.revision ?? null);
@@ -382,14 +394,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                           Reload theme
                         </Button>
                       )}
-                      <Button
-                        onPress={() => copy(theme)}
-                        isDisabled={
-                          uploading ||
-                          !theme.name.trim() ||
-                          theme.fonts.some((font) => fontFamilyError(font.family))
-                        }
-                      >
+                      <Button onPress={() => copy(theme)} isDisabled={saveBlocked(theme)}>
                         Save as a copy
                       </Button>
                     </>
@@ -524,9 +529,16 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                     attested={attested}
                     onAttestedChange={setAttested}
                     uploadEpoch={draft.uploadEpoch}
-                    onUploadingChange={setUploading}
+                    onUploadingChange={setUploadingFonts}
                   />
                 </TypographySection>
+                <BrandSection
+                  key={theme.id}
+                  theme={theme}
+                  disabled={readonly || busy}
+                  onChange={draft.setDraft}
+                  onUploadingChange={setUploadingLogo}
+                />
                 <ColorsSection
                   theme={theme}
                   disabled={readonly || busy}
@@ -556,13 +568,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                     <Button
                       variant="primary"
                       onPress={save}
-                      isDisabled={
-                        !draft.dirty ||
-                        busy ||
-                        uploading ||
-                        !theme.name.trim() ||
-                        theme.fonts.some((font) => fontFamilyError(font.family))
-                      }
+                      isDisabled={!draft.dirty || saveBlocked(theme)}
                     >
                       Save theme
                     </Button>

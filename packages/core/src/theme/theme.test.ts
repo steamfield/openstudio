@@ -28,6 +28,120 @@ const herald: StudioTheme = {
 };
 
 describe('theme bodies and files', () => {
+  const png =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQEBAAAABkADEogkG3AAAAAElFTkSuQmCC';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><text>é</text></svg>';
+  const pngBytes = atob(png.slice(png.indexOf(',') + 1));
+  const pngAtLimit = `data:image/png;base64,${btoa(pngBytes.padEnd(200 * 1024, '\0'))}`;
+  const largeSvg = `<svg xmlns="http://www.w3.org/2000/svg"><text>${'é'.repeat(110 * 1024)}</text></svg>`;
+
+  it.each([
+    ['PNG', png],
+    ['percent-encoded SVG', `data:image/svg+xml,${encodeURIComponent(svg)}`],
+    [
+      'base64 SVG',
+      `data:image/svg+xml;charset=UTF-8;base64,${btoa(Array.from(new TextEncoder().encode(svg), (byte) => String.fromCharCode(byte)).join(''))}`,
+    ],
+    ['PNG at the decoded 200 KB limit', pngAtLimit],
+  ])('accepts a %s logo and preserves the complete theme', (_kind, src) => {
+    const theme = {
+      ...herald,
+      config: { ...herald.config, logo: { src, height: 24, alt: 'Herald' } },
+    };
+    expect(parseTheme(JSON.parse(JSON.stringify(theme)))).toEqual(theme);
+  });
+
+  it.each([
+    ['javascript URL', 'javascript:alert(1)'],
+    ['JPEG data URL', 'data:image/jpeg;base64,/9j/'],
+    ['201 KB PNG', `data:image/png;base64,${btoa(pngBytes.padEnd(201 * 1024, '\0'))}`],
+    ['SVG over 200 KB in UTF-8 bytes', `data:image/svg+xml,${encodeURIComponent(largeSvg)}`],
+    ['invalid base64 SVG', 'data:image/svg+xml;base64,%%%'],
+    ['invalid percent encoding', 'data:image/svg+xml,%FF'],
+    ['non-text source', 123],
+    ['missing source', undefined],
+    ['PNG without its signature', 'data:image/png;base64,AAAA'],
+    ['PNG with an incorrect signature', `data:image/png;base64,${btoa(`X${pngBytes.slice(1)}`)}`],
+    [
+      'SVG with invalid UTF-8',
+      `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg"><text>\xff</text></svg>')}`,
+    ],
+    ['PNG without IHDR', `data:image/png;base64,${btoa(pngBytes.replace('IHDR', 'JUNK'))}`],
+    ['SVG text payload', 'data:image/svg+xml,hello'],
+    [
+      'SVG namespace only inside an attribute value',
+      `data:image/svg+xml,<svg note=" xmlns='http://www.w3.org/2000/svg'"/>`,
+    ],
+    ['SVG with the wrong namespace', 'data:image/svg+xml,<svg xmlns="urn:wrong"/>'],
+    [
+      'SVG nested in another root',
+      'data:image/svg+xml,<root><svg xmlns="http://www.w3.org/2000/svg"/></root>',
+    ],
+  ])('refuses a logo with a %s', (_kind, src) => {
+    expect(() =>
+      parseTheme({ ...herald, config: { logo: { src, height: 24, alt: 'Herald' } } }),
+    ).toThrowError(
+      new ThemeFormatError(
+        'The theme\'s "config.logo.src" field must be a PNG or SVG data URL up to 200 KB.',
+      ),
+    );
+  });
+
+  it.each([8, 96])('accepts logo height %s at the inclusive bounds', (height) => {
+    const theme = { ...herald, config: { logo: { src: png, height, alt: 'Herald' } } };
+    expect(parseTheme(theme)).toEqual(theme);
+  });
+
+  it('accepts an SVG root after an XML declaration and comment', () => {
+    const theme = {
+      ...herald,
+      config: {
+        logo: {
+          src: `data:image/svg+xml,<?xml version="1.0"?><!-- logo -->${svg}`,
+          height: 24,
+          alt: 'Herald',
+        },
+      },
+    };
+    expect(parseTheme(theme)).toEqual(theme);
+  });
+
+  it.each([
+    [
+      'height below the minimum',
+      { height: 7 },
+      'config.logo.height',
+      'must be a number from 8 to 96',
+    ],
+    [
+      'height above the maximum',
+      { height: 97 },
+      'config.logo.height',
+      'must be a number from 8 to 96',
+    ],
+    ['zero height', { height: 0 }, 'config.logo.height', 'must be a positive number'],
+    [
+      'unknown position',
+      { position: 'middle' },
+      'config.logo.position',
+      'must be top-left, top-right, bottom-left or bottom-right',
+    ],
+    ['missing description', { alt: undefined }, 'config.logo.alt', 'must be nonempty text'],
+    ['blank description', { alt: '   ' }, 'config.logo.alt', 'must be nonempty text'],
+  ])('refuses a logo with %s', (_kind, fields, path, problem) => {
+    expect(() =>
+      parseTheme({
+        ...herald,
+        config: { logo: { src: png, height: 24, alt: 'Herald', ...fields } },
+      }),
+    ).toThrowError(new ThemeFormatError(`The theme's "${path}" field ${problem}.`));
+  });
+
+  it('accepts a cleared inherited logo', () => {
+    const theme = { ...herald, config: { ...herald.config, logo: null } };
+    expect(parseTheme(theme)).toEqual(theme);
+  });
+
   it('reads two fonts and preserves embedded font data through JSON', () => {
     expect(parseTheme(JSON.parse(JSON.stringify(herald)))).toEqual(herald);
   });

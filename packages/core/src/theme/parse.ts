@@ -1,5 +1,6 @@
 /** Validates a theme body or theme file into a StudioTheme. */
 
+import { isSafeLogoSource } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { ProjectFormatError } from '../errors';
 import { isPlainObject } from '../project-format/fields';
@@ -7,6 +8,53 @@ import type { StudioTheme } from './types';
 
 /** A theme body or file that is not a valid theme; the message names the field. */
 export class ThemeFormatError extends ProjectFormatError {}
+
+/** Largest decoded logo a theme takes (200 KB). */
+export const MAX_LOGO_BYTES = 200 * 1024;
+
+/** Validates logo data independently of an in-progress theme draft. @throws {ThemeFormatError} */
+export function checkThemeLogo(src: unknown): void {
+  const message =
+    'The theme\'s "config.logo.src" field must be a PNG or SVG data URL up to 200 KB.';
+  if (typeof src !== 'string' || !isSafeLogoSource(src)) throw new ThemeFormatError(message);
+  const comma = src.indexOf(',');
+  const payload = src.slice(comma + 1);
+  let bytes: Uint8Array;
+  try {
+    bytes = src.slice(0, comma).endsWith(';base64')
+      ? Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
+      : new TextEncoder().encode(decodeURIComponent(payload));
+  } catch (cause) {
+    throw new ThemeFormatError(message, { cause });
+  }
+  if (bytes.byteLength > MAX_LOGO_BYTES) throw new ThemeFormatError(message);
+  if (src.startsWith('data:image/png;')) {
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (
+      bytes.length < 33 ||
+      !signature.every((byte, index) => bytes[index] === byte) ||
+      new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(8) !== 13 ||
+      String.fromCharCode(...bytes.subarray(12, 16)) !== 'IHDR'
+    )
+      throw new ThemeFormatError(message);
+  } else {
+    let svg: string;
+    try {
+      svg = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch (cause) {
+      throw new ThemeFormatError(message, { cause });
+    }
+    const root = svg
+      .replace(/^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*/, '')
+      .match(/^<svg(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>/);
+    const namespace =
+      root &&
+      Array.from(root[1].matchAll(/(?:^|\s)([\w:.-]+)\s*=\s*(["'])([\s\S]*?)\2/g)).find(
+        (attribute) => attribute[1] === 'xmlns',
+      )?.[3];
+    if (namespace !== 'http://www.w3.org/2000/svg') throw new ThemeFormatError(message);
+  }
+}
 
 function refuse(path: string, problem: string): never {
   throw new ThemeFormatError(`The theme's "${path}" field ${problem}.`);
@@ -31,6 +79,7 @@ function checkTheme(value: unknown): asserts value is StudioTheme {
     refuse('id', 'may use only lowercase letters, digits and hyphens');
   if (typeof theme.name !== 'string' || !theme.name.trim()) refuse('name', 'must be nonempty text');
   const config = object(theme.config, 'config');
+  if (isPlainObject(config.logo)) checkThemeLogo(config.logo.src);
   const { errors } = validateSpec({
     mark: 'bar',
     data: [{ category: 'A', value: 1 }],
@@ -48,10 +97,19 @@ function checkTheme(value: unknown): asserts value is StudioTheme {
       .filter(Boolean)
       .map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'))
       .join('.');
-    const message = error.message.startsWith(`${error.path} `)
-      ? error.message.slice(error.path.length + 1)
-      : error.message;
+    const dottedPath = path ? `theme.${path}` : 'theme';
+    const prefix = [error.path, dottedPath].find((prefix) =>
+      error.message.startsWith(`${prefix} `),
+    );
+    const message = prefix ? error.message.slice(prefix.length + 1) : error.message;
     refuse(path ? `config.${path}` : 'config', message.replace(/\.$/, ''));
+  }
+  if (isPlainObject(config.logo)) {
+    const logo = config.logo;
+    if (typeof logo.height !== 'number' || logo.height < 8 || logo.height > 96)
+      refuse('config.logo.height', 'must be a number from 8 to 96');
+    if (typeof logo.alt !== 'string' || !logo.alt.trim())
+      refuse('config.logo.alt', 'must be nonempty text');
   }
   if (!Array.isArray(theme.fonts) || theme.fonts.length > 4)
     refuse('fonts', 'must be a list of at most four fonts');

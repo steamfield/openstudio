@@ -40,11 +40,18 @@ function SheetChart({ spec, dark }: { spec: SupportedSpec; dark: boolean }) {
     <>
       {error && <Notice tone="danger" title={error} />}
       {'type' in spec && spec.type === 'map' ? (
-        <div className="h-80 min-w-0">
+        <div className="h-96 min-w-0">
           <div ref={host} className="studio-chart font-chart h-full min-w-0" />
         </div>
       ) : (
-        <div ref={host} className="studio-chart font-chart min-h-64 min-w-0" />
+        <div
+          ref={host}
+          className={
+            'type' in spec
+              ? 'studio-chart font-chart min-w-0'
+              : 'studio-chart font-chart min-h-96 min-w-0'
+          }
+        />
       )}
     </>
   );
@@ -88,6 +95,14 @@ export function ThemeSheet({
     () =>
       themeSheetSpecs.map((sample) => ({
         ...sample,
+        ...(theme.config.chrome?.source?.prefix && typeof sample.chrome?.source === 'string'
+          ? {
+              chrome: {
+                ...sample.chrome,
+                source: sample.chrome.source.replace(/^Source:/i, '').trim(),
+              },
+            }
+          : {}),
         theme: theme.config,
         watermark: theme.footer.attribution,
       })),

@@ -6,6 +6,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { openThemeStore } from '../store/open-theme-store';
 import { failThemeWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { PNG_LOGO } from '../test/theme-brand';
 import { themeFileInput } from '../test/theme-import';
 import { saveTheme } from '../themes/theme-library';
 
@@ -226,6 +227,63 @@ test('an invalid file shows the parser refusal and allows choosing another', asy
     .element(dialog.getByRole('button', { name: 'Import theme', exact: true }))
     .toBeEnabled();
   await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+});
+
+test('a theme file with a JPEG logo is refused with the exact logo field error', async () => {
+  const studio = await openMissing();
+  const dialog = await upload(studio, {
+    ...herald,
+    config: {
+      ...herald.config,
+      logo: { src: 'data:image/jpeg;base64,/9j/', height: 24, alt: 'Herald' },
+    },
+  });
+  await expect
+    .element(dialog.getByText('This file cannot be imported', { exact: true }))
+    .toBeVisible();
+  expect(
+    dialog
+      .getByRole('alert')
+      .elements()
+      .map((notice) => notice.textContent),
+  ).toEqual([
+    'This file cannot be importedThe theme\'s "config.logo.src" field must be a PNG or SVG data URL up to 200 KB.',
+  ]);
+  await expect
+    .element(dialog.getByRole('button', { name: 'Import theme', exact: true }))
+    .toBeDisabled();
+  expect(await (await openThemeStore()).themes.list()).toEqual([]);
+});
+
+test.each([
+  {
+    kind: 'zero height',
+    fields: { height: 0 },
+    message: 'The theme\'s "config.logo.height" field must be a positive number.',
+  },
+  {
+    kind: 'unknown position',
+    fields: { position: 'middle' },
+    message:
+      'The theme\'s "config.logo.position" field must be top-left, top-right, bottom-left or bottom-right.',
+  },
+])('a theme file with $kind shows the exact logo refusal', async ({ fields, message }) => {
+  const studio = await openMissing();
+  const dialog = await upload(studio, {
+    ...herald,
+    config: { ...herald.config, logo: { src: PNG_LOGO, height: 24, alt: 'Herald', ...fields } },
+  });
+  await expect.element(dialog.getByText(message, { exact: true })).toBeVisible();
+  expect(
+    dialog
+      .getByRole('alert')
+      .elements()
+      .map((notice) => notice.textContent),
+  ).toEqual([`This file cannot be imported${message}`]);
+  await expect
+    .element(dialog.getByRole('button', { name: 'Import theme', exact: true }))
+    .toBeDisabled();
+  expect(await (await openThemeStore()).themes.list()).toEqual([]);
 });
 
 test('copy preserves the original and adds a separately named theme', async () => {
