@@ -183,17 +183,15 @@ function editorStateForRoute(): EditorState {
  */
 export function EditorProvider({ chartId, route, children }: EditorProviderProps): JSX.Element {
   const [state, setState] = useState(editorStateForRoute);
+  // The reducer runs here rather than in React so latestState always holds the dispatched
+  // state: commands can run several operations before React renders, and leave-save reads
+  // the final record after the assistant disposes.
   const latestState = useRef(state);
   const dispatch = useCallback<Dispatch<EditorAction>>((action) => {
     const next = editorReducer(latestState.current, action);
     latestState.current = next;
     setState(next);
   }, []);
-  // Commands can run several operations before React renders, and leave-save reads
-  // the final record after the assistant disposes. Both need the dispatched state.
-  useLayoutEffect(() => {
-    latestState.current = state;
-  }, [state]);
   const previewRef = useRef<PreviewHandle | null>(null);
   const { store, unavailableReason, location: storeLocation } = useChartStore();
   const { themes } = useThemeStore();

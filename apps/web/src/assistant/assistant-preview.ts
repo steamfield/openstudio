@@ -26,6 +26,8 @@ export interface PreviewRequest {
   nativeMessages: readonly NativeMessage[];
   request: string;
   context?: SendContext;
+  /** The connected client's own user-message builder, so the preview wraps text as the wire does. */
+  userMessage?(text: string): NativeMessage;
 }
 
 function parseOptionalRef(selected?: string): ChartRef | undefined {
@@ -59,7 +61,8 @@ export function buildTurnMessage(
   return { built, text };
 }
 
-function userMessageForPreview(provider: ProviderId, text: string): NativeMessage {
+// Used only before a connection exists, when no client can wrap the text itself.
+function unconnectedUserMessage(provider: ProviderId, text: string): NativeMessage {
   const adapter = PROVIDERS[provider].adapter;
   if (adapter === 'gemini') return { provider, message: { role: 'user', parts: [{ text }] } };
   return { provider, message: { role: 'user', content: text } };
@@ -107,7 +110,8 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
   const provider: ProviderId =
     input.connection.state === 'connected' ? input.connection.key.provider : 'openrouter';
   const model = input.connection.state === 'connected' ? input.connection.model : '';
-  const messages = [...input.nativeMessages, userMessageForPreview(provider, text)];
+  const userMessage = input.userMessage?.(text) ?? unconnectedUserMessage(provider, text);
+  const messages = [...input.nativeMessages, userMessage];
   const turn = buildTurnRequest(
     { model, system: SYSTEM_PROMPT, tools: assistantTools() },
     messages,

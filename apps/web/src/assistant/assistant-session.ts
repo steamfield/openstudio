@@ -334,6 +334,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (disposed) return;
     stop();
     if (activeReplyId !== null) {
+      // The stopped copy names no provider, so any id gives the same sentence.
       transcript = endReply(
         transcript,
         activeReplyId,
@@ -734,6 +735,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function preview(request: string, context?: SendContext): SentPreview {
+    const client = activeClient;
     return buildSentPreview({
       project: deps.commands.getState().history.present,
       sendRows,
@@ -741,6 +743,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       nativeMessages,
       request,
       context,
+      ...(client === null ? {} : { userMessage: (text: string) => client.userMessage(text) }),
     });
   }
 

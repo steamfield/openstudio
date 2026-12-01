@@ -153,6 +153,9 @@ export function createChartSession(
   let outsideRevision: number | null | undefined;
   let observer: Parameters<ChartSession['followChanges']>[0] | undefined;
   let refreshing = false;
+  // Whether this editor last saw an assistant record in the store. A null record clears one,
+  // so a chart that never had one skips the clear (an extra request in a folder).
+  let storeHasAssistant = opened.status === 'ready' && opened.assistant !== undefined;
 
   async function refreshOutside() {
     if (inFlight || refreshing || !observer || outsideRevision === undefined) return;
@@ -202,6 +205,7 @@ export function createChartSession(
             JSON.stringify(assistant === null ? null : parseAssistantRecord(assistant))
         )
           await store.putAssistant(id, assistant);
+        if (assistant !== undefined) storeHasAssistant = assistant !== null;
         revision = record.meta.revision;
         return { status: 'saved', meta: record.meta };
       }
@@ -214,14 +218,15 @@ export function createChartSession(
   async function write(
     project: StudioProject,
     overwrite: boolean,
-    assistant?: AssistantRecord | null,
+    requested?: AssistantRecord | null,
   ): Promise<SaveResult> {
+    const assistant = requested === null && !storeHasAssistant ? undefined : requested;
     let meta: ChartMeta;
     try {
       const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
       const current = live.meta;
-      if (!overwrite && current.revision !== revision) return resolveConflict(project, assistant);
+      if (!overwrite && current.revision !== revision) return resolveConflict(project, requested);
 
       const body = serializeProject(project);
       // The HTTP store ignores caller metadata and derives it from the body.
@@ -235,9 +240,10 @@ export function createChartSession(
       );
     } catch (error) {
       const failed = saveFailure(error, location);
-      return failed.status === 'conflict' ? resolveConflict(project, assistant) : failed;
+      return failed.status === 'conflict' ? resolveConflict(project, requested) : failed;
     }
     revision = meta.revision;
+    if (assistant !== undefined) storeHasAssistant = assistant !== null;
     if (deps.unavailableReason == null) requestChartPersistence(store, location);
     announceChartWrite(id, meta.revision, location);
     return { status: 'saved', meta };

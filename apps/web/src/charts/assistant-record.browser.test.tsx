@@ -200,9 +200,12 @@ for (const mode of ['save', 'overwrite', 'conflict'] as const) {
       transcript: { entries: [{ role: 'you', id: 'request', text: 'Before import' }] },
     };
     await store.putAssistant(opened.id, assistant);
+    const withRecord = await openChart(store, opened.id);
+    if (withRecord.status !== 'ready') throw new Error('Expected a readable chart.');
+    expect(withRecord.assistant).toEqual(assistant);
     const session = createChartSession(
       store,
-      opened,
+      withRecord,
       { now: () => 200, assistant: () => null },
       storeLocation,
     );
