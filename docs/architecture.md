@@ -53,6 +53,39 @@ The folders below are relative to `apps/web/src/`.
 - `app` wires the screens together and may import any of the above.
 - Nothing imports `test` except tests.
 
+## Loading on demand
+
+Split a surface most sessions never open, or a heavy dependency. React surfaces use
+`React.lazy` through `app/LazySurface.tsx`, which composes Suspense with
+`react-error-boundary`. Pass a stable, module-level import loader and the surface's
+props:
+
+```tsx
+const loadPanel = () => import('../assistant/AssistantPanel');
+
+// Render only while the panel is open.
+<LazySurface load={loadPanel} props={{ onClose }} />
+```
+
+`LazySurface` shows quiet loading text (or the supplied `fallback`) and a local
+Try again notice for an import failure. Retry makes a fresh `lazy()` from the
+same loader because React caches a lazy component's rejection. A render bug in a
+loaded surface still reaches the enclosing `RecoveryBoundary` or `RouteBoundary`.
+The loader must stay stable across renders so the loaded surface keeps its state.
+
+Non-React code uses a dynamic `import()` at the point of use, as in
+`createModelClient` for provider SDKs and `charts/xlsx.ts` for spreadsheet imports.
+Prove the split with a Playwright chunk check against the built app: opening a
+chart requests no assistant or SDK chunk, opening the panel requests its chunk,
+and connecting requests only that provider's SDK chunk. Source-level imports
+alone do not prove what the browser downloads.
+
+`main.tsx` listens for Vite's `vite:preloadError` to recover a stale chunk after a
+deploy. `app/preload-reload.ts` records a sessionStorage flag before reloading,
+allows only one automatic reload per session, and leaves the import failure
+available to the local boundary if recovery fails again. If storage is unavailable,
+it avoids automatic navigation because it cannot persist the guard.
+
 ## Tests
 
 Node tests (`*.test.ts`) sit beside the module they test. Browser tests (`*.browser.test.tsx`) sit beside the screen they drive. See `docs/testing.md`.
