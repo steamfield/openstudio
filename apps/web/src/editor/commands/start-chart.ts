@@ -4,11 +4,11 @@ import type { Result } from '@openstudio/core/errors';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { chartTitle } from '@openstudio/library/chart-record';
+import { StoreFullError } from '@openstudio/library/errors';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
-import { chartTitle } from '../../charts/chart-record';
 import { createChart } from '../../charts/library-actions';
-import { StoreFullError } from '../../store/errors';
-import type { ChartMeta, ChartStore } from '../../store/types';
 import type { CommandDeps } from './commands';
 
 /** Whether a new chart opened, or the reason it did not, for a caller to show on its own surface. */

@@ -1,7 +1,7 @@
 /** A readable chart's thumbnail, link, edit time and actions. */
 
+import type { ChartMeta } from '@openstudio/library/types';
 import { chartHash, DEFAULT_ROUTE } from '../app/routes';
-import type { ChartMeta } from '../store/types';
 import { Button, Menu } from '../ui';
 import { ChartThumb } from './ChartThumb';
 import { editedLabel } from './library-list';

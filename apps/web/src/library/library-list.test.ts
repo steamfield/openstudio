@@ -1,5 +1,5 @@
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it } from 'vitest';
-import { chartFixture } from '../test/chart-fixtures';
 import { countLine, editedLabel, matchesSearch, visibleCharts } from './library-list';
 
 const charts = [

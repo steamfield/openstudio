@@ -1,5 +1,6 @@
 /** Runs the library's Back up all download and Import projects upload and words their notices. */
 
+import type { ChartRecord, ChartStore } from '@openstudio/library/types';
 import { useState } from 'react';
 import { backupName, backupZips } from '../charts/backup';
 import {
@@ -12,7 +13,6 @@ import {
   type ImportProjectFile,
   importProjectFiles,
 } from '../charts/import-projects';
-import type { ChartRecord, ChartStore } from '../store/types';
 import { type BackupFeedback, importFeedback, plainFeedback } from './backup-notice';
 import { downloadBytes } from './library-download';
 

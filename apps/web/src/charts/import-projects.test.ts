@@ -1,10 +1,10 @@
 import { serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { strToU8, type Zippable, zipSync } from 'fflate';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { createMemoryStore } from '../store/memory-store';
-import { chartFixture, titledChart } from '../test/chart-fixtures';
 import { importProjectFiles } from './import-projects';
 import { announceLibraryChange, onLibraryChange } from './library-events';
 

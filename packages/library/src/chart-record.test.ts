@@ -3,10 +3,7 @@ import { newProject, serializeProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { CLARITY_SNAPSHOT } from '@openstudio/core/theme/built-in';
 import { describe, expect, it } from 'vitest';
-import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
-import { createMemoryStore } from '../store/memory-store';
 import { chartTitle, recordFor } from './chart-record';
-import { renameChart } from './library-actions';
 
 describe('chart titles', () => {
   it('reads text and object titles and has a fallback for missing or blank titles', () => {
@@ -23,10 +20,6 @@ describe('chart metadata', () => {
   it.each(referencePatterns)('describes the stored $id project', ({ spec }) => {
     const project = newProject({ ...spec, chrome: { ...spec.chrome, title: '全年销售' } });
     const meta = recordFor(project, null, 100);
-    expect(parseAppRoute(chartHash(meta.id, DEFAULT_ROUTE))).toMatchObject({
-      name: 'chart',
-      id: meta.id,
-    });
     expect(meta).toEqual({
       id: meta.id,
       title: '全年销售',
@@ -52,19 +45,6 @@ describe('chart metadata', () => {
       title: 'Revised title',
     });
   });
-});
-
-it('writes the project theme reference into chart metadata and clears stale references on rename', async () => {
-  const project = newProject({ ...revenueSpec, theme: { fonts: { family: 'Georgia' } } });
-  project.theme = { ref: { id: 'herald', name: 'Herald' } };
-  const meta = recordFor(project, null, 100);
-  expect(meta.themeId).toBe('herald');
-  project.theme = {};
-  const store = createMemoryStore();
-  await store.put({ meta, body: serializeProject(project) });
-  const renamed = await renameChart(store, meta.id, 'Renamed', 200);
-  expect(renamed).toHaveProperty('themeId', undefined);
-  expect((await store.get(meta.id))?.meta).toHaveProperty('themeId', undefined);
 });
 
 it('records Clarity inferred from a legacy sparse snapshot', () => {

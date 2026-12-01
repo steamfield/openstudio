@@ -1,12 +1,12 @@
 /** What the author sees when the library fails to open, a draft fails to move, or a screen throws. */
 
 import { serializeProject } from '@openstudio/core/project';
+import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { deleteDB } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { page as browserPage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { RecoveryScreen } from '../editor/RecoveryScreen';
-import { titledChart } from '../test/chart-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY } from '../test/legacy-storage';
 import { seedLegacyDraft, seedThemes } from '../test/storage';
 import { renderStudio } from '../test/studio';

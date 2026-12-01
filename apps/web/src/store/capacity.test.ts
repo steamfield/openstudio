@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { chartFixture } from '../test/chart-fixtures';
 import { indexedStore } from '../test/indexed-store';
-import { createMemoryStore } from './memory-store';
 import { LIBRARY_DB, openStore } from './open-store';
 
 it('lists only metadata for 200 one-megabyte charts in under 200 ms at the median', async () => {

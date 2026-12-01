@@ -1,6 +1,6 @@
 /** A chart that can be recovered by downloading its raw file. */
 
-import type { ChartMeta } from '../store/types';
+import type { ChartMeta } from '@openstudio/library/types';
 import { Button } from '../ui';
 import { editedLabel } from './library-list';
 

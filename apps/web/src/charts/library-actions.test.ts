@@ -1,9 +1,9 @@
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { createMemoryStore } from '../store/memory-store';
-import { chartFixture, titledChart } from '../test/chart-fixtures';
 import {
   createChart,
   deleteChart,

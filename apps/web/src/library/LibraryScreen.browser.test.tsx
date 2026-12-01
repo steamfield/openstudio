@@ -1,8 +1,8 @@
 /** Exercises the library against the real browser store. */
 
+import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { openStore } from '../store/open-store';
-import { titledChart } from '../test/chart-fixtures';
 import { captureProjectDownload, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';

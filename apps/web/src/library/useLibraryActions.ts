@@ -1,11 +1,11 @@
 /** Runs library row actions and retains the latest deletion's Undo across reloads. */
 
+import { ChartNotFoundError } from '@openstudio/library/errors';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useEffect, useRef, useState } from 'react';
 import { chartHash, DEFAULT_ROUTE } from '../app/routes';
 import { deleteChart, duplicateChart, restoreChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
-import { ChartNotFoundError } from '../store/errors';
-import type { ChartMeta, ChartStore } from '../store/types';
 import { downloadChartFile } from './library-download';
 import { reportLibraryDeletion, useLibraryNotice } from './useLibraryNotice';
 import { useLibraryRename } from './useLibraryRename';

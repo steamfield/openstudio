@@ -1,8 +1,8 @@
 /** Loads metadata and refreshes the list after library actions or edits in another tab. */
 
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onLibraryChange } from '../charts/library-events';
-import type { ChartMeta, ChartStore } from '../store/types';
 
 /** Reads the library list and exposes whether the load failed and a refresh action to the screen. */
 export function useLibraryCharts(store: ChartStore) {

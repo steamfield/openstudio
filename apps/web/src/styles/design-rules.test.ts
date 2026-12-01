@@ -16,6 +16,8 @@ const folders = [
   'packages/core/src',
   'packages/core/samples',
   'packages/core/test',
+  'packages/library/src',
+  'packages/library/test',
 ];
 const unscannedFolders = ['apps/web/src/test/fixtures', 'packages/core/test/fixtures'];
 

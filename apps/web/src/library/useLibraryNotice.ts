@@ -1,5 +1,6 @@
 /** Delivers completed deletions to the library and saves Undo on its history entry. */
 
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useCallback, useEffect, useState } from 'react';
 import {
   type AppNotice,
@@ -9,7 +10,6 @@ import {
   writeAppNotice,
 } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
-import type { ChartMeta, ChartStore } from '../store/types';
 
 const DELETION_COMPLETED = 'deletion-completed';
 const deletionEvents = new EventTarget();

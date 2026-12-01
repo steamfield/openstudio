@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
+import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
 import { unwrap, wrap } from 'idb';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { legacyStorage } from '../test/legacy-storage';
-import { StoreFullError, StoreUnavailableError } from './errors';
 import { LIBRARY_DB, openStore } from './open-store';
 import { createIndexedDbThemeStore, openThemeStore, THEMES_DB } from './open-theme-store';
 import type { ThemeRecord } from './theme-types';

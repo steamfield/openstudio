@@ -3,10 +3,10 @@
 import { ProjectFormatError } from '@openstudio/core/errors';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
-import { ChartNotFoundError } from '../store/errors';
-import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
+import { newChartMeta, recordFor, withThumbnail } from '@openstudio/library/chart-record';
+import { ChartNotFoundError } from '@openstudio/library/errors';
+import type { ChartMeta, ChartRecord, ChartStore } from '@openstudio/library/types';
 import { isChartOwnedElsewhere } from './chart-lock';
-import { newChartMeta, recordFor, withThumbnail } from './chart-record';
 import { announceLibraryChange } from './library-events';
 
 const LOCKED_CHART_MESSAGE = 'This chart is open in another tab. Close it there first.';

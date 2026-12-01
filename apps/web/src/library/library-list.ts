@@ -1,6 +1,6 @@
 /** Filters the library and formats the chart count and edit times. */
 
-import type { ChartMeta } from '../store/types';
+import type { ChartMeta } from '@openstudio/library/types';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

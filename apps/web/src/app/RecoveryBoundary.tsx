@@ -2,12 +2,12 @@
 
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { ChartStore } from '@openstudio/library/types';
 import { Component, type ReactNode } from 'react';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { saveFile } from '../editor/commands/downloads';
 import { startDocument } from '../editor/commands/start-chart';
 import { RecoveryScreen } from '../editor/RecoveryScreen';
-import type { ChartStore } from '../store/types';
 import { DEFAULT_ROUTE, parseAppRoute } from './routes';
 import { useChartStore } from './StoreProvider';
 

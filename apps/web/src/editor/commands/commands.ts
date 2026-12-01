@@ -6,12 +6,12 @@ import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import { chartTitle } from '@openstudio/library/chart-record';
+import type { ChartStore } from '@openstudio/library/types';
 import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
-import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
-import type { ChartStore } from '../../store/types';
 import type { EditorAction, EditorState } from '../state/state';
 import {
   downloadCurrentEmbed,

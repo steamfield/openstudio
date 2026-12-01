@@ -2,8 +2,8 @@
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { parseProject, type StudioProject } from '@openstudio/core/project';
-import { StoreFullError, StoreUnavailableError } from '../store/errors';
-import type { ChartMeta, ChartStore } from '../store/types';
+import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { type ArchiveContents, isZipName, readZipArchive } from './import-archive';
 import {
   emptyBudget,

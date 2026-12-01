@@ -1,7 +1,7 @@
 /** Packages stored library charts into backup zip archives that Import projects accepts. */
 
+import type { ChartRecord } from '@openstudio/library/types';
 import { strToU8, type Zippable, zipSync } from 'fflate';
-import type { ChartRecord } from '../store/types';
 import { MAX_IMPORT_FILES, MAX_IMPORT_TOTAL_BYTES } from './import-limits';
 
 const MAX_SLUG_LENGTH = 60;
