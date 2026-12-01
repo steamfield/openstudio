@@ -653,7 +653,7 @@ Phase 5 test cases:
 #### Lane 5/b brief
 
 - Goal: "Describe what you want to show" in the assistant panel on a new chart's Data step, as the `AssistantNewChart` board draws it.
-- Interface: `NewChartSuggest.tsx` (default export) reads `useAssistant()` and calls `suggestCharts`, `pickCandidate`, `clearCandidates`. `AssistantPanel` mounts it through `LazySurface` with a module-level loader when the route is the Data step and the chart has rows; the conversation stays below it. Thumbnails come from `charts/thumbnail.ts` on each candidate's spec.
+- Interface: `NewChartSuggest.tsx` (default export) reads `useAssistant()` and calls `suggestCharts`, `pickCandidate`, `clearCandidates`. `AssistantPanel` mounts it through `LazySurface` with a module-level loader when the route is the Data step and the chart has rows; the conversation stays below it. Thumbnails come from `thumbnailFor(spec)` in `@openstudio/library/thumbnail` (the SVG string the library rows use) on each candidate's spec.
 - Behavior: the 5/b test cases. Picking routes to Visualize. While a suggestion runs, Stop works like a reply's.
 - Mutations: the entry shown with no key; a pick that applies without one undo step; thumbnails drawn from the present chart instead of the candidate.
 - Out of scope: candidate generation (5/a).
