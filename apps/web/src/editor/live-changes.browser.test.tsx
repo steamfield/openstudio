@@ -84,16 +84,18 @@ test('an own save keeps its editor undo step when its event arrives before the s
   const initial = newProject(structuredClone(revenueSpec));
   const requests: { method: string; path: string }[] = [];
   let intercept = false;
+  // Opening a chart in a folder checks it once after subscribing, so a write made before the
+  // subscription isn't missed; the trace starts after that check so it holds only the rename.
+  const chartReads: string[] = [];
   const network = globalThis.fetch.bind(globalThis);
   const responseReady = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   onTestFinished(() => release.resolve());
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    if (intercept)
-      requests.push({
-        method: init?.method ?? 'GET',
-        path: new URL(String(input), location.origin).pathname,
-      });
+    const path = new URL(String(input), location.origin).pathname;
+    if (intercept) requests.push({ method: init?.method ?? 'GET', path });
+    else if ((init?.method ?? 'GET') === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path))
+      chartReads.push(path);
     const response = await network(input, init);
     if (intercept && init?.method === 'PUT') {
       responseReady.resolve();
@@ -103,6 +105,8 @@ test('an own save keeps its editor undo step when its event arrives before the s
   });
   onTestFinished(() => fetch.mockRestore());
   const studio = await renderStudio({ store: 'local', project: initial });
+  // One read opens the chart and one is the check after subscribing.
+  await expect.poll(() => chartReads.length).toBe(2);
   intercept = true;
   const event = Promise.withResolvers<void>();
   onTestFinished(onLibraryChange(() => event.resolve()));
