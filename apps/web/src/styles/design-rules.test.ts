@@ -46,6 +46,8 @@ const rules: Rule[] = [
       // The assistant's color tool specs give chart colors as example inputs.
       'packages/core/src/assistant/tool-specs/colors.ts',
       'apps/web/src/ui/ColorField.tsx',
+      // The palette paste refusal gives a hex example in copy, not a chrome color.
+      'apps/web/src/theme-editor/sections/ColorsSection.tsx',
       'apps/web/src/specimen/InputSpecimens.tsx',
     ],
   },
@@ -102,6 +104,8 @@ const rules: Rule[] = [
       'apps/web/src/styles/tokens.css',
       'apps/web/src/styles/app.css',
       'apps/web/src/editor/canvas/Preview.tsx',
+      // Set only on the element OpenChart renders into, as in the editor preview.
+      'apps/web/src/theme-editor/ThemeSheet.tsx',
       // Off-screen image hosts render through OpenChart with the same font as the preview.
       'apps/web/src/editor/commands/image-export.ts',
     ],

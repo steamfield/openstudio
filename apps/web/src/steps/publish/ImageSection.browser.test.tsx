@@ -5,6 +5,7 @@ import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { downloadImageFile, measureImage } from '../../editor/commands/image-export';
+import { openThemeStore } from '../../store/open-theme-store';
 import { captureProjectDownload, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { pressChoice, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -430,6 +431,7 @@ test('Custom width is capped at 16384 and an oversized raster can still export S
       { ...DEFAULT_IMAGE_OPTIONS, size: { preset: 'custom', width: 16384 }, scale: 1 },
       768,
       new AbortController().signal,
+      (await openThemeStore()).themes,
     ),
   ).rejects.toMatchObject({
     name: 'ImageTooLargeError',

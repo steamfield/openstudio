@@ -4,6 +4,7 @@ import type { EmbedDocument } from '@openstudio/core/embed-document';
 import {
   type EmbedFolder,
   type EmbedFolderInput,
+  type EmbedFont,
   type EmbedManifest,
   embedFolder,
   embedSlug,
@@ -12,9 +13,12 @@ import { DEFAULT_IMAGE_OPTIONS, MAX_CANVAS_AREA } from '@openstudio/core/export-
 import type { StudioProject } from '@openstudio/core/project';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
+import { themeFamilies } from '@openstudio/core/theme/files';
 import { strToU8, type Zippable, zip } from 'fflate';
-import interURL from '../../assets/InterVariable.woff2?url';
 import { downloadBlob } from '../../shared/download';
+import type { ThemeStore } from '../../store/theme-types';
+import { BUNDLED_CHART_FONTS } from '../../themes/fonts';
+import { themeAssets } from '../../themes/theme-library';
 import { imageDimensions, withImage } from './image-export';
 
 /** The editor's own runtime, resolved from its base so subpath deployments work too. */
@@ -43,6 +47,7 @@ export async function makeEmbedFolder(
   width: number,
   signal: AbortSignal,
   chart: EmbedDocument,
+  themes: ThemeStore,
   options: Pick<EmbedFolderInput, 'runtimeBase' | 'assetURL' | 'contentSecurityPolicy'> = {},
 ): Promise<EmbedFolder> {
   signal.throwIfAborted();
@@ -60,22 +65,38 @@ export async function makeEmbedFolder(
   );
   const loader = assets.find(({ path }) => path === manifest.loader);
   if (!loader) throw new Error(`Missing ${manifest.loader} in ${manifestURL}.`);
-  const font = new Uint8Array(
-    await fetchAsset(interURL, signal, (response) => response.arrayBuffer()),
+  const uploaded = await themeAssets(themes, project);
+  const bundled = new Set([BUNDLED_CHART_FONTS.Inter]);
+  for (const family of themeFamilies(chart.spec.theme)) {
+    const font = Object.entries(BUNDLED_CHART_FONTS).find(
+      ([name]) => name.toLowerCase() === family.toLowerCase(),
+    )?.[1];
+    if (font) bundled.add(font);
+  }
+  const fonts: EmbedFont[] = await Promise.all(
+    [...bundled].map(async ({ url, ...font }) => ({
+      ...font,
+      bytes: new Uint8Array(await fetchAsset(url, signal, (response) => response.arrayBuffer())),
+    })),
   );
+  fonts.push(...uploaded.fonts);
   const fallback = await withImage(
     chart.spec,
     DEFAULT_IMAGE_OPTIONS,
     width,
     signal,
-    { darkMode: exportDarkMode(darkModeOf(project)) },
+    { darkMode: exportDarkMode(darkModeOf(project)), fonts: uploaded.fonts },
     async (mounted, active) => {
-      const size = await imageDimensions(mounted, active);
+      const size = await imageDimensions(mounted, active, uploaded.fonts);
       const area = Math.ceil(size.width) * Math.ceil(size.height);
       if (area > MAX_CANVAS_AREA)
         throw new Error(`fallback.png exceeds the ${MAX_CANVAS_AREA} pixel limit at 1x.`);
       const scale = area * 4 <= MAX_CANVAS_AREA ? 2 : 1;
-      const exported = await mounted.export({ format: 'png', scale });
+      const exported = await mounted.export({
+        format: 'png',
+        scale,
+        fonts: uploaded.fonts.map(({ bytes, ...font }) => ({ ...font, data: bytes })),
+      });
       active.throwIfAborted();
       if (typeof exported === 'string') throw new Error('fallback.png was not a PNG.');
       return {
@@ -97,7 +118,7 @@ export async function makeEmbedFolder(
     runtimeFiles: assets
       .filter(({ path }) => path.startsWith('runtime/'))
       .map(({ path, bytes }) => ({ path: path.slice('runtime/'.length), bytes })),
-    fonts: [{ family: 'Inter', weight: '100 900', style: 'normal', bytes: font }],
+    fonts,
     fallback,
     csv: chart.getTheData ? exportCSV(shippedData(project).getTheData?.rows ?? []) : undefined,
     ...options,
@@ -110,8 +131,9 @@ export async function downloadEmbed(
   width: number,
   signal: AbortSignal,
   chart: EmbedDocument,
+  themes: ThemeStore,
 ): Promise<void> {
-  const folder = await makeEmbedFolder(project, width, signal, chart);
+  const folder = await makeEmbedFolder(project, width, signal, chart, themes);
   const files: Zippable = Object.fromEntries(
     folder.files.map(({ path, contents }) => [
       path,

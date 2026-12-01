@@ -11,7 +11,7 @@ import { classes } from './classes';
  */
 
 /** Props for {@link Dropzone}. */
-export interface DropzoneProps {
+interface DropzoneLook {
   /** The heading in `type-headline-small`, such as "Paste a table or drop a file". */
   title: string;
   /** Copy under the heading. */
@@ -20,11 +20,22 @@ export interface DropzoneProps {
   chooseLabel?: string;
   /** Accepted extensions and media types, such as `['.csv', 'text/csv']`. */
   accept: readonly string[];
-  /** Called with the first file dropped or chosen. */
-  onFile: (file: File) => void;
   /** Why the last file was refused; turns the edge `danger` and shows the reason. */
   error?: string;
 }
+
+/** Exactly one delivery mode: first-file selection, or all files in chooser/drop order. */
+export type DropzoneProps = DropzoneLook &
+  (
+    | {
+        /** Receives only the first dropped or chosen file. */ onFile: (file: File) => void;
+        onFiles?: never;
+      }
+    | {
+        /** Receives every file and enables multiple selection. */ onFiles: (files: File[]) => void;
+        onFile?: never;
+      }
+  );
 
 const DROPZONE_CLASSES =
   'grid justify-items-center gap-2 border border-dashed bg-canvas px-4 py-6 text-center text-ink-2 ' +
@@ -40,19 +51,20 @@ export function Dropzone({
   chooseLabel = 'Choose a file',
   accept,
   onFile,
+  onFiles,
   error,
 }: DropzoneProps) {
   // React Aria's onDrop reads dropped files through webkitGetAsEntry, which returns
   // null for a script-built DataTransfer, so the drop is read from `dataTransfer.files`
   // in the capture phase, before DropZone stops the event.
   function acceptDropped(event: DragEvent) {
-    const file = event.dataTransfer.files.item(0);
-    if (file) onFile(file);
+    acceptChosen(event.dataTransfer.files);
   }
 
   function acceptChosen(files: FileList | null) {
     const file = files?.item(0);
-    if (file) onFile(file);
+    if (files?.length && onFiles) onFiles(Array.from(files));
+    else if (file) onFile?.(file);
   }
 
   return (
@@ -67,7 +79,11 @@ export function Dropzone({
           {title}
         </Text>
         {children && <div className="type-body">{children}</div>}
-        <FileTrigger acceptedFileTypes={[...accept]} onSelect={acceptChosen}>
+        <FileTrigger
+          acceptedFileTypes={[...accept]}
+          allowsMultiple={Boolean(onFiles)}
+          onSelect={acceptChosen}
+        >
           <Button>{chooseLabel}</Button>
         </FileTrigger>
         {error && (

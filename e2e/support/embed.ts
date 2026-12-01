@@ -1,10 +1,16 @@
 /** Real downloaded folders and HTTP hosts for the built embed's browser boundaries. */
-import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
-import { test as base, expect, type FrameLocator, type Locator, type Page } from '@playwright/test';
+import {
+  test as base,
+  type Download,
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { downloadOf } from './fixtures';
+import { bytesOf, downloadOf } from './fixtures';
 import { goToStep, openEditor, paper, setPreviewWidth } from './shell';
 
 const contentTypes: Record<string, string> = {
@@ -57,6 +63,17 @@ export const test = base.extend<{ serve: Serve }>({
   },
 });
 
+/** Reads the actual zip from a successful browser download. */
+export async function folderOf(download: Download) {
+  expect(await download.failure()).toBeNull();
+  const slug = download.suggestedFilename().replace(/\.zip$/, '');
+  const files: Files = new Map();
+  for (const [path, bytes] of Object.entries(unzipSync(await bytesOf(download)))) {
+    if (!path.endsWith('/')) files.set(`/${path}`, Buffer.from(bytes));
+  }
+  return { files, slug };
+}
+
 /** Downloads through Publish and unzips the actual browser download, without rebuilding it. */
 export async function downloadedEmbed(page: Page, directory: string, getTheData = false) {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
@@ -79,14 +96,8 @@ export async function downloadedEmbed(page: Page, directory: string, getTheData 
   const download = await downloadOf(page, () =>
     page.getByRole('button', { name: 'Download embed', exact: true }).click(),
   );
-  expect(await download.failure()).toBeNull();
-  const slug = download.suggestedFilename().replace(/\.zip$/, '');
-  const zip = `${directory}.zip`;
-  await download.saveAs(zip);
-  const files: Files = new Map();
-  for (const [path, bytes] of Object.entries(unzipSync(await readFile(zip)))) {
-    if (!path.endsWith('/')) files.set(`/${path}`, Buffer.from(bytes));
-  }
+  await download.saveAs(`${directory}.zip`);
+  const { files, slug } = await folderOf(download);
   const html = files.get(`/${slug}/index.html`)?.toString('utf8');
   if (!html) throw new Error('Downloaded folder has no index.html.');
   const title = await page.evaluate(
@@ -118,6 +129,22 @@ export function hostPage(snippet: string, site: string): Files {
 /** The accessible OpenChart drawing, rather than its fallback or the keyboard reader. */
 export function embedChart(scope: Page | FrameLocator, alt: string) {
   return scope.getByRole('img', { name: alt, exact: true }).and(scope.locator('svg'));
+}
+
+/** The filled SVG rectangle spanning the chart's viewBox. */
+export async function chartBackground(chart: Locator) {
+  return chart.evaluate((svg: SVGSVGElement) => {
+    const [x, y, width, height] = (svg.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number);
+    const rect = [...svg.querySelectorAll('rect')].find(
+      (element) =>
+        Number(element.getAttribute('x') ?? 0) === x &&
+        Number(element.getAttribute('y') ?? 0) === y &&
+        Number(element.getAttribute('width')) === width &&
+        Number(element.getAttribute('height')) === height,
+    );
+    if (!rect) throw new Error('Chart has no background rectangle.');
+    return getComputedStyle(rect).fill;
+  });
 }
 
 /**

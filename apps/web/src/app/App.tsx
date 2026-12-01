@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EditorProvider } from '../editor/EditorProvider';
 import { Shell } from '../editor/Shell';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
 import { Specimen } from '../specimen/Specimen';
+import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
+import { requestLeave } from './leave-guard';
 import { RecoveryBoundary } from './RecoveryBoundary';
 import { RouteBoundary } from './RouteBoundary';
 import { type AppRoute, chartHash, type EditorRoute, parseAppRoute } from './routes';
@@ -11,8 +13,24 @@ import { StoreProvider, useChartStore } from './StoreProvider';
 
 function useRoute(): AppRoute {
   const [route, setRoute] = useState(() => parseAppRoute(window.location.hash));
+  const acceptedHash = useRef(window.location.hash);
+  const acceptedState = useRef<unknown>(history.state);
   useEffect(() => {
-    const update = () => setRoute(parseAppRoute(window.location.hash));
+    const update = () => {
+      const next = window.location.hash;
+      if (next === acceptedHash.current) return;
+      const nextState: unknown = history.state;
+      let proceeded = false;
+      requestLeave(() => {
+        proceeded = true;
+        acceptedHash.current = next;
+        acceptedState.current = nextState;
+        history.replaceState(nextState, '', next);
+        setRoute(parseAppRoute(next));
+      });
+      // A held Back/Forward must not replace the entry the browser just reached.
+      if (!proceeded) history.pushState(acceptedState.current, '', acceptedHash.current || '#/');
+    };
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
@@ -46,6 +64,8 @@ function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }
   switch (route.name) {
     case 'library':
       return <LibraryScreen />;
+    case 'themes':
+      return <ThemeEditorScreen id={route.id} back={route.back} />;
     case 'new':
       return <NewChartScreen />;
     case 'legacy':

@@ -19,12 +19,19 @@ export function chartTheme(project: StudioProject): ChartTheme {
 
 /**
  * The project with `theme.config` as its whole `spec.theme`, `theme.ref` naming the theme, its
- * dark mode kept, and `spec.watermark` set from `theme.footer.attribution`.
+ * dark mode kept, and `spec.watermark` set from `theme.footer.attribution`. A logo override
+ * survives only when the incoming theme has a logo.
  */
 export function withTheme(project: StudioProject, theme: ThemeInput): StudioProject {
+  let spec = project.spec;
+  if (!theme.config.logo && spec.chrome?.logo !== undefined) {
+    const { logo: _logo, ...chrome } = spec.chrome;
+    const { chrome: _chrome, ...rest } = spec;
+    spec = Object.keys(chrome).length ? { ...rest, chrome } : rest;
+  }
   return {
     ...project,
-    spec: { ...project.spec, theme: theme.config, watermark: theme.footer.attribution },
+    spec: { ...spec, theme: theme.config, watermark: theme.footer.attribution },
     theme: { ...project.theme, ref: { id: theme.id, name: theme.name } },
   };
 }

@@ -3,7 +3,7 @@
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartRecord, ChartStore } from '@openstudio/library/types';
 import { useState } from 'react';
-import { useChartStore } from '../app/StoreProvider';
+import { useChartStore, useThemeStore } from '../app/StoreProvider';
 import { backupName, backupZips } from '../charts/backup';
 import {
   MAX_IMPORT_FILES,
@@ -15,6 +15,8 @@ import {
   type ImportProjectFile,
   importProjectFiles,
 } from '../charts/import-projects';
+import type { ThemeStore } from '../store/theme-types';
+import { restoreThemeEntries, themeBackupEntries } from '../themes/theme-backup';
 import { type BackupFeedback, importFeedback, plainFeedback } from './backup-notice';
 import { downloadBytes } from './library-download';
 
@@ -55,6 +57,7 @@ async function importSelectedFiles(
   store: ChartStore,
   files: File[],
   location: StoreLocation,
+  themes: ThemeStore,
 ): Promise<BackupFeedback> {
   if (files.length > MAX_IMPORT_FILES) {
     return plainFeedback(
@@ -66,11 +69,17 @@ async function importSelectedFiles(
   const { payloads, readFailures } = await readSelectedFiles(files);
   const imported = payloads.length
     ? await importProjectFiles(store, payloads, Date.now(), location)
-    : { created: [], failed: [] };
-  return importFeedback({
-    created: imported.created,
-    failed: [...readFailures, ...imported.failed],
-  });
+    : { created: [], failed: [], themeEntries: [] };
+  const restored = await restoreThemeEntries(themes, imported.themeEntries);
+  return importFeedback(
+    {
+      created: imported.created,
+      failed: [...readFailures, ...imported.failed, ...restored.failed],
+    },
+    restored.imported.length,
+    restored.copied,
+    restored.identical,
+  );
 }
 
 /**
@@ -79,6 +88,7 @@ async function importSelectedFiles(
  */
 export function useLibraryBackup(store: ChartStore, refresh: () => void) {
   const { location } = useChartStore();
+  const { themes } = useThemeStore();
   const [feedback, setFeedback] = useState<BackupFeedback | null>(null);
   const [isBackingUp, setBackingUp] = useState(false);
   const [isImporting, setImporting] = useState(false);
@@ -88,10 +98,19 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     setFeedback(null);
     try {
       const records = await readLiveRecords(store);
+      const themeBackup = await themeBackupEntries(themes);
       const now = Date.now();
-      for (const [index, archive] of backupZips(records).entries()) {
+      for (const [index, archive] of backupZips(records, themeBackup.entries).entries()) {
         downloadBytes(archive, backupName(now, index + 1), 'application/zip');
       }
+      if (themeBackup.failed.length)
+        setFeedback({
+          tone: 'warning',
+          title: 'Some themes could not be backed up',
+          body: null,
+          reasons: themeBackup.failed,
+          prefixNames: false,
+        });
     } catch (cause) {
       console.error('Could not back up the charts.', cause);
       setFeedback(
@@ -107,7 +126,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     setImporting(true);
     setFeedback(null);
     try {
-      setFeedback(await importSelectedFiles(store, files, location));
+      setFeedback(await importSelectedFiles(store, files, location, themes));
     } catch (cause) {
       console.error('Could not import projects.', cause);
       setFeedback(

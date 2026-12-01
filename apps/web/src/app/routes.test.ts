@@ -18,6 +18,7 @@ import {
   stepFooter,
   stepRoute,
   TAB_LABELS,
+  themesHash,
   VISUALIZE_TABS,
 } from './routes';
 
@@ -39,6 +40,44 @@ describe('routes', () => {
   it.each(routes)('%s round-trips', (hash, route) => {
     expect(parseAppRoute(hash)).toEqual(route);
     expect(formatAppRoute(route)).toBe(hash);
+  });
+
+  it.each([
+    ['#/themes', { name: 'themes' }],
+    ['#/themes/herald', { name: 'themes', id: 'herald' }],
+    [
+      '#/themes/herald?back=%23%2Fchart%2Fsample%2Fdata',
+      { name: 'themes', id: 'herald', back: '#/chart/sample/data' },
+    ],
+    ['#/themes/herald?back=%23%2Fnew', { name: 'themes', id: 'herald' }],
+    ['#/themes/Herald', { name: 'themes' }],
+    ['#/themes/..', { name: 'themes' }],
+    ['#/themes/herald?back=https%3A%2F%2Fexample.com', { name: 'themes', id: 'herald' }],
+    [
+      '#/themes/herald?back=%23%2Fchart%2Fsample%2Fvisualize%2Flayout',
+      { name: 'themes', id: 'herald', back: '#/chart/sample/visualize/layout' },
+    ],
+    ['#/themes/herald%2Fsport', { name: 'themes' }],
+  ])('parses theme route %s', (hash, expected) => {
+    expect(parseAppRoute(hash)).toEqual(expected);
+    expect(parseAppRoute(formatAppRoute(parseAppRoute(hash)))).toEqual(expected);
+  });
+
+  it('round trips theme hashes with and without a return chart', () => {
+    for (const [id, back, expected] of [
+      [undefined, undefined, { name: 'themes' }],
+      ['herald', undefined, { name: 'themes', id: 'herald' }],
+      [
+        'herald',
+        '#/chart/sample/data',
+        { name: 'themes', id: 'herald', back: '#/chart/sample/data' },
+      ],
+    ] as const) {
+      const hash = themesHash(id, back);
+      expect(parseAppRoute(hash)).toEqual(expected);
+      expect(parseAppRoute(formatAppRoute(parseAppRoute(hash)))).toEqual(expected);
+      expect(formatAppRoute(parseAppRoute(hash))).toBe(hash);
+    }
   });
 
   it('round trips a generated chart id through routes', () => {

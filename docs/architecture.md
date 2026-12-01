@@ -36,7 +36,7 @@ The folders below are relative to `apps/web/src/`.
 | `theme-editor/` | The theme editor screen at `#/themes` and its theme sheet (RFC 10) | `app`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, and `@openstudio/mount` |
 | `assistant/` | The AI assistant in the editor (RFC 19): the panel and its hooks, the key vault and OpenRouter sign-in in `keys/`. Loaded on demand through `LazySurface` | `app`, `charts`, `store`, `core`, `shared`, `ui`, and `@openstudio/assistant`; imported only by `editor/`, `steps/` and `library/` |
 | `editor/` | The editor frame. `state/` holds reducers and selectors, `commands/` the commands that run operations, import, export and downloads, `canvas/` the preview. Components, `EditorProvider`, and the autosave, open-chart and shortcut modules sit at the root | `app`, `charts`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, and `@openstudio/mount`; `Shell.tsx` mounts the steps |
-| `steps/` | The Data, Visualize and Publish steps; the root keeps only what several steps share | `editor`, plus what `editor` may import |
+| `steps/` | The Data, Visualize and Publish steps; the root keeps only what several steps share | `editor`, plus what `editor` may import; the Theme section also uses `theme-editor`'s import dialog |
 | `shared/` | Small named modules used across features: `download.ts`, `ChartThumbnail.tsx`, `SheetPicker.tsx`. Never a utils or helpers file | `core`, `ui` |
 | `ui/` | Design-system components | nothing of ours |
 | `specimen/` | The design-system specimen page | `ui` |

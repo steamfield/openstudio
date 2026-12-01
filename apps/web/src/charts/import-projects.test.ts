@@ -1,10 +1,12 @@
+import 'fake-indexeddb/auto';
 import { serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { strToU8, type Zippable, zipSync } from 'fflate';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { openStore } from '../store/open-store';
 import { importProjectFiles } from './import-projects';
 import { announceLibraryChange, onLibraryChange } from './library-events';
 
@@ -291,4 +293,63 @@ describe('importProjectFiles', () => {
     await expect.poll(() => heard.at(-1)).toBe('after-import');
     expect(heard).toEqual([result.created[0].id, 'after-import']);
   });
+});
+
+it('returns theme entries from archives and loose files without treating them as projects', async () => {
+  const theme = { name: 'themes/herald.theme.json', bytes: strToU8('{}') };
+  const defaults = { name: 'themes/default.json', bytes: strToU8('{}') };
+  const raw = { name: 'themes/broken.raw.json', bytes: strToU8('{') };
+  const loose = { name: 'loose.theme.json', bytes: strToU8('{}') };
+  const result = await importProjectFiles(
+    createMemoryStore(),
+    [
+      {
+        name: 'backup.zip',
+        bytes: zipSync(
+          Object.fromEntries([theme, defaults, raw].map(({ name, bytes }) => [name, bytes])),
+        ),
+      },
+      loose,
+    ],
+    100,
+    { kind: 'browser' },
+  );
+  expect(result).toEqual({ created: [], failed: [], themeEntries: [theme, defaults, raw, loose] });
+});
+
+it('a chart-store stop reports both zip entries and still returns the second zip’s themes', async () => {
+  const { store } = await openStore(new IDBFactory());
+  const original = IDBObjectStore.prototype.put;
+  const writes = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+    this: IDBObjectStore,
+    value,
+    key,
+  ) {
+    if (this.name === 'bodies')
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    return original.call(this, value, key);
+  });
+  onTestFinished(() => writes.mockRestore());
+  const theme = { name: 'themes/herald.theme.json', bytes: strToU8('{}') };
+  const result = await importProjectFiles(
+    store,
+    [
+      { name: 'first.zip', bytes: zipSync({ 'first.studio.json': projectBytes('First') }) },
+      {
+        name: 'second.zip',
+        bytes: zipSync({ 'second.studio.json': projectBytes('Second'), [theme.name]: theme.bytes }),
+      },
+    ],
+    100,
+    { kind: 'browser' },
+  );
+  expect(result).toEqual({
+    created: [],
+    failed: [
+      { name: 'first.studio.json', reason: 'This browser is out of space.' },
+      { name: 'second.studio.json', reason: 'This browser is out of space.' },
+    ],
+    themeEntries: [theme],
+  });
+  expect(await store.list()).toEqual([]);
 });

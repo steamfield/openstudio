@@ -34,6 +34,7 @@ export interface ImportProjectFailure {
 /** The charts created and the entries refused during a library import. */
 export interface ImportProjectsResult {
   created: ChartMeta[];
+  themeEntries: ImportProjectFile[];
   failed: ImportProjectFailure[];
 }
 
@@ -113,7 +114,8 @@ async function storeEntries(
  * overwrites existing chart ids. The loose files share one set of size and count limits and
  * each zip has its own, so the parts of a split backup import together; zips are read one at
  * a time. When the store fills up or becomes unavailable, it stops and reports that file and
- * every untried one with the store's message, keeping the charts already created. Other tabs
+ * every untried chart with the store's message, keeping the charts already created. Theme
+ * entries still reach their separate store. Other tabs
  * hear about the import once, at the end.
  * @throws {StaleWriteError} In the unlikely case a generated chart id already exists.
  */
@@ -124,19 +126,27 @@ export async function importProjectFiles(
   location: StoreLocation,
 ): Promise<ImportProjectsResult> {
   if (files.length > MAX_IMPORT_FILES) {
-    return { created: [], failed: [{ name: `${files.length} files`, reason: FILE_COUNT_LIMIT }] };
+    return {
+      created: [],
+      failed: [{ name: `${files.length} files`, reason: FILE_COUNT_LIMIT }],
+      themeEntries: [],
+    };
   }
-  const result: ImportProjectsResult = { created: [], failed: [] };
+  const result: ImportProjectsResult = { created: [], failed: [], themeEntries: [] };
   const looseBudget = emptyBudget();
+  let stop: StoreStop | null = null;
   try {
-    for (const [index, file] of files.entries()) {
+    for (const file of files) {
       const { entries, failed } = contentsOf(file, looseBudget);
       result.failed.push(...failed);
-      const stop = await storeEntries(store, entries, now, result);
-      if (stop) {
-        result.failed.push(...untried(files.slice(index + 1), stop));
-        break;
+      const projects: ImportProjectFile[] = [];
+      for (const entry of entries) {
+        if (entry.name.startsWith('themes/') || entry.name.toLowerCase().endsWith('.theme.json'))
+          result.themeEntries.push(entry);
+        else projects.push(entry);
       }
+      if (stop) result.failed.push(...untried(projects, stop));
+      else stop = await storeEntries(store, projects, now, result);
     }
   } finally {
     if (result.created.length > 0)

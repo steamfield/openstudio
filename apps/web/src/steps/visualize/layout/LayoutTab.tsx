@@ -5,10 +5,11 @@ import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Segmented, Select, Switch } from '../../../ui';
 import { MOTION_OPTIONS, motionValue } from './motion';
+import { OutputSection } from './OutputSection';
 import { ThemeSection } from './ThemeSection';
 
 /**
- * Theme selection, Appearance (dark mode and chart motion), and Footer attribution.
+ * Theme selection, appearance, output formatting, and footer branding.
  * Chart edits go through operations.
  */
 
@@ -39,7 +40,15 @@ export function LayoutTab(): JSX.Element {
           </Field>
         )}
       </Section>
+      <OutputSection />
       <Section title="Footer">
+        {spec.theme?.logo && (
+          <Switch
+            label="Logo"
+            value={spec.chrome?.logo !== false}
+            onChange={(show) => apply({ name: 'layout.setLogo', input: { show } })}
+          />
+        )}
         <Switch
           label="Include OpenChart attribution"
           value={spec.watermark === true}

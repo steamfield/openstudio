@@ -65,7 +65,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     const current = latest.current;
     mountedSpec.current = current.spec;
     const mounted = mountVisualization(host, current.spec, {
-      darkMode,
+      darkMode: current.darkMode,
       reader: true,
       interaction: current.mode,
       selectionColor: getComputedStyle(host).getPropertyValue('--accent').trim() || undefined,
@@ -110,7 +110,8 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       instance.current = null;
       actualSelection.current = null;
     };
-  }, [kind, darkMode]);
+  }, [kind]);
+  useEffect(() => instance.current?.setDarkMode(darkMode), [darkMode]);
   const previous = useRef({ spec, column, kind });
   useEffect(() => {
     const before = previous.current;

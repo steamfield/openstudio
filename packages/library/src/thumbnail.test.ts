@@ -1,3 +1,4 @@
+import { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';
 import { newProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
 import { isSupported } from '@openstudio/core/spec-kind';
@@ -29,6 +30,26 @@ describe('thumbnailFor', () => {
     expect(new TextEncoder().encode(trimmed).length).toBeLessThanOrEqual(MAX_THUMBNAIL_BYTES);
     expect(trimmed).not.toContain('Amazon pulls away from its peers');
     expect(trimmed).not.toContain('Annual revenue');
+  });
+
+  it('hides the theme logo in a library thumbnail', () => {
+    const spec = {
+      ...structuredClone(revenueSpec),
+      // Authored width and height override the 128 by 80 render size. OpenChart draws
+      // logos only at width >= BRAND_MIN_WIDTH, so this size lets the test catch a logo.
+      width: 640,
+      height: 420,
+      theme: {
+        logo: {
+          src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          height: 16,
+        },
+      },
+    };
+    expect(renderStaticSVG(structuredClone(spec), { width: 128, height: 80 })).toContain('<image');
+    const svg = thumbnailFor(spec);
+    expect(svg).not.toBeNull();
+    expect(svg).not.toContain('<image');
   });
 
   it('returns null for a table project', () => {

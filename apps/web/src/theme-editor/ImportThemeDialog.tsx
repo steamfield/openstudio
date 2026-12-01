@@ -1,0 +1,219 @@
+import { ThemeFormatError } from '@openstudio/core/theme/parse';
+import type { StudioTheme } from '@openstudio/core/theme/types';
+import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import { useRef, useState } from 'react';
+import { FileTrigger } from 'react-aria-components';
+import { useChartStore } from '../app/StoreProvider';
+import {
+  StaleThemeError,
+  ThemeAssetMissingError,
+  ThemeNotAllowedError,
+} from '../store/theme-errors';
+import {
+  chartsByTheme,
+  importTheme,
+  planThemeImport,
+  readThemeFile,
+  type ThemeImportPlan,
+} from '../themes/theme-library';
+import { Button, Dialog, Dropzone, Notice } from '../ui';
+
+export interface ImportThemeDialogProps {
+  isOpen: boolean;
+  onOpenChange(isOpen: boolean): void;
+  /** After a theme was added, replaced or copied. */
+  onImported(theme: StudioTheme): void;
+}
+
+export function ImportThemeDialog({ isOpen, onOpenChange, onImported }: ImportThemeDialogProps) {
+  const { themes, store, location } = useChartStore();
+  const [fileName, setFileName] = useState('');
+  const [plan, setPlan] = useState<ThemeImportPlan | null>(null);
+  const [error, setError] = useState<{ title: string; message: string } | null>(null);
+  const [count, setCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const selection = useRef(0);
+
+  function close(open: boolean) {
+    if (!open) {
+      selection.current += 1;
+      setBusy(false);
+      setFileName('');
+      setPlan(null);
+      setError(null);
+      setCount(null);
+    }
+    onOpenChange(open);
+  }
+  async function choose(file: File) {
+    const request = ++selection.current;
+    setFileName(file.name);
+    setPlan(null);
+    setError(null);
+    setBusy(true);
+    try {
+      const theme = await readThemeFile(new Uint8Array(await file.arrayBuffer()));
+      const next = await planThemeImport(themes, theme);
+      let chartCount: number | null = null;
+      if (next.kind === 'collision') {
+        try {
+          chartCount = chartsByTheme(await store.list()).get(theme.id) ?? 0;
+        } catch (cause) {
+          console.error('Could not count charts using the theme.', cause);
+        }
+      }
+      if (request !== selection.current) return;
+      setCount(chartCount);
+      setPlan(next);
+    } catch (cause) {
+      if (request !== selection.current) return;
+      if (cause instanceof ThemeFormatError)
+        setError({ title: 'This file cannot be imported', message: cause.message });
+      else if (cause instanceof StoreUnavailableError) setError(storeFailure());
+      else {
+        console.error('The theme file could not be read.', cause);
+        setError({
+          title: 'Could not import the theme',
+          message: 'The theme could not be imported. Try again.',
+        });
+      }
+    } finally {
+      if (request === selection.current) setBusy(false);
+    }
+  }
+  function storeFailure() {
+    return {
+      title: 'Could not import the theme',
+      message:
+        location.kind === 'folder'
+          ? 'OpenStudio could not complete the request. Try again, or reload the page.'
+          : 'Chart storage is not working. Reload the page and try again.',
+    };
+  }
+  async function save(choice: 'add' | 'replace' | 'copy') {
+    if (!plan || plan.kind === 'same') return;
+    const request = selection.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await importTheme(themes, plan, choice);
+      if (request !== selection.current) return;
+      close(false);
+      onImported(result.theme);
+    } catch (cause) {
+      if (request !== selection.current) return;
+      if (cause instanceof StaleThemeError) {
+        try {
+          const fresh = await planThemeImport(themes, plan.theme);
+          if (request !== selection.current) return;
+          setPlan(fresh);
+          setError({ title: 'The theme could not be imported', message: cause.message });
+        } catch (replanCause) {
+          if (request !== selection.current) return;
+          setPlan(null);
+          if (replanCause instanceof StoreUnavailableError) setError(storeFailure());
+          else {
+            console.error('Could not refresh the theme import.', replanCause);
+            setError({
+              title: 'Could not import the theme',
+              message: 'Choose the file again and try importing it.',
+            });
+          }
+        }
+      } else if (cause instanceof StoreUnavailableError) setError(storeFailure());
+      else if (cause instanceof StoreFullError)
+        setError({
+          title: 'The theme could not be imported',
+          message:
+            'The theme was not saved. This browser is out of space; delete charts or themes.',
+        });
+      else if (
+        cause instanceof ThemeFormatError ||
+        cause instanceof ThemeAssetMissingError ||
+        cause instanceof ThemeNotAllowedError
+      )
+        setError({ title: 'The theme could not be imported', message: cause.message });
+      else {
+        console.error('The theme could not be imported.', cause);
+        setError({
+          title: 'Could not import the theme',
+          message: 'The theme could not be imported. Try again.',
+        });
+      }
+    } finally {
+      if (request === selection.current) setBusy(false);
+    }
+  }
+  return (
+    <Dialog
+      title="Import theme"
+      isOpen={isOpen}
+      onOpenChange={close}
+      actions={
+        <>
+          <Button onPress={() => close(false)}>Cancel</Button>
+          {plan?.kind === 'collision' ? (
+            <>
+              {plan.canReplace && (
+                <Button isDisabled={busy} onPress={() => void save('replace')}>
+                  Replace
+                </Button>
+              )}
+              <Button variant="primary" isDisabled={busy} onPress={() => void save('copy')}>
+                Import as a copy
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="primary"
+              isDisabled={busy || plan?.kind !== 'add'}
+              onPress={() => void save('add')}
+            >
+              Import theme
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p>Choose a theme file exported from OpenStudio. Its fonts come with it.</p>
+      {fileName ? (
+        <div className="flex items-center gap-2 border-y border-line py-2">
+          <span className="type-data min-w-0 flex-1 truncate">{fileName}</span>
+          <FileTrigger
+            acceptedFileTypes={['.json']}
+            onSelect={(files) => {
+              const file = files?.item(0);
+              if (file) void choose(file);
+            }}
+          >
+            <Button variant="text">Choose another file</Button>
+          </FileTrigger>
+        </div>
+      ) : (
+        <Dropzone
+          title="Choose a theme file"
+          accept={['.json']}
+          onFile={(file) => void choose(file)}
+        />
+      )}
+      {error && (
+        <Notice tone="danger" title={error.title}>
+          {error.message}
+        </Notice>
+      )}
+      {plan?.kind === 'same' && <p>“{plan.theme.name}” is already in this browser.</p>}
+      {plan?.kind === 'collision' && (
+        <>
+          <p>“{plan.theme.name}” is already in this browser with different settings.</p>
+          {plan.canReplace && count !== null && (
+            <p>
+              Replace changes it for the {count}{' '}
+              {count === 1 ? 'chart that uses' : 'charts that use'} it the next time they apply it.
+            </p>
+          )}
+          <p>A copy is added beside it.</p>
+        </>
+      )}
+    </Dialog>
+  );
+}
