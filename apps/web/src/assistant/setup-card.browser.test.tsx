@@ -7,11 +7,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { holdAutosave } from '../test/autosave';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { OPENROUTER_CALLBACK_KEY, OPENROUTER_SESSION_KEY } from './keys/openrouter-names';
 import { forgetKey } from './keys/vault';
 
 afterEach(async () => {
   await forgetKey('custom');
   await forgetKey('openai');
+  await forgetKey('openrouter');
+  sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -225,6 +228,53 @@ it('a failed chart save keeps this tab on the chart and offers the OpenRouter wi
       ),
     )
     .toBeVisible();
-  expect(sessionStorage.getItem('openstudio-openrouter-remember')).toBeNull();
   expect(sessionStorage.getItem('openstudio-openrouter-signin')).toBeNull();
 });
+
+for (const next of ['connect', 'new sign-in']) {
+  it(`a callback refusal clears after ${next}`, async () => {
+    const original = globalThis.fetch;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const request = new Request(input, init);
+      if (request.url === 'https://openrouter.ai/api/v1/auth/keys')
+        return Response.json({ error: 'Refused' }, { status: 400 });
+      if (request.url.startsWith('http://localhost:11434/'))
+        return Response.json({ data: [{ id: 'test-model' }] });
+      return original(input, init);
+    });
+    sessionStorage.setItem(
+      OPENROUTER_SESSION_KEY,
+      JSON.stringify({
+        verifier: 'v'.repeat(43),
+        state: 'callback-state',
+        returnTo: location.href,
+      }),
+    );
+    sessionStorage.setItem(
+      OPENROUTER_CALLBACK_KEY,
+      JSON.stringify({ code: 'test-code', state: 'callback-state' }),
+    );
+    const studio = await renderStudio();
+    const refusal = 'OpenRouter refused sign-in. Start sign-in again.';
+    await expect.element(studio.getByRole('alert')).toHaveTextContent(refusal);
+    if (next === 'connect') {
+      await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+      await studio
+        .getByRole('textbox', { name: 'Base URL', exact: true })
+        .fill('http://localhost:11434/v1');
+      await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+      await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+      await expect
+        .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+        .toBeEnabled();
+      await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+    } else {
+      vi.spyOn(window, 'open').mockReturnValue(null);
+      await studio.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+      await expect
+        .element(studio.getByRole('alert'))
+        .toHaveTextContent('Allow popups or open OpenRouter in this tab.');
+    }
+    await expect.element(studio.getByText(refusal, { exact: true })).not.toBeInTheDocument();
+  });
+}

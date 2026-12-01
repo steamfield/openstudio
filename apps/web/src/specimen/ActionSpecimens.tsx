@@ -39,6 +39,9 @@ export function ActionSpecimens() {
           <Button variant="text" onPress={pressed('Write a custom format')}>
             Write a custom format
           </Button>
+          <Button variant="text" aria-current="true" onPress={pressed('Current change')}>
+            Set the title
+          </Button>
           <Button isDisabled onPress={pressed('Delete chart')}>
             Delete chart
           </Button>

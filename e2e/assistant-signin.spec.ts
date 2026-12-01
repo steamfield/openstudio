@@ -270,6 +270,10 @@ test('an in-flight same-tab exchange keeps its key after leaving the chart', asy
   }).toString();
   await page.goto(callback.href);
   await received.promise;
+  await expect(page.getByText('Connecting', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }),
+  ).toHaveCount(0);
   await page.getByRole('link', { name: 'OpenStudio', exact: true }).click();
   const response = page.waitForResponse('https://openrouter.ai/api/v1/auth/keys');
   release.resolve();
@@ -285,4 +289,87 @@ test('an in-flight same-tab exchange keeps its key after leaving the chart', asy
       code_challenge_method: 'S256',
     },
   ]);
+});
+
+// Boundary: a failed WebCrypto handshake must not leak Remember into a later callback reload.
+test('failed same-tab cryptography leaves a later callback key in this tab only', async ({
+  page,
+  context,
+}) => {
+  await provider(context);
+  await setup(page);
+  await page.getByText('Remember on this device', { exact: true }).click();
+  await context.route('https://openrouter.ai/auth?*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>Authorize OpenStudio</p>' }),
+  );
+  await context.route('https://openrouter.ai/api/v1/auth/keys', (route) =>
+    route.fulfill({ json: { key: 'sk-or-v1-test0000' } }),
+  );
+  const popupReady = context.waitForEvent('page');
+  await page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+  const popup = await popupReady;
+  await expect(popup.getByText('Authorize OpenStudio', { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    crypto.subtle.digest = () =>
+      Promise.reject(new DOMException('Digest unavailable', 'OperationError'));
+  });
+  await page.getByRole('button', { name: 'Open OpenRouter in this tab', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'OpenRouter sign-in could not finish. Start sign-in again.',
+  );
+  // The callback asset normally supplies this matching protocol pair before returning to the editor.
+  await page.evaluate(
+    ({ session, callback }) => {
+      const state = 'later-state';
+      sessionStorage.setItem(
+        session,
+        JSON.stringify({ verifier: 'v'.repeat(43), state, returnTo: location.href }),
+      );
+      sessionStorage.setItem(callback, JSON.stringify({ code: 'later-code', state }));
+    },
+    { session: SESSION, callback: CALLBACK },
+  );
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await expect(
+    page.getByText('OpenRouter key ••••0000, this tab only', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/remembered on this device/)).toHaveCount(0);
+});
+
+// Boundary: popup callback exchange still connects when the browser refuses remembered-key writes.
+test('a remembered sign-in falls back to this tab and explains unavailable key storage', async ({
+  page,
+  context,
+}) => {
+  await provider(context);
+  await setup(page);
+  await page.getByText('Remember on this device', { exact: true }).click();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'keys') throw new DOMException('Storage full', 'QuotaExceededError');
+      return put.call(this, value, key);
+    };
+  });
+  await context.route('https://openrouter.ai/auth?*', async (route) => {
+    const authorization = new URL(route.request().url());
+    const callback = new URL(authorization.searchParams.get('callback_url') ?? '');
+    callback.search = new URLSearchParams({
+      code: 'quota-code',
+      state: authorization.searchParams.get('state') ?? '',
+    }).toString();
+    await route.fulfill({ status: 302, headers: { Location: callback.href } });
+  });
+  await context.route('https://openrouter.ai/api/v1/auth/keys', (route) =>
+    route.fulfill({ json: { key: 'sk-or-v1-test0000' } }),
+  );
+  await page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  await expect(
+    page.getByText('OpenRouter key ••••0000, this tab only', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText(
+    'This browser can’t remember keys here. Keep the key for this tab only.',
+  );
 });

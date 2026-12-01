@@ -1,53 +1,115 @@
-/** Pins explicit destinations for all exposed assistant operation areas. */
+/** Pins whole inspector destinations for every exposed assistant tool. */
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it } from 'vitest';
 import { changeSection } from './change-section';
 
-const ROUTES = {
-  annotation: 'annotate',
-  axis: 'refine',
-  bars: 'refine',
-  chartType: 'chart-type',
-  colors: 'refine',
-  columns: 'chart-type',
-  data: 'data',
-  document: null,
-  labels: 'refine',
-  layout: 'layout',
-  legend: 'refine',
-  lines: 'refine',
-  map: 'refine',
-  mark: 'refine',
-  recipe: 'data',
-  sorting: 'refine',
-  table: 'refine',
-  tableColumn: 'refine',
-  text: 'annotate',
-  theme: 'layout',
-  tooltip: 'annotate',
+const EXPECTED: Record<string, ReturnType<typeof changeSection>> = {
+  'document.rename': { route: null },
+  'data.setColumnType': { route: { name: 'data' } },
+  'data.setFilter': { route: { name: 'data' } },
+  'data.clearFilter': { route: { name: 'data' } },
+  'data.setSummary': { route: { name: 'data' } },
+  'data.clearSummary': { route: { name: 'data' } },
+  'data.renameColumn': { route: { name: 'data' } },
+  'data.setColumnHidden': { route: { name: 'data' } },
+  'recipe.setFilter': { route: { name: 'data' } },
+  'recipe.clearFilter': { route: { name: 'data' } },
+  'recipe.stack': { route: { name: 'data' } },
+  'recipe.setSort': { route: { name: 'data' } },
+  'recipe.removeStep': { route: { name: 'data' } },
+  'recipe.moveStep': { route: { name: 'data' } },
+  'chartType.choose': { route: { name: 'visualize', tab: 'chart-type' } },
+  'chartType.applyFirstSuggestion': { route: { name: 'visualize', tab: 'chart-type' } },
+  'columns.set': { route: { name: 'visualize', tab: 'chart-type' } },
+  'columns.setSmallMultiples': { route: { name: 'visualize', tab: 'chart-type' } },
+  'axis.setField': { route: { name: 'visualize', tab: 'chart-type' } },
+  'axis.setTitle': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setShown': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setFormat': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setZeroBaseline': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setIntervalEndpoint': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'labels.setEndpointLabels': { route: { name: 'visualize', tab: 'refine' }, section: 'labels' },
+  'labels.setDataLabels': { route: { name: 'visualize', tab: 'refine' }, section: 'labels' },
+  'mark.setSmallMultiples': { route: { name: 'visualize', tab: 'chart-type' } },
+  'sorting.setOrder': { route: { name: 'visualize', tab: 'refine' }, section: 'sorting' },
+  'colors.setByValue': { route: { name: 'visualize', tab: 'refine' }, section: 'colors' },
+  'colors.setHighlightColor': { route: { name: 'visualize', tab: 'refine' }, section: 'colors' },
+  'colors.setField': { route: { name: 'visualize', tab: 'refine' }, section: 'colors' },
+  'colors.setSeriesColor': { route: { name: 'visualize', tab: 'refine' }, section: 'colors' },
+  'colors.setPalette': { route: { name: 'visualize', tab: 'refine' }, section: 'colors' },
+  'colors.setSingleColor': { route: { name: 'visualize', tab: 'refine' }, section: 'colors' },
+  'colors.setHighlight': { route: { name: 'visualize', tab: 'refine' }, section: 'colors' },
+  'labels.setHighlightedOnly': { route: { name: 'visualize', tab: 'refine' }, section: 'labels' },
+  'labels.setEndpointAffixes': { route: { name: 'visualize', tab: 'refine' }, section: 'labels' },
+  'legend.setPosition': { route: { name: 'visualize', tab: 'refine' }, section: 'legend' },
+  'legend.setShown': { route: { name: 'visualize', tab: 'refine' }, section: 'legend' },
+  'labels.setFormat': { route: { name: 'visualize', tab: 'refine' }, section: 'labels' },
+  'labels.setPlacement': { route: { name: 'visualize', tab: 'refine' }, section: 'labels' },
+  'lines.setInterpolation': { route: { name: 'visualize', tab: 'refine' }, section: 'lines' },
+  'lines.setPoints': { route: { name: 'visualize', tab: 'refine' }, section: 'lines' },
+  'mark.setStack': { route: { name: 'visualize', tab: 'refine' } },
+  'bars.setSpacing': { route: { name: 'visualize', tab: 'refine' }, section: 'bars' },
+  'lines.setWidth': { route: { name: 'visualize', tab: 'refine' }, section: 'lines' },
+  'lines.setSeriesStyle': { route: { name: 'visualize', tab: 'refine' }, section: 'lines' },
+  'axis.setScaleType': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setTickStep': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setRange': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setTickCount': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setGrid': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.setAffixes': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'axis.swap': { route: { name: 'visualize', tab: 'refine' }, section: 'axes' },
+  'table.setSearch': { route: { name: 'visualize', tab: 'refine' } },
+  'table.setRowsPerPage': { route: { name: 'visualize', tab: 'refine' } },
+  'table.setPhoneLayout': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.setHeading': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.setPriority': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.setSortable': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.setFormat': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.setCellVisualization': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.moveEarlier': { route: { name: 'visualize', tab: 'refine' } },
+  'map.setPlaceIdentifier': { route: { name: 'visualize', tab: 'refine' } },
+  'map.setFeatureIdentifier': { route: { name: 'visualize', tab: 'refine' } },
+  'map.setMeasure': { route: { name: 'visualize', tab: 'refine' } },
+  'map.setFormat': { route: { name: 'visualize', tab: 'refine' } },
+  'map.setPalette': { route: { name: 'visualize', tab: 'refine' } },
+  'map.setZoom': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.setAlign': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.setWidth': { route: { name: 'visualize', tab: 'refine' } },
+  'table.setSort': { route: { name: 'visualize', tab: 'refine' } },
+  'table.setStickyFirstColumn': { route: { name: 'visualize', tab: 'refine' } },
+  'table.setTotalRow': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.move': { route: { name: 'visualize', tab: 'refine' } },
+  'tableColumn.hide': { route: { name: 'visualize', tab: 'refine' } },
+  'table.showColumn': { route: { name: 'visualize', tab: 'refine' } },
+  'text.set': { route: { name: 'visualize', tab: 'annotate' } },
+  'annotation.add': { route: { name: 'visualize', tab: 'annotate' } },
+  'annotation.remove': { route: { name: 'visualize', tab: 'annotate' } },
+  'text.setAltText': { route: { name: 'visualize', tab: 'annotate' } },
+  'annotation.update': { route: { name: 'visualize', tab: 'annotate' } },
+  'tooltip.set': { route: { name: 'visualize', tab: 'annotate' } },
+  'text.setSourceLink': { route: { name: 'visualize', tab: 'annotate' } },
+  'layout.setMotion': { route: { name: 'visualize', tab: 'layout' } },
+  'layout.setWatermark': { route: { name: 'visualize', tab: 'layout' } },
+  'theme.setDarkMode': { route: { name: 'visualize', tab: 'layout' } },
 };
 describe('assistant operation destinations', () => {
   for (const tool of assistantTools())
-    it(`${tool.operation} has an explicit place`, () => {
-      const area = tool.operation.split('.')[0];
-      const expected = Object.entries(ROUTES).find(([key]) => key === area);
-      expect(expected).toBeDefined();
-      const place = changeSection(tool.operation, revenueSpec);
-      expect(place).toBeDefined();
-      const tab =
-        tool.operation === 'axis.setField' || tool.operation === 'mark.setSmallMultiples'
-          ? 'chart-type'
-          : expected?.[1];
-      expect(place?.route).toEqual(
-        tab === null ? null : tab === 'data' ? { name: 'data' } : { name: 'visualize', tab },
-      );
+    it(`${tool.operation} has its whole declared place`, () => {
+      expect(Object.hasOwn(EXPECTED, tool.operation)).toBe(true);
+      expect(changeSection(tool.operation, revenueSpec)).toEqual(EXPECTED[tool.operation]);
     });
   it('unknown and inherited area names do not navigate', () => {
     expect(
-      ['unknown.edit', 'constructor.edit', 'referenceLine.add', 'range.add', 'endLabel.set'].map(
-        (name) => changeSection(`${name.split('.')[0]}.${name.split('.')[1]}`, revenueSpec),
-      ),
+      (
+        [
+          'unknown.edit',
+          'constructor.edit',
+          'referenceLine.add',
+          'range.add',
+          'endLabel.set',
+        ] as const
+      ).map((name) => changeSection(name, revenueSpec)),
     ).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });

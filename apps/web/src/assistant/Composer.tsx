@@ -71,19 +71,22 @@ export function Composer(props: ComposerProps) {
           {props.selected}
         </p>
       )}
-      <div className="[&>div>span]:sr-only">
-        <Field label="Request" layout="stack" help="Enter sends. Shift+Enter starts a new line.">
-          <TextArea
-            label="Request"
-            value={props.value}
-            onChange={props.onChange}
-            onKeyDown={keyDown}
-            rows={3}
-            isDisabled={props.disabled}
-            placeholder="Ask for a change, or ask about the data"
-          />
-        </Field>
-      </div>
+      <Field
+        label="Request"
+        hideLabel
+        layout="stack"
+        help="Enter sends. Shift+Enter starts a new line."
+      >
+        <TextArea
+          label="Request"
+          value={props.value}
+          onChange={props.onChange}
+          onKeyDown={keyDown}
+          rows={3}
+          isDisabled={props.disabled}
+          placeholder="Ask for a change, or ask about the data"
+        />
+      </Field>
       <div className="flex flex-wrap items-center gap-2">
         <span className="type-caption flex-1 text-muted">
           {props.sendRows ? 'Rows are sent for this chart.' : 'No rows are sent.'}

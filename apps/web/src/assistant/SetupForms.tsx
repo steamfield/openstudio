@@ -10,13 +10,6 @@ const PROVIDER_OPTIONS = (['openrouter', 'openai', 'anthropic', 'gemini'] as con
   (value) => ({ value, label: PROVIDERS[value].label }),
 );
 
-const KEY_PAGE = {
-  openrouter: 'openrouter.ai',
-  openai: 'platform.openai.com',
-  anthropic: 'platform.claude.com',
-  gemini: 'aistudio.google.com',
-};
-
 /** Renders the two credential forms, keeping keys in component memory only. */
 export function SetupForms({
   endpoint,
@@ -38,6 +31,7 @@ export function SetupForms({
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const checking = view.connection.state === 'checking';
+  const keyUrl = PROVIDERS[provider].limitedKeyUrl;
   const keyLabel = endpoint ? 'Key, if it needs one' : `${PROVIDERS[provider].label} key`;
   const canConnect = endpoint ? Boolean(baseUrl.trim() && model.trim()) : Boolean(key.trim());
   const connect = () =>
@@ -90,16 +84,11 @@ export function SetupForms({
         layout="stack"
         error={!endpoint ? view.connectError : undefined}
         help={
-          !endpoint && (
+          !endpoint &&
+          keyUrl && (
             <>
-              {' '}
-              <Button
-                variant="text"
-                href={PROVIDERS[provider].limitedKeyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Make a key with a spend limit at {KEY_PAGE[provider]}
+              <Button variant="text" href={keyUrl} target="_blank" rel="noopener noreferrer">
+                Make a key with a spend limit at {new URL(keyUrl).hostname}
               </Button>
               . It goes only to {PROVIDERS[provider].label}.
             </>

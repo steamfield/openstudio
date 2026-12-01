@@ -3,9 +3,8 @@
 import { PROVIDERS } from '@openstudio/assistant/providers';
 import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
-import { AssistantDisplayContext } from '../editor/assistant-display';
 import { useEditor } from '../editor/EditorProvider';
 import { changeSection } from '../steps/visualize/change-section';
 import { Button, Field, Notice, Select, TextField } from '../ui';
@@ -19,26 +18,33 @@ import { useFinishSignIn } from './useSignIn';
 /** What the shell passes the panel. */
 export interface AssistantPanelProps {
   onClose(): void;
+  /** Whether the shell is showing the mounted panel. Defaults to true. */
+  isOpen?: boolean;
 }
 
 /** Renders the assistant panel region using the open chart's session. */
-export default function AssistantPanel({ onClose }: AssistantPanelProps) {
+export default function AssistantPanel({ onClose, isOpen = true }: AssistantPanelProps) {
   const { view, session } = useAssistant();
   const editor = useEditor();
   const [draft, setDraft] = useState('');
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
-  const display = useContext(AssistantDisplayContext);
-  const signInError = useFinishSignIn(session);
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
+  const signIn = useFinishSignIn(session, Boolean(connected));
+  const connecting = view.restoring || signIn.finishing;
   const hasTranscript = view.transcript.entries.length > 0;
-  const showingSetup = !view.restoring && !connected;
-  const setSetupVisible = display?.setSetupVisible;
+  const showingSetup = !connecting && !connected;
+  const dispatch = editor.dispatch;
   useEffect(() => {
-    setSetupVisible?.(showingSetup);
-    return () => setSetupVisible?.(false);
-  }, [showingSetup, setSetupVisible]);
+    const visible = isOpen && showingSetup;
+    if (editor.state.assistantSetupVisible !== visible)
+      dispatch({ type: 'assistantSetupVisibilityChanged', visible });
+  }, [dispatch, isOpen, showingSetup, editor.state.assistantSetupVisible]);
+  useEffect(
+    () => () => dispatch({ type: 'assistantSetupVisibilityChanged', visible: false }),
+    [dispatch],
+  );
   const context = {
     selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
   };
@@ -86,18 +92,20 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
         <h2 className="type-body-strong flex-1 text-ink">Assistant</h2>
         <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
       </header>
-      {view.restoring && <p className="type-caption p-3 text-muted">Connecting</p>}
-      {signInError && <Notice tone="danger" title={signInError} />}
+      {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
+      {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {showingSetup && (
         <div className="min-h-0 flex-1 overflow-auto">
           <SetupCard
+            onSignInStart={signIn.clearError}
+            onRememberError={signIn.setRememberError}
             view={view}
             session={session}
             save={() => editor.commandDeps.chart?.flush() ?? Promise.resolve(true)}
           />
         </div>
       )}
-      {!view.restoring && (connected || hasTranscript) && (
+      {!connecting && (connected || hasTranscript) && (
         <Conversation
           entries={view.transcript.entries}
           bottom={bottom}
@@ -107,7 +115,7 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
           markedChange={editor.state.markedChange ?? undefined}
         />
       )}
-      {view.suggestions && (
+      {!connecting && view.suggestions && (
         <div className="flex flex-col gap-2 px-3 py-2">
           {view.suggestions.options.map((option) => (
             <div key={option} className="flex items-start gap-2">
@@ -122,12 +130,12 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
           ))}
         </div>
       )}
-      {!view.restoring && !connected && hasTranscript && (
+      {!connecting && !connected && hasTranscript && (
         <div className="px-3">
           <Notice title="The assistant needs a connection. Everything else works offline." />
         </div>
       )}
-      {!view.restoring && (connected || hasTranscript) && (
+      {!connecting && (connected || hasTranscript) && (
         <Composer
           panelRef={panelRef}
           value={draft}
@@ -146,7 +154,7 @@ export default function AssistantPanel({ onClose }: AssistantPanelProps) {
           onPreview={() => setShowSent(true)}
         />
       )}
-      {connected && (
+      {!connecting && connected && (
         <footer className="flex flex-col gap-1 border-t border-line px-3 py-2">
           {connected.key.provider === 'custom' ? (
             <CustomModel

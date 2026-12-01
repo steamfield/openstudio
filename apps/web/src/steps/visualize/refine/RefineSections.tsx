@@ -24,17 +24,17 @@ export function RefineSections({ chart }: { chart: ChartSpec }) {
   const { state, dispatch } = useEditor();
   const clearPart = useClearPart();
   const sections = refineOf(chart);
-  const target = refineTargetOf(
+  const refTarget = refineTargetOf(
     state.selectedPart ?? (state.markedChange?.ref ? parseRef(state.markedChange.ref) : null),
     chart,
     sections.map(({ section }) => section),
     sections,
   );
-  const markedSection =
-    state.markedChange && !state.markedChange.ref
-      ? changeSection(state.markedChange.operation, chart)?.section
-      : undefined;
-  const targetSection = target?.section ?? markedSection;
+  const declared = state.markedChange
+    ? changeSection(state.markedChange.operation, chart)?.section
+    : undefined;
+  const target = state.selectedPart || refTarget?.section === declared ? refTarget : null;
+  const targetSection = state.selectedPart ? target?.section : declared;
   const mark = state.selectedPart
     ? {
         clearLabel: 'Clear the selection',

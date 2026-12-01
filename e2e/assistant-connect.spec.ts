@@ -134,6 +134,11 @@ for (const width of [1280, 1440])
     await page.getByRole('button', { name: 'Assistant', exact: true }).click();
     const signIn = page.getByRole('button', { name: 'Sign in with OpenRouter', exact: true });
     await expect(signIn).toBeInViewport();
+    const spend = await page
+      .getByRole('textbox', { name: 'Spend limit in US dollars', exact: true })
+      .boundingBox();
+    const unit = await page.getByText('USD', { exact: true }).boundingBox();
+    expect((spend?.width ?? 0) + (unit?.width ?? 0)).toBe(96);
     await expect(page.getByRole('button', { name: 'Paste a key', exact: true })).toBeInViewport();
     await expect(
       page.getByRole('button', { name: 'Use an endpoint', exact: true }),
@@ -146,7 +151,21 @@ for (const width of [1280, 1440])
       expect(
         await proceed.evaluate((element) => getComputedStyle(element).backgroundColor),
       ).not.toBe(primaryFill);
-    await page.getByRole('button', { name: 'Close the assistant', exact: true }).click();
+    if (width === 1440) {
+      await page.getByRole('link', { name: /^Publish(, \d+ checks?)?$/, exact: true }).click();
+      const embed = page.getByRole('button', { name: 'Download embed', exact: true });
+      await expect(signIn).toBeInViewport();
+      expect(await embed.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
+        primaryFill,
+      );
+      await page.getByRole('button', { name: 'Close the assistant', exact: true }).click();
+      await expect
+        .poll(() => embed.evaluate((element) => getComputedStyle(element).backgroundColor))
+        .toBe(primaryFill);
+      await page.getByRole('link', { name: 'Visualize', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'Close the assistant', exact: true }).click();
+    }
     await expect
       .poll(() => proceed.evaluate((element) => getComputedStyle(element).backgroundColor))
       .toBe(primaryFill);

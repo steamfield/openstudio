@@ -1,6 +1,5 @@
-import { type JSX, useContext } from 'react';
+import type { JSX } from 'react';
 import { stepFooter } from '../app/routes';
-import { AssistantDisplayContext } from '../editor/assistant-display';
 import { useEditor } from '../editor/EditorProvider';
 import { selectActionVariant } from '../editor/state/selectors';
 import { Button } from '../ui';
@@ -17,8 +16,6 @@ import { Button } from '../ui';
 /** Back and Proceed for the current route. */
 export function StepFooter(): JSX.Element {
   const { route, navigate, hasData, primaryAction } = useEditor();
-  const assistant = useContext(AssistantDisplayContext);
-  const setupOwnsPrimary = assistant?.setupVisible ?? false;
   const { back, proceed } = stepFooter(route, hasData);
   return (
     <div className="sticky bottom-0 flex gap-2 border-t border-line bg-canvas p-3">
@@ -26,7 +23,7 @@ export function StepFooter(): JSX.Element {
       {proceed && (
         <span className="ml-auto">
           <Button
-            variant={setupOwnsPrimary ? 'secondary' : selectActionVariant(primaryAction, 'proceed')}
+            variant={selectActionVariant(primaryAction, 'proceed')}
             onPress={() => navigate(proceed)}
           >
             Proceed

@@ -82,14 +82,11 @@ it('Enter sends trimmed multiline text, clears and focuses the field, and blank 
   await studio.request.fill('   ');
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
-  const requestLabel = studio
-    .getByText('Request', { exact: true })
-    .element()
-    .getBoundingClientRect();
-  expect({ width: requestLabel.width, height: requestLabel.height }).toEqual({
-    width: 1,
-    height: 1,
-  });
+  await expect.element(studio.getByText('Request', { exact: true })).not.toBeInTheDocument();
+  await expect.element(studio.request).toHaveAccessibleName('Request');
+  await expect
+    .element(studio.request)
+    .toHaveAccessibleDescription('Enter sends. Shift+Enter starts a new line.');
   await studio.request.fill('  First line');
   await studio.userEvent.keyboard('{Shift>}{Enter}{/Shift}');
   await studio.userEvent.keyboard('Second line  {Enter}');
@@ -256,6 +253,12 @@ it('shows title options, applies Use this, previews the exact next body and forg
     .element(studio.log)
     .toHaveTextContent(
       'YouSuggest a titleAssistantHere are two options.YouExplain the dataAssistant',
+    );
+  await studio.getByRole('button', { name: 'See what is sent', exact: true }).click();
+  await expect
+    .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
+    .toHaveTextContent(
+      'What is sentEach request goes from this browser to the provider you connect and nowhere else. This is the next one.Your wordsThe request you are writingThe chartIts settings: type, title, colors, axes, labels and notesColumnsyear, date, 2019-01-01 to 2024-01-01; revenue, number, 71 to 638; company, text, 5 valuesRowsAll 30 rows.ToolsEvery edit it can make, described so the model can call itConnect a provider to see the request body.Close',
     );
 });
 

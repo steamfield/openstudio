@@ -1,6 +1,8 @@
 /** Verifies real scroll geometry and inspector links while the provider streams. */
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
+import type { StudioProject } from '@openstudio/core/project';
+import { refineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderStudio } from '../test/studio';
 import { forgetKey } from './keys/vault';
@@ -37,7 +39,7 @@ function held() {
     },
   };
 }
-async function connected(responses: (() => Response)[]) {
+async function connected(responses: (() => Response)[], project?: StudioProject) {
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
@@ -47,7 +49,7 @@ async function connected(responses: (() => Response)[]) {
     if (!next) throw new Error('No recorded provider response remains.');
     return next();
   });
-  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
+  const studio = await renderStudio({ project, viewport: { width: 1440, height: 900 } });
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
   await studio
@@ -276,3 +278,58 @@ it('a manual inspector edit stops a reply without taking focus out of that field
   await expect.element(studio.log).toHaveTextContent(`YouWaitAssistant${STOPPED}`);
   await expect.element(titleField).toHaveFocus();
 });
+
+for (const change of [
+  {
+    name: 'Line style',
+    operation: 'lines_setSeriesStyle',
+    input: { ref: 'series:Apple', lineStyle: 'dashed' },
+    label: 'Dash the Apple line',
+    section: 'Lines',
+  },
+  {
+    name: 'Sorting',
+    operation: 'sorting_setOrder',
+    input: { axis: 'x', by: 'name', descending: true },
+    label: 'Sort the columns by name, Z to A',
+    section: 'Sorting',
+  },
+]) {
+  it(`${change.name} changes mark only their declared section`, async () => {
+    const frames = title.exchanges[0].events.map(({ frame }) => {
+      if (!frame.startsWith('data: {')) return frame;
+      const chunk = JSON.parse(frame.slice(6));
+      const call = chunk.choices?.[0]?.delta?.tool_calls?.[0];
+      if (call) {
+        call.function.name = change.operation;
+        call.function.arguments = JSON.stringify(change.input);
+      }
+      return `data: ${JSON.stringify(chunk)}\n\n`;
+    });
+    const studio = await connected(
+      [
+        () => sseResponse(frames),
+        () => sseResponse(title.exchanges[1].events.map(({ frame }) => frame)),
+      ],
+      change.name === 'Sorting' ? refineProject('column') : undefined,
+    );
+    await studio.request.fill(change.name);
+    await studio.getByRole('button', { name: 'Send', exact: true }).click();
+    const changes = studio.log.getByRole('list', { name: 'What changed', exact: true });
+    await expect.element(changes).toHaveTextContent(change.label);
+    await changes.getByRole('button', { name: change.label, exact: true }).click();
+    await expect
+      .element(studio.getByRole('button', { name: 'Clear the mark', exact: true }))
+      .toBeVisible();
+    await expect
+      .element(
+        studio
+          .getByRole('heading', { name: `${change.section} Clear the mark`, exact: true })
+          .getByRole('button', { name: 'Clear the mark', exact: true }),
+      )
+      .toBeVisible();
+    await expect
+      .element(changes.getByRole('button', { name: change.label, exact: true }))
+      .toHaveAttribute('aria-current', 'true');
+  });
+}

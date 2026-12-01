@@ -65,7 +65,7 @@ export function NumberField({
       isInvalid={isInvalid ?? field?.isInvalid}
       isRequired={isRequired}
       isWheelDisabled
-      className="w-22 min-w-0 max-w-full"
+      className="w-full min-w-0"
     >
       <NumberInput unit={unit} placeholder={placeholder} />
     </AriaNumberField>

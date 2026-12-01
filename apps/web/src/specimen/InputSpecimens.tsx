@@ -43,6 +43,7 @@ function moved<T>(items: readonly T[], from: number, to: number): T[] {
 /** The text, number, choice, slider and color inputs and the reorder list, in their states. */
 export function InputSpecimens() {
   const [title, setTitle] = useState('');
+  const [password, setPassword] = useState('');
   const [notes, setNotes] = useState('');
   const [maximum, setMaximum] = useState<number | null>(9);
   const [ticks, setTicks] = useState<number | null>(3);
@@ -65,6 +66,13 @@ export function InputSpecimens() {
         <TextField label="Title" value={title} onChange={setTitle} placeholder="Name the chart" />
         <TextField label="Text after the number" value="%" onChange={() => {}} width="short" />
         <TextField label="Chart id" value="unemployment-rate" onChange={() => {}} isDisabled />
+        <TextField
+          label="Provider key"
+          type="password"
+          value={password}
+          onChange={setPassword}
+          placeholder="Paste a key"
+        />
         <Echo name="Title" value={title} />
       </SpecimenSection>
 

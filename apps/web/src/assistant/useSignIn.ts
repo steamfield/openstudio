@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AssistantSession } from './assistant-session';
 import { announceKeyChange } from './key-present';
+import { OPENROUTER_CALLBACK_KEY } from './keys/openrouter-names';
 import {
   finishSignInInThisTab,
   PopupBlockedError,
@@ -36,27 +37,50 @@ function useSignInError() {
 }
 
 async function acceptKey(session: AssistantSession, key: string, remember: boolean) {
+  let rememberError: string | undefined;
+  if (remember) {
+    try {
+      await keepKey('openrouter', key, { remember: true, hostname: location.hostname });
+    } catch (cause) {
+      if (!(cause instanceof KeyStorageError)) throw cause;
+      rememberError = cause.message;
+      remember = false;
+    }
+  }
   // Retain the exchanged key even if a chart change disposes this session during sign-in.
-  await keepKey('openrouter', key, { remember: false, hostname: location.hostname });
-  if (remember) await keepKey('openrouter', key, { remember: true, hostname: location.hostname });
+  if (!remember) await keepKey('openrouter', key, { remember: false, hostname: location.hostname });
   announceKeyChange(!remember);
   await session.connect({ provider: 'openrouter', key, remember });
+  return rememberError;
 }
 
 /** Finishes same-tab sign-in once per panel mount, retaining every exchanged key. */
-export function useFinishSignIn(session: AssistantSession) {
-  const { error, showError } = useSignInError();
+export function useFinishSignIn(session: AssistantSession, connected: boolean) {
+  const { error, setError, showError } = useSignInError();
+  const [rememberError, setRememberError] = useState<string>();
+  const [finishing, setFinishing] = useState(
+    () => sessionStorage.getItem(OPENROUTER_CALLBACK_KEY) !== null,
+  );
   const completion = useRef<Promise<void> | null>(null);
+  useEffect(() => {
+    if (connected) setError(undefined);
+  }, [connected, setError]);
+  const clearError = () => {
+    setError(undefined);
+    setRememberError(undefined);
+  };
   useEffect(() => {
     async function finish() {
       const remember = sessionStorage.getItem(REMEMBER_SIGN_IN) === 'true';
       sessionStorage.removeItem(REMEMBER_SIGN_IN);
       const key = await finishSignInInThisTab();
-      if (key) await acceptKey(session, key, remember);
+      if (key) setRememberError(await acceptKey(session, key, remember));
     }
-    completion.current ??= finish().catch(showError);
+    completion.current ??= finish()
+      .catch(showError)
+      .finally(() => setFinishing(false));
   }, [session, showError]);
-  return error;
+  return { finishing, error: rememberError ?? error, clearError, setRememberError };
 }
 
 /** Starts and cancels sign-in, showing failures without exposing credentials. */
@@ -65,6 +89,8 @@ export function useSignIn(
   limits: SignInLimits,
   remember: boolean,
   save: () => Promise<boolean>,
+  onStart: () => void,
+  onRememberError: (message: string | undefined) => void,
 ) {
   const { error, setError, showError } = useSignInError();
   const [waiting, setWaiting] = useState(false);
@@ -80,11 +106,12 @@ export function useSignIn(
     const controller = new AbortController();
     pending.current = controller;
     setError(undefined);
+    onStart();
     setWaiting(true);
     try {
       const key = await signInWithPopup(limits, controller.signal);
       setWaiting(false);
-      await acceptKey(session, key, remember);
+      onRememberError(await acceptKey(session, key, remember));
     } catch (cause) {
       if (!controller.signal.aborted) showError(cause);
     } finally {
@@ -97,6 +124,7 @@ export function useSignIn(
   async function sameTab() {
     cancel();
     setError(undefined);
+    onStart();
     try {
       if (!(await save())) {
         setError(

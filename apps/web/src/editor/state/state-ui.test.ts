@@ -9,7 +9,7 @@ import {
   titled,
   withHistory,
 } from '../../test/fixtures/editor-state-fixtures';
-import { selectPrimaryAction } from './selectors';
+import { selectActionVariant, selectPrimaryAction } from './selectors';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
 
 function deepFreeze<T>(value: T): T {
@@ -407,4 +407,59 @@ it('repeated availability actions preserve the state object', () => {
   const resumed = run(stopped, { type: 'storeResumed' });
   expect(resumed).toEqual(initial);
   expect(run(resumed, { type: 'storeResumed' })).toBe(resumed);
+});
+
+describe('assistant setup primary action', () => {
+  it('demotes every candidate while setup is visible and restores the previous priority', () => {
+    const states = [
+      initialEditorState(),
+      {
+        ...initialEditorState(),
+        history: { past: [], present: newProject({ ...revenueSpec, data: [] }), future: [] },
+      },
+      run(initialEditorState(), { type: 'saveFailed', kind: 'full', message: 'Out of space.' }),
+    ];
+    const routes = [
+      { name: 'visualize', tab: 'refine' },
+      { name: 'publish' },
+      { name: 'data' },
+    ] as const;
+    for (const state of states) {
+      const visible = run(state, { type: 'assistantSetupVisibilityChanged', visible: true });
+      expect(visible).toEqual({ ...state, assistantSetupVisible: true });
+      expect(
+        routes.map((route) => {
+          const primary = selectPrimaryAction(visible, route);
+          return (['proceed', 'export', 'goToData', 'downloadProject'] as const).map((candidate) =>
+            selectActionVariant(primary, candidate),
+          );
+        }),
+      ).toEqual(
+        Array.from({ length: 3 }, () => ['secondary', 'secondary', 'secondary', 'secondary']),
+      );
+      expect(run(visible, { type: 'assistantSetupVisibilityChanged', visible: false })).toEqual(
+        state,
+      );
+    }
+  });
+  it('resets setup visibility on chart open and import, and preserves it through outside edits and history', () => {
+    const state = run(initialEditorState(), {
+      type: 'assistantSetupVisibilityChanged',
+      visible: true,
+    });
+    const project = titled('Replacement');
+    expect(run(state, { type: 'chartOpened', project, revision: 1 }).assistantSetupVisible).toBe(
+      false,
+    );
+    expect(run(state, { type: 'imported' }).assistantSetupVisible).toBe(false);
+    const outside = run(state, {
+      type: 'outsideChartChanged',
+      project,
+      base: state.history.present,
+    });
+    expect(outside.assistantSetupVisible).toBe(true);
+    const undone = run(outside, { type: 'undone' });
+    expect(undone.assistantSetupVisible).toBe(true);
+    expect(run(undone, { type: 'redone' }).assistantSetupVisible).toBe(true);
+  });
 });

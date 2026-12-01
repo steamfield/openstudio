@@ -128,6 +128,8 @@ export interface EditorState {
   tableColumn: TableColumnSelection | null;
   /** The chart part selected on the canvas, or null. */
   selectedPart: ChartRef | null;
+  /** Whether the visible assistant setup owns the primary action. */
+  assistantSetupVisible: boolean;
   /** The assistant change whose inspector section is revealed; each press has a fresh key. */
   markedChange: {
     operation: OperationName;
@@ -189,6 +191,7 @@ export function initialEditorState(): EditorState {
     diagnostics: [],
     tableColumn: null,
     selectedPart: null,
+    assistantSetupVisible: false,
     markedChange: null,
     unplaced: [],
     drawnTicks: {},
@@ -222,6 +225,7 @@ export type EditorAction =
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
+  | { type: 'assistantSetupVisibilityChanged'; visible: boolean }
   | {
       type: 'changeMarked';
       change: {
@@ -327,6 +331,7 @@ function openedProject(
     tableColumn: null,
     selectedPart: null,
     markedChange: null,
+    assistantSetupVisible: false,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -388,6 +393,7 @@ const documentReducers = {
   imported: (state) => ({
     ...state,
     assistant: null,
+    assistantSetupVisible: false,
     roles: {},
     previewYear: null,
     selectionResets: state.selectionResets + 1,
@@ -404,6 +410,8 @@ const documentReducers = {
 
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
+  assistantSetupVisibilityChanged: (state, { visible }) =>
+    state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
   changeMarked: (state, { change }) => ({ ...state, markedChange: change, selectedPart: null }),
   tableColumnSelected: (state, { selection }) => ({ ...state, tableColumn: selection }),
 } satisfies Partial<ActionReducers>;

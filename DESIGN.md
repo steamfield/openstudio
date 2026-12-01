@@ -149,7 +149,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 
 | Component | Rule |
 | --- | --- |
-| Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. While assistant setup is visible, its primary action leads and Proceed is secondary. Ghost has no edge until hovered. A selected toggle button has a `panel` fill, a `line-strong` edge and `ink` text. Icon buttons are square and carry an `aria-label`. A current change row carries `aria-current="true"` and uses `type-body-strong` in `ink`. External links may open a new tab with `noopener noreferrer` |
+| Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. While assistant setup is visible, its primary action leads and every other candidate is secondary. Ghost has no edge until hovered. A selected toggle button has a `panel` fill, a `line-strong` edge and `ink` text. Icon buttons are square and carry an `aria-label`. A current change row carries `aria-current="true"` and uses `type-body-strong` in `ink`. External links may open a new tab with `noopener noreferrer` |
 | ToolButtons | A single group of toggle buttons with zero or one pressed; uses the segmented control frame and selected fill |
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |

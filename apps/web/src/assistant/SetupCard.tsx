@@ -18,10 +18,14 @@ export function SetupCard({
   session,
   view,
   save,
+  onSignInStart,
+  onRememberError,
 }: {
   session: AssistantSession;
   view: AssistantView;
   save(): Promise<boolean>;
+  onSignInStart(): void;
+  onRememberError(message: string | undefined): void;
 }) {
   const [page, setPage] = useState<'first' | 'paste' | 'endpoint'>('first');
   const [remember, setRemember] = useState(false);
@@ -34,6 +38,8 @@ export function SetupCard({
     { limitUsd, expiresInDays: Number(expiry) },
     remember && mayRemember,
     save,
+    onSignInStart,
+    onRememberError,
   );
   const rememberControl = (
     <Checkbox
@@ -89,7 +95,7 @@ export function SetupCard({
             Connect a provider
           </h4>
           <div className="flex gap-3">
-            <div className="w-24 [&>div>div>div]:w-full">
+            <div className="w-24">
               <Field label="Spend limit" layout="stack">
                 <NumberField
                   label="Spend limit in US dollars"

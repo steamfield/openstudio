@@ -8,7 +8,7 @@ import type { EditorRoute } from '../../app/routes';
 import type { BadgeTone, ButtonVariant } from '../../ui';
 import type { EditorNotice, EditorState, SaveStatus } from './state';
 
-/** The button that is the screen's one primary, or `none` when no button leads. */
+/** The editor candidate that leads, or `none` when another surface owns the primary action. */
 export type PrimaryAction = 'proceed' | 'export' | 'goToData' | 'downloadProject' | 'none';
 
 /** The save state as the top bar's badge shows it. */
@@ -143,6 +143,7 @@ export function selectSaveIsFailing(state: EditorState): boolean {
 /**
  * The screen's one primary button, which every candidate compares itself to:
  *
+ * - `none` while assistant setup owns the primary action.
  * - While the local store is stopped, Proceed stays primary on Data and Visualize.
  * - `downloadProject` when storage is full, or when another save failure is
  *   showing its notice.
@@ -154,6 +155,7 @@ export function selectSaveIsFailing(state: EditorState): boolean {
  *   Export image stays secondary.
  */
 export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
+  if (state.assistantSetupVisible) return 'none';
   if (
     !state.storeStopped &&
     (state.saveFailureKind === 'full' ||
