@@ -41,6 +41,7 @@ describe('theme.apply', () => {
         logo: {
           src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
           height: 16,
+          alt: 'Herald',
         },
       },
     };
