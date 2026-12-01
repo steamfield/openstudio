@@ -5,12 +5,11 @@ import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
 import { chartTitle } from '@openstudio/library/chart-record';
-import { StoreFullError } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
 import { createChart } from '../../charts/library-actions';
-import { storeWords } from '../../charts/store-words';
+import { libraryFailureDetail } from '../../charts/library-failure';
 import type { CommandDeps } from './commands';
 
 /** Whether a new chart opened, or the reason it did not, for a caller to show on its own surface. */
@@ -35,9 +34,7 @@ export interface StartDocumentDeps {
 
 /** The sentence for a chart the store could not create, with the next step for a full store. */
 function creationFailureMessage(error: unknown, location: StoreLocation): string {
-  return error instanceof StoreFullError
-    ? storeWords(location).creationFull
-    : 'The chart was not created. Reload the page and try again.';
+  return `The chart was not created. ${libraryFailureDetail(error, location)}`;
 }
 
 /**
@@ -51,7 +48,7 @@ export async function startDocument(
 ): Promise<StartResult> {
   let chart: ChartMeta;
   try {
-    chart = await createChart(deps.store, project, deps.now());
+    chart = await createChart(deps.store, project, deps.now(), deps.location);
   } catch (error) {
     console.error('Could not create the chart.', error);
     return { ok: false, message: creationFailureMessage(error, deps.location), cause: error };

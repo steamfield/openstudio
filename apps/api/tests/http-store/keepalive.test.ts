@@ -1,7 +1,18 @@
 import { expect, it } from 'bun:test';
-import { createHttpStore } from '@openstudio/library/http-store';
+import { createHttpStore, type StoreToken } from '@openstudio/library/http-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { testApp } from '../helpers/app';
+
+function tokenHolder(value: string, reload: () => Promise<string | null>): StoreToken {
+  return {
+    currentToken: () => value,
+    async refreshToken() {
+      const next = await reload();
+      if (next !== null) value = next;
+      return next;
+    },
+  };
+}
 
 it.each([
   60 * 1024 - 1,
@@ -13,8 +24,8 @@ it.each([
   const body = record.body + ' '.repeat(bytes - new TextEncoder().encode(record.body).length);
   const received: { url: string; init: RequestInit | undefined }[] = [];
   const store = createHttpStore('http://127.0.0.1', {
-    token: 'test-token',
-    reloadToken: async () => null,
+    token: tokenHolder('test-token', async () => null),
+
     fetch: Object.assign(
       async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
         received.push({ url: String(input), init });

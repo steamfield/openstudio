@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   announceChartWrite,
+  announceFolderChanged,
   announceLibraryChange,
   LIBRARY_CHANNEL,
+  onFolderChanged,
   onLibraryChange,
 } from './library-events';
 
@@ -140,4 +142,26 @@ it('folder writes stay local while browser writes and stream events are broadcas
     { id: 'browser-chart', revision: 3 },
     { id: 'folder-chart', revision: 2 },
   ]);
+});
+
+it('folder switches stay local and foreign folder switches cannot stop this tab', async () => {
+  const notices: string[] = [];
+  const messages: unknown[] = [];
+  const channel = new BroadcastChannel(LIBRARY_CHANNEL);
+  onTestFinished(() => channel.close());
+  channel.addEventListener('message', ({ data }) => messages.push(data));
+  onTestFinished(onFolderChanged(() => notices.push('folder changed here')));
+  announceFolderChanged();
+  announceLibraryChange('barrier', 1);
+  await vi.waitFor(() =>
+    expect(messages).toEqual([
+      { type: 'changed', id: 'barrier', revision: 1, sender: expect.any(String) },
+    ]),
+  );
+  const delivered: string[] = [];
+  onTestFinished(onLibraryChange((id) => delivered.push(id)));
+  channel.postMessage({ type: 'folder-changed' });
+  channel.postMessage({ type: 'changed', id: 'foreign-barrier', revision: 1 });
+  await vi.waitFor(() => expect(delivered).toEqual(['foreign-barrier']));
+  expect(notices).toEqual(['folder changed here']);
 });

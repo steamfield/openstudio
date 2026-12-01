@@ -1,29 +1,38 @@
-import { ChartNotFoundError, StoreStoppedError, StoreUnavailableError } from './errors';
+import {
+  ChartNotFoundError,
+  StoreFolderChangedError,
+  StoreStoppedError,
+  StoreUnavailableError,
+} from './errors';
 import type { ChartMeta, ChartRecord, ChartStore } from './types';
 import { errorFor } from './wire';
+
+/** One credential shared by requests and the events stream. */
+export interface StoreToken {
+  currentToken(): string;
+  refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
+}
 
 export function createHttpStore(
   base: string,
   options: {
     fetch: typeof fetch;
-    token: string;
-    /** Fetch ./ and read its tag through readServerTag; null means no usable token. */
-    reloadToken: () => Promise<string | null>;
+    token: StoreToken;
   },
 ): ChartStore & { kind: 'http'; folderProblems(): string[] } {
   const origin = new URL(base).origin;
   const root = `${base.replace(/\/$/, '')}/_studio/v1`;
   const send = options.fetch;
-  let token = options.token;
   let problems: string[] = [];
 
   async function request(path: string, init: RequestInit = {}): Promise<Response> {
     const run = async () => {
       const headers = new Headers(init.headers);
-      headers.set('X-OpenStudio-Token', token);
+      const rejected = options.token.currentToken();
+      headers.set('X-OpenStudio-Token', rejected);
       if (init.method && init.method !== 'GET') headers.set('Origin', origin);
       try {
-        return await send(`${root}${path}`, { ...init, headers });
+        return { response: await send(`${root}${path}`, { ...init, headers }), rejected };
       } catch (cause) {
         throw new StoreStoppedError(
           'OpenStudio on this computer stopped. Start it again to save.',
@@ -31,45 +40,45 @@ export function createHttpStore(
         );
       }
     };
-    let response = await run();
-    if (response.status === 403) {
+    let attempt = await run();
+    if (attempt.response.status === 403) {
       let refreshed: string | null;
       try {
-        refreshed = await options.reloadToken();
+        refreshed = await options.token.refreshToken(attempt.rejected, init.signal ?? undefined);
       } catch (cause) {
-        throw new StoreUnavailableError('OpenStudio could not refresh its connection.', { cause });
-      }
-      if (!refreshed)
-        throw new StoreUnavailableError('OpenStudio could not refresh its connection.');
-      token = refreshed;
-      response = await run();
-    }
-    if (!response.ok) {
-      if (response.status === 403)
-        throw new StoreStoppedError(
-          'OpenStudio refused its connection after refreshing the token.',
-        );
-      let body: unknown;
-      try {
-        body = await response.json();
-      } catch (cause) {
+        if (cause instanceof StoreFolderChangedError) throw cause;
         throw new StoreUnavailableError(
-          `OpenStudio returned an unreadable error (HTTP ${response.status}).`,
+          'OpenStudio could not reconnect. Reload the page and try again.',
           { cause },
         );
       }
+      if (!refreshed)
+        throw new StoreUnavailableError(
+          'OpenStudio could not reconnect. Reload the page and try again.',
+        );
+      attempt = await run();
+    }
+    const { response } = attempt;
+    if (!response.ok) {
+      if (response.status === 403)
+        throw new StoreStoppedError(
+          'OpenStudio could not reconnect. Start it again, then reload the page.',
+        );
+      const body = await readJson<unknown>(response);
       throw errorFor(response.status, body);
     }
     return response;
   }
 
   async function readJson<T>(response: Response): Promise<T> {
+    let body: string | null = null;
     try {
-      return await response.json();
+      body = await response.text();
+      return JSON.parse(body);
     } catch (cause) {
       throw new StoreUnavailableError(
-        `OpenStudio returned an unreadable response (HTTP ${response.status}).`,
-        { cause },
+        'OpenStudio could not read the response. Try again, or reload the page.',
+        { cause: { status: response.status, body, cause } },
       );
     }
   }
@@ -82,7 +91,10 @@ export function createHttpStore(
       const response = await request(`/charts${includeDeleted ? '?includeDeleted=1' : ''}`);
       const page = await readJson<{ charts: ChartMeta[]; misnamed: string[] } | null>(response);
       if (!page || !Array.isArray(page.charts) || !Array.isArray(page.misnamed))
-        throw new StoreUnavailableError('OpenStudio returned an invalid chart list.');
+        throw new StoreUnavailableError(
+          'OpenStudio could not read the chart list. Reload the page and try again.',
+          { cause: { status: response.status, body: page } },
+        );
       problems = [...page.misnamed];
       return page.charts;
     },

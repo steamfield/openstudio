@@ -1,4 +1,3 @@
-import { LINKED_FILE_REASON } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
 
 /** Copy shared by the library and editor, keyed on where charts live. */
@@ -19,11 +18,12 @@ export function storeWords(location: StoreLocation) {
       ? "This chart's file was deleted or moved."
       : 'This chart was deleted in another tab.',
     saveFailed: folder
-      ? "OpenStudio could not write the chart's file."
-      : 'This browser could not save the chart.',
-    libraryStopped: folder
-      ? 'OpenStudio on this computer stopped. Start it again, then try again.'
+      ? "OpenStudio could not write the chart's file. Try again, or download the project."
+      : 'This browser could not save the chart. Try again, or download the project.',
+    libraryFailed: folder
+      ? 'OpenStudio could not complete the request. Try again, or reload the page.'
       : 'Chart storage is not working. Reload the page and try again.',
+    libraryStopped: 'OpenStudio on this computer stopped. Start it again, then try again.',
     libraryFull: folder
       ? 'This computer is out of disk space; download a project or delete charts.'
       : 'This browser is out of space; download a project or delete charts.',
@@ -33,9 +33,6 @@ export function storeWords(location: StoreLocation) {
     libraryMissing: folder
       ? 'This chart is no longer in the folder. Refresh the list.'
       : 'This chart is no longer in this browser. Refresh the list.',
-    creationFull: folder
-      ? 'The chart was not created. This computer is out of disk space; download a project or delete charts.'
-      : 'The chart was not created. This browser is out of space; download a project or delete charts.',
     missing: folder ? 'That chart is not in the folder.' : 'That chart is not in this browser.',
     recovery: folder
       ? 'Download the saved chart from the folder, or start a separate chart from an example.'
@@ -44,15 +41,10 @@ export function storeWords(location: StoreLocation) {
       ? 'No saved chart is available in the folder.'
       : 'No saved chart is available in this browser.',
     dataPrivacy: folder ? 'Your data stays on this computer.' : 'Your data stays in this browser.',
-    // Match the HTTP wire's location-neutral not-found sentence for a folder.
-    chartNotFound: (id: string) =>
-      folder ? `There is no chart ${id}.` : `There is no chart ${id} in this browser.`,
     stopped: {
       title: 'OpenStudio on this computer stopped',
       body: 'Start it again; your edits are kept in this tab.',
     },
-    linkedFile: LINKED_FILE_REASON,
-    outsideEditUndo: 'Undo: change made outside the editor',
     folderProblems: (names: string[]) => ({
       title:
         names.length === 1
@@ -66,3 +58,6 @@ export function storeWords(location: StoreLocation) {
     }),
   };
 }
+
+/** The history label shared by outside chart reloads. */
+export const OUTSIDE_EDIT_UNDO = 'change made outside the editor';

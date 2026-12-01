@@ -1,14 +1,14 @@
 /** Broadcasts library updates between tabs over the shared BroadcastChannel. */
 
 import type { StoreLocation } from '@openstudio/library/location';
-import { readDocumentServerTag } from '../store/server-tag';
 
 /** Channel name shared by library refresh notices and chart-lock flush messages. */
 export const LIBRARY_CHANNEL = 'openstudio.library';
 
 type LibraryMessage =
   | { type: 'changed'; id: string; revision: number | null }
-  | { type: 'reconnected' };
+  | { type: 'reconnected' }
+  | { type: 'folder-changed' };
 const sender = crypto.randomUUID();
 const localListeners = new Set<(message: LibraryMessage) => void>();
 
@@ -41,10 +41,10 @@ export function announceLibraryChange(id: string, revision: number | null = null
 /** Delivers an editor write locally; folder writes reach other tabs through the stream. */
 export function announceChartWrite(
   id: string,
-  revision: number | null = null,
-  location?: StoreLocation,
+  revision: number | null,
+  location: StoreLocation,
 ): void {
-  const broadcast = location ? location.kind !== 'folder' : readDocumentServerTag().tag === null;
+  const broadcast = location.kind !== 'folder';
   announce({ type: 'changed', id, revision }, broadcast);
 }
 
@@ -97,5 +97,16 @@ export function onLibraryChange(
 export function onStoreReconnect(listener: () => void): () => void {
   return subscribe((message) => {
     if (message.type === 'reconnected') listener();
+  });
+}
+
+/** Notifies only this tab; another tab may already be serving the new folder. */
+export function announceFolderChanged(): void {
+  announce({ type: 'folder-changed' }, false);
+}
+
+export function onFolderChanged(listener: () => void): () => void {
+  return subscribe((message) => {
+    if (message.type === 'folder-changed') listener();
   });
 }

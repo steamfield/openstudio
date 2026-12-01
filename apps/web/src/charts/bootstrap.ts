@@ -24,6 +24,7 @@ export interface BootstrapDeps {
   openStore?: typeof openStore;
   openThemeStore?: typeof openThemeStore;
   onVersionChange?(): void;
+  onFolderChange?(): void;
   storage?: LegacyStorage;
   now?(): number;
 }
@@ -95,7 +96,7 @@ async function prepareLibrary(
  * @throws Error when an injected opener or clock fails.
  */
 export async function bootstrapLibrary(deps: BootstrapDeps = {}) {
-  const options = { onVersionChange: deps.onVersionChange };
+  const options = { onVersionChange: deps.onVersionChange, onFolderChange: deps.onFolderChange };
   const [opened, themes] = await Promise.all([
     (deps.openStore ?? openStore)(undefined, options),
     (deps.openThemeStore ?? openThemeStore)(undefined, options),

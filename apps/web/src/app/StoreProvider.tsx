@@ -1,7 +1,8 @@
+import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { bootstrapLibrary } from '../charts/bootstrap';
 import { startEventsStream } from '../charts/events-stream';
-import { readDocumentServerTag } from '../store/server-tag';
+import { announceFolderChanged, onFolderChanged } from '../charts/library-events';
 import type { ThemeStore } from '../store/theme-types';
 import { Button, Notice } from '../ui';
 
@@ -27,10 +28,15 @@ function LibraryUnavailable() {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [library, setLibrary] = useState<LibraryStore | null>(null);
   const [updatedElsewhere, setUpdatedElsewhere] = useState(false);
+  const [folderChanged, setFolderChanged] = useState(false);
+  useEffect(() => onFolderChanged(() => setFolderChanged(true)), []);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     void bootstrapLibrary({
+      onFolderChange: () => {
+        if (active) announceFolderChanged();
+      },
       onVersionChange: () => {
         if (active) setUpdatedElsewhere(true);
       },
@@ -49,12 +55,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (library?.location.kind !== 'folder') return;
-    const { tag } = readDocumentServerTag();
-    if (!tag) return;
+    if (library?.location.kind !== 'folder' || !library.token) return;
     return startEventsStream({
       location: library.location,
-      token: tag.token,
+      token: library.token,
       fetch: globalThis.fetch.bind(globalThis),
     });
   }, [library]);
@@ -67,6 +71,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   return (
     <div className="flex h-screen min-w-0 flex-col bg-canvas type-body text-ink">
+      {folderChanged && (
+        <section aria-label="Application notice" className="shrink-0 bg-canvas px-4">
+          <Notice isLive={false} title={FOLDER_CHANGED_MESSAGE} />
+        </section>
+      )}
       {updatedElsewhere && (
         <section aria-label="Application notice" className="shrink-0 bg-canvas px-4">
           <Notice

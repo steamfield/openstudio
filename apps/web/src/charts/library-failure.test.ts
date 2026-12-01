@@ -2,7 +2,9 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import {
   ChartNotFoundError,
   StaleWriteError,
+  StoreFolderChangedError,
   StoreFullError,
+  StoreStoppedError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
@@ -45,7 +47,9 @@ it.each([
       new StoreFullError('raw full'),
       new StaleWriteError('raw stale', null),
       new ChartNotFoundError('missing'),
+      new StoreStoppedError('raw stopped'),
       new StoreUnavailableError('raw unavailable'),
+      new StoreFolderChangedError(),
       new ChartLockedError('This chart is open in another tab. Close it there first.'),
       new ProjectFormatError('Choose a supported project.'),
       new ImportRefusedError('Choose a smaller project.'),
@@ -60,6 +64,10 @@ it.each([
     conflict,
     missing,
     stopped,
+    location.kind === 'folder'
+      ? 'OpenStudio could not complete the request. Try again, or reload the page.'
+      : 'Chart storage is not working. Reload the page and try again.',
+    'OpenStudio is now serving another folder. Reload the page.',
     'This chart is open in another tab. Close it there first.',
     'Choose a supported project.',
     'Choose a smaller project.',
