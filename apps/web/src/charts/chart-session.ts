@@ -6,9 +6,9 @@ import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import {
   StaleWriteError,
+  StoreFolderChangedError,
   StoreFullError,
   StoreStoppedError,
-  StoreUnavailableError,
 } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
 import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
@@ -56,7 +56,7 @@ export interface ChartSession {
 function saveFailureMessage(error: unknown, location: StoreLocation): string {
   return error instanceof ProjectFormatError ||
     error instanceof ImportRefusedError ||
-    error instanceof StoreUnavailableError
+    error instanceof StoreFolderChangedError
     ? error.message
     : storeWords(location).saveFailed;
 }
@@ -71,7 +71,14 @@ function saveFailure(error: unknown, location: StoreLocation): SaveResult {
     return { status: 'full', message: storeWords(location).full };
   if (error instanceof StoreStoppedError && location.kind === 'folder')
     return { status: 'stopped', message: error.message };
-  console.error('Could not save the chart.', error);
+  if (
+    !(
+      error instanceof StoreFolderChangedError ||
+      error instanceof ProjectFormatError ||
+      error instanceof ImportRefusedError
+    )
+  )
+    console.error('Could not save the chart.', error);
   return { status: 'failed', message: saveFailureMessage(error, location) };
 }
 
@@ -116,8 +123,9 @@ function requestChartPersistence(store: ChartStore, location: StoreLocation): vo
 }
 
 /**
- * Opens a writer for a readable chart. Each save that reaches the store carries a thumbnail
- * from `deps.thumbnail`, or `thumbnailFor` when none is given, and is announced to other tabs.
+ * Opens a writer for a readable chart. Caller-meta stores get a thumbnail from
+ * `deps.thumbnail` or `thumbnailFor`; the HTTP server derives its own metadata.
+ * Successful saves are announced to other tabs.
  */
 export function createChartSession(
   store: ChartStore,
@@ -195,10 +203,11 @@ export function createChartSession(
       if (!overwrite && current.revision !== revision) return resolveConflict(project);
 
       const body = serializeProject(project);
-      const nextMeta = withThumbnail(
-        recordFor(project, current, deps.now()),
-        renderThumbnail(project.spec),
-      );
+      // The HTTP store ignores caller metadata and derives it from the body.
+      const nextMeta =
+        store.kind === 'http'
+          ? current
+          : withThumbnail(recordFor(project, current, deps.now()), renderThumbnail(project.spec));
       meta = await store.put(
         { meta: nextMeta, body },
         { expectedRevision: overwrite ? current.revision : revision },

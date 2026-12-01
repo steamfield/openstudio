@@ -3,6 +3,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ProxyOptions } from 'vite';
 import type { BrowserCommand } from 'vitest/node';
 import { type LocalServer, startLocalServer } from './local-server-process';
+import { setLocalWritesBlocked } from './local-write-permissions';
 
 const servers = new Map<string, LocalServer>();
 
@@ -56,6 +57,10 @@ export const localServerCommands = {
   >,
   localRestart: (async (_, token: string) => serverFor(token).restart()) satisfies BrowserCommand<
     [string]
+  >,
+  localBlockWrites: (async (_, token: string, blocked: boolean) =>
+    setLocalWritesBlocked(serverFor(token).folder, blocked)) satisfies BrowserCommand<
+    [string, boolean]
   >,
   localRead: (async (_, token: string, path: string) =>
     readFile(await filePath(serverFor(token), path), 'utf8')) satisfies BrowserCommand<

@@ -40,7 +40,7 @@ it('retries at capped delays, delivers events locally, and announces each succes
   onTestFinished(onStoreReconnect(() => reconnects.push(Date.now() - started)));
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
-    token: 'secret',
+    token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
     fetch: network,
   });
   onTestFinished(stop);
@@ -99,7 +99,7 @@ it('cancels a waiting claim and a pending retry without opening another stream',
   };
   const options = {
     location: { kind: 'folder', path: '/charts' },
-    token: 'secret',
+    token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
     fetch: network,
   } as const;
   const stopWaiting = startEventsStream(options);
@@ -120,7 +120,7 @@ it('never opens a folder stream for browser storage', async () => {
   const paths: string[] = [];
   const stop = startEventsStream({
     location: { kind: 'browser' },
-    token: '',
+    token: { currentToken: () => '', refreshToken: async () => null },
     fetch: async (input) => {
       paths.push(String(input));
       return new Response();
@@ -145,7 +145,7 @@ it('announces the first connection and backs off immediately closed successful s
   onTestFinished(onStoreReconnect(() => connected.push(Date.now() - start)));
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
-    token: 'secret',
+    token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
     fetch: async () => {
       requests.push(Date.now() - start);
       first.resolve();
@@ -185,7 +185,7 @@ it('warns once through failed attempts and warns again after a successful connec
   let body: ReadableStreamDefaultController<Uint8Array> | undefined;
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
-    token: 'secret',
+    token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
     fetch: async (_input, init) => {
       first.resolve();
       if (failures-- > 0) throw new TypeError('Server stopped.');
@@ -235,7 +235,7 @@ it('resets an outage backoff after a connection survives a heartbeat interval', 
   let body: ReadableStreamDefaultController<Uint8Array> | undefined;
   const stop = startEventsStream({
     location: { kind: 'folder', path: '/charts' },
-    token: 'secret',
+    token: { currentToken: () => 'secret', refreshToken: async () => 'secret' },
     fetch: async (_input, init) => {
       requests.push(Date.now() - start);
       first.resolve();

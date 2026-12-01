@@ -31,6 +31,7 @@ test('the server tag opens the HTTP library at the folder location', async () =>
   const opened = await openStore();
   expect({ ...opened, store: opened.store.kind }).toEqual({
     store: 'http',
+    token: { currentToken: expect.any(Function), refreshToken: expect.any(Function) },
     unavailableReason: null,
     location: { kind: 'folder', path: studio.local.folder },
   });

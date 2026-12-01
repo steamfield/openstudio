@@ -7,7 +7,7 @@ import { onLibraryChange, onStoreReconnect } from '../charts/library-events';
 /** Reads the library list and exposes whether the load failed and a refresh action to the screen. */
 export function useLibraryCharts(store: ChartStore) {
   const [charts, setCharts] = useState<ChartMeta[] | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState<{ cause: unknown } | null>(null);
   const request = useRef<AbortController | null>(null);
   const refresh = useCallback(() => {
     request.current?.abort();
@@ -17,12 +17,12 @@ export function useLibraryCharts(store: ChartStore) {
       (metas) => {
         if (current.signal.aborted) return;
         setCharts(metas);
-        setLoadFailed(false);
+        setLoadFailed(null);
       },
       (cause: unknown) => {
         if (current.signal.aborted) return;
         console.error('Could not load the chart library.', cause);
-        setLoadFailed(true);
+        setLoadFailed({ cause });
       },
     );
   }, [store]);

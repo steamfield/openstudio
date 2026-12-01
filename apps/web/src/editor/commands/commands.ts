@@ -180,7 +180,7 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
   const saved = await chart.flush();
   const deleted = `Deleted ${chartTitle(present(deps).spec)}.`;
   try {
-    await deleteChart(chart.store, chart.id, Date.now());
+    await deleteChart(chart.store, chart.id, Date.now(), chart.location);
   } catch (error) {
     console.error('Could not delete the chart.', error);
     showNotice(

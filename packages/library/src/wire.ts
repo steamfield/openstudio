@@ -27,11 +27,10 @@ export type WireError = {
 /** Maps expected store failures to the shared HTTP error envelope. */
 export function statusFor(error: unknown, request: { conditional: boolean }): WireError | null {
   if (error instanceof ChartNotFoundError)
-    // The error's own message says "in this browser"; the wire names only the id.
     return {
       status: 404,
       code: 'not_found',
-      message: `There is no chart ${error.id}.`,
+      message: error.message,
       id: error.id,
     };
   if (error instanceof StaleWriteError)
@@ -70,24 +69,28 @@ function isChartMeta(value: unknown): value is ChartMeta {
 
 /** Rebuilds expected failures; an unknown or malformed response means the store is unavailable. */
 export function errorFor(status: number, body: unknown): Error {
+  const options = { cause: { status, body } };
   const unavailable = () =>
-    new StoreUnavailableError(`OpenStudio could not complete the request (HTTP ${status}).`);
+    new StoreUnavailableError(
+      'OpenStudio could not complete the request. Try again, or reload the page.',
+      options,
+    );
   if (!isPlainObject(body) || !isPlainObject(body.error)) return unavailable();
   const error = body.error;
   if (typeof error.message !== 'string') return unavailable();
   if (status === 404 && error.code === 'not_found' && typeof error.id === 'string')
-    return new ChartNotFoundError(error.id);
+    return new ChartNotFoundError(error.id, options);
   if (
     ((status === 409 && error.code === 'conflict') ||
       (status === 412 && error.code === 'precondition_failed')) &&
     (error.current === null || isChartMeta(error.current))
   )
-    return new StaleWriteError(error.message, error.current);
+    return new StaleWriteError(error.message, error.current, options);
   if (status === 413 && error.code === 'payload_too_large')
-    return new ImportRefusedError(error.message);
+    return new ImportRefusedError(error.message, options);
   if (status === 422 && error.code === 'unprocessable')
-    return new ProjectFormatError(error.message);
+    return new ProjectFormatError(error.message, options);
   if (status === 507 && error.code === 'insufficient_storage')
-    return new StoreFullError(error.message);
+    return new StoreFullError(error.message, options);
   return unavailable();
 }

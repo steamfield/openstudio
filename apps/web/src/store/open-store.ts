@@ -1,6 +1,7 @@
 /** Opens the library database or supplies a page-local store with an explanation. */
 
-import { createHttpStore } from '@openstudio/library/http-store';
+import { StoreFolderChangedError } from '@openstudio/library/errors';
+import { createHttpStore, type StoreToken } from '@openstudio/library/http-store';
 import type { StoreLocation } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import type { ChartStore } from '@openstudio/library/types';
@@ -50,8 +51,13 @@ async function openDatabase(factory: IDBFactory) {
  */
 export async function openStore(
   factory?: IDBFactory,
-  options?: { onVersionChange?: () => void },
-): Promise<{ store: ChartStore; unavailableReason: string | null; location: StoreLocation }> {
+  options?: { onVersionChange?: () => void; onFolderChange?: () => void },
+): Promise<{
+  store: ChartStore;
+  unavailableReason: string | null;
+  location: StoreLocation;
+  token?: StoreToken;
+}> {
   const { present, tag } = readDocumentServerTag();
   if (present) {
     if (!tag)
@@ -60,15 +66,43 @@ export async function openStore(
         unavailableReason: 'OpenStudio sent a page it could not read. Reload the page.',
         location: { kind: 'browser' },
       };
+    const fetch = globalThis.fetch.bind(globalThis);
+    let value = tag.token;
+    let changedFolder = false;
+    let refreshing: Promise<string | null> | undefined;
+    const token: StoreToken = {
+      currentToken() {
+        if (changedFolder) throw new StoreFolderChangedError();
+        return value;
+      },
+      async refreshToken(rejected, signal) {
+        signal?.throwIfAborted();
+        if (changedFolder) throw new StoreFolderChangedError();
+        if (value !== rejected) return value;
+        const pending = (refreshing ??= (async () => {
+          const refreshed = await refreshServerTag(tag.folder, fetch, signal);
+          if (refreshed.status === 'different-folder') {
+            changedFolder = true;
+            options?.onFolderChange?.();
+            throw new StoreFolderChangedError();
+          }
+          if (refreshed.status !== 'ready') return null;
+          value = refreshed.tag.token;
+          return value;
+        })());
+        try {
+          return await pending;
+        } finally {
+          if (refreshing === pending) refreshing = undefined;
+        }
+      },
+    };
     return {
       store: createHttpStore(globalThis.location.origin, {
-        fetch: globalThis.fetch.bind(globalThis),
-        token: tag.token,
-        async reloadToken() {
-          const refreshed = await refreshServerTag(tag.folder, globalThis.fetch.bind(globalThis));
-          return refreshed.status === 'ready' ? refreshed.tag.token : null;
-        },
+        fetch,
+        token,
       }),
+      token,
       unavailableReason: null,
       location: { kind: 'folder', path: tag.folder },
     };

@@ -5,6 +5,7 @@ import { applyOperation } from '@openstudio/core/operations/apply';
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { newChartMeta, recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { ChartNotFoundError } from '@openstudio/library/errors';
+import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartRecord, ChartStore } from '@openstudio/library/types';
 import { isChartOwnedElsewhere } from './chart-lock';
 import { announceChartWrite } from './library-events';
@@ -79,9 +80,10 @@ export async function createChart(
   store: ChartStore,
   project: StudioProject,
   now: number,
+  location: StoreLocation,
 ): Promise<ChartMeta> {
   const created = await insertChart(store, project, now);
-  announceChartWrite(created.id, created.revision);
+  announceChartWrite(created.id, created.revision, location);
   return created;
 }
 
@@ -97,13 +99,14 @@ export async function duplicateChart(
   store: ChartStore,
   id: string,
   now: number,
+  location: StoreLocation,
 ): Promise<ChartMeta> {
   const record = await readLiveChart(store, id);
   const copy = withTitle(readProject(record), `Copy of ${record.meta.title}`, now);
   // Thumbnails leave out the title, so the original's drawing fits the copy as it is.
   const meta = withThumbnail(recordFor(copy, null, now), record.meta.thumbnail ?? null);
   const created = await putNewChart(store, copy, meta);
-  announceChartWrite(created.id, created.revision);
+  announceChartWrite(created.id, created.revision, location);
   return created;
 }
 
@@ -121,6 +124,7 @@ export async function renameChart(
   id: string,
   title: string,
   now: number,
+  location: StoreLocation,
 ): Promise<ChartMeta> {
   await assertUnlockedElsewhere(id);
   const record = await readLiveChart(store, id);
@@ -130,7 +134,7 @@ export async function renameChart(
     { meta, body: serializeProject(project) },
     { expectedRevision: record.meta.revision },
   );
-  announceChartWrite(id, saved.revision);
+  announceChartWrite(id, saved.revision, location);
   return saved;
 }
 
@@ -140,10 +144,15 @@ export async function renameChart(
  * @throws ChartNotFoundError when the chart is gone.
  * @throws StoreUnavailableError or StoreFullError when the store cannot save the deletion.
  */
-export async function deleteChart(store: ChartStore, id: string, now: number): Promise<void> {
+export async function deleteChart(
+  store: ChartStore,
+  id: string,
+  now: number,
+  location: StoreLocation,
+): Promise<void> {
   await assertUnlockedElsewhere(id);
   await store.delete(id, now);
-  announceChartWrite(id);
+  announceChartWrite(id, null, location);
 }
 
 /**
@@ -151,7 +160,11 @@ export async function deleteChart(store: ChartStore, id: string, now: number): P
  * @throws ChartNotFoundError when the chart is gone.
  * @throws StoreUnavailableError or StoreFullError when the store cannot save the restoration.
  */
-export async function restoreChart(store: ChartStore, id: string): Promise<void> {
+export async function restoreChart(
+  store: ChartStore,
+  id: string,
+  location: StoreLocation,
+): Promise<void> {
   await store.restore(id);
-  announceChartWrite(id);
+  announceChartWrite(id, null, location);
 }

@@ -57,7 +57,9 @@ test('a failed list refresh replaces an earlier action failure instead of adding
 
   await expect
     .element(studio.getByRole('alert'))
-    .toHaveTextContent('Could not load your chartsTry again, or reload the page.Try again');
+    .toHaveTextContent(
+      'Could not load your chartsChart storage is not working. Reload the page and try again.Try again',
+    );
   expect(
     log.mock.calls.filter(([message]) => message === 'Could not load the chart library.'),
   ).toHaveLength(1);

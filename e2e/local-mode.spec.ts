@@ -278,7 +278,10 @@ test('a running server write failure shows failed-save recovery rather than stop
   await expect(
     notice
       .getByRole('alert')
-      .getByText('OpenStudio could not complete the request (HTTP 500).', { exact: true }),
+      .getByText(
+        "OpenStudio could not write the chart's file. Try again, or download the project.",
+        { exact: true },
+      ),
   ).toBeVisible();
   expect(
     await notice
@@ -300,15 +303,12 @@ test('restarting on another folder refuses the open tab save and leaves both fol
   await expectLocalEditor(page, local);
   const { path, id } = await sampleFile(local.folder);
   const first = await readFile(path, 'utf8');
-  const errors: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error' && message.text().includes('events for this tab have stopped'))
-      errors.push(message.text());
-  });
   await local.restart({ folder: otherFolder });
-  await expect.poll(() => errors).toEqual([
-    'OpenStudio is serving a different folder; events for this tab have stopped.',
-  ]);
+  await expect(
+    page
+      .getByRole('region', { name: 'Application notice' })
+      .getByText('OpenStudio is now serving another folder. Reload the page.', { exact: true }),
+  ).toBeVisible();
   await expect.poll(() => page.evaluate(async () => {
     const locks = await navigator.locks.query();
     return (locks.held ?? []).filter((lock) => lock.name === 'openstudio.events');

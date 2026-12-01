@@ -175,6 +175,9 @@ test('unsaved edits survive an outside event and the next save reports the folde
       .elements()
       .map((element) => element.getAttribute('aria-label')),
   ).toEqual(['Unsaved in this tab, document menu']);
+  expect(await studio.local?.readFile(path())).toBe(pretty(initial));
+  // Observe the outside write after the dirty edit, excluding open-time reads.
+  trace.requests.length = 0;
   const outside = titled(initial, 'Outside while dirty');
   await outsideWrite(studio, outside);
   expect(trace.requests).toEqual([{ method: 'GET', path: '/_studio/v1/charts' }]);
@@ -412,14 +415,14 @@ test('an outside write loses no LiveInput frame racing the autosave debounce and
     const response = await network(input, init);
     if (holdPut && init?.method === 'PUT') {
       holdPut = false;
-      const read = response.json.bind(response);
-      const json = vi.spyOn(response, 'json').mockImplementation(async () => {
-        const result: unknown = await read();
+      const read = response.text.bind(response);
+      const text = vi.spyOn(response, 'text').mockImplementation(async () => {
+        const result = await read();
         responseReady.resolve();
         await release.promise;
         return result;
       });
-      onTestFinished(() => json.mockRestore());
+      onTestFinished(() => text.mockRestore());
     }
     return response;
   });
@@ -658,4 +661,64 @@ test('outside writes keep a present selected note and clear a removed selection 
     .element(annotationRow(studio, 'Other note'))
     .toHaveAttribute('aria-selected', 'false');
   await expect.element(fields).not.toBeInTheDocument();
+});
+
+test('an outside reload closes the stale fix preview and shows the reloaded chart', async () => {
+  const initial = newProject({ ...revenueSpec, theme: { fonts: { sizes: { axisTick: 8 } } } });
+  const studio = await renderStudio({ store: 'local', hash: '#/publish', project: initial });
+  const check = studio
+    .getByRole('region', { name: 'Checks', exact: true })
+    .getByRole('listitem')
+    .filter({
+      hasText: 'Axis labels are smaller than the 12px editorial target.',
+    });
+  await check.getByRole('button', { name: 'Preview fix', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Review the improvement', exact: true });
+  await expect
+    .element(dialog.getByRole('button', { name: 'Apply improvement', exact: true }))
+    .toBeEnabled();
+  await outsideWrite(studio, titled(initial, 'Outside the fix preview'));
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(title(studio, 'Outside the fix preview')).toBeVisible();
+  await expect
+    .element(studio.getByRole('img', { name: /Outside the fix preview/ }).first())
+    .toBeInTheDocument();
+  await expect
+    .element(studio.getByRole('button', { name: 'Undo', exact: true }))
+    .toHaveAccessibleDescription('change made outside the editor');
+  // Reopening must compute a fresh preview for the replacement chart.
+  await check.getByRole('button', { name: 'Preview fix', exact: true }).click();
+  await expect
+    .element(dialog.getByRole('button', { name: 'Apply improvement', exact: true }))
+    .toBeEnabled();
+});
+
+test('a formatting-only outside edit adopts its revision without adding an undo step', async () => {
+  const initial = newProject(structuredClone(revenueSpec));
+  const trace = traceRequests();
+  const studio = await renderStudio({ store: 'local', project: initial });
+  if (!studio.local) throw new Error('Expected a local server.');
+  await trace.start();
+  const route = parseAppRoute(location.hash);
+  if (route.name !== 'chart') throw new Error('Expected an open chart.');
+  const changed = Promise.withResolvers<void>();
+  onTestFinished(onLibraryChange(() => changed.resolve()));
+  // The file's bytes and revision change while its parsed project remains deeply equal.
+  await studio.local.writeFile(path(), JSON.stringify(initial));
+  expect((await studio.local.request('/charts')).status).toBe(200);
+  await changed.promise;
+  await expect
+    .poll(() => trace.requests.filter(({ path }) => path === `/_studio/v1/charts/${route.id}`))
+    .toEqual([{ method: 'GET', path: `/_studio/v1/charts/${route.id}` }]);
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  await expect.element(undo).toBeDisabled();
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  await renameDocument(studio, 'Saved after formatting outside');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saved$/);
+  expect(await studio.local.readFile(path())).toBe(
+    pretty(titled(initial, 'Saved after formatting outside')),
+  );
+  await expect
+    .element(undo)
+    .toHaveAccessibleDescription('Rename to “Saved after formatting outside”');
 });

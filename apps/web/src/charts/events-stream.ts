@@ -1,47 +1,39 @@
 /** One folder events connection per origin, handed between tabs by a Web Lock. */
+import { StoreFolderChangedError } from '@openstudio/library/errors';
 import { readChartEvents } from '@openstudio/library/events';
+import type { StoreToken } from '@openstudio/library/http-store';
 import type { StoreLocation } from '@openstudio/library/location';
-import { refreshServerTag } from '../store/server-tag';
-import { announceLibraryChange, announceStoreReconnect } from './library-events';
+import { announceLibraryChange, announceStoreReconnect, onFolderChanged } from './library-events';
 
 interface EventsStreamOptions {
   location: StoreLocation;
-  token: string;
+  token: StoreToken;
   fetch: typeof globalThis.fetch;
 }
 
 /** Starts the folder stream; the returned cleanup cancels a held or waiting lock and retries. */
 export function startEventsStream(options: EventsStreamOptions): () => void {
   if (options.location.kind !== 'folder') return () => {};
-  const folder = options.location.path;
   const locks = globalThis.navigator?.locks;
   if (!locks) return () => {};
   const controller = new AbortController();
   const { signal } = controller;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let wake: (() => void) | undefined;
-  let token = options.token;
 
   async function connect() {
     let delay = 1_000;
     let warned = false;
     while (!signal.aborted) {
       try {
+        const rejected = options.token.currentToken();
         const response = await options.fetch('/_studio/v1/events', {
-          headers: { 'X-OpenStudio-Token': token },
+          headers: { 'X-OpenStudio-Token': rejected },
           signal,
         });
         if (response.status === 403) {
           await response.body?.cancel();
-          const refreshed = await refreshServerTag(folder, options.fetch, signal);
-          if (refreshed.status === 'different-folder') {
-            console.error(
-              'OpenStudio is serving a different folder; events for this tab have stopped.',
-            );
-            stop();
-            return;
-          }
-          if (refreshed.status === 'ready') token = refreshed.tag.token;
+          await options.token.refreshToken(rejected, signal);
           throw new Error('OpenStudio refused the events token; retrying after refreshing it.');
         }
         if (!response.ok || !response.body) {
@@ -71,6 +63,10 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
         throw new Error('OpenStudio events stream ended.');
       } catch (error) {
         if (signal.aborted) return;
+        if (error instanceof StoreFolderChangedError) {
+          stop();
+          return;
+        }
         if (!warned) console.warn('OpenStudio events disconnected; reconnecting.', error);
         warned = true;
       }
@@ -85,10 +81,12 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
   }
 
   const stop = () => {
+    stopListening();
     controller.abort();
     clearTimeout(timer);
     wake?.();
   };
+  const stopListening = onFolderChanged(stop);
   void locks.request('openstudio.events', { signal }, connect).catch((error: unknown) => {
     if (!signal.aborted) console.error('Could not hold the OpenStudio events lock.', error);
     stop();

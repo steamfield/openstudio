@@ -11,6 +11,7 @@ declare module 'vitest/browser' {
     localDispose(token: string): Promise<void>;
     localStop(token: string): Promise<void>;
     localRestart(token: string): Promise<void>;
+    localBlockWrites(token: string, blocked: boolean): Promise<void>;
     localRead(token: string, path: string): Promise<string>;
     localWrite(token: string, path: string, text: string): Promise<void>;
     localLink(token: string, target: string, path: string): Promise<void>;
@@ -30,6 +31,10 @@ export async function localServer() {
   document.head.append(meta);
   return {
     ...tag,
+    async blockWrites() {
+      onTestFinished(() => commands.localBlockWrites(tag.token, false));
+      await commands.localBlockWrites(tag.token, true);
+    },
     readFile: (path: string) => commands.localRead(tag.token, path),
     writeFile: (path: string, text: string) => commands.localWrite(tag.token, path, text),
     link: (target: string, path: string) => commands.localLink(tag.token, target, path),

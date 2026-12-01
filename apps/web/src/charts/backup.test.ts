@@ -31,7 +31,7 @@ async function restoreBackup(records: ChartRecord[]) {
     name: backupName(BACKUP_DAY, index + 1),
     bytes,
   }));
-  const result = await importProjectFiles(store, files, 9_000);
+  const result = await importProjectFiles(store, files, 9_000, { kind: 'browser' });
   return { entryCounts: archives.map(entryCount), result, stored: await store.list() };
 }
 

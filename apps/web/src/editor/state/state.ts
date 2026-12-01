@@ -24,6 +24,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
+import { OUTSIDE_EDIT_UNDO } from '../../charts/store-words';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
 import { partAfterHistory, partReducers } from './selection';
@@ -321,9 +322,12 @@ const documentReducers = {
         state.access === 'viewer'
           ? { past: [], present: project, future: [] }
           : {
-              ...recordOperation(state.history, project, 'change made outside the editor'),
+              ...recordOperation(state.history, project, OUTSIDE_EDIT_UNDO),
+              // Equal outside projects must still become the saved snapshot autosave tracks.
               present: project,
             },
+      patch: null,
+      dialog: state.dialog === 'fix' ? null : state.dialog,
       saveStatus: 'saved',
       saveFailureKind: null,
       unsavedSince: null,

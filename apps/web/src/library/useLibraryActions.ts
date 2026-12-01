@@ -50,21 +50,21 @@ export function useLibraryActions(store: ChartStore, refresh: () => void) {
 
   function duplicate(id: string) {
     return runAction('Could not duplicate the chart.', async (isCurrent) => {
-      const copy = await duplicateChart(store, id, Date.now());
+      const copy = await duplicateChart(store, id, Date.now(), storeLocation);
       if (isCurrent()) openLibraryChart(copy.id);
     });
   }
 
   function remove(meta: ChartMeta) {
     return runAction('Could not delete the chart.', async () => {
-      await deleteChart(store, meta.id, Date.now());
+      await deleteChart(store, meta.id, Date.now(), storeLocation);
       reportLibraryDeletion(store, meta);
     });
   }
 
   async function restoreDeletion(id: string, isCurrent: () => boolean) {
     try {
-      await restoreChart(store, id);
+      await restoreChart(store, id, storeLocation);
     } catch (cause) {
       if (isCurrent() && cause instanceof ChartNotFoundError) clearUndo(id);
       throw cause;

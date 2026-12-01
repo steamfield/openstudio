@@ -6,13 +6,24 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
-import { createHttpStore } from '@openstudio/library/http-store';
+import { createHttpStore, type StoreToken } from '@openstudio/library/http-store';
 import { readServerTag } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { describeChartStore } from '@openstudio/library/test/describe-chart-store';
 import { type RunningServer, startServer } from '../../src/server';
 import { testApp } from '../helpers/app';
+
+function tokenHolder(value: string, reload: () => Promise<string | null>): StoreToken {
+  return {
+    currentToken: () => value,
+    async refreshToken() {
+      const next = await reload();
+      if (next !== null) value = next;
+      return next;
+    },
+  };
+}
 
 const servers: RunningServer[] = [];
 afterEach(async () => {
@@ -27,7 +38,7 @@ async function connect(options: Parameters<typeof testApp>[0] = {}) {
   return {
     ...fixture,
     base,
-    store: createHttpStore(base, { fetch, token: 'test-token', reloadToken: async () => null }),
+    store: createHttpStore(base, { fetch, token: tokenHolder('test-token', async () => null) }),
   };
 }
 
@@ -68,14 +79,13 @@ it('refreshes ./ once on 403, reads its escaped tag, retries with the new token 
   );
   const store = createHttpStore(base, {
     fetch: transport,
-    token: 'expired',
-    reloadToken: async () => {
+    token: tokenHolder('expired', async () => {
       const html = await (await transport(new URL('./', `${base}/`))).text();
       return (
         readServerTag(html.match(/<meta name="openstudio-server" content="([^"]*)">/)?.[1] ?? null)
           ?.token ?? null
       );
-    },
+    }),
   });
   const meta = await store.put(chartFixture());
   expect(await store.get(meta.id)).toEqual({ meta, body: chartFixture().body });
@@ -103,18 +113,17 @@ it('a second 403 is stopped and does not refresh or retry again', async () => {
   );
   const store = createHttpStore(base, {
     fetch: transport,
-    token: 'expired',
-    reloadToken: async () => {
+    token: tokenHolder('expired', async () => {
       await (await transport(`${base}/`)).text();
       return 'still-wrong';
-    },
+    }),
   });
   const result = store.list();
   await expect(result).rejects.toHaveProperty('constructor', StoreStoppedError);
   await expect(result).rejects.toBeInstanceOf(StoreUnavailableError);
   await expect(result).rejects.toHaveProperty(
     'message',
-    'OpenStudio refused its connection after refreshing the token.',
+    'OpenStudio could not reconnect. Start it again, then reload the page.',
   );
   expect(exchanges).toEqual([
     `GET ${base}/_studio/v1/charts expired`,
@@ -131,8 +140,7 @@ it('a refused connection is stopped with its original cause', async () => {
   await server.close();
   const store = createHttpStore(base, {
     fetch,
-    token: 'test-token',
-    reloadToken: async () => null,
+    token: tokenHolder('test-token', async () => null),
   });
   const result = store.list();
   await expect(result).rejects.toHaveProperty('constructor', StoreStoppedError);
@@ -149,17 +157,16 @@ it.each(['missing', 'throws'])('an unusable token refresh (%s) is unavailable', 
   const cause = new Error('Refresh failed');
   const store = createHttpStore(base, {
     fetch,
-    token: 'wrong',
-    reloadToken: async () => {
+    token: tokenHolder('wrong', async () => {
       if (refresh === 'throws') throw cause;
       return null;
-    },
+    }),
   });
   const result = store.list();
   await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
   await expect(result).rejects.toHaveProperty(
     'message',
-    'OpenStudio could not refresh its connection.',
+    'OpenStudio could not reconnect. Reload the page and try again.',
   );
   if (refresh === 'throws') await expect(result).rejects.toMatchObject({ cause });
 });
@@ -171,19 +178,18 @@ it('missing delete and restore remain typed failures rather than null', async ()
     await expect(result).rejects.toBeInstanceOf(ChartNotFoundError);
     await expect(result).rejects.toMatchObject({
       id: 'missing',
-      message: 'There is no chart missing in this browser.',
+      message: 'There is no chart missing.',
     });
   }
 });
 
 it.each([
-  ['html', 'OpenStudio returned an unreadable error (HTTP 502).'],
-  ['unknown-code', 'OpenStudio could not complete the request (HTTP 502).'],
+  ['html', 'OpenStudio could not read the response. Try again, or reload the page.'],
+  ['unknown-code', 'OpenStudio could not complete the request. Try again, or reload the page.'],
 ])('an unreadable or unknown error response (%s) is unavailable', async (failure, message) => {
   // The transport is outside the application: a proxy may return a non-API failure body.
   const store = createHttpStore('http://127.0.0.1', {
-    token: 'token',
-    reloadToken: async () => null,
+    token: tokenHolder('token', async () => null),
     fetch: Object.assign(
       async () =>
         new Response(
@@ -225,8 +231,7 @@ it.each([
 ])('an unreadable successful %s body is unavailable for every JSON operation', async (failure) => {
   const cause = new Error('Response stream interrupted.');
   const store = createHttpStore('http://127.0.0.1', {
-    token: 'token',
-    reloadToken: async () => null,
+    token: tokenHolder('token', async () => null),
     fetch: Object.assign(
       async () =>
         new Response(
@@ -252,10 +257,15 @@ it.each([
     await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
     await expect(result).rejects.toHaveProperty(
       'message',
-      'OpenStudio returned an unreadable response (HTTP 200).',
+      'OpenStudio could not read the response. Try again, or reload the page.',
     );
-    if (failure === 'stream') await expect(result).rejects.toHaveProperty('cause', cause);
-    else await expect(result).rejects.toHaveProperty('cause.constructor', SyntaxError);
+    await expect(result).rejects.toHaveProperty('cause.status', 200);
+    await expect(result).rejects.toHaveProperty(
+      'cause.body',
+      failure === 'stream' ? null : 'not JSON',
+    );
+    if (failure === 'stream') await expect(result).rejects.toHaveProperty('cause.cause', cause);
+    else await expect(result).rejects.toHaveProperty('cause.cause.constructor', SyntaxError);
   }
 });
 
@@ -265,15 +275,14 @@ it.each([
   { charts: [], misnamed: null },
 ])('an invalid list shape %j is unavailable', async (page) => {
   const store = createHttpStore('http://127.0.0.1', {
-    token: 'token',
-    reloadToken: async () => null,
+    token: tokenHolder('token', async () => null),
     fetch: Object.assign(async () => Response.json(page), { preconnect: fetch.preconnect }),
   });
   const result = store.list();
   await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
   await expect(result).rejects.toHaveProperty(
     'message',
-    'OpenStudio returned an invalid chart list.',
+    'OpenStudio could not read the chart list. Reload the page and try again.',
   );
   expect(store.folderProblems()).toEqual([]);
 });
@@ -282,8 +291,7 @@ it.each([
   400, 415, 500,
 ])('a running server HTTP %d failure is unavailable without being stopped', async (status) => {
   const store = createHttpStore('http://127.0.0.1', {
-    token: 'token',
-    reloadToken: async () => null,
+    token: tokenHolder('token', async () => null),
     fetch: Object.assign(
       async () =>
         Response.json(
@@ -297,6 +305,6 @@ it.each([
   await expect(result).rejects.toHaveProperty('constructor', StoreUnavailableError);
   await expect(result).rejects.toHaveProperty(
     'message',
-    `OpenStudio could not complete the request (HTTP ${status}).`,
+    'OpenStudio could not complete the request. Try again, or reload the page.',
   );
 });

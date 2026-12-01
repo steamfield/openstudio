@@ -420,7 +420,7 @@ it('shows a fixed sentence, not the raw message, when a save fails for an unexpe
   );
   expect(await session.save(titledChart('My edit'))).toEqual({
     status: 'failed',
-    message: 'This browser could not save the chart.',
+    message: 'This browser could not save the chart. Try again, or download the project.',
   });
   expect(log).toHaveBeenCalledTimes(1);
 });
@@ -438,7 +438,7 @@ it('keeps a format refusal’s sentence when a save is refused for size', async 
 it.each([
   ['deleted', "This chart's file was deleted or moved."],
   ['full', 'This computer is out of disk space'],
-  ['failed', "OpenStudio could not write the chart's file."],
+  ['failed', "OpenStudio could not write the chart's file. Try again, or download the project."],
 ] as const)('uses folder copy for a %s save even over a memory adapter', async (failure, message) => {
   const { store, opened } = await readyChart();
   const before = await store.get(id);
@@ -532,7 +532,12 @@ it.each([
   );
   expect(await session.save(titledChart('First unsaved edit'))).toEqual({
     status,
-    message: 'Store request failed.',
+    message:
+      failure === 'stopped'
+        ? 'Store request failed.'
+        : location === 'folder'
+          ? "OpenStudio could not write the chart's file. Try again, or download the project."
+          : 'This browser could not save the chart. Try again, or download the project.',
   });
   expect(await store.get(id)).toEqual(before);
   stopped = false;

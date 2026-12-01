@@ -8,8 +8,19 @@ import {
   StoreStoppedError,
   StoreUnavailableError,
 } from './errors';
-import { createHttpStore } from './http-store';
+import { createHttpStore, type StoreToken } from './http-store';
 import { errorFor, statusFor } from './wire';
+
+function tokenHolder(value: string, reload: () => Promise<string | null>): StoreToken {
+  return {
+    currentToken: () => value,
+    async refreshToken() {
+      const next = await reload();
+      if (next !== null) value = next;
+      return next;
+    },
+  };
+}
 
 describe('store failures on the wire', () => {
   const current = chartFixture().meta;
@@ -50,7 +61,9 @@ describe('store failures on the wire', () => {
     expect(wire).toEqual({ message: error.message, ...expected });
     if (!wire) throw new Error('Expected wire mapping');
     const { status, ...failure } = wire;
-    const rebuilt = errorFor(status, { error: { ...failure, requestId: 'round-trip' } });
+    const body = { error: { ...failure, requestId: 'round-trip' } };
+    const rebuilt = errorFor(status, body);
+    expect(rebuilt.cause).toEqual({ status, body });
     expect(rebuilt).toBeInstanceOf(error.constructor);
     expect(rebuilt.message).toBe(error.message);
     if (error instanceof StaleWriteError) expect(rebuilt).toMatchObject({ current: error.current });
@@ -79,7 +92,7 @@ it('rebuilds a 404 from the id rather than the server message', () => {
   expect(error).toBeInstanceOf(ChartNotFoundError);
   expect(error).toMatchObject({
     id: 'missing',
-    message: 'There is no chart missing in this browser.',
+    message: 'There is no chart missing.',
   });
 });
 
@@ -108,7 +121,10 @@ it.each([
 ])('HTTP %s with malformed or unknown envelope %j is unavailable', (status, body) => {
   const error = errorFor(status, body);
   expect(error.constructor).toBe(StoreUnavailableError);
-  expect(error.message).toBe(`OpenStudio could not complete the request (HTTP ${status}).`);
+  expect(error.cause).toEqual({ status, body });
+  expect(error.message).toBe(
+    'OpenStudio could not complete the request. Try again, or reload the page.',
+  );
 });
 
 it('a rejecting transport is stopped with the refusal as cause', async () => {
@@ -117,8 +133,7 @@ it('a rejecting transport is stopped with the refusal as cause', async () => {
     fetch: async () => {
       throw cause;
     },
-    token: 'token',
-    reloadToken: async () => null,
+    token: tokenHolder('token', async () => null),
   });
   const error: unknown = await store.list().catch((error: unknown) => error);
   if (!(error instanceof Error)) throw new Error('Expected an Error from the refused transport.');
@@ -126,4 +141,15 @@ it('a rejecting transport is stopped with the refusal as cause', async () => {
   expect(error).toBeInstanceOf(StoreUnavailableError);
   expect(error.message).toBe('OpenStudio on this computer stopped. Start it again to save.');
   expect(error.cause).toBe(cause);
+});
+
+it('sends the chosen not-found sentence on the wire', () => {
+  const error = new ChartNotFoundError('missing');
+  error.message = 'This chart was moved. Refresh the list.';
+  expect(statusFor(error, { conditional: false })).toEqual({
+    status: 404,
+    code: 'not_found',
+    id: 'missing',
+    message: 'This chart was moved. Refresh the list.',
+  });
 });

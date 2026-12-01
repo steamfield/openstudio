@@ -118,7 +118,7 @@ function useStartChart() {
     try {
       const project = await buildProject();
       if (!project || !isCurrent()) return;
-      const chart = await createChart(store, project, Date.now());
+      const chart = await createChart(store, project, Date.now(), storeLocation);
       if (isCurrent()) {
         location.hash = chartHash(chart.id, { name: 'data' });
         if (options.firstSuggestion)

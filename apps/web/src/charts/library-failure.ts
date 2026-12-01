@@ -8,7 +8,9 @@ import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors'
 import {
   ChartNotFoundError,
   StaleWriteError,
+  StoreFolderChangedError,
   StoreFullError,
+  StoreStoppedError,
   StoreUnavailableError,
 } from '@openstudio/library/errors';
 import type { StoreLocation } from '@openstudio/library/location';
@@ -24,7 +26,9 @@ const GENERIC_NEXT_STEP = 'Reload the page and try again.';
 export function libraryFailureDetail(cause: unknown, location: StoreLocation): string {
   const words = storeWords(location);
   if (cause instanceof StoreFullError) return words.libraryFull;
-  if (cause instanceof StoreUnavailableError) return words.libraryStopped;
+  if (cause instanceof StoreFolderChangedError) return cause.message;
+  if (cause instanceof StoreStoppedError && location.kind === 'folder') return words.libraryStopped;
+  if (cause instanceof StoreUnavailableError) return words.libraryFailed;
   if (cause instanceof StaleWriteError) return words.libraryConflict;
   if (cause instanceof ChartNotFoundError) return words.libraryMissing;
   if (cause instanceof ChartLockedError) return cause.message;
