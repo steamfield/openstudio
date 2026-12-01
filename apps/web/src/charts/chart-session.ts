@@ -5,6 +5,7 @@ import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { StaleWriteError, StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import type { StoreLocation } from '@openstudio/library/location';
 import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
@@ -105,6 +106,7 @@ export function createChartSession(
   store: ChartStore,
   opened: Extract<OpenedChart, { status: 'ready' }>,
   deps: { now(): number; thumbnail?(spec: SupportedSpec): string | null } = { now: Date.now },
+  _location: StoreLocation = { kind: 'browser' },
 ): ChartSession {
   const { id } = opened;
   const renderThumbnail = deps.thumbnail ?? thumbnailFor;

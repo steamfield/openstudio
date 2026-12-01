@@ -86,6 +86,8 @@ export interface EditorState {
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
+  /** Whether the local server has stopped answering store requests. */
+  storeStopped: boolean;
   /** The active save failure, retained while a retry is pending. */
   saveFailureKind: SaveFailureKind | null;
   /** The time of the first edit not yet saved, or null when everything is saved. */
@@ -157,6 +159,7 @@ export function initialEditorState(): EditorState {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     autosaveArmed: false,
     saveStatus: 'idle',
+    storeStopped: false,
     saveFailureKind: null,
     unsavedSince: null,
     access: 'owner',
@@ -233,6 +236,8 @@ export type EditorAction =
       repeats?: EditorNotice['repeats'];
     }
   | { type: 'noticeDismissed' }
+  | { type: 'storeStopped' }
+  | { type: 'storeResumed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
   | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
@@ -320,6 +325,9 @@ const inspectorReducers = {
 } satisfies Partial<ActionReducers>;
 
 const reducers: ActionReducers = {
+  // Lane a supplies stopped-server behavior; the scaffold only declares the actions.
+  storeStopped: (state) => state,
+  storeResumed: (state) => state,
   ...documentReducers,
   ...inspectorReducers,
   ...canvasReducers,

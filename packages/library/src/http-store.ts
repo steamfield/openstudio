@@ -107,7 +107,14 @@ export function createHttpStore(
       if (expectedRevision === null) headers.set('If-None-Match', '*');
       else headers.set('If-Match', expectedRevision === undefined ? '*' : `"${expectedRevision}"`);
       return await readJson<ChartMeta>(
-        await request(chartPath(record.meta.id), { method: 'PUT', headers, body: record.body }),
+        await request(chartPath(record.meta.id), {
+          method: 'PUT',
+          headers,
+          body: record.body,
+          ...(new TextEncoder().encode(record.body).byteLength < 60 * 1024
+            ? { keepalive: true }
+            : {}),
+        }),
       );
     },
     async delete(id, at) {

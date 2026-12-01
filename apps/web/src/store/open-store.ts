@@ -1,5 +1,6 @@
 /** Opens the library database or supplies a page-local store with an explanation. */
 
+import type { StoreLocation } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import type { ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
@@ -48,7 +49,7 @@ async function openDatabase(factory: IDBFactory) {
 export async function openStore(
   factory?: IDBFactory,
   options?: { onVersionChange?: () => void },
-): Promise<{ store: ChartStore; unavailableReason: string | null }> {
+): Promise<{ store: ChartStore; unavailableReason: string | null; location: StoreLocation }> {
   let unavailableReason = UNAVAILABLE;
   try {
     factory ??= globalThis.indexedDB;
@@ -59,7 +60,11 @@ export async function openStore(
           db.close();
           options?.onVersionChange?.();
         });
-        return { store: createIndexedDbStore(db), unavailableReason: null };
+        return {
+          store: createIndexedDbStore(db),
+          unavailableReason: null,
+          location: { kind: 'browser' },
+        };
       }
     }
   } catch (error) {
@@ -69,5 +74,5 @@ export async function openStore(
       console.warn('IndexedDB could not open the chart library.', error);
     }
   }
-  return { store: createMemoryStore(), unavailableReason };
+  return { store: createMemoryStore(), unavailableReason, location: { kind: 'browser' } };
 }

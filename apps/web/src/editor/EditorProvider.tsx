@@ -185,7 +185,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     latestState.current = state;
   }, [state]);
   const previewRef = useRef<PreviewHandle | null>(null);
-  const { store, unavailableReason } = useChartStore();
+  const { store, unavailableReason, location: storeLocation } = useChartStore();
   const navigate = useCallback(
     (next: EditorRoute) => {
       const hash = chartHash(chartId, next);
@@ -194,7 +194,13 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     [chartId],
   );
   useRouteMemory(route, dispatch);
-  const { session, reload } = useOpenChart(store, chartId, unavailableReason, dispatch);
+  const { session, reload } = useOpenChart(
+    store,
+    chartId,
+    unavailableReason,
+    dispatch,
+    storeLocation,
+  );
   const { save, flush, stop, pendingWrite } = useAutosave(
     state.history.present,
     session,

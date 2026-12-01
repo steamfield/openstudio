@@ -18,7 +18,10 @@ Import `renderStudio` from `apps/web/src/test/studio.tsx`. Call it once per test
 - Omit `hash` to open the primary project on Visualize, Refine. Pass a step hash such as `#/data` to open that chart at the step. Pass `#/` to open the library, or a full app hash to exercise a route as written.
 - `project` takes the primary `StudioProject`. It defaults to the revenue sample.
 - `charts` takes additional projects to store before the primary project.
+- `store: 'local'` starts a fresh local server and folder through typed Vitest browser commands, proxies `/_studio` with the server's Host and Origin, inserts its `openstudio-server` meta tag, and seeds charts through conditional HTTP PUTs. The finalizer removes the tag, stops the process and deletes the folder. The default stays IndexedDB. Until phase 3 lane a wires store selection, the mounted editor still uses IndexedDB.
 - `viewport` takes `{ width, height }` and defaults to 1280 by 900 pixels. The editor uses the desk layout at every width, with a 1024px minimum width. Test narrow chart output with the Phone preview preset.
+
+For local tests, `studio.local` exposes `request(path, init)`, `readFile(path)`, `writeFile(path, text)`, `listCharts()`, `stop()` and `restart()`. File paths are relative to the temporary folder; restarting retains the same folder, port and token. `localServer()` in `apps/web/src/test/local-server.ts` provides the same helpers without mounting the app. Its Node commands and shared process lifecycle live beside it.
 
 `apps/web/src/test/storage.ts` provides `seedLegacyDraft(raw)` to write the former draft key before mounting. Call `failChartWrites()` after the harness seeds the charts to make IndexedDB body writes throw `QuotaExceededError`. Call `restoreChartWrites()` within the test to retry a save. The harness restores the method after the test.
 
@@ -42,4 +45,4 @@ Add a Playwright case only when it needs a reload, a second tab, a real download
 - `table-export.spec.ts` keeps the table PNG export: a real download decoded in the page, checked for 2x preview width, colors and first-page height at the Phone and Desktop previews.
 - `project-format.spec.ts` keeps the version 2 project download check.
 
-Set `STUDIO_TEST_PORT` to an unused port when running Playwright. The single `studio-desktop` project runs in Chromium.
+Set `STUDIO_TEST_PORT` to an unused port when running Playwright. `studio-desktop` runs the existing static-build cases in Chromium. `bunx playwright test --project local-desktop` runs `local-mode.spec.ts` against the built editor on a fresh local server per test. Its fixture in `e2e/support/local.ts` builds assets, supplies `baseURL`, and stops the server and removes the folder in a finalizer. Selecting only this project does not start the static web server. Both projects also run with `STUDIO_TEST_BASE_PATH=/openstudio/`; local mode serves at its root and ignores that static deployment prefix. The HTTP helpers read the page's server token when present; `backdateLibraryChart` remains IndexedDB-only because local metadata timestamps come from the server clock.

@@ -46,7 +46,15 @@ function draftRecord(): ChartRecord {
 }
 
 function bootstrapDeps(store: ChartStore, storage = legacyStorage({ [LEGACY_DRAFT_KEY]: RAW })) {
-  return { openStore: async () => ({ store, unavailableReason: null }), storage, now: () => NOW };
+  return {
+    openStore: async (): ReturnType<typeof openStore> => ({
+      store,
+      unavailableReason: null,
+      location: { kind: 'browser' },
+    }),
+    storage,
+    now: () => NOW,
+  };
 }
 
 async function deleteRecord(store: ChartStore, record: ChartRecord, at: number) {

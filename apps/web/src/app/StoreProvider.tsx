@@ -68,7 +68,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The active library store and the reason for falling back to memory, if any. */
+/** The active library store, its location, and any reason for falling back to memory. */
 export function useChartStore(): LibraryStore {
   const library = useContext(StoreContext);
   if (!library) throw new Error('The library needs a StoreProvider.');

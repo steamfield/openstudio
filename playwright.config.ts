@@ -5,6 +5,11 @@ const port = Number(process.env.STUDIO_TEST_PORT || 6008);
 const portDir = process.env.STUDIO_TEST_PORT ? `-${port}` : '';
 const origin = `http://127.0.0.1:${port}${process.env.STUDIO_TEST_BASE_PATH || '/'}`;
 
+const requestedProjects = process.argv.flatMap((arg, index, args) =>
+  arg === '--project' ? [args[index + 1]] : arg.startsWith('--project=') ? [arg.slice(10)] : [],
+);
+const localOnly = requestedProjects.length > 0 && requestedProjects.every((name) => name === 'local-desktop');
+
 /** Exercise the deployable artifact in desktop Chromium. @throws Never. */
 export default defineConfig({
   testDir: './e2e',
@@ -24,10 +29,17 @@ export default defineConfig({
   projects: [
     {
       name: 'studio-desktop',
+      testIgnore: '**/local-mode.spec.ts',
+      use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
+    },
+    {
+      name: 'local-desktop',
+      testMatch: '**/local-mode.spec.ts',
       use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
     },
   ],
-  webServer: {
+  // The local fixture builds assets itself; it needs no static listener, even under a base path.
+  webServer: localOnly ? undefined : {
     command: 'bun run build && node scripts/serve-dist.mjs',
     url: origin,
     reuseExistingServer: false,

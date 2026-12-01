@@ -1,5 +1,6 @@
 /** Opens the routed chart from the library store, and returns to the library with a notice. */
 
+import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import { type Dispatch, useCallback, useEffect, useRef, useState } from 'react';
 import { type AppNotice, showAppNotice } from '../app/notices';
@@ -29,6 +30,7 @@ export function useOpenChart(
   chartId: string,
   unavailableReason: string | null,
   dispatch: Dispatch<EditorAction>,
+  storeLocation: StoreLocation,
 ): OpenChartHandle {
   const [session, setSession] = useState<ChartSession | null>(null);
   const opening = useRef<AbortController | null>(null);
@@ -56,7 +58,7 @@ export function useOpenChart(
         revision: opened.revision,
         unavailableReason,
       });
-      setSession(createChartSession(store, opened));
+      setSession(createChartSession(store, opened, undefined, storeLocation));
     } catch (error) {
       if (!isCurrent()) return;
       console.error('Could not open the chart.', error);
@@ -65,7 +67,7 @@ export function useOpenChart(
         true,
       );
     }
-  }, [store, chartId, unavailableReason, dispatch]);
+  }, [store, chartId, unavailableReason, dispatch, storeLocation]);
   useEffect(() => {
     void reload();
     return () => opening.current?.abort();

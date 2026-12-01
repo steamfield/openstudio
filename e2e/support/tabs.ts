@@ -88,6 +88,16 @@ export async function pauseTimers(page: Page): Promise<void> {
 export async function storedChart(page: Page): Promise<{ title: string; revision: number }> {
   const id = decodeURIComponent(new URL(page.url()).hash.split('/')[2] ?? '');
   return page.evaluate(async (chartId) => {
+    const tag = document.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]');
+    if (tag) {
+      const { token } = JSON.parse(tag.content);
+      const response = await fetch(`/_studio/v1/charts/${encodeURIComponent(chartId)}/meta`, {
+        headers: { 'X-OpenStudio-Token': token },
+      });
+      if (!response.ok) throw new Error(`Could not read local chart: HTTP ${response.status}.`);
+      const meta = await response.json();
+      return { title: meta.title, revision: meta.revision };
+    }
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('openstudio');
       request.onsuccess = () => resolve(request.result);

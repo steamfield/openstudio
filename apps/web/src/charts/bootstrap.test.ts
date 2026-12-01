@@ -20,7 +20,11 @@ function setup(entries?: Record<string, string>) {
     store,
     storage,
     deps: {
-      openStore: async () => ({ store, unavailableReason: null }),
+      openStore: async (): ReturnType<typeof openStore> => ({
+        store,
+        unavailableReason: null,
+        location: { kind: 'browser' },
+      }),
       storage,
       now: () => now,
     },
