@@ -16,12 +16,16 @@ import {
 import { downloadOf, textOf } from './support/fixtures';
 import { paper } from './support/shell';
 
-// Open 0.65px plot-width difference: 644 pixels remain after pixelmatch's AA detection
-// at 768 by 541. Allow a fixed 36-pixel margin (about 5%).
-const RUNTIME_FIDELITY_PIXELS = 680;
-// The fallback also carries the open 0.65px plot-width difference: 706 pixels remain
-// after AA detection at 768 by 541. Allow a fixed 39-pixel margin (about 5%).
-const FALLBACK_FIDELITY_PIXELS = 745;
+// Pixels left after pixelmatch's AA detection at 768 by 541, measured per platform with
+// about 5% (macOS, the rr hosts) or 10% (Linux, CI on ubuntu-24.04) added. The runtime
+// residual is the open 0.65px plot-width difference (tryopendata/openstudio#32); Linux
+// text rasterizing turns the same shift into more pixels. The fallback adds the
+// difference between a downscaled 2x PNG and live text. Lower these when #32 is fixed.
+const LINUX = process.platform === 'linux';
+// Measured 644 on macOS, 3,537 on Linux.
+const RUNTIME_FIDELITY_PIXELS = LINUX ? 3900 : 680;
+// Measured 706 on macOS, 1,982 on Linux.
+const FALLBACK_FIDELITY_PIXELS = LINUX ? 2200 : 745;
 
 for (const host of [
   { name: 'root', prefix: '', directoryIndex: true },
