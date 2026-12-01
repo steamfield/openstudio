@@ -11,7 +11,7 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { anthropicRequestBody } from './anthropic-request';
+import { anthropicRequestBody, anthropicUserMessage } from './anthropic-request';
 
 type Block = { content: Record<string, unknown>; arguments?: string };
 type TurnState = {
@@ -103,8 +103,15 @@ async function* parsedEvents(
     yield* stream;
   } catch (cause) {
     signal.throwIfAborted();
-    if (!(cause instanceof SyntaxError)) throw cause;
-    const failure = networkFailure("Anthropic sent a stream event that isn't valid JSON.");
+    // Only the body reader runs here, so a TypeError is the connection dropping mid-stream.
+    const message =
+      cause instanceof SyntaxError
+        ? "Anthropic sent a stream event that isn't valid JSON."
+        : cause instanceof TypeError
+          ? 'The provider response stream dropped.'
+          : undefined;
+    if (message === undefined) throw cause;
+    const failure = networkFailure(message);
     failure.cause = cause;
     throw failure;
   }
@@ -306,7 +313,7 @@ export function createAnthropicClient(
       }
     },
     streamTurn: (request, signal) => streamTurn(sdk, request, signal),
-    userMessage: (text) => ({ provider: 'anthropic', message: { role: 'user', content: text } }),
+    userMessage: anthropicUserMessage,
     toolResults: (results) => ({
       provider: 'anthropic',
       message: {

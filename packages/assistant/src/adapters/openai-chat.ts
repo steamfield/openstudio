@@ -16,7 +16,7 @@ import {
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
 import { completionEvents, type Fields, fields, mergeDelta } from './openai-chat-message';
-import { openAIChatRequestBody } from './openai-chat-request';
+import { openAIChatRequestBody, openAIChatUserMessage } from './openai-chat-request';
 
 function errorKind(
   status: number | undefined,
@@ -286,7 +286,7 @@ export function createOpenAIChatClient(
       return availableModels(payload, profile);
     },
     streamTurn: (request, signal) => streamTurn(sdk, profile, request, signal),
-    userMessage: (text) => ({ provider: profile.id, message: { role: 'user', content: text } }),
+    userMessage: (text) => openAIChatUserMessage(profile.id, text),
     toolResults: (results) => ({
       provider: profile.id,
       message: results.map(({ id, content }) => ({ role: 'tool', tool_call_id: id, content })),

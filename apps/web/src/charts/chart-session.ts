@@ -91,14 +91,15 @@ function saveFailure(error: unknown, location: StoreLocation): SaveResult {
 /**
  * Reads what a save checks before it writes. A plain save reads only the metadata, since the
  * revision check and `put` guard the rest; the body is read only for "Keep this tab's version"
- * or when the stored status says the chart cannot be read.
+ * or when the stored status says the chart cannot be read. When it reads the record it also
+ * reports whether an assistant record is stored.
  */
 async function readLiveMeta(
   store: ChartStore,
   id: string,
   overwrite: boolean,
   location: StoreLocation,
-): Promise<{ meta: ChartMeta } | { failure: string }> {
+): Promise<{ meta: ChartMeta; holdsAssistant?: boolean } | { failure: string }> {
   if (!overwrite) {
     const meta = await store.getMeta(id);
     if (!meta || meta.deletedAt !== undefined) return { failure: storeWords(location).deleted };
@@ -110,7 +111,7 @@ async function readLiveMeta(
   const readable = readChart(record);
   return readable.status === 'ready' ||
     (overwrite && location.kind === 'folder' && readable.status === 'damaged')
-    ? { meta: record.meta }
+    ? { meta: record.meta, holdsAssistant: record.assistant != null }
     : { failure: readable.reason };
 }
 
@@ -155,7 +156,7 @@ export function createChartSession(
   let refreshing = false;
   // Whether this editor last saw an assistant record in the store. A null record clears one,
   // so a chart that never had one skips the clear (an extra request in a folder).
-  let storeHasAssistant = opened.status === 'ready' && opened.assistant !== undefined;
+  let storeHasAssistant = opened.assistant !== undefined;
 
   async function refreshOutside() {
     if (inFlight || refreshing || !observer || outsideRevision === undefined) return;
@@ -220,11 +221,13 @@ export function createChartSession(
     overwrite: boolean,
     requested?: AssistantRecord | null,
   ): Promise<SaveResult> {
-    const assistant = requested === null && !storeHasAssistant ? undefined : requested;
+    let assistant = requested;
     let meta: ChartMeta;
     try {
       const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
+      if (live.holdsAssistant !== undefined) storeHasAssistant = live.holdsAssistant;
+      if (requested === null && !storeHasAssistant) assistant = undefined;
       const current = live.meta;
       if (!overwrite && current.revision !== revision) return resolveConflict(project, requested);
 

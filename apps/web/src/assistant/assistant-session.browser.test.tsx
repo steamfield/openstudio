@@ -44,10 +44,12 @@ import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { commandDeps } from '../test/command-deps';
 import { connectCopy, endingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
+import { buildTurnMessage } from './assistant-preview';
 import {
   type AssistantSession,
   type AssistantView,
   createAssistantSession,
+  type SentPreview,
 } from './assistant-session';
 import { keyLines } from './keys/vault';
 import { KEYS_DATABASE } from './keys/vault-names';
@@ -192,6 +194,11 @@ function liveEditorDeps(project: StudioProject) {
   };
 }
 
+/** The user message text send() builds for a request, rows off and nothing selected. */
+function userText(project: StudioProject, request: string): string {
+  return buildTurnMessage(project, false, request).text;
+}
+
 function firstNoteId(project: StudioProject): string {
   const id = chartOf(project.spec)?.annotations?.[0]?.id;
   if (!id) throw new Error('Expected an annotation with an id.');
@@ -240,6 +247,24 @@ function AssistantHarness({
 }
 
 const STOPPED_COPY = 'Stopped. The changes made before that are kept as one step you can undo.';
+const ANNOTATION_TEXT_REFUSAL = 'Enter text for the annotation.';
+
+/** The preview's request body as sent, failing the test when the preview has none. */
+function sentBody(preview: SentPreview): { model: string; messages: unknown[] } {
+  if (preview.body === undefined) throw new Error('Expected the preview to carry a body.');
+  return JSON.parse(preview.body);
+}
+
+function crashingStream(): Response {
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('Stream crashed unexpectedly'));
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' } },
+  );
+}
 
 type EntryWithoutId =
   | { role: 'you'; text: string; context?: string }
@@ -831,19 +856,20 @@ describe('createAssistantSession', () => {
       { role: 'divider', text: `Custom endpoint · ${SECOND_MODEL}` },
     ]);
 
+    const secondUser = userText(harness.state().history.present, 'Second question');
     session.send('Second question');
     await expect.poll(() => session.view().running).toBe(false);
 
     const chatRequests = requests.filter((request) => request.url.endsWith('/chat/completions'));
     expect(chatRequests).toHaveLength(2);
-    const secondBody = chatRequests[1].body as {
-      model: string;
-      messages: { role: string; content: string }[];
-    };
-    expect(secondBody.model).toBe(SECOND_MODEL);
-    expect(secondBody.messages.map((message) => message.role)).toEqual(['system', 'user']);
-    expect(secondBody.messages[1].content).toContain('Second question');
-    expect(secondBody.messages[1].content).not.toContain('First question');
+    const secondBody = chatRequests[1].body as { model: string; messages: unknown[] };
+    expect({ model: secondBody.model, messages: secondBody.messages }).toEqual({
+      model: SECOND_MODEL,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: secondUser },
+      ],
+    });
   });
 
   it('builds preview matching the exact request body sent to fetch without the key', async () => {
@@ -888,7 +914,7 @@ describe('createAssistantSession', () => {
 
     const sent = requests.find((request) => request.url.endsWith('/chat/completions'));
     expect(sent).toBeDefined();
-    expect(JSON.parse(preview.body)).toEqual(sent?.body);
+    expect(sentBody(preview)).toEqual(sent?.body);
     expect(sent?.headers.authorization).toBe(`Bearer ${TEST_KEY}`);
   });
 
@@ -1066,13 +1092,19 @@ describe('createAssistantSession', () => {
       { role: 'divider', text: `OpenAI · ${TEST_MODEL}` },
     ]);
 
+    const secondUser = userText(harness.state().history.present, 'Second provider question');
     session.send('Second provider question');
     await expect.poll(() => session.view().running).toBe(false);
     const chatRequests = requests.filter((request) => request.url.endsWith('/chat/completions'));
     expect(chatRequests).toHaveLength(2);
-    const secondBody = chatRequests[1].body as { messages: { role: string; content: string }[] };
-    expect(secondBody.messages.map((message) => message.role)).toEqual(['system', 'user']);
-    expect(secondBody.messages[1].content).not.toContain('First provider question');
+    const secondBody = chatRequests[1].body as { model: string; messages: unknown[] };
+    expect({ model: secondBody.model, messages: secondBody.messages }).toEqual({
+      model: TEST_MODEL,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: secondUser },
+      ],
+    });
   });
 
   it('resets editor assistant state on chartOpened and imported while keeping it on outsideChartChanged', () => {
@@ -1179,7 +1211,7 @@ describe('session review regressions', () => {
       const preview = session.preview('Describe the chart');
       session.send('Describe the chart');
       await expect.poll(() => session.view().running).toBe(false);
-      expect(JSON.parse(preview.body)).toEqual(requests.at(-1)?.body);
+      expect(sentBody(preview)).toEqual(requests.at(-1)?.body);
       expect(preview.body).not.toContain(TEST_KEY);
     });
   }
@@ -1274,7 +1306,7 @@ describe('session review regressions', () => {
         });
       await expect.poll(() => session.view().running).toBe(false);
       holdNext = false;
-      const expected = JSON.parse(session.preview('Fresh request').body);
+      const expected = sentBody(session.preview('Fresh request'));
       session.send('Fresh request');
       await expect.poll(() => session.view().running).toBe(false);
       expect(requests.at(-1)?.body).toEqual(expected);
@@ -1282,7 +1314,7 @@ describe('session review regressions', () => {
         { role: 'system', content: SYSTEM_PROMPT },
         {
           role: 'user',
-          content: JSON.parse(session.preview('Fresh request').body).messages.at(-1).content,
+          content: (expected.messages.at(-1) as { content: string }).content,
         },
       ]);
     });
@@ -1305,16 +1337,22 @@ describe('session review regressions', () => {
       requests
         .filter((request) => request.url.endsWith('/chat/completions'))
         .map(({ body }) => body),
-    ).toEqual([JSON.parse(session.preview('Held request').body)]);
+    ).toEqual([sentBody(session.preview('Held request'))]);
     expectTranscript(session, [
       { role: 'you', text: 'Held request' },
       { role: 'assistant', text: '', changes: [], status: 'running' },
     ]);
+    const savesBeforeDispose = harness.savedRecords.length;
     session.dispose();
     expectTranscript(session, [
       { role: 'you', text: 'Held request' },
       { role: 'assistant', text: '', changes: [], status: 'stopped', error: STOPPED_COPY },
     ]);
+    expect(harness.savedRecords).toHaveLength(savesBeforeDispose + 1);
+    expect(harness.savedRecords.at(-1)).toEqual({
+      sendRows: false,
+      transcript: session.view().transcript,
+    });
     const saved = structuredClone(harness.savedRecords);
     await expect
       .poll(() => harness.actions.filter(({ type }) => type === 'editGroupClosed'))
@@ -1475,6 +1513,168 @@ describe('session review regressions', () => {
     expect(harness.state().history).toEqual(beforeSuggestion);
     expect(harness.state()).toEqual(stateBeforeSuggestion);
     expect(session.view().suggestions).toEqual(suggestions);
+  });
+});
+
+describe('fix-review regressions', () => {
+  it('keeps the failed copy when an operation fails twice before any change', async () => {
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const initialHistory = harness.state().history;
+    stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      // The recording's second turn holds only the refused note, so two of them fail twice.
+      return replayExchange(twiceFailedRecording.exchanges[1], signal);
+    });
+    const session = await connectedSession(harness);
+    session.send('Add an empty note');
+    await expect.poll(() => session.view().running).toBe(false);
+    expect(harness.state().history).toEqual(initialHistory);
+    expectTranscript(session, [
+      { role: 'you', text: 'Add an empty note' },
+      {
+        role: 'assistant',
+        text: '',
+        changes: [],
+        status: 'failed',
+        error: ANNOTATION_TEXT_REFUSAL,
+      },
+    ]);
+  });
+
+  it('keeps the unexpected copy when a reply crashes before any change', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const initialHistory = harness.state().history;
+    stubProviderFetch((request, signal) =>
+      request.url.endsWith('/models')
+        ? replayExchange(modelsRecording.exchanges[0], signal)
+        : crashingStream(),
+    );
+    const session = await connectedSession(harness);
+    session.send('Rename the title');
+    await expect.poll(() => session.view().running).toBe(false);
+    expect(harness.state().history).toEqual(initialHistory);
+    expectTranscript(session, [
+      { role: 'you', text: 'Rename the title' },
+      {
+        role: 'assistant',
+        text: '',
+        changes: [],
+        status: 'failed',
+        error: UNEXPECTED_REPLY_COPY,
+      },
+    ]);
+    expect(errors.mock.calls).toEqual([
+      [
+        'Assistant reply failed unexpectedly.',
+        { provider: 'custom', model: TEST_MODEL, errorClass: 'Error' },
+      ],
+    ]);
+  });
+
+  it('starts a new conversation when another provider connects after the key expired', async () => {
+    let expired = false;
+    const { requests } = stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      if (expired) {
+        expired = false;
+        return replayExchange(key401Recording.exchanges[0], signal);
+      }
+      return replayExchange(twoParallelCallsRecording.exchanges[1], signal);
+    });
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const session = await connectedSession(harness);
+    session.send('Before expiry');
+    await expect.poll(() => session.view().running).toBe(false);
+    expired = true;
+    session.send('Expired key');
+    await expect.poll(() => session.view().running).toBe(false);
+    expect(session.view().connection).toEqual({ state: 'none' });
+
+    await session.connect({
+      provider: 'openai',
+      key: TEST_KEY,
+      model: TEST_MODEL,
+      remember: false,
+    });
+    expectTranscript(session, [
+      { role: 'you', text: 'Before expiry' },
+      {
+        role: 'assistant',
+        text: 'Updated the title and y-axis title.',
+        changes: [],
+        status: 'done',
+      },
+      { role: 'you', text: 'Expired key' },
+      {
+        role: 'assistant',
+        text: '',
+        changes: [],
+        status: 'providerError',
+        error: 'Custom endpoint no longer accepts this key. Sign in again or paste a new key.',
+      },
+      { role: 'divider', text: `OpenAI · ${TEST_MODEL}` },
+    ]);
+
+    const nextUser = userText(harness.state().history.present, 'After reconnecting');
+    session.send('After reconnecting');
+    await expect.poll(() => session.view().running).toBe(false);
+    const sent = requests.at(-1);
+    expect(sent?.url).toBe('https://api.openai.com/v1/chat/completions');
+    const body = sent?.body as { model: string; messages: unknown[] };
+    expect({ model: body.model, messages: body.messages }).toEqual({
+      model: TEST_MODEL,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: nextUser },
+      ],
+    });
+  });
+
+  it('leaves the body out of a preview made before connecting, then matches the first send', async () => {
+    await deleteDB(KEYS_DATABASE);
+    const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+    const { requests } = stubProviderFetch((request, signal) =>
+      replayExchange(
+        request.url.endsWith('/models')
+          ? modelsRecording.exchanges[0]
+          : twoParallelCallsRecording.exchanges[1],
+        signal,
+      ),
+    );
+    const session = createAssistantSession({
+      commands: harness.deps,
+      record: null,
+      saveRecord: harness.saveRecord,
+      hostname: 'localhost',
+    });
+    registerSessionCleanup(session);
+    const beforeConnect = session.preview('Describe the chart');
+    expect(beforeConnect).toEqual({
+      parts: [
+        { label: 'Your words', text: 'The request you are writing' },
+        { label: 'The chart', text: 'Its settings: type, title, colors, axes, labels and notes' },
+        { label: 'Columns', text: beforeConnect.parts[2]?.text },
+        { label: 'Rows', text: beforeConnect.parts[3]?.text },
+        { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
+      ],
+    });
+
+    await session.connect({
+      provider: 'custom',
+      key: TEST_KEY,
+      baseUrl: CUSTOM_BASE_URL,
+      model: TEST_MODEL,
+      remember: false,
+    });
+    const afterConnect = session.preview('Describe the chart');
+    expect(afterConnect.parts).toEqual(beforeConnect.parts);
+    session.send('Describe the chart');
+    await expect.poll(() => session.view().running).toBe(false);
+    expect(requests.at(-1)?.body).toEqual(sentBody(afterConnect));
   });
 });
 
@@ -1714,6 +1914,13 @@ describe('useAssistant and editor autosave persistence', () => {
     await expect.element(screen.getByText('Save: Saving', { exact: true })).toBeVisible();
     vi.advanceTimersByTime(350);
     await expect.element(screen.getByText('Save: Saved', { exact: true })).toBeVisible();
+    expect(await openChart(store, meta.id)).toEqual({
+      status: 'ready',
+      id: meta.id,
+      project: ready().editor.state.history.present,
+      revision: (await store.getMeta(meta.id))?.revision,
+      assistant: { sendRows: true, transcript: ready().view.transcript },
+    });
 
     const imported = importDelimited(
       'year,company,revenue\n2023,Amazon,575\n2024,Amazon,638\n',
@@ -1734,10 +1941,98 @@ describe('useAssistant and editor autosave persistence', () => {
     vi.advanceTimersByTime(350);
     await expect.element(screen.getByText('Save: Saved', { exact: true })).toBeVisible();
 
-    const reopened = await openChart(store, meta.id);
-    expect(reopened.status).toBe('ready');
-    if (reopened.status !== 'ready') throw new Error('Expected ready chart.');
-    expect(reopened.assistant).toBeUndefined();
+    expect(await openChart(store, meta.id)).toEqual({
+      status: 'ready',
+      id: meta.id,
+      project: ready().editor.state.history.present,
+      revision: (await store.getMeta(meta.id))?.revision,
+    });
     await ready().session.forget();
+  });
+
+  it('keeps the stopped reply after the lock is lost mid-reply and the chart changes outside', async () => {
+    onTestFinished(async () => {
+      await cleanup();
+      await resetBrowserStorage();
+      setHash('');
+    });
+    await resetBrowserStorage();
+    holdAutosave();
+    let heldSignal: AbortSignal | undefined;
+    stubProviderFetch((request, signal) => {
+      if (request.url.endsWith('/models'))
+        return replayExchange(modelsRecording.exchanges[0], signal);
+      heldSignal = signal;
+      return createHeldStreamResponse(signal).response;
+    });
+    const seeded = newProject(structuredClone(revenueSpec));
+    const { store } = await openStore();
+    const meta = recordFor(seeded, null, Date.now());
+    await store.put({ meta, body: serializeProject(seeded) });
+    setHash(chartHash(meta.id, DEFAULT_ROUTE));
+    let current: { editor: EditorApi; view: AssistantView; session: AssistantSession } | null =
+      null;
+    const ready = () => {
+      if (!current) throw new Error('Expected AssistantHarness to be ready.');
+      return current;
+    };
+    const screen = await render(
+      <StoreProvider>
+        <EditorProvider chartId={meta.id} route={DEFAULT_ROUTE}>
+          <AssistantHarness
+            onReady={(api) => {
+              current = api;
+            }}
+          />
+        </EditorProvider>
+      </StoreProvider>,
+    );
+    await expect
+      .element(screen.getByText('Opening your charts', { exact: true }))
+      .not.toBeInTheDocument();
+    await expect.poll(() => current !== null).toBe(true);
+    await ready().session.connect({
+      provider: 'custom',
+      key: TEST_KEY,
+      baseUrl: CUSTOM_BASE_URL,
+      model: TEST_MODEL,
+      remember: false,
+    });
+    ready().session.send('Held while the lock drops');
+    await expect.poll(() => heldSignal !== undefined).toBe(true);
+    await expect.element(screen.getByText('Save: Saving', { exact: true })).toBeVisible();
+    vi.advanceTimersByTime(350);
+    await expect.element(screen.getByText('Save: Saved', { exact: true })).toBeVisible();
+
+    await holdChartLock(meta.id, true);
+    await expect.element(screen.getByText('ReadOnly: yes', { exact: true })).toBeVisible();
+    await expect.poll(() => ready().view.running).toBe(false);
+    const stopped = {
+      entries: [
+        {
+          role: 'you',
+          id: ready().view.transcript.entries[0]?.id,
+          text: 'Held while the lock drops',
+        },
+        {
+          role: 'assistant',
+          id: ready().view.transcript.entries[1]?.id,
+          text: '',
+          changes: [],
+          status: 'stopped',
+          error: STOPPED_COPY,
+        },
+      ],
+    };
+    expect(ready().view.transcript).toEqual(stopped);
+
+    const base = ready().editor.state.history.present;
+    const outside = newProject({
+      ...structuredClone(revenueSpec),
+      chrome: { ...revenueSpec.chrome, title: 'Changed in another tab' },
+    });
+    ready().editor.dispatch({ type: 'outsideChartChanged', project: outside, base });
+    await expect.poll(() => ready().editor.state.history.present).toBe(outside);
+    expect(ready().view.transcript).toEqual(stopped);
   });
 });

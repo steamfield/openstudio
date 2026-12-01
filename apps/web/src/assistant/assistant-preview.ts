@@ -1,8 +1,17 @@
 /** Pure request-context and wire-body builders shared by `send()` and `preview()`. */
 
-import { anthropicRequestBody } from '@openstudio/assistant/adapters/anthropic-request';
-import { geminiRequestBody } from '@openstudio/assistant/adapters/gemini-request';
-import { openAIChatRequestBody } from '@openstudio/assistant/adapters/openai-chat-request';
+import {
+  anthropicRequestBody,
+  anthropicUserMessage,
+} from '@openstudio/assistant/adapters/anthropic-request';
+import {
+  geminiRequestBody,
+  geminiUserMessage,
+} from '@openstudio/assistant/adapters/gemini-request';
+import {
+  openAIChatRequestBody,
+  openAIChatUserMessage,
+} from '@openstudio/assistant/adapters/openai-chat-request';
 import { buildTurnRequest, SYSTEM_PROMPT } from '@openstudio/assistant/loop';
 import type { NativeMessage, ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
@@ -26,8 +35,6 @@ export interface PreviewRequest {
   nativeMessages: readonly NativeMessage[];
   request: string;
   context?: SendContext;
-  /** The connected client's own user-message builder, so the preview wraps text as the wire does. */
-  userMessage?(text: string): NativeMessage;
 }
 
 function parseOptionalRef(selected?: string): ChartRef | undefined {
@@ -61,11 +68,40 @@ export function buildTurnMessage(
   return { built, text };
 }
 
-// Used only before a connection exists, when no client can wrap the text itself.
-function unconnectedUserMessage(provider: ProviderId, text: string): NativeMessage {
+/** The provider and model the next request goes to, or null before any provider is chosen. */
+function previewTarget(connection: Connection): { provider: ProviderId; model: string } | null {
+  if (connection.state === 'connected') {
+    return { provider: connection.key.provider, model: connection.model };
+  }
+  // While a key is checked the model is not settled yet, so the body carries an empty one.
+  if (connection.state === 'checking') return { provider: connection.provider, model: '' };
+  return null;
+}
+
+/** Builds the wire body exactly as the provider's adapter sends it, without the SDK. */
+function wireBody(
+  provider: ProviderId,
+  model: string,
+  nativeMessages: readonly NativeMessage[],
+  text: string,
+): Record<string, unknown> {
+  const tools = assistantTools();
   const adapter = PROVIDERS[provider].adapter;
-  if (adapter === 'gemini') return { provider, message: { role: 'user', parts: [{ text }] } };
-  return { provider, message: { role: 'user', content: text } };
+  if (adapter === 'anthropic-messages') {
+    const messages = [...nativeMessages, anthropicUserMessage(text)];
+    return anthropicRequestBody(
+      buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages),
+    );
+  }
+  if (adapter === 'gemini') {
+    const messages = [...nativeMessages, geminiUserMessage(provider, text)];
+    return geminiRequestBody(buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages));
+  }
+  const messages = [...nativeMessages, openAIChatUserMessage(provider, text)];
+  return openAIChatRequestBody(
+    buildTurnRequest({ model, system: SYSTEM_PROMPT, tools }, messages),
+    provider,
+  );
 }
 
 function summarizeColumn(column: ColumnSummary): string {
@@ -107,22 +143,7 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     input.request,
     input.context,
   );
-  const provider: ProviderId =
-    input.connection.state === 'connected' ? input.connection.key.provider : 'openrouter';
-  const model = input.connection.state === 'connected' ? input.connection.model : '';
-  const userMessage = input.userMessage?.(text) ?? unconnectedUserMessage(provider, text);
-  const messages = [...input.nativeMessages, userMessage];
-  const turn = buildTurnRequest(
-    { model, system: SYSTEM_PROMPT, tools: assistantTools() },
-    messages,
-  );
-  const adapter = PROVIDERS[provider].adapter;
-  const body =
-    adapter === 'anthropic-messages'
-      ? anthropicRequestBody(turn)
-      : adapter === 'gemini'
-        ? geminiRequestBody(turn)
-        : openAIChatRequestBody(turn, provider);
+  const target = previewTarget(input.connection);
   const parts = [
     {
       label: 'Your words',
@@ -138,5 +159,7 @@ export function buildSentPreview(input: PreviewRequest): SentPreview {
     { label: 'Rows', text: summarizeRows(input.project, built, input.sendRows) },
     { label: 'Tools', text: 'Every edit it can make, described so the model can call it' },
   ];
+  if (target === null) return { parts };
+  const body = wireBody(target.provider, target.model, input.nativeMessages, text);
   return { parts, body: JSON.stringify(body, null, 2) };
 }

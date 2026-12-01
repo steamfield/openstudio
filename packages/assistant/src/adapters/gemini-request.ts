@@ -1,6 +1,6 @@
 /** SDK-free request body builder for Gemini generateContent endpoints. */
 
-import type { TurnRequest } from '../model-client';
+import type { NativeMessage, ProviderId, TurnRequest } from '../model-client';
 import { lowerTools } from '../schema-lowering';
 
 function geminiFunctionDeclarations(
@@ -26,4 +26,9 @@ export function geminiRequestBody(request: TurnRequest): Record<string, unknown>
     generationConfig: { maxOutputTokens: request.maxTokens },
     ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}),
   };
+}
+
+/** Wraps an author's text as a Gemini user content entry. */
+export function geminiUserMessage(provider: ProviderId, text: string): NativeMessage {
+  return { provider, message: { role: 'user', parts: [{ text }] } };
 }

@@ -1,6 +1,6 @@
 /** SDK-free request body builder for Anthropic Messages endpoints. */
 
-import type { TurnRequest } from '../model-client';
+import type { NativeMessage, TurnRequest } from '../model-client';
 import { lowerTools } from '../schema-lowering';
 
 /**
@@ -21,4 +21,9 @@ export function anthropicRequestBody(request: TurnRequest): Record<string, unkno
       input_schema: input,
     })),
   };
+}
+
+/** Wraps an author's text as an Anthropic Messages user message. */
+export function anthropicUserMessage(text: string): NativeMessage {
+  return { provider: 'anthropic', message: { role: 'user', content: text } };
 }

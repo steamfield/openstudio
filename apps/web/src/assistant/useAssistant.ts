@@ -36,8 +36,10 @@ export function useAssistant(): { view: AssistantView; session: AssistantSession
       commands,
       record: editor.state.assistant,
       saveRecord(record) {
-        lastSavedRecord.current = record;
         latestEditor.current.dispatch({ type: 'assistantRecordChanged', record });
+        // A viewer tab's reducer refuses the record, so remember what the state really holds;
+        // otherwise the next state change would replace the session's transcript with it.
+        lastSavedRecord.current = latestEditor.current.commandDeps.getState().assistant;
       },
       hostname: location.hostname,
     });

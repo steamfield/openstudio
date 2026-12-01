@@ -1,6 +1,6 @@
 /** SDK-free request body builder for OpenAI-compatible Chat Completions endpoints. */
 
-import type { ProviderId, TurnRequest } from '../model-client';
+import type { NativeMessage, ProviderId, TurnRequest } from '../model-client';
 import { lowerTools } from '../schema-lowering';
 
 /**
@@ -28,4 +28,9 @@ export function openAIChatRequestBody(
       ? { max_completion_tokens: request.maxTokens }
       : { max_tokens: request.maxTokens }),
   };
+}
+
+/** Wraps an author's text as an OpenAI-compatible user message. */
+export function openAIChatUserMessage(provider: ProviderId, text: string): NativeMessage {
+  return { provider, message: { role: 'user', content: text } };
 }

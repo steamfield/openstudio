@@ -59,7 +59,8 @@ export type Connection =
 /** The next request as "See what is sent" shows it, with the key removed. */
 export interface SentPreview {
   parts: { label: string; text: string }[];
-  body: string;
+  /** The next request as JSON; absent until a provider is chosen, since the body depends on it. */
+  body?: string;
 }
 
 /** Everything the panel renders. */
@@ -268,6 +269,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let checkInterruption: (() => boolean) | null = null;
   let activeReplyId: string | null = null;
   let conversation = 0;
+  // The provider and model the native history belongs to; it outlives an auth reset so the
+  // next connect still knows whether it starts a new conversation.
+  let conversationModel: { provider: ProviderId; model: string } | null = null;
   let recordVersion = 0;
   let disposed = false;
   let cachedView: AssistantView | null = null;
@@ -433,6 +437,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       connection = { state: 'connected', key: keyLine, models, model };
       connectError = undefined;
       lastChoice = { provider: kept.provider, model };
+      conversationModel = { provider: kept.provider, model };
       await announceVaultSessionState();
       notify();
     } catch (error) {
@@ -478,8 +483,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       });
       if (epoch !== connectEpoch) return;
       if (
-        previous.state === 'connected' &&
-        (previous.key.provider !== input.provider || previous.model !== model)
+        conversationModel !== null &&
+        (conversationModel.provider !== input.provider || conversationModel.model !== model)
       ) {
         resetConversationForSwitch(input.provider, model, transcript.entries.length > 0);
       }
@@ -487,6 +492,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       connection = { state: 'connected', key: keyLine, models, model };
       connectError = undefined;
       lastChoice = { provider: input.provider, model };
+      conversationModel = { provider: input.provider, model };
       await announceVaultSessionState();
       notify();
     } catch (error) {
@@ -518,6 +524,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       connectError = undefined;
       connection = NONE_CONNECTION;
       lastChoice = null;
+      conversationModel = null;
       await announceVaultSessionState();
     } catch (error) {
       if (error instanceof KeyStorageError) connectError = error.message;
@@ -542,6 +549,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       : [...connection.models, { id: trimmed, label: trimmed, tested: false }];
     connection = { ...connection, models, model: trimmed };
     lastChoice = { provider: connection.key.provider, model: trimmed };
+    conversationModel = { provider: connection.key.provider, model: trimmed };
     resetConversationForSwitch(connection.key.provider, trimmed, true);
     notify();
   }
@@ -583,7 +591,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   ): void {
     let ending = result.ending;
     if (ending.kind === 'failed') {
-      if (!undoAssistantReply(deps.commands, reply.id)) ending = { kind: 'stopped' };
+      // A reply that changed nothing has no group to undo, so it keeps its own ending.
+      if (reply.recorded && !undoAssistantReply(deps.commands, reply.id))
+        ending = { kind: 'stopped' };
       undoTarget = null;
       if (suggestions?.replyId === reply.id) suggestions = undefined;
     } else {
@@ -598,12 +608,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function failReplyUnexpectedly(
-    replyId: string,
+    reply: AssistantReply,
     provider: ProviderId,
     model: string,
     cause: unknown,
   ): void {
-    const undone = undoAssistantReply(deps.commands, replyId);
+    const replyId = reply.id;
+    const undone = !reply.recorded || undoAssistantReply(deps.commands, replyId);
     undoTarget = null;
     if (suggestions?.replyId === replyId) suggestions = undefined;
     console.error('Assistant reply failed unexpectedly.', {
@@ -691,7 +702,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         },
         (cause) => {
           if (!disposed && recordVersion === replyRecordVersion) {
-            failReplyUnexpectedly(replyId, provider, model, cause);
+            failReplyUnexpectedly(reply, provider, model, cause);
           }
         },
       )
@@ -735,7 +746,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   function preview(request: string, context?: SendContext): SentPreview {
-    const client = activeClient;
     return buildSentPreview({
       project: deps.commands.getState().history.present,
       sendRows,
@@ -743,7 +753,6 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       nativeMessages,
       request,
       context,
-      ...(client === null ? {} : { userMessage: (text: string) => client.userMessage(text) }),
     });
   }
 
