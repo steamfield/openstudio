@@ -79,16 +79,29 @@ export function describeToolAgreement(
         expect(() => compileValidator()).not.toThrow();
       });
 
-      it(`${operation}: has at least two accepted and two rejected examples`, () => {
+      it(`${operation}: has at least two accepted and two schema-refused examples`, () => {
         expect(
           spec.examples.accepted.length,
           `Operation "${operation}" needs at least ${MIN_EXAMPLES} accepted examples.`,
         ).toBeGreaterThanOrEqual(MIN_EXAMPLES);
         expect(
-          spec.examples.rejected.length,
-          `Operation "${operation}" needs at least ${MIN_EXAMPLES} rejected examples.`,
+          spec.examples.rejected.length + (spec.examples.parseAccepts?.length ?? 0),
+          `Operation "${operation}" needs at least ${MIN_EXAMPLES} rejected or parseAccepts examples.`,
         ).toBeGreaterThanOrEqual(MIN_EXAMPLES);
       });
+
+      for (const [index, example] of (spec.examples.parseAccepts ?? []).entries()) {
+        it(`${operation}: parseAccepts example #${index + 1} fails schema and passes parse`, () => {
+          const def = lookupOperation(registry, operation);
+          expect(def, `Operation "${operation}" is not in the registry.`).toBeDefined();
+          const { validate } = compileValidator();
+          expect(
+            validate(example),
+            `Operation "${operation}" parseAccepts example #${index + 1} unexpectedly passed schema.`,
+          ).toBe(false);
+          expect(() => def!.parse(example)).not.toThrow();
+        });
+      }
 
       for (const [index, example] of spec.examples.accepted.entries()) {
         it(`${operation}: accepted example #${index + 1} passes schema and parse`, () => {

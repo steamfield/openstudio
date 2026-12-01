@@ -53,8 +53,15 @@ export interface ToolSpec {
   input: JsonSchema;
   /** Inputs used by the agreement suite to verify schema and parser match. */
   examples: {
+    /** Inputs both the schema and `parse` accept. */
     accepted: readonly unknown[];
+    /** Inputs both the schema and `parse` refuse. */
     rejected: readonly unknown[];
+    /**
+     * Inputs the schema refuses but `parse` tolerates, because `parse` ignores unread keys or
+     * takes no input. The schema may be stricter than `parse`, never looser.
+     */
+    parseAccepts?: readonly unknown[];
   };
 }
 
