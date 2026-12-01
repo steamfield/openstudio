@@ -5,7 +5,14 @@
  * about what the rows hold.
  */
 
-import { type JSX, type ReactNode, useId } from 'react';
+import {
+  type ComponentProps,
+  type JSX,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { GridList as AriaGridList, GridListItem } from 'react-aria-components';
 import { Button } from './Button';
 import { Menu } from './Menu';
@@ -29,6 +36,43 @@ export interface GridListProps<T extends { id: string; name: string }> {
   renderRow: (item: T) => ReactNode;
   /** The row's More menu; no More button when absent or empty. Its label is "More for <name>". */
   rowMenu?: (item: T) => GridListRowAction[];
+}
+
+/** Keeps keyboard focus in the row when its focused menu trigger is removed. */
+function RowWithMenuFocus({ hasMenu, ...props }: ComponentProps<'div'> & { hasMenu: boolean }) {
+  const focused = useRef<{ row: HTMLDivElement; child: Element } | null>(null);
+  useLayoutEffect(() => {
+    const previous = focused.current;
+    if (
+      !hasMenu &&
+      previous?.row.isConnected &&
+      !previous.child.isConnected &&
+      document.activeElement === document.body
+    ) {
+      previous.row.focus();
+      focused.current = null;
+    }
+  }, [hasMenu]);
+  return (
+    <div
+      {...props}
+      onFocusCapture={(event) => {
+        props.onFocusCapture?.(event);
+        focused.current =
+          event.target === event.currentTarget
+            ? null
+            : { row: event.currentTarget, child: event.target };
+      }}
+      onBlurCapture={(event) => {
+        props.onBlurCapture?.(event);
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          focused.current = null;
+      }}
+    />
+  );
 }
 
 /** A single-selection list whose rows may each carry a More menu. */
@@ -68,7 +112,11 @@ export function GridList<T extends { id: string; name: string }>({
             <GridListItem
               id={item.id}
               render={(props) => (
-                <div {...{ ...props, 'aria-labelledby': `${labelId}-${item.id}` }} />
+                <RowWithMenuFocus
+                  {...props}
+                  hasMenu={actions.length > 0}
+                  aria-labelledby={`${labelId}-${item.id}`}
+                />
               )}
               textValue={item.name}
               className="option-row min-w-0 border-t border-t-line first:border-t-0 transition-chrome data-selected:border-l-accent data-selected:bg-panel data-focus-visible:focus-ring-inset"

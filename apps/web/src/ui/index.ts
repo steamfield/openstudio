@@ -4,6 +4,7 @@ export { Badge, type BadgeProps, type BadgeTone } from './Badge';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export { CodeBlock, type CodeBlockProps } from './CodeBlock';
+export { ColorChips } from './ColorChips';
 export { ColorField, type ColorFieldProps } from './ColorField';
 export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox';
 export { type ClassValue, classes } from './classes';

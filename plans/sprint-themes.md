@@ -13,7 +13,7 @@ Product plan: [10 Themes, branding and locale](10-themes-and-branding.md). Techn
 
 Scaffold: 95fe776 (phase 1). Known red at the scaffold: `one-path.test.ts` (no operation test names `theme.apply` until lane 1/a); lane 1/a lands first.
 
-Progress (updated at every landing, here, in RFC 10's row of plans/README.md and in the RFC's Status line): phase 1 landed and tagged `themes-phase-1` (2026-12-01: theme model, separate theme store, dark mode in Layout and exports, GridList; boundary review fixed); OpenChart phase 2 lanes a to g merged on its `deliver/themes` (7aa9aca2), tree-shaking budgets settled (3c87a02b); phase 2 tagged `themes-phase-2` on OpenChart (20bc9be7); 9.7.0 release-preparation PR tryopendata/openchart#159 in CI.
+Progress (updated at every landing, here, in RFC 10's row of plans/README.md and in the RFC's Status line): phase 1 landed and tagged `themes-phase-1` (2026-12-01: theme model, separate theme store, dark mode in Layout and exports, GridList; boundary review fixed); OpenChart phase 2 lanes a to g merged on its `deliver/themes` (7aa9aca2), tree-shaking budgets settled (3c87a02b); phase 2 tagged `themes-phase-2` on OpenChart (20bc9be7) and released as 9.7.0, then 9.7.1 (review fixes, `textAlign` renamed `align`); OpenStudio on 9.7.1 (9b3ee50), main fast-forwarded to efc1054; phase 3 landed and tagged `themes-phase-3` (2026-12-01: Theme section in Layout, default theme for every new chart, Theme updated and missing-theme notices, reload e2e), merged to main locally; phase 4 scaffold next; OpenChart lanes oc-colorblind (#162, #163) and oc-theme-gaps (weight-range export fonts, `colors.defaultSequential`) running.
 
 Lanes run as Codex delegates through foreman (`foreman start <name> --new-worktree --from <scaffold sha> --setup "<worktree setup>" --contract <file> --write --model <model> --wait`, in the background). Models: `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled ones, never a 6.2 model. Each contract carries the lane brief below, names `.claude/rules/testing.md`, the RFC sections and the boards to read, and asks for a "Read" line per document in the hand-off. The contract drops foreman's in-run Codex review: every lane gets a lane review by a `ce:code-reviewer` agent on opus, phase 1 gets an opus phase boundary review, and the final review is opus. The orchestrator reads every diff and runs `check-lane` and the gate before merging. Files and folders move only with `git mv` or a script looping it. A test that exposes a product bug means fixing the product, never reshaping fixtures or setup to pass. Any `expect.poll` that waits on an off-screen render, a font load or a download uses `RENDERED_DOWNLOAD` from `apps/web/src/test/document-menu.ts`. No pixel comparisons: compare SVG text boxes, fills and `FontFace` status, as `drawingOf` and `drift` in `e2e/support/embed.ts` do.
 
@@ -296,10 +296,10 @@ Depends on: phase 1
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/steps/visualize/layout/ThemeSection.tsx, apps/web/src/steps/visualize/layout/ThemeSection.browser.test.tsx, apps/web/src/steps/visualize/layout/theme-notices.browser.test.tsx, apps/web/src/steps/visualize/layout/LayoutTab.tsx | | | gpt-6.1-sol | pending | | |
-| b | M | apps/web/src/library/NewChartScreen.tsx, apps/web/src/library/new-chart-import.ts, apps/web/src/editor/commands/importing.ts, apps/web/src/editor/commands/start-chart.ts, apps/web/src/app/RecoveryBoundary.tsx, apps/web/src/library/new-chart-theme.browser.test.tsx, e2e/themes.spec.ts | | | gpt-6.1-sol | pending | | |
+| a | M | apps/web/src/steps/visualize/layout/ThemeSection.tsx, apps/web/src/steps/visualize/layout/ThemeSection.browser.test.tsx, apps/web/src/steps/visualize/layout/theme-notices.browser.test.tsx, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/steps/visualize/layout/LayoutTab.browser.test.tsx | RFC 10 Interface, Errors; Layout and ThemeDialogs boards | contract-3a | gpt-6.1-sol | merged | foreman/themes-3a | Theme section and notice browser tests pass; typecheck |
+| b | M | apps/web/src/library/NewChartScreen.tsx, apps/web/src/library/new-chart-import.ts, apps/web/src/editor/commands/importing.ts, apps/web/src/editor/commands/start-chart.ts, apps/web/src/editor/commands/commands.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/app/RecoveryBoundary.tsx, apps/web/src/test/command-deps.ts, apps/web/src/library/new-chart-theme.browser.test.tsx, apps/web/src/editor/commands/new-chart-theme.browser.test.tsx | RFC 10 Current state, Project format and operations | contract-3b | gpt-6.1-sol | merged | foreman/themes-3b | every birth site starts in the default; near misses keep theirs; typecheck |
 
-(Test cases and briefs written during phase 1.)
+Test cases and briefs are the lane contracts (scratchpad contract-3a.md and contract-3b.md). The Playwright reload case (set a default in Layout, reload, a pasted CSV chart opens in it; boundary: reload) needs both lanes and is written by the orchestrator at phase 3 close in `e2e/themes.spec.ts`.
 
 ### Phase 4: the theme editor, theme files, backups and uploaded fonts in exports
 
@@ -308,11 +308,343 @@ Depends on: phase 3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/themes/theme-library.ts, apps/web/src/themes/theme-events.ts, apps/web/src/themes/fonts.ts, packages/core/src/theme/files.ts | | | gpt-6.1-sol | pending | | |
-| b | L | apps/web/src/theme-editor/, packages/core/samples/theme-sheet.ts, apps/web/src/app/routes.ts, apps/web/src/app/App.tsx | | | gpt-6.1-sol | pending | | |
-| c | M | apps/web/src/charts/backup.ts, apps/web/src/charts/import-projects.ts, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/steps/publish/ | | | gpt-6.1-sol | pending | | |
+| a | M | packages/core/src/theme/files.ts, packages/core/src/theme/files.test.ts, apps/web/src/themes/theme-library.ts, apps/web/src/themes/theme-library.test.ts, apps/web/src/themes/theme-library-write.test.ts, apps/web/src/themes/theme-assets.test.ts, apps/web/src/themes/theme-events.ts, apps/web/src/themes/theme-events.test.ts, apps/web/src/themes/fonts.ts, apps/web/src/themes/fonts.browser.test.ts | RFC 10 Modules, Errors, Engine work (export fonts); plan Log finding 18; store/open-theme-store.ts, store/theme-errors.ts, charts/library-events.ts (pattern only), core/theme/parse.ts | contract-4a | gpt-6.1-sol | pending | | `bunx vitest run packages/core/src/theme apps/web/src/themes` and typecheck pass; each new test seen failing once |
+| b | L | apps/web/src/theme-editor/ (everything except ImportThemeDialog.tsx): ThemeEditorScreen.tsx, ThemeList.tsx, ThemeSheet.tsx, useThemeDraft.ts, DeleteThemeDialog.tsx, sections/TypographySection.tsx, sections/FontUpload.tsx, sections/ColorsSection.tsx, sections/FooterSection.tsx, sections/LayoutSection.tsx, and the tests theme-editor.browser.test.tsx, theme-edit.browser.test.tsx, theme-fonts.browser.test.tsx, theme-leave.browser.test.tsx, theme-conflicts.browser.test.tsx; packages/core/samples/theme-sheet.ts, packages/core/test/theme-sheet.test.ts; apps/web/src/app/routes.test.ts, apps/web/src/app/App.tsx, apps/web/src/app/leave-guard.ts; apps/web/src/ui/Dropzone.tsx, apps/web/src/ui/inputs.browser.test.tsx (Dropzone cases) | RFC Interface rows for the editor, sheet, palette and font upload; ThemeColors, ThemeType, ThemeDialogs boards; DESIGN.md; ui/ReorderList, ColorField, PalettePicker, Dialog, Notice, GridList; packages/mount | contract-4b | gpt-6.1-sol | pending | | `bunx vitest run apps/web/src/theme-editor apps/web/src/app/routes packages/core/test/theme-sheet apps/web/src/ui/inputs` and typecheck pass |
+| c | M | apps/web/src/themes/theme-backup.ts, apps/web/src/themes/theme-backup.test.ts, apps/web/src/charts/backup.ts, apps/web/src/charts/backup.test.ts, apps/web/src/charts/import-projects.ts, apps/web/src/charts/import-projects.test.ts, apps/web/src/library/useLibraryBackup.ts, apps/web/src/library/backup-notice.ts, apps/web/src/library/backup.browser.test.tsx, apps/web/src/editor/commands/image-export.ts, apps/web/src/editor/commands/embed-download.ts, apps/web/src/editor/commands/test-embed.ts, apps/web/src/editor/commands/downloads.ts, apps/web/src/editor/useThemeFonts.ts, apps/web/src/editor/EditorProvider.tsx, apps/web/src/steps/publish/PublishStep.tsx, apps/web/src/steps/publish/FontNotice.tsx, apps/web/src/steps/publish/theme-fonts.browser.test.tsx, e2e/theme-files.spec.ts | RFC Engine work (fonts), Errors (fallback font), Testing; RFC 11 embed folder; packages/core/src/embed-folder.ts; packages/mount/src/export.ts; e2e/support/embed.ts (`drawingOf`), e2e/support/backup.ts | contract-4c | gpt-6.1-sol | pending | | `bunx vitest run apps/web/src/charts/backup apps/web/src/charts/import-projects apps/web/src/themes/theme-backup apps/web/src/library/backup apps/web/src/steps/publish/theme-fonts apps/web/src/editor/export-failure`, the spec, and typecheck pass |
+| d | S | apps/web/src/theme-editor/ImportThemeDialog.tsx, apps/web/src/theme-editor/ImportThemeDialog.browser.test.tsx, apps/web/src/steps/visualize/layout/ThemeSection.tsx, apps/web/src/steps/visualize/layout/theme-entry.browser.test.tsx | ThemeDialogs board (Import, Layout notices), Layout board (row menu "Edit theme", "Edit themes"); 3a's ThemeSection tests | contract-4d | gpt-6.1-terra | pending | | `bunx vitest run apps/web/src/theme-editor/ImportThemeDialog apps/web/src/steps/visualize/layout` and typecheck pass |
 
-(Lane 4/b's dialogs split from 4/a and 4/c per the RFC when briefed; test cases and briefs written during phase 3.)
+Lane a lands first. Lane b starts from the scaffold beside a, then rebases onto a and reruns its acceptance. Lanes c and d start from a's merge. Lane b's Import button renders d's `ImportThemeDialog` stub until d lands. Lane d may not rewrite 3a's ThemeSection and theme-notices tests. `charts/` cannot import `themes/` (`docs/architecture.md`), so the theme side of backups lives in `themes/theme-backup.ts` and `library/useLibraryBackup.ts` composes the two. Theme events use their own channel, `openstudio.themes`. Phase 4 lane c writes the bundled built-in fonts plus `themeAssets` into the embed folder, which fixes Broadsheet embeds lacking Source Serif 4; phase 7 lane a shrinks to the dark-mode embed check. The Sequential and Diverging pickers stay off the screen until OpenChart ships `colors.defaultSequential` (lane oc-theme-gaps; the diverging half was dropped because the engine has no default diverging lookup). "Axis labels weight" stays off: OpenChart has no theme key for it. Variable-font export waits on the same OpenChart release; lane c uses a static-weight font until then.
+
+#### Scaffold for these lanes (one commit; signatures and stubs, except routes)
+
+```ts
+// packages/core/src/theme/files.ts
+/** Largest font file a theme takes (2 MB). */
+export const MAX_FONT_BYTES = 2 * 1024 * 1024;
+/** Most font files one theme holds. */
+export const MAX_THEME_FONTS = 4;
+/** An uploaded font that cannot be used. The message is the inline sentence. */
+export class FontFileError extends ImportRefusedError {
+  readonly reason: 'not-woff2' | 'too-large';
+}
+/** Signature `wOF2`, header length (offset 8, u32 BE) equal to byteLength, numTables (offset 12, u16 BE) 1..64, size <= MAX_FONT_BYTES. @throws {FontFileError} */
+export function checkWoff2(bytes: Uint8Array): void;
+/** Base64 of the bytes, as a theme file's fonts[].data. */
+export function encodeFontData(bytes: Uint8Array): string;
+/** Decodes fonts[index].data and runs checkWoff2. @throws {ThemeFormatError} naming `fonts.<index>.data`. */
+export function decodeFontData(data: string, index: number): Uint8Array;
+/** First family of each chart text stack: fonts.family and chrome.*.fontFamily. Not fonts.mono (built-ins name an unbundled JetBrains Mono). Generic keywords removed, quotes stripped, deduped. */
+export function themeFamilies(config: ThemeConfig | undefined): string[];
+
+// apps/web/src/themes/theme-library.ts (additions; phase 1 exports unchanged)
+export type OpenedTheme =
+  | { kind: 'built-in'; theme: StudioTheme }
+  | { kind: 'stored'; theme: StudioTheme; meta: ThemeMeta }
+  | { kind: 'unreadable'; meta: ThemeMeta }        // damaged or newer
+  | { kind: 'missing' };
+/** @throws StoreUnavailableError */
+export function openTheme(store: ThemeStore, id: string): Promise<OpenedTheme>;
+/** Slug of name in [a-z0-9-] (max 40), never a built-in or taken id; "-2", "-3"… on collision; "theme" when empty. */
+export function themeIdFor(name: string, taken: ReadonlySet<string>): string;
+/** Puts the theme with every fonts[].data removed and updatedAt = now, then announces themeChanged.
+ * @throws StaleThemeError, StoreFullError, StoreUnavailableError, ThemeNotAllowedError, ThemeFormatError, ThemeAssetMissingError */
+export function saveTheme(store: ThemeStore, theme: StudioTheme, expectedRevision: number | null): Promise<ThemeMeta>;
+/** Saves source under themeIdFor(name) with name `Copy of <source.name>` unless given; same assetIds. @throws as saveTheme */
+export function duplicateTheme(store: ThemeStore, source: StudioTheme, name?: string): Promise<{ theme: StudioTheme; meta: ThemeMeta }>;
+/** Deletes and announces. @throws ThemeNotFoundError, StaleThemeError, ThemeNotAllowedError, StoreFullError, StoreUnavailableError */
+export function deleteTheme(store: ThemeStore, id: string, expectedRevision: number): Promise<void>;
+/** checkWoff2, then putAsset. @throws FontFileError, StoreFullError, StoreUnavailableError */
+export function uploadFont(store: ThemeStore, file: Blob): Promise<string>;
+/** UTF-8 JSON, parseTheme, every font has data passing decodeFontData; assetId rewritten to sha256(data). @throws ThemeFormatError */
+export function readThemeFile(bytes: Uint8Array): Promise<StudioTheme>;
+export type ThemeImportPlan =
+  | { kind: 'add'; theme: StudioTheme }
+  | { kind: 'same'; theme: StudioTheme }   // identical content: import writes nothing
+  | { kind: 'collision'; theme: StudioTheme; existing: ThemeMeta | null; canReplace: boolean }; // existing null + canReplace false for a built-in id
+/** @throws StoreUnavailableError */
+export function planThemeImport(store: ThemeStore, theme: StudioTheme): Promise<ThemeImportPlan>;
+/** putAsset for each font, then saveTheme. 'copy' uses duplicate naming. @throws as saveTheme */
+export function importTheme(store: ThemeStore, plan: Exclude<ThemeImportPlan, { kind: 'same' }>, choice: 'add' | 'replace' | 'copy'): Promise<{ theme: StudioTheme; meta: ThemeMeta }>;
+/** `<id>.theme.json` with every font's data filled. @throws ThemeAssetMissingError, StoreUnavailableError */
+export function exportThemeFile(store: ThemeStore, theme: StudioTheme): Promise<{ name: string; bytes: Uint8Array }>;
+export interface ThemeAssetFont { family: string; weight: string; style: 'normal' | 'italic'; bytes: Uint8Array }
+export interface ThemeAssets { fonts: ThemeAssetFont[]; missingFamilies: string[] }
+/** Finding 18: for each themeFamilies(spec.theme) not in BUNDLED_CHART_FAMILIES, every face of that family from one stored ok theme
+ * (the ref'd theme first, then the latest updatedAt). Unresolved families go to missingFamilies. Never rejects: on a store failure, one console.error and no fonts. */
+export function themeAssets(store: ThemeStore, project: StudioProject): Promise<ThemeAssets>;
+/** Live ok charts per themeId. */
+export function chartsByTheme(charts: readonly Pick<ChartMeta, 'themeId' | 'deletedAt' | 'status'>[]): ReadonlyMap<string, number>;
+// setDefaultTheme: unchanged signature; lane a adds announce { type: 'defaultChanged' }.
+
+// apps/web/src/themes/theme-events.ts
+export const THEMES_CHANNEL = 'openstudio.themes';
+export type ThemeEvent = { type: 'themeChanged'; id: string } | { type: 'defaultChanged' };
+/** Delivers to this tab's listeners and broadcasts to other tabs. Never throws. */
+export function announceThemeChange(event: ThemeEvent): void;
+/** Ignores malformed messages and this tab's own broadcasts. Returns unsubscribe. */
+export function onThemeChange(listener: (event: ThemeEvent) => void): () => void;
+
+// apps/web/src/themes/fonts.ts
+export const BUNDLED_CHART_FAMILIES: readonly string[]; // ['Inter Variable', 'Inter', 'Source Serif 4']
+export interface FontRegistration { release(): void }
+/** Adds a FontFace per font to document.fonts (ref-counted by family, weight, style and bytes) and awaits load. A failed face logs one console.warn naming the family and is removed. Never rejects. */
+export function registerFonts(fonts: readonly ThemeAssetFont[]): Promise<FontRegistration>;
+
+// apps/web/src/theme-editor/ImportThemeDialog.tsx (stub; lane d implements, lane b renders it)
+export interface ImportThemeDialogProps {
+  isOpen: boolean;
+  onOpenChange(isOpen: boolean): void;
+  /** After a theme was added, replaced or copied. */
+  onImported(theme: StudioTheme): void;
+}
+// apps/web/src/theme-editor/ThemeEditorScreen.tsx (stub): ThemeEditorScreen({ id, back }: { id?: string; back?: string })
+```
+
+The scaffold also does the following:
+- **Routes, implemented in `app/routes.ts`.** `AppRoute` gains `{ name: 'themes'; id?: string; back?: string }`. `themesHash(id?, back?)` writes `#/themes[/<id>][?back=<encodeURIComponent(chart hash)>]`. The parser keeps `back` only when `parseAppRoute(back).name === 'chart'`, and keeps `id` only when it matches `[a-z0-9-]+`.
+- **`App.tsx`** renders the `ThemeEditorScreen` stub in `RouteBoundary` inside `StoreProvider`.
+- **Test helpers.**
+  - `seedThemes` gains `assets?: Uint8Array[]`, put through `putAsset` first. Today `put` refuses themes with fonts.
+  - New `failThemeWrites()` throws a quota error on `themeBodies`, `themeAssets` and `settings`.
+  - New `apps/web/src/test/fonts.ts` with `woff2Bytes()` (fetches `assets/fonts/IBMPlexMono-Regular.woff2?url`) and `ttfBytes()` (a synthesized sfnt header; the repo has no TTF).
+- **Gate:** typecheck green. Known red: none.
+
+#### Test cases for these lanes
+
+Layers: N = node (Vitest web-node or core), B = browser (`renderStudio`), P = Playwright. Every case asserts the whole result, and every new test is seen failing once.
+
+##### Lane a
+
+- **N `checkWoff2`** (`files.test.ts`, reads the real `IBMPlexMono-Regular.woff2` with `fs`):
+  - The real file passes.
+  - Each of these throws `FontFileError` `not-woff2` with "This file is not a WOFF2 font. Convert it to WOFF2 and upload it again.":
+    - a synthesized TTF (`00 01 00 00`)
+    - a `wOFF` signature
+    - the real file with its length field +1
+    - numTables 0
+    - numTables 65
+    - 47 bytes
+  - Size boundary: a padded file of exactly 2 MB with a patched length passes. 2 MB + 1 gives `too-large` with "This font is over 2 MB. Choose a file of 2 MB or less." (proposed, see section 4).
+- **N `decodeFontData`:**
+  - Not base64 → `ThemeFormatError` `The theme's "fonts.1.data" field must be base64 WOFF2 data.`
+  - Base64 of a TTF → `The theme's "fonts.1.data" field is not a WOFF2 font.`
+  - `encodeFontData` round-trips the real bytes.
+- **N `themeFamilies`:**
+  - `'"Herald Sans", Inter, sans-serif'` plus `chrome.title.fontFamily: 'Georgia, serif'` → `['Herald Sans', 'Georgia']`.
+  - A `sans-serif`-only stack → `[]`.
+  - `fonts.mono` is ignored.
+- **N save, run against `createMemoryThemeStore` and fake-indexeddb:**
+  - `saveTheme(theme with data, null)`:
+    - returns meta `{ id, name, revision: 1, status: 'ok', assetIds, editable: true, updatedAt }` (whole object)
+    - the stored body has no `data` key
+    - one `themeChanged` event
+  - A stale revision → `StaleThemeError` whose `current` is the stored meta, and the body is unchanged.
+  - Saving id `clarity` → `ThemeNotAllowedError` "Built-in themes cannot be changed. Duplicate this one to edit it."
+- **N duplicate:**
+  - Duplicating Clarity gives id `copy-of-clarity`, name "Copy of Clarity", and config, fonts and footer deep-equal to Clarity. A second duplicate gives `copy-of-clarity-2`.
+  - `listThemes` is then the four built-ins followed by both copies (full list).
+  - Duplicating a theme with fonts, then deleting the original, keeps the asset (`getAsset` non-null).
+- **N delete:**
+  - Delete removes the theme from `listThemes` and clears a default that named it (`getDefaultId` null), with events `themeChanged`.
+  - Deleting again → `ThemeNotFoundError`.
+  - Near miss: deleting a theme that is not the default keeps the default.
+- **N `themeIdFor`:**
+  - "Herald Sport!" → `herald-sport`
+  - "Clarity" → `clarity-2`
+  - "!!!" → `theme`
+  - a 60-character name → 40 characters with no trailing hyphen
+- **N `readThemeFile`:**
+  - Invalid UTF-8 → "This file is not a theme file. Choose a .theme.json file exported from OpenStudio." (proposed). Not JSON → the same.
+  - parseTheme errors pass through as is: wrong `format`; a font family `Herald;}`.
+  - A font with bad data → names `fonts.0.data`.
+  - A font without data → `The theme's "fonts.0.data" field must hold the font file.`
+  - A file `assetId` that differs from sha256(data) is rewritten, not refused.
+- **N `planThemeImport`:**
+  - a free id → `add`
+  - identical content (font bytes included) → `same`
+  - one categorical color differs → `collision` with the existing meta and `canReplace: true`
+  - same config, different font bytes → `collision`
+  - only the name differs → `collision`
+  - a built-in id with identical content → `same`
+  - a built-in id with different content → `collision`, `existing: null`, `canReplace: false`
+- **N `importTheme`:**
+  - `replace` → revision +1 and config equal to the file's.
+  - `copy` → `copy-of-herald` "Copy of Herald", and the original is untouched.
+  - The stored asset ids equal sha256 of the data.
+- **N `exportThemeFile`:**
+  - Returns name `herald.theme.json`, and `readThemeFile` of the bytes deep-equals the stored theme plus data.
+  - An asset deleted under it → `ThemeAssetMissingError`.
+- **N `themeAssets`** (whole `{ fonts, missingFamilies }` each time):
+  - A chart with Herald Sans and no ref (lost after a Publish fix) → Herald's two faces with bytes equal to the uploads.
+  - Two stored themes with the same family and different bytes, the chart refs the second → the second's bytes.
+  - Clarity → `{ fonts: [], missingFamilies: [] }`.
+  - "Gone Sans" → `missingFamilies: ['Gone Sans']`.
+  - `list` rejects → no fonts, one `console.error`.
+- **N `chartsByTheme`:** two live Herald charts, a deleted one and a damaged one → `Map { herald → 2 }`.
+- **N events:**
+  - `onThemeChange` gets this tab's announce, and a second `BroadcastChannel(THEMES_CHANNEL)` (standing in for another tab) receives it.
+  - A message with a numeric id is ignored.
+  - A message on `LIBRARY_CHANNEL` is not delivered.
+  - After unsubscribe, nothing is delivered.
+  - `setDefaultTheme` announces `defaultChanged`.
+- **B `registerFonts`:**
+  - Real bytes as "Herald Sans" weight 400 → a `document.fonts` face "Herald Sans" with status `loaded`.
+  - Register twice and release once → still present; release again → gone.
+  - TTF bytes → one `console.warn` naming "Herald Sans", resolves, and no "Herald Sans" face remains.
+
+##### Lane b
+
+- **N routes:**
+  - `#/themes` → `{ name: 'themes' }`.
+  - `#/themes/herald?back=%23%2Fchart%2F<id>%2Fvisualize%2Flayout` → id and back.
+  - `back=%23%2Fnew` and `back=https%3A…` are dropped.
+  - `#/themes/Herald` and `#/themes/..` → `{ name: 'themes' }` with no id.
+  - `formatAppRoute` round-trips every case.
+- **N sheet:**
+  - Each of the 4 `theme-sheet.ts` specs passes `validateSpec` under each built-in.
+  - No spec sets `encoding.color.scale.range`, `scale.scheme` or `spec.theme`.
+  - Kinds are `[chart line, chart bar, map, table]`.
+- **B list:** Clarity, Broadsheet, Wire and High contrast with "Built in", then the seeded Herald with "2 charts" and Herald Sport with "No charts" (full row texts).
+- **B read-only built-in:**
+  - `#/themes/broadsheet` shows "Broadsheet is built in and opens read-only." with "Duplicate to edit".
+  - The Name, color and size fields are disabled, and there is no "Save theme".
+  - "Duplicate to edit" → hash `#/themes/copy-of-broadsheet`, the Name field reads "Copy of Broadsheet" and is editable, and the list gains the row.
+- **B edit, save and "Theme updated":**
+  - Seed a chart on Herald. Open the editor, set color 1 to `#123456`, set Muted, set Title size 30.
+  - Before saving, "Unsaved changes" shows and the sheet's line first-series stroke is `#123456` (it was Herald's before).
+  - "Save theme" → the status clears, and `openTheme` returns a config whose edited paths equal the inputs.
+  - Back to the chart → Layout shows "“Herald” was updated. Apply it to this chart, or keep its current look."
+- **B "Discard changes":** restores the fields and the sheet stroke.
+- **B Preview:** Dark → the sheet chart's background luminance is dark (`chart-background.ts`); Light → light.
+- **B leave guard:**
+  - With a dirty draft, "Back to the chart" opens the "Discard changes to “Herald”?" dialog with "Your edits since the last save are lost. The saved theme stays as it was."
+  - "Keep editing" keeps the hash and the edits. "Discard changes" goes to the chart.
+  - Setting `location.hash = '#/'` and choosing another list row both raise the same dialog.
+  - `beforeunload` is `defaultPrevented` when dirty. Near miss: when clean, it is not.
+- **B unknown id:**
+  - `#/themes/nope` shows "This theme is not in this browser." and "Open themes", which leads to `#/themes` and opens the default (Clarity when none).
+  - Near miss: a damaged stored id shows "This theme cannot be read." (proposed) with "Delete theme".
+- **B "Use for new charts":**
+  - Checking it writes the default at once: `defaultTheme` returns Herald, and the description reads "New charts start with Herald now. Charts you already made keep their theme."
+  - Unchecking → null, and the description names Clarity.
+  - With `failThemeWrites()` → "The theme was not saved. This browser is out of space; delete charts or themes."
+- **B stale and deleted elsewhere:**
+  - Seed Herald and open it. Write Herald through the store (another tab), edit and Save → "This theme was changed in another tab."
+    - "Reload theme" shows the other write's values with a clean draft.
+    - "Save as a copy" adds "Copy of Herald" holding the draft and leaves Herald at the other write.
+  - Herald deleted through the store, then Save → "This theme was already deleted." with "Save as a copy".
+- **B Delete:**
+  - The theme menu "Delete theme…" opens the "Delete theme" dialog with the body "Herald is used by 2 charts in this browser. They keep their current look, and their Theme section says the theme is gone." and "This cannot be undone. Export the theme first if you may want it back." Focus is on Cancel.
+  - Delete → the list has no Herald and the hash is `#/themes/clarity`.
+  - Deleted elsewhere → "This theme was already deleted." and the list refreshes.
+- **B fonts:**
+  - Dropping before ticking "I may embed this font in published charts" → "Tick “I may embed this font in published charts” to upload fonts." (proposed).
+  - A TTF named `HeraldSans-Bold.otf` → "HeraldSans-Bold.otf: This file is not a WOFF2 font. Convert it to WOFF2 and upload it again."
+  - The real WOFF2 → a row "IBMPlexMono-Regular.woff2, 15 KB, Remove"; `document.fonts` has the family `loaded`; the Font select lists it; choosing it makes the sheet title's `font-family` start with that family.
+  - A fifth file is refused.
+  - Saved body `fonts` equals `[{ family, weight: '400', style: 'normal', assetId }]`.
+- **B Export:** the theme menu "Export theme" downloads `herald.theme.json` whose `readThemeFile` equals Herald with data.
+- **B standing conditions:**
+  - A memory store shows the banner "This browser is not keeping themes. Export themes to save them."
+  - A failed `list` shows "Themes could not be loaded. Reload the page to try again." with the built-ins still listed.
+- **B cross-tab:**
+  - A `themeChanged` for Herald from another tab while clean → the fields show the new values.
+  - While dirty → the draft is kept and "Unsaved changes" stays.
+- **B Dropzone:** dropping two files calls `onFiles` with both, in order.
+- **P:** none in this lane.
+
+##### Lane c
+
+- **N `backupZips(records, extraEntries)`:** the entry list (whole) is `themes/herald.theme.json`, `themes/default.json`, then the charts. Theme entries go first in part 1, and a theme that does not fit starts a new part.
+- **N `themeBackupEntries`:**
+  - Herald's file parses back with data.
+  - `default.json` = `{"format":"openstudio-theme-default","version":1,"id":"herald"}`.
+  - No default → `id: null`.
+  - A damaged theme → `themes/<id>.raw.json`.
+  - A missing asset → that theme is left out and reported "“Herald” could not be backed up: This theme uses a font file that is no longer stored. Upload the font again."
+- **N `importProjectFiles`:**
+  - Returns `themeEntries` for `themes/*` and loose `*.theme.json`, and never reports them as failed projects (whole `{ created, failed, themeEntries }`).
+- **N `restoreThemeEntries`:**
+  - Into empty stores → themes listed and the default set.
+  - A differing Herald already present → added as "Copy of Herald" and reported.
+  - An identical one → nothing written (revision unchanged).
+  - This browser already has a default → it is kept.
+  - A default naming a theme in neither the zip nor the store → ignored, with a reason.
+- **B backup notice:** Back up all, then Import of the downloaded zip in a fresh store → the notice reads "Imported 3 charts and 1 theme." (proposed `backup-notice.ts` copy), and Layout lists Herald.
+- **B image export:**
+  - A Herald chart (uploaded bytes as "Herald Sans") exported as SVG → the SVG holds an `@font-face` with font-family `'Herald Sans'` and src `data:font/woff2;base64,<file base64>`, and no "could not embed" `console.warn`.
+  - Near miss: a Clarity chart's SVG has no Herald face.
+- **B Download embed:**
+  - Herald chart → `fonts/fonts.css` faces are exactly Inter and "Herald Sans", and the Herald `font-N.woff2` bytes equal the upload.
+  - Broadsheet chart → Inter and "Source Serif 4".
+  - Clarity → Inter only (whole lists).
+  - Test locally: the page's `fonts.css` lists Herald Sans.
+- **B fallback notice:**
+  - A chart on missing "Gone Sans" → a Publish `Notice` (not an alert) "Exports use a fallback font: “Gone Sans” is not available to the export."
+  - Importing the theme in another tab (store write plus `themeChanged`) → the notice goes (transition).
+  - The Clarity chart's Publish step has no such notice (scoped to the Publish aside, after asserting it was there in the first case).
+- **B canvas:** opening a Herald chart registers the font: `document.fonts` "Herald Sans" is `loaded` and the canvas title's computed font-family starts with it. Leaving the chart releases it.
+- **P exported SVG:**
+  - Uploaded family "Herald Sans" (with a space). The downloaded SVG contains the escaped `@font-face`.
+  - Opened in a second page without the font, its title `<text>` box width equals the canvas title's within 0.5 px (boundary: real download and second page load; `drawingOf` style, no pixels).
+- **P backup restore:** Back up all with Herald as the default, restore in a fresh context → Herald is listed and the default is Herald (boundary: real download and upload, fresh profile).
+- **After 9.7.2:** variable upload `weight: '100 900'` with a 600 title → the SVG has a 600 face with the upload's data.
+
+##### Lane d
+
+- **B Edit themes:**
+  - On a Herald chart → `#/themes/herald?back=<chart layout hash>`. "Back to the chart" returns to Layout of the same chart.
+  - A chart with no ref → `#/themes/clarity`.
+  - The row menu "Edit theme" on Broadsheet → `#/themes/broadsheet`.
+- **B missing-theme Import:**
+  - The missing notice's "Import theme" opens "Import theme" with "Choose a theme file exported from OpenStudio. Its fonts come with it."
+  - Choosing a matching `herald.theme.json` → the missing notice is gone and the Herald row reads "In use".
+  - A file whose config differs from the snapshot → "Theme updated" appears instead (transition).
+- **B refused file:** the title is "This file cannot be imported", the body is the `ThemeFormatError` message as is, and "Choose another file" re-opens the chooser.
+- **B collision:**
+  - "“Herald” is already in this browser with different settings."
+  - "Replace changes it for the 2 charts that use it the next time they apply it." (proposed split of the board line)
+  - Buttons "Replace" and "Import as a copy".
+  - Replace → Herald's revision +1. Copy → "Copy of Herald" added and Herald untouched.
+  - A built-in collision shows only "Import as a copy".
+- **B same content:** "“Herald” is already in this browser." (proposed); nothing is written and the revision is unchanged.
+- **B storage full:** `failThemeWrites()` → "The theme was not saved. This browser is out of space; delete charts or themes."
+- **B cross-tab:**
+  - A `themeChanged` from another tab adding Herald Sport → the Layout list gains the row with no reload.
+  - Another tab changing Herald's config → "Theme updated" appears where it was absent.
+  - `defaultChanged` → the "Default for new charts" note moves.
+
+#### Mutations each lane's tests must catch
+
+- Lane a: `saveTheme` passes `expectedRevision: undefined`, skipping the stale check; the stored body keeps `fonts[].data`; `themeAssets` resolves through `theme.ref` only (the lost-ref case fails); `planThemeImport` compares without fonts, so a font-bytes-only change reads `same`; `checkWoff2` uses `>` for the 2 MB bound, or `numTables <= 65`; `registerFonts` without ref counting
+- Lane b: the guard is not wired on `hashchange`; the sheet renders the saved config instead of the draft; built-in fields are enabled; "Use for new charts" is written on Save instead of at once; "Save as a copy" copies the stored theme instead of the draft; `theme-sheet.ts` pins a `scale.range`
+- Lane c: the backup omits `themes/default.json`; restore replaces a differing theme instead of copying; the image export passes no `fonts`; the embed list drops Inter when theme fonts exist; the fallback notice keys on the ref instead of the family; the canvas never registers fonts
+- Lane d: the Theme section does not subscribe to `onThemeChange`; "Edit themes" omits `back`; Replace and Import as a copy are swapped; same-content import writes anyway; Replace is offered for a built-in id
+
+#### Decisions for these lanes (settled 2026-12-01)
+
+- **Ids and naming.** An id comes from the slug of the name at creation and never changes on rename. Duplicates and import copies are named "Copy of X" (as charts are). Duplicate saves immediately and navigates to the copy; with a dirty draft it asks via the guard first.
+- **`#/themes` with no id** opens the default theme, or Clarity. Without `back`, the link reads "Back to your charts" → `#/`.
+- **Paired colors.** Editing a color that is a light/dark pair writes a plain string, so the engine derives dark ("Made from these colors"). Untouched pairs are kept.
+- **Sizes and weights.** Title, Description and Notes-and-source write `chrome.title/subtitle/source(+footer).fontSize/fontWeight`. The editor mirrors the sizes into `fonts.sizes.title/subtitle/small`, because built-ins pin both and `chrome` wins. Axis labels write `fonts.sizes.axisTick` (size only).
+- **Font select and stacks.** The options are Inter (Clarity's stack), Source Serif 4 (Broadsheet's stack), and each uploaded family → `"<Family>", "Inter Variable", Inter, sans-serif`.
+- **Upload fields per file.**
+  - Family is a text field pre-filled from the file stem, with camel-case split ("HeraldSans" → "Herald Sans") and validated by the `parseTheme` rule.
+  - Weight is a select (100–900, or "Variable, 100 to 900") and Style is Normal or Italic, pre-filled from file-name words (Regular, SemiBold, Bold, Italic, Variable/VF).
+  - A family equal to a bundled one is refused: "“Inter” is a font OpenStudio already includes. Name the uploaded font differently."
+  - The attestation is per session and not stored.
+- **Palette length:** 2 to 12 colors. "Paste hex values" refuses with "“blue” is not a hex color like #1d4e89."
+- **Theme menu** ("<Name>, theme menu"): "Export theme" for all themes, "Delete theme…" for stored ones only. After a delete, go to `#/themes/clarity`, keeping `back`.
+- **"Use for new charts"** writes immediately, is enabled for built-ins, and its description names the current default: "New charts start with <default or Clarity> now…".
+- **Cross-tab change while open.** Clean draft: reload silently. Dirty draft: keep it, and the stale notice appears on Save. A `StaleThemeError` with `current: null` shows "This theme was already deleted." with "Save as a copy".
+- **Unreadable stored id:** "This theme cannot be read." with "Delete theme" only.
+- **Import content equality** covers everything except `data`, with assetIds recomputed from the data hash (the name is included). A file over 12 MB is refused: "This file is too large to be a theme file."
+- **Backups.**
+  - Format: `themes/<id>.theme.json` with data, `themes/default.json` (`{format:'openstudio-theme-default',version:1,id}`), and `themes/<id>.raw.json` for unreadable themes.
+  - Restore never replaces: a differing theme comes in as a copy. The default is applied only when this browser has none.
+  - Loose `.theme.json` files in Import projects import as themes.
+- **Fallback-font rule.** The notice fires for each first family of `fonts.family` and `chrome.*.fontFamily` that is not bundled, not generic, and not resolved by `themeAssets`, one Notice per family. A system font such as "Georgia" also triggers it. That is accurate: OpenChart reports `no-source` for it.
+
 
 ### Phase 5: engine items in the editor
 
@@ -330,6 +662,8 @@ Depends on: phase 4, phase 2
 
 Demo: Herald's palette flags two colors hard to tell apart with red-green color blindness and one low-contrast swatch with its ratio; "Apply theme to all my charts" updates every Herald chart not open in another tab and reports the skipped ones.
 Depends on: phase 5
+
+Also waits on tryopendata/openchart#162 fixed and released (the colorblind check passes red/green pairs; lane a's flags call it). The fix is an OpenChart lane run before phase 6, under the standing release permission.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -390,4 +724,6 @@ Briefed when phase 4 lands: lane a passes `themeAssets(project)` fonts through t
 - 2026-12-01: Lane 2/d opus review: 16 findings (4 missed paths, 2 already fixed by g; 2 precision; 2 invalid inputs; 6 weak tests; 2 other). Lane g merged into lane d's branch first so the follow-up could use `formatRawNumber`. Decisions: mark aria labels localize everywhere (half already did); reader view model takes en-US's raw path in every locale; calendar never branches on en-US; the data-table caption is English prose, pinned to en-US; a non-string `options.theme.locale` falls back with a warning. Pie labels get aggregate slice values passed from compute; `mark.data` unchanged. Fixes accepted without a second review (cad553c8). Upstream follow-up to file: pie `mark.data` holds the first source row for duplicate categories and `{label,value}` for Other, not the slice aggregate. New-contract result: both lanes finished without stalls and covered sibling files themselves; finding counts (20 and 16) did not drop versus the earlier average, and most traced to rules the contract left implicit.
 - 2026-12-01: Lanes 2/d and 2/g merged into OpenChart `deliver/themes` as 7aa9aca2. Gate: lint, typecheck, `check:generated`, `check:boundaries`, `check:library-bundle`, `test:static`, `test:scripts` clean; full suite 609 files, 11,907 passed, 3 expected failures, 4 skipped. Tree-shaking: measured against main (e170de55) by source file, createTable grows about 20 kB, all code a table uses (locale definitions 5.9 kB, title font, logo and alignment chrome, theme-chrome validation, chrome text measurement); nothing unrelated is pulled in. Six budgets raised to measured size plus about 10% per the script's rule (3c87a02b).
 - 2026-12-01: Phase 2 close. Visual suite: main and `deliver/themes` fail the same 35 local screenshots with byte-identical actual images, so phase 2 changes no baseline (the 35 are pre-existing local-environment differences; CI does not run the visual project). Codebase map already carries the locale rows (lanes c, g). Merged OpenChart main (AGENTS.md) into `deliver/themes`, wrote the 9.7.0 changelog entry, tagged `themes-phase-2` at 20bc9be7, opened release-preparation PR tryopendata/openchart#159. Filed tryopendata/openchart#160 (pie `mark.data` vs slice aggregate) with a repro on main. Next: CI green, merge to OpenChart main, `node scripts/release.mjs minor`, then phase 3 bumps OpenStudio to 9.7.0.
-
+- 2026-12-01: OpenChart 9.7.0 released (faef18b3), then 9.7.1 (review fixes; chrome `textAlign` renamed `align`, so later phases use `align`). OpenStudio bumped to 9.7.1 (9b3ee50): `RENDERED_THEME_KEYS` gains `locale` and `logo`. The embed gzip budgets were rebased, and on user direction now allow 10% headroom (efc1054): OpenStudio does not optimize size before its pre-launch performance pass. Main fast-forwarded to efc1054 so RFC 19 can start from it. Phase 3 lanes a (Theme section and notices) and b (default theme at birth sites; `CommandDeps.chart.themes`) started from efc1054; "Edit themes" and "Import theme" stay off screen until phase 4.
+- 2026-12-01: Upstream issues filed with verified repros on 9.7.1: tryopendata/openchart#162 (`simulateColorBlindness` uses the copied simplified matrices in linear RGB, so tab10 red/green simulates to yellow vs grey and passes `checkPaletteDistinguishability`; Machado 2009 gives two olives at distance 29.8; the RGB threshold of 30 is also lax, ΔE suggested) and #163 (`wire` preset's `axisTick: 10` fails its own `type.small-axis`). Phase 6 now depends on #162. Lane 3/b reviewed (opus, 4 findings, all held: a navigation race from awaiting the default before `chartDestination` captures the origin hash; an unused `commandDeps` fallback; JSON paste reading the default; the mount-cache test covering only samples); sent as a follow-up. Lane 3/a done, in opus review; its swatches reuse `ColorStrip` exported from `ui/` (no style-rule allowlist entry).
+- 2026-12-01: lane 3a review fixes merged (d9dcb84). Merging both lanes exposed Layout reading the default's body through `defaultTheme()` and warning about a missing default, which broke 3b's JSON-paste no-warning test; Layout now matches `getDefaultId()` against the listing and never reads the body (fixed by the orchestrator). Phase-close Playwright case `e2e/themes.spec.ts` added; seen failing with the paste path ignoring the default. Full gate green, including `/openstudio/` e2e. Tagged `themes-phase-3`. Phase 4 lanes, scaffold, test cases and decisions written into this plan from a Plan-agent draft checked against the code.

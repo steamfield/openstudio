@@ -4,12 +4,15 @@ import type { Result } from '@openstudio/core/errors';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { withTheme } from '@openstudio/core/theme/chart-theme';
+import type { StudioTheme } from '@openstudio/core/theme/types';
 import { chartTitle } from '@openstudio/library/chart-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { chartHash, type EditorRoute } from '../../app/routes';
 import { createChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
+import { defaultTheme } from '../../themes/theme-library';
 import type { CommandDeps } from './commands';
 
 /** Whether a new chart opened, or the reason it did not, for a caller to show on its own surface. */
@@ -81,6 +84,9 @@ function chartDestination(
   };
 }
 
+/** Builds a new data or sample chart using the default resolved after saving the current chart. */
+export type ProjectBuilder = (theme: StudioTheme | null) => StudioProject;
+
 /**
  * Saves any pending edit and opens a separate chart for the new document.
  * Resolves with the reason when that save or the creation fails and shows
@@ -89,7 +95,7 @@ function chartDestination(
  */
 export async function startEditorChart(
   deps: CommandDeps,
-  project: StudioProject,
+  project: StudioProject | ProjectBuilder,
   route: EditorRoute,
   showChartType = false,
 ): Promise<StartResult> {
@@ -98,7 +104,8 @@ export async function startEditorChart(
   const destination = chartDestination(chart, showChartType);
   if (!(await chart.flush()))
     return { ok: false, message: UNSAVED_BEFORE_START, cause: new UnsavedEditsError() };
-  return startDocument(destination, project, route);
+  const built = typeof project === 'function' ? project(await defaultTheme(chart.themes)) : project;
+  return startDocument(destination, built, route);
 }
 
 /**
@@ -106,13 +113,18 @@ export async function startEditorChart(
  * creation shows a danger notice.
  * @throws {Error} When the sample or the library store is missing.
  */
-export function chooseSample(deps: CommandDeps, id: string): Promise<StartResult> {
+export async function chooseSample(deps: CommandDeps, id: string): Promise<StartResult> {
   const sample = referencePatterns.find((pattern) => pattern.id === id);
   if (!sample) throw new Error(`There is no sample called "${id}".`);
-  return startEditorChart(deps, newProject(structuredClone(sample.spec)), {
-    name: 'visualize',
-    tab: deps.getState().visualizeTab,
-  }).then((result) => showStartFailure(deps, result));
+  const tab = deps.getState().visualizeTab;
+  return startEditorChart(
+    deps,
+    (theme) => {
+      const project = newProject(structuredClone(sample.spec));
+      return theme ? withTheme(project, theme) : project;
+    },
+    { name: 'visualize', tab },
+  ).then((result) => showStartFailure(deps, result));
 }
 
 function nameCopy(project: StudioProject) {
