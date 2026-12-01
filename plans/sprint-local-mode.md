@@ -332,7 +332,7 @@ Test cases (each seen failing once):
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/scripts/, apps/api/package.json, apps/api/src/bin.ts, apps/api/src/main.ts, apps/api/src/assets.ts, apps/api/tests/release/, apps/api/tests/local.test.ts, apps/api/tests/cli.test.ts, .github/workflows/release.yml, .github/workflows/ci.yml, install.sh, package.json, .gitignore | RFC 16 Phases (2), Scaffolding (bun-release); `stacks show bun-release` | | gpt-6.1-sol | merged | foreman/lm-5a | release test passes for the npm tarball and the host binary; tag check and install.sh tests pass |
-| b | M | Dockerfile, .dockerignore, .github/workflows/docker.yml, apps/api/tests/docker/, apps/api/tests/token-flag.test.ts, apps/api/src/guards.ts, apps/api/README.md, docs/local-mode.md, README.md | RFC 16 Security (Docker); `stacks show docker-deploy` | | gpt-6.1-sol | running | foreman/lm-5b | the docker test passes locally and the image serves a host folder with the right label and ownership |
+| b | M | Dockerfile, .dockerignore, .github/workflows/docker.yml, apps/api/tests/docker/, apps/api/tests/token-flag.test.ts, apps/api/src/guards.ts, apps/api/src/app.ts, apps/api/src/main.ts, apps/api/tests/cli.test.ts, apps/api/README.md, docs/local-mode.md, README.md | RFC 16 Security (Docker); `stacks show docker-deploy` | | gpt-6.1-sol | merged | foreman/lm-5b | the docker test passes locally and the image serves a host folder with the right label and ownership |
 
 ## Decisions
 
