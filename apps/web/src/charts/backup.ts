@@ -57,15 +57,21 @@ function fitsImport(part: BackupPart, size: number): boolean {
  * `.raw.json` for damaged or newer ones, with entry names unique across every archive.
  * Returns one archive, empty, when there are no live charts.
  */
-export function backupZips(records: ChartRecord[]): Uint8Array[] {
+export function backupZips(
+  records: ChartRecord[],
+  extraEntries: { name: string; bytes: Uint8Array }[] = [],
+): Uint8Array[] {
   const parts = [emptyPart()];
   const used = new Set<string>();
+  const entries = [...extraEntries];
   for (const record of records) {
     if (record.meta.deletedAt !== undefined) continue;
     const extension = record.meta.status === 'ok' ? '.studio.json' : '.raw.json';
     const stem = `${slugFor(record.meta.title)}-${idPrefixFor(record.meta.id)}`;
     const name = uniqueEntryName(used, stem, extension);
-    const bytes = strToU8(record.body);
+    entries.push({ name, bytes: strToU8(record.body) });
+  }
+  for (const { name, bytes } of entries) {
     let part = parts[parts.length - 1];
     if (part.count > 0 && !fitsImport(part, bytes.byteLength)) {
       part = emptyPart();

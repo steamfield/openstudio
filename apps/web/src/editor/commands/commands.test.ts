@@ -318,3 +318,43 @@ describe('editor commands: chart type edits', () => {
     });
   });
 });
+
+describe('exports without an open chart', () => {
+  it.each<{
+    command: 'exportImage' | 'downloadEmbed' | 'openTestEmbed';
+    message: string;
+    label: string;
+  }>([
+    {
+      command: 'exportImage',
+      message: 'The image could not be made. Try again.',
+      label: 'Export failed.',
+    },
+    {
+      command: 'downloadEmbed',
+      label: 'Embed export failed.',
+      message: 'The embed could not be made. Reload the page and try again.',
+    },
+    {
+      command: 'openTestEmbed',
+      label: 'Embed export failed.',
+      message: 'The embed could not be made. Reload the page and try again.',
+    },
+  ])('refuses $command instead of omitting the theme store', async ({
+    command,
+    message,
+    label,
+  }) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { commands, dispatched } = commandsOver(stateWith(untitled));
+      await commands[command]();
+      expect(dispatched).toEqual([{ type: 'exportStarted' }, { type: 'exportFailed', message }]);
+      expect(error.mock.calls).toEqual([
+        [label, new Error('A chart must be open to export its fonts.')],
+      ]);
+    } finally {
+      error.mockRestore();
+    }
+  });
+});

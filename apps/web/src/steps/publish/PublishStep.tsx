@@ -4,6 +4,7 @@ import { useEditor } from '../../editor/EditorProvider';
 import { StepFooter } from '../StepFooter';
 import { ChecksSection } from './ChecksSection';
 import { EmbedSection } from './EmbedSection';
+import { FontNotice } from './FontNotice';
 import { ImageSection } from './ImageSection';
 
 /** The Publish aside. */
@@ -18,6 +19,7 @@ export function PublishStep(): JSX.Element {
         onOpenAnnotate={() => navigate({ name: 'visualize', tab: 'annotate' })}
         onPreview={(patch) => dispatch({ type: 'fixPreviewed', patch })}
       />
+      <FontNotice />
       <EmbedSection />
       <ImageSection />
       <StepFooter />

@@ -1,9 +1,26 @@
+import serifURL from '../assets/fonts/SourceSerif4-Variable.woff2?url';
+import interURL from '../assets/InterVariable.woff2?url';
 import type { ThemeAssetFont } from './theme-library';
-export const BUNDLED_CHART_FAMILIES: readonly string[] = [
-  'Inter Variable',
-  'Inter',
-  'Source Serif 4',
-];
+
+interface BundledChartFont {
+  family: string;
+  url: string;
+  weight: string;
+  style: 'normal';
+}
+const inter: BundledChartFont = {
+  family: 'Inter',
+  url: interURL,
+  weight: '100 900',
+  style: 'normal',
+};
+/** Aliases share the same face, so the folder writes the Inter file once. */
+export const BUNDLED_CHART_FONTS = {
+  'Inter Variable': inter,
+  Inter: inter,
+  'Source Serif 4': { family: 'Source Serif 4', url: serifURL, weight: '200 900', style: 'normal' },
+} satisfies Readonly<Record<string, BundledChartFont>>;
+export const BUNDLED_CHART_FAMILIES: readonly string[] = Object.keys(BUNDLED_CHART_FONTS);
 export interface FontRegistration {
   release(): void;
 }

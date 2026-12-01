@@ -5,6 +5,7 @@ import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-documen
 import { imageFileName } from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { downloadBlob } from '../../shared/download';
+import type { ThemeStore } from '../../store/theme-types';
 import {
   effectiveImageOptions,
   selectIsTable,
@@ -55,6 +56,7 @@ export async function exportImage(deps: CommandDeps): Promise<void> {
         options,
         state.previewWidth,
         deps.chartExports.signal,
+        exportThemes(deps),
       ),
     `Your ${options.format.toUpperCase()} export is ready.`,
     'image',
@@ -106,7 +108,13 @@ export function downloadCurrentEmbed(deps: CommandDeps): Promise<string | undefi
     deps,
     () => {
       const chart = embedDocument(history.present, { runtime: '', width });
-      return downloadEmbed(history.present, width, deps.chartExports.signal, chart);
+      return downloadEmbed(
+        history.present,
+        width,
+        deps.chartExports.signal,
+        chart,
+        exportThemes(deps),
+      );
     },
     'Your embed is ready.',
     'embed',
@@ -120,9 +128,15 @@ export function testCurrentEmbed(deps: CommandDeps): Promise<string | undefined>
     deps,
     () => {
       const chart = embedDocument(history.present, { runtime: '', width });
-      return openTestEmbed(history.present, width, deps.chartExports, chart);
+      return openTestEmbed(history.present, width, deps.chartExports, chart, exportThemes(deps));
     },
     'Your local embed is ready.',
     'embed',
   );
+}
+
+/** Commands without an open chart refuse through reportExport, rather than omit uploaded fonts. */
+function exportThemes(deps: CommandDeps): ThemeStore {
+  if (!deps.chart) throw new Error('A chart must be open to export its fonts.');
+  return deps.chart.themes;
 }

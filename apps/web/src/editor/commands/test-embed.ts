@@ -1,6 +1,7 @@
 /** Opens the same folder document with absolute runtime and blob asset URLs. */
 import type { EmbedDocument } from '@openstudio/core/embed-document';
 import type { StudioProject } from '@openstudio/core/project';
+import type { ThemeStore } from '../../store/theme-types';
 import { embedAssetURL, makeEmbedFolder } from './embed-download';
 
 /** Owns downloads and local-preview assets for the lifetime of the open chart. */
@@ -23,6 +24,7 @@ async function buildTestPage(
   width: number,
   session: ChartExportSession,
   chart: EmbedDocument,
+  themes: ThemeStore,
 ): Promise<string> {
   const runtimeBase = embedAssetURL('runtime/');
   const assetURL = (path: string, contents: string | Uint8Array) => {
@@ -41,7 +43,7 @@ async function buildTestPage(
     session.urls.add(url);
     return url;
   };
-  const folder = await makeEmbedFolder(project, width, session.signal, chart, {
+  const folder = await makeEmbedFolder(project, width, session.signal, chart, themes, {
     runtimeBase,
     assetURL,
     contentSecurityPolicy: `script-src ${runtimeBase}; object-src 'none'; base-uri 'none'; style-src * blob: data: 'unsafe-inline'; font-src * blob: data:; img-src * blob: data:`,
@@ -58,6 +60,7 @@ export async function openTestEmbed(
   width: number,
   session: ChartExportSession,
   chart: EmbedDocument,
+  themes: ThemeStore,
 ): Promise<void> {
   session.signal.throwIfAborted();
   const tab = window.open('about:blank', '_blank');
@@ -76,7 +79,7 @@ export async function openTestEmbed(
   };
   session.signal.addEventListener('abort', release, { once: true });
   try {
-    tab.location.href = await buildTestPage(project, width, tabSession, chart);
+    tab.location.href = await buildTestPage(project, width, tabSession, chart, themes);
     for (const url of tabSession.urls) session.urls.add(url);
     timer = setInterval(() => {
       if (tab.closed) release();
