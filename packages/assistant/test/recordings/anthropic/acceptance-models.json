@@ -1,0 +1,45 @@
+{
+  "source": "documented",
+  "docs": "https://platform.claude.com/docs/en/api/models/list",
+  "provider": "anthropic",
+  "transport": "sdk",
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.anthropic.com/v1/models",
+      "status": 200,
+      "request": {
+        "method": "GET"
+      },
+      "headers": {
+        "anthropic-dangerous-direct-browser-access": "true",
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "{\"data\":[{\"id\":\"claude-sonnet-5-5\",\"type\":\"model\",\"display_name\":\"Claude Sonnet\"},{\"id\":\"untested-model\",\"type\":\"model\",\"display_name\":\"Other\"}],\"has_more\":false,\"first_id\":\"claude-sonnet-5-5\",\"last_id\":\"untested-model\"}",
+          "payload": {
+            "data": [
+              {
+                "id": "claude-sonnet-5-5",
+                "type": "model",
+                "display_name": "Claude Sonnet"
+              },
+              {
+                "id": "untested-model",
+                "type": "model",
+                "display_name": "Other"
+              }
+            ],
+            "has_more": false,
+            "first_id": "claude-sonnet-5-5",
+            "last_id": "untested-model"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "source": "documented",
+  "docs": "https://ai.google.dev/api/generate-content",
+  "provider": "gemini",
+  "transport": "sdk",
+  "model": "gemini-3.8-flash",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "status": 400,
+      "request": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Set the chart title to Quarterly Revenue."
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "functionDeclarations": [
+              {
+                "name": "text_set",
+                "description": "Set a chart text field.",
+                "parametersJsonSchema": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["field", "value"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "{\"error\":{\"code\":400,\"status\":\"INVALID_ARGUMENT\",\"message\":\"The request is invalid.\"}}",
+          "payload": {
+            "error": {
+              "code": 400,
+              "status": "INVALID_ARGUMENT",
+              "message": "The request is invalid."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

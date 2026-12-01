@@ -1,0 +1,33 @@
+{
+  "source": "documented",
+  "docs": "https://openrouter.ai/docs/api/api-reference/authentication/get-current-key",
+  "provider": "openrouter",
+  "transport": "sdk",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://openrouter.ai/api/v1/key",
+      "status": 401,
+      "request": {
+        "method": "GET"
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "{\"error\":{\"code\":401,\"message\":\"Provider refused this request\"}}",
+          "payload": {
+            "error": {
+              "code": 401,
+              "message": "Provider refused this request"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
