@@ -208,6 +208,7 @@ test('ignores unrelated and temporary files, reports misnamed projects and resol
   const meta = await store.put(chartFixture('foo'));
   for (const name of [
     '.DS_Store',
+    '._chart-1.studio.json',
     'leftover.tmp',
     'foo.studio.json.tmp',
     'Jobs Report.studio.json',

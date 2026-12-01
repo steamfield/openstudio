@@ -1,44 +1,55 @@
 import { randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs/promises';
-import { link, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
-import { hasCode, remove } from './io';
+import { hasCode } from './io';
 
 export interface FolderLock {
   release(): Promise<void>;
 }
 
+export type FolderLockFs = Pick<
+  typeof nodeFs,
+  'mkdir' | 'readFile' | 'writeFile' | 'rename' | 'unlink' | 'link' | 'lstat'
+>;
+type LockOptions = {
+  pid: number;
+  hostname: string;
+  isRunning: (pid: number) => boolean;
+  fs?: FolderLockFs;
+  now?: () => number;
+};
+
 export class FolderLockedError extends Error {
   override name = 'FolderLockedError';
-
   constructor(readonly pid: number) {
     super(`Another OpenStudio is using this folder (process ${pid}). Stop it first.`);
   }
 }
 
-export async function takeFolderLock(
-  folder: string,
-  options: { pid: number; hostname: string; isRunning: (pid: number) => boolean },
-): Promise<FolderLock> {
-  await mkdir(join(folder, '.openstudio'), { recursive: true });
+export async function takeFolderLock(folder: string, options: LockOptions): Promise<FolderLock> {
+  const fs = options.fs ?? nodeFs;
+  const now = options.now ?? Date.now;
+  await fs.mkdir(join(folder, '.openstudio'), { recursive: true });
   const path = join(folder, '.openstudio/lock');
   const text = JSON.stringify({ pid: options.pid, hostname: options.hostname });
   for (;;) {
     try {
-      await claimLock(path, text);
+      await claimLock(path, text, fs);
       break;
     } catch (error) {
       if (!hasCode(error, 'EEXIST')) throw error;
     }
-    const existing = await readLock(path);
-    if (liveLock(existing, options)) throw new FolderLockedError(existing.pid);
-    await remove(path, nodeFs);
+    const existing = await readLock(path, fs, now);
+    if (!existing) continue;
+    if (existing.young || liveLock(existing.value, options))
+      throw new FolderLockedError(lockPid(existing.value, existing.text));
+    await reclaimLock(path, existing.text, fs);
   }
   return {
     async release() {
       try {
-        if ((await readFile(path, 'utf8')) === text) await unlink(path);
+        if ((await fs.readFile(path, 'utf8')) === text) await fs.unlink(path);
       } catch (error) {
         if (!hasCode(error, 'ENOENT')) throw error;
       }
@@ -46,10 +57,12 @@ export async function takeFolderLock(
   };
 }
 
-function liveLock(
-  value: unknown,
-  options: { pid: number; hostname: string; isRunning: (pid: number) => boolean },
-): value is { pid: number } {
+function lockPid(value: unknown, text: string): number {
+  if (isPlainObject(value) && typeof value.pid === 'number') return value.pid;
+  return Number(text.match(/"pid"\s*:\s*(\d+)/)?.[1] ?? 0);
+}
+
+function liveLock(value: unknown, options: LockOptions): boolean {
   return (
     isPlainObject(value) &&
     typeof value.pid === 'number' &&
@@ -61,22 +74,81 @@ function liveLock(
   );
 }
 
-async function readLock(path: string): Promise<unknown> {
+async function removeLock(path: string, fs: FolderLockFs): Promise<void> {
   try {
-    return JSON.parse(await readFile(path, 'utf8'));
+    await fs.unlink(path);
   } catch (error) {
-    if (hasCode(error, 'ENOENT') || error instanceof SyntaxError) return null;
+    if (!hasCode(error, 'ENOENT')) throw error;
+  }
+}
+
+async function readLock(
+  path: string,
+  fs: FolderLockFs,
+  now: () => number,
+): Promise<{ text: string; value: unknown; young: boolean } | null> {
+  try {
+    const stat = await fs.lstat(path);
+    const text = await fs.readFile(path, 'utf8');
+    try {
+      return { text, value: JSON.parse(text), young: false };
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      return { text, value: null, young: now() - stat.mtimeMs < 2000 };
+    }
+  } catch (error) {
+    if (hasCode(error, 'ENOENT')) return null;
     throw error;
   }
 }
 
-/** Publish complete lock contents exclusively; another starter never sees an empty lock. */
-async function claimLock(path: string, text: string): Promise<void> {
+function unsupportedLink(error: unknown): boolean {
+  return hasCode(error, 'EPERM') || hasCode(error, 'ENOTSUP') || hasCode(error, 'EXDEV');
+}
+
+async function publish(
+  source: string,
+  path: string,
+  text: string,
+  fs: FolderLockFs,
+): Promise<void> {
+  try {
+    await fs.link(source, path);
+  } catch (error) {
+    if (!unsupportedLink(error)) throw error;
+    await fs.writeFile(path, text, { flag: 'wx' });
+  }
+}
+
+/** Publish complete contents exclusively, with wx fallback on filesystems without hard links. */
+async function claimLock(path: string, text: string, fs: FolderLockFs): Promise<void> {
   const temporary = `${path}-${randomUUID()}`;
   try {
-    await writeFile(temporary, text, { flag: 'wx' });
-    await link(temporary, path);
+    await fs.writeFile(temporary, text, { flag: 'wx' });
+    await publish(temporary, path, text, fs);
   } finally {
-    await remove(temporary, nodeFs);
+    await removeLock(temporary, fs);
+  }
+}
+
+async function reclaimLock(path: string, staleText: string, fs: FolderLockFs): Promise<void> {
+  const moved = `${path}.stale-${randomUUID()}`;
+  try {
+    await fs.rename(path, moved);
+  } catch (error) {
+    if (hasCode(error, 'ENOENT')) return;
+    throw error;
+  }
+  try {
+    const text = await fs.readFile(moved, 'utf8');
+    if (text === staleText) return;
+    try {
+      await publish(moved, path, text, fs);
+    } catch (error) {
+      if (!hasCode(error, 'EEXIST')) throw error;
+    }
+    throw new FolderLockedError(lockPid(null, text));
+  } finally {
+    await removeLock(moved, fs);
   }
 }

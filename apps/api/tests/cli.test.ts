@@ -19,11 +19,12 @@ import { join, resolve } from 'node:path';
 import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { StoreFullError } from '@openstudio/library/errors';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { Hono } from 'hono';
 import { createFileStore } from '../src/file-store/file-store';
 import { readIndex } from '../src/file-store/index-file';
-import { parseLocalArgs, startLines, UsageError } from '../src/main';
+import { folderFailure, parseLocalArgs, startLines, UsageError } from '../src/main';
 import { type RunningServer, startServer } from '../src/server';
 
 const folders: string[] = [];
@@ -343,9 +344,7 @@ test('unexpected startup failures log the class and stack without their message'
   const parent = await temp();
   const folder = join(parent, 'private-startup\ncontinued-secret');
   await mkdir(folder);
-  const charts = join(folder, 'charts');
-  await mkdir(charts, { mode: 0o300 });
-  permissionDirs.push(charts);
+  await mkdir(join(folder, '.openstudio/library.json'), { recursive: true });
   const running = launch(folder, await freePort(), await assetsIn(folder));
   expect(await running.exited).toBe(1);
   expect(running.output().stdout).toBe('');
@@ -517,6 +516,51 @@ test('startup purges only trash older than 30 days and counts live charts from t
       charts: 1,
       port,
     }).join('\n')}\n`,
+    stderr: '',
+  });
+});
+
+test('unreadable charts print one permission correction and exit 1', async () => {
+  const folder = await temp();
+  const charts = join(folder, 'charts');
+  await mkdir(charts, { mode: 0o300 });
+  permissionDirs.push(charts);
+  const running = launch(folder, await freePort(), await assetsIn(folder));
+  expect(await running.exited).toBe(1);
+  expect(running.output()).toEqual({
+    stdout: '',
+    stderr: `Cannot read ${folder}/charts. Fix its permissions.\n`,
+  });
+});
+
+test('startup maps StoreFullError to the exact corrective usage error and retains its cause', () => {
+  const error = new StoreFullError('The disk quota was exhausted');
+  let observed: unknown;
+  try {
+    folderFailure('/author/charts', error);
+  } catch (failure) {
+    observed = failure;
+  }
+  expect(observed).toEqual(
+    new UsageError('The chart folder /author/charts is full. Free some space and start again.', {
+      cause: error,
+    }),
+  );
+});
+
+test('a corrupt index with empty charts does not seed another sample at startup', async () => {
+  const folder = await temp();
+  const assets = await assetsIn(folder);
+  await mkdir(join(folder, '.openstudio'));
+  await mkdir(join(folder, 'charts'));
+  await writeFile(join(folder, '.openstudio/library.json'), '{');
+  const port = await freePort();
+  const running = launch(folder, port, assets);
+  await running.ready;
+  expect(await readdir(join(folder, 'charts'))).toEqual([]);
+  expect(await readIndex(folder)).toEqual({ seeded: false, charts: {} });
+  expect(running.output()).toEqual({
+    stdout: `${startLines({ version: APP_VERSION, folder: await realpath(folder), charts: 0, port }).join('\n')}\n`,
     stderr: '',
   });
 });

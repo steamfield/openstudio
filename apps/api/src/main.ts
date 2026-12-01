@@ -9,10 +9,10 @@ import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '@openstudio/library/chart-record';
+import { StoreFullError } from '@openstudio/library/errors';
 import { type AppOptions, createApp } from './app';
 import { createFileStore, type FileStore } from './file-store/file-store';
 import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
-import { readIndex, writeIndex } from './file-store/index-file';
 import { createLogger } from './logging';
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
@@ -122,15 +122,17 @@ export function startLines(args: {
   ];
 }
 
-function folderFailure(path: string, error: unknown): never {
-  if (error instanceof Error && 'syscall' in error && error.syscall === 'scandir') throw error;
-  if (
-    !hasCode(error, 'EACCES') &&
-    !hasCode(error, 'EPERM') &&
-    !hasCode(error, 'EROFS') &&
-    !hasCode(error, 'ENOTDIR')
-  )
-    throw error;
+export function folderFailure(path: string, error: unknown): never {
+  if (error instanceof StoreFullError)
+    throw new UsageError(`The chart folder ${path} is full. Free some space and start again.`, {
+      cause: error,
+    });
+  const permission = hasCode(error, 'EACCES') || hasCode(error, 'EPERM');
+  if (permission && error instanceof Error && 'syscall' in error && error.syscall === 'scandir')
+    throw new UsageError(`Cannot read ${join(path, 'charts')}. Fix its permissions.`, {
+      cause: error,
+    });
+  if (!permission && !hasCode(error, 'EROFS') && !hasCode(error, 'ENOTDIR')) throw error;
   throw new UsageError(`Cannot write to ${path}. Choose a folder you can write to.`, {
     cause: error,
   });
@@ -139,27 +141,17 @@ function folderFailure(path: string, error: unknown): never {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETENTION_MS = 30 * DAY_MS;
 
-async function openLocalStore(folder: string): Promise<FileStore> {
-  const store = await createFileStore(folder, { now: Date.now });
-  const index = await readIndex(folder);
-  if (index?.seeded) return store;
-  if ((await store.list({ includeDeleted: true })).length === 0) {
-    const project = newProject(structuredClone(revenueSpec));
-    await store.put(
-      {
-        meta: recordFor(project, null, Date.now()),
-        body: serializeProject(project),
-      },
-      { expectedRevision: null },
-    );
-  }
-  // Reopen after recording the first-run decision so subsequent writes retain the marker.
-  await store.close();
-  const seeded = await readIndex(folder);
-  if (!seeded) throw new Error('The chart index disappeared during startup.');
-  seeded.seeded = true;
-  await writeIndex(folder, seeded);
-  return createFileStore(folder, { now: Date.now });
+function openLocalStore(folder: string): Promise<FileStore> {
+  return createFileStore(folder, {
+    now: Date.now,
+    seed: async (store) => {
+      const project = newProject(structuredClone(revenueSpec));
+      await store.put(
+        { meta: recordFor(project, null, Date.now()), body: serializeProject(project) },
+        { expectedRevision: null },
+      );
+    },
+  });
 }
 
 function isRunning(pid: number): boolean {

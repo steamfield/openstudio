@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { constants, type Stats } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { StoreFullError } from '@openstudio/library/errors';
 import type { FileStoreFs } from './file-store';
 
@@ -20,7 +21,7 @@ export async function withSpaceError<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (hasCode(error, 'ENOSPC'))
+    if (hasCode(error, 'ENOSPC') || hasCode(error, 'EDQUOT'))
       throw new StoreFullError('The chart folder is full. Free some space and try again.', {
         cause: error,
       });
@@ -34,14 +35,29 @@ export async function atomicWrite(
   path: string,
   text: string,
   fs: FileStoreFs = nodeFs,
-): Promise<void> {
-  await withSpaceError(async () => {
-    const temporary = join(folder, '.openstudio/tmp', randomUUID());
+): Promise<Stats> {
+  return withSpaceError(async () => {
+    const temporary = join(folder, '.openstudio/tmp', `${basename(path)}-${randomUUID()}`);
     try {
       await fs.writeFile(temporary, text, { flag: 'wx' });
+      const stat = await fs.lstat(temporary);
       await fs.rename(temporary, path);
+      return stat;
     } finally {
       await remove(temporary, fs);
     }
   });
+}
+
+/** Opening with NOFOLLOW closes the lstat/read symlink-swap window. */
+export async function readProjectText(path: string, fs: FileStoreFs): Promise<string | null> {
+  try {
+    return await fs.readFile(path, {
+      encoding: 'utf8',
+      flag: constants.O_RDONLY | constants.O_NOFOLLOW,
+    });
+  } catch (error) {
+    if (hasCode(error, 'ELOOP')) return null;
+    throw error;
+  }
 }

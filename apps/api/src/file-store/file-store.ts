@@ -1,5 +1,6 @@
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
 import { isChartId } from '@openstudio/library/chart-id';
@@ -18,7 +19,7 @@ import {
   saveThumbnail,
   writeIndex,
 } from './index-file';
-import { atomicWrite, hasCode, remove, withSpaceError } from './io';
+import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
 
 /** Only the filesystem operations needed for chart files, sidecars and atomic writes. */
 export type FileStoreFs = Pick<
@@ -34,7 +35,7 @@ export type FileStore = ChartStore & {
 
 export async function createFileStore(
   folder: string,
-  options: { now: () => number; fs?: FileStoreFs },
+  options: { now: () => number; fs?: FileStoreFs; seed?: (store: ChartStore) => Promise<void> },
 ): Promise<FileStore> {
   const fs = options.fs ?? nodeFs;
   return withSpaceError(async () => {
@@ -51,12 +52,30 @@ export async function createFileStore(
     } catch (error) {
       if (!hasCode(error, 'EEXIST')) throw error;
     }
+    const firstRun = await isFirstRun(folder, fs);
     const index =
       (await readIndex(folder, { fs })) ?? (await rebuildIndex(folder, { ...options, fs }));
     const store = new DiskStore(folder, fs, options.now, index);
     await store.loadThumbnails();
+    if (firstRun && options.seed) {
+      await options.seed(store);
+      await store.markSeeded();
+    }
     return store;
   });
+}
+
+async function isFirstRun(folder: string, fs: FileStoreFs): Promise<boolean> {
+  try {
+    await fs.lstat(join(folder, '.openstudio/library.json'));
+    return false;
+  } catch (error) {
+    if (!hasCode(error, 'ENOENT')) throw error;
+  }
+  return (
+    (await chartNames(join(folder, 'charts'), fs)).length === 0 &&
+    (await chartNames(join(folder, '.openstudio/trash'), fs)).length === 0
+  );
 }
 
 class DiskStore implements FileStore {
@@ -64,6 +83,8 @@ class DiskStore implements FileStore {
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly thumbnails = new Map<string, string>();
   private indexWrite: Promise<void> = Promise.resolve();
+  private dirty = false;
+  private writing = false;
 
   constructor(
     private readonly folder: string,
@@ -102,31 +123,105 @@ class DiskStore implements FileStore {
   }
 
   private queued<T>(id: string, work: () => Promise<T>): Promise<T> {
-    const previous = this.queues.get(id) ?? Promise.resolve();
+    const key = id.toLowerCase();
+    const previous = this.queues.get(key) ?? Promise.resolve();
     const next = previous.then(
       () => withSpaceError(work),
       () => withSpaceError(work),
     );
-    this.queues.set(id, next);
+    this.queues.set(key, next);
     const finished = () => {
-      if (this.queues.get(id) === next) this.queues.delete(id);
+      if (this.queues.get(key) === next) this.queues.delete(key);
     };
     void next.then(finished, finished);
     return next;
   }
 
   private persist(): Promise<void> {
-    const write = () => writeIndex(this.folder, this.index, { fs: this.fs });
-    this.indexWrite = this.indexWrite.then(write, write);
+    this.dirty = true;
+    if (!this.writing) {
+      this.writing = true;
+      this.indexWrite = this.flushIndex();
+    }
     return this.indexWrite;
+  }
+
+  private async flushIndex(): Promise<void> {
+    try {
+      await setImmediate();
+      while (this.dirty) {
+        this.dirty = false;
+        await writeIndex(this.folder, this.index, { fs: this.fs });
+        await setImmediate();
+      }
+    } finally {
+      this.writing = false;
+    }
+  }
+
+  async markSeeded(): Promise<void> {
+    this.index.seeded = true;
+    await this.persist();
   }
 
   private async save(id: string, entry: IndexEntry, thumbnail: string | undefined): Promise<void> {
     this.index.charts[id] = entry;
-    if (thumbnail === undefined) this.thumbnails.delete(id);
-    else this.thumbnails.set(id, thumbnail);
-    await saveThumbnail(this.folder, id, thumbnail, this.fs);
     await this.persist();
+    const saved = await saveThumbnail(this.folder, id, thumbnail, this.fs);
+    if (saved && thumbnail !== undefined) this.thumbnails.set(id, thumbnail);
+    else this.thumbnails.delete(id);
+  }
+
+  private async refuseCaseCollision(id: string): Promise<void> {
+    const expected = `${id}${SUFFIX}`;
+    for (const directory of ['charts', '.openstudio/trash']) {
+      const names = await this.fs.readdir(join(this.folder, directory));
+      const collision = names.find(
+        (name) => name !== expected && name.toLowerCase() === expected.toLowerCase(),
+      );
+      if (!collision) continue;
+      let current: ChartMeta | null = null;
+      try {
+        const collisionId = collision.slice(0, -SUFFIX.length);
+        current = await this.refresh(collisionId, true);
+        if (!current) {
+          const file = await entryFromFile(join(this.folder, directory, collision), null, {
+            id: collisionId,
+            fs: this.fs,
+            now: this.now,
+          });
+          current = file.meta;
+          if (directory !== 'charts') current.deletedAt = current.updatedAt;
+        }
+      } catch (error) {
+        if (!hasCode(error, 'EACCES') && !hasCode(error, 'EPERM') && !hasCode(error, 'ENOENT'))
+          throw error;
+      }
+      throw new StaleWriteError(
+        'A chart already has this name with different capitalization.',
+        current,
+      );
+    }
+  }
+
+  private async renameChart(id: string, deleted: boolean): Promise<void> {
+    await this.refuseCaseCollision(id);
+    try {
+      await this.fs.rename(this.path(id, !deleted), this.path(id, deleted));
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) throw new ChartNotFoundError(id, { cause: error });
+      throw error;
+    }
+  }
+
+  private async forget(id: string): Promise<null> {
+    if (this.entry(id)) {
+      delete this.index.charts[id];
+      this.thumbnails.delete(id);
+      await this.persist();
+      await remove(this.thumbnailPath(id), this.fs);
+    }
+    return null;
   }
 
   private async exactPath(id: string, deleted: boolean): Promise<string | null> {
@@ -140,7 +235,6 @@ class DiskStore implements FileStore {
     force = false,
     locations?: Map<string, boolean>,
   ): Promise<ChartMeta | null> {
-    const previous = this.meta(id);
     const live = locations
       ? locations.get(id) === false
       : (await this.exactPath(id, false)) !== null;
@@ -149,34 +243,63 @@ class DiskStore implements FileStore {
     if (locations) {
       if (location !== undefined) path = this.path(id, location);
     } else path = await this.exactPath(id, !live);
-    if (path === null) {
-      if (previous) {
-        delete this.index.charts[id];
-        this.thumbnails.delete(id);
-        await remove(this.thumbnailPath(id), this.fs);
-        await this.persist();
-      }
-      return null;
+    if (path === null) return this.forget(id);
+    try {
+      return await this.refreshPath(id, path, live, force);
+    } catch (error) {
+      if (!hasCode(error, 'ENOENT')) throw error;
+      return this.retryRefresh(id);
     }
+  }
+
+  private async retryRefresh(id: string): Promise<ChartMeta | null> {
+    // An outside writer may move or remove the file after readdir/stat. Resolve once more.
+    const live = await this.exactPath(id, false);
+    const path = live ?? (await this.exactPath(id, true));
+    if (path === null) return this.forget(id);
+    try {
+      return await this.refreshPath(id, path, live !== null, true);
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return this.forget(id);
+      throw error;
+    }
+  }
+
+  private async refreshPath(
+    id: string,
+    path: string,
+    live: boolean,
+    force: boolean,
+  ): Promise<ChartMeta | null> {
+    const previous = this.meta(id);
     const old = this.entry(id);
     const stat = await this.fs.lstat(path);
+    const sameLocation = !live === (old?.meta.deletedAt !== undefined);
     if (
       !force &&
       old &&
+      sameLocation &&
       stat.mtimeMs === old.mtimeMs &&
       stat.ino === old.ino &&
-      stat.size === old.size &&
-      !live === (old.meta.deletedAt !== undefined)
+      stat.size === old.size
     )
       return previous;
-    const result = await entryFromFile(path, previous, { id, fs: this.fs, now: this.now });
-    if (
-      old?.sha256 === result.entry.sha256 &&
-      previous &&
-      !live === (previous.deletedAt !== undefined)
-    ) {
-      this.index.charts[id] = { ...result.entry, meta: old.meta };
-      await this.persist();
+    const result = await entryFromFile(path, old ?? null, {
+      id,
+      fs: this.fs,
+      now: this.now,
+      stat,
+      forceDerive: !sameLocation,
+    });
+    if (old?.sha256 === result.entry.sha256 && previous && sameLocation) {
+      if (
+        result.entry.mtimeMs !== old.mtimeMs ||
+        result.entry.ino !== old.ino ||
+        result.entry.size !== old.size
+      ) {
+        this.index.charts[id] = result.entry;
+        await this.persist();
+      }
       return previous;
     }
     if (!live && result.entry.meta.deletedAt === undefined)
@@ -226,12 +349,23 @@ class DiskStore implements FileStore {
   get(id: string): Promise<ChartRecord | null> {
     if (!isChartId(id)) return Promise.resolve(null);
     return this.queued(id, async () => {
-      const meta = await this.refresh(id);
-      if (!meta) return null;
-      const path = await this.exactPath(id, meta.deletedAt !== undefined);
-      if (!path || !(await this.fs.lstat(path)).isFile()) return null;
-      return { meta, body: await this.fs.readFile(path, 'utf8') };
+      try {
+        return await this.readRecord(id);
+      } catch (error) {
+        if (hasCode(error, 'ENOENT')) return this.forget(id);
+        throw error;
+      }
     });
+  }
+
+  private async readRecord(id: string, force = false): Promise<ChartRecord | null> {
+    const meta = await this.refresh(id, force);
+    if (!meta) return null;
+    const path = await this.exactPath(id, meta.deletedAt !== undefined);
+    if (!path) return null;
+    const body = await readProjectText(path, this.fs);
+    if (body !== null && hashText(body) === this.entry(id)?.sha256) return { meta, body };
+    return force ? null : this.readRecord(id, true);
   }
 
   put(record: ChartRecord, { expectedRevision }: PutOptions = {}): Promise<ChartMeta> {
@@ -241,6 +375,7 @@ class DiskStore implements FileStore {
       const body = JSON.stringify(parseProject(record.body), null, 2);
       if (new TextEncoder().encode(body).length > MAX_PROJECT_BYTES)
         throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
+      await this.refuseCaseCollision(id);
       const previous = await this.refresh(id, expectedRevision !== undefined);
       if (
         expectedRevision !== undefined &&
@@ -251,8 +386,7 @@ class DiskStore implements FileStore {
       meta.revision = (previous?.revision ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
       const path = this.path(id, meta.deletedAt !== undefined);
-      await atomicWrite(this.folder, path, body, this.fs);
-      const stat = await this.fs.lstat(path);
+      const stat = await atomicWrite(this.folder, path, body, this.fs);
       const { thumbnail, ...indexedMeta } = meta;
       await this.save(
         id,
@@ -265,7 +399,7 @@ class DiskStore implements FileStore {
         },
         thumbnail,
       );
-      return { ...meta };
+      return this.meta(id) ?? meta;
     });
   }
 
@@ -274,8 +408,7 @@ class DiskStore implements FileStore {
     return this.queued(id, async () => {
       const meta = await this.refresh(id);
       if (!meta) throw new ChartNotFoundError(id);
-      if (meta.deletedAt === undefined)
-        await this.fs.rename(this.path(id, false), this.path(id, true));
+      if (meta.deletedAt === undefined) await this.renameChart(id, true);
       const entry = this.entry(id);
       if (!entry) throw new ChartNotFoundError(id);
       this.index.charts[id] = {
@@ -289,17 +422,16 @@ class DiskStore implements FileStore {
   restore(id: string): Promise<void> {
     if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
     return this.queued(id, async () => {
-      const deleted = this.meta(id);
+      await this.refuseCaseCollision(id);
       const live = await this.exactPath(id, false);
-      if (live && deleted?.deletedAt !== undefined)
+      if (live && (await this.exactPath(id, true)))
         throw new StaleWriteError(
           'A live chart already has this id.',
           await this.refresh(id, true),
         );
       const meta = await this.refresh(id);
       if (!meta) throw new ChartNotFoundError(id);
-      if (meta.deletedAt !== undefined)
-        await this.fs.rename(this.path(id, true), this.path(id, false));
+      if (meta.deletedAt !== undefined) await this.renameChart(id, false);
       const entry = this.entry(id);
       if (!entry) throw new ChartNotFoundError(id);
       const restored = { ...entry.meta, revision: meta.revision + 1 };
@@ -311,22 +443,39 @@ class DiskStore implements FileStore {
 
   async purge(before: number, { keep = [] }: { keep?: readonly string[] } = {}): Promise<number> {
     const retained = new Set(keep);
+    const trash = await chartNames(join(this.folder, '.openstudio/trash'), this.fs);
+    const ids = new Set([
+      ...Object.keys(this.index.charts),
+      ...trash.map((name) => name.slice(0, -SUFFIX.length)).filter(isChartId),
+    ]);
     const purged = await Promise.all(
-      Object.keys(this.index.charts).map((id) =>
+      [...ids].map((id) =>
         this.queued(id, async () => {
+          if (retained.has(id)) return 0;
           const meta = await this.refresh(id);
-          if (meta?.deletedAt === undefined || meta.deletedAt >= before || retained.has(id))
-            return 0;
+          if (!meta) return 0;
+          if (meta.deletedAt === undefined) return this.purgeShadow(id, before);
+          if (meta.deletedAt >= before) return 0;
           await remove(this.path(id, true), this.fs);
-          await remove(this.thumbnailPath(id), this.fs);
-          delete this.index.charts[id];
-          this.thumbnails.delete(id);
-          await this.persist();
+          await this.forget(id);
           return 1;
         }),
       ),
     );
     return purged.reduce<number>((sum, value) => sum + value, 0);
+  }
+
+  private async purgeShadow(id: string, before: number): Promise<number> {
+    const path = await this.exactPath(id, true);
+    if (!path) return 0;
+    try {
+      if ((await this.fs.lstat(path)).mtimeMs >= before) return 0;
+      await remove(path, this.fs);
+      return 1;
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return 0;
+      throw error;
+    }
   }
 
   async close(): Promise<void> {

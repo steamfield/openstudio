@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { Stats } from 'node:fs';
 import * as nodeFs from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from '@hono/zod-openapi';
@@ -6,7 +7,7 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import type { ChartMeta } from '@openstudio/library/types';
 import type { FileStoreFs } from './file-store';
-import { atomicWrite, hasCode, remove } from './io';
+import { atomicWrite, hasCode, readProjectText, remove } from './io';
 
 export interface IndexEntry {
   meta: Omit<ChartMeta, 'thumbnail'>;
@@ -89,50 +90,94 @@ export const LINK_REASON = 'Linked files are not opened.';
 
 /** Exact directory names are the authority, including on case-insensitive disks. */
 export async function chartNames(directory: string, fs: FileStoreFs): Promise<string[]> {
-  return (await fs.readdir(directory)).filter((name) => name.endsWith(SUFFIX)).sort();
+  return (await fs.readdir(directory))
+    .filter((name) => !name.startsWith('.') && name.endsWith(SUFFIX))
+    .sort();
 }
 
+/** Thumbnails are disposable: invalidate a stale sidecar when replacement fails. */
 export async function saveThumbnail(
   folder: string,
   id: string,
   thumbnail: string | undefined,
   fs: FileStoreFs,
-): Promise<void> {
+): Promise<boolean> {
   const path = join(folder, '.openstudio/thumbs', `${id}.svg`);
-  if (thumbnail === undefined) return remove(path, fs);
   try {
-    if ((await fs.readFile(path, 'utf8')) === thumbnail) return;
-  } catch (error) {
-    if (!hasCode(error, 'ENOENT')) throw error;
+    if (thumbnail === undefined) {
+      await remove(path, fs);
+      return true;
+    }
+    try {
+      if ((await fs.readFile(path, 'utf8')) === thumbnail) return true;
+    } catch (error) {
+      if (!hasCode(error, 'ENOENT')) throw error;
+    }
+    await atomicWrite(folder, path, thumbnail, fs);
+    return true;
+  } catch (_error) {
+    // The project and index are durable; discard this optional cache instead of failing the save.
+    await remove(path, fs);
+    return false;
   }
-  await atomicWrite(folder, path, thumbnail, fs);
+}
+
+function digest(body: string | null, stat: Stats): string {
+  return hashText(body ?? `linked:${stat.mtimeMs}:${stat.ino}:${stat.size}`);
 }
 
 export async function entryFromFile(
   path: string,
-  previous: ChartMeta | null,
-  options: { id: string; now: () => number; fs: FileStoreFs },
+  previous: IndexEntry | null,
+  options: { id: string; now: () => number; fs: FileStoreFs; stat?: Stats; forceDerive?: boolean },
 ): Promise<{ entry: IndexEntry; meta: ChartMeta; body: string | null }> {
   const { fs, id, now } = options;
-  let stat = await fs.lstat(path);
-  let body: string | null = null;
-  if (stat.isFile()) body = await fs.readFile(path, 'utf8');
-  let meta = deriveMeta(id, body ?? '', previous, now());
+  let stat = options.stat ?? (await fs.lstat(path));
+  let body = stat.isFile() ? await readProjectText(path, fs) : null;
+  let sha256 = digest(body, stat);
+  const unchanged = () => previous !== null && previous.sha256 === sha256 && !options.forceDerive;
+  if (previous && unchanged())
+    return {
+      entry: { ...previous, mtimeMs: stat.mtimeMs, ino: stat.ino, size: stat.size },
+      meta: previous.meta,
+      body,
+    };
+  let meta = deriveMeta(id, body ?? '', previous?.meta ?? null, now());
   if (body !== null && meta.status === 'damaged') {
     await new Promise<void>((done) => setTimeout(done, 500));
     stat = await fs.lstat(path);
-    body = stat.isFile() ? await fs.readFile(path, 'utf8') : null;
-    meta = deriveMeta(id, body ?? '', previous, now());
+    body = stat.isFile() ? await readProjectText(path, fs) : null;
+    sha256 = digest(body, stat);
+    if (previous && unchanged())
+      return {
+        entry: { ...previous, mtimeMs: stat.mtimeMs, ino: stat.ino, size: stat.size },
+        meta: previous.meta,
+        body,
+      };
+    meta = deriveMeta(id, body ?? '', previous?.meta ?? null, now());
   }
-  if (body === null) meta = { ...meta, status: 'damaged', statusReason: LINK_REASON };
-  const sha256 = hashText(body ?? `linked:${stat.mtimeMs}:${stat.ino}:${stat.size}`);
-  meta.revision = (previous?.revision ?? 0) + 1;
-  if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
+  return derivedEntry(meta, previous, { body, stat, sha256 });
+}
+
+function derivedEntry(
+  meta: ChartMeta,
+  previous: IndexEntry | null,
+  file: { body: string | null; stat: Stats; sha256: string },
+) {
+  if (file.body === null) meta = { ...meta, status: 'damaged', statusReason: LINK_REASON };
+  meta.revision = (previous?.meta.revision ?? 0) + 1;
+  if (previous?.meta.deletedAt !== undefined) meta.deletedAt = previous.meta.deletedAt;
   const { thumbnail: _thumbnail, ...indexedMeta } = meta;
   return {
-    entry: { meta: indexedMeta, mtimeMs: stat.mtimeMs, ino: stat.ino, size: stat.size, sha256 },
+    entry: {
+      meta: indexedMeta,
+      mtimeMs: file.stat.mtimeMs,
+      ino: file.stat.ino,
+      size: file.stat.size,
+      sha256: file.sha256,
+    },
     meta,
-    body,
+    body: file.body,
   };
 }
 
@@ -141,16 +186,30 @@ export async function rebuildIndex(
   { now, fs = nodeFs }: { now: () => number; fs?: FileStoreFs },
 ): Promise<FileIndex> {
   const index: FileIndex = { seeded: false, charts: {} };
+  const paths = new Map<string, string>();
   for (const directory of ['charts', '.openstudio/trash']) {
     for (const name of await chartNames(join(folder, directory), fs)) {
       const id = name.slice(0, -SUFFIX.length);
-      if (!isChartId(id) || Object.hasOwn(index.charts, id)) continue;
-      const result = await entryFromFile(join(folder, directory, name), null, { id, now, fs });
-      if (directory !== 'charts') result.entry.meta.deletedAt = result.entry.meta.updatedAt;
-      index.charts[id] = result.entry;
-      await saveThumbnail(folder, id, result.meta.thumbnail, fs);
+      if (isChartId(id) && !paths.has(id)) paths.set(id, join(folder, directory, name));
     }
   }
+  const results = await Promise.all(
+    [...paths].map(async ([id, path]) => {
+      try {
+        const result = await entryFromFile(path, null, { id, now, fs });
+        if (path !== join(folder, 'charts', `${id}${SUFFIX}`))
+          result.entry.meta.deletedAt = result.entry.meta.updatedAt;
+        index.charts[id] = result.entry;
+        return { id, thumbnail: result.meta.thumbnail };
+      } catch (error) {
+        if (hasCode(error, 'ENOENT')) return null;
+        throw error;
+      }
+    }),
+  );
   await writeIndex(folder, index, { fs });
+  await Promise.all(
+    results.map((result) => result && saveThumbnail(folder, result.id, result.thumbnail, fs)),
+  );
   return index;
 }
