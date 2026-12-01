@@ -12,6 +12,8 @@ export interface BackupFeedback {
   body: string | null;
   /** Every file that was refused, with its reason. */
   reasons: ImportProjectFailure[];
+  /** Backup theme reasons already name their theme in the sentence. */
+  prefixNames?: boolean;
 }
 
 /** The most per-file reasons a notice lists before "and N more". */
@@ -30,7 +32,8 @@ export function plainFeedback(
 export function importFeedback(
   result: Pick<ImportProjectsResult, 'created' | 'failed'>,
   themes = 0,
-  copied: string[] = [],
+  copied: { from: string; to: string }[] = [],
+  identical: string[] = [],
 ): BackupFeedback {
   const imported = result.created.length;
   const chartWord = imported === 1 ? 'chart' : 'charts';
@@ -39,16 +42,18 @@ export function importFeedback(
     ...(imported ? [`${imported} ${chartWord}`] : []),
     ...(themes ? [`${themes} ${themes === 1 ? 'theme' : 'themes'}`] : []),
   ].join(' and ');
-  const copies = copied.map((name) => `“${name}” was imported as “Copy of ${name}”.`).join(' ');
+  const copies = copied.map(({ from, to }) => `“${from}” was imported as “${to}”.`).join(' ');
+  const skipped = identical.map((name) => `“${name}” is already in this browser.`).join(' ');
+  const notes = [copies, skipped].filter(Boolean).join(' ');
   if (refused === 0) {
     return plainFeedback(
       'info',
-      summary ? `Imported ${summary}.` : 'No charts found in the selected files.',
-      copies || null,
+      summary ? `Imported ${summary}.` : skipped || 'No charts found in the selected files.',
+      summary ? notes || null : null,
     );
   }
   const body = summary
-    ? `Imported ${summary}. Check the files below, then import them again.${copies ? ` ${copies}` : ''}`
+    ? `Imported ${summary}. Check the files below, then import them again.${notes ? ` ${notes}` : ''}`
     : 'No charts were imported. Check the files below, then try again.';
   return {
     tone: !summary ? 'danger' : 'warning',

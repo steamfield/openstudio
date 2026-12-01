@@ -1,19 +1,34 @@
 /** Library backup controls, multi-file and zip project imports, and cross-tab refresh. */
 
 import { serializeProject } from '@openstudio/core/project';
+import { encodeFontData } from '@openstudio/core/theme/files';
+import type { StudioTheme } from '@openstudio/core/theme/types';
 import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { wrap } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { parseAppRoute } from '../app/routes';
 import { announceLibraryChange } from '../charts/library-events';
 import { openStore } from '../store/open-store';
+import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import { SAMPLE_TITLE } from '../test/document-menu';
-import { failChartWrites, seedDamagedChart } from '../test/storage';
+import { woff2Bytes } from '../test/fonts';
+import { failChartWrites, failThemeWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { readThemeFile } from '../themes/theme-library';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
 function jsonFile(name: string, contents: string): File {
   return new File([contents], name, { type: 'application/json' });
+}
+
+/** The harness creates a fresh chart id; read it through the chart's public library link. */
+async function sampleBackupName(studio: Studio): Promise<string> {
+  const link = await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).findElement();
+  const route = parseAppRoute(link.getAttribute('href') ?? '');
+  if (route.name !== 'chart') throw new Error('The sample link does not name a chart.');
+  return `amazon-pulls-away-from-its-peers-${route.id.slice(0, 8)}.studio.json`;
 }
 
 function captureBinaryDownloads() {
@@ -112,8 +127,16 @@ test('Back up all downloads a zip with ok charts, verbatim raw charts, and no de
 
   const archive = unzipSync(await downloads[0].bytes);
   const names = Object.keys(archive).sort();
-  expect(names.filter((name) => name === 'themes/default.json')).toEqual(['themes/default.json']);
-  expect(names).toHaveLength(3);
+  expect(names).toEqual([
+    await sampleBackupName(studio),
+    'damaged-chart-damaged-.raw.json',
+    'themes/default.json',
+  ]);
+  expect(JSON.parse(strFromU8(archive['themes/default.json']))).toEqual({
+    format: 'openstudio-theme-default',
+    version: 1,
+    id: null,
+  });
   const studioEntry = names.find((name) => name.endsWith('.studio.json'));
   const rawEntry = names.find((name) => name.endsWith('.raw.json'));
   expect(studioEntry).toBeDefined();
@@ -252,7 +275,7 @@ test('a backup restored into emptied stores imports three charts and one theme a
     config: {},
     fonts: [],
     footer: { attribution: true },
-  } satisfies import('@openstudio/core/theme/types').StudioTheme;
+  } satisfies StudioTheme;
   const studio = await renderStudio({
     hash: '#/',
     charts: [titledChart('Second'), titledChart('Third')],
@@ -264,7 +287,6 @@ test('a backup restored into emptied stores imports three charts and one theme a
   const bytes = await downloads[0].bytes;
   const { store } = await openStore();
   for (const meta of await store.list()) await store.delete(meta.id, Date.now());
-  const { openThemeStore } = await import('../store/open-theme-store');
   const { themes } = await openThemeStore();
   await themes.delete('herald');
   await uploadProjects(studio, [
@@ -276,7 +298,11 @@ test('a backup restored into emptied stores imports three charts and one theme a
   expect(await themes.getDefaultId()).toBe('herald');
   await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
   await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
-  await expect.element(studio.getByRole('row', { name: /Herald/ })).toBeVisible();
+  await expect
+    .element(
+      studio.getByRole('row', { name: 'Herald Default for new charts · Yours', exact: true }),
+    )
+    .toBeVisible();
 });
 
 test('theme entries still import when the separate chart store refuses a chart write', async () => {
@@ -301,7 +327,189 @@ test('theme entries still import when the separate chart store refuses a chart w
     .toHaveTextContent(
       '1 file could not be importedImported 1 theme. Check the files below, then import them again.chart.studio.json: This browser is out of space.',
     );
-  const { openThemeStore } = await import('../store/open-theme-store');
   const { themes } = await openThemeStore();
   expect((await themes.list()).map(({ body }) => JSON.parse(body))).toEqual([theme]);
+});
+
+async function fontTheme() {
+  const bytes = await woff2Bytes();
+  const theme = await readThemeFile(
+    strToU8(
+      JSON.stringify({
+        format: 'openstudio-theme',
+        version: 1,
+        id: 'herald',
+        name: 'Herald',
+        config: { fonts: { family: 'Herald Sans' } },
+        fonts: [
+          {
+            family: 'Herald Sans',
+            weight: '400',
+            style: 'normal',
+            assetId: 'file',
+            data: encodeFontData(bytes),
+          },
+        ],
+        footer: { attribution: true },
+      }),
+    ),
+  );
+  return { bytes, theme };
+}
+
+test('a missing theme asset warns once by theme name and still downloads the chart backup', async () => {
+  const { bytes, theme } = await fontTheme();
+  const studio = await renderStudio({ hash: '#/', themes: { stored: [theme], assets: [bytes] } });
+  const db = await wrap(indexedDB.open(THEMES_DB));
+  if (!db) throw new Error('No theme database');
+  await db.delete('themeAssets', theme.fonts[0].assetId);
+  db.close();
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'Some themes could not be backed up' }))
+    .toHaveTextContent(
+      'Some themes could not be backed up“Herald” could not be backed up: This theme uses a font file that is no longer stored. Upload the font again.',
+    );
+  await expect.poll(() => downloads.length).toBe(1);
+  const archive = unzipSync(await downloads[0].bytes);
+  expect(Object.keys(archive).sort()).toEqual([
+    await sampleBackupName(studio),
+    'themes/default.json',
+  ]);
+});
+
+test('a theme listing failure leaves chart backups downloadable with one theme warning', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  const getAll = IDBObjectStore.prototype.getAll;
+  const reads = vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(function (
+    this: IDBObjectStore,
+    ...args
+  ) {
+    if (this.name === 'themes') throw new DOMException('Theme reads unavailable', 'UnknownError');
+    return getAll.apply(this, args);
+  });
+  onTestFinished(() => reads.mockRestore());
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'Some themes could not be backed up' }))
+    .toHaveTextContent(
+      'Some themes could not be backed upThe themes could not be backed up: This browser could not access the theme library.',
+    );
+  await expect.poll(() => downloads.length).toBe(1);
+  expect(Object.keys(unzipSync(await downloads[0].bytes))).toEqual([
+    await sampleBackupName(studio),
+  ]);
+});
+
+test('a theme asset read failure preserves charts and reports that theme', async () => {
+  const { bytes, theme } = await fontTheme();
+  const studio = await renderStudio({ hash: '#/', themes: { stored: [theme], assets: [bytes] } });
+  const get = IDBObjectStore.prototype.get;
+  const reads = vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
+    this: IDBObjectStore,
+    key,
+  ) {
+    if (this.name === 'themeAssets')
+      throw new DOMException('Theme reads unavailable', 'UnknownError');
+    return get.call(this, key);
+  });
+  onTestFinished(() => reads.mockRestore());
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'Some themes could not be backed up' }))
+    .toHaveTextContent(
+      'Some themes could not be backed up“Herald” could not be backed up: This browser could not access the theme library.',
+    );
+  await expect.poll(() => downloads.length).toBe(1);
+  expect(Object.keys(unzipSync(await downloads[0].bytes)).sort()).toEqual([
+    await sampleBackupName(studio),
+    'themes/default.json',
+  ]);
+});
+
+test('a default read failure preserves charts and backed-up themes', async () => {
+  const theme: StudioTheme = {
+    format: 'openstudio-theme',
+    version: 1,
+    id: 'herald',
+    name: 'Herald',
+    config: {},
+    fonts: [],
+    footer: { attribution: true },
+  };
+  const studio = await renderStudio({ hash: '#/', themes: { stored: [theme] } });
+  const get = IDBObjectStore.prototype.get;
+  const reads = vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
+    this: IDBObjectStore,
+    key,
+  ) {
+    if (this.name === 'settings') throw new DOMException('Theme reads unavailable', 'UnknownError');
+    return get.call(this, key);
+  });
+  onTestFinished(() => reads.mockRestore());
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'Some themes could not be backed up' }))
+    .toHaveTextContent(
+      'Some themes could not be backed upThe default theme could not be backed up: This browser could not access the theme library.',
+    );
+  await expect.poll(() => downloads.length).toBe(1);
+  expect(Object.keys(unzipSync(await downloads[0].bytes))).toEqual([
+    'themes/herald.theme.json',
+    await sampleBackupName(studio),
+  ]);
+});
+
+test('importing an identical theme reports that it is already in this browser', async () => {
+  const theme: StudioTheme = {
+    format: 'openstudio-theme',
+    version: 1,
+    id: 'herald',
+    name: 'Herald',
+    config: {},
+    fonts: [],
+    footer: { attribution: true },
+  };
+  const studio = await renderStudio({ hash: '#/', themes: { stored: [theme] } });
+  await uploadProjects(studio, [jsonFile('herald.theme.json', JSON.stringify(theme))]);
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'already in this browser' }))
+    .toHaveTextContent('“Herald” is already in this browser.');
+});
+
+test('theme quota failure imports charts but refuses the theme and its default', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  failThemeWrites();
+  const theme: StudioTheme = {
+    format: 'openstudio-theme',
+    version: 1,
+    id: 'herald',
+    name: 'Herald',
+    config: {},
+    fonts: [],
+    footer: { attribution: true },
+  };
+  const bytes = zipSync({
+    'chart.studio.json': strToU8(serializeProject(titledChart('Imported chart'))),
+    'themes/herald.theme.json': strToU8(JSON.stringify(theme)),
+    'themes/default.json': strToU8(
+      JSON.stringify({ format: 'openstudio-theme-default', version: 1, id: 'herald' }),
+    ),
+  });
+  await uploadProjects(studio, [new File([bytes], 'backup.zip', { type: 'application/zip' })]);
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'could not be imported' }))
+    .toHaveTextContent(
+      '2 files could not be importedImported 1 chart. Check the files below, then import them again.themes/herald.theme.json: This browser is out of space.themes/default.json: The default theme “herald” is not available. The current default was kept.',
+    );
+  const { themes } = await openThemeStore();
+  expect(await themes.list()).toEqual([]);
+  expect(await themes.getDefaultId()).toBeNull();
+  await expect
+    .element(studio.getByRole('link', { name: 'Imported chart', exact: true }))
+    .toBeVisible();
 });

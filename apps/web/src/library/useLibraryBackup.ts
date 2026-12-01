@@ -78,6 +78,7 @@ async function importSelectedFiles(
     },
     restored.imported.length,
     restored.copied,
+    restored.identical,
   );
 }
 
@@ -108,6 +109,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
           title: 'Some themes could not be backed up',
           body: null,
           reasons: themeBackup.failed,
+          prefixNames: false,
         });
     } catch (cause) {
       console.error('Could not back up the charts.', cause);

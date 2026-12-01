@@ -24,7 +24,7 @@ async function buildTestPage(
   width: number,
   session: ChartExportSession,
   chart: EmbedDocument,
-  themes?: ThemeStore,
+  themes: ThemeStore,
 ): Promise<string> {
   const runtimeBase = embedAssetURL('runtime/');
   const assetURL = (path: string, contents: string | Uint8Array) => {
@@ -43,10 +43,9 @@ async function buildTestPage(
     session.urls.add(url);
     return url;
   };
-  const folder = await makeEmbedFolder(project, width, session.signal, chart, {
+  const folder = await makeEmbedFolder(project, width, session.signal, chart, themes, {
     runtimeBase,
     assetURL,
-    themes,
     contentSecurityPolicy: `script-src ${runtimeBase}; object-src 'none'; base-uri 'none'; style-src * blob: data: 'unsafe-inline'; font-src * blob: data:; img-src * blob: data:`,
   });
   const page = folder.files.find(({ path }) => path.endsWith('/index.html'))?.contents;
@@ -61,7 +60,7 @@ export async function openTestEmbed(
   width: number,
   session: ChartExportSession,
   chart: EmbedDocument,
-  themes?: ThemeStore,
+  themes: ThemeStore,
 ): Promise<void> {
   session.signal.throwIfAborted();
   const tab = window.open('about:blank', '_blank');

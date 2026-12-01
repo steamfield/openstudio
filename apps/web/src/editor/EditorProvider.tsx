@@ -62,6 +62,7 @@ export interface EditorProviderProps {
 export interface EditorApi extends EditorCommands {
   /** The reducer's state. */
   state: EditorState;
+  /** First families that are not bundled and themeAssets cannot resolve; feeds Publish’s fallback notice. */
   missingFontFamilies: string[];
   /** Sends an action to the reducer. */
   dispatch: Dispatch<EditorAction>;

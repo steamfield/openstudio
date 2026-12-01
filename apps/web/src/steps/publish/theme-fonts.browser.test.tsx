@@ -3,15 +3,22 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { builtInTheme } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import { encodeFontData } from '@openstudio/core/theme/files';
+import type { StudioTheme } from '@openstudio/core/theme/types';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import mediumURL from '../../assets/fonts/IBMPlexMono-Medium.woff2?url';
+import regularURL from '../../assets/fonts/IBMPlexMono-Regular.woff2?url';
+// IBM Plex Mono SemiBold: IBM/plex packages/plex-mono/fonts/complete/woff2 (SIL OFL; public/IBMPlexMono-LICENSE.txt).
+import semiboldURL from '../../assets/fonts/IBMPlexMono-SemiBold.woff2?url';
+import serifURL from '../../assets/fonts/SourceSerif4-Variable.woff2?url';
+import interURL from '../../assets/InterVariable.woff2?url';
 import { openThemeStore } from '../../store/open-theme-store';
 import {
   captureProjectDownload,
   captureProjectDownloadBytes,
   documentTrigger,
   RENDERED_DOWNLOAD,
+  renameDocument,
   SAMPLE_TITLE,
 } from '../../test/document-menu';
 import { woff2Bytes } from '../../test/fonts';
@@ -22,6 +29,7 @@ import { importTheme, planThemeImport, readThemeFile } from '../../themes/theme-
 async function fixture(family = 'Herald Sans') {
   const bytes = await woff2Bytes();
   const medium = new Uint8Array(await (await fetch(mediumURL)).arrayBuffer());
+  const semibold = new Uint8Array(await (await fetch(semiboldURL)).arrayBuffer());
   const theme = await readThemeFile(
     new TextEncoder().encode(
       JSON.stringify({
@@ -47,7 +55,7 @@ async function fixture(family = 'Herald Sans') {
             weight: '600',
             style: 'normal',
             assetId: 'semibold',
-            data: encodeFontData(medium),
+            data: encodeFontData(semibold),
           },
         ],
         footer: { attribution: true },
@@ -57,20 +65,53 @@ async function fixture(family = 'Herald Sans') {
   return {
     bytes,
     medium,
+    semibold,
     theme,
     project: withTheme(newProject(structuredClone(revenueSpec)), theme),
   };
 }
 function faces(css: string) {
-  return [...css.matchAll(/font-family:\s*["']([^"']+)["']/g)].map((match) => match[1]);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  return [...sheet.cssRules]
+    .filter((rule) => rule instanceof CSSFontFaceRule)
+    .map((rule) => ({
+      family: rule.style.getPropertyValue('font-family').replace(/^["']|["']$/g, ''),
+      weight: rule.style.getPropertyValue('font-weight'),
+      style: rule.style.getPropertyValue('font-style'),
+      src: rule.style.getPropertyValue('src'),
+    }))
+    .sort((a, b) =>
+      `${a.family}:${a.weight}:${a.style}`.localeCompare(`${b.family}:${b.weight}:${b.style}`),
+    );
 }
+const face = (family: string, weight: string, src: string) => ({
+  family,
+  weight,
+  style: 'normal',
+  src: `url("${src}") format("woff2")`,
+});
+function requiredTheme(id: string): StudioTheme {
+  const theme = builtInTheme(id);
+  if (!theme) throw new Error(`Missing built-in ${id}`);
+  return theme;
+}
+const loadedHerald = () =>
+  [...document.fonts]
+    .filter((font) => font.family === 'Herald Sans')
+    .map((font) => ({ family: font.family, status: font.status, weight: font.weight }));
+const expectedHerald = ['400', '500', '600'].map((weight) => ({
+  family: 'Herald Sans',
+  status: 'loaded',
+  weight,
+}));
 
 test('SVG embeds uploaded font bytes while a Clarity export has no uploaded face', async () => {
-  const { bytes, medium, theme, project } = await fixture();
+  const { bytes, medium, semibold, theme, project } = await fixture();
   const studio = await renderStudio({
     hash: '#/publish',
     project,
-    themes: { stored: [theme], assets: [bytes, medium] },
+    themes: { stored: [theme], assets: [bytes, medium, semibold] },
   });
   const warn = vi.spyOn(console, 'warn');
   onTestFinished(() => warn.mockRestore());
@@ -85,57 +126,93 @@ test('SVG embeds uploaded font bytes while a Clarity export has no uploaded face
     .toEqual(['amazon-pulls-away-from-its-peers.svg']);
   const svg = new DOMParser().parseFromString(await files[0].text, 'image/svg+xml');
   const css = [...svg.querySelectorAll('style')].map((style) => style.textContent).join('\n');
-  expect(css).toContain("font-family: 'Herald Sans'");
-  expect(css).toContain(`data:font/woff2;base64,${encodeFontData(bytes)}`);
+  expect(faces(css)).toEqual([
+    face('Herald Sans', '400', `data:font/woff2;base64,${encodeFontData(bytes)}`),
+    face('Herald Sans', '500', `data:font/woff2;base64,${encodeFontData(medium)}`),
+    face('Herald Sans', '600', `data:font/woff2;base64,${encodeFontData(semibold)}`),
+  ]);
   expect(warn.mock.calls.filter((args) => /could not embed/i.test(String(args[0])))).toEqual([]);
   await studio.getByRole('link', { name: 'Visualize', exact: true }).click();
   await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
   await studio.getByRole('row', { name: /Clarity/ }).click();
   await studio.getByRole('link', { name: /^Publish\b/ }).click();
   await studio.getByRole('button', { name: 'Export image', exact: true }).click();
-  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(2);
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['amazon-pulls-away-from-its-peers.svg', 'amazon-pulls-away-from-its-peers.svg']);
   expect(await files[1].text).not.toContain('Herald Sans');
 });
 
 test.each([
-  'herald',
-  'broadsheet',
-  'clarity',
-])('Download embed includes exactly the required bundled and uploaded faces for %s', async (id) => {
-  const { bytes, medium, theme, project } = await fixture();
-  const builtin = builtInTheme(id);
-  const chart = id === 'herald' ? project : withTheme(project, builtin ?? theme);
+  {
+    id: 'herald',
+    theme: null,
+    faces: [
+      face('Herald Sans', '400', 'font-2.woff2'),
+      face('Herald Sans', '500', 'font-3.woff2'),
+      face('Herald Sans', '600', 'font-4.woff2'),
+      face('Inter', '100 900', 'font-1.woff2'),
+    ],
+    files: {
+      'font-1.woff2': interURL,
+      'font-2.woff2': regularURL,
+      'font-3.woff2': mediumURL,
+      'font-4.woff2': semiboldURL,
+    },
+  },
+  {
+    id: 'broadsheet',
+    theme: requiredTheme('broadsheet'),
+    faces: [
+      face('Inter', '100 900', 'font-1.woff2'),
+      face('Source Serif 4', '200 900', 'font-2.woff2'),
+    ],
+    files: { 'font-1.woff2': interURL, 'font-2.woff2': serifURL },
+  },
+  {
+    id: 'clarity',
+    theme: requiredTheme('clarity'),
+    faces: [face('Inter', '100 900', 'font-1.woff2')],
+    files: { 'font-1.woff2': interURL },
+  },
+])('Download embed includes exactly the required bundled and uploaded faces for $id', async (row) => {
+  const { bytes, medium, semibold, theme, project } = await fixture();
   const studio = await renderStudio({
     hash: '#/publish',
-    project: chart,
-    themes: { stored: [theme], assets: [bytes, medium] },
+    project: withTheme(project, row.theme ?? theme),
+    themes: { stored: [theme], assets: [bytes, medium, semibold] },
   });
   const files = captureProjectDownloadBytes();
   await studio.getByRole('button', { name: 'Download embed', exact: true }).click();
-  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['amazon-pulls-away-from-its-peers.zip']);
   const archive = unzipSync(await files[0].bytes);
-  const base = 'amazon-pulls-away-from-its-peers/';
-  const css = strFromU8(archive[`${base}fonts/fonts.css`]);
-  expect(faces(css)).toEqual(
-    id === 'herald'
-      ? ['Inter', 'Herald Sans', 'Herald Sans', 'Herald Sans']
-      : id === 'broadsheet'
-        ? ['Inter', 'Source Serif 4']
-        : ['Inter'],
+  const base = 'amazon-pulls-away-from-its-peers/fonts/';
+  expect(faces(strFromU8(archive[`${base}fonts.css`]))).toEqual(row.faces);
+  const expectedFiles = Object.fromEntries(
+    await Promise.all(
+      Object.entries(row.files).map(async ([name, url]) => [
+        name,
+        new Uint8Array(await (await fetch(url)).arrayBuffer()),
+      ]),
+    ),
   );
-  if (id === 'herald') {
-    expect(archive[`${base}fonts/font-2.woff2`]).toEqual(bytes);
-    expect(archive[`${base}fonts/font-3.woff2`]).toEqual(medium);
-    expect(archive[`${base}fonts/font-4.woff2`]).toEqual(medium);
-  }
+  expect(
+    Object.fromEntries(
+      Object.entries(archive)
+        .filter(([path]) => path.startsWith(base) && path.endsWith('.woff2'))
+        .map(([path, bytes]) => [path.slice(base.length), bytes]),
+    ),
+  ).toEqual(expectedFiles);
 });
 
 test('Test locally serves the uploaded font in its font stylesheet', async () => {
-  const { bytes, medium, theme, project } = await fixture();
+  const { bytes, medium, semibold, theme, project } = await fixture();
   const studio = await renderStudio({
     hash: '#/publish',
     project,
-    themes: { stored: [theme], assets: [bytes, medium] },
+    themes: { stored: [theme], assets: [bytes, medium, semibold] },
   });
   const tabs: Window[] = [];
   const realOpen = window.open.bind(window);
@@ -151,12 +228,43 @@ test('Test locally serves the uploaded font in its font stylesheet', async () =>
   await studio.getByRole('button', { name: 'Test locally', exact: true }).click();
   await expect.poll(() => tabs[0]?.location.protocol, RENDERED_DOWNLOAD).toBe('blob:');
   await expect.poll(() => tabs[0]?.document.readyState, RENDERED_DOWNLOAD).toBe('complete');
-  const link = tabs[0].document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')[1];
-  expect(faces(await (await fetch(link.href)).text())).toEqual([
-    'Inter',
-    'Herald Sans',
-    'Herald Sans',
-    'Herald Sans',
+  const fontSheet = [...tabs[0].document.styleSheets].find((sheet) =>
+    faces([...sheet.cssRules].map((rule) => rule.cssText).join('\n')).some(
+      (font) => font.family === 'Herald Sans',
+    ),
+  );
+  if (!fontSheet?.href) throw new Error('Local preview is missing its font stylesheet.');
+  const localFaces = faces(await (await fetch(fontSheet.href)).text());
+  const expected = [
+    face('Herald Sans', '400', ''),
+    face('Herald Sans', '500', ''),
+    face('Herald Sans', '600', ''),
+    face('Inter', '100 900', ''),
+  ];
+  expect(localFaces.map(({ src: _src, ...font }) => font)).toEqual(
+    expected.map(({ src: _src, ...font }) => font),
+  );
+  expect(
+    await Promise.all(
+      localFaces.map(async (font) => {
+        const url = /url\("([^"]+)"\)/.exec(font.src)?.[1];
+        if (!url) throw new Error('Font face has no file URL');
+        return {
+          family: font.family,
+          weight: font.weight,
+          bytes: new Uint8Array(await (await fetch(url)).arrayBuffer()),
+        };
+      }),
+    ),
+  ).toEqual([
+    { family: 'Herald Sans', weight: '400', bytes },
+    { family: 'Herald Sans', weight: '500', bytes: medium },
+    { family: 'Herald Sans', weight: '600', bytes: semibold },
+    {
+      family: 'Inter',
+      weight: '100 900',
+      bytes: new Uint8Array(await (await fetch(interURL)).arrayBuffer()),
+    },
   ]);
 });
 
@@ -194,10 +302,10 @@ test('Publish lists unresolved families without a ref, updates after a theme eve
 });
 
 test('the canvas loads an uploaded face and releases it when leaving the chart', async () => {
-  const { bytes, medium, theme, project } = await fixture();
+  const { bytes, medium, semibold, theme, project } = await fixture();
   const studio = await renderStudio({
     project,
-    themes: { stored: [theme], assets: [bytes, medium] },
+    themes: { stored: [theme], assets: [bytes, medium, semibold] },
   });
   const loaded = () =>
     [...document.fonts]
@@ -220,4 +328,80 @@ test('the canvas loads an uploaded face and releases it when leaving the chart',
   await documentTrigger(studio).click();
   await studio.getByRole('button', { name: 'Back to all charts', exact: true }).click();
   await expect.poll(loaded, RENDERED_DOWNLOAD).toEqual([]);
+});
+
+test('Broadsheet has no fallback-font notice in Publish', async () => {
+  const project = withTheme(newProject(structuredClone(revenueSpec)), requiredTheme('broadsheet'));
+  const studio = await renderStudio({ hash: '#/publish', project });
+  await expect
+    .element(studio.getByRole('button', { name: 'Export image', exact: true }))
+    .toBeEnabled();
+  expect(
+    studio
+      .getByRole('complementary')
+      .getByText(/^Exports use a fallback font:/)
+      .elements(),
+  ).toEqual([]);
+});
+
+test('title edits keep every Herald face loaded throughout the edit', async () => {
+  const { bytes, medium, semibold, theme, project } = await fixture();
+  const studio = await renderStudio({
+    project,
+    themes: { stored: [theme], assets: [bytes, medium, semibold] },
+  });
+  await expect.poll(loadedHerald, RENDERED_DOWNLOAD).toEqual(expectedHerald);
+  // If an edit starts resolving themes again, the browser now refuses that read.
+  const getAll = IDBObjectStore.prototype.getAll;
+  const reads = vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(function (
+    this: IDBObjectStore,
+    ...args
+  ) {
+    if (this.name === 'themes')
+      throw new DOMException('No theme reads during title edits', 'UnknownError');
+    return getAll.apply(this, args);
+  });
+  onTestFinished(() => reads.mockRestore());
+  const snapshots = new Set([JSON.stringify(loadedHerald())]);
+  const remove = document.fonts.delete.bind(document.fonts);
+  const deletion = vi.spyOn(document.fonts, 'delete').mockImplementation((font) => {
+    const result = remove(font);
+    snapshots.add(JSON.stringify(loadedHerald()));
+    return result;
+  });
+  onTestFinished(() => deletion.mockRestore());
+  await renameDocument(studio, 'An edited Herald title');
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Chart preview' })
+        .getByText('An edited Herald title', { exact: true }),
+    )
+    .toBeVisible();
+  await expect.poll(loadedHerald, RENDERED_DOWNLOAD).toEqual(expectedHerald);
+  expect([...snapshots].map((text) => JSON.parse(text))).toEqual([expectedHerald]);
+});
+
+test('switching Herald to Clarity releases all uploaded faces while the chart stays open', async () => {
+  const { bytes, medium, semibold, theme, project } = await fixture();
+  const studio = await renderStudio({
+    project,
+    themes: { stored: [theme], assets: [bytes, medium, semibold] },
+  });
+  await expect.poll(loadedHerald, RENDERED_DOWNLOAD).toEqual(expectedHerald);
+  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+  await studio.getByRole('row', { name: 'Clarity', exact: true }).click();
+  await expect.poll(loadedHerald, RENDERED_DOWNLOAD).toEqual([]);
+  await expect
+    .element(studio.getByRole('row', { name: 'Clarity In use', exact: true }))
+    .toBeVisible();
+  const title = studio
+    .getByRole('region', { name: 'Chart preview' })
+    .getByText(SAMPLE_TITLE, { exact: true });
+  await expect
+    .poll(
+      async () => getComputedStyle(await title.findElement()).fontFamily.split(',')[0],
+      RENDERED_DOWNLOAD,
+    )
+    .toBe('"Inter Variable"');
 });

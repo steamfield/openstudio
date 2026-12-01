@@ -1,5 +1,6 @@
 /** Self-contained theme files in library backups; restores always preserve existing themes. */
 import { ProjectFormatError } from '@openstudio/core/errors';
+import { builtInTheme } from '@openstudio/core/theme/built-in';
 import { parseTheme } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
@@ -7,6 +8,7 @@ import {
   StaleThemeError,
   ThemeAssetMissingError,
   ThemeNotAllowedError,
+  ThemeNotFoundError,
 } from '../store/theme-errors';
 import type { ThemeStore } from '../store/theme-types';
 import {
@@ -34,7 +36,21 @@ export async function themeBackupEntries(store: ThemeStore): Promise<{
 }> {
   const entries: ThemeBackupEntry[] = [];
   const failed: ThemeBackupFailure[] = [];
-  for (const { meta, body } of await store.list()) {
+  let records: Awaited<ReturnType<ThemeStore['list']>>;
+  try {
+    records = await store.list();
+  } catch (cause) {
+    return {
+      entries,
+      failed: [
+        {
+          name: 'Themes',
+          reason: `The themes could not be backed up: ${reason(cause, 'backed up')}`,
+        },
+      ],
+    };
+  }
+  for (const { meta, body } of records) {
     if (meta.status !== 'ok') {
       entries.push({ name: `themes/${meta.id}.raw.json`, bytes: new TextEncoder().encode(body) });
       continue;
@@ -43,23 +59,29 @@ export async function themeBackupEntries(store: ThemeStore): Promise<{
       const file = await exportThemeFile(store, parseTheme(JSON.parse(body)));
       entries.push({ ...file, name: `themes/${file.name}` });
     } catch (cause) {
-      if (!(cause instanceof ThemeAssetMissingError)) throw cause;
       failed.push({
         name: meta.name,
-        reason: `“${meta.name}” could not be backed up: ${cause.message}`,
+        reason: `“${meta.name}” could not be backed up: ${reason(cause, 'backed up')}`,
       });
     }
   }
-  entries.push({
-    name: 'themes/default.json',
-    bytes: new TextEncoder().encode(
-      JSON.stringify({
-        format: 'openstudio-theme-default',
-        version: 1,
-        id: await store.getDefaultId(),
-      }),
-    ),
-  });
+  try {
+    entries.push({
+      name: 'themes/default.json',
+      bytes: new TextEncoder().encode(
+        JSON.stringify({
+          format: 'openstudio-theme-default',
+          version: 1,
+          id: await store.getDefaultId(),
+        }),
+      ),
+    });
+  } catch (cause) {
+    failed.push({
+      name: 'Theme default',
+      reason: `The default theme could not be backed up: ${reason(cause, 'backed up')}`,
+    });
+  }
   return { entries, failed };
 }
 
@@ -79,18 +101,19 @@ function defaultId(bytes: Uint8Array): string | null {
   return value.id;
 }
 
-function reason(cause: unknown): string {
+function reason(cause: unknown, action = 'imported'): string {
   if (
     cause instanceof ProjectFormatError ||
     cause instanceof StoreFullError ||
     cause instanceof StoreUnavailableError ||
     cause instanceof ThemeAssetMissingError ||
     cause instanceof StaleThemeError ||
-    cause instanceof ThemeNotAllowedError
+    cause instanceof ThemeNotAllowedError ||
+    cause instanceof ThemeNotFoundError
   )
     return cause.message;
-  console.error('Could not restore a theme file.', cause);
-  return 'This theme file could not be imported. Try again.';
+  console.error(`The theme file could not be ${action}.`, cause);
+  return `This theme file could not be ${action}. Try again.`;
 }
 
 /** Reads theme entries through the theme service, copies collisions, and adopts a default only when absent. */
@@ -99,15 +122,24 @@ export async function restoreThemeEntries(
   entries: readonly ThemeBackupEntry[],
 ): Promise<{
   imported: StudioTheme[];
-  copied: string[];
+  copied: { from: string; to: string }[];
+  identical: string[];
   failed: ThemeBackupFailure[];
 }> {
   const imported: StudioTheme[] = [];
-  const copied: string[] = [];
+  const copied: { from: string; to: string }[] = [];
+  const identical: string[] = [];
   const failed: ThemeBackupFailure[] = [];
   const restored = new Map<string, string>();
   const defaults: ThemeBackupEntry[] = [];
   for (const entry of entries) {
+    if (entry.name.endsWith('.raw.json')) {
+      failed.push({
+        name: entry.name,
+        reason: `“${rawName(entry)}” could not be read when this backup was made.`,
+      });
+      continue;
+    }
     if (entry.name === 'themes/default.json') {
       defaults.push(entry);
       continue;
@@ -116,13 +148,14 @@ export async function restoreThemeEntries(
       const theme = await readThemeFile(entry.bytes);
       const plan = await planThemeImport(store, theme);
       if (plan.kind === 'same') {
+        identical.push(theme.name);
         restored.set(theme.id, theme.id);
         continue;
       }
       const result = await importTheme(store, plan, plan.kind === 'collision' ? 'copy' : 'add');
       imported.push(result.theme);
       restored.set(theme.id, result.theme.id);
-      if (plan.kind === 'collision') copied.push(theme.name);
+      if (plan.kind === 'collision') copied.push({ from: theme.name, to: result.theme.name });
     } catch (cause) {
       failed.push({ name: entry.name, reason: reason(cause) });
     }
@@ -138,8 +171,8 @@ export async function restoreThemeEntries(
     try {
       if (id === null || (await store.getDefaultId()) !== null) continue;
       const target = restored.get(id) ?? id;
-      const opened = await openTheme(store, target);
-      if (opened.kind !== 'built-in' && opened.kind !== 'stored') {
+      const opened = builtInTheme(id) || restored.has(id) ? await openTheme(store, target) : null;
+      if (!opened || (opened.kind !== 'built-in' && opened.kind !== 'stored')) {
         failed.push({
           name: entry.name,
           reason: `The default theme “${id}” is not available. The current default was kept.`,
@@ -151,5 +184,28 @@ export async function restoreThemeEntries(
       failed.push({ name: entry.name, reason: reason(cause) });
     }
   }
-  return { imported, copied, failed };
+  return { imported, copied, identical, failed };
+}
+
+function rawName(entry: ThemeBackupEntry): string {
+  const id =
+    entry.name
+      .split('/')
+      .at(-1)
+      ?.replace(/\.raw\.json$/, '') ?? entry.name;
+  try {
+    const value: unknown = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true }).decode(entry.bytes),
+    );
+    return value &&
+      typeof value === 'object' &&
+      'name' in value &&
+      typeof value.name === 'string' &&
+      value.name.trim()
+      ? value.name
+      : id;
+  } catch {
+    // Raw recovery entries can be invalid JSON or UTF-8; the filename retains their id.
+    return id;
+  }
 }

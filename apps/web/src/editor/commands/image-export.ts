@@ -161,9 +161,9 @@ export async function downloadImageFile(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
-  themes?: ThemeStore,
+  themes: ThemeStore,
 ): Promise<void> {
-  const { fonts } = themes ? await themeAssets(themes, project) : { fonts: [] };
+  const { fonts } = await themeAssets(themes, project);
   await withImage(
     spec,
     options,

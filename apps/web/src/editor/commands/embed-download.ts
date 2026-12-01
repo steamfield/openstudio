@@ -15,10 +15,9 @@ import { shippedData } from '@openstudio/core/shipped-data';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { themeFamilies } from '@openstudio/core/theme/files';
 import { strToU8, type Zippable, zip } from 'fflate';
-import serifURL from '../../assets/fonts/SourceSerif4-Variable.woff2?url';
-import interURL from '../../assets/InterVariable.woff2?url';
 import { downloadBlob } from '../../shared/download';
 import type { ThemeStore } from '../../store/theme-types';
+import { BUNDLED_CHART_FONTS } from '../../themes/fonts';
 import { themeAssets } from '../../themes/theme-library';
 import { imageDimensions, withImage } from './image-export';
 
@@ -48,9 +47,8 @@ export async function makeEmbedFolder(
   width: number,
   signal: AbortSignal,
   chart: EmbedDocument,
-  options: Pick<EmbedFolderInput, 'runtimeBase' | 'assetURL' | 'contentSecurityPolicy'> & {
-    themes?: ThemeStore;
-  } = {},
+  themes: ThemeStore,
+  options: Pick<EmbedFolderInput, 'runtimeBase' | 'assetURL' | 'contentSecurityPolicy'> = {},
 ): Promise<EmbedFolder> {
   signal.throwIfAborted();
   const manifestURL = embedAssetURL('files.json');
@@ -67,21 +65,20 @@ export async function makeEmbedFolder(
   );
   const loader = assets.find(({ path }) => path === manifest.loader);
   if (!loader) throw new Error(`Missing ${manifest.loader} in ${manifestURL}.`);
-  const font = new Uint8Array(
-    await fetchAsset(interURL, signal, (response) => response.arrayBuffer()),
-  );
-  const uploaded = options.themes ? await themeAssets(options.themes, project) : { fonts: [] };
-  const fonts: EmbedFont[] = [{ family: 'Inter', weight: '100 900', style: 'normal', bytes: font }];
-  if (themeFamilies(chart.spec.theme).some((family) => family.toLowerCase() === 'source serif 4')) {
-    fonts.push({
-      family: 'Source Serif 4',
-      weight: '200 900',
-      style: 'normal',
-      bytes: new Uint8Array(
-        await fetchAsset(serifURL, signal, (response) => response.arrayBuffer()),
-      ),
-    });
+  const uploaded = await themeAssets(themes, project);
+  const bundled = new Set([BUNDLED_CHART_FONTS.Inter]);
+  for (const family of themeFamilies(chart.spec.theme)) {
+    const font = Object.entries(BUNDLED_CHART_FONTS).find(
+      ([name]) => name.toLowerCase() === family.toLowerCase(),
+    )?.[1];
+    if (font) bundled.add(font);
   }
+  const fonts: EmbedFont[] = await Promise.all(
+    [...bundled].map(async ({ url, ...font }) => ({
+      ...font,
+      bytes: new Uint8Array(await fetchAsset(url, signal, (response) => response.arrayBuffer())),
+    })),
+  );
   fonts.push(...uploaded.fonts);
   const fallback = await withImage(
     chart.spec,
@@ -134,9 +131,9 @@ export async function downloadEmbed(
   width: number,
   signal: AbortSignal,
   chart: EmbedDocument,
-  themes?: ThemeStore,
+  themes: ThemeStore,
 ): Promise<void> {
-  const folder = await makeEmbedFolder(project, width, signal, chart, { themes });
+  const folder = await makeEmbedFolder(project, width, signal, chart, themes);
   const files: Zippable = Object.fromEntries(
     folder.files.map(({ path, contents }) => [
       path,
