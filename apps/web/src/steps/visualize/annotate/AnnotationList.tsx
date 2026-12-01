@@ -28,7 +28,6 @@ function useNoteList() {
     status,
     select,
     remove,
-    selectedKey: state.selectedPart?.kind === 'annotation' ? state.selectedPart.id : null,
   };
 }
 
@@ -55,8 +54,14 @@ function NoteRow({
 }
 
 /** Notes in source order, including notes the chart could not place. @throws Never. */
-export function AnnotationList({ chart }: { chart: ChartSpec }) {
-  const { status, select, remove, selectedKey } = useNoteList();
+export function AnnotationList({
+  chart,
+  selectedId,
+}: {
+  chart: ChartSpec;
+  selectedId: string | null;
+}) {
+  const { status, select, remove } = useNoteList();
   const notes = (chart.annotations ?? []).map((note, index) => ({
     note,
     key: note.id ?? String(index),
@@ -68,7 +73,7 @@ export function AnnotationList({ chart }: { chart: ChartSpec }) {
       items={notes}
       getKey={({ key }) => key}
       getTextValue={({ note }) => `${annotationLabel(note)}, ${status(note)}`}
-      selectedKey={selectedKey}
+      selectedKey={selectedId}
       onSelect={({ note }) => select(note)}
     >
       {({ note }) => <NoteRow note={note} status={status(note)} remove={() => remove(note)} />}

@@ -2,12 +2,13 @@
 import { deriveChartType } from '@openstudio/core/chart-type';
 import { chartTypeDef } from '@openstudio/core/chart-types/registry';
 import type { ColumnAssignment, ColumnProfile, RoleDef } from '@openstudio/core/chart-types/types';
-import { encodingRows } from '@openstudio/core/composition';
+import { encodingFields, encodingRows } from '@openstudio/core/composition';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { chartOf, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { EditorCommands } from '../../../editor/commands/commands';
+import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Select, Switch } from '../../../ui';
-import { fieldOptions, NONE, withNone } from '../../field-options';
+import { fieldOptions, fromOption, NONE, toOption, withNone } from '../../field-options';
 import { roleColumns } from './columns';
 import type { useCommitFailure } from './useCommitFailure';
 import { ValuesPicker } from './ValuesPicker';
@@ -37,32 +38,64 @@ export function ColumnsSection({
   commands,
   commit,
 }: ColumnsSectionProps) {
+  const { state } = useEditor();
   const def = chartTypeDef(deriveChartType(spec));
   if (!def?.roles.length) return null;
   const props = { spec, profile, assignment, commands, commit };
+  const markedMultiples = state.markedChange?.operation === 'mark.setSmallMultiples';
   return (
     <div className="grid gap-2 border-b border-line p-3">
-      {def.roles.map((role) =>
-        role.id === 'values' ? (
-          <ValuesPicker key={role.id} {...props} />
-        ) : (
-          <ColumnPicker key={role.id} role={role} {...props} />
-        ),
-      )}
-      {def.smallMultiples && (
-        <Switch
-          label="Small multiples"
-          value={Boolean(chartOf(spec)?.encoding.facet)}
-          onChange={(on) => {
-            const call = {
-              name: 'columns.setSmallMultiples',
-              input: { on },
-            } satisfies TypedOperationCall;
-            commit.attempt(() => commands.applyInDialog(call));
-          }}
-        />
-      )}
+      {def.roles
+        .filter((role) => !markedMultiples || role.id !== 'groupBy')
+        .map((role) =>
+          role.id === 'values' ? (
+            <ValuesPicker key={role.id} {...props} />
+          ) : (
+            <ColumnPicker key={role.id} role={role} {...props} />
+          ),
+        )}
+      {markedMultiples && <SmallMultiplesPicker {...props} />}
+      {def.smallMultiples && <SmallMultiplesSwitch {...props} />}
     </div>
+  );
+}
+
+function SmallMultiplesSwitch({ spec, commands, commit }: ColumnsSectionProps) {
+  return (
+    <Switch
+      label="Small multiples"
+      value={Boolean(chartOf(spec)?.encoding.facet)}
+      onChange={(on) => {
+        const call = {
+          name: 'columns.setSmallMultiples',
+          input: { on },
+        } satisfies TypedOperationCall;
+        commit.attempt(() => commands.applyInDialog(call));
+      }}
+    />
+  );
+}
+
+function SmallMultiplesPicker({ spec, commands, commit }: ColumnsSectionProps) {
+  const fields = encodingFields(spec);
+  const options = fieldOptions(encodingRows(spec), spec.fields, fields);
+  const field = chartOf(spec)?.encoding.facet?.field;
+  return (
+    <Field label="Group by" help="Draw a separate panel for each value in this column.">
+      <Select
+        label="Group by"
+        options={withNone(options, 'None')}
+        value={toOption(field)}
+        onChange={(value) =>
+          commit.attempt(() =>
+            commands.applyInDialog({
+              name: 'mark.setSmallMultiples',
+              input: { field: fromOption(value) ?? '' },
+            }),
+          )
+        }
+      />
+    </Field>
   );
 }
 

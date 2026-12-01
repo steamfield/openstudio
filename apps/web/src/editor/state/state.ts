@@ -8,7 +8,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { RecommendationRoles } from '@opendata-ai/openchart-engine';
 import type { DrawnTicks } from '@openstudio/core/axis-ticks';
-import type { ChartRef } from '@openstudio/core/chart-ref';
+import { type ChartRef, parseRef } from '@openstudio/core/chart-ref';
 import type { RepeatedObservationsError } from '@openstudio/core/composition';
 import { DEFAULT_IMAGE_OPTIONS, type ImageOptions } from '@openstudio/core/export-options';
 import {
@@ -22,6 +22,7 @@ import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import type { OperationName } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { tableOf } from '@openstudio/core/spec-kind';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartMeta } from '@openstudio/library/types';
@@ -423,8 +424,20 @@ const inspectorReducers = {
   }),
   assistantSetupVisibilityChanged: (state, { visible }) =>
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
-  changeMarked: (state, { change }) => ({ ...state, markedChange: change, selectedPart: null }),
-  tableColumnSelected: (state, { selection }) => ({ ...state, tableColumn: selection }),
+  changeMarked: (state, { change }) => {
+    const next = { ...state, markedChange: change, selectedPart: null };
+    if (!change?.operation.startsWith('tableColumn.') || !change.ref) return next;
+    const part = parseRef(change.ref);
+    const table = tableOf(state.history.present.spec);
+    if (part.kind !== 'column' || !table) return next;
+    const index = table.columns.findIndex((column) => column.key === part.field);
+    return { ...next, tableColumn: index < 0 ? null : { field: part.field, index } };
+  },
+  tableColumnSelected: (state, { selection }) => ({
+    ...state,
+    tableColumn: selection,
+    markedChange: null,
+  }),
 } satisfies Partial<ActionReducers>;
 
 const reducers: ActionReducers = {
