@@ -1,0 +1,233 @@
+/** Real popup, callback asset, and same-tab navigation boundaries before panel integration. */
+
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+// The setup card lands in phase 4. Bundle the public API so these tests can call it
+// in the built app without adding a test entry point to the shipped application.
+const moduleSource = execFileSync(
+  'bun',
+  [
+    'build',
+    resolve(import.meta.dirname, '../apps/web/src/assistant/keys/openrouter-pkce.ts'),
+    '--target=browser',
+  ],
+  { encoding: 'utf8' },
+);
+const SESSION = 'openstudio-openrouter-signin';
+const CALLBACK = 'openstudio-openrouter-callback';
+
+function readStorage(page: Page) {
+  return page.evaluate(() => Object.fromEntries(Object.entries(sessionStorage)));
+}
+
+async function loadSignIn(page: Page) {
+  await page.route('**/assets/signin-contract.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: moduleSource,
+    }),
+  );
+  await page.goto('./');
+}
+
+async function startPopup(page: Page) {
+  await page.evaluate(() => {
+    const moduleUrl = new URL('assets/signin-contract.js', location.href).href;
+    window.signIn = import(moduleUrl)
+      .then((pkce) =>
+        pkce.signInWithPopup({ limitUsd: 12, expiresInDays: 7 }, new AbortController().signal),
+      )
+      .then(
+        (key) => ({ key }),
+        (error) => ({ name: error.name, message: error.message }),
+      );
+  });
+}
+
+declare global {
+  interface Window {
+    signIn: Promise<{ key?: string; name?: string; message?: string }>;
+    signInOutcome?: Awaited<Window['signIn']>;
+  }
+}
+
+test('popup survives a severed opener, rejects mismatched state, and exchanges S256 proof', async ({
+  page,
+  context,
+}) => {
+  await loadSignIn(page);
+  let authorization: URL | undefined;
+  await context.route('https://openrouter.ai/auth?*', async (route) => {
+    authorization = new URL(route.request().url());
+    await route.fulfill({
+      contentType: 'text/html',
+      headers: { 'Cross-Origin-Opener-Policy': 'same-origin' },
+      body: '<p>Authorize OpenStudio</p>',
+    });
+  });
+  const exchanges: { code: string; code_verifier: string; code_challenge_method: string }[] = [];
+  await context.route('https://openrouter.ai/api/v1/auth/keys', async (route) => {
+    exchanges.push(route.request().postDataJSON());
+    await route.fulfill({ json: { key: 'popup-key' } });
+  });
+  const popupReady = context.waitForEvent('page');
+  await startPopup(page);
+  const popup = await popupReady;
+  await expect(popup.getByText('Authorize OpenStudio', { exact: true })).toBeVisible();
+  expect(authorization).toBeDefined();
+  const parameters = authorization!.searchParams;
+  const callbackUrl = new URL('openrouter-callback.html', page.url());
+  expect(Object.fromEntries(parameters)).toEqual({
+    callback_url: callbackUrl.href,
+    code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    code_challenge_method: 'S256',
+    limit: '12',
+    expiration: '7-days',
+    key_label: 'OpenStudio',
+    state: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+  });
+  await page.evaluate((state) => {
+    const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
+    channel.postMessage({ code: 'forged-code', state: 'wrong-state' });
+    channel.close();
+  }, parameters.get('state')!);
+  callbackUrl.search = new URLSearchParams({
+    code: 'valid-popup-code',
+    state: parameters.get('state')!,
+  }).toString();
+  await popup.goto(callbackUrl.href);
+  expect(await page.evaluate(() => window.signIn)).toEqual({ key: 'popup-key' });
+  expect(exchanges).toEqual([
+    {
+      code: 'valid-popup-code',
+      code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      code_challenge_method: 'S256',
+    },
+  ]);
+  expect(await readStorage(page)).toEqual({});
+  const proof = await page.evaluate(async (verifier) => {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    return btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
+  }, exchanges[0].code_verifier);
+  expect(parameters.get('code_challenge')).toBe(proof);
+});
+
+test('same-tab navigation returns to the chart, exchanges once, and never stores the key', async ({
+  page,
+  context,
+}) => {
+  await loadSignIn(page);
+  const returnTo = `${page.url()}#/chart/signin-return/visualize`;
+  let authorization: URL | undefined;
+  await context.route('https://openrouter.ai/auth?*', async (route) => {
+    authorization = new URL(route.request().url());
+    await route.fulfill({ contentType: 'text/html', body: '<p>Authorize this tab</p>' });
+  });
+  await page.evaluate(async (returnTo) => {
+    const pkce = await import(new URL('assets/signin-contract.js', location.href).href);
+    await pkce.signInInThisTab(pkce.DEFAULT_SIGN_IN_LIMITS, returnTo);
+  }, returnTo);
+  await expect(page.getByText('Authorize this tab', { exact: true })).toBeVisible();
+  expect(authorization!.searchParams.get('limit')).toBe('10');
+  expect(authorization!.searchParams.get('expiration')).toBe('30-days');
+  const callbackUrl = new URL(authorization!.searchParams.get('callback_url')!);
+  callbackUrl.search = new URLSearchParams({
+    code: 'same-tab-code',
+    state: authorization!.searchParams.get('state')!,
+  }).toString();
+  const wrongCallback = new URL(callbackUrl);
+  wrongCallback.searchParams.set('state', 'wrong-state');
+  await page.goto(wrongCallback.href);
+  await expect(page.getByRole('status')).toHaveText(
+    'OpenRouter sign-in did not match this tab. Return to OpenStudio to start sign-in again.',
+  );
+  const storedHandshake = await readStorage(page);
+  expect(storedHandshake).toEqual({ [SESSION]: expect.any(String) });
+  const saved = JSON.parse(storedHandshake[SESSION]);
+  expect(saved).toEqual({
+    verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    state: authorization!.searchParams.get('state'),
+    returnTo,
+  });
+  await page.goto(callbackUrl.href);
+  await expect(page).toHaveURL(returnTo);
+  expect(await readStorage(page)).toEqual({
+    [SESSION]: JSON.stringify(saved),
+    [CALLBACK]: JSON.stringify({ code: 'same-tab-code', state: saved.state }),
+  });
+  const exchanges: { code: string; code_verifier: string; code_challenge_method: string }[] = [];
+  await context.route('https://openrouter.ai/api/v1/auth/keys', async (route) => {
+    exchanges.push(route.request().postDataJSON());
+    await route.fulfill({ json: { key: 'same-tab-key' } });
+  });
+  expect(
+    await page.evaluate(async () => {
+      const pkce = await import(new URL('assets/signin-contract.js', location.href).href);
+      return {
+        key: await pkce.finishSignInInThisTab(),
+        second: await pkce.finishSignInInThisTab(),
+        storage: Object.fromEntries(Object.entries(sessionStorage)),
+      };
+    }),
+  ).toEqual({ key: 'same-tab-key', second: null, storage: {} });
+  expect(exchanges).toEqual([
+    { code: 'same-tab-code', code_verifier: saved.verifier, code_challenge_method: 'S256' },
+  ]);
+});
+
+test('popup sign-in discards a stale same-tab handshake before the popup copies storage', async ({
+  page,
+  context,
+}) => {
+  await loadSignIn(page);
+  await page.evaluate(
+    ({ session, callback }) => {
+      sessionStorage.setItem(
+        session,
+        JSON.stringify({ verifier: 'a'.repeat(43), state: 'stale-state', returnTo: location.href }),
+      );
+      sessionStorage.setItem(
+        callback,
+        JSON.stringify({ code: 'stale-code', state: 'stale-state' }),
+      );
+      sessionStorage.setItem('unrelated', 'keep');
+    },
+    { session: SESSION, callback: CALLBACK },
+  );
+  await context.route('https://openrouter.ai/auth?*', async (route) => {
+    const authorization = new URL(route.request().url());
+    const callback = new URL(authorization.searchParams.get('callback_url')!);
+    callback.search = new URLSearchParams({
+      code: 'fresh-code',
+      state: authorization.searchParams.get('state')!,
+    }).toString();
+    await route.fulfill({ status: 302, headers: { Location: callback.href } });
+  });
+  const exchanges: unknown[] = [];
+  await context.route('https://openrouter.ai/api/v1/auth/keys', async (route) => {
+    exchanges.push(route.request().postDataJSON());
+    await route.fulfill({ json: { key: 'fresh-popup-key' } });
+  });
+  await startPopup(page);
+  await page.evaluate(() => {
+    void window.signIn.then((outcome) => {
+      window.signInOutcome = outcome;
+    });
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.signInOutcome))
+    .toEqual({ key: 'fresh-popup-key' });
+  expect(exchanges).toEqual([
+    {
+      code: 'fresh-code',
+      code_verifier: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      code_challenge_method: 'S256',
+    },
+  ]);
+  expect(await readStorage(page)).toEqual({ unrelated: 'keep' });
+});

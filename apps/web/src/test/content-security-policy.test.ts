@@ -17,13 +17,13 @@ function policies(html: string) {
   );
 }
 
-/** Builds the real entry point in memory without touching a deployment artifact. */
-async function builtHTML() {
+/** Builds the requested HTML entry in memory without touching a deployment artifact. */
+async function builtHTML(fileName = 'index.html') {
   const bundle = await build({ configFile, logLevel: 'silent', build: { write: false } });
   if (Array.isArray(bundle) || !('output' in bundle)) throw new Error('Expected one Vite build.');
-  const index = bundle.output.find(({ fileName }) => fileName === 'index.html');
+  const index = bundle.output.find((entry) => entry.fileName === fileName);
   if (index?.type !== 'asset' || typeof index.source !== 'string')
-    throw new Error('The Vite build did not emit index.html as text.');
+    throw new Error(`The Vite build did not emit ${fileName} as text.`);
   return index.source;
 }
 
@@ -66,4 +66,14 @@ it.each([
       `STUDIO_CSP_SCRIPT_SRC must be 'self' or an absolute URL ending in "/" (got "${source}")`,
     ),
   );
+});
+
+it.each([
+  "'self'",
+  'https://example.test/studio/',
+])('The callback build receives the script source %s', async (source) => {
+  vi.stubEnv('STUDIO_CSP_SCRIPT_SRC', source);
+  expect(policies(await builtHTML('openrouter-callback.html'))).toEqual([
+    `script-src ${source}; object-src 'none'; base-uri 'self'; form-action 'none'`,
+  ]);
 });

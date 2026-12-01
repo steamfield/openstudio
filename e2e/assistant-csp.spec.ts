@@ -84,32 +84,33 @@ test('Built HTML declares exactly the script policy for its deployment path', as
   await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
 });
 
-test('The policy blocks inline and outside scripts while allowing an editor script', async ({
-  page,
-  baseURL,
-}) => {
-  // Boundary: native CSP enforcement, including a sibling repository on a shared origin.
-  const allowed = new URL('csp-allowed.js', baseURL).href;
-  const outside = new URL('/sibling/csp-blocked.js', baseURL);
-  if (!process.env.STUDIO_TEST_BASE_PATH) outside.hostname = 'localhost';
-  for (const [url, label] of [
-    [allowed, 'Allowed'],
-    [outside.href, 'Outside'],
-  ]) {
-    await page.route(url, (route) =>
-      route.fulfill({
-        contentType: 'text/javascript',
-        body: `document.body.insertAdjacentHTML('beforeend', '<p>${label} script ran</p>')`,
-      }),
+for (const entry of ['./', './openrouter-callback.html']) {
+  test(`The policy blocks inline and outside scripts in ${entry}`, async ({ page, baseURL }) => {
+    // Boundary: native CSP enforcement, including a sibling repository on a shared origin.
+    const allowed = new URL('csp-allowed.js', baseURL).href;
+    const outside = new URL('/sibling/csp-blocked.js', baseURL);
+    if (!process.env.STUDIO_TEST_BASE_PATH) outside.hostname = 'localhost';
+    for (const [url, label] of [
+      [allowed, 'Allowed'],
+      [outside.href, 'Outside'],
+    ]) {
+      await page.route(url, (route) =>
+        route.fulfill({
+          contentType: 'text/javascript',
+          body: `document.body.insertAdjacentHTML('beforeend', '<p>${label} script ran</p>')`,
+        }),
+      );
+    }
+    await page.goto(entry);
+    await injectScripts(page, allowed, outside.href);
+    await expect(page.getByText('Allowed script ran', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Blocked scripts' })).toHaveText(
+      'inline, outside',
     );
-  }
-  await page.goto('./');
-  await injectScripts(page, allowed, outside.href);
-  await expect(page.getByText('Allowed script ran', { exact: true })).toBeVisible();
-  await expect(page.getByRole('status', { name: 'Blocked scripts' })).toHaveText('inline, outside');
-  await expect(page.getByText('Inline script ran', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Outside script ran', { exact: true })).toHaveCount(0);
-});
+    await expect(page.getByText('Inline script ran', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Outside script ran', { exact: true })).toHaveCount(0);
+  });
+}
 
 test('Test locally draws the complete chart with inherited styles and blob fonts', async ({
   page,
