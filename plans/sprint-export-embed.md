@@ -190,7 +190,7 @@ Checkpoint: none
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/embed/src/runtime.ts, packages/embed/src/runtime.browser.test.ts | RFC 11 phase 3 | | gpt-6.1-terra | merged | sprint/export-embed | runtime tests for the link and each parameter pass |
 | b | S | apps/web/src/steps/publish/GetTheData.tsx, apps/web/src/steps/publish/GetTheData.browser.test.tsx | RFC 11 Interface (Get the data) | | gpt-6.1-terra | merged | sprint/export-embed | switch and column list browser tests pass |
-| c | M | e2e/embed.spec.ts, e2e/support/embed.ts, playwright.config.ts | RFC 11 Testing (Playwright) | | gpt-6.1-sol | running | foreman/ee-p5c-e2e | each case names its boundary and passes |
+| c | M | e2e/embed.spec.ts, e2e/support/embed.ts, playwright.config.ts | RFC 11 Testing (Playwright) | | gpt-6.1-sol | merged | sprint/export-embed | each case names its boundary and passes |
 
 #### Lane a brief
 
@@ -244,3 +244,4 @@ Checkpoint: none
 - 2026-11-30: lane 5/b opus review: 7 findings, all accepted and sent to the lane. Decision on the data-exposure finding: RFC 20 and RFC 11 give Get the data its own column list, so core keeps offering any prepared visible column; the UI lists all of them and the Publish sentence names columns Get the data adds beyond the chart (it said they stayed in the project). Scope widened to shipped-data.ts and a Switch aria-describedby prop.
 - 2026-11-30: lane 5/a merged (f279718, fixes 7cfaa42, merge 42b74d8). Read the fix diff: the link sits absolute in the positioned container beside `.oc-source` when it fits and resets on each redraw; the loader forwards only the four flags; Test locally's page carries a CSV alternate link to a text/csv blob.
 - 2026-11-30: lane 5/b merged (eb37a05, fixes on top, merge 92edc5c). shippedData exposes offerableColumns; publishedSentence separates staying columns from those Get the data offers.
+- 2026-11-30: lane 5/c merged (6c2fbba, merge df6bd73). Swapped the helper's system `unzip` for fflate (root devDependency from the catalog). On the merged branch the loader budget failed at 770 gzip bytes against 730 because lane 5/a added parameter forwarding after 5/c measured; budget re-measured and set to 800 (d9bb475). Opus review of the spec running alongside the gate.
