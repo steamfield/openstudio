@@ -1,0 +1,43 @@
+{
+  "source": "documented",
+  "docs": "https://openrouter.ai/docs/api-reference/errors",
+  "provider": "openrouter",
+  "transport": "sdk",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://openrouter.ai/api/v1/chat/completions",
+      "status": 402,
+      "request": {
+        "model": "deepseek/deepseek-v4.1-flash-1017",
+        "stream": true,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Summarize what this chart shows."
+          }
+        ]
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "{\"error\":{\"code\":402,\"message\":\"Your account or API key has insufficient credits. Add more credits and retry the request.\",\"metadata\":{\"limit_source\":\"openrouter_credits\"}}}",
+          "payload": {
+            "error": {
+              "code": 402,
+              "message": "Your account or API key has insufficient credits. Add more credits and retry the request.",
+              "metadata": {
+                "limit_source": "openrouter_credits"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

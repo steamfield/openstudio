@@ -1,0 +1,106 @@
+{
+  "source": "documented",
+  "docs": "https://platform.openai.com/docs/api-reference/chat/streaming",
+  "provider": "openai",
+  "transport": "sdk",
+  "model": "gpt-6.1-sol",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "gpt-6.1-sol",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Refused request example."
+          }
+        ]
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"refusal\":\"I cannot assist \"},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "role": "assistant",
+                  "content": null,
+                  "refusal": "I cannot assist "
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"refusal\":\"with that request.\"},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "refusal": "with that request."
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {},
+                "finish_reason": "stop"
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":48,\"completion_tokens\":8,\"total_tokens\":56}}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [],
+            "usage": {
+              "prompt_tokens": 48,
+              "completion_tokens": 8,
+              "total_tokens": 56
+            }
+          }
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ]
+    }
+  ]
+}

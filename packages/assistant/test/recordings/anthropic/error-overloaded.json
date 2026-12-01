@@ -1,0 +1,43 @@
+{
+  "source": "documented",
+  "docs": "https://platform.claude.com/docs/en/api/errors",
+  "provider": "anthropic",
+  "transport": "sdk",
+  "model": "claude-sonnet-5-5",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.anthropic.com/v1/messages",
+      "status": 529,
+      "request": {
+        "model": "claude-sonnet-5-5",
+        "max_tokens": 4096,
+        "stream": true,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Summarize what this chart shows."
+          }
+        ]
+      },
+      "headers": {
+        "anthropic-dangerous-direct-browser-access": "true",
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}",
+          "payload": {
+            "type": "error",
+            "error": {
+              "type": "overloaded_error",
+              "message": "Overloaded"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
