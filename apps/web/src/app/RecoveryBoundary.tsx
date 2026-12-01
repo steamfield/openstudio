@@ -2,6 +2,7 @@
 
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StoreLocation } from '@openstudio/library/location';
 import type { ChartStore } from '@openstudio/library/types';
 import { Component, type ReactNode } from 'react';
@@ -10,8 +11,10 @@ import { storeWords } from '../charts/store-words';
 import { saveFile } from '../editor/commands/downloads';
 import { startDocument } from '../editor/commands/start-chart';
 import { RecoveryScreen } from '../editor/RecoveryScreen';
+import type { ThemeStore } from '../store/theme-types';
+import { defaultTheme } from '../themes/theme-library';
 import { DEFAULT_ROUTE, parseAppRoute } from './routes';
-import { useChartStore } from './StoreProvider';
+import { useChartStore, useThemeStore } from './StoreProvider';
 
 interface RecoveryProps {
   /** The editor this boundary recovers. */
@@ -20,6 +23,7 @@ interface RecoveryProps {
 
 interface ChartRecoveryProps extends RecoveryProps {
   store: ChartStore;
+  themes: ThemeStore;
   storeLocation: StoreLocation;
   chartId: string | null;
 }
@@ -55,6 +59,8 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
     this.restarting = true;
     const from = location.hash;
     try {
+      const theme = await defaultTheme(this.props.themes);
+      const project = newProject(structuredClone(revenueSpec));
       const started = await startDocument(
         {
           store: this.props.store,
@@ -64,7 +70,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
             if (location.hash === from) location.hash = hash;
           },
         },
-        newProject(structuredClone(revenueSpec)),
+        theme ? withTheme(project, theme) : project,
         DEFAULT_ROUTE,
       );
       if (!started.ok) this.setState({ message: started.message });
@@ -92,10 +98,12 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
  */
 export function RecoveryBoundary({ children }: RecoveryProps) {
   const { store, location: storeLocation } = useChartStore();
+  const { themes } = useThemeStore();
   const route = parseAppRoute(location.hash);
   return (
     <ChartRecovery
       store={store}
+      themes={themes}
       storeLocation={storeLocation}
       chartId={route.name === 'chart' ? route.id : null}
     >

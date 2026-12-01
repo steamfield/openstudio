@@ -6,6 +6,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { describe, expect, it } from 'vitest';
 import { chartHash, type EditorRoute } from '../../app/routes';
+import { createMemoryThemeStore } from '../../store/open-theme-store';
 import { commandDeps } from '../../test/command-deps';
 import { type EditorAction, type EditorState, initialEditorState } from '../state/state';
 import { createCommands } from './commands';
@@ -36,6 +37,7 @@ function commandsOver(project: EditorState['history']['present']) {
       navigate: (next) => navigated.push(next),
       chart: {
         store,
+        themes: createMemoryThemeStore(),
         location: { kind: 'browser' },
         id: 'open',
         route,

@@ -14,6 +14,7 @@ import type { OperationResult } from '@openstudio/core/operations/types';
 import { newProject, type StudioProject, validateProjectSpec } from '@openstudio/core/project';
 import { isSupported, type SupportedSpec } from '@openstudio/core/spec-kind';
 import type { CommandDeps, ImportOptions } from './commands';
+import type { ProjectBuilder } from './start-chart';
 
 /** The actions an import or JSON edit can take. */
 export interface DocumentEdits {
@@ -24,7 +25,7 @@ export interface DocumentEdits {
    * @throws {ProjectFormatError} When `next` does not validate.
    * @throws {ImportRefusedError} When `next` is over the size limit.
    */
-  startNew(next: StudioProject, delimited?: boolean): Promise<Result>;
+  startNew(next: StudioProject | ProjectBuilder, delimited?: boolean): Promise<Result>;
   /** Applies a named operation to the open chart and returns its result. */
   applyInDialog(call: TypedOperationCall): OperationResult;
 }
@@ -105,7 +106,8 @@ export function importTable(
   edits: DocumentEdits,
 ): Promise<Result> {
   return refusing(async () => {
-    if (options.mode === 'new') return edits.startNew(tableProject(imported), true);
+    if (options.mode === 'new')
+      return edits.startNew((theme) => tableProject(imported, theme ?? undefined), true);
     const replaced = edits.applyInDialog({
       name: 'data.replaceData',
       input: { imported, mapping: options.mapping },

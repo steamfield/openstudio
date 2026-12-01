@@ -10,6 +10,8 @@ import { tableProject } from '@openstudio/core/new-chart';
 import { MAX_PROJECT_BYTES, parseProject, type StudioProject } from '@openstudio/core/project';
 import { isWorkbookFile, readDataFile, XLSX_MEDIA_TYPE } from '../charts/read-data-file';
 import type { WorkbookSheet } from '../charts/xlsx';
+import type { ThemeStore } from '../store/theme-types';
+import { defaultTheme } from '../themes/theme-library';
 
 const JSON_MEDIA_TYPE = 'application/json';
 const DELIMITED_MEDIA_TYPES = ['text/csv', 'text/tab-separated-values'];
@@ -61,8 +63,12 @@ function parseJson(text: string): StudioProject {
  * A new table chart from one workbook sheet, with its cells read as Excel typed them.
  * @throws {ImportRefusedError} or {ProjectFormatError} When the sheet's cells do not make a table.
  */
-export function sheetProject(sheet: WorkbookSheet): StudioProject {
-  return tableProject(tableFromCells(sheet.cells));
+export async function sheetProject(
+  sheet: WorkbookSheet,
+  themes: ThemeStore,
+): Promise<StudioProject> {
+  const imported = tableFromCells(sheet.cells);
+  return tableProject(imported, (await defaultTheme(themes)) ?? undefined);
 }
 
 /**
@@ -70,7 +76,7 @@ export function sheetProject(sheet: WorkbookSheet): StudioProject {
  * @throws ImportRefusedError, ProjectFormatError, NewerProjectError or ProjectUpgradeError when the file is unsupported,
  * exceeds an import limit, cannot be read or does not contain a supported dataset or project.
  */
-export async function readChartImportFile(file: File): Promise<ChartImport> {
+export async function readChartImportFile(file: File, themes: ThemeStore): Promise<ChartImport> {
   const format = importFormat(file);
   if (file.size > MAX_PROJECT_BYTES) {
     throw new ImportRefusedError(
@@ -80,6 +86,8 @@ export async function readChartImportFile(file: File): Promise<ChartImport> {
   const contents = await readDataFile(file);
   if (contents.kind === 'workbook') return { kind: 'workbook', sheets: contents.sheets };
   const project =
-    format === 'json' ? parseJson(contents.text) : tableProject(importDelimited(contents.text));
+    format === 'json'
+      ? parseJson(contents.text)
+      : tableProject(importDelimited(contents.text), (await defaultTheme(themes)) ?? undefined);
   return { kind: 'project', project };
 }
