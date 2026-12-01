@@ -32,7 +32,7 @@ const VIEWPORTS = [
 test.each(
   VIEWPORTS.flatMap((viewport) => SAMPLES.map((sample) => ({ ...sample, viewport }))),
 )('the "$name" sample renders within the page at a stable height on $viewport.label', async (sample) => {
-  const studio = await renderStudio({ viewport: sample.viewport });
+  const studio = await renderStudio({ hash: '#/data', viewport: sample.viewport });
   await chooseSample(studio, sample.name);
   const paper = preview(studio);
   if (sample.viewport.label === 'Phone preview') {

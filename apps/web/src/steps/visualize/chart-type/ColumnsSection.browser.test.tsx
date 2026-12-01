@@ -15,7 +15,7 @@ const rows = [
 ];
 
 async function openColumns(type = 'Line') {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(
     studio,
     JSON.stringify({

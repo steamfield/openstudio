@@ -26,7 +26,7 @@ function grid(studio: Studio) {
 }
 
 test('editing a source cell updates the chart preview', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importTable(studio, OBSERVATIONS);
   await editCell(studio, 'value', 1, '90.5');
   await goToStep(studio, 'Visualize');
@@ -36,7 +36,7 @@ test('editing a source cell updates the chart preview', async () => {
 });
 
 test('reading a code column as Number refuses its leading zeros and keeps the codes', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, OBSERVATIONS);
   await readAs(studio, 'code', 'Number');
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
@@ -52,7 +52,7 @@ test('reading a code column as Number refuses its leading zeros and keeps the co
 });
 
 test('an invalid number is announced and keeps both committed values', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, OBSERVATIONS);
   await editCell(grid(studio), 'value', 1, '90.5');
   await editCell(grid(studio), 'value', 2, 'not a number');

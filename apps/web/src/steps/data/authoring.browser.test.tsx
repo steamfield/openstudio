@@ -40,7 +40,7 @@ async function replaceData(studio: Studio) {
 }
 
 test('replacement remaps columns while retaining the table and its title', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await replaceData(studio);
   await expectCell(studio, 'region', 1, 'C');
   await expectCell(studio, 'value', 2, '90');
@@ -51,7 +51,7 @@ test('replacement remaps columns while retaining the table and its title', async
 });
 
 test('Undo restores both columns after replacing data', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await replaceData(studio);
   await studio.getByRole('button', { name: 'Undo', exact: true }).click();
   await expectCell(studio, 'region', 1, 'A');
@@ -69,7 +69,7 @@ const TRANSFORM = [
 ];
 
 test('suggestions can use an authored transform output and keep the source on reopen', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(
     studio,
     JSON.stringify({
@@ -111,7 +111,7 @@ test('suggestions can use an authored transform output and keep the source on re
 });
 
 test('removing series grouping requires a data decision and keeps the current grouping', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/visualize/chart-type' });
   await goToTab(studio, 'Chart type');
   await choose(studio, 'Group by', 'None');
   const panel = studio.getByRole('tabpanel', { name: 'Chart type' });
@@ -142,7 +142,7 @@ test('a direct title edit updates the chart and can be undone', async () => {
 });
 
 test('Standard motion saves the classic animation setting without a validation alert', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/visualize/layout' });
   await goToTab(studio, 'Layout');
   await choose(studio, 'Motion', 'Standard · classic timing');
   await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
@@ -162,7 +162,7 @@ test('hiding endpoint labels keeps their number format without a validation aler
 });
 
 test('summarized data can become an annotated chart and export to SVG', async () => {
-  const studio = await renderStudio();
+  const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, SUMMARY_ROWS);
   await chooseTable(studio);
   await summarize(studio, 'Mean', 'region', 'value');
