@@ -12,6 +12,7 @@
     "spike:sizes": "bun spike/sizes.ts"
   },
   "dependencies": {
+    "@opendata-ai/openchart-engine": "catalog:",
     "@openstudio/core": "workspace:*",
     "@anthropic-ai/sdk": "catalog:",
     "@google/genai": "catalog:",
