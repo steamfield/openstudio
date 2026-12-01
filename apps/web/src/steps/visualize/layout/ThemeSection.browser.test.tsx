@@ -58,7 +58,7 @@ test('Layout lists the complete built-in and stored themes with their notes', as
       .getByRole('heading')
       .elements()
       .map((head) => head.textContent),
-  ).toEqual(['Theme', 'Appearance', 'Footer']);
+  ).toEqual(['Theme', 'Appearance', 'Output', 'Footer']);
   await expect
     .element(studio.getByRole('link', { name: 'Edit themes', exact: true }))
     .toBeVisible();

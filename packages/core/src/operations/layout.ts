@@ -5,7 +5,7 @@ import { callInput, defineOperation, readBoolean, readOneOf } from './define';
 import { type AnyOperationDef, OperationRefusedError } from './types';
 
 /**
- * Operations for the Layout tab: motion and the OpenChart attribution.
+ * Operations for the Layout tab: motion, the theme logo and OpenChart attribution.
  * The registry imports this list; add an operation here and nowhere else.
  */
 
@@ -33,6 +33,20 @@ export const layoutOperations = [
       if (!chart)
         throw new OperationRefusedError('Motion applies to charts. Choose a chart type first.');
       return updateSpec(project, withMotion(chart, choice));
+    },
+  }),
+  defineOperation({
+    name: 'layout.setLogo',
+    callInput: callInput<{ show: boolean }>(),
+    parse: (input) => readBoolean(input, 'show'),
+    label: (show) => (show ? 'Show the logo' : 'Hide the logo'),
+    run(project, show) {
+      if (!project.spec.theme?.logo)
+        throw new OperationRefusedError('This theme has no logo. Add one in Edit themes.');
+      const { chrome: previous, ...spec } = project.spec;
+      const { logo: _logo, ...chrome } = previous ?? {};
+      if (!show) return updateSpec(project, { ...spec, chrome: { ...chrome, logo: false } });
+      return updateSpec(project, Object.keys(chrome).length ? { ...spec, chrome } : spec);
     },
   }),
   defineOperation({
