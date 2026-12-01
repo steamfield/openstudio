@@ -70,8 +70,12 @@ export function toolOperation(name: string, tools: readonly AssistantTool[]): Op
 
 // context.ts
 export interface AssistantContextOptions { sendRows: boolean; selected?: ChartRef; checks?: readonly string[] }
-export interface ColumnSummary { name: string; type: FieldType; inSource: boolean; inChart: boolean; hidden?: true; roles?: RoleId[]; min?: number; max?: number; values?: string[]; valueCount?: number }
-export interface AssistantContext { settings: unknown; columns: ColumnSummary[]; selected?: string; checks?: string[]; rows?: { rows: DataRow[]; total: number; sample: boolean } }
+export interface ColumnSummary { name: string; type: FieldType; inSource: boolean; inChart: boolean; hidden?: true; points?: true; roles?: RoleId[]; min?: number; max?: number; earliest?: string; latest?: string; values?: string[]; valueCount?: number }
+// identity columns (role 'identity', spec.rowKey, encoding.key) are never listed or sent; a hidden column carries name, type, inSource, inChart and hidden only;
+// date columns carry earliest and latest instead of values; ranges and values of source columns are over the source, before the recipe (the rendered header says so);
+// a map's points.data columns are listed with points: true, and their rows go out under the same limits when sendRows is on.
+export interface RecipeSummary { id: string; kind: RecipeStep['kind']; label: string; owner?: string }   // label from stepLabel in recipe/labels.ts
+export interface AssistantContext { settings: unknown; columns: ColumnSummary[]; recipe: RecipeSummary[]; selected?: string; checks?: string[]; rows?: { rows: DataRow[]; total: number; sample: boolean } }
 // columns: every source column (hidden ones too, marked), then prepared-row columns the source lacks
 // (a summary's or fold's outputs). Tools that take column names (data.*, recipe.*) need the source names.
 // settings: the spec without data values: no spec.data, no map points.data, and a map's geo.features
@@ -484,3 +488,4 @@ Depends on: phase 4
 - 2026-12-01: User asked for lazy loading so the assistant's cost is paid only on open. Added to phase 4 lane c (React.lazy panel, `key-present.ts`, architecture note, `e2e/assistant-lazy.spec.ts`) and phase 5's NewChartSuggest; adapters were already dynamic imports.
 - 2026-12-01: User asked for the conventional React pattern with reusable infrastructure. `React.lazy` and `Suspense` are built in; the missing piece is load-failure handling, so phase 3 gains lane 3/f: `react-error-boundary` (scaffold dependency), `LazySurface`, a guarded `vite:preloadError` reload, the architecture section and its browser test. 4/c and 5/a use it.
 - 2026-12-01: Lane 1/c merged after one review round (13 fixes: preconditions in descriptions, a destructive `axis.setShown` warning, string-only series refs, d3-only format types for labels, unit suffixes allowed for maps, manual sort requiring an order). Open: `isNumberFormat` accepts strings that are not formats ("xyz", ".1k"); the schemas are the guard.
+- 2026-12-01: Lane 1/a review (opus) changed the context contract: identity columns are never sent; hidden columns go out as name and type only (no values or ranges), since hiding is the clearest sign an author does not want a column to travel; dates carry earliest and latest; source ranges stay over the source, labelled; map point columns and rows are included; `youDrawIt.comparisonLine` is stripped; every rendered section escapes `<`; and the context lists the recipe steps so the recipe tools (1/d) can name step ids. 1/a may edit the locked context tests for exactly these.
