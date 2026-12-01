@@ -17,6 +17,7 @@
     "world-atlas": "catalog:"
   },
   "devDependencies": {
+    "ajv": "catalog:",
     "vitest": "catalog:",
     "@types/d3-dsv": "catalog:",
     "@types/node": "catalog:",

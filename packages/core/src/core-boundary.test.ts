@@ -33,8 +33,8 @@ const FORBIDDEN: readonly [string, RegExp][] = [
 /** Test files may also import the test runner, Node built-ins, and the fixtures and samples core tests build on. */
 const TEST_ALLOWED_OUTSIDE = [path.join(PACKAGE, 'test'), path.join(PACKAGE, 'samples')];
 
-/** Packages only test files use: the static renderer that the migration tests draw with. */
-const TEST_ALLOWED_PACKAGES = new Set(['vitest', '@opendata-ai/openchart-vanilla/static']);
+/** Packages only test files use: the static renderer that migration tests draw with and Ajv for tool schema checks. */
+const TEST_ALLOWED_PACKAGES = new Set(['vitest', '@opendata-ai/openchart-vanilla/static', 'ajv']);
 
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 
@@ -62,7 +62,10 @@ function testFiles(directory: string): string[] {
 function crossing(file: string, specifier: string): string | null {
   const test = isTestFile(file);
   if (!specifier.startsWith('.')) {
-    const testOnly = TEST_ALLOWED_PACKAGES.has(specifier) || specifier.startsWith('node:');
+    const testOnly =
+      TEST_ALLOWED_PACKAGES.has(specifier) ||
+      specifier.startsWith('ajv/') ||
+      specifier.startsWith('node:');
     return ALLOWED_PACKAGES.has(specifier) || (test && testOnly)
       ? null
       : `imports package ${specifier}`;
@@ -132,9 +135,13 @@ describe('core boundary', () => {
     );
     expect(crossing(testFile, 'react')).toBe('imports package react');
     expect(crossing(testFile, 'vitest')).toBeNull();
+    expect(crossing(testFile, 'ajv')).toBeNull();
+    expect(crossing(testFile, 'ajv/dist/2020')).toBeNull();
     expect(crossing(testFile, 'node:fs')).toBeNull();
     expect(crossing(testFile, '../../test/fixtures/operation-assertions')).toBeNull();
     expect(crossing(file, 'vitest')).toBe('imports package vitest');
+    expect(crossing(file, 'ajv')).toBe('imports package ajv');
+    expect(crossing(file, 'ajv/dist/2020')).toBe('imports package ajv/dist/2020');
     const samples = [
       'window.location',
       'document.body',

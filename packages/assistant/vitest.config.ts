@@ -1,0 +1,11 @@
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  root: import.meta.dirname,
+  test: {
+    name: 'assistant',
+    environment: 'node',
+    passWithNoTests: true,
+    include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+  },
+});
