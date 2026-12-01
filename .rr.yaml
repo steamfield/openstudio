@@ -24,8 +24,9 @@ tasks:
   # seconds.
   gate:
     description: Lint, typecheck, vitest, server tests and Playwright, balanced across hosts
+    # WebKit runs the built editor's CSP and blob-preview inheritance checks.
     setup: bun install --frozen-lockfile && bunx playwright install chromium webkit
-    parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, test-server, check]
+    parallel: [vitest-1, vitest-2, e2e-2, e2e-3, e2e-1, e2e-4, e2e-csp-nested, test-server, check]
     fail_fast: false
 
   test-server:
@@ -55,3 +56,6 @@ tasks:
   e2e-4:
     run: bunx playwright test --shard=4/4
     env: { STUDIO_TEST_PORT: "6104" }
+  e2e-csp-nested:
+    run: bunx playwright test e2e/assistant-csp.spec.ts
+    env: { STUDIO_TEST_PORT: "6105", STUDIO_TEST_BASE_PATH: "/openstudio/" }

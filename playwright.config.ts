@@ -1,3 +1,4 @@
+/** Runs browser boundary checks against static builds and local-mode sessions. */
 import type {
   Config,
   PlaywrightTestOptions,
@@ -23,7 +24,7 @@ const requestedProjects = process.argv.flatMap((arg, index, args) =>
 const localOnly =
   requestedProjects.length > 0 && requestedProjects.every((name) => name === 'local-desktop');
 
-/** Exercise the deployable artifact in desktop Chromium. @throws Never. */
+/** Exercises static artifacts in Chromium and CSP inheritance in WebKit. @throws Never. */
 export default {
   testDir: './e2e',
   globalSetup:
@@ -50,6 +51,11 @@ export default {
       use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
     },
     {
+      name: 'studio-webkit',
+      testMatch: '**/assistant-csp.spec.ts',
+      use: { browserName: 'webkit', viewport: { width: 1280, height: 900 } },
+    },
+    {
       name: 'local-desktop',
       testMatch:
         '**/{local-mode,studio,shell,project-format,backup,xlsx-upload,two-tabs,table-export}.spec.ts',
@@ -67,9 +73,26 @@ export default {
   webServer: localOnly
     ? undefined
     : {
-        command: 'bun run build && node scripts/serve-dist.mjs',
+        command: `set -eu
+if [ -z "\${STUDIO_TEST_DIST:-}" ]; then
+  run_folder="$(mktemp -d "\${TMPDIR:-/tmp}/openstudio-static-assets.XXXXXX")"
+  export STUDIO_TEST_DIST="$run_folder/web"
+  trap 'rm -rf "$run_folder"' EXIT
+  trap 'exit 0' INT TERM
+fi
+# Vite's chunk hashes depend on cwd; match bun run build.
+(
+  cd apps/web
+  bunx vite build --outDir "$STUDIO_TEST_DIST"
+  node ../../packages/embed/scripts/build-embed.mjs "$STUDIO_TEST_DIST/embed"
+)
+node scripts/serve-dist.mjs`,
+        env: {
+          STUDIO_CSP_SCRIPT_SRC: process.env.STUDIO_TEST_BASE_PATH ? origin : "'self'",
+        },
         url: origin,
         reuseExistingServer: false,
+        gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
         timeout: 120_000,
       },
 } satisfies Config<ProjectOptions, PlaywrightWorkerOptions>;

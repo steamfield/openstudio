@@ -53,6 +53,42 @@ The folders below are relative to `apps/web/src/`.
 - `app` wires the screens together and may import any of the above.
 - Nothing imports `test` except tests.
 
+## Loading on demand
+
+Split a surface most sessions never open, or a heavy dependency. React surfaces use
+`React.lazy` through `app/LazySurface.tsx`, which composes Suspense with
+`react-error-boundary`. Pass a stable, module-level import loader and the surface's
+props:
+
+```tsx
+const loadPanel = () => import('../assistant/AssistantPanel');
+
+// Render only while the panel is open.
+<LazySurface load={loadPanel} props={{ onClose }} />
+```
+
+`LazySurface` shows quiet loading text (or the supplied `fallback`) and a local
+Try again notice for an import failure. Retry makes a fresh `lazy()` from the
+same loader because React caches a lazy component's rejection. A render bug in a
+loaded surface still reaches the enclosing `RecoveryBoundary` or `RouteBoundary`.
+The loader must stay stable across renders so the loaded surface keeps its state.
+
+Non-React code uses a dynamic `import()` at the point of use, as in
+`charts/xlsx.ts` for spreadsheet imports.
+Prove the split with a Playwright chunk check against the built app: opening a
+chart requests no assistant or SDK chunk, opening the panel requests its chunk,
+and connecting requests only that provider's SDK chunk. Source-level imports
+alone do not prove what the browser downloads.
+
+`main.tsx` calls `installPreloadReload(window)` from `app/preload-reload.ts` to
+recover a stale chunk after a deploy. The listener skips automatic reloads while
+the browser is offline. Online, it records a timestamp in sessionStorage before
+reloading and allows another reload only when that timestamp is older than 60
+seconds. This prevents a reload loop while allowing recovery after a later deploy
+in the same tab. If storage is unavailable, it avoids automatic navigation because
+it cannot persist the guard. The listener leaves Vite's event uncanceled so failed
+imports still reach the local error boundary and show the retry notice.
+
 ## Tests
 
 Node tests (`*.test.ts`) sit beside the module they test. Browser tests (`*.browser.test.tsx`) sit beside the screen they drive. See `docs/testing.md`.

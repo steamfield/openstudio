@@ -1,0 +1,60 @@
+{
+  "source": "documented",
+  "docs": "https://ai.google.dev/api/generate-content",
+  "provider": "gemini",
+  "transport": "sdk",
+  "model": "gemini-3.8-flash",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+      "status": 200,
+      "request": {
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Write a long analysis of every quarter."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "maxOutputTokens": 16
+        }
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Revenue increased steadily across all four quarters, led by\"}]},\"finishReason\":\"MAX_TOKENS\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":50,\"candidatesTokenCount\":16,\"totalTokenCount\":66},\"modelVersion\":\"gemini-3.8-flash\"}\n\n",
+          "payload": {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": [
+                    {
+                      "text": "Revenue increased steadily across all four quarters, led by"
+                    }
+                  ]
+                },
+                "finishReason": "MAX_TOKENS",
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 50,
+              "candidatesTokenCount": 16,
+              "totalTokenCount": 66
+            },
+            "modelVersion": "gemini-3.8-flash"
+          }
+        }
+      ]
+    }
+  ]
+}

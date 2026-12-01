@@ -1,0 +1,414 @@
+{
+  "source": "documented",
+  "docs": "https://platform.openai.com/docs/api-reference/chat/streaming",
+  "provider": "openai",
+  "transport": "sdk",
+  "model": "gpt-6.1-sol",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "gpt-6.1-sol",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Set the title to Quarterly Revenue and the y-axis title to USD (millions)."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "text_set",
+              "description": "Set a chart text field.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": ["field", "value"]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "axis_setTitle",
+              "description": "Set an axis title.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "axis": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["axis", "title"]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_redacted_1\",\"type\":\"function\",\"function\":{\"name\":\"text_set\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "role": "assistant",
+                  "content": null,
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "id": "call_redacted_1",
+                      "type": "function",
+                      "function": {
+                        "name": "text_set",
+                        "arguments": ""
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"field\\\":\\\"title\\\",\"}}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "function": {
+                        "arguments": "{\"field\":\"title\","
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"value\\\":\\\"Quarterly Revenue\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 0,
+                      "function": {
+                        "arguments": "\"value\":\"Quarterly Revenue\"}"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_redacted_2\",\"type\":\"function\",\"function\":{\"name\":\"axis_setTitle\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 1,
+                      "id": "call_redacted_2",
+                      "type": "function",
+                      "function": {
+                        "name": "axis_setTitle",
+                        "arguments": ""
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"{\\\"axis\\\":\\\"y\\\",\"}}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 1,
+                      "function": {
+                        "arguments": "{\"axis\":\"y\","
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"\\\"title\\\":\\\"USD (millions)\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "tool_calls": [
+                    {
+                      "index": 1,
+                      "function": {
+                        "arguments": "\"title\":\"USD (millions)\"}"
+                      }
+                    }
+                  ]
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {},
+                "finish_reason": "tool_calls"
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140800,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":145,\"completion_tokens\":42,\"total_tokens\":187}}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-1",
+            "object": "chat.completion.chunk",
+            "created": 1796140800,
+            "model": "gpt-6.1-sol",
+            "choices": [],
+            "usage": {
+              "prompt_tokens": 145,
+              "completion_tokens": 42,
+              "total_tokens": 187
+            }
+          }
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ]
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "gpt-6.1-sol",
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Set the title to Quarterly Revenue and the y-axis title to USD (millions)."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "call_redacted_1",
+                "type": "function",
+                "function": {
+                  "name": "text_set",
+                  "arguments": "{\"field\":\"title\",\"value\":\"Quarterly Revenue\"}"
+                }
+              },
+              {
+                "id": "call_redacted_2",
+                "type": "function",
+                "function": {
+                  "name": "axis_setTitle",
+                  "arguments": "{\"axis\":\"y\",\"title\":\"USD (millions)\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_redacted_1",
+            "content": "Title: Quarterly Revenue"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "call_redacted_2",
+            "content": "Y-axis title: USD (millions)"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "text_set",
+              "description": "Set a chart text field.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": ["field", "value"]
+              }
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "axis_setTitle",
+              "description": "Set an axis title.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "axis": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": ["axis", "title"]
+              }
+            }
+          }
+        ]
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140802,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Updated the title and y-axis title.\"},\"finish_reason\":null}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-2",
+            "object": "chat.completion.chunk",
+            "created": 1796140802,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {
+                  "role": "assistant",
+                  "content": "Updated the title and y-axis title."
+                },
+                "finish_reason": null
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140802,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-2",
+            "object": "chat.completion.chunk",
+            "created": 1796140802,
+            "model": "gpt-6.1-sol",
+            "choices": [
+              {
+                "index": 0,
+                "delta": {},
+                "finish_reason": "stop"
+              }
+            ]
+          }
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-redacted-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140802,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":210,\"completion_tokens\":9,\"total_tokens\":219}}\n\n",
+          "payload": {
+            "id": "chatcmpl-redacted-2",
+            "object": "chat.completion.chunk",
+            "created": 1796140802,
+            "model": "gpt-6.1-sol",
+            "choices": [],
+            "usage": {
+              "prompt_tokens": 210,
+              "completion_tokens": 9,
+              "total_tokens": 219
+            }
+          }
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ]
+    }
+  ]
+}

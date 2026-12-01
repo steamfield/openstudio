@@ -1,13 +1,53 @@
+/** Configures the editor build, its script policy and development assets. */
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { embedAssets } from './embed-assets';
 
-// Resolve OpenChart through its published exports. No repository source aliases.
-// A per-checkout cache: worktrees share node_modules through a symlink, and one shared
-// node_modules/.vite let parallel browser test runs overwrite each other's optimized deps.
+/**
+ * Builds with a host-specific script source while leaving Vite HMR unrestricted.
+ * @throws {Error} When STUDIO_CSP_SCRIPT_SRC is not a single supported script source.
+ */
+function contentSecurityPolicy(): Plugin {
+  const source = process.env.STUDIO_CSP_SCRIPT_SRC ?? "'self'";
+  const isURL =
+    URL.canParse(source) &&
+    ['http:', 'https:'].includes(new URL(source).protocol) &&
+    source.endsWith('/') &&
+    !/[\s;]/.test(source);
+  if (source !== "'self'" && !isURL) {
+    throw new Error(
+      `STUDIO_CSP_SCRIPT_SRC must be 'self' or an absolute URL ending in "/" (got "${source}")`,
+    );
+  }
+  return {
+    name: 'openstudio-content-security-policy',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: () => [
+        {
+          tag: 'meta',
+          attrs: {
+            'http-equiv': 'Content-Security-Policy',
+            content: `script-src ${source}; object-src 'none'; base-uri 'self'; form-action 'none'`,
+          },
+          injectTo: 'head-prepend',
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * Configures the editor's relative assets and development plugins.
+ * @throws {Error} When STUDIO_CSP_SCRIPT_SRC is invalid.
+ */
 export default defineConfig({
+  // Resolve OpenChart through its published exports. No repository source aliases.
   root: import.meta.dirname,
   base: './',
+  // A per-checkout cache: worktrees share node_modules through a symlink, and one shared
+  // node_modules/.vite let parallel browser test runs overwrite each other's optimized deps.
   cacheDir: '.vite',
-  plugins: [tailwindcss(), embedAssets()],
+  plugins: [tailwindcss(), embedAssets(), contentSecurityPolicy()],
 });
