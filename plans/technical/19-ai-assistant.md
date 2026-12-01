@@ -275,6 +275,8 @@ interface ModelEvaluationCase {
 
 `packages/assistant/eval/run-model-case.ts` runs `runReply` headless against the fixture with a real `ModelClient` and reuses the exported comparison. `bun run eval:assistant --provider <id> --model <id> --shape named|area|patch` prints success, broken charts, median time to first change, cost and the failures. Keys come from an environment variable the author sets; the script never writes them anywhere.
 
+Tool shape, decided 2026-12-01 on the 30 cases with `deepseek/deepseek-v4.1-flash-1017` through OpenRouter: named tools, one per operation. Named passed 29/30 (median 1.7 s to the first change, $0.058), area 27/30 (1.6 s, $0.058) and patch 11/30 (2.6 s, $0.025), all with no broken charts. Patch fell short by far more than the 10-point margin it needed: it missed filters and type changes, wrote option shapes OpenChart refuses, and ran into the turn limit. Part of its count is the runner's figure check reading non-prose strings such as dates; that does not change the order. The one miss shared by all three shapes is "grouped bars" read as vertical columns.
+
 The set grows to the product plan's 100 requests: 30 in phase 1, enough to choose the tool shape, and the full 100 before the panel ships. The default model is chosen from the full set run on four or five candidates across providers, on success first, then cost and speed, and recorded here.
 
 ## Phases
