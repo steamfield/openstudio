@@ -1,5 +1,6 @@
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import { CompositionError } from '../composition';
+import { sameJson } from '../document';
 import { ImportRefusedError, ProjectFormatError } from '../errors';
 import { type StudioProject, serializeProject } from '../project';
 import { isSupported } from '../spec-kind';
@@ -100,6 +101,14 @@ export function applyOperation(
   try {
     const parsed = operation.parse(input);
     const ran = ranProject(operation.run(project, parsed, context));
+    if (
+      name !== 'theme.apply' &&
+      !sameJson(project.spec.theme, ran.project.spec.theme) &&
+      ran.project.theme
+    ) {
+      const { ref: _ref, ...theme } = ran.project.theme;
+      ran.project = { ...ran.project, theme };
+    }
     return (
       validationFailure(ran.project) ?? {
         ok: true,

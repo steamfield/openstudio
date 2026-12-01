@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
+import { sameJson } from '../document';
 import { newProject } from '../project';
 import { CLARITY_SNAPSHOT } from './built-in';
 import { chartTheme, themeIsCurrent, withTheme } from './chart-theme';
@@ -48,12 +49,12 @@ describe('theme bodies and files', () => {
     [
       'fonts.0.family',
       { fonts: [{ ...herald.fonts[0], family: 'Herald;}' }] },
-      'may use only letters, digits, spaces, hyphens and underscores, up to 64 characters',
+      'may use only letters, digits, spaces, hyphens and underscores, up to 64 characters, without leading or trailing spaces',
     ],
     [
       'fonts.0.family',
       { fonts: [{ ...herald.fonts[0], family: 'a'.repeat(65) }] },
-      'may use only letters, digits, spaces, hyphens and underscores, up to 64 characters',
+      'may use only letters, digits, spaces, hyphens and underscores, up to 64 characters, without leading or trailing spaces',
     ],
     [
       'fonts.0.weight',
@@ -85,9 +86,44 @@ describe('theme bodies and files', () => {
     expect(read).toThrow(`The theme's "${path}" field ${problem}.`);
   });
 
+  it.each(['   ', ' Herald'])('refuses a family with outer spaces: %j', (family) => {
+    expect(() => parseTheme({ ...herald, fonts: [{ ...herald.fonts[0], family }] })).toThrow(
+      new ThemeFormatError(
+        'The theme\'s "fonts.0.family" field may use only letters, digits, spaces, hyphens and underscores, up to 64 characters, without leading or trailing spaces.',
+      ),
+    );
+  });
+
+  it.each(['0', '1001', '900 100'])('refuses an out-of-bounds or reversed weight: %s', (weight) => {
+    expect(() => parseTheme({ ...herald, fonts: [{ ...herald.fonts[0], weight }] })).toThrow(
+      new ThemeFormatError(
+        'The theme\'s "fonts.0.weight" field must use numbers from 1 to 1000, with the lower weight first.',
+      ),
+    );
+  });
+
+  it('accepts the inclusive weight bounds and equal range endpoints', () => {
+    const theme = {
+      ...herald,
+      fonts: ['1', '1000', '1 1000', '1000 1000'].map((weight) => ({
+        ...herald.fonts[0],
+        weight,
+      })),
+    };
+    expect(parseTheme(theme)).toEqual(theme);
+  });
+
+  it('validates config with OpenChart and names its field', () => {
+    expect(() => parseTheme({ ...herald, config: { chrome: { title: '#ffffff' } } })).toThrow(
+      new ThemeFormatError(
+        'The theme\'s "config.chrome.title" field was removed in v9. Use a { color } object. Run migrateSpecV8 on older documents before compiling.',
+      ),
+    );
+  });
+
   it('names the body when the theme is not an object', () => {
     expect(() => parseTheme(null)).toThrow(
-      new ThemeFormatError('The theme\'s "theme" field must be an object.'),
+      new ThemeFormatError('This is not a theme file: it must be a JSON object.'),
     );
   });
 });
@@ -108,6 +144,26 @@ describe('a chart’s theme', () => {
     expect(chartTheme(newProject({ ...revenueSpec, theme: herald.config }))).toEqual({});
     const explicit = { ...project, theme: { ref: { id: 'missing', name: 'Lost' } } };
     expect(chartTheme(explicit)).toEqual(explicit.theme);
+  });
+
+  it('keeps inferring Clarity after enabling dark mode', () => {
+    expect(
+      chartTheme({
+        ...newProject({ ...revenueSpec, theme: CLARITY_SNAPSHOT }),
+        theme: { darkMode: 'force' },
+      }),
+    ).toEqual({ darkMode: 'force', ref: { id: 'clarity', name: 'Clarity' } });
+  });
+
+  it('does not infer Clarity when one snapshot color changes', () => {
+    expect(
+      chartTheme(
+        newProject({
+          ...revenueSpec,
+          theme: { ...CLARITY_SNAPSHOT, colors: { ...CLARITY_SNAPSHOT.colors, axis: '#000000' } },
+        }),
+      ),
+    ).toEqual({});
   });
 
   it('compares config by content, ignoring the theme name and object key order', () => {
@@ -171,4 +227,9 @@ describe('a chart’s theme', () => {
     });
     expect(project).toEqual(before);
   });
+});
+
+it('compares JSON objects by content and preserves array order', () => {
+  expect(sameJson({ a: [{ y: 2, x: 1 }], b: null }, { b: null, a: [{ x: 1, y: 2 }] })).toBe(true);
+  expect(sameJson(['first', 'second'], ['second', 'first'])).toBe(false);
 });

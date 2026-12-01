@@ -1,5 +1,6 @@
 /** Validates a theme body or theme file into a StudioTheme. */
 
+import { validateSpec } from '@opendata-ai/openchart-engine';
 import { ProjectFormatError } from '../errors';
 import { isPlainObject } from '../project-format/fields';
 import type { StudioTheme } from './types';
@@ -21,25 +22,58 @@ function object(value: unknown, path: string): Record<string, unknown> {
  * @throws {ThemeFormatError} Naming the first field that is missing or invalid.
  */
 function checkTheme(value: unknown): asserts value is StudioTheme {
-  const theme = object(value, 'theme');
+  if (!isPlainObject(value))
+    throw new ThemeFormatError('This is not a theme file: it must be a JSON object.');
+  const theme = value;
   if (theme.format !== 'openstudio-theme') refuse('format', 'must be "openstudio-theme"');
   if (theme.version !== 1) refuse('version', 'must be 1');
   if (typeof theme.id !== 'string' || !/^[a-z0-9-]+$/.test(theme.id))
     refuse('id', 'may use only lowercase letters, digits and hyphens');
   if (typeof theme.name !== 'string' || !theme.name.trim()) refuse('name', 'must be nonempty text');
-  object(theme.config, 'config');
+  const config = object(theme.config, 'config');
+  const { errors } = validateSpec({
+    mark: 'bar',
+    data: [{ category: 'A', value: 1 }],
+    encoding: {
+      x: { field: 'category', type: 'nominal' },
+      y: { field: 'value', type: 'quantitative' },
+    },
+    theme: config,
+  });
+  if (errors.length) {
+    const error = errors[0];
+    const path = error.path
+      .replace(/^\/theme(?:\/|$)/, '')
+      .split('/')
+      .filter(Boolean)
+      .map((part) => part.replace(/~1/g, '/').replace(/~0/g, '~'))
+      .join('.');
+    const message = error.message.startsWith(`${error.path} `)
+      ? error.message.slice(error.path.length + 1)
+      : error.message;
+    refuse(path ? `config.${path}` : 'config', message.replace(/\.$/, ''));
+  }
   if (!Array.isArray(theme.fonts) || theme.fonts.length > 4)
     refuse('fonts', 'must be a list of at most four fonts');
   for (const [index, value] of theme.fonts.entries()) {
     const path = `fonts.${index}`;
     const font = object(value, path);
-    if (typeof font.family !== 'string' || !/^[A-Za-z0-9 _-]{1,64}$/.test(font.family))
+    if (
+      typeof font.family !== 'string' ||
+      !/^[A-Za-z0-9_-](?:[A-Za-z0-9 _-]{0,62}[A-Za-z0-9_-])?$/.test(font.family)
+    )
       refuse(
         `${path}.family`,
-        'may use only letters, digits, spaces, hyphens and underscores, up to 64 characters',
+        'may use only letters, digits, spaces, hyphens and underscores, up to 64 characters, without leading or trailing spaces',
       );
     if (typeof font.weight !== 'string' || !/^\d+(?: \d+)?$/.test(font.weight))
       refuse(`${path}.weight`, 'must be a number string or a range such as "100 900"');
+    const weights = font.weight.split(' ').map(Number);
+    if (
+      weights.some((weight) => weight < 1 || weight > 1000) ||
+      (weights.length === 2 && weights[0] > weights[1])
+    )
+      refuse(`${path}.weight`, 'must use numbers from 1 to 1000, with the lower weight first');
     if (font.style !== 'normal' && font.style !== 'italic')
       refuse(`${path}.style`, 'must be "normal" or "italic"');
     if (typeof font.assetId !== 'string') refuse(`${path}.assetId`, 'must be text');
@@ -51,7 +85,12 @@ function checkTheme(value: unknown): asserts value is StudioTheme {
     refuse('footer.attribution', 'must be true or false');
 }
 
-/** Validates the envelope. @throws ThemeFormatError Naming the first invalid field. */
+/**
+ * Reads a version 1 theme body or file, validating its identity, font descriptors, attribution
+ * and config with OpenChart's spec validator. Embedded font data is retained as written.
+ * @throws {ThemeFormatError} When the body is not an object or a field fails validation;
+ * field errors name the first invalid path, including OpenChart config paths.
+ */
 export function parseTheme(value: unknown): StudioTheme {
   checkTheme(value);
   return value;

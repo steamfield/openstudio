@@ -5,10 +5,9 @@ import {
   clarity,
   contrastRatio,
   resolveTheme,
-  type TokenValue,
   wire,
 } from '@opendata-ai/openchart-core';
-import { validateSpec } from '@opendata-ai/openchart-engine';
+import { compileChart, diagnoseChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { newProject } from '../project';
@@ -24,13 +23,22 @@ function requiredTheme(id: string) {
 }
 
 function appearance(theme: ReturnType<typeof resolveTheme>) {
-  const { _authored: _a, _tokenPairs: _p, ...rendered } = theme;
-  return rendered;
+  const { colors, fonts, spacing, chrome, rule, borderRadius, isDark, seriesStrategy } = theme;
+  return { colors, fonts, spacing, chrome, rule, borderRadius, isDark, seriesStrategy };
 }
 
-function token(value: TokenValue | undefined, mode: 'light' | 'dark'): string {
-  if (!value) throw new Error('Missing color');
-  return typeof value === 'string' ? value : value[mode];
+function keyPaths(value: unknown, prefix = ''): string[] {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    prefix === 'rule' ||
+    ('light' in value && 'dark' in value)
+  )
+    return [prefix];
+  return Object.entries(value)
+    .flatMap(([key, child]) => keyPaths(child, prefix ? `${prefix}.${key}` : key))
+    .sort();
 }
 
 describe('built-in chart themes', () => {
@@ -46,7 +54,21 @@ describe('built-in chart themes', () => {
     expect(theme.footer).toEqual({ attribution: true });
   });
 
-  it('pins every editor-exposed key for every built-in', () => {
+  it('pins the same full config key-path set for all built-ins', () => {
+    const paths = keyPaths(requiredTheme('clarity').config);
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'colors.hairline',
+        'colors.annotationFill',
+        'colors.annotationText',
+        'rule',
+        'borderRadius',
+        'chrome.subtitle.color',
+        'chrome.byline.color',
+        'chrome.footer.color',
+      ]),
+    );
+    for (const id of BUILT_IN_IDS) expect(keyPaths(requiredTheme(id).config), id).toEqual(paths);
     for (const theme of BUILT_IN_IDS.map(requiredTheme)) {
       const colors = theme.config.colors;
       expect(colors, theme.id).not.toBeInstanceOf(Array);
@@ -125,9 +147,27 @@ describe('built-in chart themes', () => {
     }
   });
 
+  it('ignores extra internal fields when comparing resolved appearance', () => {
+    const resolved = resolveTheme(requiredTheme('clarity').config);
+    const before = { ...resolved, _x: 'old' };
+    const after = { ...resolved, _x: 'new' };
+    expect(appearance(before)).toEqual(appearance(after));
+  });
+
+  it('deep-freezes every built-in config', () => {
+    for (const { config } of BUILT_IN_THEMES) {
+      expect(Object.isFrozen(config)).toBe(true);
+      expect(Object.isFrozen(config.colors)).toBe(true);
+      expect(Object.isFrozen(config.chrome?.title)).toBe(true);
+      expect(Object.isFrozen(config.fonts?.sizes)).toBe(true);
+    }
+  });
+
   it('freezes the deprecated Clarity preset at OpenChart 9.6.1', () => {
     expect(CLARITY_SNAPSHOT).toEqual(clarity);
     expect(Object.isFrozen(CLARITY_SNAPSHOT)).toBe(true);
+    expect(Object.isFrozen(CLARITY_SNAPSHOT.colors)).toBe(true);
+    expect(Object.isFrozen(CLARITY_SNAPSHOT.chrome?.eyebrow)).toBe(true);
   });
 
   it('expands Clarity without changing its light or dark drawing or reporting legacy charts as updated', () => {
@@ -160,33 +200,49 @@ describe('built-in chart themes', () => {
       ['broadsheet', broadsheet, '"Source Serif 4", Georgia, serif'],
       ['wire', wire, requiredTheme('clarity').config.fonts?.family],
     ] as const) {
-      const original = resolveTheme({ ...preset, fonts: { ...preset.fonts, family } });
+      const original = resolveTheme({
+        ...preset,
+        fonts: {
+          ...preset.fonts,
+          family,
+          sizes: { ...preset.fonts?.sizes, ...(id === 'wire' ? { axisTick: 12 } : {}) },
+        },
+      });
       const pinned = resolveTheme(requiredTheme(id).config);
       expect(appearance(pinned), id).toEqual(appearance(original));
       expect(appearance(adaptTheme(pinned)), id).toEqual(appearance(adaptTheme(original)));
     }
   });
 
-  it('gives High contrast 7:1 ink and distinguishable categorical neighbors in both schemes', () => {
-    const colors = requiredTheme('high-contrast').config.colors;
-    if (!colors || Array.isArray(colors)) throw new Error('Missing color object');
-    for (const mode of ['light', 'dark'] as const) {
-      for (const key of ['text', 'axis', 'gridline'] as const)
-        expect(
-          contrastRatio(token(colors[key], mode), token(colors.background, mode)),
-          `${mode} ${key}`,
-        ).toBeGreaterThanOrEqual(7);
-      for (const palette of [colors.categorical, colors.categoricalFill]) {
-        if (!palette || palette.length < 2) throw new Error('Missing palette');
-        for (let index = 1; index < palette.length; index++)
-          expect(
-            checkPaletteDistinguishability(
-              [token(palette[index - 1], mode), token(palette[index], mode)],
-              'deuteranopia',
-            ),
-          ).toBe(true);
+  it('gives resolved High contrast ink 7:1, every series 3:1 and distinguishes all pairs', () => {
+    const threshold = 125;
+    expect(checkPaletteDistinguishability(['#d62728', '#2ca02c'], 'deuteranopia', threshold)).toBe(
+      false,
+    );
+    const light = resolveTheme(requiredTheme('high-contrast').config);
+    for (const theme of [light, adaptTheme(light)]) {
+      for (const color of [
+        theme.colors.text,
+        theme.colors.axis,
+        theme.colors.gridline,
+        ...Object.values(theme.chrome).map((chrome) => chrome.color),
+      ])
+        expect(contrastRatio(color, theme.colors.background)).toBeGreaterThanOrEqual(7);
+      for (const palette of [theme.colors.categorical, theme.colors.categoricalFill]) {
+        for (const color of palette)
+          expect(contrastRatio(color, theme.colors.background)).toBeGreaterThanOrEqual(3);
+        expect(checkPaletteDistinguishability(palette, 'deuteranopia', threshold)).toBe(true);
       }
     }
+  });
+
+  it('keeps Wire axis labels out of the small-axis Publish check', () => {
+    const spec = { ...revenueSpec, theme: requiredTheme('wire').config };
+    const layout = compileChart(spec, { width: 640, height: 480 });
+    expect(layout.theme.fonts.sizes.axisTick).toBe(12);
+    expect(diagnoseChart(spec, layout).filter(({ code }) => code === 'type.small-axis')).toEqual(
+      [],
+    );
   });
 
   it('keeps the first High contrast series visible on the dark canvas', () => {

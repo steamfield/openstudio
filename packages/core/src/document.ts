@@ -21,14 +21,19 @@ function sortedObjectKeys(_key: string, value: unknown): unknown {
 }
 
 /**
+ * Compares JSON values, preserving array order and ignoring object key order.
+ * @throws {TypeError} When a value cannot be serialized as JSON.
+ */
+export function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a, sortedObjectKeys) === JSON.stringify(b, sortedObjectKeys);
+}
+
+/**
  * Compares rows as JSON values, preserving array order and ignoring object key order.
  * @throws {TypeError} When a row value cannot be serialized as JSON.
  */
 export function sameRows(left: DataRow[], right: DataRow[]): boolean {
-  return (
-    left.length === right.length &&
-    JSON.stringify(left, sortedObjectKeys) === JSON.stringify(right, sortedObjectKeys)
-  );
+  return left.length === right.length && sameJson(left, right);
 }
 
 function validDate(value: string): boolean {

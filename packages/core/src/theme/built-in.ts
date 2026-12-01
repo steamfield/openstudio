@@ -1,9 +1,17 @@
-/** The built-ins pin OpenChart 9.6.1's editor-exposed settings, including both color schemes. */
+/** The built-ins pin OpenChart 9.6.1's config settings, including both color schemes. */
 import { mergeThemeConfig, type ThemeConfig } from '@opendata-ai/openchart-core';
 import type { StudioTheme } from './types';
 
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 /** The deprecated preset stays exact for legacy chart detection. */
-export const CLARITY_SNAPSHOT: Readonly<ThemeConfig> = Object.freeze({
+export const CLARITY_SNAPSHOT: Readonly<ThemeConfig> = deepFreeze({
   colors: {
     background: {
       light: '#ffffff',
@@ -24,7 +32,7 @@ export const CLARITY_SNAPSHOT: Readonly<ThemeConfig> = Object.freeze({
   },
 });
 
-/** Explicit Clarity settings; these do not follow future engine defaults. */
+/** Explicit settings; these do not follow future engine defaults. */
 const CLARITY_CONFIG: ThemeConfig = {
   colors: {
     categorical: [
@@ -102,13 +110,73 @@ const CLARITY_CONFIG: ThemeConfig = {
       light: 'rgba(0,0,0,0.05)',
       dark: 'rgba(255,255,255,0.06)',
     },
+    gridlineZero: {
+      light: 'rgba(0,0,0,0.22)',
+      dark: 'rgba(255,255,255,0.24)',
+    },
+    mapInteriorBorder: {
+      light: 'rgba(0,0,0,0.14)',
+      dark: 'rgba(255,255,255,0.18)',
+    },
+    mapOutlineBorder: {
+      light: 'rgba(0,0,0,0.40)',
+      dark: 'rgba(255,255,255,0.38)',
+    },
+    hairline: {
+      light: 'rgba(0,0,0,0.14)',
+      dark: 'rgba(255,255,255,0.14)',
+    },
     axis: {
       light: '#52525b',
       dark: '#a1a1aa',
     },
+    annotationFill: {
+      light: 'rgba(0,0,0,0.04)',
+      dark: 'rgba(255,255,255,0.06)',
+    },
+    annotationText: {
+      light: '#71717a',
+      dark: '#a1a1aa',
+    },
+    annotationLabel: {
+      light: '#333333',
+      dark: '#d1d5db',
+    },
+    annotationMuted: {
+      light: '#6b7280',
+      dark: '#9ca3af',
+    },
     muted: {
       light: '#d4d4d8',
       dark: '#52525b',
+    },
+    annotationLeader: {
+      light: '#8f8f8f',
+      dark: '#9aa0a6',
+    },
+    annotationRule: {
+      light: '#888888',
+      dark: '#9ca3af',
+    },
+    annotationRangeFill: {
+      light: '#f0c040',
+      dark: '#f0c040',
+    },
+    annotationMarkerFill: {
+      light: '#ffffff',
+      dark: '#09090b',
+    },
+    annotationPlate: {
+      light: '#ffffff',
+      dark: '#09090b',
+    },
+    positive: {
+      light: '#15803d',
+      dark: '#4ade80',
+    },
+    negative: {
+      light: '#dc2626',
+      dark: '#f87171',
     },
   },
   fonts: {
@@ -201,237 +269,327 @@ const CLARITY_CONFIG: ThemeConfig = {
       lineHeight: 1.4,
     },
   },
+  rule: null,
+  borderRadius: 8,
+  seriesStrategy: 'palette',
 };
-
-const BROADSHEET_CONFIG: ThemeConfig = {
-  ...mergeThemeConfig(CLARITY_CONFIG, {
-    colors: {
-      categorical: [
-        {
-          light: '#1d5f8a',
-          dark: '#5e9fd6',
-        },
-        {
-          light: '#e3120b',
-          dark: '#f4655a',
-        },
-        {
-          light: '#7fb0d3',
-          dark: '#93c2e2',
-        },
-        {
-          light: '#e0a63b',
-          dark: '#e0b267',
-        },
-        {
-          light: '#3a8a6e',
-          dark: '#4fb093',
-        },
-        {
-          light: '#8c8680',
-          dark: '#9aa1a8',
-        },
-      ],
-      categoricalFill: [
-        {
-          light: '#3b7097',
-          dark: '#80b5e3',
-        },
-        {
-          light: '#ee493a',
-          dark: '#ec5b50',
-        },
-        {
-          light: '#97c2e2',
-          dark: '#acd3eb',
-        },
-        {
-          light: '#efbb64',
-          dark: '#c6ad55',
-        },
-        {
-          light: '#579a81',
-          dark: '#5bd2ac',
-        },
-        {
-          light: '#9e9893',
-          dark: '#b4b9bf',
-        },
-      ],
-      background: {
-        light: '#fffdf9',
-        dark: '#12181f',
+const BROADSHEET_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
+  colors: {
+    categorical: [
+      {
+        light: '#1d5f8a',
+        dark: '#5e9fd6',
       },
-      text: {
-        light: '#1a1714',
-        dark: '#e9ebe6',
+      {
+        light: '#e3120b',
+        dark: '#f4655a',
       },
-      gridline: {
-        light: 'rgba(26,23,20,0.08)',
-        dark: 'rgba(233,235,230,0.07)',
+      {
+        light: '#7fb0d3',
+        dark: '#93c2e2',
       },
-      hairline: {
-        light: 'rgba(26,23,20,0.28)',
-        dark: 'rgba(233,235,230,0.28)',
+      {
+        light: '#e0a63b',
+        dark: '#e0b267',
       },
-      axis: {
-        light: '#6b645c',
-        dark: '#9aa4ad',
+      {
+        light: '#3a8a6e',
+        dark: '#4fb093',
       },
-      annotationFill: {
-        light: 'rgba(26,23,20,0.05)',
-        dark: 'rgba(233,235,230,0.07)',
+      {
+        light: '#8c8680',
+        dark: '#9aa1a8',
       },
-      annotationText: {
-        light: '#6b645c',
-        dark: '#9aa4ad',
+    ],
+    categoricalFill: [
+      {
+        light: '#3b7097',
+        dark: '#80b5e3',
       },
+      {
+        light: '#ee493a',
+        dark: '#ec5b50',
+      },
+      {
+        light: '#97c2e2',
+        dark: '#acd3eb',
+      },
+      {
+        light: '#efbb64',
+        dark: '#c6ad55',
+      },
+      {
+        light: '#579a81',
+        dark: '#5bd2ac',
+      },
+      {
+        light: '#9e9893',
+        dark: '#b4b9bf',
+      },
+    ],
+    background: {
+      light: '#fffdf9',
+      dark: '#12181f',
     },
-    fonts: {
-      sizes: {
-        title: 24,
-        subtitle: 14,
-        body: 13,
-        small: 11,
-      },
-      family: '"Source Serif 4", Georgia, serif',
+    text: {
+      light: '#1a1714',
+      dark: '#e9ebe6',
     },
-    spacing: {
-      padding: 20,
-      chromeGap: 8,
-      chromeToChart: 16,
-      chartToFooter: 12,
+    gridline: {
+      light: 'rgba(26,23,20,0.08)',
+      dark: 'rgba(233,235,230,0.07)',
     },
-    chrome: {
-      eyebrow: {
-        color: {
-          light: '#e3120b',
-          dark: '#f4463f',
-        },
-        fontSize: 11,
-        fontWeight: 700,
-      },
-      title: {
-        fontWeight: 700,
-        lineHeight: 1.18,
-        fontSize: 24,
-        color: { light: '#09090b', dark: '#e9ebe6' },
-      },
-      subtitle: {
-        fontWeight: 400,
-        lineHeight: 1.45,
-      },
-      source: {
-        fontSize: 11,
-      },
-      byline: { fontSize: 11 },
-      footer: { fontSize: 11 },
+    hairline: {
+      light: 'rgba(26,23,20,0.28)',
+      dark: 'rgba(233,235,230,0.28)',
     },
-    rule: {
+    axis: {
+      light: '#6b645c',
+      dark: '#9aa4ad',
+    },
+    annotationFill: {
+      light: 'rgba(26,23,20,0.05)',
+      dark: 'rgba(233,235,230,0.07)',
+    },
+    annotationText: {
+      light: '#6b645c',
+      dark: '#9aa4ad',
+    },
+    annotationMarkerFill: {
+      light: '#fffdf9',
+      dark: '#12181f',
+    },
+    annotationPlate: {
+      light: '#fffdf9',
+      dark: '#12181f',
+    },
+  },
+  fonts: {
+    family: '"Source Serif 4", Georgia, serif',
+    sizes: {
+      title: 24,
+      small: 11,
+    },
+  },
+  spacing: {
+    chromeGap: 8,
+  },
+  chrome: {
+    eyebrow: {
+      fontWeight: 700,
       color: {
         light: '#e3120b',
         dark: '#f4463f',
       },
-      width: 40,
-      thickness: 3,
     },
-    borderRadius: 0,
-  }),
-};
-const WIRE_CONFIG: ThemeConfig = {
-  ...mergeThemeConfig(CLARITY_CONFIG, {
-    colors: {
-      background: {
-        light: '#ffffff',
-        dark: '#0a0a0a',
+    title: {
+      fontSize: 24,
+      fontWeight: 700,
+      color: {
+        light: '#09090b',
+        dark: '#e9ebe6',
       },
-      text: {
-        light: '#171717',
+      lineHeight: 1.18,
+    },
+    source: {
+      fontSize: 11,
+    },
+    byline: {
+      fontSize: 11,
+    },
+    footer: {
+      fontSize: 11,
+    },
+  },
+  rule: {
+    color: {
+      light: '#e3120b',
+      dark: '#f4463f',
+    },
+    width: 40,
+    thickness: 3,
+  },
+  borderRadius: 0,
+});
+// Wire uses 12px axis labels to meet the engine's Publish check.
+const WIRE_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
+  colors: {
+    background: {
+      light: '#ffffff',
+      dark: '#0a0a0a',
+    },
+    text: {
+      light: '#171717',
+      dark: '#ededed',
+    },
+    gridline: {
+      light: 'rgba(0,0,0,0.06)',
+      dark: 'rgba(255,255,255,0.06)',
+    },
+    axis: {
+      light: '#737373',
+      dark: '#a3a3a3',
+    },
+    annotationMarkerFill: {
+      light: '#ffffff',
+      dark: '#0a0a0a',
+    },
+    annotationPlate: {
+      light: '#ffffff',
+      dark: '#0a0a0a',
+    },
+  },
+  fonts: {
+    sizes: {
+      title: 16,
+      subtitle: 12,
+      body: 11,
+      small: 10,
+    },
+  },
+  spacing: {
+    padding: 12,
+    chromeGap: 2,
+    chromeToChart: 4,
+    chartToFooter: 4,
+  },
+  chrome: {
+    eyebrow: {
+      color: {
+        light: '#06b6d4',
+        dark: '#06b6d4',
+      },
+    },
+    title: {
+      fontSize: 16,
+      color: {
+        light: '#09090b',
         dark: '#ededed',
       },
-      gridline: {
-        light: 'rgba(0,0,0,0.06)',
-        dark: 'rgba(255,255,255,0.06)',
+      lineHeight: 1.25,
+    },
+    subtitle: {
+      fontSize: 12,
+      lineHeight: 1.3,
+    },
+    source: {
+      fontSize: 10,
+    },
+    byline: {
+      fontSize: 10,
+    },
+    footer: {
+      fontSize: 10,
+    },
+  },
+  borderRadius: 2,
+});
+const HIGH_CONTRAST_CONFIG = mergeThemeConfig(CLARITY_CONFIG, {
+  colors: {
+    categorical: [
+      {
+        light: '#000000',
+        dark: '#ffffff',
       },
-      axis: {
-        light: '#737373',
-        dark: '#a3a3a3',
+      {
+        light: '#447744',
+        dark: '#447744',
+      },
+      {
+        light: '#ff0000',
+        dark: '#ff0000',
+      },
+      {
+        light: '#9977ff',
+        dark: '#9977ff',
+      },
+      {
+        light: '#0044ff',
+        dark: '#0044ff',
+      },
+      {
+        light: '#ff4499',
+        dark: '#ff4499',
+      },
+    ],
+    categoricalFill: [
+      {
+        light: '#000000',
+        dark: '#ffffff',
+      },
+      {
+        light: '#447744',
+        dark: '#447744',
+      },
+      {
+        light: '#ff0000',
+        dark: '#ff0000',
+      },
+      {
+        light: '#9977ff',
+        dark: '#9977ff',
+      },
+      {
+        light: '#0044ff',
+        dark: '#0044ff',
+      },
+      {
+        light: '#ff4499',
+        dark: '#ff4499',
+      },
+    ],
+    text: {
+      light: '#000000',
+      dark: '#ffffff',
+    },
+    gridline: {
+      light: '#555555',
+      dark: '#dddddd',
+    },
+    axis: {
+      light: '#333333',
+      dark: '#eeeeee',
+    },
+  },
+  chrome: {
+    eyebrow: {
+      color: {
+        light: '#333333',
+        dark: '#eeeeee',
       },
     },
-    fonts: {
-      family:
-        '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      sizes: {
-        title: 16,
-        subtitle: 12,
-        body: 11,
-        small: 10,
-        axisTick: 10,
-      },
-      weights: {
-        normal: 400,
-        medium: 500,
-        semibold: 600,
-        bold: 700,
+    title: {
+      color: {
+        light: '#000000',
+        dark: '#ffffff',
       },
     },
-    spacing: {
-      padding: 12,
-      chromeGap: 2,
-      chromeToChart: 4,
-      chartToFooter: 4,
-    },
-    chrome: {
-      eyebrow: { color: { light: '#06b6d4', dark: '#06b6d4' } },
-      title: {
-        fontWeight: 600,
-        lineHeight: 1.25,
-        fontSize: 16,
-        color: { light: '#09090b', dark: '#ededed' },
+    subtitle: {
+      color: {
+        light: '#333333',
+        dark: '#eeeeee',
       },
-      subtitle: {
-        fontWeight: 400,
-        lineHeight: 1.3,
-        fontSize: 12,
+    },
+    source: {
+      color: {
+        light: '#333333',
+        dark: '#eeeeee',
       },
-      source: {
-        fontSize: 10,
+    },
+    byline: {
+      color: {
+        light: '#333333',
+        dark: '#eeeeee',
       },
-      byline: { fontSize: 10 },
-      footer: { fontSize: 10 },
     },
-    borderRadius: 2,
-  }),
-};
-const HIGH_CONTRAST_CONFIG: ThemeConfig = {
-  ...mergeThemeConfig(CLARITY_CONFIG, {
-    colors: {
-      categorical: [
-        { light: '#000000', dark: '#ffffff' },
-        '#0072b2',
-        '#e69f00',
-        '#cc79a7',
-        '#009e73',
-        '#f0e442',
-      ],
-      categoricalFill: [
-        { light: '#000000', dark: '#ffffff' },
-        '#0072b2',
-        '#e69f00',
-        '#cc79a7',
-        '#009e73',
-        '#f0e442',
-      ],
-      text: { light: '#000000', dark: '#ffffff' },
-      axis: { light: '#333333', dark: '#eeeeee' },
-      gridline: { light: '#555555', dark: '#dddddd' },
+    footer: {
+      color: {
+        light: '#333333',
+        dark: '#eeeeee',
+      },
     },
-    chrome: {
-      title: { color: { light: '#000000', dark: '#ffffff' } },
-      source: { color: { light: '#333333', dark: '#eeeeee' } },
-    },
-  }),
-};
+  },
+});
 
 /** The built-in themes, in BUILT_IN_IDS order. */
 export const BUILT_IN_THEMES: readonly StudioTheme[] = [
@@ -439,13 +597,17 @@ export const BUILT_IN_THEMES: readonly StudioTheme[] = [
   { id: 'broadsheet', name: 'Broadsheet', config: BROADSHEET_CONFIG },
   { id: 'wire', name: 'Wire', config: WIRE_CONFIG },
   { id: 'high-contrast', name: 'High contrast', config: HIGH_CONTRAST_CONFIG },
-].map((theme) => ({
-  ...theme,
-  format: 'openstudio-theme',
-  version: 1,
-  fonts: [],
-  footer: { attribution: true },
-}));
+].map((theme) => {
+  if (!theme.config) throw new Error('A built-in theme must have a config.');
+  return {
+    ...theme,
+    config: deepFreeze(theme.config),
+    format: 'openstudio-theme',
+    version: 1,
+    fonts: [],
+    footer: { attribution: true },
+  };
+});
 
 /** The built-in theme with this id, if any. */
 export function builtInTheme(id: string): StudioTheme | undefined {

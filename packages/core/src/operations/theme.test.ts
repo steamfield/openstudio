@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { revenueSpec } from '../../samples/patterns';
 import { newProject } from '../project';
-import { withTheme } from '../theme/chart-theme';
 import { parseTheme, ThemeFormatError } from '../theme/parse';
 import type { ThemeInput } from '../theme/types';
 import { applyOperation } from './apply';
@@ -20,7 +19,15 @@ describe('theme.apply', () => {
   it('applies a resolved theme with its label and keeps forced dark mode', () => {
     expect(
       applyOperation(project, { name: 'theme.apply', input: { theme: herald } }, context),
-    ).toEqual({ ok: true, project: withTheme(project, herald), label: 'Apply theme “Herald”' });
+    ).toEqual({
+      ok: true,
+      project: {
+        ...project,
+        theme: { darkMode: 'force', ref: { id: 'herald', name: 'Herald' } },
+        spec: { ...project.spec, theme: { fonts: { family: 'Herald' } }, watermark: false },
+      },
+      label: 'Apply theme “Herald”',
+    });
   });
 
   it('wraps a theme format refusal with the same field message', () => {
@@ -38,7 +45,8 @@ describe('theme.apply', () => {
     expect(!result.ok && result.cause).toBeInstanceOf(OperationInputError);
   });
 
-  it('refuses a config rejected by OpenChart for the chart', () => {
+  it('refuses a config rejected by OpenChart without changing the project', () => {
+    const before = structuredClone(project);
     const result = applyOperation(
       project,
       {
@@ -47,8 +55,14 @@ describe('theme.apply', () => {
       },
       context,
     );
-    expect(result).toMatchObject({ ok: false, reason: 'invalid' });
-    expect(!result.ok && result.message).toContain('theme');
+    expect(result).toEqual({
+      ok: false,
+      reason: 'input',
+      message:
+        'The theme\'s "config.chrome.title" field was removed in v9. Use a { color } object. Run migrateSpecV8 on older documents before compiling.',
+    });
+    expect(!result.ok && result.cause).toBeInstanceOf(OperationInputError);
+    expect(project).toEqual(before);
   });
 });
 
