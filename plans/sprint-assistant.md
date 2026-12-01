@@ -222,7 +222,7 @@ Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest,
 | c | M | packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/anthropic-regressions.test.ts | | packages/assistant/src/adapters/anthropic-messages.test.ts | codex:gpt-6.1-sol | merged | foreman/assistant-2c | |
 | d | M | packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-regressions.test.ts | | packages/assistant/src/adapters/gemini.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2d | |
 | e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | merged | foreman/assistant-2e | |
-| f | M | packages/assistant/eval/, package.json | | | codex:gpt-6.1-sol | pending | | |
+| f | M | packages/assistant/eval/, package.json | | | codex:gpt-6.1-sol | running | foreman/assistant-2f | |
 
 Phase 2 contracts (scaffold writes these; lanes implement, never change them without asking):
 
