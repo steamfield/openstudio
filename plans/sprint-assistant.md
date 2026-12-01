@@ -380,7 +380,7 @@ export function parseAssistantRecord(value: unknown): AssistantRecord;          
 // get() returns it when stored. It is never part of `body`, list(), getMeta(), backups, bundles or embeds.
 
 // apps/web/src/editor/commands/run-operation.ts (3/d)
-export interface AssistantReply { id: string; firstLabel?: string }
+export interface AssistantReply { readonly id: string; recorded: boolean } // applyAssistantCall sets recorded once a call changes history
 export function applyAssistantCall(deps: CommandDeps, call: OperationCall, reply: AssistantReply): ApplyOutcome;  // ApplyOutcome from @openstudio/assistant
 export function undoAssistantReply(deps: CommandDeps, replyId: string): boolean;  // undoes only when the newest entry is that reply's open group
 // state.ts: { type: 'editGroupClosed'; group?: string }; core history.ts: closeGroup(history, group?)
@@ -439,7 +439,7 @@ Phase 3 test cases:
 
 - Goal: one undo step per reply: `applyAssistantCall`, `undoAssistantReply`, grouped close in history and state, `DraftTextField` closing only its own group.
 - Interface: the contract above; `applyOperationResult` stays for every other caller. This lane touches the single-writer invariant: `one-path.test.ts` must still pass and must accept `applyAssistantCall` as a path through `applyOperationResult`'s commit, not a second writer.
-- Behavior: the grouped-undo test cases. Labels: each call labelled against the present project; the recorded label is `'Assistant: ' + (reply.firstLabel ?? label)`.
+- Behavior: the grouped-undo test cases. Labels: each call labelled against the present project; the recorded label is the open reply entry's label, or `'Assistant: ' + label` when the call opens the entry (so a call that returns the project to the entry's start, or changes nothing, never names the next entry). A reply whose group was closed between its calls (manual edit, field edit, undo, import, outside change) records its later calls under `'assistant:' + id + ':split'`, so `undoAssistantReply` refuses instead of undoing part of it.
 - Mutations: `closeGroup` ignoring the id; label taken from the newest call; `undoAssistantReply` undoing a manual edit.
 - Done when: `bunx vitest run packages/core/src/history apps/web/src/editor/commands --project core --project web-browser` and `bun run typecheck` pass.
 
@@ -531,3 +531,4 @@ Depends on: phase 4
 - 2026-12-01: Phase 3 scaffold part 1 (5d4a826); lanes 3/a, 3/b, 3/c, 3/f started on sol; phase 2 scaffold running on neon (assistant-s2). 3/d and 3/e wait for the phase 2 scaffold, which declares ApplyOutcome.
 - 2026-12-01: Lane 3/c merged. The callback is a second Vite entry (`openrouter-callback.html` plus `keys/openrouter-callback.ts`) under the same strict policy; the handback's modulePreload filter was dropped as unneeded. Signin and CSP e2e pass at the default path and `/openstudio/`.
 - 2026-12-01: Locked adapter tests merged (101 tests across the three adapters and the SSE harness, 73 documented fixtures). All 95 adapter tests fail on the stubs with `not implemented`; lint and typecheck clean.
+- 2026-12-01: 3/d review decision: `AssistantReply.firstLabel` dropped; the label comes from the open entry, and `reply.recorded` (set by applyAssistantCall) marks a reply that has changed history so a split reply records under `assistant:<id>:split` and whole-reply undo refuses. Followup with nine review fixes sent to 3/d.
