@@ -19,7 +19,7 @@ import type { CreateRenderer, Renderer } from './renderer';
 
 /** How a mounted visualization behaves and whom it tells about draws, edits and selection. */
 export interface MountOptions {
-  /** Owned here and set by RFC 10; the editor passes 'off' until then. */
+  /** The project's dark mode (RFC 10). Image exports pass 'off' for 'auto', since no reader's device is known. */
   darkMode: DarkMode;
   /** Charts: read, select or edit. Tables: 'select' is column select. Maps: read only. */
   interaction: 'read' | 'select' | 'edit';
