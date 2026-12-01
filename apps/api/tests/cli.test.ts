@@ -134,6 +134,36 @@ async function assetsIn(folder: string) {
   return assets;
 }
 
+test.each([
+  '--version',
+  '-v',
+])('%s prints the workspace version before local startup', async (flag) => {
+  const folder = await temp();
+  const child = spawn(process.execPath, [resolve(import.meta.dirname, '../src/bin.ts'), flag], {
+    cwd: folder,
+    env: { ...process.env, OPENSTUDIO_ASSETS: join(folder, 'missing') },
+  });
+  processes.push(child);
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (text: string) => {
+    stdout += text;
+  });
+  child.stderr.setEncoding('utf8').on('data', (text: string) => {
+    stderr += text;
+  });
+  const status = await new Promise<number | null>((done, reject) => {
+    child.once('error', reject);
+    child.once('close', done);
+  });
+  expect({ status, stdout, stderr, files: await readdir(folder) }).toEqual({
+    status: 0,
+    stdout: `${APP_VERSION}\n`,
+    stderr: '',
+    files: [],
+  });
+});
+
 test('local arguments default to HOME/OpenStudio and the fixed loopback port', () => {
   expect(parseLocalArgs(['local'], { HOME: '/home/author' })).toEqual({
     folder: '/home/author/OpenStudio',

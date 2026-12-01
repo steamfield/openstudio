@@ -1,6 +1,6 @@
 /** Local-mode command, filesystem setup and process lifecycle. */
 import { spawn } from 'node:child_process';
-import { constants } from 'node:fs';
+import { constants, existsSync } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -11,6 +11,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { recordFor } from '@openstudio/library/chart-record';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type AppOptions, createApp } from './app';
+import type { AssetSource } from './assets';
 import { createFileStore, type FileStore } from './file-store/file-store';
 import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
@@ -179,7 +180,7 @@ function openEditor(url: string): void {
   child.unref();
 }
 
-async function main(): Promise<void> {
+async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
   const logger = createLogger('warn', {
     write: (line: string) => {
@@ -208,9 +209,7 @@ async function main(): Promise<void> {
       );
     });
     const assets: AppOptions['assets'] =
-      args.devProxy === undefined
-        ? { dir: process.env.OPENSTUDIO_ASSETS || resolve(import.meta.dirname, '../../web/dist') }
-        : { devProxy: args.devProxy };
+      args.devProxy === undefined ? localAssets(embedded) : { devProxy: args.devProxy };
     if ('dir' in assets) await checkAssets(assets.dir);
     const app = createApp({
       mode: 'local',
@@ -326,11 +325,28 @@ function logFailure(error: unknown, message: string): void {
   );
 }
 
-if (import.meta.main) {
-  main().catch((error: unknown) => {
+function localAssets(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): AssetSource {
+  if (process.env.OPENSTUDIO_ASSETS) return { dir: process.env.OPENSTUDIO_ASSETS };
+  if (embedded !== undefined) return { embedded };
+  const bundled = resolve(import.meta.dirname, 'web');
+  return {
+    dir: existsSync(join(bundled, 'index.html'))
+      ? bundled
+      : resolve(import.meta.dirname, '../../web/dist'),
+  };
+}
+
+export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
+  if (process.argv.length === 3 && ['--version', '-v'].includes(process.argv[2])) {
+    process.stdout.write(`${APP_VERSION}\n`);
+    return;
+  }
+  await main(embedded).catch((error: unknown) => {
     if (error instanceof UsageError || error instanceof FolderLockedError)
       process.stderr.write(`${error.message}\n`);
     else logFailure(error, 'local server failed');
     process.exitCode = 1;
   });
 }
+
+if (import.meta.main) await run();

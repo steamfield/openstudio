@@ -26,17 +26,18 @@
     "apps/api": {
       "name": "@opendata-ai/openstudio",
       "version": "0.1.0",
-      "dependencies": {
+      "bin": {
+        "openstudio": "dist/main.js",
+      },
+      "devDependencies": {
         "@hono/zod-openapi": "catalog:",
+        "@opendata-ai/openchart-vanilla": "catalog:",
         "@openstudio/core": "workspace:*",
         "@openstudio/library": "workspace:*",
+        "@types/bun": "catalog:",
         "hono": "catalog:",
         "pino": "catalog:",
         "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@opendata-ai/openchart-vanilla": "catalog:",
-        "@types/bun": "catalog:",
       },
     },
     "apps/web": {
