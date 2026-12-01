@@ -18,12 +18,16 @@ export function describeChartStore(
       };
     };
   },
-  make: () => Promise<ChartStore> | ChartStore,
+  make: (env: { now: () => number }) => Promise<ChartStore> | ChartStore,
   variant: 'caller-meta' | 'derived-meta',
 ): void {
   const { describe, it, expect } = api;
+  // The suite owns the clock: derived-meta stores take updatedAt from it, so the derived-meta
+  // cases pass their own settable clock to make.
+  const createStore = () => make({ now: () => 1_000 });
+  // Shared cases compare bodies with what the store returned after the put, because a
+  // derived-meta store may write different bytes (the file store pretty-prints).
   describe('shared core', () => {
-    const createStore = make;
     it('reads metadata alone, deleted charts included, and null for an unknown id', async () => {
       const store = await createStore();
       expect(await store.getMeta('chart-1')).toBeNull();
@@ -46,12 +50,14 @@ export function describeChartStore(
         const store = await createStore();
         const record = chartFixture();
         const current = await store.put(record);
+        const stored = await store.get(current.id);
         const put = store.put(chartFixture(current.id, { title: 'Another tab' }), {
           expectedRevision,
         });
         await expect(put).rejects.toBeInstanceOf(StaleWriteError);
         await expect(put).rejects.toMatchObject({ current });
-        expect(await store.get(current.id)).toEqual({ meta: current, body: record.body });
+        expect(stored?.meta).toEqual(current);
+        expect(await store.get(current.id)).toEqual(stored);
       });
     }
 
@@ -64,34 +70,18 @@ export function describeChartStore(
       expect(await store.get(record.meta.id)).toBeNull();
     });
 
-    it('lists metadata newest first, excluding deleted charts unless requested', async () => {
-      const store = await createStore();
-      const old = await store.put(chartFixture('old', { updatedAt: 10 }));
-      const removed = await store.put(chartFixture('removed', { updatedAt: 20 }));
-      const recent = await store.put(chartFixture('recent', { updatedAt: 30 }));
-      await store.delete(removed.id, 40);
-      expect(await store.list()).toEqual([recent, old]);
-      expect((await store.list({ includeDeleted: true })).map(({ id }) => id)).toEqual([
-        recent.id,
-        removed.id,
-        old.id,
-      ]);
-    });
-
     it('advances revisions on delete and restore and retains the same body', async () => {
       const store = await createStore();
       const record = chartFixture();
       const meta = await store.put(record);
+      const { body } = (await store.get(meta.id))!;
       await store.delete(meta.id, 200);
       expect(await store.get(meta.id)).toEqual({
         meta: { ...meta, deletedAt: 200, revision: 2 },
-        body: record.body,
+        body,
       });
       await store.restore(meta.id);
-      expect(await store.get(meta.id)).toEqual({
-        meta: { ...meta, revision: 3 },
-        body: record.body,
-      });
+      expect(await store.get(meta.id)).toEqual({ meta: { ...meta, revision: 3 }, body });
     });
 
     it('rejects a conditional write against deleted metadata and only restore clears deletion', async () => {
@@ -136,22 +126,33 @@ export function describeChartStore(
       const record = chartFixture();
       const original = await store.put(record);
       const expected = { ...original };
+      const { body } = (await store.get(record.meta.id))!;
       original.title = 'put result changed';
       const result = (await store.get(record.meta.id))!;
       result.meta.title = 'get result changed';
       result.body = '{}';
       (await store.getMeta(record.meta.id))!.title = 'getMeta result changed';
       (await store.list())[0].title = 'list result changed';
-      expect(await store.get(record.meta.id)).toEqual({
-        meta: expected,
-        body: record.body,
-      });
+      expect(await store.get(record.meta.id)).toEqual({ meta: expected, body });
     });
   });
 
   if (variant === 'derived-meta') throw new Error('derived-meta cases land in phase 2');
   describe('caller meta', () => {
-    const createStore = make;
+    it('lists metadata newest first, excluding deleted charts unless requested', async () => {
+      const store = await createStore();
+      const old = await store.put(chartFixture('old', { updatedAt: 10 }));
+      const removed = await store.put(chartFixture('removed', { updatedAt: 20 }));
+      const recent = await store.put(chartFixture('recent', { updatedAt: 30 }));
+      await store.delete(removed.id, 40);
+      expect(await store.list()).toEqual([recent, old]);
+      expect((await store.list({ includeDeleted: true })).map(({ id }) => id)).toEqual([
+        recent.id,
+        removed.id,
+        old.id,
+      ]);
+    });
+
     it('returns null for an unknown id and reads back metadata and body after a put', async () => {
       const store = await createStore();
       const record = chartFixture();

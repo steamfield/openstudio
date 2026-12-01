@@ -42,7 +42,6 @@ it('registers the shared core before refusing the derived metadata variant', () 
     'refuses a write at revision 0 and leaves the stored record intact',
     'refuses a write at revision null and leaves the stored record intact',
     'reports null metadata when the expected revision belongs to a missing chart',
-    'lists metadata newest first, excluding deleted charts unless requested',
     'advances revisions on delete and restore and retains the same body',
     'rejects a conditional write against deleted metadata and only restore clears deletion',
     'purges both parts of only charts deleted before the cutoff',

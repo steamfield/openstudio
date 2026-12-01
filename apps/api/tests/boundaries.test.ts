@@ -48,6 +48,8 @@ test.each([
   ['src/routes/x.ts', 'export const r = new OpenAPIHono();', 'createRouter()'],
   ['src/routes/x.ts', 'app.get("/v1/things", (c) => c.json([]));', 'createRoute()'],
   ['src/routes/x.ts', 'export const h = async (c) => c.req.json();', 'c.req.valid()'],
+  ['src/routes/x.ts', 'export const h = async (c) => c.req.text();', 'c.req.valid()'],
+  ['src/routes/charts.ts', 'export const h = async (c) => c.req.json();', 'c.req.valid()'],
 ])('%s: %s is rejected', (path, source, pointer) => {
   const messages = pluginMessages(path, source);
   expect(messages).toHaveLength(1);
@@ -66,6 +68,7 @@ test.each([
   ['src/router.ts', 'export const r = new OpenAPIHono();'],
   ['src/routes/x.ts', 'export const note = await store.get(id);'],
   ['src/routes/x.ts', 'export const h = (c) => c.req.valid("json");'],
+  ['src/routes/charts.ts', 'export const h = async (c) => c.req.text();'],
   ['scripts/x.ts', 'console.log("outside src");'],
   ['src/config.test.ts', 'import { expect } from "bun:test";'],
 ])('%s: %s is allowed', (path, source) => {

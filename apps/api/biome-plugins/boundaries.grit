@@ -63,6 +63,11 @@ or {
     `$c.req.text()`
   } as $b where {
     $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
+    // PUT /charts/:id carries raw project text, which zod-openapi cannot validate as a body.
+    or {
+      $b <: not `$c.req.text()`,
+      $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/routes/charts\.ts"
+    },
     register_diagnostic(span=$b, message="Declare the body in createRoute() and read it with c.req.valid(); the validator parses it and answers bad input with the error envelope.")
   }
 }
