@@ -43,6 +43,7 @@ jobs:
           bun run lint
           bun run typecheck
           bun run test
+          bun run test:server
       - name: Build and test the nested deployment in every browser profile
         env:
           STUDIO_TEST_BASE_PATH: /openstudio/

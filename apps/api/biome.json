@@ -1,0 +1,41 @@
+{
+  "root": false,
+  "plugins": ["./biome-plugins/boundaries.grit"],
+  "linter": {
+    "rules": {
+      "style": {
+        "useImportType": "error",
+        "useExportType": "error",
+        "noNestedTernary": "error",
+        "noNonNullAssertion": "error"
+      },
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 15
+          }
+        },
+        "useMaxParams": "error"
+      },
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUndeclaredDependencies": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      },
+      "recommended": true
+    }
+  },
+  "extends": "//",
+  "files": {
+    "includes": ["**", "!dist", "!node_modules"]
+  }
+}
