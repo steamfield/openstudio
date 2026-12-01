@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.10/shared/scripts/plan_graph.py
-Status: RUNNING. Started: 2026-12-01 from main at ada0d34 (RFC 10 phase 1 merged). Timebox: none. Landing branch: deliver/local-mode.
+Status: RUNNING. Started: 2026-12-01 from main at ada0d34 (RFC 10 phase 1 merged). Timebox: none. Landing branch: deliver/local-mode. Progress: phase 1 done (tag `local-mode-phase-1`, 2026-12-01); phase 2 next.
 Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e` (about 260s), or `rr gate` once `.rr.yaml` gains the `test:server` task. Filtered tests: `bunx vitest run <path or pattern>`; server suites `bun test <path>`; one Playwright spec: `bunx playwright test e2e/<name>.spec.ts`. Typecheck: `bun run typecheck`.
 Runner: `rr gate` for the full gate; plain commands inside lanes.
 Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromium`.
@@ -121,6 +121,7 @@ The stack import, the scaffold's first commit, as RFC 16 "Scaffolding" says: `st
 Demo: `bun run build && bun apps/api/src/main.ts local /tmp/os-demo --no-open` prints the four start lines; `http://127.0.0.1:6170/` opens the editor (still on IndexedDB, since no HTTP store exists yet) and its HTML carries the `openstudio-server` meta tag; `curl -H 'Host: evil.example' http://127.0.0.1:6170/` gets 421; a second start on 6170 prints the port refusal; `bun run test:server` and the full gate pass.
 Checkpoint: none (no timebox)
 Scaffold: 3155df9
+Tag: local-mode-phase-1
 Test cases:
 - The full gate passes with every existing test; none skipped, none deleted; the moved tests keep their assertions (only imports change).
 - `describeChartStore` with the caller-meta variant passes for the memory store (Vitest, `packages/library`) and for IndexedDB (Vitest, `apps/web/src/store/contract.test.ts`), asserting everything today's `contract.test.ts` asserts.
