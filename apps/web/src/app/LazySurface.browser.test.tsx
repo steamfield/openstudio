@@ -152,12 +152,31 @@ test('a stable loader preserves surface state across prop updates and a new load
   await view.rerender(<LazySurface load={load} props={{ title: 'Updated assistant' }} />);
   await expect
     .element(view.getByRole('region', { name: 'Updated assistant' }))
-    .toMatchTextContent('EditedEdit surface');
+    .toMatchTextContent(/^EditedEdit surface$/);
+  function Suggestions({ title }: { title: string }) {
+    return <Panel title={title} />;
+  }
   const replacement = async (): Promise<{ default: ComponentType<{ title: string }> }> => ({
-    default: Panel,
+    default: Suggestions,
   });
   await view.rerender(<LazySurface load={replacement} props={{ title: 'Suggestions' }} />);
   await expect
     .element(view.getByRole('region', { name: 'Suggestions' }))
     .toMatchTextContent(/^ReadyEdit surface$/);
+});
+
+test('changing the loader clears a failed import and shows the replacement surface', async () => {
+  prepare();
+  const loadA = async (): Promise<{ default: typeof Panel }> => {
+    throw new Error('Assistant import failed');
+  };
+  const loadB = async () => ({ default: Panel });
+  const view = await render(<LazySurface load={loadA} props={{ title: 'Assistant' }} />);
+  await expect.element(view.getByRole('status')).toMatchTextContent(FAILED_NOTICE);
+  await view.rerender(<LazySurface load={loadB} props={{ title: 'Suggestions' }} />);
+  await expect
+    .element(view.getByRole('region', { name: 'Suggestions' }))
+    .toMatchTextContent(/^ReadyEdit surface$/);
+  await expect.element(view.getByText(FAILED, { exact: true })).not.toBeInTheDocument();
+  await expect.element(view.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 });

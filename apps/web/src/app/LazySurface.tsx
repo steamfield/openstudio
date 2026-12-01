@@ -48,23 +48,19 @@ export function LazySurface<P extends object>({ load, props, fallback }: LazySur
   const [surface, setSurface] = useState(() => ({
     load,
     Component: lazySurface(load),
-    version: 0,
   }));
-  if (surface.load !== load)
-    setSurface({ load, Component: lazySurface(load), version: surface.version + 1 });
+  if (surface.load !== load) setSurface({ load, Component: lazySurface(load) });
   const Surface = surface.Component;
   return (
     <Suspense fallback={fallback ?? <output className="type-body text-muted">Loading</output>}>
       <ErrorBoundary
         resetKeys={[load]}
-        onReset={() =>
-          setSurface({ load, Component: lazySurface(load), version: surface.version + 1 })
-        }
+        onReset={() => setSurface({ load, Component: lazySurface(load) })}
         fallbackRender={({ error, resetErrorBoundary }) => (
           <ImportFallback error={error} retry={resetErrorBoundary} />
         )}
       >
-        <Surface key={surface.version} {...props} />
+        <Surface {...props} />
       </ErrorBoundary>
     </Suspense>
   );

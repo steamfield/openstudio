@@ -1,40 +1,90 @@
-/** Checks stale-chunk recovery with real session storage and an injected navigation edge. */
+/** Checks stale-chunk recovery with real events, session storage and injected browser inputs. */
 
 import { expect, onTestFinished, test } from 'vitest';
-import { reloadAfterPreloadError } from './preload-reload';
+import { installPreloadReload, reloadAfterPreloadError } from './preload-reload';
 
 const FLAG = 'openstudio-preload-reloaded';
+const NOW = 120_000;
 
 function prepare() {
   sessionStorage.removeItem(FLAG);
   onTestFinished(() => sessionStorage.removeItem(FLAG));
 }
 
-test('a preload failure records its guard before reloading and does not reload again this session', () => {
+test('an installed preload listener records the guard before reloading and leaves the event uncanceled', () => {
   prepare();
   const navigations: { page: string; guard: string | null }[] = [];
-  const reload = () =>
-    navigations.push({ page: 'current editor', guard: sessionStorage.getItem(FLAG) });
-  reloadAfterPreloadError(() => sessionStorage, reload);
-  expect(navigations).toEqual([{ page: 'current editor', guard: '1' }]);
-  reloadAfterPreloadError(() => sessionStorage, reload);
-  expect(navigations).toEqual([{ page: 'current editor', guard: '1' }]);
-  expect(sessionStorage.getItem(FLAG)).toBe('1');
+  const uninstall = installPreloadReload(
+    window,
+    () => navigations.push({ page: 'current editor', guard: sessionStorage.getItem(FLAG) }),
+    () => true,
+    () => NOW,
+  );
+  onTestFinished(uninstall);
+  const failure = new Event('vite:preloadError', { cancelable: true });
+  expect(window.dispatchEvent(failure)).toBe(true);
+  expect({
+    navigations,
+    guard: sessionStorage.getItem(FLAG),
+    canceled: failure.defaultPrevented,
+  }).toEqual({
+    navigations: [{ page: 'current editor', guard: String(NOW) }],
+    guard: String(NOW),
+    canceled: false,
+  });
 });
 
-test('a session with an existing reload flag keeps the current editor', () => {
+test.each([
+  {
+    name: 'does not reload again within the window',
+    stamp: String(NOW - 59_999),
+    online: true,
+    expectedPage: 'current editor',
+    expectedStamp: String(NOW - 59_999),
+  },
+  {
+    name: 'a stamp exactly 60 seconds old keeps the current editor',
+    stamp: String(NOW - 60_000),
+    online: true,
+    expectedPage: 'current editor',
+    expectedStamp: String(NOW - 60_000),
+  },
+  {
+    name: 'an old stamp reloads and records the new timestamp',
+    stamp: String(NOW - 60_001),
+    online: true,
+    expectedPage: 'reloaded editor',
+    expectedStamp: String(NOW),
+  },
+  {
+    name: 'offline leaves the page and an absent flag untouched',
+    stamp: null,
+    online: false,
+    expectedPage: 'current editor',
+    expectedStamp: null,
+  },
+  {
+    name: 'offline leaves the page and an old stamp untouched',
+    stamp: String(NOW - 60_001),
+    online: false,
+    expectedPage: 'current editor',
+    expectedStamp: String(NOW - 60_001),
+  },
+])('$name', ({ stamp, online, expectedPage, expectedStamp }) => {
   prepare();
-  sessionStorage.setItem(FLAG, '1');
+  if (stamp !== null) sessionStorage.setItem(FLAG, stamp);
   let page = 'current editor';
   reloadAfterPreloadError(
     () => sessionStorage,
     () => {
       page = 'reloaded editor';
     },
+    () => online,
+    () => NOW,
   );
   expect({ page, guard: sessionStorage.getItem(FLAG) }).toEqual({
-    page: 'current editor',
-    guard: '1',
+    page: expectedPage,
+    guard: expectedStamp,
   });
 });
 
@@ -59,6 +109,8 @@ test.each([
     () => {
       page = 'reloaded editor';
     },
+    () => true,
+    () => NOW,
   );
   expect({ page, guard: sessionStorage.getItem(FLAG) }).toEqual({
     page: 'current editor',

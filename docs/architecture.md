@@ -74,17 +74,20 @@ loaded surface still reaches the enclosing `RecoveryBoundary` or `RouteBoundary`
 The loader must stay stable across renders so the loaded surface keeps its state.
 
 Non-React code uses a dynamic `import()` at the point of use, as in
-`createModelClient` for provider SDKs and `charts/xlsx.ts` for spreadsheet imports.
+`charts/xlsx.ts` for spreadsheet imports.
 Prove the split with a Playwright chunk check against the built app: opening a
 chart requests no assistant or SDK chunk, opening the panel requests its chunk,
 and connecting requests only that provider's SDK chunk. Source-level imports
 alone do not prove what the browser downloads.
 
-`main.tsx` listens for Vite's `vite:preloadError` to recover a stale chunk after a
-deploy. `app/preload-reload.ts` records a sessionStorage flag before reloading,
-allows only one automatic reload per session, and leaves the import failure
-available to the local boundary if recovery fails again. If storage is unavailable,
-it avoids automatic navigation because it cannot persist the guard.
+`main.tsx` calls `installPreloadReload(window)` from `app/preload-reload.ts` to
+recover a stale chunk after a deploy. The listener skips automatic reloads while
+the browser is offline. Online, it records a timestamp in sessionStorage before
+reloading and allows another reload only when that timestamp is older than 60
+seconds. This prevents a reload loop while allowing recovery after a later deploy
+in the same tab. If storage is unavailable, it avoids automatic navigation because
+it cannot persist the guard. The listener leaves Vite's event uncanceled so failed
+imports still reach the local error boundary and show the retry notice.
 
 ## Tests
 
