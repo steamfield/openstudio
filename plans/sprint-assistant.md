@@ -452,7 +452,7 @@ Phase 3 test cases:
 - Existing boundaries: `app/RecoveryBoundary.tsx` and `app/RouteBoundary.tsx` are class boundaries for a crashed editor or route and stay as they are; `LazySurface` sits inside them, so a load failure stays local while a render bug in a loaded surface still reaches them (rethrow anything that is not an import failure).
 - Behavior: no custom lazy implementation beyond that composition; callers write `const loadPanel = () => import('./AssistantPanel')` at module level and render `<LazySurface load={loadPanel} props={...} />`. The preload reload lives in `app/preload-reload.ts`, wired from `main.tsx`. `docs/architecture.md` gains "Loading on demand": when to split (a surface most sessions never open, or a heavy dependency), how (`lazy` plus `LazySurface`, or a dynamic `import()` for non-React code like `createModelClient` and `charts/xlsx.ts`), and the Playwright chunk check as the way to prove it.
 - Tests (browser): a loader that resolves shows the surface after the fallback; a loader that rejects once shows the sentence and Try again loads it; a loader that keeps rejecting keeps the sentence and nothing else breaks. The loader is a function the test passes in (input, not a mocked module).
-- Mutations: retry reusing the rejected lazy component; the error boundary placed outside Suspense so a load error unmounts the editor; the preload reload without its guard.
+- Mutations: retry reusing the rejected lazy component; the local error boundary removed, so a load error reaches the route boundary and replaces the editor; the preload reload without its guard.
 - Done when: `bunx vitest run apps/web/src/app/LazySurface --project web-browser`, `bun run typecheck` and `bun run lint` pass.
 
 ### Phase 4: the panel
