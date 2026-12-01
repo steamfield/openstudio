@@ -17,6 +17,7 @@ export type AppRoute =
   | { name: 'library' }
   | { name: 'new' }
   | { name: 'specimen' }
+  | { name: 'themes'; id?: string; back?: string }
   | { name: 'chart'; id: string; route: EditorRoute }
   | { name: 'legacy'; route: EditorRoute };
 
@@ -37,6 +38,23 @@ function isVisualizeTab(value: string): value is VisualizeTab {
 /** Parses a chart, app screen or legacy link. Unknown and malformed hashes open the library. */
 export function parseAppRoute(hash: string): AppRoute {
   if (!hash.startsWith('#/')) return { name: 'library' };
+  const [path, query] = hash.split('?');
+  if (path === '#/themes' || path.startsWith('#/themes/')) {
+    const parts = path.slice(2).split('/');
+    let id: string | undefined;
+    try {
+      const candidate = parts.length === 2 ? decodeURIComponent(parts[1]) : '';
+      if (/^[a-z0-9-]+$/.test(candidate)) id = candidate;
+    } catch {
+      // An invalid id opens the theme list.
+    }
+    const back = new URLSearchParams(query).get('back');
+    return {
+      name: 'themes',
+      ...(id ? { id } : {}),
+      ...(back?.startsWith('#/chart/') && parseAppRoute(back).name === 'chart' ? { back } : {}),
+    };
+  }
   let segments: string[];
   try {
     segments = hash.slice(2).split('/').map(decodeURIComponent);
@@ -63,6 +81,11 @@ export function chartHash(id: string, route: EditorRoute): string {
   return `#/chart/${encodeURIComponent(id)}${formatRoute(route).slice(1)}`;
 }
 
+/** Writes a theme editor link and optional return chart. */
+export function themesHash(id?: string, back?: string): string {
+  return `#/themes${id ? `/${encodeURIComponent(id)}` : ''}${back ? `?back=${encodeURIComponent(back)}` : ''}`;
+}
+
 /** Writes an app route as a location hash. */
 export function formatAppRoute(route: AppRoute): string {
   switch (route.name) {
@@ -72,6 +95,8 @@ export function formatAppRoute(route: AppRoute): string {
       return formatRoute(route.route);
     case 'chart':
       return chartHash(route.id, route.route);
+    case 'themes':
+      return themesHash(route.id, route.back);
     default:
       return `#/${route.name}`;
   }

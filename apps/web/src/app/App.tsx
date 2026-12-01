@@ -4,6 +4,7 @@ import { Shell } from '../editor/Shell';
 import { LibraryScreen } from '../library/LibraryScreen';
 import { NewChartScreen } from '../library/NewChartScreen';
 import { Specimen } from '../specimen/Specimen';
+import { ThemeEditorScreen } from '../theme-editor/ThemeEditorScreen';
 import { RecoveryBoundary } from './RecoveryBoundary';
 import { RouteBoundary } from './RouteBoundary';
 import { type AppRoute, chartHash, type EditorRoute, parseAppRoute } from './routes';
@@ -46,6 +47,8 @@ function LibraryRoute({ route }: { route: Exclude<AppRoute, { name: 'specimen' }
   switch (route.name) {
     case 'library':
       return <LibraryScreen />;
+    case 'themes':
+      return <ThemeEditorScreen id={route.id} back={route.back} />;
     case 'new':
       return <NewChartScreen />;
     case 'legacy':

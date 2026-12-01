@@ -25,6 +25,16 @@ export function failChartWrites(): void {
   onTestFinished(restoreChartWrites);
 }
 
+/** Makes theme body, asset and setting writes fail with a quota error. */
+export function failThemeWrites(): void {
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, value, key) {
+    if (['themeBodies', 'themeAssets', 'settings'].includes(this.name))
+      throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+    return originalPut.call(this, value, key);
+  };
+  onTestFinished(restoreChartWrites);
+}
+
 /** Restores the browser's regular IndexedDB writes. */
 export function restoreChartWrites(): void {
   IDBObjectStore.prototype.put = originalPut;
@@ -76,12 +86,15 @@ export async function holdChartWrites(): Promise<() => Promise<void>> {
 export async function seedThemes({
   stored = [],
   defaultId = null,
+  assets = [],
 }: {
   stored?: StudioTheme[];
+  assets?: Uint8Array[];
   defaultId?: string | null;
 }): Promise<void> {
   const { themes, themesUnavailableReason } = await openThemeStore();
   if (themesUnavailableReason !== null) throw new Error(themesUnavailableReason);
+  for (const asset of assets) await themes.putAsset(new Blob([new Uint8Array(asset)]));
   for (const theme of stored) {
     await themes.put(
       {

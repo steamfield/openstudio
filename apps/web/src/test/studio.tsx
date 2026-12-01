@@ -20,7 +20,7 @@ interface StudioOptions {
   hash?: string;
   project?: StudioProject;
   charts?: StudioProject[];
-  themes?: { stored?: StudioTheme[]; defaultId?: string | null };
+  themes?: { stored?: StudioTheme[]; defaultId?: string | null; assets?: Uint8Array[] };
   viewport?: { width: number; height: number };
 }
 
