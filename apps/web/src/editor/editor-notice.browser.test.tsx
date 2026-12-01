@@ -7,6 +7,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { LIBRARY_DB } from '../store/open-store';
+import { holdAutosave, saveStatus } from '../test/autosave';
 import { captureProjectDownload, RENDERED_DOWNLOAD, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
@@ -14,26 +15,12 @@ import { AUTOSAVE_DELAY_MS } from './autosave';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
-function saveStatus(studio: Pick<Studio, 'getByRole'>) {
-  return studio.getByRole('banner').getByRole('status');
-}
-
 function notice(studio: Studio) {
   return studio.getByRole('region', { name: 'Notification', exact: true });
 }
 
 function notifications(studio: Studio) {
   return studio.getByRole('status', { name: 'Notifications', exact: true });
-}
-
-function freezeDebounce() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-  onTestFinished(() => {
-    vi.useRealTimers();
-    visibility.mockRestore();
-  });
-  return visibility;
 }
 
 test('save status goes from Saved to Saving to Saved and stays Saved when reopened', async () => {
@@ -101,7 +88,7 @@ test.each([
   'pagehide',
 ] as const)('%s retries an unsaved edit after storage recovers', async (event) => {
   const studio = await renderStudio();
-  const visibility = freezeDebounce();
+  const visibility = holdAutosave();
   failChartWrites();
   await renameDocument(studio, 'Recovered while hidden');
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
@@ -128,7 +115,7 @@ test.each([
 
 test('a failed write is reported while a newer edit waits for its debounce', async () => {
   const studio = await renderStudio();
-  freezeDebounce();
+  holdAutosave();
   failChartWrites();
   await renameDocument(studio, 'First edit');
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);

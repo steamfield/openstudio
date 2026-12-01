@@ -4,6 +4,7 @@ import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, test, vi } from 'vitest';
 import { annotationRow } from '../test/annotate-step';
+import { holdAutosave, runPendingAutosave, saveStatus } from '../test/autosave';
 import { storedTitle } from '../test/chart-lock';
 import { SAMPLE_TITLE } from '../test/document-menu';
 import { annotatedProject } from '../test/fixtures/annotate-projects';
@@ -111,7 +112,11 @@ test('two focus-to-blur edits produce two complete undo steps', async () => {
 test('live Title autosaves while still focused and blur saves the complete text', async () => {
   const studio = await annotate();
   const id = location.hash.split('/')[2];
+  holdAutosave();
   await textbox(studio, 'Title').fill('Rev');
+  await expect.element(saveStatus(studio)).toMatchTextContent(/^Saving$/);
+  expect(await storedTitle(id)).toBe(SAMPLE_TITLE);
+  await runPendingAutosave(studio);
   await expect.poll(() => storedTitle(id)).toBe('Rev');
   await expect.element(textbox(studio, 'Title')).toHaveFocus();
   await studio.userEvent.type(textbox(studio, 'Title'), 'enue growth');
