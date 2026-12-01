@@ -19,7 +19,7 @@ const MAX_THUMBNAIL_ROWS = 2000;
 // 2,000 rows takes about 1.5 ms.
 function withoutDecoration(spec: ChartSpec): ChartSpec {
   const { chrome: _chrome, annotations: _annotations, animation: _animation, ...rest } = spec;
-  return structuredClone(rest);
+  return structuredClone({ ...rest, chrome: { logo: false } });
 }
 
 function markOf(spec: ChartSpec): string {

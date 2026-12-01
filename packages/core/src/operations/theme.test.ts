@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { revenueSpec } from '../../samples/patterns';
-import { newProject } from '../project';
+import { referencePatterns, revenueSpec } from '../../samples/patterns';
+import { newProject, updateSpec } from '../project';
+import { isSupported } from '../spec-kind';
 import { parseTheme, ThemeFormatError } from '../theme/parse';
 import type { ThemeInput } from '../theme/types';
 import { applyOperation } from './apply';
-import { OperationInputError } from './types';
+import { operations } from './registry';
+import { OperationInputError, OperationRefusedError } from './types';
 
 const context = { now: () => 0, newId: () => 'id-1' };
 const project = { ...newProject(revenueSpec), theme: { darkMode: 'force' } };
@@ -28,6 +30,76 @@ describe('theme.apply', () => {
       },
       label: 'Apply theme “Herald”',
     });
+  });
+
+  it('applying a different branded theme keeps the output locale and hidden logo', () => {
+    const branded = {
+      ...herald,
+      config: {
+        ...herald.config,
+        locale: 'fr-FR',
+        logo: {
+          src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          height: 16,
+        },
+      },
+    };
+    const current = updateSpec(project, {
+      ...project.spec,
+      locale: 'de-DE',
+      chrome: { ...project.spec.chrome, logo: false },
+    });
+    const before = structuredClone(current);
+    expect(
+      applyOperation(current, { name: 'theme.apply', input: { theme: branded } }, context),
+    ).toEqual({
+      ok: true,
+      project: {
+        ...current,
+        theme: { ...current.theme, ref: { id: 'herald', name: 'Herald' } },
+        spec: { ...current.spec, theme: branded.config, watermark: false },
+      },
+      label: 'Apply theme “Herald”',
+    });
+    expect(current).toEqual(before);
+  });
+
+  it('applying a theme without a logo removes the hidden flag and keeps other chrome', () => {
+    const current = updateSpec(project, {
+      ...project.spec,
+      chrome: { ...project.spec.chrome, logo: false },
+    });
+    const before = structuredClone(current);
+    expect(
+      applyOperation(current, { name: 'theme.apply', input: { theme: herald } }, context),
+    ).toEqual({
+      ok: true,
+      project: {
+        ...current,
+        theme: { ...current.theme, ref: { id: 'herald', name: 'Herald' } },
+        spec: { ...project.spec, theme: herald.config, watermark: false },
+      },
+      label: 'Apply theme “Herald”',
+    });
+    expect(current).toEqual(before);
+  });
+
+  it('applying a theme without a logo removes chrome when the hidden flag was its only key', () => {
+    const { chrome: _chrome, ...spec } = project.spec;
+    const current = updateSpec(project, { ...spec, chrome: { logo: false } });
+    const before = structuredClone(current);
+    expect(
+      applyOperation(current, { name: 'theme.apply', input: { theme: herald } }, context),
+    ).toEqual({
+      ok: true,
+      project: {
+        ...current,
+        theme: { ...current.theme, ref: { id: 'herald', name: 'Herald' } },
+        spec: { ...spec, theme: herald.config, watermark: false },
+      },
+      label: 'Apply theme “Herald”',
+    });
+    expect(current).toEqual(before);
   });
 
   it('wraps a theme format refusal with the same field message', () => {
@@ -93,5 +165,84 @@ describe('theme.setDarkMode', () => {
       message: '“mode” must be one of off, force, auto.',
     });
     expect(!result.ok && result.cause).toBeInstanceOf(OperationInputError);
+  });
+});
+
+describe('theme.setLocale', () => {
+  const specs = ['chart', 'table', 'map'].map((kind) => {
+    const spec =
+      kind === 'chart' ? revenueSpec : referencePatterns.find(({ id }) => id === kind)?.spec;
+    if (!spec || !isSupported(spec)) throw new Error(`Missing ${kind} sample`);
+    return { kind, spec };
+  });
+
+  it.each(specs)('sets, replaces and clears the output locale on a $kind', ({ spec }) => {
+    let current = newProject(spec);
+    const original = current;
+    const before = structuredClone(current);
+    for (const [locale, label] of [
+      ['en-GB', 'Set output locale to English (United Kingdom)'],
+      ['de-DE', 'Set output locale to German (Germany)'],
+      [null, 'Use the theme’s locale'],
+    ] as const) {
+      const { locale: _locale, ...rest } = current.spec;
+      const nextSpec = locale === null ? rest : { ...rest, locale };
+      const result = applyOperation(
+        current,
+        { name: 'theme.setLocale', input: { locale } },
+        context,
+      );
+      expect(result).toEqual({ ok: true, project: updateSpec(current, nextSpec), label });
+      if (!result.ok) throw new Error(result.message);
+      current = result.project;
+    }
+    expect(original).toEqual(before);
+  });
+
+  it.each(['de', 'DE-de', 'de-de'])('stores the canonical locale and label for %s', (locale) => {
+    const current = updateSpec(project, { ...project.spec, locale: 'fr-FR' });
+    const before = structuredClone(current);
+    expect(
+      applyOperation(current, { name: 'theme.setLocale', input: { locale } }, context),
+    ).toEqual({
+      ok: true,
+      project: updateSpec(current, { ...current.spec, locale: 'de-DE' }),
+      label: 'Set output locale to German (Germany)',
+    });
+    expect(current).toEqual(before);
+  });
+
+  it.each(['', ' \t '])('asks for an output locale when %j is blank', (locale) => {
+    const message = '“locale” must not be blank. Choose an output locale.';
+    const parsed = operations['theme.setLocale'].parse({ locale });
+    expect(parsed).toBe(locale);
+    expect(() => operations['theme.setLocale'].run(project, parsed, context)).toThrowError(
+      new OperationInputError(message),
+    );
+    expect(
+      applyOperation(project, { name: 'theme.setLocale', input: { locale } }, context),
+    ).toEqual({ ok: false, reason: 'input', message });
+  });
+
+  it('refuses an unavailable locale with its tag and a typed sentence', () => {
+    const message = '“de-CH” is not available yet. Choose another locale.';
+    const locale = operations['theme.setLocale'].parse({ locale: 'de-CH' });
+    expect(locale).toBe('de-CH');
+    expect(() => operations['theme.setLocale'].run(project, locale, context)).toThrowError(
+      new OperationRefusedError(message),
+    );
+    expect(
+      applyOperation(project, { name: 'theme.setLocale', input: { locale: 'de-CH' } }, context),
+    ).toEqual({ ok: false, reason: 'refused', message });
+  });
+
+  it.each([42, undefined, {}, false])('names locale when %j is not text', (locale) => {
+    const message = '“locale” must be text.';
+    expect(() => operations['theme.setLocale'].parse({ locale })).toThrowError(
+      new OperationInputError(message),
+    );
+    expect(
+      applyOperation(project, { name: 'theme.setLocale', input: { locale } }, context),
+    ).toEqual({ ok: false, reason: 'input', message });
   });
 });
