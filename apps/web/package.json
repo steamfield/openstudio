@@ -21,7 +21,8 @@
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",
     "read-excel-file": "catalog:",
-    "world-atlas": "catalog:"
+    "world-atlas": "catalog:",
+    "@openstudio/library": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

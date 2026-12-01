@@ -16,7 +16,9 @@ import { tableFromCells } from '@openstudio/core/import/table';
 import { isJsonDocument } from '@openstudio/core/new-chart';
 import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
 import { type JSX, useMemo, useState } from 'react';
+import { useChartStore } from '../../app/StoreProvider';
 import { readDataFile, XLSX_MEDIA_TYPE } from '../../charts/read-data-file';
+import { storeWords } from '../../charts/store-words';
 import type { WorkbookSheet } from '../../charts/xlsx';
 import type { ImportOptions } from '../../editor/commands/commands';
 import { useEditor } from '../../editor/EditorProvider';
@@ -77,6 +79,7 @@ function replaceableFields(project: StudioProject): string[] {
  * "Replace data · keep this design".
  */
 export function ImportDialog(): JSX.Element {
+  const { location } = useChartStore();
   const { state, dispatch, importDocument, importTable } = useEditor();
   const { chooseSheet, sheetPicker } = useSheetChoice();
   const [text, setText] = useState('');
@@ -199,7 +202,7 @@ export function ImportDialog(): JSX.Element {
     >
       <p>
         Paste CSV, TSV, an OpenChart spec, or a saved Studio project. JSON opens a new chart. CSV
-        and TSV can replace data in the current design. Your data stays in this browser.
+        and TSV can replace data in the current design. {storeWords(location).dataPrivacy}
       </p>
       <fieldset className="grid gap-3" disabled={isImporting}>
         <Dropzone

@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     projects: [
       'packages/core/vitest.config.ts',
+      'packages/library/vitest.config.ts',
       'packages/mount/vitest.config.ts',
       'packages/embed/vitest.config.ts',
       ...webProjects,

@@ -1,8 +1,8 @@
 import { serializeProject } from '@openstudio/core/project';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { createMemoryStore } from '../store/memory-store';
-import { chartFixture, titledChart } from '../test/chart-fixtures';
 import { importProjectFiles } from './import-projects';
 
 function projectBytes(title: string): Uint8Array {
@@ -33,6 +33,7 @@ describe('importProjectFiles regressions', () => {
         { name: 'good.studio.json', bytes: projectBytes('Good') },
       ],
       1_000,
+      { kind: 'browser' },
     );
 
     expect(result.failed).toEqual([
@@ -49,7 +50,9 @@ describe('importProjectFiles regressions', () => {
     });
     const archive = renameEntries(distinct, 'other.studio.json', 'first.studio.json');
 
-    const result = await importProjectFiles(store, [{ name: 'dupes.zip', bytes: archive }], 1_000);
+    const result = await importProjectFiles(store, [{ name: 'dupes.zip', bytes: archive }], 1_000, {
+      kind: 'browser',
+    });
 
     expect(result.created.map((meta) => meta.title)).toEqual(['First copy']);
     expect(result.failed).toEqual([
@@ -68,6 +71,7 @@ describe('importProjectFiles regressions', () => {
       store,
       [{ name: 'revenue.studio.json', bytes: strToU8(existing.body) }],
       2_000,
+      { kind: 'browser' },
     );
 
     expect(result.failed).toEqual([]);

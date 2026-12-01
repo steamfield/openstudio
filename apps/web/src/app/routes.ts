@@ -1,3 +1,5 @@
+import { isChartId } from '@openstudio/library/chart-id';
+
 /** The four tabs of the Visualize step, in the order the inspector shows them. */
 export const VISUALIZE_TABS = ['chart-type', 'refine', 'annotate', 'layout'] as const;
 
@@ -43,7 +45,7 @@ export function parseAppRoute(hash: string): AppRoute {
   }
   const [name, id, ...step] = segments;
   if (segments.length === 1 && (name === 'new' || name === 'specimen')) return { name };
-  if (name === 'chart' && /^[A-Za-z0-9-]{1,64}$/.test(id ?? '')) {
+  if (name === 'chart' && isChartId(id)) {
     const route = editorRoute(step);
     if (route) return { name: 'chart', id, route };
   }

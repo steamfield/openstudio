@@ -1,9 +1,9 @@
 /** Leaving a chart for the library saves what is still unsaved, or says on the library that it could not. */
 
+import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, test } from 'vitest';
 import { parseAppRoute } from '../app/routes';
 import { openStore } from '../store/open-store';
-import { titledChart } from '../test/chart-fixtures';
 import { storedTitle } from '../test/chart-lock';
 import {
   captureProjectDownload,

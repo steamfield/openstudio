@@ -55,7 +55,7 @@ export interface PurgeOptions {
 
 /** The library's storage. The RFC 12 server implements the same interface. */
 export interface ChartStore {
-  readonly kind: 'indexeddb' | 'memory';
+  readonly kind: 'indexeddb' | 'memory' | 'file' | 'http';
   /** Metadata of every chart, newest `updatedAt` first; reads no bodies. */
   list(options?: ListOptions): Promise<ChartMeta[]>;
   /** The chart with its body, or null; deleted charts too. */

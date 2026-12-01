@@ -3,8 +3,8 @@
 import type { DesignDiagnostic } from '@opendata-ai/openchart-core';
 import type { ImageOptions } from '@openstudio/core/export-options';
 import { chartOf, type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
+import { chartTitle } from '@openstudio/library/chart-record';
 import type { EditorRoute } from '../../app/routes';
-import { chartTitle } from '../../charts/chart-record';
 import type { BadgeTone, ButtonVariant } from '../../ui';
 import type { EditorNotice, EditorState, SaveStatus } from './state';
 
@@ -143,6 +143,7 @@ export function selectSaveIsFailing(state: EditorState): boolean {
 /**
  * The screen's one primary button, which every candidate compares itself to:
  *
+ * - While the local store is stopped, Proceed stays primary on Data and Visualize.
  * - `downloadProject` when storage is full, or when another save failure is
  *   showing its notice.
  * - `proceed` on Data, whose canvas (and any render error on it) is hidden.
@@ -154,8 +155,9 @@ export function selectSaveIsFailing(state: EditorState): boolean {
  */
 export function selectPrimaryAction(state: EditorState, route: EditorRoute): PrimaryAction {
   if (
-    state.saveFailureKind === 'full' ||
-    (selectSaveIsFailing(state) && state.notice?.source === 'save')
+    !state.storeStopped &&
+    (state.saveFailureKind === 'full' ||
+      (selectSaveIsFailing(state) && state.notice?.source === 'save'))
   )
     return 'downloadProject';
   if (route.name === 'data') return 'proceed';

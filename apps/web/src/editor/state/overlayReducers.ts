@@ -1,13 +1,8 @@
 /** Reducer cases for export progress, dialogs, the cell the Data grid reveals, notices and save status. */
 
+import { storeWords } from '../../charts/store-words';
 import { selectSaveIsFailing } from './selectors';
 import type { ActionReducers, EditorNotice, EditorState, SaveFailureKind } from './state';
-
-const CONFLICT_NOTICE: EditorNotice = {
-  tone: 'danger',
-  message: 'This chart was changed in another tab.',
-  source: 'conflict',
-};
 
 /**
  * The notice a failed save shows: the one already showing when it is the same
@@ -69,11 +64,18 @@ export const overlayReducers = {
     unsavedSince: null,
     notice: state.notice?.source === 'conflict' ? null : state.notice,
   }),
-  saveConflicted: (state) => ({
+  saveConflicted: (state, { location }) => ({
     ...state,
     saveStatus: 'conflict',
     saveFailureKind: null,
-    notice: CONFLICT_NOTICE,
+    notice: { tone: 'danger', message: storeWords(location).conflict, source: 'conflict' },
+  }),
+  saveStopped: (state) => ({
+    ...state,
+    storeStopped: true,
+    saveStatus: 'failed',
+    saveFailureKind: 'failed',
+    notice: state.notice?.source === 'save' ? null : state.notice,
   }),
   saveFailed: (state, { message, kind }) => ({
     ...state,

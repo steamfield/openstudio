@@ -1,0 +1,129 @@
+/**
+ * Assembles the API's middleware, resource routes, OpenAPI document and error handlers. The
+ * resulting fetch handler runs through the Bun server or directly in HTTP contract tests.
+ */
+
+import { ImportRefusedError } from '@openstudio/core/errors';
+import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
+import { statusFor } from '@openstudio/library/wire';
+import { bodyLimit } from 'hono/body-limit';
+import { requestId } from 'hono/request-id';
+import { type AssetSource, assetRoutes } from './assets';
+import { AppError, envelope, toAppError } from './errors';
+import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
+import { createLogger, type Logger, requestLogger } from './logging';
+import { createRouter } from './router';
+import { chartRoutes, type RouteStore } from './routes/charts';
+import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
+import { healthRoutes } from './routes/health';
+
+export interface AppOptions {
+  mode: 'local';
+  folder: string;
+  folderLabel?: string;
+  token: string;
+  requireEditorToken?: boolean;
+  version: string;
+  assets: AssetSource;
+  store: RouteStore & { subscribe?: ChartEventSource['subscribe'] };
+  events?: Omit<EventOptions, 'heartbeatMs'>;
+  now?: () => number;
+  logger?: Logger;
+  maxBodyBytes?: number;
+}
+
+export function createApp(options: AppOptions) {
+  const { logger = createLogger('info') } = options;
+  const app = createRouter();
+
+  app.use(requestId({ limitLength: 128 }));
+  app.use(requestLogger(logger));
+  app.use(securityHeaders());
+  const warned = new Set<string>();
+  app.use(async (c, next) => {
+    await next();
+    if (c.res.status !== 421 && c.res.status !== 403) return;
+    const address = c.env?.remoteAddress ?? 'in-process';
+    if (warned.has(address)) return;
+    if (warned.size >= 1024) warned.clear();
+    warned.add(address);
+    logger.warn({ remoteAddress: address, status: c.res.status }, 'local request refused');
+  });
+  app.use(hostGuard());
+  app.use(originGuard());
+  app.use(tokenGuard(options.token, options.requireEditorToken));
+  app.use(
+    bodyLimit({
+      maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
+      onError: () => {
+        // parseProject's refusal sentence is not exported by core.
+        throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
+      },
+    }),
+  );
+
+  app.route('/', healthRoutes(options.version));
+  app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now }));
+  if (options.store.subscribe)
+    app.route(
+      '/_studio/v1',
+      eventRoutes(
+        { subscribe: options.store.subscribe.bind(options.store) },
+        {
+          ...options.events,
+          heartbeatMs: 20_000,
+        },
+      ),
+    );
+  const assets = assetRoutes(options.assets, {
+    token: options.token,
+    folder: options.folderLabel ?? options.folder,
+    version: options.version,
+  });
+
+  app.doc31('/openapi.json', {
+    openapi: '3.1.0',
+    info: { title: 'OpenStudio local API', version: options.version },
+  });
+
+  app.route('/', assets);
+
+  // A wrong method on a declared path is a miss too: Hono answers both with the 404 envelope.
+  app.notFound((c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
+
+  app.onError((error, c) => {
+    const wire = statusFor(error, {
+      conditional:
+        c.req.header('If-Match') !== undefined || c.req.header('If-None-Match') !== undefined,
+    });
+    if (wire) {
+      const { status, ...failure } = wire;
+      return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
+    }
+    const appError = toAppError(error);
+    if (appError.code === 'internal') {
+      // Error and cause messages may hold secrets; log only their classes, the cause code and stack frames.
+      const cause = error.cause instanceof Error ? error.cause : undefined;
+      const causeCode =
+        cause && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
+      logger.error(
+        {
+          requestId: c.get('requestId'),
+          errorClass: error.constructor.name,
+          causeClass: cause?.constructor.name,
+          causeCode,
+          stack: error.stack
+            ?.split('\n')
+            .filter((line) => /^\s+at\s/.test(line))
+            .join('\n'),
+        },
+        'unhandled error',
+      );
+    }
+    return c.json(envelope(appError, c.get('requestId')), appError.status);
+  });
+
+  return app;
+}
+
+export type App = ReturnType<typeof createApp>;

@@ -1,13 +1,35 @@
-import { defineConfig } from '@playwright/test';
+import type {
+  Config,
+  PlaywrightTestOptions,
+  PlaywrightWorkerOptions,
+  TestFixture,
+} from '@playwright/test';
+import { localBaseURL } from './e2e/support/local';
+
+// Playwright accepts option fixture functions in project use overrides. Its default config
+// type describes only literal option values, so describe the baseURL fixture explicitly.
+type ProjectOptions = Omit<PlaywrightTestOptions, 'baseURL'> & {
+  baseURL: string | TestFixture<string | undefined, {}>;
+};
 
 /** The QA server's port. Set STUDIO_TEST_PORT so parallel runs never share one. */
 const port = Number(process.env.STUDIO_TEST_PORT || 6008);
 const portDir = process.env.STUDIO_TEST_PORT ? `-${port}` : '';
 const origin = `http://127.0.0.1:${port}${process.env.STUDIO_TEST_BASE_PATH || '/'}`;
 
+const requestedProjects = process.argv.flatMap((arg, index, args) =>
+  arg === '--project' ? [args[index + 1]] : arg.startsWith('--project=') ? [arg.slice(10)] : [],
+);
+const localOnly =
+  requestedProjects.length > 0 && requestedProjects.every((name) => name === 'local-desktop');
+
 /** Exercise the deployable artifact in desktop Chromium. @throws Never. */
-export default defineConfig({
+export default {
   testDir: './e2e',
+  globalSetup:
+    requestedProjects.length === 0 || requestedProjects.includes('local-desktop')
+      ? './e2e/support/local-assets.ts'
+      : undefined,
   outputDir: `./test-results${portDir}`,
   fullyParallel: false,
   workers: 1,
@@ -24,13 +46,30 @@ export default defineConfig({
   projects: [
     {
       name: 'studio-desktop',
+      testIgnore: '**/local-mode.spec.ts',
       use: { browserName: 'chromium', viewport: { width: 1280, height: 900 } },
     },
+    {
+      name: 'local-desktop',
+      testMatch:
+        '**/{local-mode,studio,shell,project-format,backup,xlsx-upload,two-tabs,table-export}.spec.ts',
+      // Library covers IndexedDB migration/storage; embed covers the static embed files,
+      // served identically in local mode.
+      testIgnore: ['**/library.spec.ts', '**/embed.spec.ts'],
+      use: {
+        baseURL: localBaseURL,
+        browserName: 'chromium',
+        viewport: { width: 1280, height: 900 },
+      },
+    },
   ],
-  webServer: {
-    command: 'bun run build && node scripts/serve-dist.mjs',
-    url: origin,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
-});
+  // Local globalSetup builds run-owned assets; it needs no static listener, even under a base path.
+  webServer: localOnly
+    ? undefined
+    : {
+        command: 'bun run build && node scripts/serve-dist.mjs',
+        url: origin,
+        reuseExistingServer: false,
+        timeout: 120_000,
+      },
+} satisfies Config<ProjectOptions, PlaywrightWorkerOptions>;

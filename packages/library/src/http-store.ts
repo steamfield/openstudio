@@ -1,0 +1,148 @@
+import {
+  ChartNotFoundError,
+  StoreFolderChangedError,
+  StoreStoppedError,
+  StoreUnavailableError,
+} from './errors';
+import type { ChartMeta, ChartRecord, ChartStore } from './types';
+import { errorFor } from './wire';
+
+/** One credential shared by requests and the events stream. */
+export interface StoreToken {
+  currentToken(): string;
+  refreshToken(rejected: string, signal?: AbortSignal): Promise<string | null>;
+}
+
+export function createHttpStore(
+  base: string,
+  options: {
+    fetch: typeof fetch;
+    token: StoreToken;
+  },
+): ChartStore & { kind: 'http'; folderProblems(): string[] } {
+  const origin = new URL(base).origin;
+  const root = `${base.replace(/\/$/, '')}/_studio/v1`;
+  const send = options.fetch;
+  let problems: string[] = [];
+
+  async function request(path: string, init: RequestInit = {}): Promise<Response> {
+    const run = async () => {
+      const headers = new Headers(init.headers);
+      const rejected = options.token.currentToken();
+      headers.set('X-OpenStudio-Token', rejected);
+      if (init.method && init.method !== 'GET') headers.set('Origin', origin);
+      try {
+        return { response: await send(`${root}${path}`, { ...init, headers }), rejected };
+      } catch (cause) {
+        throw new StoreStoppedError(
+          'OpenStudio on this computer stopped. Start it again to save.',
+          { cause },
+        );
+      }
+    };
+    let attempt = await run();
+    if (attempt.response.status === 403) {
+      let refreshed: string | null;
+      try {
+        refreshed = await options.token.refreshToken(attempt.rejected, init.signal ?? undefined);
+      } catch (cause) {
+        if (cause instanceof StoreFolderChangedError) throw cause;
+        throw new StoreUnavailableError(
+          'OpenStudio could not reconnect. Reload the page and try again.',
+          { cause },
+        );
+      }
+      if (!refreshed)
+        throw new StoreUnavailableError(
+          'OpenStudio could not reconnect. Reload the page and try again.',
+        );
+      attempt = await run();
+    }
+    const { response } = attempt;
+    if (!response.ok) {
+      if (response.status === 403)
+        throw new StoreStoppedError(
+          'OpenStudio could not reconnect. Start it again, then reload the page.',
+        );
+      const body = await readJson<unknown>(response);
+      throw errorFor(response.status, body);
+    }
+    return response;
+  }
+
+  async function readJson<T>(response: Response): Promise<T> {
+    let body: string | null = null;
+    try {
+      body = await response.text();
+      return JSON.parse(body);
+    } catch (cause) {
+      throw new StoreUnavailableError(
+        'OpenStudio could not read the response. Try again, or reload the page.',
+        { cause: { status: response.status, body, cause } },
+      );
+    }
+  }
+
+  const chartPath = (id: string) => `/charts/${encodeURIComponent(id)}`;
+  return {
+    kind: 'http',
+    folderProblems: () => [...problems],
+    async list({ includeDeleted } = {}) {
+      const response = await request(`/charts${includeDeleted ? '?includeDeleted=1' : ''}`);
+      const page = await readJson<{ charts: ChartMeta[]; misnamed: string[] } | null>(response);
+      if (!page || !Array.isArray(page.charts) || !Array.isArray(page.misnamed))
+        throw new StoreUnavailableError(
+          'OpenStudio could not read the chart list. Reload the page and try again.',
+          { cause: { status: response.status, body: page } },
+        );
+      problems = [...page.misnamed];
+      return page.charts;
+    },
+    async get(id): Promise<ChartRecord | null> {
+      try {
+        return await readJson<ChartRecord>(await request(chartPath(id)));
+      } catch (error) {
+        if (error instanceof ChartNotFoundError) return null;
+        throw error;
+      }
+    },
+    async getMeta(id): Promise<ChartMeta | null> {
+      try {
+        return await readJson<ChartMeta>(await request(`${chartPath(id)}/meta`));
+      } catch (error) {
+        if (error instanceof ChartNotFoundError) return null;
+        throw error;
+      }
+    },
+    async put(record, { expectedRevision } = {}): Promise<ChartMeta> {
+      const headers = new Headers({ 'Content-Type': 'text/plain' });
+      if (expectedRevision === null) headers.set('If-None-Match', '*');
+      else headers.set('If-Match', expectedRevision === undefined ? '*' : `"${expectedRevision}"`);
+      return await readJson<ChartMeta>(
+        await request(chartPath(record.meta.id), {
+          method: 'PUT',
+          headers,
+          body: record.body,
+          ...(new TextEncoder().encode(record.body).byteLength < 60 * 1024
+            ? { keepalive: true }
+            : {}),
+        }),
+      );
+    },
+    async delete(id, at) {
+      await request(`${chartPath(id)}?at=${encodeURIComponent(at)}`, { method: 'DELETE' });
+    },
+    async restore(id) {
+      await request(`${chartPath(id)}/restore`, { method: 'POST' });
+    },
+    async purge(before, { keep } = {}) {
+      const response = await request('/purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ before, keep }),
+      });
+      const result = await readJson<{ purged: number }>(response);
+      return result.purged;
+    },
+  };
+}

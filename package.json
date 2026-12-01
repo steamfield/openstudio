@@ -7,10 +7,14 @@
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
     "preview": "bun run --cwd apps/web preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p apps/api --noEmit",
     "lint": "biome check apps packages",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:server": "bun test apps/api --path-ignore-patterns '**/tests/{release,docker}/**'",
+    "dev:local": "bun apps/api/src/main.ts local --dev-proxy http://127.0.0.1:6007",
+    "test:release": "bun test apps/api/tests/release",
+    "test:docker": "bun test apps/api/tests/docker"
   },
   "devDependencies": {
     "@openstudio/core": "workspace:*",
@@ -70,6 +74,11 @@
     "typescript": "7.0.2",
     "vite": "8.4.0",
     "vitest": "5.1.2",
-    "vitest-browser-react": "2.3.0"
+    "vitest-browser-react": "2.3.0",
+    "hono": "4.13.23",
+    "@hono/zod-openapi": "1.6.3",
+    "zod": "4.6.7",
+    "pino": "10.4.0",
+    "@types/bun": "1.4.5"
   }
 }

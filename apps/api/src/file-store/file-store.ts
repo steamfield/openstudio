@@ -1,0 +1,607 @@
+import * as nodeFs from 'node:fs/promises';
+import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
+import { isChartId } from '@openstudio/library/chart-id';
+import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
+import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
+import type { ChartEvent } from '@openstudio/library/events';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
+import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio/library/types';
+import { createLogger, type Logger } from '../logging';
+import {
+  chartNames,
+  entryFromFile,
+  type FileIndex,
+  hashText,
+  type IndexEntry,
+  readIndex,
+  rebuildIndex,
+  SUFFIX,
+  saveThumbnail,
+  writeIndex,
+} from './index-file';
+import { atomicWrite, hasCode, readProjectText, remove, withSpaceError } from './io';
+
+/** Only the filesystem operations needed for chart files, sidecars and atomic writes. */
+export type FileStoreFs = Pick<
+  typeof nodeFs,
+  'mkdir' | 'readdir' | 'lstat' | 'readFile' | 'writeFile' | 'rename' | 'unlink'
+>;
+
+export type FileStore = ChartStore & {
+  kind: 'file';
+  readonly derivesMeta: true;
+  put(
+    record: { meta: Pick<ChartMeta, 'id'>; body: string },
+    options?: PutOptions,
+  ): Promise<ChartMeta>;
+  misnamed(): Promise<string[]>;
+  subscribe(listener: (event: ChartEvent) => void): () => void;
+  changed(fileName: string): Promise<void>;
+  close(): Promise<void>;
+};
+
+export async function createFileStore(
+  folder: string,
+  options: {
+    now: () => number;
+    fs?: FileStoreFs;
+    seed?: (store: ChartStore) => Promise<void>;
+    logger?: Logger;
+  },
+): Promise<FileStore> {
+  const fs = options.fs ?? nodeFs;
+  return withSpaceError(async () => {
+    for (const directory of [
+      'charts',
+      '.openstudio',
+      '.openstudio/trash',
+      '.openstudio/tmp',
+      '.openstudio/thumbs',
+    ])
+      await fs.mkdir(join(folder, directory), { recursive: true });
+    try {
+      await fs.writeFile(join(folder, '.openstudio/.gitignore'), '*', { flag: 'wx' });
+    } catch (error) {
+      if (!hasCode(error, 'EEXIST')) throw error;
+    }
+    const firstRun = await isFirstRun(folder, fs);
+    const index =
+      (await readIndex(folder, { fs })) ?? (await rebuildIndex(folder, { ...options, fs }));
+    const store = new DiskStore(folder, fs, options.now, {
+      index,
+      logger: options.logger ?? createLogger('warn'),
+    });
+    await store.loadThumbnails();
+    if (firstRun && options.seed) {
+      await options.seed(store);
+      await store.markSeeded();
+    }
+    return store;
+  });
+}
+
+async function isFirstRun(folder: string, fs: FileStoreFs): Promise<boolean> {
+  try {
+    await fs.lstat(join(folder, '.openstudio/library.json'));
+    return false;
+  } catch (error) {
+    if (!hasCode(error, 'ENOENT')) throw error;
+  }
+  return (
+    (await chartNames(join(folder, 'charts'), fs)).length === 0 &&
+    (await chartNames(join(folder, '.openstudio/trash'), fs)).length === 0
+  );
+}
+
+class DiskStore implements FileStore {
+  readonly kind = 'file';
+  readonly derivesMeta = true;
+  private readonly queues = new Map<string, Promise<unknown>>();
+  private readonly listeners = new Set<(event: ChartEvent) => void>();
+  private readonly removedRevisions = new Map<string, number>();
+  private readonly thumbnails = new Map<string, string>();
+  private indexWrite: Promise<void> = Promise.resolve();
+  private dirty = false;
+  private writing = false;
+  private closed = false;
+
+  private readonly index: FileIndex;
+  private readonly logger: Logger;
+
+  constructor(
+    private readonly folder: string,
+    private readonly fs: FileStoreFs,
+    private readonly now: () => number,
+    options: { index: FileIndex; logger: Logger },
+  ) {
+    this.index = options.index;
+    this.logger = options.logger;
+  }
+
+  subscribe(listener: (event: ChartEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit(id: string, revision: number): void {
+    for (const listener of this.listeners) {
+      try {
+        listener({ id, revision });
+      } catch (error) {
+        this.logger.error(
+          {
+            id,
+            revision,
+            errorClass: error instanceof Error ? error.constructor.name : typeof error,
+          },
+          'chart event listener failed',
+        );
+      }
+    }
+  }
+
+  /** A nameless directory notification requires checking all known and present files. */
+  async changed(fileName: string): Promise<void> {
+    if (this.closed) return;
+    if (fileName === '') {
+      const metas = await this.scan(true, true);
+      if (this.closed) return;
+      await Promise.all(
+        metas.map(({ id }) => this.queued(id, () => this.refresh(id, true, undefined, true))),
+      );
+      return;
+    }
+    if (!fileName.endsWith(SUFFIX)) return;
+    const id = fileName.slice(0, -SUFFIX.length);
+    if (!isChartId(id)) return;
+    await this.queued(id, () => this.refresh(id, true, undefined, true));
+  }
+
+  async loadThumbnails(): Promise<void> {
+    for (const id of Object.keys(this.index.charts)) {
+      try {
+        this.thumbnails.set(id, await this.fs.readFile(this.thumbnailPath(id), 'utf8'));
+      } catch (error) {
+        if (!hasCode(error, 'ENOENT')) throw error;
+      }
+    }
+  }
+
+  private thumbnailPath(id: string): string {
+    return join(this.folder, '.openstudio/thumbs', `${id}.svg`);
+  }
+
+  private path(id: string, deleted: boolean): string {
+    return join(this.folder, deleted ? '.openstudio/trash' : 'charts', `${id}${SUFFIX}`);
+  }
+
+  private entry(id: string): IndexEntry | undefined {
+    return Object.hasOwn(this.index.charts, id) ? this.index.charts[id] : undefined;
+  }
+
+  private meta(id: string): ChartMeta | null {
+    const entry = this.entry(id);
+    if (!entry) return null;
+    const thumbnail = this.thumbnails.get(id);
+    return { ...entry.meta, ...(thumbnail === undefined ? {} : { thumbnail }) };
+  }
+
+  private queued<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const key = id.toLowerCase();
+    const previous = this.queues.get(key) ?? Promise.resolve();
+    const next = previous.then(
+      () => withSpaceError(work),
+      () => withSpaceError(work),
+    );
+    this.queues.set(key, next);
+    const finished = () => {
+      if (this.queues.get(key) === next) this.queues.delete(key);
+    };
+    void next.then(finished, finished);
+    return next;
+  }
+
+  private persist(): Promise<void> {
+    this.dirty = true;
+    if (!this.writing) {
+      this.writing = true;
+      this.indexWrite = this.flushIndex();
+    }
+    return this.indexWrite;
+  }
+
+  private async flushIndex(): Promise<void> {
+    try {
+      await setImmediate();
+      while (this.dirty) {
+        this.dirty = false;
+        await writeIndex(this.folder, this.index, { fs: this.fs });
+        await setImmediate();
+      }
+    } finally {
+      this.writing = false;
+    }
+  }
+
+  async markSeeded(): Promise<void> {
+    this.index.seeded = true;
+    await this.persist();
+  }
+
+  private async save(id: string, entry: IndexEntry, thumbnail: string | undefined): Promise<void> {
+    this.index.charts[id] = entry;
+    await this.persist();
+    const saved = await saveThumbnail(this.folder, id, thumbnail, this.fs);
+    if (saved && thumbnail !== undefined) this.thumbnails.set(id, thumbnail);
+    else this.thumbnails.delete(id);
+  }
+
+  private async refuseCaseCollision(id: string): Promise<void> {
+    const expected = `${id}${SUFFIX}`;
+    for (const directory of ['charts', '.openstudio/trash']) {
+      const names = await this.fs.readdir(join(this.folder, directory));
+      const collision = names.find(
+        (name) => name !== expected && name.toLowerCase() === expected.toLowerCase(),
+      );
+      if (!collision) continue;
+      let current: ChartMeta | null = null;
+      try {
+        const collisionId = collision.slice(0, -SUFFIX.length);
+        current = await this.refresh(collisionId, true);
+        if (!current) {
+          const file = await entryFromFile(join(this.folder, directory, collision), null, {
+            id: collisionId,
+            fs: this.fs,
+            now: this.now,
+          });
+          current = file.meta;
+          if (directory !== 'charts') current.deletedAt = current.updatedAt;
+        }
+      } catch (error) {
+        if (!hasCode(error, 'EACCES') && !hasCode(error, 'EPERM') && !hasCode(error, 'ENOENT'))
+          throw error;
+      }
+      throw new StaleWriteError(
+        'A chart already has this name with different capitalization.',
+        current,
+      );
+    }
+  }
+
+  private async renameChart(id: string, deleted: boolean): Promise<void> {
+    await this.refuseCaseCollision(id);
+    try {
+      await this.fs.rename(this.path(id, !deleted), this.path(id, deleted));
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) throw new ChartNotFoundError(id, { cause: error });
+      throw error;
+    }
+  }
+
+  private async forget(id: string): Promise<null> {
+    const previous = this.entry(id);
+    if (previous) {
+      delete this.index.charts[id];
+      this.thumbnails.delete(id);
+      await this.persist();
+      await remove(this.thumbnailPath(id), this.fs);
+      const revision = previous.meta.revision + 1;
+      this.removedRevisions.set(id, revision);
+      this.emit(id, revision);
+    }
+    return null;
+  }
+
+  private async exactPath(id: string, deleted: boolean): Promise<string | null> {
+    const path = this.path(id, deleted);
+    const directory = join(this.folder, deleted ? '.openstudio/trash' : 'charts');
+    try {
+      return (await chartNames(directory, this.fs)).includes(`${id}${SUFFIX}`) ? path : null;
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return null;
+      throw error;
+    }
+  }
+
+  private async refresh(
+    id: string,
+    force = false,
+    locations?: Map<string, boolean>,
+    watched = false,
+  ): Promise<ChartMeta | null> {
+    const live = locations
+      ? locations.get(id) === false
+      : (await this.exactPath(id, false)) !== null;
+    const location = locations?.get(id);
+    let path: string | null = null;
+    if (locations) {
+      if (location !== undefined) path = this.path(id, location);
+    } else path = await this.exactPath(id, !live);
+    if (path === null) return watched ? this.retryMissing(id) : this.forget(id);
+    try {
+      return await this.refreshPath(id, path, live, force);
+    } catch (error) {
+      if (!hasCode(error, 'ENOENT')) throw error;
+      return watched ? this.retryMissing(id) : this.retryRefresh(id);
+    }
+  }
+
+  private async retryMissing(id: string): Promise<ChartMeta | null> {
+    // Backup-rename saves leave a gap longer than the watcher's coalescing window.
+    await new Promise<void>((resolve) => setTimeout(resolve, 500));
+    return this.retryRefresh(id);
+  }
+
+  private async retryRefresh(id: string): Promise<ChartMeta | null> {
+    // An outside writer may move or remove the file after readdir/stat. Resolve once more.
+    const live = await this.exactPath(id, false);
+    const path = live ?? (await this.exactPath(id, true));
+    if (path === null) return this.forget(id);
+    try {
+      return await this.refreshPath(id, path, live !== null, true);
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return this.forget(id);
+      throw error;
+    }
+  }
+
+  private async refreshPath(
+    id: string,
+    path: string,
+    live: boolean,
+    force: boolean,
+  ): Promise<ChartMeta | null> {
+    const previous = this.meta(id);
+    const old = this.entry(id);
+    const stat = await this.fs.lstat(path);
+    const sameLocation = !live === (old?.meta.deletedAt !== undefined);
+    if (
+      !force &&
+      old &&
+      sameLocation &&
+      stat.mtimeMs === old.mtimeMs &&
+      stat.ino === old.ino &&
+      stat.size === old.size
+    )
+      return previous;
+    const result = await entryFromFile(path, old ?? null, {
+      id,
+      fs: this.fs,
+      now: this.now,
+      stat,
+      forceDerive: !sameLocation,
+    });
+    if (old?.sha256 === result.entry.sha256 && previous && sameLocation) {
+      if (
+        result.entry.mtimeMs !== old.mtimeMs ||
+        result.entry.ino !== old.ino ||
+        result.entry.size !== old.size
+      ) {
+        this.index.charts[id] = result.entry;
+        await this.persist();
+      }
+      return previous;
+    }
+    if (!live && result.entry.meta.deletedAt === undefined)
+      result.entry.meta.deletedAt = result.entry.meta.updatedAt;
+    if (live) delete result.entry.meta.deletedAt;
+    result.entry.meta.revision = Math.max(
+      result.entry.meta.revision,
+      (this.removedRevisions.get(id) ?? 0) + 1,
+    );
+    await this.save(id, result.entry, result.meta.thumbnail);
+    this.removedRevisions.delete(id);
+    this.emit(id, result.entry.meta.revision);
+    return this.meta(id);
+  }
+
+  async misnamed(): Promise<string[]> {
+    return (await chartNames(join(this.folder, 'charts'), this.fs)).filter(
+      (name) => !isChartId(name.slice(0, -SUFFIX.length)),
+    );
+  }
+
+  async list({ includeDeleted = false } = {}): Promise<ChartMeta[]> {
+    return this.scan(includeDeleted);
+  }
+
+  private async scan(includeDeleted: boolean, watched = false): Promise<ChartMeta[]> {
+    const observed = new Map(Object.entries(this.index.charts));
+    const locations = new Map<string, boolean>();
+    for (const deleted of [true, false]) {
+      const directory = join(this.folder, deleted ? '.openstudio/trash' : 'charts');
+      let names: string[];
+      try {
+        names = await chartNames(directory, this.fs);
+      } catch (error) {
+        if (!hasCode(error, 'ENOENT')) throw error;
+        names = [];
+      }
+      for (const name of names) {
+        const id = name.slice(0, -SUFFIX.length);
+        if (isChartId(id)) locations.set(id, deleted);
+      }
+    }
+    if (this.closed) return [];
+    const ids = new Set([...observed.keys(), ...locations.keys()]);
+    const metas = await Promise.all(
+      [...ids].map((id) =>
+        this.queued(id, () =>
+          this.refresh(
+            id,
+            false,
+            observed.get(id) === this.entry(id) ? locations : undefined,
+            watched,
+          ),
+        ),
+      ),
+    );
+    return metas
+      .filter(
+        (meta): meta is ChartMeta =>
+          meta !== null && (includeDeleted || meta.deletedAt === undefined),
+      )
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  getMeta(id: string): Promise<ChartMeta | null> {
+    if (!isChartId(id)) return Promise.resolve(null);
+    return this.queued(id, () => this.refresh(id));
+  }
+
+  get(id: string): Promise<ChartRecord | null> {
+    if (!isChartId(id)) return Promise.resolve(null);
+    return this.queued(id, async () => {
+      try {
+        return await this.readRecord(id);
+      } catch (error) {
+        if (hasCode(error, 'ENOENT')) return this.forget(id);
+        throw error;
+      }
+    });
+  }
+
+  private async readRecord(id: string, force = false): Promise<ChartRecord | null> {
+    const meta = await this.refresh(id, force);
+    if (!meta) return null;
+    const path = await this.exactPath(id, meta.deletedAt !== undefined);
+    if (!path) return null;
+    const body = await readProjectText(path, this.fs);
+    if (body !== null && hashText(body) === this.entry(id)?.sha256) return { meta, body };
+    return force ? null : this.readRecord(id, true);
+  }
+
+  put(
+    record: { meta: Pick<ChartMeta, 'id'>; body: string },
+    { expectedRevision }: PutOptions = {},
+  ): Promise<ChartMeta> {
+    const id = record.meta.id;
+    if (!isChartId(id)) return Promise.reject(new ProjectFormatError('Choose a valid chart id.'));
+    return this.queued(id, async () => {
+      const project = parseProject(record.body);
+      const body = JSON.stringify(project, null, 2);
+      const bytes = new TextEncoder().encode(body).length;
+      if (bytes > MAX_PROJECT_BYTES)
+        throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
+      await this.refuseCaseCollision(id);
+      const previous = await this.refresh(id, expectedRevision !== undefined);
+      if (
+        expectedRevision !== undefined &&
+        (expectedRevision !== (previous?.revision ?? null) || previous?.deletedAt !== undefined)
+      )
+        throw new StaleWriteError('The chart changed before it could be saved.', previous);
+      const meta = {
+        ...withThumbnail(recordFor(project, previous, this.now()), thumbnailFor(project.spec)),
+        id,
+        bytes,
+      };
+      meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
+      if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
+      const path = this.path(id, meta.deletedAt !== undefined);
+      const stat = await atomicWrite(this.folder, path, body, this.fs);
+      const { thumbnail, ...indexedMeta } = meta;
+      await this.save(
+        id,
+        {
+          meta: indexedMeta,
+          mtimeMs: stat.mtimeMs,
+          ino: stat.ino,
+          size: stat.size,
+          sha256: hashText(body),
+        },
+        thumbnail,
+      );
+      this.removedRevisions.delete(id);
+      this.emit(id, meta.revision);
+      return this.meta(id) ?? meta;
+    });
+  }
+
+  delete(id: string, at: number): Promise<void> {
+    if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
+    return this.queued(id, async () => {
+      const meta = await this.refresh(id);
+      if (!meta) throw new ChartNotFoundError(id);
+      if (meta.deletedAt === undefined) await this.renameChart(id, true);
+      const entry = this.entry(id);
+      if (!entry) throw new ChartNotFoundError(id);
+      this.index.charts[id] = {
+        ...entry,
+        meta: { ...entry.meta, revision: meta.revision + 1, deletedAt: at },
+      };
+      await this.persist();
+      this.emit(id, meta.revision + 1);
+    });
+  }
+
+  restore(id: string): Promise<void> {
+    if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
+    return this.queued(id, async () => {
+      await this.refuseCaseCollision(id);
+      const live = await this.exactPath(id, false);
+      if (live && (await this.exactPath(id, true)))
+        throw new StaleWriteError(
+          'A live chart already has this id.',
+          await this.refresh(id, true),
+        );
+      const meta = await this.refresh(id);
+      if (!meta) throw new ChartNotFoundError(id);
+      if (meta.deletedAt !== undefined) await this.renameChart(id, false);
+      const entry = this.entry(id);
+      if (!entry) throw new ChartNotFoundError(id);
+      const restored = { ...entry.meta, revision: meta.revision + 1 };
+      delete restored.deletedAt;
+      this.index.charts[id] = { ...entry, meta: restored };
+      await this.persist();
+      this.emit(id, restored.revision);
+    });
+  }
+
+  async purge(before: number, { keep = [] }: { keep?: readonly string[] } = {}): Promise<number> {
+    const retained = new Set(keep);
+    const trash = await chartNames(join(this.folder, '.openstudio/trash'), this.fs);
+    if (this.closed) return 0;
+    const ids = new Set([
+      ...Object.keys(this.index.charts),
+      ...trash.map((name) => name.slice(0, -SUFFIX.length)).filter(isChartId),
+    ]);
+    const purged = await Promise.all(
+      [...ids].map((id) =>
+        this.queued(id, async () => {
+          if (retained.has(id)) return 0;
+          const meta = await this.refresh(id);
+          if (!meta) return 0;
+          if (meta.deletedAt === undefined) return this.purgeShadow(id, before);
+          if (meta.deletedAt >= before) return 0;
+          await remove(this.path(id, true), this.fs);
+          await this.forget(id);
+          return 1;
+        }),
+      ),
+    );
+    return purged.reduce<number>((sum, value) => sum + value, 0);
+  }
+
+  private async purgeShadow(id: string, before: number): Promise<number> {
+    const path = await this.exactPath(id, true);
+    if (!path) return 0;
+    try {
+      if ((await this.fs.lstat(path)).mtimeMs >= before) return 0;
+      await remove(path, this.fs);
+      return 1;
+    } catch (error) {
+      if (hasCode(error, 'ENOENT')) return 0;
+      throw error;
+    }
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    // Scans check closed after directory reads, before scheduling any more work.
+    await Promise.allSettled(this.queues.values());
+    await this.indexWrite;
+  }
+}

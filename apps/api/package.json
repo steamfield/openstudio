@@ -1,0 +1,41 @@
+{
+  "name": "@opendata-ai/openstudio",
+  "version": "0.1.0",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tryopendata/openstudio.git",
+    "directory": "apps/api"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/main.ts local",
+    "start": "bun src/main.ts local",
+    "test": "bun test --path-ignore-patterns '**/tests/{release,docker}/**'",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "bun scripts/build.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@opendata-ai/openchart-vanilla": "catalog:",
+    "hono": "catalog:",
+    "@hono/zod-openapi": "catalog:",
+    "zod": "catalog:",
+    "pino": "catalog:",
+    "@openstudio/library": "workspace:*",
+    "@openstudio/core": "workspace:*"
+  },
+  "bin": {
+    "openstudio": "dist/main.js"
+  },
+  "files": [
+    "dist/main.js",
+    "dist/web",
+    "README.md"
+  ],
+  "description": "Create charts in your browser and save them as local files.",
+  "license": "Apache-2.0",
+  "engines": {
+    "bun": ">=1.4.2"
+  }
+}

@@ -4,5 +4,8 @@
     "apps",
     "packages",
     "*.config.ts"
+  ],
+  "exclude": [
+    "apps/api"
   ]
 }

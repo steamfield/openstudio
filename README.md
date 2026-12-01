@@ -27,6 +27,11 @@ Publish shows which columns and prepared rows the CSV download contains. For exa
 
 Plain CSV/TSV/JSON imports accept up to **5 MB and 20,000 rows**. Studio project backups accept **20 MB**. There are no cloud projects, accounts, collaborative sessions, public share links or publishing APIs. You can publish downloaded artifacts through your own tools.
 
+## Local mode
+
+Run `bunx @opendata-ai/openstudio local` to save charts in `~/OpenStudio` as files.
+See [local mode](docs/local-mode.md) for installation, Docker and shared-machine access.
+
 ## Develop
 
 Install Bun 1.4.2 and Node.js 24, then run:

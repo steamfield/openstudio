@@ -4,8 +4,11 @@ import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { chartTheme } from '@openstudio/core/theme/chart-theme';
-import type { ChartMeta } from '../store/types';
 import { thumbnailFor } from './thumbnail';
+import type { ChartMeta } from './types';
+
+/** Why a linked chart file is listed as damaged and cannot be downloaded. */
+export const LINKED_FILE_REASON = 'Linked files are not opened.';
 
 /** The chart's title text, with a fallback for empty titles. */
 export function chartTitle(spec: SupportedSpec): string {

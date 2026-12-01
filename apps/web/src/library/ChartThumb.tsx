@@ -1,9 +1,9 @@
 /** Renders a chart row's generated SVG thumbnail or its chart-type sketch fallback. */
 
 import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
+import type { ChartMeta } from '@openstudio/library/types';
 import type { JSX } from 'react';
 import { ChartThumbnail, type ThumbnailKind } from '../shared/ChartThumbnail';
-import type { ChartMeta } from '../store/types';
 
 function sketchFor(typeLabel: string): ThumbnailKind {
   const kind = Object.entries(CHART_TYPE_LABELS).find(([, label]) => label === typeLabel)?.[0];

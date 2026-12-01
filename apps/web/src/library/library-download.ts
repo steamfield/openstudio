@@ -1,7 +1,7 @@
 /** Sends stored projects, recovery text and backup archives to the browser's download link. */
 
+import type { ChartRecord } from '@openstudio/library/types';
 import { downloadBlob } from '../shared/download';
-import type { ChartRecord } from '../store/types';
 
 /** Triggers a browser file download for `bytes` with the given filename and MIME type. */
 export function downloadBytes(bytes: Uint8Array, name: string, type: string): void {

@@ -1,8 +1,8 @@
 /** Exercises the library against the real browser store. */
 
+import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { openStore } from '../store/open-store';
-import { titledChart } from '../test/chart-fixtures';
 import { captureProjectDownload, renameDocument, SAMPLE_TITLE } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
@@ -232,7 +232,9 @@ test('a failed first library read does not report an empty library', async () =>
   const failure = studio.getByRole('alert');
   await expect
     .element(failure)
-    .toHaveTextContent('Could not load your chartsTry again, or reload the page.Try again');
+    .toHaveTextContent(
+      'Could not load your chartsChart storage is not working. Reload the page and try again.Try again',
+    );
   await expect.element(studio.getByText('No charts yet', { exact: true })).not.toBeInTheDocument();
   await studio.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.element(chart(studio, SAMPLE_TITLE)).toBeVisible();

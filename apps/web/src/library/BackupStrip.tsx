@@ -1,6 +1,8 @@
 /** The library's backup and project import notice strip. */
 
 import type { JSX } from 'react';
+import { useChartStore } from '../app/StoreProvider';
+import { storeWords } from '../charts/store-words';
 import { Button } from '../ui';
 import { ImportProjects } from './ImportProjects';
 
@@ -23,11 +25,10 @@ export function BackupStrip({
   isBackingUp,
   isImporting,
 }: BackupStripProps): JSX.Element {
+  const { location } = useChartStore();
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-t-line-strong border-b border-b-line py-3">
-      <p className="type-body-strong grow text-ink">
-        Stored in this browser. Back up to keep them safe.
-      </p>
+      <p className="type-body-strong grow text-ink">{storeWords(location).stored}</p>
       <Button isDisabled={isBackingUp} onPress={onBackupAll}>
         Back up all
       </Button>
