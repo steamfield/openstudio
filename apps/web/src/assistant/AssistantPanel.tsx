@@ -27,6 +27,16 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
   const { view, session } = useAssistant();
   const editor = useEditor();
   const [draft, setDraft] = useState('');
+  const [checks, setChecks] = useState<string[]>();
+  const appliedRequestKey = useRef<string | null>(null);
+  const request = editor.state.assistantRequest;
+  useEffect(() => {
+    const key = request?.key ?? null;
+    if (key === appliedRequestKey.current) return;
+    appliedRequestKey.current = key;
+    setChecks(request?.checks);
+    if (request) setDraft(request.text);
+  }, [request]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
@@ -47,10 +57,12 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
   );
   const context = {
     selected: editor.state.selectedPart ? formatRef(editor.state.selectedPart) : undefined,
+    checks,
   };
   function send() {
     session.send(draft.trim(), context);
     setDraft('');
+    setChecks(undefined);
     void bottom.scrollToBottom({ animation: 'instant' });
   }
   const openChange = useCallback(
@@ -138,6 +150,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
       {!connecting && (connected || hasTranscript) && (
         <Composer
           panelRef={panelRef}
+          requestKey={isOpen ? request?.key : undefined}
           value={draft}
           selected={
             editor.state.selectedPart

@@ -2,7 +2,8 @@
 
 import type { DesignDiagnostic, SpecPatch, TableSpec } from '@opendata-ai/openchart-core';
 import { tableOf } from '@openstudio/core/spec-kind';
-import type { JSX } from 'react';
+import { type JSX, useId } from 'react';
+import { useKeyPresent } from '../../assistant/key-present';
 import { useEditor } from '../../editor/EditorProvider';
 import { Button, Section } from '../../ui';
 import { checkContext, checkMessage } from './checks';
@@ -25,6 +26,10 @@ export interface ChecksSectionProps {
 
 /** Props for {@link CheckRow}. */
 interface CheckRowProps {
+  /** Whether a key is available and this tab can author a request. */
+  canAsk: boolean;
+  /** Puts this check's sentence in the assistant composer. */
+  onAsk(message: string): void;
   /** What the check found. */
   message: string;
   /** The check's severity and origin line. */
@@ -43,11 +48,16 @@ function CheckRow({
   fix,
   onPreview,
   onOpenAnnotate,
+  canAsk,
+  onAsk,
 }: CheckRowProps): JSX.Element {
+  const messageId = useId();
   return (
     <li className="grid gap-0.5 border-t border-line py-2 first:border-t-0 first:pt-0">
-      <p className="type-body text-ink">{message}</p>
-      <div className="flex items-baseline gap-3">
+      <p id={messageId} className="type-body text-ink">
+        {message}
+      </p>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="type-caption flex-1 text-muted">{context}</span>
         {fix && onPreview && (
           <Button variant="text" onPress={() => onPreview(fix)}>
@@ -59,13 +69,18 @@ function CheckRow({
             Open Annotate
           </Button>
         )}
+        {canAsk && (
+          <Button variant="text" aria-describedby={messageId} onPress={() => onAsk(message)}>
+            Fix with assistant
+          </Button>
+        )}
       </div>
     </li>
   );
 }
 
 /** Props for {@link CheckList}. */
-interface CheckListProps {
+interface CheckListProps extends Pick<CheckRowProps, 'canAsk' | 'onAsk'> {
   /** The checks the preview reported. */
   diagnostics: DesignDiagnostic[];
   /** The warnings for image links that do not load, listed after the engine's checks. */
@@ -85,6 +100,8 @@ function CheckList({
   onPreview,
   automaticAltText,
   onOpenAnnotate,
+  canAsk,
+  onAsk,
 }: CheckListProps): JSX.Element {
   if (diagnostics.length === 0 && imageMessages.length === 0 && !automaticAltText)
     return (
@@ -102,16 +119,26 @@ function CheckList({
           context={checkContext(item)}
           fix={item.fix}
           onPreview={onPreview}
+          canAsk={canAsk}
+          onAsk={onAsk}
         />
       ))}
       {imageMessages.map((message) => (
-        <CheckRow key={message} message={message} context="warning · table" />
+        <CheckRow
+          key={message}
+          message={message}
+          context="warning · table"
+          canAsk={canAsk}
+          onAsk={onAsk}
+        />
       ))}
       {automaticAltText && (
         <CheckRow
           message="Alt text is automatic. Write one in Annotate."
           context="Advice"
           onOpenAnnotate={onOpenAnnotate}
+          canAsk={canAsk}
+          onAsk={onAsk}
         />
       )}
     </ul>
@@ -125,6 +152,8 @@ function TableCheckList({
   onPreview,
   automaticAltText,
   onOpenAnnotate,
+  canAsk,
+  onAsk,
 }: Omit<CheckListProps, 'imageMessages'> & { table: TableSpec }): JSX.Element {
   const imageMessages = useImageLinkCheck(table);
   return (
@@ -134,6 +163,8 @@ function TableCheckList({
       onPreview={onPreview}
       automaticAltText={automaticAltText}
       onOpenAnnotate={onOpenAnnotate}
+      canAsk={canAsk}
+      onAsk={onAsk}
     />
   );
 }
@@ -146,7 +177,11 @@ export function ChecksSection({
   automaticAltText,
   onOpenAnnotate,
 }: ChecksSectionProps): JSX.Element {
-  const { spec } = useEditor();
+  const { spec, state, dispatch } = useEditor();
+  const keyPresent = useKeyPresent();
+  const canAsk = keyPresent && state.access !== 'viewer';
+  const onAsk = (message: string) =>
+    dispatch({ type: 'assistantRequested', text: message, checks: [message] });
   const table = tableOf(spec);
   return (
     <section aria-label="Checks">
@@ -161,6 +196,8 @@ export function ChecksSection({
             onPreview={onPreview}
             automaticAltText={automaticAltText}
             onOpenAnnotate={onOpenAnnotate}
+            canAsk={canAsk}
+            onAsk={onAsk}
           />
         ) : (
           <CheckList
@@ -169,6 +206,8 @@ export function ChecksSection({
             onPreview={onPreview}
             automaticAltText={automaticAltText}
             onOpenAnnotate={onOpenAnnotate}
+            canAsk={canAsk}
+            onAsk={onAsk}
           />
         )}
       </Section>

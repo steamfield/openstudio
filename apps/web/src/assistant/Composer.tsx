@@ -6,6 +6,8 @@ import { Button, Field, Switch, TextArea, type TextAreaProps } from '../ui';
 /** Inputs and actions for the request region. */
 export interface ComposerProps {
   panelRef: RefObject<HTMLElement | null>;
+  /** Focuses a contextual request once it is visible and editable. */
+  requestKey?: string;
   value: string;
   selected?: string;
   onChange(value: string): void;
@@ -34,6 +36,13 @@ export function Composer(props: ComposerProps) {
   }, [props.panelRef]);
   const wasRunning = useRef(props.running);
   const focusRequest = useCallback(() => region.current?.querySelector('textarea')?.focus(), []);
+  const focusedRequestKey = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!props.requestKey || props.disabled || props.requestKey === focusedRequestKey.current)
+      return;
+    focusedRequestKey.current = props.requestKey;
+    focusRequest();
+  }, [props.requestKey, props.disabled, focusRequest]);
   useEffect(() => {
     if (wasRunning.current && !props.running) {
       const active = document.activeElement;

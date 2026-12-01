@@ -1,8 +1,57 @@
+/** Tests editor history and view state through reducer actions. */
+
 import { newProject, updateSpec } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { describe, expect, it, vi } from 'vitest';
 import { run, titled, withHistory } from '../../test/fixtures/editor-state-fixtures';
 import { type EditorAction, type EditorState, editorReducer, initialEditorState } from './state';
+
+describe('assistant requests are per-chart view state', () => {
+  it('gives repeated requests fresh keys without changing history or arming autosave', () => {
+    const start = initialEditorState();
+    expect(start.assistantRequest).toBeNull();
+    const request: EditorAction = {
+      type: 'assistantRequested',
+      text: 'Fix this.',
+      checks: ['This.'],
+    };
+    const first = editorReducer(start, request);
+    const second = editorReducer(first, request);
+    const firstKey = first.assistantRequest?.key;
+    const secondKey = second.assistantRequest?.key;
+    expect(firstKey).toEqual(expect.any(String));
+    expect(secondKey).toEqual(expect.any(String));
+    expect(firstKey).not.toBe(secondKey);
+    expect(first).toEqual({
+      ...start,
+      assistantRequest: { text: 'Fix this.', checks: ['This.'], key: firstKey },
+    });
+    expect(second).toEqual({
+      ...start,
+      assistantRequest: { text: 'Fix this.', checks: ['This.'], key: secondKey },
+    });
+  });
+
+  const project = titled('Replacement');
+  const start = initialEditorState();
+  const actions: EditorAction[] = [
+    { type: 'chartOpened', project, revision: 1 },
+    { type: 'imported' },
+    { type: 'outsideChartChanged', project, base: start.history.present },
+  ];
+  for (const action of actions)
+    it(`${action.type} clears the pending request`, () => {
+      const requested = editorReducer(start, {
+        type: 'assistantRequested',
+        text: 'Fix this.',
+        checks: ['This.'],
+      });
+      expect(editorReducer(requested, action)).toEqual({
+        ...editorReducer(start, action),
+        assistantRequest: null,
+      });
+    });
+});
 
 describe('editor state: document and history', () => {
   it('starts on the revenue sample with the documented defaults', () => {
