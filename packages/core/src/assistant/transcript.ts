@@ -35,6 +35,7 @@ export interface Transcript {
 
 /**
  * Returns an empty transcript.
+ * @throws {Error} Never.
  */
 export function emptyTranscript(): Transcript {
   return { entries: [] };
@@ -42,6 +43,7 @@ export function emptyTranscript(): Transcript {
 
 /**
  * Returns a new transcript with a user request entry appended.
+ * @throws {Error} Never.
  */
 export function addRequest(
   transcript: Transcript,
@@ -59,6 +61,7 @@ export function addRequest(
 
 /**
  * Returns a new transcript with a running assistant reply entry appended.
+ * @throws {Error} Never.
  */
 export function startReply(transcript: Transcript, id: string): Transcript {
   return {
@@ -72,6 +75,7 @@ export function startReply(transcript: Transcript, id: string): Transcript {
 /**
  * Returns a new transcript with `delta` appended to the assistant reply matching `id`.
  * An unknown ID leaves the entries unchanged.
+ * @throws {Error} Never.
  */
 export function appendReplyText(transcript: Transcript, id: string, delta: string): Transcript {
   return updateReply(transcript, id, (reply) => ({ ...reply, text: reply.text + delta }));
@@ -79,6 +83,7 @@ export function appendReplyText(transcript: Transcript, id: string, delta: strin
 
 /**
  * Returns a new transcript with `change` appended to the assistant reply matching `id`.
+ * @throws {Error} Never.
  */
 export function addReplyChange(
   transcript: Transcript,
@@ -94,6 +99,7 @@ export function addReplyChange(
 /**
  * Returns a new transcript with the assistant reply matching `id` marked finished.
  * Omitting `error` clears any earlier error on that reply.
+ * @throws {Error} Never.
  */
 export function endReply(
   transcript: Transcript,
@@ -110,6 +116,7 @@ export function endReply(
 
 /**
  * Returns a new transcript with a conversation divider entry appended.
+ * @throws {Error} Never.
  */
 export function addDivider(transcript: Transcript, id: string, text: string): Transcript {
   return { entries: [...transcript.entries, { role: 'divider', id, text }] };
