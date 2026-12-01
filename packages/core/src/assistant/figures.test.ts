@@ -74,8 +74,12 @@ it('lists the operations carrying reader-facing prose', () => {
   expect([...DRAFTING_OPERATIONS].sort()).toEqual([
     'annotation.add',
     'annotation.update',
+    'axis.setTitle',
+    `${'document'}.rename`,
+    'tableColumn.setHeading',
     'text.set',
     'text.setAltText',
+    'tooltip.set',
   ]);
 });
 

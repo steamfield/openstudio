@@ -1,0 +1,278 @@
+/** Parses model computations into safe OpenChart transforms with complete field paths. */
+import type {
+  AggregateTransform,
+  BinTransform,
+  CalculateTransform,
+  FieldPredicate,
+  FilterPredicate,
+  RelativeTimeRef,
+  WindowTransform,
+} from '@opendata-ai/openchart-core';
+import { inferField } from '../document';
+import {
+  type FieldPath,
+  readBoolean,
+  readNumber,
+  readObject,
+  readOneOf,
+  readString,
+} from '../operations/define';
+import { OperationInputError } from '../operations/types';
+import type { ComputeInput, ComputeTransform } from './compute';
+import { AGGREGATES, ANALYTICS, ARITHMETIC, TIME_UNITS, TRANSFORM_SHAPES } from './compute-schema';
+
+const ANALYTIC_KEY = Object.keys({ window: true })[0];
+const COMPARISONS = ['equal', 'lt', 'lte', 'gt', 'gte', 'range', 'oneOf', 'valid'];
+
+function at<T>(value: unknown, path: string, reader: (input: unknown, field: FieldPath) => T): T {
+  return reader({ [path]: value }, path);
+}
+
+function choice<const T extends string>(value: unknown, path: string, values: readonly T[]): T {
+  return readOneOf({ [path]: value }, path, values);
+}
+
+function list(value: unknown, path: string): unknown[] {
+  if (!Array.isArray(value)) throw new OperationInputError(`“${path}” must be an array.`);
+  return value;
+}
+
+function names(value: unknown, path: string): string[] {
+  return list(value, path).map((name, index) => at(name, `${path}[${index}]`, readString));
+}
+
+function pair(value: unknown, path: string): [string, string] {
+  const fields = names(value, path);
+  if (fields.length !== 2)
+    throw new OperationInputError(`“${path}” must contain two column names.`);
+  return [fields[0], fields[1]];
+}
+
+function optional<T>(
+  value: unknown,
+  path: string,
+  reader: (value: unknown, path: string) => T,
+): T | undefined {
+  return value === undefined ? undefined : reader(value, path);
+}
+
+function number(value: unknown, path: string): number {
+  return at(value, path, readNumber);
+}
+
+function text(value: unknown, path: string): string {
+  return at(value, path, readString);
+}
+
+function comparison(value: unknown, path: string): number | RelativeTimeRef {
+  if (typeof value === 'number') return number(value, path);
+  if (typeof value === 'string') {
+    if (inferField([value]) !== 'date')
+      throw new OperationInputError(`“${path}” must be a valid ISO date.`);
+    return Date.parse(value);
+  }
+  const relative = at(value, path, readObject);
+  return {
+    anchor: choice(relative.anchor, `${path}.anchor`, ['min', 'max']),
+    offset: number(relative.offset, `${path}.offset`),
+    unit: choice(relative.unit, `${path}.unit`, ['day', 'week', 'month', 'quarter', 'year']),
+  };
+}
+
+function predicate(value: unknown, path: string): FilterPredicate {
+  const input = at(value, path, readObject);
+  const logical = ['and', 'or', 'not'].filter((key) => key in input);
+  const comparisons = COMPARISONS.filter((key) => key in input);
+  if (logical.length + comparisons.length !== 1)
+    throw new OperationInputError(
+      `“${path}” must contain exactly one comparison. Use range for bounds or and for multiple tests.`,
+    );
+  if ('and' in input)
+    return {
+      and: list(input.and, `${path}.and`).map((child, i) => predicate(child, `${path}.and[${i}]`)),
+    };
+  if ('or' in input)
+    return {
+      or: list(input.or, `${path}.or`).map((child, i) => predicate(child, `${path}.or[${i}]`)),
+    };
+  if ('not' in input) return { not: predicate(input.not, `${path}.not`) };
+  const parsed: FieldPredicate = { field: text(input.field, `${path}.field`) };
+  if ('equal' in input) parsed.equal = input.equal;
+  for (const key of ['lt', 'lte', 'gt', 'gte'] as const) {
+    if (key in input) parsed[key] = comparison(input[key], `${path}.${key}`);
+  }
+  if ('range' in input) {
+    const bounds = list(input.range, `${path}.range`);
+    if (bounds.length !== 2)
+      throw new OperationInputError(`“${path}.range” must contain two bounds.`);
+    parsed.range = [
+      comparison(bounds[0], `${path}.range[0]`),
+      comparison(bounds[1], `${path}.range[1]`),
+    ];
+  }
+  if ('oneOf' in input) parsed.oneOf = list(input.oneOf, `${path}.oneOf`);
+  if ('valid' in input) parsed.valid = at(input.valid, `${path}.valid`, readBoolean);
+  return parsed;
+}
+
+function calculate(value: unknown, path: string): CalculateTransform['calculate'] {
+  const input = at(value, path, readObject);
+  const op = choice(input.op, `${path}.op`, ARITHMETIC);
+  const field = text(input.field, `${path}.field`);
+  const field2 = optional(input.field2, `${path}.field2`, text);
+  const constant = optional(input.value, `${path}.value`, number);
+  const operands = Number(field2 !== undefined) + Number(constant !== undefined);
+  if (['+', '-', '*', '/'].includes(op) && operands !== 1)
+    throw new OperationInputError(
+      `“${path}” binary operations require exactly one of field2 or value.`,
+    );
+  if (!['+', '-', '*', '/'].includes(op) && operands !== 0)
+    throw new OperationInputError(`“${path}” unary operations take neither field2 nor value.`);
+  return {
+    op,
+    field,
+    ...(field2 === undefined ? {} : { field2 }),
+    ...(constant === undefined ? {} : { value: constant }),
+  };
+}
+
+function sort(value: unknown, path: string): WindowTransform['sort'] {
+  return list(value, path).map((item, index) => {
+    const input = at(item, `${path}[${index}]`, readObject);
+    const order =
+      input.order === undefined
+        ? undefined
+        : choice(input.order, `${path}[${index}].order`, ['ascending', 'descending']);
+    return {
+      field: text(input.field, `${path}[${index}].field`),
+      ...(order === undefined ? {} : { order }),
+    };
+  });
+}
+
+function summaries(value: unknown, path: string): AggregateTransform['aggregate'] {
+  return list(value, path).map((item, index) => {
+    const input = at(item, `${path}[${index}]`, readObject);
+    return {
+      op: choice(input.op, `${path}[${index}].op`, AGGREGATES),
+      field: text(input.field, `${path}[${index}].field`),
+      as: text(input.as, `${path}[${index}].as`),
+    };
+  });
+}
+
+function binParameters(value: unknown, path: string): BinTransform['bin'] {
+  if (value === true) return true;
+  const input = at(value, path, readObject);
+  const step = optional(input.step, `${path}.step`, number);
+  const maxbins = optional(input.maxbins, `${path}.maxbins`, number);
+  if (step !== undefined && step <= 0)
+    throw new OperationInputError(`“${path}.step” must be positive.`);
+  if (maxbins !== undefined && (!Number.isInteger(maxbins) || maxbins < 1))
+    throw new OperationInputError(`“${path}.maxbins” must be a positive integer.`);
+  const bin: Exclude<BinTransform['bin'], true> = {
+    step,
+    maxbins,
+    nice: input.nice === undefined ? undefined : at(input.nice, `${path}.nice`, readBoolean),
+    scaleType:
+      input.scaleType === undefined
+        ? undefined
+        : choice(input.scaleType, `${path}.scaleType`, ['linear', 'log']),
+  };
+  if (input.extent !== undefined) {
+    const extent = list(input.extent, `${path}.extent`);
+    if (extent.length !== 2)
+      throw new OperationInputError(`“${path}.extent” must contain two numbers.`);
+    bin.extent = [number(extent[0], `${path}.extent[0]`), number(extent[1], `${path}.extent[1]`)];
+    if (bin.extent[0] >= bin.extent[1])
+      throw new OperationInputError(`“${path}.extent” must increase.`);
+  }
+  return bin;
+}
+
+function analytic(input: Record<string, unknown>, path: string): WindowTransform {
+  return {
+    window: list(input.window, `${path}.${ANALYTIC_KEY}`).map((item, index) => {
+      const itemPath = `${path}.${ANALYTIC_KEY}[${index}]`;
+      const value = at(item, itemPath, readObject);
+      const offset = optional(value.offset, `${itemPath}.offset`, number);
+      if (offset !== undefined && (!Number.isInteger(offset) || offset < 0))
+        throw new OperationInputError(`“${itemPath}.offset” must be a nonnegative integer.`);
+      return {
+        op: choice(value.op, `${itemPath}.op`, ANALYTICS),
+        field: text(value.field, `${itemPath}.field`),
+        as: text(value.as, `${itemPath}.as`),
+        ...(offset === undefined ? {} : { offset }),
+      };
+    }),
+    sort: sort(input.sort, `${path}.sort`),
+    groupby: optional(input.groupby, `${path}.groupby`, names),
+  };
+}
+
+function transform(value: unknown, path: string): ComputeTransform {
+  const input = at(value, path, readObject);
+  if (Object.keys(TRANSFORM_SHAPES).filter((key) => Object.hasOwn(input, key)).length !== 1)
+    throw new OperationInputError(`“${path}” must contain exactly one supported transform key.`);
+  if ('filter' in input) return { filter: predicate(input.filter, `${path}.filter`) };
+  if ('calculate' in input)
+    return {
+      calculate: calculate(input.calculate, `${path}.calculate`),
+      as: text(input.as, `${path}.as`),
+    };
+  if ('aggregate' in input)
+    return {
+      aggregate: summaries(input.aggregate, `${path}.aggregate`),
+      groupby: names(input.groupby, `${path}.groupby`),
+    };
+  if ('joinaggregate' in input)
+    return {
+      joinaggregate: summaries(input.joinaggregate, `${path}.joinaggregate`),
+      groupby: optional(input.groupby, `${path}.groupby`, names),
+    };
+  if ('fold' in input)
+    return { fold: names(input.fold, `${path}.fold`), as: optional(input.as, `${path}.as`, pair) };
+  if ('timeUnit' in input)
+    return {
+      timeUnit: choice(input.timeUnit, `${path}.timeUnit`, TIME_UNITS),
+      field: text(input.field, `${path}.field`),
+      as: text(input.as, `${path}.as`),
+    };
+  if ('bin' in input)
+    return {
+      bin: binParameters(input.bin, `${path}.bin`),
+      field: text(input.field, `${path}.field`),
+      as: typeof input.as === 'string' ? input.as : pair(input.as, `${path}.as`),
+    };
+  return analytic(input, path);
+}
+
+/** Parses a computation without needing the project. @throws {OperationInputError} Naming the full invalid field path. */
+export function parseComputeInput(value: unknown): ComputeInput {
+  const input = at(value, 'input', readObject);
+  const transforms = list(input.transforms, 'transforms').map((step, i) =>
+    transform(step, `transforms[${i}]`),
+  );
+  const columns = optional(input.columns, 'columns', names);
+  if (columns && new Set(columns).size !== columns.length)
+    throw new OperationInputError('“columns” must not contain duplicates.');
+  const limit = optional(input.limit, 'limit', number);
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1))
+    throw new OperationInputError('“limit” must be a positive integer.');
+  const order =
+    input.sort === undefined
+      ? undefined
+      : list(input.sort, 'sort').map((item, i) => {
+          const key = at(item, `sort[${i}]`, readObject);
+          return {
+            field: text(key.field, `sort[${i}].field`),
+            order: choice(key.order, `sort[${i}].order`, ['ascending', 'descending']),
+          };
+        });
+  return {
+    transforms,
+    ...(columns === undefined ? {} : { columns }),
+    ...(limit === undefined ? {} : { limit }),
+    ...(order === undefined ? {} : { sort: order }),
+  };
+}

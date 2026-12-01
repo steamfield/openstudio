@@ -1,0 +1,209 @@
+/** Describes the read-only computation tool and its accepted transform operations. */
+import type { JsonSchema } from './json-schema';
+
+/** Accepted computation arithmetic. */
+export const ARITHMETIC = [
+  '+',
+  '-',
+  '*',
+  '/',
+  'abs',
+  'round',
+  'floor',
+  'ceil',
+  'log',
+  'sqrt',
+] as const;
+/** Accepted computation aggregates. */
+export const AGGREGATES = [
+  'count',
+  'sum',
+  'mean',
+  'median',
+  'min',
+  'max',
+  'variance',
+  'stdev',
+  'distinct',
+  'q1',
+  'q3',
+] as const;
+/** Accepted computation analytics. */
+export const ANALYTICS = [
+  'lag',
+  'lead',
+  'diff',
+  'pct_change',
+  'cumsum',
+  'rank',
+  'first_value',
+] as const;
+/** Accepted computation time units. */
+export const TIME_UNITS = [
+  'year',
+  'quarter',
+  'month',
+  'week',
+  'day',
+  'dayofyear',
+  'date',
+  'hours',
+  'minutes',
+  'seconds',
+  'milliseconds',
+  'yearmonth',
+  'yearmonthdate',
+  'monthdate',
+  'hoursminutes',
+] as const;
+const TEXT: JsonSchema = { type: 'string' };
+const NAMES: JsonSchema = { type: 'array', items: TEXT };
+const PAIR: JsonSchema = { ...NAMES, minItems: 2, maxItems: 2 };
+const SORT: JsonSchema = {
+  type: 'object',
+  properties: { field: TEXT, order: { enum: ['ascending', 'descending'] } },
+  required: ['field'],
+};
+const SUMMARY: JsonSchema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: { op: { enum: AGGREGATES }, field: TEXT, as: TEXT },
+    required: ['op', 'field', 'as'],
+  },
+};
+/** Accepted computation transform shapes. */
+export const TRANSFORM_SHAPES: Record<string, JsonSchema> = {
+  filter: {
+    type: 'object',
+    properties: {
+      filter: {
+        type: 'object',
+        description:
+          'Use { field, comparison } with exactly one of equal, lt, lte, gt, gte, range, oneOf, valid. Combine predicates with { and: [...] }, { or: [...] }, or { not: predicate }. Ordered comparisons and range accept finite numbers, ISO dates, or { anchor: min|max, offset, unit: day|week|month|quarter|year }.',
+      },
+    },
+    required: ['filter'],
+  },
+  calculate: {
+    type: 'object',
+    properties: {
+      calculate: {
+        oneOf: [
+          {
+            type: 'object',
+            properties: { op: { enum: ['+', '-', '*', '/'] }, field: TEXT, field2: TEXT },
+            required: ['op', 'field', 'field2'],
+            additionalProperties: false,
+          },
+          {
+            type: 'object',
+            properties: {
+              op: { enum: ['+', '-', '*', '/'] },
+              field: TEXT,
+              value: { type: 'number' },
+            },
+            required: ['op', 'field', 'value'],
+            additionalProperties: false,
+          },
+          {
+            type: 'object',
+            properties: {
+              op: { enum: ['abs', 'round', 'floor', 'ceil', 'log', 'sqrt'] },
+              field: TEXT,
+            },
+            required: ['op', 'field'],
+            additionalProperties: false,
+          },
+        ],
+      },
+      as: TEXT,
+    },
+    required: ['calculate', 'as'],
+  },
+  aggregate: {
+    type: 'object',
+    properties: { aggregate: SUMMARY, groupby: NAMES },
+    required: ['aggregate', 'groupby'],
+  },
+  joinaggregate: {
+    type: 'object',
+    properties: { joinaggregate: SUMMARY, groupby: NAMES },
+    required: ['joinaggregate'],
+  },
+  window: {
+    type: 'object',
+    properties: {
+      window: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            op: { enum: ANALYTICS },
+            field: TEXT,
+            as: TEXT,
+            offset: { type: 'integer', minimum: 0 },
+          },
+          required: ['op', 'field', 'as'],
+        },
+      },
+      sort: { type: 'array', items: SORT },
+      groupby: NAMES,
+    },
+    required: [...Object.keys({ window: true }), 'sort'],
+  },
+  timeUnit: {
+    type: 'object',
+    properties: { timeUnit: { enum: TIME_UNITS }, field: TEXT, as: TEXT },
+    required: ['timeUnit', 'field', 'as'],
+  },
+  bin: {
+    type: 'object',
+    properties: {
+      bin: {
+        anyOf: [
+          { const: true },
+          {
+            type: 'object',
+            properties: {
+              step: { type: 'number', exclusiveMinimum: 0 },
+              maxbins: { type: 'integer', minimum: 1 },
+              nice: { type: 'boolean' },
+              extent: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
+              scaleType: { enum: ['linear', 'log'] },
+            },
+          },
+        ],
+      },
+      field: TEXT,
+      as: { anyOf: [TEXT, PAIR] },
+    },
+    required: ['bin', 'field', 'as'],
+  },
+  fold: { type: 'object', properties: { fold: NAMES, as: PAIR }, required: ['fold'] },
+};
+
+/** Tool descriptor for read-only transforms, sorting and projection. */
+export const COMPUTE_TOOL: { name: 'compute_rows'; description: string; input: JsonSchema } = {
+  name: 'compute_rows',
+  description:
+    'Compute summaries or derived values from the prepared chart rows without editing the project. Transforms run in order; sorting and projection follow. Returns at most 50 rows and 20 columns, with the full row total. timeUnit month is 0 to 11; day is the weekday, with 0 for Sunday.',
+  input: {
+    type: 'object',
+    properties: {
+      transforms: { type: 'array', items: { oneOf: Object.values(TRANSFORM_SHAPES) } },
+      sort: { type: 'array', items: { ...SORT, required: ['field', 'order'] } },
+      columns: {
+        ...NAMES,
+        description:
+          'Distinct column names in output order; omitted means all columns, capped at 20.',
+      },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        description: 'Maximum rows to return, capped at 50; omitted means 50.',
+      },
+    },
+    required: ['transforms'],
+  },
+};
