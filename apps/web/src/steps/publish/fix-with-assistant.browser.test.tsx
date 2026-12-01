@@ -2,12 +2,14 @@
 
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import { sseResponse } from '@openstudio/assistant/test/sse';
-import { newProject } from '@openstudio/core/project';
+import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
+import { newProject, parseProject, type StudioProject } from '@openstudio/core/project';
 import { ratesTable } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { afterEach, expect, it, vi } from 'vitest';
 import { announceKeyChange } from '../../assistant/key-present';
 import { forgetKey } from '../../assistant/keys/vault';
 import { openStore } from '../../store/open-store';
+import { saveStatus } from '../../test/autosave';
 import { holdChartLock } from '../../test/chart-lock';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -70,13 +72,18 @@ function checkRow(studio: Studio, message: string) {
 }
 
 function sentRequests(bodies: ProviderBody[]) {
-  return bodies.map((body) => {
-    const content = body.messages.filter((message) => message.role === 'user').at(-1)?.content;
-    return {
-      checks: content?.match(/^Checks:\n(.*)$/m)?.[1],
-      request: content?.split('\n\nAuthor request:\n')[1],
-    };
-  });
+  return bodies.map(
+    (body) => body.messages.filter((message) => message.role === 'user').at(-1)?.content,
+  );
+}
+
+function expectedMessage(
+  project: StudioProject,
+  request: string,
+  checks?: string[],
+  sendRows = true,
+) {
+  return `${renderContext(buildAssistantContext(project, { sendRows, checks }))}\n\nAuthor request:\n${request}`;
 }
 
 it.each([
@@ -94,13 +101,21 @@ it.each([
   const [chart] = await store.list();
   await studio.getByRole('link', { name: chart.title, exact: true }).click();
   await goToStep(studio, 'Publish');
-  for (const message of [OUTSIDE, ADVICE])
+  const record = await store.get(chart.id);
+  if (!record) throw new Error('Expected the saved chart.');
+  const project = parseProject(record.body);
+  for (const message of [OUTSIDE, ADVICE]) {
     await expect.element(checkRow(studio, message).getByRole('button', FIX)).toBeVisible();
+    await expect
+      .element(checkRow(studio, message).getByRole('button', FIX))
+      .toHaveAccessibleDescription(message);
+  }
 
   await checkRow(studio, OUTSIDE).getByRole('button', FIX).click();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeVisible();
   await expect.element(request).toHaveValue(OUTSIDE);
+  await expect.element(request).toHaveFocus();
   expect(bodies).toEqual([]);
   await request.fill('Explain this check before changing anything.');
   await studio.getByText('Send rows for this chart', { exact: true }).click();
@@ -122,13 +137,18 @@ it.each([
     .element(studio.getByRole('log', { name: 'Conversation' }))
     .toHaveAttribute('aria-busy', 'false');
   expect(sentRequests(bodies)).toEqual([
-    { checks: JSON.stringify([OUTSIDE]), request: 'Explain this check before changing anything.' },
-    { checks: undefined, request: 'Now explain the data.' },
+    expectedMessage(project, 'Explain this check before changing anything.', [OUTSIDE]),
+    expectedMessage(project, 'Now explain the data.'),
   ]);
+  expect(sentRequests(bodies)[1]).not.toMatch(/^Checks:\n/m);
+  expect(
+    bodies[1].messages.filter(({ role }) => role === 'user').map(({ content }) => content),
+  ).toEqual([sentRequests(bodies)[0], sentRequests(bodies)[1]]);
 
   await closePanel(studio);
   await checkRow(studio, OUTSIDE).getByRole('button', FIX).click();
   await expect.element(request).toHaveValue(OUTSIDE);
+  await expect.element(request).toHaveFocus();
   await closePanel(studio);
   await checkRow(studio, ADVICE).getByRole('button', FIX).click();
   await expect.element(request).toHaveValue(ADVICE);
@@ -137,13 +157,50 @@ it.each([
     .element(studio.getByRole('log', { name: 'Conversation' }))
     .toHaveAttribute('aria-busy', 'false');
   expect(sentRequests(bodies)).toEqual([
-    { checks: JSON.stringify([OUTSIDE]), request: 'Explain this check before changing anything.' },
-    { checks: undefined, request: 'Now explain the data.' },
-    { checks: JSON.stringify([ADVICE]), request: ADVICE },
+    expectedMessage(project, 'Explain this check before changing anything.', [OUTSIDE]),
+    expectedMessage(project, 'Now explain the data.'),
+    expectedMessage(project, ADVICE, [ADVICE]),
   ]);
   await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
   await closePanel(studio);
   await expect.element(checks(studio).getByRole('button', FIX)).not.toBeInTheDocument();
+});
+
+it('an outside file change keeps the edited request draft and clears its check context', async () => {
+  const bodies = provider();
+  const studio = await renderStudio({
+    store: 'local',
+    hash: '#/publish',
+    viewport: { width: 1440, height: 900 },
+  });
+  await connect(studio);
+  await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
+  const { store } = await openStore();
+  const [chart] = await store.list();
+  const record = await store.get(chart.id);
+  if (!record || !studio.local) throw new Error('Expected a saved chart in a local server.');
+  const project = parseProject(record.body);
+  await checkRow(studio, ADVICE).getByRole('button', FIX).click();
+  const request = studio.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toHaveValue(ADVICE);
+  await request.fill('Keep my question about the chart.');
+  const outside = {
+    ...project,
+    spec: { ...project.spec, chrome: { ...project.spec.chrome, title: 'Outside edit' } },
+  };
+  await studio.local.writeFile(`charts/${chart.id}.studio.json`, JSON.stringify(outside, null, 2));
+  expect((await studio.local.request('/charts')).status).toBe(200);
+  await expect
+    .element(studio.getByRole('button', { name: 'Outside edit, document menu', exact: true }))
+    .toBeVisible();
+  await expect.element(request).toHaveValue('Keep my question about the chart.');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.getByRole('log', { name: 'Conversation' }))
+    .toHaveAttribute('aria-busy', 'false');
+  expect(sentRequests(bodies)).toEqual([
+    expectedMessage(outside, 'Keep my question about the chart.', undefined, false),
+  ]);
 });
 
 it('a table check opens the assistant with the same sentence the check displays', async () => {

@@ -34,8 +34,8 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
     const key = request?.key ?? null;
     if (key === appliedRequestKey.current) return;
     appliedRequestKey.current = key;
-    setDraft(request?.text ?? '');
     setChecks(request?.checks);
+    if (request) setDraft(request.text);
   }, [request]);
   const [showSent, setShowSent] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
@@ -150,6 +150,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
       {!connecting && (connected || hasTranscript) && (
         <Composer
           panelRef={panelRef}
+          requestKey={isOpen ? request?.key : undefined}
           value={draft}
           selected={
             editor.state.selectedPart
