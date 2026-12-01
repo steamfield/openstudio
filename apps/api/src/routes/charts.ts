@@ -4,7 +4,7 @@ import { parseProject } from '@openstudio/core/project';
 import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
-import type { ChartStore } from '@openstudio/library/types';
+import type { ChartMeta, ChartStore, PutOptions } from '@openstudio/library/types';
 import { BadRequestError, errorResponse } from '../errors';
 import { type AppEnv, createRouter } from '../router';
 import { ChartMetaSchema } from '../schemas/charts';
@@ -151,8 +151,20 @@ function precondition(
   return revision;
 }
 
+export type RouteStore = ChartStore &
+  (
+    | {
+        readonly derivesMeta: true;
+        put(
+          record: { meta: Pick<ChartMeta, 'id'>; body: string },
+          options?: PutOptions,
+        ): Promise<ChartMeta>;
+      }
+    | { readonly derivesMeta?: false }
+  ) & { misnamed?(): Promise<string[]> };
+
 export function chartRoutes(
-  store: ChartStore & { misnamed?(): Promise<string[]> },
+  store: RouteStore,
   options: { now: () => number },
 ): OpenAPIHono<AppEnv> {
   return createRouter()
@@ -196,8 +208,10 @@ export function chartRoutes(
       if (match === undefined && none === undefined && previous)
         throw new StaleWriteError('Read the chart revision before saving it.', previous);
       if (match === undefined && none === undefined) expectedRevision = null;
-      const derived = deriveMeta(id, body, previous, options.now());
-      return c.json(await store.put({ meta: derived, body }, { expectedRevision }), 200);
+      if (store.derivesMeta)
+        return c.json(await store.put({ meta: { id }, body }, { expectedRevision }), 200);
+      const meta = deriveMeta(id, body, previous, options.now());
+      return c.json(await store.put({ meta, body }, { expectedRevision }), 200);
     })
     .openapi(remove, async (c) => {
       await store.delete(chartId(c.req.valid('param').id), c.req.valid('query').at);

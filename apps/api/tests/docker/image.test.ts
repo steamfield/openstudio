@@ -10,7 +10,7 @@ import { deriveMeta } from '@openstudio/library/derive-meta';
 import { readServerTag } from '@openstudio/library/location';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { serverTagHtml } from '../../src/assets';
-import { processHarness } from '../release/helpers/process';
+import { processHarness } from '../helpers/process';
 
 const root = resolve(import.meta.dirname, '../../../..');
 const harness = processHarness();

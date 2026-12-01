@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { processHarness } from './helpers/process';
+import { processHarness } from '../helpers/process';
 import { type StubReleases, startStubReleases } from './helpers/releases';
 
 const harness = processHarness();

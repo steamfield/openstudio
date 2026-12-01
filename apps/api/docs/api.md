@@ -62,7 +62,8 @@ operations require `X-OpenStudio-Token`. Mutations also require the matching Ori
 
 PUT takes raw project text. Its declaration uses `text/plain`, which
 `@hono/zod-openapi` 1.6.3 leaves unparsed. `parseProject` runs before any store
-access, followed by `deriveMeta` and `store.put`. Malformed JSON becomes a
+access, followed by `store.put`. Stores with the `derivesMeta` capability derive
+metadata themselves; the route calls `deriveMeta` for caller-meta stores. Malformed JSON becomes a
 `ProjectFormatError` (422), with no write. Invalid chart ids return 404 before
 any store access.
 
@@ -117,8 +118,13 @@ fail a landed write or prevent delivery to another listener.
 
 Watcher startup, runtime and refresh errors go through pino on stderr. The watcher
 also watches the parent directory to follow a replaced `charts/`. It retries errors
-with backoff from 100 ms to a two-second cap, logs successful re-arms, and rescans
+with backoff from 100 ms to a two-second cap, logs once per outage and successful
+re-arm, and rescans
 after re-arming. Closing cancels retries and pending notifications; store scans
 check for closure before queuing more refreshes. The server keeps running while
-watching recovers. Network drives and Docker bind mounts can miss
+watching recovers. A two-second existence check detects removal of the served
+folder itself. Two missing samples at least two seconds apart make the CLI print
+one corrective stderr line and exit 1. Watcher and refresh failures use that same
+confirmation; a transient folder rename can recover. Network
+drives and Docker bind mounts can miss
 notifications; conditional PUT still forces a hash check to refuse stale writes.

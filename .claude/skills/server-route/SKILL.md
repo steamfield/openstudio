@@ -1,20 +1,23 @@
 ---
 name: server-route
-description: Add a REST resource or endpoint to this Hono API end to end, with its zod schemas, store, createRoute declarations, handlers and contract tests. Use when asked for a new resource, endpoint or route.
+description: Add an endpoint to the local Hono API with schemas, createRoute declarations, handlers and contract tests. Use when asked for a new resource, endpoint or route.
 ---
 
 # Add a server route
 
-Follow the notes slice; `apps/api/src/schemas/notes.ts`, `apps/api/src/services/notes.ts`, `apps/api/src/routes/notes.ts` and `apps/api/tests/http-contract.test.ts` are the model. Read `apps/api/docs/api.md` first.
+Use `apps/api/src/routes/charts.ts`, `apps/api/src/schemas/charts.ts` and
+`apps/api/tests/routes/charts.test.ts` as the model. Read `apps/api/docs/api.md`,
+`.claude/rules/testing.md` and `docs/architecture.md` first.
 
-Before any code, write down: the plural noun, its fields and types, each endpoint as `METHOD /v1/<path>` with its success status, and every error status. Reuse a noun that already exists in `apps/api/src/schemas/`. Ask before guessing an ambiguous name or a breaking change.
+Before changing code, state each requested endpoint as `METHOD /_studio/v1/<path>`,
+its success body and status, and its refusal statuses. Follow existing resource names.
 
-1. **Schemas** in `apps/api/src/schemas/<thing>.ts` with `z` from `@hono/zod-openapi`: the resource, its input as `z.strictObject`, its list query (`limit`, `cursor`) and page. Name each with `.openapi("<Name>")`.
-2. **Store** in `apps/api/src/services/<thing>.ts`: an interface the routes use and a `createMemory<Things>()` taking `now` and `newId`, with a unit test beside it.
-3. **Errors** beyond the existing rows: a row in `errorTable` and an `AppError` subclass in `apps/api/src/errors.ts`.
-4. **Failing tests** in `apps/api/tests/http-contract.test.ts`: success with status and parsed body (201 and `Location` for a create), each declared error status through `expectEnvelope`, an unknown body field or query key, a malformed path parameter, and the request record. Run them and watch them fail.
-5. **Routes** in `apps/api/src/routes/<thing>.ts`: one `createRoute()` per operation with `operationId`, request schemas and every response (errors through `errorResponse`), registered with `.openapi()` on `createRouter()`. Read input only with `c.req.valid(...)`; throw `NotFoundError` for a miss.
-6. **Mount** it in `apps/api/src/app.ts` with `app.route("/", <thing>Routes(store))`, adding the store to `AppDeps`.
-7. `bun run lint && bun run typecheck && bun run test:server`. Fetch `/openapi.json` from a running server and check the new paths.
+1. Add schemas in `apps/api/src/schemas/<resource>.ts` with `z` from `@hono/zod-openapi`. Name reusable response schemas with `.openapi('<Name>')`; use `z.strictObject` for JSON inputs and query parameters. Chart PUT accepts raw project text and validates it with `parseProject` before store access.
+2. Use the existing `ChartStore` interface from `@openstudio/library` for chart persistence. The routes receive a store; `createApp` receives it through `AppOptions`. File storage lives in `apps/api/src/file-store/`. Add persistence only when the requested endpoint needs it.
+3. Reuse typed store refusals and the shared `@openstudio/library/wire` status mapping. Other API errors belong in `apps/api/src/errors.ts`. Unexpected failures return the fixed 500 sentence and log their class and stack.
+4. Add behavior tests in `apps/api/tests/routes/<resource>.test.ts` through `testApp` and real stores. Assert complete success responses and each declared refusal, malformed parameters, unknown input fields or query keys, and unchanged stored data after a refused write. Read the repository testing rules and watch each new test fail against a real break before restoring the behavior.
+5. Declare each operation with `createRoute({ method, path, operationId, request, responses })`, using `{id}` path parameters and `errorResponse` for API error bodies. Register handlers with `.openapi()` on `createRouter()`. Read schema-validated inputs with `c.req.valid(...)`; chart PUT reads raw text with `c.req.text()`.
+6. Mount the router in `apps/api/src/app.ts` under `/_studio/v1`. Add a dependency to `AppOptions` only when the endpoint requires one. Keep Host, Origin and token guards in the app's middleware chain.
+7. Run `bun run lint`, `bun run typecheck` and `bun run test:server` from the worktree root. Inspect `/openapi.json` for the declared paths, responses and schemas. Use a real port for behavior that depends on sockets and close it in a test finalizer.
 
-Keep the slice thin: no endpoints, fields or filters the request didn't ask for.
+Keep the change to the requested endpoints, fields and filters.

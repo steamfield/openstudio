@@ -5,7 +5,7 @@ import { chmod, copyFile, readdir, readFile, realpath, writeFile } from 'node:fs
 import { join, relative, resolve } from 'node:path';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { serverTagHtml } from '../../src/assets';
-import { processHarness } from './helpers/process';
+import { processHarness } from '../helpers/process';
 
 const root = resolve(import.meta.dirname, '../../../..');
 const api = join(root, 'apps/api');
@@ -57,17 +57,17 @@ test('default builds replace a stale editor before staging the package', async (
 }, 120_000);
 
 async function local(command: string[], cwd: string, chartFolder: string) {
-  const port = await harness.freePort();
   const env = { ...process.env };
   delete env.OPENSTUDIO_ASSETS;
   delete env.OPENSTUDIO_DOCKER;
   delete env.OPENSTUDIO_FOLDER_LABEL;
-  const server = harness.start(
-    [...command, 'local', chartFolder, '--port', String(port), '--no-open'],
+  const server = await harness.startLocal(
+    (port) => [...command, 'local', chartFolder, '--port', String(port), '--no-open'],
     cwd,
     env,
   );
   await server.ready;
+  const { port } = server;
   const origin = `http://127.0.0.1:${port}`;
   const health = await fetch(`${origin}/_studio/v1/health`);
   expect([health.status, await health.json()]).toEqual([200, { version: APP_VERSION }]);

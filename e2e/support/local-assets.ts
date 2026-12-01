@@ -7,7 +7,8 @@ import { promisify } from 'node:util';
 
 export default async function buildLocalAssets() {
   const root = resolve(import.meta.dirname, '../..');
-  const assets = await mkdtemp(join(tmpdir(), 'openstudio-local-assets-'));
+  const runFolder = await mkdtemp(join(tmpdir(), 'openstudio-local-assets-'));
+  const assets = join(runFolder, 'web');
   let built = false;
   try {
     await promisify(execFile)('bun', ['x', 'vite', 'build', '--outDir', assets], {
@@ -20,13 +21,19 @@ export default async function buildLocalAssets() {
         cwd: root,
       },
     );
+    const entry = join(runFolder, 'server/main.js');
+    await promisify(execFile)('bun', [
+      'build', 'apps/api/src/bin.ts', '--target=bun', '--minify', `--outfile=${entry}`,
+    ], { cwd: root });
+    process.env.OPENSTUDIO_TEST_SERVER = entry;
     process.env.OPENSTUDIO_TEST_ASSETS = assets;
     built = true;
     return async () => {
       delete process.env.OPENSTUDIO_TEST_ASSETS;
-      await rm(assets, { recursive: true, force: true });
+      delete process.env.OPENSTUDIO_TEST_SERVER;
+      await rm(runFolder, { recursive: true, force: true });
     };
   } finally {
-    if (!built) await rm(assets, { recursive: true, force: true });
+    if (!built) await rm(runFolder, { recursive: true, force: true });
   }
 }

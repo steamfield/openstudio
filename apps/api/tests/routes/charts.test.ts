@@ -345,3 +345,13 @@ it('carries a store size refusal through the same 413 envelope', async () => {
     message: 'Choose a Studio project smaller than 20 MB.',
   });
 });
+
+it('identifies the local API and supplied version in OpenAPI', async () => {
+  const { app } = testApp();
+  const response = await app.request('/openapi.json');
+  const document = await response.json();
+  expect([response.status, document.info]).toEqual([
+    200,
+    { title: 'OpenStudio local API', version: 'test-version' },
+  ]);
+});

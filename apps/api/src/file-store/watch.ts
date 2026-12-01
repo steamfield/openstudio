@@ -5,8 +5,8 @@ import { join } from 'node:path';
 export function watchCharts(
   folder: string,
   onChange: (fileName: string) => void,
-  options: { onError: (error: unknown) => void; onRearm: () => void },
-): { close(): void } {
+  options: { onError: (error: unknown) => void; onRearm: () => void; onFolderGone: () => void },
+): { close(): void; reportError(error: unknown): void } {
   const pending = new Map<string, ReturnType<typeof setTimeout>>();
   const directory = join(folder, 'charts');
   let watcher: ReturnType<typeof watch> | undefined;
@@ -16,6 +16,10 @@ export function watchCharts(
   let closed = false;
   let attempts = 0;
   let started = false;
+  let outage = false;
+  let folderCheck: ReturnType<typeof setInterval> | undefined;
+  let missingSince: number | undefined;
+  const folderInterval = 2000;
 
   const changed = (name: string) => {
     if (closed) return;
@@ -39,13 +43,23 @@ export function watchCharts(
     );
   };
   const failed = (error: unknown) => {
-    options.onError(error);
+    try {
+      if (!checkFolder()) {
+        schedule();
+        return;
+      }
+    } catch (cause) {
+      error = cause;
+    }
+    if (!outage) options.onError(error);
+    outage = true;
     schedule();
   };
   const ensureParent = () => {
     if (parent) return;
-    parent = watch(folder, (_event, name) => {
-      if (name === null || name === 'charts') schedule();
+    parent = watch(folder, (event, name) => {
+      // Renaming the served folder can invalidate its charts watcher too.
+      if (name === null || name === 'charts' || event === 'rename') schedule();
     });
     parent.on('error', (error) => {
       parent?.close();
@@ -59,9 +73,11 @@ export function watchCharts(
     try {
       ensureParent();
       const stat = lstatSync(directory);
+      missingSince = undefined;
       const current = `${stat.dev}:${stat.ino}`;
       if (watcher && identity === current) {
-        if (rearmingParent) options.onRearm();
+        if (rearmingParent || outage) options.onRearm();
+        outage = false;
         attempts = 0;
         return;
       }
@@ -78,6 +94,7 @@ export function watchCharts(
         options.onRearm();
         changed('');
       }
+      outage = false;
       started = true;
       attempts = 0;
     } catch (error) {
@@ -87,15 +104,40 @@ export function watchCharts(
       failed(error);
     }
   };
+  function checkFolder(): boolean {
+    try {
+      lstatSync(folder);
+      missingSince = undefined;
+      return true;
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error;
+      const now = Date.now();
+      if (missingSince === undefined) missingSince = now;
+      else if (now - missingSince >= folderInterval) {
+        close();
+        options.onFolderGone();
+      }
+      return false;
+    }
+  }
+  function close() {
+    closed = true;
+    watcher?.close();
+    parent?.close();
+    clearTimeout(retry);
+    clearInterval(folderCheck);
+    for (const timer of pending.values()) clearTimeout(timer);
+    pending.clear();
+  }
+  // Unlink notifications can disappear with the watched folder itself.
+  folderCheck = setInterval(() => {
+    try {
+      checkFolder();
+    } catch (error) {
+      failed(error);
+    }
+  }, folderInterval);
+  folderCheck.unref();
   arm();
-  return {
-    close() {
-      closed = true;
-      watcher?.close();
-      parent?.close();
-      clearTimeout(retry);
-      for (const timer of pending.values()) clearTimeout(timer);
-      pending.clear();
-    },
-  };
+  return { close, reportError: failed };
 }

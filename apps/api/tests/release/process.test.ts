@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { processHarness } from './helpers/process';
+import { processHarness } from '../helpers/process';
 
 const harness = processHarness();
 const live: ReturnType<typeof harness.start>[] = [];

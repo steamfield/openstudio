@@ -5,7 +5,6 @@
 
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
-import type { ChartStore } from '@openstudio/library/types';
 import { statusFor } from '@openstudio/library/wire';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
@@ -14,7 +13,7 @@ import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { createRouter } from './router';
-import { chartRoutes } from './routes/charts';
+import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
 import { healthRoutes } from './routes/health';
 
@@ -26,7 +25,7 @@ export interface AppOptions {
   requireEditorToken?: boolean;
   version: string;
   assets: AssetSource;
-  store: ChartStore & { misnamed?(): Promise<string[]>; subscribe?: ChartEventSource['subscribe'] };
+  store: RouteStore & { subscribe?: ChartEventSource['subscribe'] };
   events?: Omit<EventOptions, 'heartbeatMs'>;
   now?: () => number;
   logger?: Logger;
@@ -84,7 +83,7 @@ export function createApp(options: AppOptions) {
 
   app.doc31('/openapi.json', {
     openapi: '3.1.0',
-    info: { title: 'API', version: '1' },
+    info: { title: 'OpenStudio local API', version: options.version },
   });
 
   app.route('/', assets);

@@ -15,7 +15,9 @@ const servers = new Map<string, LocalServer>();
 export const localBaseURL: TestFixture<string | undefined, {}> = async ({}, use) => {
   const assets = process.env.OPENSTUDIO_TEST_ASSETS;
   if (!assets) throw new Error('The local project did not build its run-owned assets.');
-  const local = await startLocalServer(undefined, { assets });
+  const entry = process.env.OPENSTUDIO_TEST_SERVER;
+  if (!entry) throw new Error('The local project did not build its run-owned server.');
+  const local = await startLocalServer(undefined, { assets, entry });
   servers.set(local.origin, local);
   try {
     await use(local.origin);

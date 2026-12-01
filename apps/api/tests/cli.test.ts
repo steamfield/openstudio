@@ -27,6 +27,8 @@ import { createFileStore } from '../src/file-store/file-store';
 import { readIndex } from '../src/file-store/index-file';
 import { folderFailure, parseLocalArgs, startLines, UsageError } from '../src/main';
 import { type RunningServer, startServer } from '../src/server';
+import { freePort, withFreePort } from './helpers/process';
+import { until } from './helpers/until';
 
 const folders: string[] = [];
 const processes: ChildProcessWithoutNullStreams[] = [];
@@ -71,15 +73,6 @@ async function listen(port = 0) {
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('Expected a TCP port');
   return { server, port: address.port };
-}
-
-async function freePort() {
-  const { server, port } = await listen();
-  await new Promise<void>((done, reject) =>
-    server.close((error) => (error ? reject(error) : done())),
-  );
-  listeners.splice(listeners.indexOf(server), 1);
-  return port;
 }
 
 function launch(
@@ -133,6 +126,14 @@ function launch(
   // Failure cases deliberately await exit instead of readiness.
   void ready.catch(() => undefined);
   return { child, ready, exited, output: () => ({ stdout, stderr }) };
+}
+
+async function launchAvailable(
+  folder: string,
+  assets: string,
+  options: Parameters<typeof launch>[3] = {},
+) {
+  return withFreePort((port) => launch(folder, port, assets, options));
 }
 
 async function assetsIn(folder: string) {
@@ -282,13 +283,13 @@ test('the token flag prints and opens the folder token link', async () => {
   await writeFile(opener, '#!/bin/sh\nprintf "%s\\n" "$1" > "$OPENSTUDIO_OPENED_URL"\n', {
     mode: 0o755,
   });
-  const port = await freePort();
-  const running = launch(folder, port, assets, {
+  const running = await launchAvailable(folder, assets, {
     token: true,
     open: true,
     env: { PATH: `${folder}:${process.env.PATH}`, OPENSTUDIO_OPENED_URL: opened },
   });
   await running.ready;
+  const { port } = running;
   const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
   const url = `http://127.0.0.1:${port}/?token=${token}`;
   expect(running.output()).toEqual({
@@ -327,9 +328,11 @@ test('a spawned local command prints the folder label and counts valid chart nam
   const aliases = await temp();
   const linked = join(aliases, 'charts-alias');
   await symlink(folder, linked);
-  const port = await freePort();
-  const running = launch(linked, port, assets, { env: { OPENSTUDIO_FOLDER_LABEL: 'My charts' } });
+  const running = await launchAvailable(linked, assets, {
+    env: { OPENSTUDIO_FOLDER_LABEL: 'My charts' },
+  });
   await running.ready;
+  const { port } = running;
   expect(running.output()).toEqual({
     stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   My charts/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
     stderr: '',
@@ -462,7 +465,6 @@ async function waitForListenerClose(port: number): Promise<void> {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   test(`${signal} drains an in-flight proxy request before exit 0 and frees the listener`, async () => {
     const folder = await temp();
-    const port = await freePort();
     const held = Promise.withResolvers<void>();
     const started = Promise.withResolvers<void>();
     releases.push(held.resolve);
@@ -473,10 +475,11 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     });
     const server = await startServer(upstream, 0);
     upstreams.push(server);
-    const running = launch(join(folder, 'fresh'), port, await assetsIn(folder), {
+    const running = await launchAvailable(join(folder, 'fresh'), await assetsIn(folder), {
       devProxy: `http://127.0.0.1:${server.port}`,
     });
     await running.ready;
+    const { port } = running;
     expect(await readFile(join(folder, 'fresh/.openstudio/.gitignore'), 'utf8')).toBe('*');
     expect(await readFile(join(folder, 'fresh/.openstudio/token'), 'utf8')).toMatch(
       /^[a-f0-9]{64}$/,
@@ -512,7 +515,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 test('a second command against a live folder refuses before listening with the exact pid line', async () => {
   const folder = await temp();
   const assets = await assetsIn(folder);
-  const first = launch(folder, await freePort(), assets);
+  const first = await launchAvailable(folder, assets);
   await first.ready;
   const second = launch(folder, await freePort(), assets);
   expect(await second.exited).toBe(1);
@@ -529,8 +532,8 @@ test('a second command against a live folder refuses before listening with the e
 test('an empty folder seeds the revenue sample once and restart preserves an empty seeded library', async () => {
   const folder = await temp();
   const assets = await assetsIn(folder);
-  const firstPort = await freePort();
-  const first = launch(folder, firstPort, assets);
+  const first = await launchAvailable(folder, assets);
+  const firstPort = first.port;
   await first.ready;
   const names = await readdir(join(folder, 'charts'));
   expect(names).toEqual([expect.stringMatching(/^[A-Za-z0-9-]{1,64}\.studio\.json$/)]);
@@ -550,8 +553,8 @@ test('an empty folder seeds the revenue sample once and restart preserves an emp
   first.child.kill('SIGINT');
   expect(await first.exited).toBe(0);
   await unlink(join(folder, 'charts', names[0]));
-  const secondPort = await freePort();
-  const second = launch(folder, secondPort, assets);
+  const second = await launchAvailable(folder, assets);
+  const secondPort = second.port;
   await second.ready;
   expect(await readdir(join(folder, 'charts'))).toEqual([]);
   expect(await readIndex(folder)).toEqual({ seeded: true, charts: {} });
@@ -578,9 +581,9 @@ test('startup purges only trash older than 30 days and counts live charts from t
   } finally {
     await store.close();
   }
-  const port = await freePort();
-  const running = launch(folder, port, await assetsIn(folder));
+  const running = await launchAvailable(folder, await assetsIn(folder));
   await running.ready;
+  const { port } = running;
   expect((await readdir(join(folder, '.openstudio/trash'))).sort()).toEqual(['recent.studio.json']);
   expect((await readdir(join(folder, 'charts'))).sort()).toEqual(['live.studio.json']);
   expect(running.output()).toEqual({
@@ -628,9 +631,9 @@ test('a corrupt index with empty charts does not seed another sample at startup'
   await mkdir(join(folder, '.openstudio'));
   await mkdir(join(folder, 'charts'));
   await writeFile(join(folder, '.openstudio/library.json'), '{');
-  const port = await freePort();
-  const running = launch(folder, port, assets);
+  const running = await launchAvailable(folder, assets);
   await running.ready;
+  const { port } = running;
   expect(await readdir(join(folder, 'charts'))).toEqual([]);
   expect(await readIndex(folder)).toEqual({ seeded: false, charts: {} });
   expect(running.output()).toEqual({
@@ -644,15 +647,46 @@ test.each([
   true,
 ])('Docker startup prints the host label and mapping guidance (token=%s)', async (tokenFlag) => {
   const folder = await temp();
-  const port = await freePort();
-  const running = launch(folder, port, await assetsIn(folder), {
+  const running = await launchAvailable(folder, await assetsIn(folder), {
     token: tokenFlag,
     env: { OPENSTUDIO_DOCKER: '1', OPENSTUDIO_FOLDER_LABEL: '/host/Charts' },
   });
   await running.ready;
+  const { port } = running;
   const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
   expect(running.output()).toEqual({
     stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (1 chart)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
     stderr: '',
   });
+});
+
+test('removing the served folder prints one corrective line and exits 1', async () => {
+  const parent = await temp();
+  const folder = join(parent, 'served');
+  const running = await launchAvailable(folder, await assetsIn(parent));
+  const canonical = await realpath(folder);
+  const stdout = running.output().stdout;
+  await rm(folder, { recursive: true });
+  await until('exit after served folder removal', () => running.child.exitCode !== null);
+  expect([await running.exited, running.output()]).toEqual([
+    1,
+    { stdout, stderr: `The served folder ${canonical} is gone. Restore it and start again.\n` },
+  ]);
+}, 10000);
+
+test('a probed port taken before spawn retries on another port and serves the intended folder', async () => {
+  const folder = await temp();
+  const assets = await assetsIn(folder);
+  const { port: occupied } = await listen();
+  const running = await withFreePort((port) => launch(folder, port, assets), occupied);
+  const response = await fetch(`http://127.0.0.1:${running.port}/`);
+  const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
+  expect([response.status, await response.text(), running.output()]).toEqual([
+    200,
+    `<html><head><meta name="openstudio-server" content="{&quot;token&quot;:&quot;${token}&quot;,&quot;folder&quot;:&quot;${await realpath(folder)}&quot;,&quot;version&quot;:&quot;${APP_VERSION}&quot;}"></head><body>Editor</body></html>`,
+    {
+      stdout: `${startLines({ version: APP_VERSION, folder: await realpath(folder), charts: 1, port: running.port }).join('\n')}\n`,
+      stderr: '',
+    },
+  ]);
 });

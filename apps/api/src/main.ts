@@ -233,16 +233,22 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
       events: { signal: events.signal },
     });
     const activeStore = store;
+    const folderGone = () => {
+      process.stderr.write(`The served folder ${folder} is gone. Restore it and start again.\n`);
+      process.exit(1);
+    };
     watcher = watchCharts(
       folder,
       (name) => {
-        activeStore
-          .changed(name)
-          .catch((error: unknown) => logFailure(error, 'chart refresh failed'));
+        activeStore.changed(name).catch((error: unknown) => {
+          if (watcher) watcher.reportError(error);
+          else logFailure(error, 'chart refresh failed');
+        });
       },
       {
         onError: (error) => logFailure(error, 'chart watcher failed'),
         onRearm: () => logger.warn('chart watcher re-armed'),
+        onFolderGone: folderGone,
       },
     );
     const charts = (await store.list()).length;

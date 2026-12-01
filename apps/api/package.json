@@ -9,8 +9,8 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/main.ts",
-    "start": "bun src/main.ts",
+    "dev": "bun --watch src/main.ts local",
+    "start": "bun src/main.ts local",
     "test": "bun test --path-ignore-patterns '**/tests/{release,docker}/**'",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "bun scripts/build.ts"
