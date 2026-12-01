@@ -34,6 +34,14 @@ const AREA_PLACE: Readonly<Record<string, ChangePlace>> = {
   tooltip: { route: { name: 'visualize', tab: 'annotate' } },
 };
 
+/** Operations whose control is a field picker on the Chart type tab, whatever their area. */
+const CHART_TYPE_FIELDS: ReadonlySet<OperationName> = new Set([
+  'axis.setField',
+  'axis.setIntervalEndpoint',
+  'colors.setField',
+  'mark.setSmallMultiples',
+]);
+
 /** Returns the full route and optional Refine section, or undefined for an unknown area. */
 export function changeSection(
   operation: OperationName,
@@ -41,8 +49,7 @@ export function changeSection(
 ): ChangePlace | undefined {
   const area = operation.split('.')[0];
   if (!Object.hasOwn(AREA_PLACE, area)) return undefined;
-  if (operation === 'axis.setField' || operation === 'mark.setSmallMultiples')
-    return AREA_PLACE.columns;
+  if (CHART_TYPE_FIELDS.has(operation)) return AREA_PLACE.columns;
   const chart = chartOf(spec);
   const control = chart && refineOf(chart).find(({ operations }) => operations.includes(operation));
   return control

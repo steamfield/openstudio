@@ -23,7 +23,7 @@ export const SUGGEST_TOOL: { name: 'suggest_text'; description: string; input: J
       field: { type: 'string', enum: FIELDS },
       options: {
         type: 'array',
-        items: { type: 'string', minLength: 1 },
+        items: { type: 'string', minLength: 1, pattern: '\\S' },
         minItems: 1,
         maxItems: MAX_OPTIONS,
       },
@@ -42,8 +42,8 @@ export function parseSuggestInput(input: unknown): SuggestInput {
   if (options.length < 1 || options.length > MAX_OPTIONS)
     throw new OperationInputError('“options” must contain one to three strings.');
   for (const [index, option] of options.entries()) {
-    if (!option.length)
-      throw new OperationInputError(`“options[${index}]” must contain at least one character.`);
+    if (!option.trim())
+      throw new OperationInputError(`“options[${index}]” must contain more than spaces.`);
   }
   return { field, options };
 }

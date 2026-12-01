@@ -25,6 +25,14 @@ it.each([
   expect(() => parseSuggestInput(input)).toThrow(OperationInputError);
 });
 
+it.each([[''], ['   ']])('refuses a blank option %j and names it', (option) => {
+  const input = { field: 'title', options: ['Annual revenue', option] };
+  expect(() => parseSuggestInput(input)).toThrow(
+    new OperationInputError('“options[1]” must contain more than spaces.'),
+  );
+  expect(new Ajv().compile(SUGGEST_TOOL.input)(input)).toBe(false);
+});
+
 it('checks each suggested option for invented figures', () => {
   const input = parseSuggestInput({ field: 'title', options: ['Revenue was 9999'] });
   expect(checkFigures(input.options[0], { project: fixture('revenue'), computed: [] })).toEqual({
