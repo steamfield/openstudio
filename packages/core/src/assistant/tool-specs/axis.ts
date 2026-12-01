@@ -179,7 +179,14 @@ export const axisToolSpecs: ToolSpecs = {
       'Space numeric axis ticks by a positive step in the data column’s units, replacing any tick count; use null for automatic spacing. The axis must be shown.',
     input: {
       type: 'object',
-      properties: { axis, step: { type: ['number', 'null'], exclusiveMinimum: 0 } },
+      properties: {
+        axis,
+        step: {
+          type: ['number', 'null'],
+          exclusiveMinimum: 0,
+          description: 'Tick step greater than 0, or null for automatic.',
+        },
+      },
       required: ['axis', 'step'],
       additionalProperties: false,
     },
