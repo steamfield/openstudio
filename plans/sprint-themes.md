@@ -648,15 +648,17 @@ Layers: N = node (Vitest web-node or core), B = browser (`renderStudio`), P = Pl
 
 ### Phase 5: engine items in the editor
 
-Demo: toggling dark mode no longer replays the chart's entrance (`packages/mount` uses OpenChart's in-place switch); in the theme editor, set a title font, a logo bottom right, a source prefix, centered header alignment and a dark sequential ramp; in Layout set Output locale to German (Germany) and toggle the logo; the chart, its exports and embed follow.
+Demo: toggling dark mode no longer replays the chart's entrance (`packages/mount` switches in place with OpenChart's `setTheme`); in the theme editor, set a title font, a logo bottom right, a source prefix, centered header alignment and a custom dark sequential ramp; in Layout set Output locale to German (Germany) and toggle the logo; the chart, its exports and embed follow.
 Depends on: phase 4, phase 2
+
+Briefs, test cases, mutations and decisions are in each lane's contract (scratchpad `contract-5a.md` to `contract-5d.md`), summarized here. Decisions: locale lives in the spec's top-level `locale`, null falls back to the theme's `config.locale`; locale names come from one map pinned to `SUPPORTED_LOCALES`; `layout.setLogo(false)` writes `chrome.logo: false` and `true` removes the key; the Logo switch shows only when the theme has a logo; thumbnails hide the logo; logos are PNG or SVG data URLs up to 200 KB (decoded), checked in `parseTheme`; header alignment writes eyebrow, title and subtitle, footer alignment source, byline and footer, Left removes the keys; diverging dark pairs stay out (logged as open).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/operations/theme-locale.ts, packages/core/src/operations/layout-logo.ts, apps/web/src/charts/thumbnail.ts, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/steps/visualize/layout/OutputSection.tsx, packages/mount/src/ | | | gpt-6.1-sol | pending | | |
-| b | M | apps/web/src/theme-editor/sections/BrandSection.tsx, apps/web/src/theme-editor/sections/TypographyTitle.tsx | | | gpt-6.1-sol | pending | | |
-
-(Owned files settled when phase 4's layout exists; test cases and briefs written during phase 4.)
+| a | M | packages/core/src/operations/theme.ts, packages/core/src/operations/theme.test.ts, packages/core/src/operations/layout.ts, packages/core/src/operations/layout.test.ts, packages/core/src/theme/locales.ts, packages/core/src/theme/locales.test.ts, apps/web/src/steps/visualize/layout/LayoutTab.tsx, apps/web/src/steps/visualize/layout/OutputSection.tsx, apps/web/src/steps/visualize/layout/output.browser.test.tsx, packages/library/src/thumbnail.ts | plans/technical/10-themes-and-branding.md | contract-5a | gpt-6.1-sol | running | foreman/themes-5a | contract-5a |
+| b | S | packages/mount/src/, apps/web/src/editor/canvas/Preview.tsx, apps/web/src/steps/visualize/layout/dark-mode.browser.test.tsx, AGENTS.md | plans/technical/11-export-and-embed-bundle.md | contract-5b | gpt-6.1-terra | running | foreman/themes-5b | contract-5b |
+| c | M | apps/web/src/theme-editor/sections/BrandSection.tsx, apps/web/src/theme-editor/ThemeEditorScreen.tsx, apps/web/src/theme-editor/theme-brand.browser.test.tsx, packages/core/src/theme/parse.ts | plans/technical/10-themes-and-branding.md | contract-5c | gpt-6.1-sol | running | foreman/themes-5c | contract-5c |
+| d | M | apps/web/src/theme-editor/sections/TypographyTitle.tsx, apps/web/src/theme-editor/sections/TypographySection.tsx, apps/web/src/theme-editor/sections/LayoutSection.tsx, apps/web/src/theme-editor/sections/ColorsSection.tsx, apps/web/src/theme-editor/theme-typography-layout.browser.test.tsx, apps/web/src/theme-editor/theme-sequential.browser.test.tsx | plans/technical/10-themes-and-branding.md | contract-5d | gpt-6.1-sol | running | foreman/themes-5d | contract-5d |
 
 ### Phase 6: contrast and colorblind flags, and apply a theme to all my charts
 
@@ -670,17 +672,14 @@ Also waits on tryopendata/openchart#162 fixed and released (the colorblind check
 | a | S | packages/core/src/theme/checks.ts, apps/web/src/theme-editor/sections/PaletteChecks.tsx | | | gpt-6.1-terra | pending | | |
 | b | M | apps/web/src/themes/apply-all.ts | | | gpt-6.1-sol | pending | | |
 
-### Phase 7: RFC 11 phase 4, theme fonts and dark mode in the embed, and the HTML table fallback
+### Phase 7: RFC 11 phase 4, theme fonts and dark mode in the embed
 
-Folded in on 2026-12-01 at the user's request, to run after phase 4. Demo: a Herald chart in Dark downloads as an embed folder whose `fonts.css` carries Herald's uploaded fonts, renders in Dark and in Herald's fonts in Test locally, and a table's no-script fallback is an HTML table once OpenChart can produce one (until then it stays the first-page image with alt text).
+Folded in on 2026-12-01 at the user's request, to run after phase 4. Demo: a Herald chart in Dark downloads as an embed folder whose `fonts.css` carries Herald's uploaded fonts and renders in Dark and in Herald's fonts when served. Phase 4's lane c already writes bundled and uploaded fonts into the folder, so lane a proves it across the real boundary (Playwright) and fixes what that finds. The HTML table fallback is cut: OpenChart 9.8.0 has no static HTML table (logged). Runs alongside phase 5; its files are disjoint.
 Depends on: phase 4
-
-Briefed when phase 4 lands: lane a passes `themeAssets(project)` fonts through the embed export and writes them into `fonts.css`, and checks the embed carries the chart's dark mode (it already reads `project.theme.darkMode`, `embed-document.ts`), extending the existing embed e2e drawing checks; lane b replaces the table fallback image with an HTML table only if the OpenChart static table item has shipped by then, otherwise it is cut and logged.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/embed-folder.ts, packages/core/src/embed-folder.test.ts, packages/core/src/embed-document.ts, packages/core/src/embed-document.test.ts, apps/web/src/editor/commands/embed-download.ts | plans/technical/11-export-and-embed-bundle.md | | gpt-6.1-sol | pending | | |
-| b | S | packages/embed/src/runtime.ts, packages/embed/src/runtime.browser.test.ts | plans/technical/11-export-and-embed-bundle.md | | gpt-6.1-terra | pending | | |
+| a | S | e2e/embed-themes.spec.ts, packages/core/src/embed-folder.ts, packages/core/src/embed-document.ts, apps/web/src/editor/commands/embed-download.ts, packages/embed/src/runtime.ts | plans/technical/11-export-and-embed-bundle.md | contract-7a | gpt-6.1-terra | running | foreman/themes-7a | contract-7a |
 
 ## Log
 
@@ -728,3 +727,5 @@ Briefed when phase 4 lands: lane a passes `themeAssets(project)` fonts through t
 - 2026-12-01: Upstream issues filed with verified repros on 9.7.1: tryopendata/openchart#162 (`simulateColorBlindness` uses the copied simplified matrices in linear RGB, so tab10 red/green simulates to yellow vs grey and passes `checkPaletteDistinguishability`; Machado 2009 gives two olives at distance 29.8; the RGB threshold of 30 is also lax, ΔE suggested) and #163 (`wire` preset's `axisTick: 10` fails its own `type.small-axis`). Phase 6 now depends on #162. Lane 3/b reviewed (opus, 4 findings, all held: a navigation race from awaiting the default before `chartDestination` captures the origin hash; an unused `commandDeps` fallback; JSON paste reading the default; the mount-cache test covering only samples); sent as a follow-up. Lane 3/a done, in opus review; its swatches reuse `ColorStrip` exported from `ui/` (no style-rule allowlist entry).
 - 2026-12-01: lane 3a review fixes merged (d9dcb84). Merging both lanes exposed Layout reading the default's body through `defaultTheme()` and warning about a missing default, which broke 3b's JSON-paste no-warning test; Layout now matches `getDefaultId()` against the listing and never reads the body (fixed by the orchestrator). Phase-close Playwright case `e2e/themes.spec.ts` added; seen failing with the paste path ignoring the default. Full gate green, including `/openstudio/` e2e. Tagged `themes-phase-3`. Phase 4 lanes, scaffold, test cases and decisions written into this plan from a Plan-agent draft checked against the code.
 - 2026-12-01: Phase 4 landed. Lanes 4b, 4c and 4d merged after opus reviews and one fix round each (no second review; the final review covers them, including 4d's untested cancel-during-save guard and 4b's open item that abandoned font uploads have no asset cleanup). OpenStudio on OpenChart 9.8.0 (ce51f45): High contrast's test uses the default ΔE, and the mount font test expects 9.8's reverse order for equal-width faces (c28adba). New e2e: a saved theme survives a real reload and its exported file imports in a fresh profile (d14092e; seen failing with the export's config dropped). Lanes were told to run filtered tests once after 772 chrome-headless-shell processes saturated the machine; foreman's contract template now says the same (0.5.1). `ThemeSection` in `steps/` imports `theme-editor/ImportThemeDialog`, recorded in docs/architecture.md. Tagged `themes-phase-4`.
+- 2026-12-01: User: when all of RFC 10 is done, the final review is a neon run (`agy:gemini-4-neon`) dispatched through foreman with the ce:code-reviewer agent's guidance, replacing the opus final review; then fix its findings, merge to main and clean up.
+- 2026-12-01: Phases 5 and 7 briefed and started together (disjoint files): 5a locale and logo operations and Layout controls (sol), 5b dark mode in place (terra), 5c Brand section and logo checks (sol), 5d title font, alignment and sequential dark ramp (sol), 7a embed dark mode and fonts e2e (terra). Phase 7 lane b (HTML table fallback) cut: OpenChart 9.8.0 has no static HTML table.
