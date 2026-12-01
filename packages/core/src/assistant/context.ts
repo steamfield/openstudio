@@ -251,9 +251,6 @@ export function buildAssistantContext(
   const withheld = withheldColumns(project);
   // Summaries keep hidden names and types, but omit identities even when hidden.
   const identities = identityColumns(project);
-  const pointIdentities = new Set(identities);
-  const pointKey = mapOf(project.spec)?.points?.key?.field;
-  if (pointKey !== undefined) pointIdentities.add(pointKey);
   const rows = allowedRows(project.spec.data, withheld.rows, options.sendRows);
   const pointRows = allowedRows(
     mapOf(project.spec)?.points?.data ?? [],
@@ -262,7 +259,10 @@ export function buildAssistantContext(
   );
   return {
     settings: settingsWithoutRows(project.spec),
-    columns: [...summarizeColumns(project, identities), ...pointColumns(project, pointIdentities)],
+    columns: [
+      ...summarizeColumns(project, identities.rows),
+      ...pointColumns(project, identities.points),
+    ],
     recipe: summarizeRecipe(project.recipe),
     ...(options.selected === undefined ? {} : { selected: formatRef(options.selected) }),
     ...(options.checks === undefined ? {} : { checks: [...options.checks] }),

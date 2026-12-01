@@ -185,6 +185,23 @@ function columnsAfter(
   return next;
 }
 
+function smallestGroup(rows: DataRow[], groupby: readonly string[]): number {
+  const sizes = new Map<string, number>();
+  for (const row of rows) {
+    const key = JSON.stringify(groupby.map((field) => row[field]));
+    sizes.set(key, (sizes.get(key) ?? 0) + 1);
+  }
+  return Math.min(...sizes.values());
+}
+
+function checkOutputs(step: ComputeTransform, path: string, withheld: Set<string>): void {
+  for (const { name } of outputs(step))
+    if (withheld.has(name))
+      throw new OperationInputError(
+        `“${path}” writes column “${name}”, which is not sent to the assistant. Choose another name.`,
+      );
+}
+
 function checkReferences(
   required: Reference[],
   columns: Map<string, Column>,
@@ -244,18 +261,26 @@ export function computeRows(
   rows = rows.map((row) =>
     Object.fromEntries(Object.entries(row).filter(([field]) => !withheld.has(field))),
   );
+  const fieldMeta = table === 'rows' ? project.spec.fields : undefined;
   const fields = new Set(rows.flatMap(Object.keys));
-  if (!rows.length) for (const field of Object.keys(project.spec.fields ?? {})) fields.add(field);
+  if (!rows.length) for (const field of Object.keys(fieldMeta ?? {})) fields.add(field);
   let available: Map<string, Column> = new Map(
     [...fields]
       .filter((field) => !withheld.has(field))
-      .map((field) => [
-        field,
-        { type: fieldType(rows, field, project.spec.fields), source: field },
-      ]),
+      .map((field) => [field, { type: fieldType(rows, field, fieldMeta), source: field }]),
   );
+  let combined = options.sendRows;
   for (const [index, step] of parsed.transforms.entries()) {
     checkReferences(references(step, `transforms[${index}]`), available, withheld);
+    checkOutputs(step, `transforms[${index}]`, withheld);
+    if (!combined && 'aggregate' in step) {
+      // The first aggregate sees source rows; a group of one would return that row as is.
+      if (smallestGroup(rows, step.groupby) < 2)
+        throw new OperationInputError(
+          'Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.',
+        );
+      combined = true;
+    }
     rows = runTransforms(rows, [step]);
     available = columnsAfter(available, step, rows);
   }
@@ -274,9 +299,10 @@ export function computeRows(
     parsed.columns ?? [...available.keys()].filter((field) => !withheld.has(field))
   ).slice(0, COMPUTE_LIMITS.columns);
   const sources = Object.fromEntries(
-    [...available].flatMap(([field, column]) =>
-      column.computed && column.source !== undefined ? [[field, column.source]] : [],
-    ),
+    columns.flatMap((field) => {
+      const column = available.get(field);
+      return column?.computed && column.source !== undefined ? [[field, column.source]] : [];
+    }),
   );
   const totalRows = rows.length;
   const limit = Math.min(parsed.limit ?? COMPUTE_LIMITS.rows, COMPUTE_LIMITS.rows);

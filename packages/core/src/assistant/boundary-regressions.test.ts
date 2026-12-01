@@ -3,7 +3,7 @@ import Ajv from 'ajv';
 import { expect, it } from 'vitest';
 import { fixture, withRows } from '../../test/assistant-fixtures';
 import { OperationInputError } from '../operations/types';
-import type { StudioProject } from '../project';
+import { prepareProject, type StudioProject } from '../project';
 import { COMPUTE_TOOL, type ComputeInput, computeRows, parseComputeInput } from './compute';
 import { buildAssistantContext } from './context';
 import { checkDraftingCall } from './figures';
@@ -21,7 +21,12 @@ function privateProject(): StudioProject {
   };
 }
 
-function pointProject(): StudioProject {
+const POINT_ROWS = [
+  { pointId: 'p1', lon: 1, lat: 2, Visits: 7, private: 30, identity: 'first' },
+  { pointId: 'p2', lon: 3, lat: 4, Visits: 11, private: 40, identity: 'second' },
+];
+
+function pointProject(points = POINT_ROWS): StudioProject {
   const project = privateProject();
   return {
     ...project,
@@ -32,10 +37,7 @@ function pointProject(): StudioProject {
       geo: { features: { type: 'FeatureCollection', features: [] } },
       encoding: { key: { field: 'Month', type: 'nominal' } },
       points: {
-        data: [
-          { pointId: 'p1', lon: 1, lat: 2, Visits: 7, private: 30, identity: 'first' },
-          { pointId: 'p2', lon: 3, lat: 4, Visits: 11, private: 40, identity: 'second' },
-        ],
+        data: points,
         key: { field: 'pointId', type: 'nominal' },
         longitude: { field: 'lon', type: 'quantitative' },
         latitude: { field: 'lat', type: 'quantitative' },
@@ -107,41 +109,145 @@ it('omits withheld values from default compute output and context rows', () => {
   expect(project).toEqual(before);
 });
 
-it('requires aggregation when rows are not sent and returns complete aggregates', () => {
-  const project = privateProject();
-  expect(() =>
-    computeRows(
-      project,
-      {
-        transforms: [{ filter: { field: 'Visits', gt: 1 } }],
-      },
-      { sendRows: false },
-    ),
-  ).toThrowError(
-    new OperationInputError(
-      'Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.',
-    ),
+const ROWS_OFF_AGGREGATE =
+  'Rows are not sent for this chart, so compute_rows can only return aggregate results. Add an aggregate step.';
+const ROWS_OFF_GROUPS =
+  'Rows are not sent for this chart, so each group must combine at least two rows. Group by fewer columns.';
+
+function monthlyProject(): StudioProject {
+  return prepareProject(
+    {
+      ...fixture('revenue'),
+      source: [
+        { year: '2021-01-01', revenue: 2, company: 'A', id: 'a1' },
+        { year: '2022-01-01', revenue: 4, company: 'A', id: 'a2' },
+        { year: '2021-01-01', revenue: 3, company: 'B', id: 'b1' },
+        { year: '2022-01-01', revenue: 5, company: 'B', id: 'b2' },
+      ],
+    },
+    [],
   );
+}
+
+it.each([
+  { name: 'a filter', transforms: [{ filter: { field: 'revenue', gt: 1 } }] },
+  {
+    name: 'a joinaggregate',
+    transforms: [{ joinaggregate: [{ op: 'sum', field: 'revenue', as: 't' }] }],
+  },
+  {
+    name: 'a window',
+    transforms: [{ window: [{ op: 'cumsum', field: 'revenue', as: 'c' }], sort: [] }],
+  },
+] satisfies {
+  name: string;
+  transforms: ComputeInput['transforms'];
+}[])('refuses $name with rows off', ({ transforms }) => {
+  expect(() => computeRows(monthlyProject(), { transforms }, { sendRows: false })).toThrowError(
+    new OperationInputError(ROWS_OFF_AGGREGATE),
+  );
+});
+
+it.each([
+  { name: 'every column', groupby: ['company', 'year'] },
+  { name: 'a unique column', groupby: ['revenue'] },
+])('refuses a group of one row with rows off when grouping by $name', ({ groupby }) => {
+  const input: ComputeInput = {
+    transforms: [{ aggregate: [{ op: 'count', field: 'revenue', as: 'n' }], groupby }],
+  };
+  expect(() => computeRows(monthlyProject(), input, { sendRows: false })).toThrowError(
+    new OperationInputError(ROWS_OFF_GROUPS),
+  );
+  expect(computeRows(monthlyProject(), input, { sendRows: true }).totalRows).toBe(4);
+});
+
+it('returns complete aggregates with rows off, including a later aggregate over them', () => {
   expect(
     computeRows(
-      project,
+      monthlyProject(),
       {
         transforms: [
-          { aggregate: [{ op: 'sum', field: 'Visits', as: 'total' }], groupby: ['Month'] },
+          { aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: ['company'] },
+          { aggregate: [{ op: 'max', field: 'total', as: 'top' }], groupby: ['company'] },
         ],
       },
       { sendRows: false },
     ),
   ).toEqual({
-    columns: ['Month', 'total'],
+    columns: ['company', 'top'],
     rows: [
-      { Month: 'A', total: 2 },
-      { Month: 'B', total: 3 },
+      { company: 'A', top: 6 },
+      { company: 'B', top: 8 },
     ],
     totalRows: 2,
     truncated: false,
-    sources: { total: 'Visits' },
+    sources: { top: 'revenue' },
   });
+});
+
+it.each([
+  {
+    step: { aggregate: [{ op: 'sum', field: 'Visits', as: 't' }], groupby: ['identity'] },
+    path: 'transforms[0].groupby[0]',
+  },
+  {
+    step: { aggregate: [{ op: 'sum', field: 'private', as: 't' }], groupby: ['Month'] },
+    path: 'transforms[0].aggregate[0].field',
+  },
+  { step: { fold: ['Visits', 'private'] }, path: 'transforms[0].fold[1]' },
+  {
+    step: {
+      window: [{ op: 'rank', field: 'Visits', as: 'r' }],
+      sort: [{ field: 'identity', order: 'ascending' }],
+    },
+    path: 'transforms[0].sort[0].field',
+  },
+  {
+    step: { calculate: { field: 'private', op: 'abs' }, as: 'p' },
+    path: 'transforms[0].calculate.field',
+  },
+  {
+    step: { timeUnit: 'year', field: 'identity', as: 'y' },
+    path: 'transforms[0].field',
+  },
+] as {
+  step: ComputeInput['transforms'][number];
+  path: string;
+}[])('refuses a withheld column at $path', ({ step, path }) => {
+  const field =
+    path.includes('private') || JSON.stringify(step).includes('private') ? 'private' : 'identity';
+  expect(() =>
+    computeRows(privateProject(), { transforms: [step] }, { sendRows: true }),
+  ).toThrowError(
+    new OperationInputError(
+      `“${path}” names column “${field}”, which is not sent to the assistant.`,
+    ),
+  );
+});
+
+it('refuses a step that writes a withheld column name', () => {
+  expect(() =>
+    computeRows(
+      privateProject(),
+      { transforms: [{ calculate: { field: 'Visits', op: 'abs' }, as: 'identity' }] },
+      { sendRows: true },
+    ),
+  ).toThrowError(
+    new OperationInputError(
+      '“transforms[0]” writes column “identity”, which is not sent to the assistant. Choose another name.',
+    ),
+  );
+});
+
+it('lists no chart column for an empty point table', () => {
+  const project = pointProject([]);
+  expect(
+    computeRows(
+      { ...project, spec: { ...project.spec, fields: { Visits: { type: 'number' } } } },
+      { table: 'points', transforms: [] },
+      { sendRows: true },
+    ),
+  ).toEqual({ columns: [], rows: [], totalRows: 0, truncated: false });
 });
 
 it('computes over independent point rows and refuses their key at every reference position', () => {

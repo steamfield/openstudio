@@ -2,8 +2,7 @@
 import type { StudioProject } from '../project';
 import { mapOf } from '../spec-kind';
 
-/** Identity columns: role `identity`, the row or encoding key, and the source key. */
-export function identityColumns(project: StudioProject): Set<string> {
+function rowIdentities(project: StudioProject): Set<string> {
   const names = new Set<string>();
   for (const [name, field] of [
     ...Object.entries(project.sourceFields ?? {}),
@@ -17,16 +16,28 @@ export function identityColumns(project: StudioProject): Set<string> {
   return names;
 }
 
-/** Identity and hidden columns, plus the independent point key for point rows. */
+/** Identity columns of the chart rows and of a map's point rows (which add the point key). */
+export function identityColumns(project: StudioProject): {
+  rows: Set<string>;
+  points: Set<string>;
+} {
+  const rows = rowIdentities(project);
+  const points = new Set(rows);
+  const pointKey = mapOf(project.spec)?.points?.key?.field;
+  if (pointKey !== undefined) points.add(pointKey);
+  return { rows, points };
+}
+
+/** Identity and hidden columns for each table: values that never leave the browser. */
 export function withheldColumns(project: StudioProject): {
   rows: Set<string>;
   points: Set<string>;
 } {
-  const rows = identityColumns(project);
+  const { rows, points } = identityColumns(project);
   for (const [name, column] of Object.entries(project.columns ?? {}))
-    if (column.hidden) rows.add(name);
-  const points = new Set(rows);
-  const pointKey = mapOf(project.spec)?.points?.key?.field;
-  if (pointKey !== undefined) points.add(pointKey);
+    if (column.hidden) {
+      rows.add(name);
+      points.add(name);
+    }
   return { rows, points };
 }

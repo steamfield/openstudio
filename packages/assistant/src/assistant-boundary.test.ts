@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = import.meta.dirname;
 const PACKAGE = path.resolve(SOURCE, '..');
 const EVAL = path.join(PACKAGE, 'eval');
+const TEST = path.join(PACKAGE, 'test');
+const TYPESCRIPT = /\.(?:ts|tsx|mts|cts)$/;
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
 // Split so the workspace boundary scan doesn't read these names as this file's own imports.
 const WEB = '@openstudio/' + 'web';
@@ -52,12 +54,20 @@ function violations(file: string, text = readFileSync(file, 'utf8')): string[] {
 }
 
 describe('assistant boundary', () => {
-  it('checks every existing source and evaluation TypeScript file', () => {
-    const source = filesUnder(SOURCE).filter((file) => file.endsWith('.ts'));
-    const evaluation = filesUnder(EVAL).filter((file) => file.endsWith('.ts'));
+  it('scans every TypeScript extension, components included', () => {
+    expect(
+      ['a.ts', 'a.tsx', 'a.mts', 'a.cts', 'a.json', 'a.js'].filter((file) => TYPESCRIPT.test(file)),
+    ).toEqual(['a.ts', 'a.tsx', 'a.mts', 'a.cts']);
+  });
+
+  it('checks every existing source, evaluation and test-helper TypeScript file', () => {
+    const source = filesUnder(SOURCE).filter((file) => TYPESCRIPT.test(file));
+    const others = [...filesUnder(EVAL), ...filesUnder(TEST)].filter((file) =>
+      TYPESCRIPT.test(file),
+    );
     expect(source.length).toBeGreaterThan(0);
     expect(
-      [...source, ...evaluation]
+      [...source, ...others]
         .filter((file) => file !== import.meta.filename)
         .flatMap((file) => violations(file)),
     ).toEqual([]);
@@ -66,6 +76,7 @@ describe('assistant boundary', () => {
   it.each([
     'src',
     'eval',
+    'test',
   ])('catches forbidden imports in %s, including subpaths and dynamic imports', (directory) => {
     const file = path.join(PACKAGE, directory, 'example.ts');
     const imports = [
