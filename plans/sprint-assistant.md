@@ -85,18 +85,20 @@ export function buildAssistantContext(project: StudioProject, options: Assistant
 export function renderContext(context: AssistantContext): string;
 
 // compute.ts
-export interface ComputeInput { transforms: ComputeTransform[]; sort?: { field: string; order: 'ascending' | 'descending' }[]; columns?: string[]; limit?: number }
+export interface ComputeInput { table?: 'rows' | 'points'; transforms: ComputeTransform[]; sort?: { field: string; order: 'ascending' | 'descending' }[]; columns?: string[]; limit?: number }
 export interface ComputeResult { columns: string[]; rows: DataRow[]; totalRows: number; truncated: boolean; sources?: Record<string, string> }   // sources: computed column -> the source column it was computed from, for figure precision; present only when some column was computed
 export const COMPUTE_TOOL: { name: 'compute_rows'; description: string; input: JsonSchema };
 export function parseComputeInput(input: unknown): ComputeInput;     // @throws OperationInputError
-export function computeRows(project: StudioProject, input: ComputeInput): ComputeResult;
+export function computeRows(project: StudioProject, input: ComputeInput, options: { sendRows: boolean }): ComputeResult;   // @throws OperationInputError; withheld columns are unavailable; with sendRows off the input must contain an aggregate step
+// withheld.ts: the one rule for what may leave the browser (identity and hidden columns, plus the point key for point rows)
+export function withheldColumns(project: StudioProject): { rows: Set<string>; points: Set<string> };
 
 // figures.ts
 export interface FigureSource { project: StudioProject; computed: readonly ComputeResult[] }
 export type FigureCheck = { ok: true } | { ok: false; figure: string; message: string };
 export function checkFigures(text: string, source: FigureSource): FigureCheck;
 export const DRAFTING_OPERATIONS: readonly OperationName[];       // the operations whose input carries prose
-export function checkDraftingCall(call: OperationCall, source: FigureSource): FigureCheck;  // ok for non-drafting calls
+export function checkDraftingCall(call: OperationCall, source: FigureSource): FigureCheck;  // ok for non-drafting calls and for input `parse` refuses (apply reports that); never throws
 
 // suggest.ts
 export interface SuggestInput { field: 'title' | 'description' | 'note' | 'alt'; options: string[] }   // 1 to 3 options
@@ -272,6 +274,7 @@ export type ReplyEvent =
   | { type: 'suggestions'; field: SuggestInput['field']; options: string[] }
   | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd?: number };
 export type ReplyEnding =
+  // kind is core transcript.ts's ReplyEndingKind; endReply(transcript, id, ending.kind)
   | { kind: 'done' } | { kind: 'stopped' } | { kind: 'refused' }
   | { kind: 'failed'; operation: string; message: string }
   | { kind: 'limit'; which: 'toolCalls' | 'turns' | 'maxTokens' }
@@ -284,6 +287,7 @@ export interface ReplyOptions {
   tools: readonly AssistantTool[];        // from core assistantTools(); compute_rows and suggest_text are added by the loop
   project(): StudioProject;               // the present project, read before each call
   apply(call: OperationCall): ApplyOutcome;
+  sendRows: boolean;                      // the chart's switch, passed to computeRows
   signal: AbortSignal;
   onEvent(event: ReplyEvent): void;
 }
@@ -363,7 +367,7 @@ Phase 3 contracts (scaffold declares; lanes implement):
 ```ts
 // packages/library/src/assistant-record.ts (3/e implements the parser; the type is the scaffold's)
 export interface AssistantRecord { sendRows: boolean; transcript: Transcript }   // Transcript from core assistant/transcript.ts
-export function parseAssistantRecord(value: unknown): AssistantRecord;            // @throws ProjectFormatError naming the field
+export function parseAssistantRecord(value: unknown): AssistantRecord;            // @throws ProjectFormatError naming the field; returns settleTranscript(transcript), so a reply saved mid-run reloads as stopped
 // ChartRecord gains `assistant?: AssistantRecord | null`: on put, undefined keeps the stored value, null clears it, a value replaces it.
 // get() returns it when stored. It is never part of `body`, list(), getMeta(), backups, bundles or embeds.
 
@@ -498,3 +502,4 @@ Depends on: phase 4
 - 2026-12-01: Second live spike run: same DeepSeek route with `reasoning: {enabled: true}`. Both turns 200, `sdkMissing` empty, but `reasoning_tokens` is 0 and no `reasoning_details` came back (upstreams Alibaba, then Novita), so this does not test the round trip. Committed as `sdk-deepseek-v4.1-flash-reasoning-unused.json`: the 2/b adapter must accept a reasoning request that returns no reasoning. Still needs a model that actually reasons (`anthropic/claude-*` or `google/gemini-3*`).
 - 2026-12-01: Spike closed at the user's direction; the runs not made live are covered by documented-format fixtures (see Decisions). Main (e29a3dc, RFC 10 phase 3) merged into the landing branch: the base's older code failed the embed runtime and live-changes browser tests, which pass on main and after the merge.
 - 2026-12-01: Third live spike run: OpenRouter, `moonshotai/kimi-k3.1-pro` with reasoning, both turns 200, `sdkMissing` empty, committed as `sdk-kimi-k3.1-pro-reasoning.json`. `reasoning_details` round trip works: the first turn streamed five `reasoning.text` fragments (all `index` 0, `format` "unknown", no `signature`) alongside a plain `reasoning` string; the reassembled assistant message carried one merged entry (fragments concatenated by `index`) plus `reasoning`, and the second turn was accepted even though OpenRouter routed it to a different upstream (Doubleword, then Reka). For 2/b: merge `reasoning_details` fragments by `index`, keep `reasoning` too, and treat `signature` as optional. Anthropic's signed thinking and Gemini's `thoughtSignature` remain fixture-only.
+- 2026-12-01: Phase 1 boundary review (opus), five findings, all held against the code: `compute_rows` ignored the rows switch and returned identity and hidden columns (fixed by `withheld.ts` shared with the context, `computeRows(..., { sendRows })` refusing non-aggregate results with rows off, and `table: 'points'`); `checkDraftingCall` threw on malformed input and re-read raw input (now runs `parse`, never throws); the transcript could not record refused, limit or provider-error endings and a mid-reply save reloaded as running (`ReplyEndingKind`, `settleTranscript`); no import boundary test for `packages/assistant`; `eval/` tests not collected and Ajv undeclared. Contracts above updated; fixes in run assistant-1fix (sol). Merged-branch gate: 7 of 8 tasks green, lint on the recordings fixed in 31a8d35.
