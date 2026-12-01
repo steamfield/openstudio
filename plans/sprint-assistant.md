@@ -221,7 +221,7 @@ Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest,
 | b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-regressions.test.ts | | packages/assistant/src/adapters/openai-chat.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2b | |
 | c | M | packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/anthropic-regressions.test.ts | | packages/assistant/src/adapters/anthropic-messages.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2c | |
 | d | M | packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-regressions.test.ts | | packages/assistant/src/adapters/gemini.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2d | |
-| e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | pending | | |
+| e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | running | foreman/assistant-2e | |
 | f | M | packages/assistant/eval/, package.json | | | codex:gpt-6.1-sol | pending | | |
 
 Phase 2 contracts (scaffold writes these; lanes implement, never change them without asking):
