@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { isChartId } from '@openstudio/library/chart-id';
+import { createMemoryStore } from '@openstudio/library/memory-store';
 import { type AppOptions, createApp } from './app';
 import { createLogger } from './logging';
 import { startServer } from './server';
@@ -176,6 +177,7 @@ async function main(): Promise<void> {
     token,
     version: APP_VERSION,
     assets,
+    store: createMemoryStore(), // Lane 2/a replaces this with the file store.
     logger,
   });
   const charts = (await readdir(join(folder, 'charts'))).filter(

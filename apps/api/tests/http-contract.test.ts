@@ -140,10 +140,22 @@ describe('errors', () => {
     await expectEnvelope(res, 'unsupported_media_type');
   });
 
-  it('a body over the limit is the 413 envelope', async () => {
+  it('a body over the limit maps the store refusal to the 413 envelope with the core sentence', async () => {
     const { app } = testApp({ maxBodyBytes: 64 });
-    const res = await app.request('/v1/notes', jsonBody({ title: 'x'.repeat(200) }));
-    await expectEnvelope(res, 'payload_too_large');
+    const res = await app.request('/v1/notes', {
+      ...jsonBody({ title: 'x'.repeat(200) }),
+      headers: { 'content-type': 'application/json', 'x-request-id': 'over-limit' },
+    });
+    expect(res.status).toBe(413);
+    expect(res.headers.get('content-type')).toMatch(/^application\/json/);
+    expect(res.headers.get('x-request-id')).toBe('over-limit');
+    expect(ErrorEnvelope.parse(await res.json())).toEqual({
+      error: {
+        code: 'payload_too_large',
+        message: 'Choose a Studio project smaller than 20 MB.',
+        requestId: 'over-limit',
+      },
+    });
   });
 
   it.each([

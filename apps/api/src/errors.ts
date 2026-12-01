@@ -5,16 +5,21 @@
 
 import { z } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
+import { ChartMetaSchema } from './schemas/charts';
 
 /**
  * The one status table. Every error response comes from a row here, so a code always means the
- * same status and the same safe message.
+ * same status. Messages here are fallbacks; store failures carry their own safe sentence.
  */
 export const errorTable = {
   bad_request: { status: 400, message: 'Invalid request.' },
   not_found: { status: 404, message: 'Resource not found.' },
+  conflict: { status: 409, message: 'This chart has changed.' },
+  precondition_failed: { status: 412, message: 'This chart has changed.' },
   payload_too_large: { status: 413, message: 'Request body is too large.' },
   unsupported_media_type: { status: 415, message: 'Expected a JSON body.' },
+  unprocessable: { status: 422, message: 'This project cannot be read.' },
+  insufficient_storage: { status: 507, message: 'There is not enough space to save this chart.' },
   internal: { status: 500, message: 'Internal server error.' },
 } as const;
 
@@ -62,6 +67,8 @@ export const ErrorEnvelope = z
       message: z.string(),
       requestId: z.string(),
       issues: z.array(IssueSchema).optional(),
+      current: ChartMetaSchema.nullable().optional(),
+      id: z.string().optional(),
     }),
   })
   .openapi('Error');

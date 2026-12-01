@@ -15,11 +15,7 @@ const noOpExpect = () => ({
 });
 const noOpRunner = { describe: noOp, it: noOp, expect: noOpExpect };
 
-expect(() => describeChartStore(noOpRunner, createMemoryStore, 'derived-meta')).toThrow(
-  'derived-meta cases land in phase 2',
-);
-
-it('registers the shared core before refusing the derived metadata variant', () => {
+it('registers the shared core and the derived metadata variant', () => {
   const suites: string[] = [];
   const cases: string[] = [];
   const runner = {
@@ -32,10 +28,8 @@ it('registers the shared core before refusing the derived metadata variant', () 
       cases.push(name);
     },
   };
-  expect(() => describeChartStore(runner, createMemoryStore, 'derived-meta')).toThrow(
-    'derived-meta cases land in phase 2',
-  );
-  expect(suites).toEqual(['shared core']);
+  describeChartStore(runner, createMemoryStore, 'derived-meta');
+  expect(suites).toEqual(['shared core', 'derived meta']);
   expect(cases).toEqual([
     'reads metadata alone, deleted charts included, and null for an unknown id',
     'advances revisions on each write',
@@ -46,5 +40,9 @@ it('registers the shared core before refusing the derived metadata variant', () 
     'rejects a conditional write against deleted metadata and only restore clears deletion',
     'purges both parts of only charts deleted before the cutoff',
     'returns copies from put, get, getMeta and list',
+    'derives the returned metadata from the stored body and the injected clock',
+    'advances revision and retains creation time when a later body replaces the first',
+    'reads back the same parsed project even when storage reformats its text',
+    'lists by the advancing clock, excluding deleted charts unless requested',
   ]);
 });

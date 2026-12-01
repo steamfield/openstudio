@@ -1,3 +1,5 @@
+import { parseProject } from '@openstudio/core/project';
+import { deriveMeta } from '../src/derive-meta';
 import { StaleWriteError } from '../src/errors';
 import type { ChartStore } from '../src/types';
 import { chartFixture } from './chart-fixtures';
@@ -137,7 +139,84 @@ export function describeChartStore(
     });
   });
 
-  if (variant === 'derived-meta') throw new Error('derived-meta cases land in phase 2');
+  if (variant === 'derived-meta') {
+    describe('derived meta', () => {
+      it('derives the returned metadata from the stored body and the injected clock', async () => {
+        const clock = { time: 1_000 };
+        const store = await make({ now: () => clock.time });
+        const record = chartFixture();
+        record.meta = {
+          ...record.meta,
+          title: 'Wrong title',
+          typeLabel: 'Wrong type',
+          status: 'damaged',
+          statusReason: 'Wrong reason',
+          thumbnail: 'Wrong thumbnail',
+          themeId: 'wrong-theme',
+          bytes: 1,
+          createdAt: -1,
+          updatedAt: -1,
+        };
+        const meta = await store.put(record, { expectedRevision: null });
+        const stored = (await store.get(meta.id))!;
+        expect(meta).toEqual({
+          ...deriveMeta(record.meta.id, stored.body, null, clock.time),
+          revision: 1,
+        });
+        expect(stored).toEqual({ meta, body: stored.body });
+      });
+
+      it('advances revision and retains creation time when a later body replaces the first', async () => {
+        const clock = { time: 1_000 };
+        const store = await make({ now: () => clock.time });
+        const first = await store.put(chartFixture());
+        clock.time = 2_000;
+        const second = await store.put(
+          chartFixture(first.id, { title: 'Revised', createdAt: -1 }),
+          {
+            expectedRevision: first.revision,
+          },
+        );
+        const stored = (await store.get(first.id))!;
+        expect(second).toEqual({
+          ...deriveMeta(first.id, stored.body, first, clock.time),
+          revision: first.revision + 1,
+        });
+        expect(stored).toEqual({ meta: second, body: stored.body });
+      });
+
+      it('reads back the same parsed project even when storage reformats its text', async () => {
+        const clock = { time: 1_000 };
+        const store = await make({ now: () => clock.time });
+        const record = chartFixture();
+        const meta = await store.put(record);
+        const stored = (await store.get(meta.id))!;
+        expect(parseProject(stored.body)).toEqual(parseProject(record.body));
+        expect(stored.meta).toEqual({
+          ...deriveMeta(meta.id, stored.body, null, clock.time),
+          revision: 1,
+        });
+      });
+
+      it('lists by the advancing clock, excluding deleted charts unless requested', async () => {
+        const clock = { time: 1_000 };
+        const store = await make({ now: () => clock.time });
+        const old = await store.put(chartFixture('old', { updatedAt: 30 }));
+        clock.time = 2_000;
+        const removed = await store.put(chartFixture('removed', { updatedAt: 20 }));
+        clock.time = 3_000;
+        const recent = await store.put(chartFixture('recent', { updatedAt: 10 }));
+        await store.delete(removed.id, clock.time);
+        expect(await store.list()).toEqual([recent, old]);
+        expect(await store.list({ includeDeleted: true })).toEqual([
+          recent,
+          { ...removed, revision: removed.revision + 1, deletedAt: clock.time },
+          old,
+        ]);
+      });
+    });
+    return;
+  }
   describe('caller meta', () => {
     it('lists metadata newest first, excluding deleted charts unless requested', async () => {
       const store = await createStore();

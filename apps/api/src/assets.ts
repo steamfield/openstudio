@@ -2,16 +2,11 @@
 import { realpathSync } from 'node:fs';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, sep } from 'node:path';
+import type { ServerTag } from '@openstudio/library/location';
 import { type Context, Hono, type Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { getMimeType } from 'hono/utils/mime';
 import type { AppOptions } from './app';
-
-export interface ServerTag {
-  token: string;
-  folder: string;
-  version: string;
-}
 
 export function serverTagHtml(tag: ServerTag): string {
   const content = JSON.stringify(tag).replace(/[&<>"']/g, (char) => {

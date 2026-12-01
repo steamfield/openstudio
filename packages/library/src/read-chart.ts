@@ -10,7 +10,7 @@ export type ReadChartResult =
   | { status: 'damaged' | 'newer'; id: string; raw: string; reason: string };
 
 /** Why a chart cannot be read: a format refusal's own sentence, else the fixed one, logging a bug. */
-function damagedReason(error: unknown): string {
+export function damagedReason(error: unknown): string {
   if (error instanceof ProjectFormatError || error instanceof ImportRefusedError)
     return error.message;
   if (!(error instanceof SyntaxError)) console.error('Could not read the chart.', error);

@@ -15,6 +15,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { createMemoryStore } from '@openstudio/library/memory-store';
 import { Hono } from 'hono';
 import { type AppOptions, createApp } from '../src/app';
 import { createLogger } from '../src/logging';
@@ -50,6 +51,7 @@ async function fixture(overrides: Partial<AppOptions> = {}) {
     token: 'folder-token',
     version: '1.2.3',
     assets: { dir: assets },
+    store: createMemoryStore(),
     logger,
     ...overrides,
   };

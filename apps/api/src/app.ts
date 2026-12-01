@@ -3,7 +3,10 @@
  * resulting fetch handler runs through the Bun server or directly in HTTP contract tests.
  */
 
+import { ImportRefusedError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
+import type { ChartStore } from '@openstudio/library/types';
+import { statusFor } from '@openstudio/library/wire';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
 import { assetRoutes } from './assets';
@@ -11,6 +14,7 @@ import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { createRouter } from './router';
+import { chartRoutes } from './routes/charts';
 import { healthRoutes } from './routes/health';
 import { notesRoutes } from './routes/notes';
 import { createMemoryNotes, type NotesStore } from './services/notes';
@@ -22,6 +26,7 @@ export interface AppOptions {
   token: string;
   version: string;
   assets: { dir: string } | { devProxy: string };
+  store: ChartStore & { misnamed?(): Promise<string[]> };
   now?: () => number;
   logger?: Logger;
   /** Retained stack example dependencies until chart routes replace notes. */
@@ -53,12 +58,14 @@ export function createApp(options: AppOptions) {
     bodyLimit({
       maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
       onError: () => {
-        throw new AppError('payload_too_large');
+        // parseProject's refusal sentence is not exported by core.
+        throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
       },
     }),
   );
 
   app.route('/', healthRoutes(options.version));
+  app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now, logger }));
   const assets = assetRoutes(options.assets, {
     token: options.token,
     folder: options.folderLabel ?? options.folder,
@@ -77,6 +84,14 @@ export function createApp(options: AppOptions) {
   app.notFound((c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
 
   app.onError((error, c) => {
+    const wire = statusFor(error, {
+      conditional:
+        c.req.header('If-Match') !== undefined || c.req.header('If-None-Match') !== undefined,
+    });
+    if (wire) {
+      const { status, ...failure } = wire;
+      return c.json({ error: { ...failure, requestId: c.get('requestId') } }, status);
+    }
     const appError = toAppError(error);
     if (appError.code === 'internal') {
       // The class and stack go to the log; the message may hold secrets, so it stays out.

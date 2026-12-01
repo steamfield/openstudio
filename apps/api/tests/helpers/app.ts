@@ -4,6 +4,7 @@
  */
 
 import { resolve } from 'node:path';
+import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
 import { createMemoryNotes, type NotesStore } from '../../src/services/notes';
@@ -27,6 +28,7 @@ export function testApp(options: { notes?: NotesStore; maxBodyBytes?: number } =
     token: 'test-token',
     version: 'test-version',
     assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
+    store: createMemoryStore(),
     maxBodyBytes: options.maxBodyBytes ?? 65_536,
     logger,
     notes: options.notes ?? createMemoryNotes(),
