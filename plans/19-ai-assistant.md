@@ -1,12 +1,12 @@
 # 19. AI assistant
 
-> **Status:** DRAFT (revised 2026-11-30: the author's key is held in the browser first; server-held keys come with RFC 12)
+> **Status:** RFC SIGNED OFF (2026-11-30). Technical RFC: [technical/19-ai-assistant.md](technical/19-ai-assistant.md), reviewed (devil's-advocate) and signed off 2026-11-30 with its recommended defaults. Revised 2026-11-30: the author's key is held in the browser first; server-held keys come with RFC 12
 > **Author:** Riley Hilliard
 > **Date:** 2026-11-27
 > **Phase:** 1, AI track, in every build including the static one. Server-held keys and the model allowlist are phase 2, with RFC 12
 > **Depends on:** 20 (operations), 02 (editor frame), 05 (chart catalog), 06 (refine controls), 07 (annotations). Server mode depends on 12. Its evaluation set feeds the MCP tools in 16.
 > **Size:** L
-> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Assistant` (Assistant panel: entry, setup, replies, selection as context, fixes, static build; stale since the 2026-11-30 key decision: its setup copy says the key stays with local mode and its static-build screen sends the author to local mode, so both must be redrawn for browser-held keys before an RFC 19 lane starts); `AssistantNewChart` (Describe what you want to show, with three candidates).
+> **Design boards:** on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z), each at `project/<Name>.dc.html` (local mirror `plans/design/mocks/<Name>.dc.html`): `Assistant` (Assistant panel: connect a provider, OpenRouter sign-in, pasted keys, endpoint, rejected key and endpoint states, replies with the key-in-use line, selection as context, what is sent, fixes, 1280 px laptop; redrawn 2026-11-30 for browser-held keys); `AssistantNewChart` (Describe what you want to show, with three candidates).
 
 ## TL;DR
 
@@ -51,7 +51,7 @@ A single button in the top bar opens the panel. The contextual entry points ("De
 
 #### Setup
 
-The assistant opens from a button in the top bar as a panel docked to the left of the canvas, so the inspector on the right stays visible. Below 1440px wide, where two 320px panels would leave the chart too little room (about 590px at 1280), the open panel takes the inspector's column instead, so the chart keeps its width; closing it brings the inspector back. The first time, the panel explains in three sentences what it is, what it sends and to whom, and asks the author to connect a provider. "Sign in with OpenRouter" is the first choice: it fetches a key without copy and paste through OpenRouter's PKCE flow, and asks for a spend limit and an expiry on the key by default. Pasting an OpenRouter, OpenAI or Anthropic key, or setting the base URL of any OpenAI-compatible endpoint (a local model server included), are the alternatives.
+The assistant opens from a button in the top bar as a panel docked to the left of the canvas, so the inspector on the right stays visible. Below 1440px wide, where two 320px panels would leave the chart too little room (about 590px at 1280), the open panel takes the inspector's column instead, so the chart keeps its width; closing it brings the inspector back. The first time, the panel explains in three sentences what it is, what it sends and to whom, and asks the author to connect a provider. "Sign in with OpenRouter" is the first choice: it fetches a key without copy and paste through OpenRouter's PKCE flow, and asks for a spend limit and an expiry on the key by default. Pasting an OpenRouter, OpenAI, Anthropic or Google Gemini key, or setting the base URL of any OpenAI-compatible endpoint (a local model server included), are the alternatives.
 
 #### Where the key lives
 
@@ -61,7 +61,7 @@ No storage in a browser is safe from a script running on the editor's own page, 
 
 - Session only by default. The key is held in memory for the tab and gone when it closes. "Remember on this device" is an explicit opt-in, and the setup card says what it means in one sentence.
 - When remembered, the key is stored in IndexedDB encrypted with a non-extractable WebCrypto key generated on that device. That keeps it out of plain-text storage, browser sync, backups and a casual look in developer tools. It does not stop a script running in the page, which is why the next points exist.
-- A strict Content Security Policy on the editor: scripts only from the editor's own files, no inline script, no third-party scripts or analytics, and `connect-src` limited to the editor's own origin and the configured provider hosts. Any extension of `connect-src` (a custom base URL) is shown to the author when they set it.
+- A strict Content Security Policy on the editor: scripts only from the editor's own files, no inline script, no third-party scripts or analytics. On a server, `connect-src` is limited to the editor's own origin, the provider hosts and configured endpoints. The static build sets no `connect-src` (decided 2026-11-30 at RFC sign-off): a fixed list would break the table image check, and it adds little once script runs on the page.
 - The editor gets its own origin. Browser storage is per origin, so an editor hosted on a shared origin (a path on a site that serves other pages, such as a user's `github.io` root) shares its storage with every page there. The deployment docs say so, and published pages on a server are already sandboxed without `allow-same-origin` (decision in `plans/README.md`).
 - The key is never written into a project file, export, embed, backup zip, library sync, error report or log, and never sent anywhere but the provider it belongs to. A test checks every output path.
 - Limited keys are the default. OpenRouter sign-in requests a spend limit and an expiry; for pasted keys the setup card links to the provider's page for creating a key with a spend limit. "Forget key" is one click in the panel, and the panel shows which key (provider and last four characters) is in use.
@@ -149,8 +149,8 @@ People now expect to type a request and see the artifact change, with undo. They
 
 - [ ] Assistant panel with setup, conversation, change list per reply and one-step undo
 - [ ] "Describe what you want to show" on the new-chart screen, returning up to three candidate charts
-- [ ] Bring-your-own key held in the browser (OpenRouter, OpenAI, Anthropic), with requests sent directly to the provider, in every build including the static one
-- [ ] Key handling as "Where the key lives" sets it: session-only by default, opt-in "Remember on this device" encrypted with a non-extractable WebCrypto key, a strict CSP with `connect-src` limited to the provider hosts, "Forget key", and a test that the key reaches no project file, export, embed, backup or log
+- [ ] Bring-your-own key held in the browser (OpenRouter, OpenAI, Anthropic, Google Gemini), with requests sent directly to the provider, in every build including the static one
+- [ ] Key handling as "Where the key lives" sets it: session-only by default, opt-in "Remember on this device" encrypted with a non-extractable WebCrypto key, a strict CSP with script only from the editor's own files (`connect-src` limited to the provider hosts on servers; the static build sets none, decision 2026-11-30 in the technical RFC), "Forget key", and a test that the key reaches no project file, export, embed, backup or log
 - [ ] "Sign in with OpenRouter" that requests a spend limit and an expiry on the key by default
 - [ ] Any OpenAI-compatible endpoint (a local model server included) by setting a base URL, where the endpoint accepts browser requests; model picker limited to models that support tool use
 - [ ] Tool definitions generated from the operations in RFC 20, covering chart type, column roles, refine settings, annotations, text fields and recipe steps
