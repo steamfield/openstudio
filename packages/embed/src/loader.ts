@@ -26,10 +26,17 @@ export function loadEmbeds(root: Document = document): () => void {
     try {
       if (!value.trim()) throw new Error('Expected a nonempty folder URL.');
       const base = new URL(value, root.baseURI);
-      if (base.search || base.hash || value.includes('?') || value.includes('#'))
-        throw new Error('Expected a folder URL without a search or hash.');
+      if (base.hash || value.includes('#'))
+        throw new Error('Expected a folder URL without a hash.');
+      const search = new URLSearchParams();
+      for (const [key, param] of base.searchParams) {
+        if (['plain', 'transparent', 'dark', 'static'].includes(key)) search.append(key, param);
+      }
+      base.search = '';
+      const target = new URL('index.html', withSlash(base.href));
+      target.search = search.toString();
       const frame = root.createElement('iframe');
-      frame.src = new URL('index.html', withSlash(base.href)).href;
+      frame.src = target.href;
       frame.title = host.title || 'OpenStudio chart';
       frame.style.cssText = 'width:100%;border:0;display:block;';
       host.dataset.openstudioReady = '';

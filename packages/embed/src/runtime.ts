@@ -4,6 +4,7 @@
  * cause. Posts the content height to the parent at startup and whenever it changes.
  */
 import type { EmbedDocument } from '@openstudio/core/embed-document';
+import { DEFAULT_IMAGE_OPTIONS, imageSpec } from '@openstudio/core/export-options';
 import { readEmbedDocument } from '@openstudio/core/read-embed-document';
 import { type MountedVisualization, mountVisualization } from '@openstudio/mount';
 
@@ -49,6 +50,32 @@ function followTheme(
   return () => preference.removeEventListener('change', redraw);
 }
 
+/** Match the chart paper and place the link beside a source when there is room. */
+function styleDataLink(container: HTMLElement, stage: HTMLElement, transparent: boolean) {
+  const link = container.querySelector<HTMLAnchorElement>('a[data-embed-data]');
+  const surface = stage.firstElementChild;
+  const view = container.ownerDocument.defaultView;
+  if (!link || !surface || !view) return;
+  const theme = view.getComputedStyle(surface);
+  link.style.color = theme.getPropertyValue('--oc-text-secondary');
+  link.style.background = transparent ? 'transparent' : theme.getPropertyValue('--oc-bg');
+  link.style.cssText += ';position:static;display:block;text-align:right;padding:0 12px 12px;';
+  const source = stage.querySelector('.oc-source');
+  if (!source) return;
+  const sourceBox = source.getBoundingClientRect();
+  const box = container.getBoundingClientRect();
+  link.style.display = 'inline-block';
+  const width = link.getBoundingClientRect().width;
+  if (sourceBox.right + 12 <= box.right - width) {
+    link.style.position = 'absolute';
+    link.style.right = '0';
+    link.style.top = `${sourceBox.top - box.top}px`;
+    link.style.paddingBottom = '0';
+  } else {
+    link.style.display = 'block';
+  }
+}
+
 /**
  * Reads the inline JSON in #openstudio-chart and mounts in #openstudio-embed. Its fallback
  * remains visible until whenDrawn resolves. A failed draw destroys the mount and restores the
@@ -85,13 +112,32 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     container.style.position = 'relative';
     heights = postHeights(container, view);
     const chart = readEmbedDocument(root.getElementById('openstudio-chart')?.textContent ?? '');
+    const params = new URLSearchParams(view.location.search);
+    chart.spec = imageSpec(chart.spec, {
+      ...DEFAULT_IMAGE_OPTIONS,
+      chartOnly: params.has('plain'),
+      background: params.has('transparent') ? 'transparent' : 'theme',
+    });
+    if (params.has('dark')) chart.darkMode = 'force';
+    if (params.has('static')) chart.spec.animation = false;
+    if (params.has('transparent')) {
+      root.documentElement.style.background = 'transparent';
+      root.body.style.background = 'transparent';
+    }
     stage.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;width:100%;';
     container.append(stage);
     mounted = mountVisualization(stage, chart.spec, {
       interaction: 'read',
       reader: false,
       darkMode: chart.darkMode,
-      onDrawn: () => heights?.post(),
+      onDrawn: () => {
+        if (params.has('static') && !('type' in chart.spec && chart.spec.type === 'table')) {
+          const plot = stage.querySelector('svg');
+          if (plot) plot.style.pointerEvents = 'none';
+        }
+        styleDataLink(container, stage, params.has('transparent'));
+        heights?.post();
+      },
       onError: (message) => {
         if (message) fail(new Error(message));
       },
@@ -103,7 +149,25 @@ export async function startEmbed(root: Document = document): Promise<() => void>
     await mounted.whenDrawn();
     if (failed) return stop;
     stage.style.cssText = 'width:100%;';
+    if (params.has('static') && !('type' in chart.spec && chart.spec.type === 'table')) {
+      const plot = stage.querySelector('svg');
+      if (plot) plot.style.pointerEvents = 'none';
+    }
     container.replaceChildren(stage);
+    if (chart.getTheData) {
+      const link = root.createElement('a');
+      link.href =
+        root
+          .querySelector<HTMLLinkElement>('link[rel=alternate][type="text/csv"]')
+          ?.getAttribute('href') ?? 'data.csv';
+      link.style.cssText =
+        'display:block;text-align:right;font:11px/14px Inter,sans-serif;padding:0 12px 12px;';
+      link.download = 'data.csv';
+      link.dataset.embedData = '';
+      link.textContent = 'Get the data';
+      container.append(link);
+      styleDataLink(container, stage, params.has('transparent'));
+    }
     heights.post();
     stopTheme = followTheme(view, chart, mounted);
   } catch (cause) {

@@ -52,7 +52,6 @@ test('mounts the responsive snippet with its title and resolves relative folder 
 test.each([
   '',
   '   ',
-  '/chart?year=2025',
   '/chart#details',
 ])('refuses folder value %j with one named error and leaves its host untouched', (value) => {
   const host = document.createElement('div');
@@ -93,4 +92,17 @@ test('accepts only finite positive bounded heights from the matching frame and c
   stop();
   send(second.contentWindow, { type: 'openstudio:height', height: 300 });
   expect(frames.map((frame) => frame.style.height)).toEqual(['420px', '10000px']);
+});
+
+test('forwards known query flags and discards unknown parameters', () => {
+  const host = document.createElement('div');
+  host.dataset.openstudio = '/chart?plain&transparent&dark=1&static&unknown=value';
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  onTestFinished(loadEmbeds());
+  const frame = host.querySelector('iframe');
+  expect(frame?.src).toBe(
+    new URL('/chart/index.html?plain=&transparent=&dark=1&static=', document.baseURI).href,
+  );
+  frame?.removeAttribute('src');
 });
