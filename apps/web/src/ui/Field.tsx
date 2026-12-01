@@ -38,8 +38,12 @@ export function useFieldContext(): FieldContextValue | null {
 export interface FieldProps {
   /** The visible label, such as "Range" or "Before the number". */
   label: string;
-  /** Label beside the control (`row`, the default) or above it (`stack`). */
-  layout?: 'row' | 'stack';
+  /**
+   * Label beside the control (`row`, the default), above it (`stack`), or as a
+   * narrow index beside it with notes across the full width below (`index`, for
+   * numbered list rows such as palette swatches).
+   */
+  layout?: 'row' | 'stack' | 'index';
   /** Help under the control in `type-caption`; may hold a text Button. */
   help?: ReactNode;
   /**
@@ -54,8 +58,14 @@ export interface FieldProps {
 const ROW_CLASSES =
   'grid min-h-control grid-cols-[--spacing(24)_minmax(0,1fr)] items-center gap-x-2 gap-y-1';
 const STACK_CLASSES = 'grid grid-cols-[minmax(0,1fr)] gap-y-1';
+const INDEX_CLASSES =
+  'grid min-h-control grid-cols-[--spacing(4)_minmax(0,1fr)] items-center gap-x-2';
+const LAYOUT_CLASSES = { row: ROW_CLASSES, stack: STACK_CLASSES, index: INDEX_CLASSES };
 /** In a row layout the help and error sit under the control, not under the label. */
 const ROW_NOTE_CLASSES = 'col-start-2';
+/** In an index layout the notes span both columns, under the index and the control. */
+const INDEX_NOTE_CLASSES = 'col-span-2 pb-1';
+const NOTE_CLASSES = { row: ROW_NOTE_CLASSES, stack: undefined, index: INDEX_NOTE_CLASSES };
 
 /** A labelled inspector row that provides {@link FieldContextValue} to its controls. */
 export function Field({ label, layout = 'row', help, error, children }: FieldProps) {
@@ -71,11 +81,11 @@ export function Field({ label, layout = 'row', help, error, children }: FieldPro
     }),
     [hasHelp, hasError, descriptionId, errorId],
   );
-  const noteClasses = layout === 'row' ? ROW_NOTE_CLASSES : undefined;
+  const noteClasses = NOTE_CLASSES[layout];
 
   return (
     <FieldContext.Provider value={context}>
-      <div className={layout === 'row' ? ROW_CLASSES : STACK_CLASSES}>
+      <div className={LAYOUT_CLASSES[layout]}>
         <span className="type-label text-ink-2">{label}</span>
         <div className="flex min-w-0 items-center gap-2">{children}</div>
         {hasHelp && (

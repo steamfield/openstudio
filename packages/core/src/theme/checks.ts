@@ -14,13 +14,14 @@ export type PaletteFlag =
 /** Check the resolved categorical palette against its light and authored dark background. */
 export function paletteFlags(colors: ThemeConfig['colors']): PaletteFlag[] {
   const resolved = resolveTheme({ colors });
+  const adapted = adaptTheme(resolved);
   const hasDark =
-    !Array.isArray(colors) && typeof colors?.background === 'object' && colors.background !== null;
+    adapted.colors.background !== resolved.colors.background ||
+    adapted.colors.categorical.some((color, index) => color !== resolved.colors.categorical[index]);
   const modes = hasDark ? (['light', 'dark'] as const) : (['light'] as const);
   const flags: PaletteFlag[] = [];
   for (const mode of modes) {
-    const { categorical: palette, background } =
-      mode === 'dark' ? adaptTheme(resolved).colors : resolved.colors;
+    const { categorical: palette, background } = mode === 'dark' ? adapted.colors : resolved.colors;
     const modeFlags: PaletteFlag[] = [];
     for (let index = 0; index < palette.length; index++) {
       const color = palette[index];

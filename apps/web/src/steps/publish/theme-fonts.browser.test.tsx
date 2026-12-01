@@ -405,3 +405,36 @@ test('switching Herald to Clarity releases all uploaded faces while the chart st
     )
     .toBe('"Inter Variable"');
 });
+
+test('Publish measures a table and iframe with uploaded theme fonts', async () => {
+  const { bytes, medium, semibold, theme } = await fixture();
+  const project = withTheme(
+    newProject({
+      type: 'table',
+      data: [
+        { Name: 'Alpha', Value: 10 },
+        { Name: 'Beta', Value: 20 },
+      ],
+      columns: [{ key: 'Name' }, { key: 'Value' }],
+      search: false,
+      chrome: { title: 'First page' },
+    }),
+    theme,
+  );
+  const warn = vi.spyOn(console, 'warn');
+  onTestFinished(() => warn.mockRestore());
+  const studio = await renderStudio({
+    hash: '#/publish',
+    project,
+    themes: { stored: [theme], assets: [bytes, medium, semibold] },
+  });
+  await expect
+    .element(studio.getByRole('button', { name: 'Export image', exact: true }))
+    .toBeEnabled();
+  await studio
+    .getByRole('radiogroup', { name: 'Code', exact: true })
+    .getByText('Iframe', { exact: true })
+    .click();
+  await expect.element(studio.getByText(/An iframe keeps its height of/)).toBeVisible();
+  expect(warn.mock.calls.filter((args) => /could not embed/i.test(String(args[0])))).toEqual([]);
+});

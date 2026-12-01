@@ -6,10 +6,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ThemeStore } from '../store/theme-types';
 import { type FontRegistration, registerFonts } from '../themes/fonts';
 import { onThemeChange } from '../themes/theme-events';
-import { themeAssets } from '../themes/theme-library';
+import { type ThemeAssets, themeAssets } from '../themes/theme-library';
 
-export function useThemeFonts(themes: ThemeStore, project: StudioProject): string[] {
-  const [missing, setMissing] = useState<string[]>([]);
+export function useThemeFonts(themes: ThemeStore, project: StudioProject) {
+  const [loaded, setLoaded] = useState<{ key: string; assets: ThemeAssets } | null>(null);
   const registration = useRef<FontRegistration | null>(null);
   const latestProject = useRef(project);
   useLayoutEffect(() => {
@@ -28,17 +28,18 @@ export function useThemeFonts(themes: ThemeStore, project: StudioProject): strin
     let generation = 0;
     async function load() {
       const current = ++generation;
+      setLoaded(null);
       const assets = await themeAssets(themes, latestProject.current);
       if (!active || current !== generation || fontsKey !== fontKey(latestProject.current)) return;
       const next = await registerFonts(assets.fonts);
-      if (!active || current !== generation) {
+      if (!active || current !== generation || fontsKey !== fontKey(latestProject.current)) {
         next.release();
         return;
       }
       const previous = registration.current;
       registration.current = next;
       previous?.release();
-      setMissing(assets.missingFamilies);
+      setLoaded({ key: fontsKey, assets });
     }
     void load();
     const unsubscribe = onThemeChange((event) => {
@@ -49,7 +50,7 @@ export function useThemeFonts(themes: ThemeStore, project: StudioProject): strin
       unsubscribe();
     };
   }, [themes, fontsKey]);
-  return missing;
+  return loaded?.key === fontsKey ? loaded.assets : null;
 }
 
 function fontKey(project: StudioProject): string {

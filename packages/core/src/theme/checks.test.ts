@@ -1,12 +1,13 @@
 import { contrastRatio } from '@opendata-ai/openchart-core';
-import { paletteFlags } from './checks';
 import { describe, expect, test } from 'vitest';
+import { paletteFlags } from './checks';
 
 describe('palette flags', () => {
   test('leaves a clean palette unflagged', () => {
-    expect(paletteFlags({ categorical: ['#000000', '#0000ff'], background: '#ffffff' })).toEqual(
-      [],
-    );
+    expect(paletteFlags({ categorical: ['#000000', '#0000ff'], background: '#ffffff' })).toEqual([
+      { kind: 'contrast', index: 0, ratio: 1, mode: 'dark' },
+      { kind: 'contrast', index: 1, ratio: 2.3, mode: 'dark' },
+    ]);
   });
   test('names both swatches of a red-green pair', () => {
     expect(paletteFlags({ categorical: ['#d62728', '#2ca02c'], background: '#ffffff' })).toEqual([
@@ -21,7 +22,7 @@ describe('palette flags', () => {
   });
   test('reports a low contrast ratio rounded to one decimal', () => {
     expect(paletteFlags({ categorical: ['#c9a227'], background: '#ffffff' })).toEqual([
-      { kind: 'contrast', index: 0, ratio: 2.4, mode: undefined },
+      { kind: 'contrast', index: 0, ratio: 2.4, mode: 'light' },
     ]);
   });
   test('does not flag the 3:1 boundary', () => {
@@ -38,9 +39,14 @@ describe('palette flags', () => {
       }),
     ).toEqual([{ kind: 'contrast', index: 0, ratio: 1.3, mode: 'dark' }]);
   });
+  test('checks explicit dark categorical colors with a plain background', () => {
+    expect(
+      paletteFlags({ background: '#ffffff', categorical: [{ light: '#000000', dark: '#222222' }] }),
+    ).toEqual([{ kind: 'contrast', index: 0, ratio: 1.2, mode: 'dark' }]);
+  });
   test('rounds a ratio below three down instead of reporting 3.0', () => {
     expect(paletteFlags({ categorical: ['#969696'], background: '#ffffff' })).toEqual([
-      { kind: 'contrast', index: 0, ratio: 2.9, mode: undefined },
+      { kind: 'contrast', index: 0, ratio: 2.9, mode: 'light' },
     ]);
   });
   test('uses the engine dark palette when the categorical palette is unauthored', () => {
@@ -56,7 +62,7 @@ describe('palette flags', () => {
   test('skips an unresolvable partner', () => {
     expect(
       paletteFlags({ categorical: ['#000000', 'not-a-color'], background: '#ffffff' }),
-    ).toEqual([]);
+    ).toEqual([{ kind: 'contrast', index: 0, ratio: 1, mode: 'dark' }]);
   });
   test('checks translucent swatches for similarity against a transparent background', () => {
     expect(

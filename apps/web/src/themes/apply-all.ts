@@ -155,16 +155,16 @@ export async function applyThemeToAll(
         result.failed.push({ ...chart, message: opened.reason });
         continue;
       }
+      if (chartTheme(opened.project).ref?.id !== theme.id) {
+        result.changed.push(chart);
+        continue;
+      }
       if (themeIsCurrent(opened.project, theme)) {
         result.alreadyCurrent.push(chart);
         continue;
       }
       // Preserve a newer snapshot or a theme choice made after confirmation.
-      if (
-        chartTheme(opened.project).ref?.id !== theme.id ||
-        (!sameJson(opened.project.spec.theme, target.project.spec.theme) &&
-          !themeIsCurrent(opened.project, theme))
-      ) {
+      if (!sameJson(opened.project.spec.theme, target.project.spec.theme)) {
         result.changed.push(chart);
         continue;
       }
@@ -172,6 +172,7 @@ export async function applyThemeToAll(
         result.skippedOpenElsewhere.push(chart);
         continue;
       }
+      if (deps.signal.aborted) break;
       const applied = applyOperation(
         opened.project,
         { name: 'theme.apply', input: { theme } },
