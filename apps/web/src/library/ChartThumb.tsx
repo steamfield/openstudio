@@ -34,7 +34,8 @@ function sketchFor(typeLabel: string): ThumbnailKind {
   }
 }
 
-function svgDataUrl(svg: string): string {
+/** Encodes generated SVG for use as an image source. */
+export function svgDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
