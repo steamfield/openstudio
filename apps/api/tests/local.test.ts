@@ -143,16 +143,7 @@ test('studio routes require the exact token, except the public version health pr
   const accepted = await request(app, '/_studio/v1/charts', {
     headers: { 'x-openstudio-token': 'folder-token' },
   });
-  expect([accepted.status, await accepted.json()]).toEqual([
-    404,
-    {
-      error: {
-        code: 'not_found',
-        message: 'Resource not found.',
-        requestId: accepted.headers.get('x-request-id'),
-      },
-    },
-  ]);
+  expect([accepted.status, await accepted.json()]).toEqual([200, { charts: [], misnamed: [] }]);
   const health = await request(app, '/_studio/v1/health');
   expect([health.status, await health.json()]).toEqual([200, { version: '1.2.3' }]);
 });
@@ -182,7 +173,7 @@ test('non-GET studio requests require the exact Origin including port, and OPTIO
     method: 'PUT',
     headers: { origin: 'http://127.0.0.1:6170', 'x-openstudio-token': 'folder-token' },
   });
-  expect(accepted.status).toBe(404);
+  expect(accepted.status).toBe(422);
   for (const path of ['/', '/some/path', '/_studio/v1/charts']) {
     const response = await request(app, path, { method: 'OPTIONS' });
     expect([response.status, await response.text()]).toEqual([405, '']);
@@ -390,8 +381,10 @@ test('dev proxy forwards paths, queries and bodies, injects HTML and strips upst
     null,
     { path: '/echo', query: { query: 'value' }, method: 'POST', body: 'forwarded body' },
   ]);
-  const notes = await request(app, '/v1/notes');
-  expect([notes.status, await notes.json()]).toEqual([200, { items: [], nextCursor: null }]);
+  const charts = await request(app, '/_studio/v1/charts', {
+    headers: { 'x-openstudio-token': 'folder-token' },
+  });
+  expect([charts.status, await charts.json()]).toEqual([200, { charts: [], misnamed: [] }]);
   const documented = await request(app, '/openapi.json');
   const direct = await request((await fixture()).app, '/openapi.json');
   expect([documented.status, await documented.json()]).toEqual([200, await direct.json()]);

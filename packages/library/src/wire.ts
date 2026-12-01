@@ -1,5 +1,11 @@
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
-import { ChartNotFoundError, StaleWriteError, StoreFullError } from './errors';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
+import {
+  ChartNotFoundError,
+  StaleWriteError,
+  StoreFullError,
+  StoreUnavailableError,
+} from './errors';
 import type { ChartMeta } from './types';
 
 export type WireCode =
@@ -44,6 +50,44 @@ export function statusFor(error: unknown, request: { conditional: boolean }): Wi
   return null;
 }
 
-export function errorFor(_status: number, _body: unknown): Error {
-  throw new Error('errorFor lands in phase 2 lane b');
+function isChartMeta(value: unknown): value is ChartMeta {
+  if (!isPlainObject(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.typeLabel === 'string' &&
+    ['createdAt', 'updatedAt', 'revision', 'bytes'].every(
+      (key) => typeof value[key] === 'number' && Number.isFinite(value[key]),
+    ) &&
+    (value.formatVersion === null || typeof value.formatVersion === 'number') &&
+    (value.status === 'ok' || value.status === 'damaged' || value.status === 'newer') &&
+    ['statusReason', 'thumbnail', 'themeId'].every(
+      (key) => value[key] === undefined || typeof value[key] === 'string',
+    ) &&
+    (value.deletedAt === undefined || typeof value.deletedAt === 'number')
+  );
+}
+
+/** Rebuilds expected failures; an unknown or malformed response means the store is unavailable. */
+export function errorFor(status: number, body: unknown): Error {
+  const unavailable = () =>
+    new StoreUnavailableError(`OpenStudio could not complete the request (HTTP ${status}).`);
+  if (!isPlainObject(body) || !isPlainObject(body.error)) return unavailable();
+  const error = body.error;
+  if (typeof error.message !== 'string') return unavailable();
+  if (status === 404 && error.code === 'not_found' && typeof error.id === 'string')
+    return new ChartNotFoundError(error.id);
+  if (
+    ((status === 409 && error.code === 'conflict') ||
+      (status === 412 && error.code === 'precondition_failed')) &&
+    (error.current === null || isChartMeta(error.current))
+  )
+    return new StaleWriteError(error.message, error.current);
+  if (status === 413 && error.code === 'payload_too_large')
+    return new ImportRefusedError(error.message);
+  if (status === 422 && error.code === 'unprocessable')
+    return new ProjectFormatError(error.message);
+  if (status === 507 && error.code === 'insufficient_storage')
+    return new StoreFullError(error.message);
+  return unavailable();
 }

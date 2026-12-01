@@ -4,7 +4,7 @@
 
 - `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup creates the folder layout and token, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM stop accepting connections, drain requests for up to five seconds and exit 0.
 - `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts` and `file-store/**`.
-- `src/app.ts` builds the app from its options (folder, token, version, assets, logger and the example notes store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
+- `src/app.ts` builds the app from its options (folder, token, version, assets, logger and a required chart store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
 - `src/router.ts` exports `createRouter()`. Every route module builds its router with it.
 
 ## Routes
@@ -43,3 +43,37 @@ Tokens are 64 lowercase hex characters. Valid files are trimmed on read, and per
 ## Request ids
 
 `hono/request-id` keeps a client's `X-Request-Id` when it is at most 128 word characters, `-` or `=`, and generates one otherwise. The id is on every response, every request record and every error envelope.
+
+## Chart operations
+
+All paths below start with `/_studio/v1`. The health probe is public; other
+operations require `X-OpenStudio-Token`. Mutations also require the matching Origin.
+
+| Method and path | Success | Body |
+| --- | --- | --- |
+| `GET /charts[?includeDeleted=1]` | 200 | `{ charts, misnamed }` |
+| `GET /charts/:id` | 200 | `{ meta, body }`, with quoted revision in `ETag` |
+| `GET /charts/:id/meta` | 200 | Chart metadata |
+| `PUT /charts/:id` | 200 | Stored metadata |
+| `DELETE /charts/:id?at=<timestamp>` | 204 | Empty |
+| `POST /charts/:id/restore` | 204 | Empty |
+| `POST /purge` | 200 | `{ purged }`; accepts `{ before, keep? }` |
+
+PUT takes raw project text. Its declaration uses `text/plain`, which
+`@hono/zod-openapi` 1.6.3 leaves unparsed. `parseProject` runs before any store
+access, followed by `deriveMeta` and `store.put`. Malformed JSON becomes a
+`ProjectFormatError` (422), with no write. Invalid chart ids return 404 before
+any store access.
+
+`If-Match: "<revision>"` checks the last read revision; `If-None-Match: *` requires
+a new chart. A missing precondition permits creation but returns 409 for an
+existing chart. A failed explicit precondition returns 412 with `current` metadata
+(or null). For this internal API, `If-Match: *` means an unconditional store write,
+including a missing or deleted chart; this differs from RFC 9110. It preserves
+`ChartStore.put` semantics when the HTTP caller omits `expectedRevision`.
+
+Routes throw store failures. `app.onError` uses `statusFor` to write the shared
+`{ error: { code, message, requestId, current?, id? } }` envelope. The client
+`errorFor` rebuilds typed failures, using the id for 404 rather than the server's
+sentence. Full stores return 507; project limits return 413 with the core sentence.
+Unexpected failures return the fixed 500 sentence and log their class and stack once.
