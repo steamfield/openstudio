@@ -2,8 +2,8 @@
 
 import type { Settings } from './conversation';
 import { runConversation } from './conversation';
-import type { Recording } from './recording';
-import { redact, redactText } from './recording';
+import type { Recording, RecordingMetadata } from './recording';
+import { recordingFilename, redact, redactText } from './recording';
 
 function pageElements() {
   const form = document.querySelector('form');
@@ -12,6 +12,7 @@ function pageElements() {
   const requests = document.getElementById('requests');
   const events = document.getElementById('events');
   const download = document.getElementById('download');
+  const runButton = document.getElementById('run');
   const endpoint = document.getElementById('endpoint');
   if (
     !(form instanceof HTMLFormElement) ||
@@ -20,26 +21,39 @@ function pageElements() {
     !requests ||
     !events ||
     !endpoint ||
-    !(download instanceof HTMLButtonElement)
+    !(download instanceof HTMLButtonElement) ||
+    !(runButton instanceof HTMLButtonElement)
   )
     throw new Error('The spike page is missing its form or output.');
-  return { form, status, title, requests, events, download, endpoint };
+  return { form, status, title, requests, events, download, endpoint, runButton };
 }
 
-const { form, status, title, requests, events, download, endpoint } = pageElements();
+const { form, status, title, requests, events, download, endpoint, runButton } = pageElements();
 
 let recordings: Recording[] = [];
+let metadata: RecordingMetadata | undefined;
 let recordingKey = '';
 
+function outputElement(id: string) {
+  const output = document.getElementById(id);
+  if (!output) throw new Error(`The spike page is missing ${id}.`);
+  return output;
+}
+
+const turnText = [outputElement('turn-1-text'), outputElement('turn-2-text')];
+const turnThinking = [outputElement('turn-1-thinking'), outputElement('turn-2-thinking')];
+const finalAnswer = outputElement('final-answer');
+const sdk = outputElement('sdk');
+
 function field(name: string): string {
-  const input = form?.elements.namedItem(name);
+  const input = form.elements.namedItem(name);
   return input instanceof HTMLInputElement || input instanceof HTMLSelectElement
     ? input.value.trim()
     : '';
 }
 
 function readSettings(): Settings {
-  const checkbox = form?.elements.namedItem('thinking');
+  const checkbox = form.elements.namedItem('thinking');
   return {
     provider: field('provider'),
     mode: field('mode'),
@@ -86,6 +100,14 @@ function disableControls(disabled: boolean) {
 
 function beginRun(settings: Settings) {
   recordings = [];
+  metadata = {
+    provider: settings.provider,
+    transport: settings.mode,
+    model: settings.model,
+    date: new Date().toISOString(),
+    origin: location.origin,
+  };
+  for (const output of [...turnText, ...turnThinking, finalAnswer, sdk]) output.textContent = '';
   recordingKey = settings.key;
   requests.textContent = '';
   events.textContent = '';
@@ -103,6 +125,14 @@ function observerFor(key: string) {
     },
     request: (body: string) => {
       requests.textContent += `Request ${++turn}\n${body}\n\n`;
+    },
+    output: (text: string, thinking: string) => {
+      turnText[turn - 1].textContent = redactText(text, key);
+      turnThinking[turn - 1].textContent = redactText(thinking, key);
+      if (turn === 2) finalAnswer.textContent = redactText(text, key);
+    },
+    sdk: (text: string) => {
+      sdk.textContent += `Turn ${turn}\n${redactText(text, key)}\n\n`;
     },
     title: (text: string) => {
       title.textContent = `Title: ${redactText(text, key)} (Title set)`;
@@ -134,16 +164,18 @@ async function run() {
 form.addEventListener('change', () => {
   endpoint.hidden = field('provider') !== 'endpoint';
 });
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
+runButton.addEventListener('click', () => {
   void run();
 });
 download.addEventListener('click', () => {
-  const blob = new Blob([redact(recordings, recordingKey)], { type: 'application/json' });
+  if (!metadata) return;
+  const blob = new Blob([redact({ ...metadata, exchanges: recordings }, recordingKey)], {
+    type: 'application/json',
+  });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'provider-spike-recording.json';
+  anchor.download = recordingFilename(metadata, recordingKey);
   anchor.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });

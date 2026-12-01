@@ -1,9 +1,11 @@
 /** Reassembles Anthropic content blocks, including thinking and signatures, verbatim. */
 
+import type { MessageCreateParamsStreaming } from '@anthropic-ai/sdk/resources/messages';
 import type { Observer, Settings } from './conversation';
 import { object, PROMPT, setTitle, TITLE_SCHEMA } from './conversation';
+import { collectSDK, reportSDK, turnDisplay } from './evidence';
 import type { Recording } from './recording';
-import { createTransport, drain, fetchTurn } from './transport';
+import { createTransport, fetchTurn } from './transport';
 
 function readContent(payloads: Record<string, unknown>[], observer: Observer) {
   const content: Record<string, unknown>[] = [];
@@ -44,13 +46,42 @@ function readContent(payloads: Record<string, unknown>[], observer: Observer) {
   return content;
 }
 
+async function sdkTurn(
+  settings: Settings,
+  body: object,
+  fetch: typeof globalThis.fetch,
+  display: (payload: Record<string, unknown>) => void,
+  sdk: Record<string, unknown>[],
+) {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  const client = new Anthropic({
+    apiKey: settings.key,
+    defaultHeaders: { 'anthropic-version': '2023-06-01' },
+    maxRetries: 0,
+    dangerouslyAllowBrowser: true,
+    fetch,
+  });
+  await collectSDK(
+    await client.messages.create(body as MessageCreateParamsStreaming),
+    display,
+    sdk,
+  );
+}
+
 async function requestTurn(
   settings: Settings,
-  body: Record<string, unknown>,
+  body: object,
   observer: Observer,
   recordings: Recording[],
 ) {
-  const transport = createTransport(settings.key, observer, recordings);
+  const display = turnDisplay(observer);
+  const transport = createTransport(
+    settings.key,
+    observer,
+    recordings,
+    settings.mode === 'fetch' ? display : () => {},
+  );
+  const sdk: Record<string, unknown>[] = [];
   try {
     if (settings.mode === 'fetch') {
       await fetchTurn(
@@ -64,21 +95,17 @@ async function requestTurn(
         body,
       );
     } else {
-      const { default: Anthropic } = await import('@anthropic-ai/sdk');
-      const client = new Anthropic({
-        apiKey: settings.key,
-        maxRetries: 0,
-        dangerouslyAllowBrowser: true,
-        fetch: transport.fetch,
-      });
-      await drain(
-        await client.post<AsyncIterable<unknown>>('/v1/messages', { body, stream: true }),
-      );
+      await sdkTurn(settings, body, transport.fetch, display, sdk);
     }
   } finally {
-    await transport.finish();
+    try {
+      await transport.finish();
+    } finally {
+      if (settings.mode === 'sdk')
+        reportSDK(transport.payloads, sdk, observer, transport.recording);
+    }
   }
-  return readContent(transport.payloads, observer);
+  return readContent(settings.mode === 'sdk' ? sdk : transport.payloads, observer);
 }
 
 /** Streams a Messages tool call and replays every native content block on turn two.

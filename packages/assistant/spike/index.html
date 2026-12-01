@@ -21,16 +21,28 @@
           <option value="sdk">Official SDK</option>
           <option value="fetch">Raw fetch</option>
         </select></label></p>
-        <p><label>API key <input name="key" type="password" autocomplete="off" /></label></p>
+        <p><label>API key <input name="key" type="password" autocomplete="new-password" /></label></p>
         <p><label>Model <input name="model" type="text" spellcheck="false" /></label></p>
         <p id="endpoint" hidden><label>Base URL <input name="baseURL" type="url" placeholder="http://localhost:11434/v1" /></label></p>
         <p><label><input name="thinking" type="checkbox" /> Request reasoning / thinking (model support required)</label></p>
-        <button type="submit">Run</button>
+        <button id="run" type="button">Run</button>
       </form>
       <p role="status" id="status">Ready</p>
       <p id="title">Title has not been set.</p>
       <button id="download" type="button" disabled>Download recording</button>
-      <h2>Request bodies (credentials removed)</h2>
+      <h2>Turn 1 text</h2>
+      <pre id="turn-1-text"></pre>
+      <h2>Turn 1 thinking</h2>
+      <pre id="turn-1-thinking"></pre>
+      <h2>Turn 2 text</h2>
+      <pre id="turn-2-text"></pre>
+      <h2>Turn 2 thinking</h2>
+      <pre id="turn-2-thinking"></pre>
+      <h2>Final answer (turn 2)</h2>
+      <pre id="final-answer"></pre>
+      <h2>SDK yields and fields dropped from the wire</h2>
+      <pre id="sdk"></pre>
+      <h2>Request bodies (credentials removed, native ids retained)</h2>
       <pre id="requests"></pre>
       <h2>SSE events and stop reasons</h2>
       <pre id="events"></pre>

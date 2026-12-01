@@ -16,6 +16,8 @@ export interface Observer {
   event(text: string): void;
   request(body: string): void;
   title(title: string): void;
+  output(text: string, thinking: string): void;
+  sdk(text: string): void;
 }
 
 /** The fixed prompt requests one tool call followed by a plain answer. */

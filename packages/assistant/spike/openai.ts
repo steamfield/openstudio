@@ -1,13 +1,15 @@
 /** Runs OpenAI Chat Completions, OpenRouter and custom endpoints with native deltas. */
 
+import type { ChatCompletionCreateParamsStreaming } from 'openai/resources/chat/completions';
 import type { Observer, Settings } from './conversation';
 import { object, PROMPT, setTitle, TITLE_SCHEMA } from './conversation';
+import { collectSDK, reportSDK, turnDisplay } from './evidence';
 import type { Recording } from './recording';
-import { createTransport, drain, fetchTurn } from './transport';
+import { createTransport, fetchTurn } from './transport';
 
 function mergeDelta(target: Record<string, unknown>, delta: Record<string, unknown>) {
   for (const [name, value] of Object.entries(delta)) {
-    if (name === 'index') continue;
+    if (name === 'index' || value === null || value === undefined) continue;
     if (['id', 'type', 'format'].includes(name)) {
       target[name] = value;
       continue;
@@ -23,9 +25,9 @@ function mergeDelta(target: Record<string, unknown>, delta: Record<string, unkno
         // Type and format label a reasoning block; they are not streamed text fragments.
         const { type, format, ...fields } = fragment;
         mergeDelta(existing, fields);
-        if (type !== undefined) existing.type = type;
-        if (format !== undefined) existing.format = format;
-        if (fragment.index !== undefined) existing.index = fragment.index;
+        if (type != null) existing.type = type;
+        if (format != null) existing.format = format;
+        if (fragment.index != null) existing.index = fragment.index;
         entries[index] = existing;
       }
       target[name] = entries;
@@ -74,14 +76,45 @@ function toolResults(assistant: Record<string, unknown>, observer: Observer) {
   });
 }
 
+async function sdkTurn(
+  settings: Settings,
+  baseURL: string,
+  body: object,
+  fetch: typeof globalThis.fetch,
+  display: (payload: Record<string, unknown>) => void,
+  sdk: Record<string, unknown>[],
+) {
+  const { default: OpenAI } = await import('openai');
+  const client = new OpenAI({
+    apiKey: settings.key,
+    baseURL,
+    maxRetries: 0,
+    dangerouslyAllowBrowser: true,
+    fetch,
+  });
+  // The SDK accepts extension fields at runtime; keep OpenRouter's native body intact.
+  await collectSDK(
+    await client.chat.completions.create(body as ChatCompletionCreateParamsStreaming),
+    display,
+    sdk,
+  );
+}
+
 async function requestTurn(
   settings: Settings,
   baseURL: string,
-  body: Record<string, unknown>,
+  body: object,
   observer: Observer,
   recordings: Recording[],
 ) {
-  const transport = createTransport(settings.key, observer, recordings);
+  const display = turnDisplay(observer);
+  const transport = createTransport(
+    settings.key,
+    observer,
+    recordings,
+    settings.mode === 'fetch' ? display : () => {},
+  );
+  const sdk: Record<string, unknown>[] = [];
   try {
     if (settings.mode === 'fetch') {
       await fetchTurn(
@@ -91,23 +124,17 @@ async function requestTurn(
         body,
       );
     } else {
-      const { default: OpenAI } = await import('openai');
-      const client = new OpenAI({
-        apiKey: settings.key,
-        baseURL,
-        maxRetries: 0,
-        dangerouslyAllowBrowser: true,
-        fetch: transport.fetch,
-      });
-      // The SDK's public request API preserves OpenRouter's reasoning_details extension.
-      await drain(
-        await client.post<AsyncIterable<unknown>>('/chat/completions', { body, stream: true }),
-      );
+      await sdkTurn(settings, baseURL, body, transport.fetch, display, sdk);
     }
   } finally {
-    await transport.finish();
+    try {
+      await transport.finish();
+    } finally {
+      if (settings.mode === 'sdk')
+        reportSDK(transport.payloads, sdk, observer, transport.recording);
+    }
   }
-  return readAssistant(transport.payloads, observer);
+  return readAssistant(settings.mode === 'sdk' ? sdk : transport.payloads, observer);
 }
 
 /** Streams a tool call and its answer through the selected Chat Completions endpoint.
@@ -125,6 +152,7 @@ export async function runOpenAI(settings: Settings, observer: Observer, recordin
     model: settings.model,
     messages,
     stream: true,
+    stream_options: { include_usage: true },
     tools: [
       {
         type: 'function',

@@ -2,7 +2,7 @@
 import type { Observer } from './conversation';
 import { object } from './conversation';
 import type { Recording } from './recording';
-import { redact } from './recording';
+import { credentialHeader, redactText } from './recording';
 
 /** A provider HTTP failure retaining its status and original response text. */
 export class HttpFailure extends Error {
@@ -20,13 +20,12 @@ async function readEvents(body: ReadableStream<Uint8Array>, emit: (frame: string
     const chunk = await reader.read();
     buffered += decoder.decode(chunk.value, { stream: !chunk.done });
     if (chunk.done) break;
-    // Normalize CRLF only after both bytes have arrived.
-    buffered = buffered.replace(/\r\n/g, '\n');
-    let boundary = buffered.indexOf('\n\n');
-    while (boundary !== -1) {
-      emit(buffered.slice(0, boundary));
-      buffered = buffered.slice(boundary + 2);
-      boundary = buffered.indexOf('\n\n');
+    let boundary = /\r\n\r\n|\n\n|\r\r/.exec(buffered);
+    while (boundary) {
+      const end = boundary.index + boundary[0].length;
+      emit(buffered.slice(0, end));
+      buffered = buffered.slice(end);
+      boundary = /\r\n\r\n|\n\n|\r\r/.exec(buffered);
     }
   }
   if (buffered.trim()) emit(buffered);
@@ -35,7 +34,7 @@ async function readEvents(body: ReadableStream<Uint8Array>, emit: (frame: string
 function recordExchange(request: Request, response: Response, body: unknown): Recording {
   const headers: Record<string, string> = {};
   request.headers.forEach((value, name) => {
-    if (!/^(authorization|x-api-key|x-goog-api-key)$/i.test(name)) headers[name] = value;
+    if (!credentialHeader(name)) headers[name] = value;
   });
   return { url: request.url, status: response.status, request: body, headers, events: [] };
 }
@@ -45,11 +44,13 @@ function recordFrame(
   recording: Recording,
   observer: Observer,
   payloads: Record<string, unknown>[],
+  display: (payload: Record<string, unknown>) => void,
 ) {
   const event: Recording['events'][number] = { frame };
   recording.events.push(event);
   observer.event(frame);
   const text = frame
+    .replace(/\r\n|\r/g, '\n')
     .split('\n')
     .filter((line) => line.startsWith('data:'))
     .map((line) => line.slice(5).trimStart())
@@ -63,6 +64,7 @@ function recordFrame(
     );
   }
   payloads.push(payload);
+  display(payload);
 }
 
 function teeResponse(
@@ -71,10 +73,13 @@ function teeResponse(
   observer: Observer,
   payloads: Record<string, unknown>[],
   captures: Promise<PromiseSettledResult<void>>[],
+  display: (payload: Record<string, unknown>) => void,
 ) {
   if (!response.body) throw new Error('The provider returned no SSE body.');
   const [consumer, capture] = response.body.tee();
-  const reading = readEvents(capture, (frame) => recordFrame(frame, recording, observer, payloads));
+  const reading = readEvents(capture, (frame) =>
+    recordFrame(frame, recording, observer, payloads, display),
+  );
   // Observe failures immediately and rethrow them at finish, including SDK-consumption failures.
   captures.push(Promise.allSettled([reading]).then(([settled]) => settled));
   return new Response(consumer, { status: response.status, headers: response.headers });
@@ -84,16 +89,32 @@ function teeResponse(
  * @throws {HttpFailure} When a provider responds with a non-success HTTP status.
  * @throws {Error} When the response has no body, contains an error event or drops.
  */
-export function createTransport(key: string, observer: Observer, recordings: Recording[]) {
+export function createTransport(
+  key: string,
+  observer: Observer,
+  recordings: Recording[],
+  display: (payload: Record<string, unknown>) => void,
+) {
   const payloads: Record<string, unknown>[] = [];
   let httpFailure: HttpFailure | undefined;
+  let exchange: Recording | undefined;
   const captures: Promise<PromiseSettledResult<void>>[] = [];
   const capturedFetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init);
     const body: unknown = JSON.parse(await request.clone().text());
-    observer.request(redact(body, key));
+    observer.request(
+      redactText(
+        JSON.stringify(
+          body,
+          (name, value: unknown) => (credentialHeader(name) ? undefined : value),
+          2,
+        ),
+        key,
+      ),
+    );
     const response = await fetch(request);
     const recording = recordExchange(request, response, body);
+    exchange = recording;
     recordings.push(recording);
     observer.event(`HTTP ${response.status}`);
     if (!response.ok) {
@@ -102,11 +123,14 @@ export function createTransport(key: string, observer: Observer, recordings: Rec
       httpFailure = new HttpFailure(response.status, errorBody);
       return response;
     }
-    return teeResponse(response, recording, observer, payloads, captures);
+    return teeResponse(response, recording, observer, payloads, captures, display);
   };
   return {
     fetch: capturedFetch,
     payloads,
+    get recording() {
+      return exchange;
+    },
     async finish() {
       if (httpFailure) throw httpFailure;
       for (const capture of captures) {
@@ -133,13 +157,4 @@ export async function fetchTurn(
   });
   if (!response.ok) throw new HttpFailure(response.status, await response.text());
   await response.arrayBuffer();
-}
-
-/** Drains an SDK stream so capture can finish without buffering its consumer branch.
- * @throws {Error} When the SDK reports a provider or stream failure.
- */
-export async function drain(stream: AsyncIterable<unknown>) {
-  for await (const _chunk of stream) {
-    /* Wire events are displayed by the capture branch. */
-  }
 }
