@@ -11,13 +11,14 @@ export interface PalettePickerProps {
   onChange(id: string): void;
 }
 
-function ColorStrip({ colors }: { colors: readonly string[] }) {
+/** A strip of chart-color swatches, hidden from assistive technology. */
+export function ColorStrip({ colors, count = 7 }: { colors: readonly string[]; count?: number }) {
   return (
     <span
       aria-hidden="true"
       className="flex h-3 w-20 shrink-0 overflow-hidden border border-swatch-edge"
     >
-      {colors.slice(0, 7).map((color, index) => (
+      {colors.slice(0, count).map((color, index) => (
         <span key={`${index}-${color}`} className="flex-1" style={{ backgroundColor: color }} />
       ))}
     </span>

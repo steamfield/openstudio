@@ -18,7 +18,7 @@ export { MultiSelect, type MultiSelectProps } from './MultiSelect';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { NumberField, type NumberFieldProps } from './NumberField';
 /** Palette selection with named color strips. @throws Through PalettePicker. */
-export { PalettePicker, type PalettePickerProps } from './PalettePicker';
+export { ColorStrip, PalettePicker, type PalettePickerProps } from './PalettePicker';
 export { Popover, type PopoverProps } from './Popover';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './RadioGroup';
 export { ReorderList, type ReorderListProps } from './ReorderList';
