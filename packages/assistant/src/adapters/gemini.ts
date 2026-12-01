@@ -5,6 +5,7 @@
 
 import {
   ApiError,
+  BlockedReason,
   type Content,
   FinishReason,
   type GenerateContentResponse,
@@ -25,6 +26,7 @@ import { lowerTools } from '../schema-lowering';
 interface StreamedTurn {
   native: Content;
   finish?: string;
+  finishMessage?: string;
   blocked: boolean;
   usage: NonNullable<GenerateContentResponse['usageMetadata']>;
 }
@@ -38,13 +40,13 @@ function object(value: unknown): Record<string, unknown> {
 function apiFailure(cause: ApiError): Record<string, unknown> {
   // Mid-stream SDK errors prefix the JSON body with a status description.
   const start = cause.message.indexOf('{');
-  if (start < 0) return { message: cause.message };
+  if (start < 0) return {};
   try {
     const payload: unknown = JSON.parse(cause.message.slice(start));
     return object(object(payload).error);
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    return { message: cause.message };
+    return {};
   }
 }
 
@@ -62,7 +64,7 @@ function errorKind(status: number, failure: Record<string, unknown>): ProviderEr
   if (
     status === 413 ||
     (status === 400 &&
-      /(?:context|prompt|input).*(?:too long|too large|exceed|limit)|token.*(?:exceed|limit)/i.test(
+      /too long|too large|input token count[\s\S]*exceeds the maximum number of tokens allowed/i.test(
         `${failure.status} ${failure.message}`,
       ))
   )
@@ -77,10 +79,17 @@ function providerFailure(cause: unknown, signal: AbortSignal, profile: ProviderP
   if (cause instanceof ProviderError) throw cause;
   const failure = cause instanceof ApiError ? apiFailure(cause) : {};
   const status = cause instanceof ApiError ? cause.status : undefined;
+  const fallback =
+    status === undefined
+      ? 'The Gemini request or response stream failed. Please try again.'
+      : `Gemini returned HTTP ${status}.`;
   const message =
-    typeof failure.message === 'string' && failure.message.trim()
+    typeof failure.message === 'string' &&
+    failure.message.trim() &&
+    !failure.message.trimStart().startsWith('<') &&
+    failure.message.length <= 300
       ? failure.message
-      : 'The Gemini request or response stream failed. Please try again.';
+      : fallback;
   const error = new ProviderError(
     status === undefined ? 'network' : errorKind(status, failure),
     profile.id,
@@ -97,22 +106,83 @@ async function boundary<T>(
   request: () => Promise<T>,
 ): Promise<T> {
   signal.throwIfAborted();
+  let response: T;
   try {
-    const response = await request();
-    signal.throwIfAborted();
-    return response;
+    response = await request();
   } catch (cause) {
     providerFailure(cause, signal, profile);
   }
+  signal.throwIfAborted();
+  return response;
 }
 
-function generation(request: TurnRequest, signal: AbortSignal) {
+async function* sdkValues<T>(
+  source: AsyncIterable<T>,
+  profile: ProviderProfile,
+  signal: AbortSignal,
+): AsyncGenerator<T> {
+  const iterator = source[Symbol.asyncIterator]();
+  try {
+    while (true) {
+      const next = await boundary(profile, signal, () => iterator.next());
+      if (next.done) return;
+      yield next.value;
+    }
+  } finally {
+    await iterator.return?.();
+  }
+}
+
+function readFinishMessage(frame: string, turn: StreamedTurn): void {
+  const event = frame.trim();
+  if (!event.startsWith('data:')) return;
+  let payload: unknown;
+  try {
+    payload = JSON.parse(event.slice('data:'.length).trim());
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    // The SDK reports invalid JSON after yielding earlier frames in the same chunk.
+    return;
+  }
+  const candidates = object(payload).candidates;
+  const candidate = Array.isArray(candidates) ? object(candidates[0]) : {};
+  if (typeof candidate.finishMessage === 'string') turn.finishMessage = candidate.finishMessage;
+}
+
+function streamTransport(turn: StreamedTurn): typeof fetch {
+  return async (input, init) => {
+    const response = await globalThis.fetch(input, init);
+    if (!response.ok || !response.body) return response;
+    const decoder = new TextDecoder();
+    let pending = '';
+    // The installed SDK drops finishMessage from its Gemini candidate conversion.
+    const body = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(bytes, controller) {
+          pending += decoder.decode(bytes, { stream: true });
+          const frames = pending.split(/\r\n\r\n|\n\n|\r\r/);
+          pending = frames.pop() ?? '';
+          for (const frame of frames) readFinishMessage(frame, turn);
+          controller.enqueue(bytes);
+        },
+      }),
+    );
+    return new Response(body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
+  };
+}
+
+function generation(request: TurnRequest, signal: AbortSignal, turn: StreamedTurn) {
   const tools = lowerTools(request.tools, 'gemini').tools;
   return {
     model: request.model,
     contents: { role: 'user', parts: [] },
     config: {
       abortSignal: signal,
+      automaticContinuation: false,
       systemInstruction: { parts: [{ text: request.system }] },
       maxOutputTokens: request.maxTokens,
       tools: tools.length
@@ -127,7 +197,10 @@ function generation(request: TurnRequest, signal: AbortSignal) {
           ]
         : undefined,
       // The SDK filters outbound fields; native messages must cross the wire unchanged.
-      httpOptions: { extraBody: { contents: request.messages.map(({ message }) => message) } },
+      httpOptions: {
+        fetch: streamTransport(turn),
+        extraBody: { contents: request.messages.map(({ message }) => message) },
+      },
     },
   };
 }
@@ -144,9 +217,9 @@ function appendChunk(turn: StreamedTurn, chunk: GenerateContentResponse): void {
   }
   if (candidate?.finishReason && candidate.finishReason !== FinishReason.FINISH_REASON_UNSPECIFIED)
     turn.finish = candidate.finishReason;
-  const block: string | undefined = chunk.promptFeedback?.blockReason;
-  if (block && block !== 'BLOCKED_REASON_UNSPECIFIED' && block !== 'BLOCK_REASON_UNSPECIFIED')
-    turn.blocked = true;
+  if (candidate?.finishMessage) turn.finishMessage = candidate.finishMessage;
+  const block = chunk.promptFeedback?.blockReason;
+  if (block && block !== BlockedReason.BLOCKED_REASON_UNSPECIFIED) turn.blocked = true;
   if (chunk.usageMetadata) turn.usage = { ...turn.usage, ...chunk.usageMetadata };
 }
 
@@ -171,16 +244,54 @@ function toolCalls(native: Content, profile: ProviderProfile): TurnEvent[] {
   return calls;
 }
 
-function completedEvents(turn: StreamedTurn, profile: ProviderProfile): TurnEvent[] {
-  if (!turn.finish && !turn.blocked)
+const REFUSAL_REASONS = new Set([
+  'SAFETY',
+  'RECITATION',
+  'BLOCKLIST',
+  'PROHIBITED_CONTENT',
+  'SPII',
+  'LANGUAGE',
+  'PUP_LIMITED_DISABLED',
+  'ESCALATION',
+  'OTHER',
+]);
+const MODEL_FAULT_REASONS = new Set([
+  'MALFORMED_FUNCTION_CALL',
+  'UNEXPECTED_TOOL_CALL',
+  'TOO_MANY_TOOL_CALLS',
+  'MALFORMED_RESPONSE',
+]);
+
+function finishStop(turn: StreamedTurn, profile: ProviderProfile): 'end' | 'maxTokens' | 'refusal' {
+  if (turn.blocked) return 'refusal';
+  const reason = turn.finish;
+  if (!reason)
     throw new ProviderError(
       'network',
       profile.id,
       'The Gemini stream ended before a finish reason.',
     );
-  const refused =
-    turn.blocked || (turn.finish !== FinishReason.STOP && turn.finish !== FinishReason.MAX_TOKENS);
-  const calls = refused ? [] : toolCalls(turn.native, profile);
+  if (reason === FinishReason.STOP) return 'end';
+  if (reason === FinishReason.MAX_TOKENS || reason === 'CONTINUATION') return 'maxTokens';
+  if (REFUSAL_REASONS.has(reason) || reason.startsWith('IMAGE_')) return 'refusal';
+  if (MODEL_FAULT_REASONS.has(reason) || reason === 'MISSING_THOUGHT_SIGNATURE') {
+    const message = `Gemini stopped with ${reason}.${turn.finishMessage ? ` ${turn.finishMessage}` : ''}`;
+    throw new ProviderError(
+      reason === 'MISSING_THOUGHT_SIGNATURE' ? 'badRequest' : 'overloaded',
+      profile.id,
+      message,
+    );
+  }
+  throw new ProviderError(
+    'network',
+    profile.id,
+    `Gemini returned an unknown finish reason: ${reason}.`,
+  );
+}
+
+function completedEvents(turn: StreamedTurn, profile: ProviderProfile): TurnEvent[] {
+  const stop = finishStop(turn, profile);
+  const calls = stop === 'end' ? toolCalls(turn.native, profile) : [];
   return [
     ...calls,
     {
@@ -190,13 +301,7 @@ function completedEvents(turn: StreamedTurn, profile: ProviderProfile): TurnEven
     },
     {
       type: 'done',
-      stop: refused
-        ? 'refusal'
-        : turn.finish === FinishReason.MAX_TOKENS
-          ? 'maxTokens'
-          : calls.length
-            ? 'toolCalls'
-            : 'end',
+      stop: stop === 'end' && calls.length ? 'toolCalls' : stop,
       native: { provider: profile.id, message: turn.native },
     },
   ];
@@ -209,25 +314,21 @@ async function* streamTurn(
   signal: AbortSignal,
 ): AsyncIterable<TurnEvent> {
   signal.throwIfAborted();
-  try {
-    const turn: StreamedTurn = { native: { role: 'model', parts: [] }, blocked: false, usage: {} };
-    const stream = await sdk.models.generateContentStream(generation(request, signal));
-    for await (const chunk of stream) {
+  const turn: StreamedTurn = { native: { role: 'model', parts: [] }, blocked: false, usage: {} };
+  const parameters = generation(request, signal, turn);
+  const stream = await boundary(profile, signal, () =>
+    sdk.models.generateContentStream(parameters),
+  );
+  for await (const chunk of sdkValues(stream, profile, signal)) {
+    appendChunk(turn, chunk);
+    for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
       signal.throwIfAborted();
-      appendChunk(turn, chunk);
-      for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
-        if (typeof part.text === 'string' && !part.thought)
-          yield { type: 'text', delta: part.text };
-        signal.throwIfAborted();
-      }
+      if (part.text && !part.thought) yield { type: 'text', delta: part.text };
     }
+  }
+  for (const event of completedEvents(turn, profile)) {
     signal.throwIfAborted();
-    for (const event of completedEvents(turn, profile)) {
-      signal.throwIfAborted();
-      yield event;
-    }
-  } catch (cause) {
-    providerFailure(cause, signal, profile);
+    yield event;
   }
 }
 
@@ -237,9 +338,10 @@ async function availableModels(
   signal: AbortSignal,
 ): Promise<ModelInfo[]> {
   const models = new Map<string, string>();
-  const pages = await sdk.models.list({ config: { abortSignal: signal } });
-  for await (const model of pages) {
-    signal.throwIfAborted();
+  const pages = await boundary(profile, signal, () =>
+    sdk.models.list({ config: { abortSignal: signal } }),
+  );
+  for await (const model of sdkValues(pages, profile, signal)) {
     if (!model.name || !model.supportedActions?.includes('generateContent')) continue;
     const id = model.name.replace(/^models\//, '');
     models.set(id, model.displayName ?? id);
@@ -270,7 +372,7 @@ export function createGeminiClient(profile: ProviderProfile, options: ClientOpti
       boundary(profile, signal, async () => {
         await sdk.models.list({ config: { abortSignal: signal } });
       }),
-    listModels: (signal) => boundary(profile, signal, () => availableModels(sdk, profile, signal)),
+    listModels: (signal) => availableModels(sdk, profile, signal),
     streamTurn: (request, signal) => streamTurn(sdk, profile, request, signal),
     userMessage: (text) => ({ provider: profile.id, message: { role: 'user', parts: [{ text }] } }),
     toolResults: (results) => ({
