@@ -19,7 +19,8 @@ const FORBIDDEN: readonly [string, RegExp][] = [
   ],
   [
     'document',
-    /(?<![.\w$])(?!(?<=[{,]\s*)document\s*:)document\b|\b(?:globalThis|self)\s*(?:\?\.|\.)\s*document\b/,
+    // A quoted operation name such as 'document.replaceSpec' is not the DOM global.
+    /(?<![.\w$'"`])(?!(?<=[{,]\s*)document\s*:)document\b|\b(?:globalThis|self)\s*(?:\?\.|\.)\s*document\b/,
   ],
   ['localStorage', /\blocalStorage\b/],
   ['sessionStorage', /\bsessionStorage\b/],
@@ -141,6 +142,7 @@ describe('assistant boundary', () => {
           "import 'node:fs';",
           "import '../src/provider-id';",
           'transform.window; const fields = { window: steps, document: chart };',
+          "const call = { name: 'document.replaceSpec' }; // writes through `document.replaceSpec`",
         ].join('\n'),
       ),
     ).toEqual([]);

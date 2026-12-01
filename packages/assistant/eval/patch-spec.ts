@@ -93,7 +93,7 @@ function assignPatch(spec: unknown, patch: unknown): unknown {
 }
 
 /**
- * Builds a validated candidate without committing it; the runner writes it through document.replaceSpec.
+ * Builds a validated candidate without committing it; the runner writes it through `document.replaceSpec`.
  * @throws {OperationInputError} When patches, pointers or the resulting spec are invalid, naming the patch.
  * @throws {Error} Propagates unexpected cloning or validator failures.
  */

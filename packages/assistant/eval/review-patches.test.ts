@@ -72,7 +72,7 @@ it.each([
   });
 });
 
-it('keeps table source columns synchronized through document.replaceSpec', async () => {
+it('keeps table source columns synchronized through `document.replaceSpec`', async () => {
   vi.useFakeTimers({ toFake: ['performance'] });
   const before = parseProject(fixture);
   const named = applyOperations(before, [{ name: 'chartType.choose', input: { type: 'table' } }], {
