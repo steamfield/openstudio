@@ -34,7 +34,7 @@ These hold across the code. A change that touches one of them covers every path 
 - Saved projects: `parseEnvelope` in `packages/core/src/project-format/parse.ts` migrates v1, validates v2 and refuses newer versions with `NewerProjectError`. A new optional field gets a checker in `parseProject`; a shape change needs a migration.
 - Autosave runs 350 ms after an edit, on pagehide or a hidden tab, and when leaving the chart, and only in the tab that owns the chart lock. Viewer tabs can't change history.
 - Expected refusals are typed (`ProjectFormatError`, `CellReadError`, `ImportRefusedError` and `Result` in `packages/core/src/errors.ts`, store errors in `apps/web/src/store/errors.ts`, `OperationInputError` and `OperationRefusedError` for operations) and their message is shown as is. Anything else shows a fixed sentence and logs. The refusal lists in `operations/apply.ts`, `editor/commands/importing.ts`, `charts/chart-session.ts` and `charts/library-failure.ts` must agree.
-- Chart types are listed in `GalleryTypeId`, `CHART_TYPE_METADATA` and `GALLERY_GROUPS`, `BEHAVIORS` and `CHART_TYPE_LABELS`; `chart-types/registry.test.ts` pins the set.
+- Chart types are listed in `GalleryTypeId`, `CHART_TYPE_METADATA` and `GALLERY_GROUPS`, `BEHAVIORS` and `CHART_TYPE_LABELS`; `packages/core/src/chart-types/registry.test.ts` pins the set.
 - Imports follow `docs/architecture.md`. `apps/web/src/test/workspace-boundary.test.ts` and `packages/core/src/core-boundary.test.ts` enforce the package rules; the folder rules inside `apps/web` are by convention.
 
 ## Code Review Rules
