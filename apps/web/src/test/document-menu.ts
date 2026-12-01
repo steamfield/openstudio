@@ -29,6 +29,12 @@ export async function renameDocument(studio: Studio, name: string) {
   await expect.element(menu).not.toBeInTheDocument();
 }
 
+/**
+ * Poll options for an image or embed download. Both render the chart off-screen first, which on a
+ * busy machine passes expect.poll's 1 s default, so wait as long as the render's 10 s deadline.
+ */
+export const RENDERED_DOWNLOAD = { timeout: 10_000 };
+
 /** Intercepts the browser boundary once, shared by the text and binary capture variants. */
 function captureDownload<T>(read: (link: HTMLAnchorElement) => T): T[] {
   const files: T[] = [];

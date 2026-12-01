@@ -7,7 +7,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { LIBRARY_DB } from '../store/open-store';
-import { captureProjectDownload, renameDocument } from '../test/document-menu';
+import { captureProjectDownload, RENDERED_DOWNLOAD, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites, seedDamagedChart } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { AUTOSAVE_DELAY_MS } from './autosave';
@@ -181,7 +181,9 @@ test('exporting a chart keeps the active failed-save notice', async () => {
     .getByRole('group', { name: 'Image', exact: true })
     .getByRole('button', { name: 'Export image', exact: true });
   await exportButton.click();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['unsaved-title.png']);
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['unsaved-title.png']);
   await expect.element(exportButton).toBeEnabled();
   await expect.element(download).toBeVisible();
   await expect.element(saveStatus(studio)).toMatchTextContent(/^Not saved$/);

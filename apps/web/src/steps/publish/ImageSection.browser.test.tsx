@@ -5,7 +5,7 @@ import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { downloadImageFile, measureImage } from '../../editor/commands/image-export';
-import { captureProjectDownload } from '../../test/document-menu';
+import { captureProjectDownload, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { pressChoice, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 import { select } from '../../test/visualize-step';
@@ -29,7 +29,7 @@ function captureImages() {
 async function exportedSvg(studio: Studio) {
   const files = captureProjectDownload();
   await imageButton(studio).click();
-  await expect.poll(() => files.length).toBe(1);
+  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
   return new DOMParser().parseFromString(await files[0].text, 'image/svg+xml');
 }
 const notes: ChartSpec = {
@@ -57,7 +57,7 @@ test('Social card PNG at 2x includes notes and downloads at the captioned size',
     .toBeVisible();
   await imageButton(studio).click();
   await expect
-    .poll(() => files.map(({ name }) => name))
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['amazon-pulls-away-from-its-peers.png']);
   const blob = await files[0].blob;
   const image = await createImageBitmap(blob);
@@ -137,7 +137,7 @@ test('Chart only removes title and footer while transparent SVG keeps legible ax
   await pressChoice(studio, 'Format', 'PNG');
   const files = captureImages();
   await imageButton(studio).click();
-  await expect.poll(() => files.length).toBe(1);
+  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
   const image = await createImageBitmap(await files[0].blob);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
@@ -201,7 +201,7 @@ test('Table SVG contains every first-page cell and unavailable formats and heigh
   await pressChoice(studio, 'Format', 'PNG');
   const files = captureImages();
   await imageButton(studio).click();
-  await expect.poll(() => files.length).toBe(1);
+  await expect.poll(() => files.length, RENDERED_DOWNLOAD).toBe(1);
   const png = await createImageBitmap(await files[0].blob);
   expect([png.width, png.height]).toEqual([width * 2, height * 2]);
   png.close();
@@ -251,7 +251,7 @@ test('Custom width measures its scale limit and JPG requires the theme backgroun
   const files = captureImages();
   await imageButton(studio).click();
   await expect
-    .poll(() => files.map(({ name }) => name))
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['amazon-pulls-away-from-its-peers.jpg']);
   const blob = await files[0].blob;
   const image = await createImageBitmap(blob);
@@ -281,7 +281,7 @@ test('An off-screen measurement failure logs once and Export image retries the s
   const files = captureImages();
   await imageButton(studio).click();
   await expect
-    .poll(() => files.map(({ name }) => name))
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['amazon-pulls-away-from-its-peers.png']);
   const png = await createImageBitmap(await files[0].blob);
   expect(png.width).toBe(640);

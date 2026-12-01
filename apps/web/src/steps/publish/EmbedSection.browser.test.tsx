@@ -11,13 +11,9 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { App } from '../../app/App';
 import { embedAssetURL } from '../../editor/commands/embed-download';
 import { measureImage, withImage } from '../../editor/commands/image-export';
-import { captureProjectDownloadBytes } from '../../test/document-menu';
+import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
-
-// Making the folder renders the fallback image and reads the runtime and fonts; on a busy
-// machine that passes the 1 s poll default, so wait as long as the export's 10 s deadline.
-const folderMade = { timeout: 10_000 };
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const chart: ChartSpec = {
@@ -65,7 +61,7 @@ async function folder(studio: Studio) {
   const downloads = captureProjectDownloadBytes();
   await download(studio).click();
   await expect
-    .poll(() => downloads.map(({ name }) => name), folderMade)
+    .poll(() => downloads.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['rates-growth.zip']);
   return unzipSync(await downloads[0].bytes);
 }
@@ -131,7 +127,9 @@ test('Publish makes Download embed primary and disables both embed actions while
   await expect.element(download(studio)).toBeDisabled();
   expect(files).toEqual([]);
   release();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['rates-growth.zip']);
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['rates-growth.zip']);
   await expect.element(download(studio)).toBeEnabled();
   await expect.element(local).toBeEnabled();
   await expect.element(image).toBeEnabled();
@@ -149,7 +147,7 @@ test('Publish makes Download embed primary and disables both embed actions while
   await expect.element(local).toBeDisabled();
   finishImage();
   await expect
-    .poll(() => files.map(({ name }) => name))
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['rates-growth.zip', 'rates-growth.png']);
   await expect.element(download(studio)).toBeEnabled();
 });
@@ -321,7 +319,9 @@ test('A manifest 404 shows one embed failure, no partial zip, and permits retry'
   expect(files).toEqual([]);
   network.mockRestore();
   await download(studio).click();
-  await expect.poll(() => files.map(({ name }) => name)).toEqual(['rates-growth.zip']);
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['rates-growth.zip']);
 });
 
 test('Test locally reports a blocked tab inline without a download or failure notice', async () => {

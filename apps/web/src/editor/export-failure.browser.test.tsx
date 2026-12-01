@@ -1,7 +1,7 @@
 /** A failed export shows one danger notice with a fixed sentence, then a later export recovers. */
 
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { captureProjectDownload } from '../test/document-menu';
+import { captureProjectDownload, RENDERED_DOWNLOAD } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
 test('a download the browser refuses shows a danger notice without the raw error, and the next export succeeds', async () => {
@@ -26,7 +26,7 @@ test('a download the browser refuses shows a danger notice without the raw error
   const files = captureProjectDownload();
   await exportButton.click();
   await expect
-    .poll(() => files.map(({ name }) => name))
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
     .toEqual(['amazon-pulls-away-from-its-peers.png']);
   await expect.element(notice.getByText('Your PNG export is ready.')).toBeVisible();
   log.mockRestore();
