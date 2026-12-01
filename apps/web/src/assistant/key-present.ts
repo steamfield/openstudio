@@ -62,7 +62,12 @@ async function refreshRememberedKey(): Promise<void> {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (listeners.size === 1) void refreshRememberedKey();
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    rememberedKeyHeld = false;
+    readGeneration += 1;
+  };
 }
 
 function keyPresent(): boolean {

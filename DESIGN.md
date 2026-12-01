@@ -126,7 +126,9 @@ The window is three docked regions: a top bar on a `line-strong` rule, the desk,
 
 The editor is built for laptop screens and wider; below 1024px the window scrolls sideways.
 
-The top bar holds the mark and name, the chart's title as a document menu, the save state, and the three steps. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
+The top bar holds the mark and name, the chart's title as a document menu, the save state, the three steps, and the Assistant button. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
+
+The assistant docks left of the desk at 1440 px and wider and takes the inspector’s column below that, separated by a `line-strong` rule.
 
 The section rule with ticks (`.os-rule-axis`) may open a page-level section such as the library's list. Use it at most once per page and never in the inspector.
 
@@ -147,7 +149,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 
 | Component | Rule |
 | --- | --- |
-| Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. Ghost has no edge until hovered. Icon buttons are square and carry an `aria-label` |
+| Button | Secondary is `canvas` with a `line-strong` edge. Primary is an `accent` fill with `accent-ink` text, one per screen. Ghost has no edge until hovered. A selected toggle button has a `panel` fill, a `line-strong` edge and `ink` text. Icon buttons are square and carry an `aria-label` |
 | ToolButtons | A single group of toggle buttons with zero or one pressed; uses the segmented control frame and selected fill |
 | Segmented control | One `line-strong` frame; the selected segment is filled with `ink` |
 | Tabs | Text on an ink rule; the current tab has a 2px `accent` rule; unselected tabs are `muted` |

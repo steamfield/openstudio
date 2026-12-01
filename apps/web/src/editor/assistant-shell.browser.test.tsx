@@ -1,6 +1,6 @@
 /** Exercises the shell entry and key-gated shortcuts with the real editor and key storage. */
 
-import { deleteDB } from 'idb';
+import { deleteDB, openDB } from 'idb';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { announceKeyChange, useKeyPresent } from '../assistant/key-present';
@@ -28,10 +28,12 @@ test('Assistant toggles the panel and its Close button restores the inspector', 
   const toggle = studio.getByRole('button', {
     name: 'Assistant',
     exact: true,
-    includeHidden: true,
   });
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true, includeHidden: true });
   const inspector = studio.getByRole('complementary', { name: 'Inspector', includeHidden: true });
+  const controlled = document.getElementById(toggle.element().getAttribute('aria-controls') ?? '');
+  expect(controlled).not.toBeNull();
+  expect(controlled).not.toBeVisible();
   await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect.element(panel).not.toBeInTheDocument();
   await expect.element(inspector).toBeVisible();
@@ -44,19 +46,10 @@ test('Assistant toggles the panel and its Close button restores the inspector', 
   await expect.element(inspector).toBeVisible();
   await toggle.click();
   await panel.getByRole('button', { name: /Close/ }).click();
+  await expect.element(toggle).toHaveFocus();
   await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect.element(panel).not.toBeVisible();
   await expect.element(inspector).toBeVisible();
-});
-
-test('at 1440 px the open assistant keeps the inspector available', async () => {
-  const studio = await renderStudio({ viewport: { width: 1440, height: 900 } });
-  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
-  await expect
-    .element(studio.getByRole('region', { name: 'Assistant', exact: true }))
-    .toBeVisible();
-  await expect.element(studio.getByRole('main', { name: 'Canvas' })).toBeVisible();
-  await expect.element(studio.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
 });
 
 test('the open panel follows Data and Publish and closing restores the current step', async () => {
@@ -67,6 +60,10 @@ test('the open panel follows Data and Publish and closing restores the current s
   await studio.getByRole('link', { name: 'Data', exact: true }).click();
   await expect.element(studio.getByRole('region', { name: 'Data', exact: true })).toBeVisible();
   await expect.element(panel).toBeVisible();
+  const data = studio.getByRole('region', { name: 'Data', exact: true });
+  expect(data.element().getBoundingClientRect().right).toBeLessThanOrEqual(
+    panel.element().getBoundingClientRect().left,
+  );
   await studio.getByRole('link', { name: /^Publish/ }).click();
   const publish = studio.getByRole('complementary', { name: 'Publish', includeHidden: true });
   await expect.element(publish).not.toBeVisible();
@@ -105,15 +102,34 @@ test('remembered records enable contextual entries without an announced session 
 
 test('an encryption key without provider records does not enable contextual entries', async () => {
   await keepKey('openrouter', 'sk-or-v1-test0000', { remember: true });
+  const view = await render(<ContextualEntry />);
+  const entry = view.getByRole('button', { name: 'Ask about this selection' });
+  await expect.element(entry).toBeVisible();
+  await forgetKey('openrouter');
+  announceKeyChange(false);
+  await expect.element(view.getByText('No connected key', { exact: true })).toBeVisible();
+  await expect.element(entry).not.toBeInTheDocument();
+});
+
+test('a fresh subscription starts absent while its remembered-key read is pending', async () => {
+  await keepKey('openrouter', 'sk-or-v1-test0000', { remember: true });
   const connected = await render(<ContextualEntry />);
   await expect
     .element(connected.getByRole('button', { name: 'Ask about this selection' }))
     .toBeVisible();
   await cleanup();
-  await forgetKey('openrouter');
-  const view = await render(<ContextualEntry />);
-  await expect.element(view.getByText('No connected key', { exact: true })).toBeVisible();
-  await expect
-    .element(view.getByRole('button', { name: 'Ask about this selection' }))
-    .not.toBeInTheDocument();
+  const database = await openDB(KEYS_DATABASE);
+  const blocked = Promise.withResolvers<void>();
+  const removing = deleteDB(KEYS_DATABASE, { blocked: () => blocked.resolve() });
+  await blocked.promise;
+  try {
+    const reopened = await render(<ContextualEntry />);
+    await expect.element(reopened.getByText('No connected key', { exact: true })).toBeVisible();
+    await expect
+      .element(reopened.getByRole('button', { name: 'Ask about this selection' }))
+      .not.toBeInTheDocument();
+  } finally {
+    database.close();
+    await removing;
+  }
 });

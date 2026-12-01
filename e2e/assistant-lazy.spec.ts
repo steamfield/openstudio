@@ -1,40 +1,13 @@
 /** Checks built chunk loading, retry, tab-local state and the assistant's docking boundary. */
 
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { openEditor } from './support/shell';
 
 const PANEL_CHUNK = /\/assets\/AssistantPanel-[^/]+\.js$/;
 const ASSISTANT_CHUNK =
   /\/assets\/(?:AssistantPanel|assistant|vault|loop|openai|anthropic|gemini|genai)[^/]*\.js$/i;
+const VAULT_CODE = /KeyStorageError|This browser can’t remember keys here/;
 const SDK_CODE = /dangerouslyAllowBrowser|generativelanguage\.googleapis\.com/;
-
-test('key-presence entry builds without the vault, assistant engine or provider SDKs', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'openstudio-key-presence-'));
-  try {
-    const metafile = join(folder, 'meta.json');
-    execFileSync('bun', [
-      'build',
-      resolve('apps/web/src/assistant/key-present.ts'),
-      '--target=browser',
-      `--outdir=${folder}`,
-      `--metafile=${metafile}`,
-    ]);
-    const graph: { inputs: Record<string, unknown> } = JSON.parse(readFileSync(metafile, 'utf8'));
-    expect(
-      Object.keys(graph.inputs).filter((path) =>
-        /(?:keys\/vault\.ts|packages\/(?:assistant\/src|core\/src\/assistant)|node_modules\/.*(?:openai|@anthropic-ai|@google\/genai))/.test(
-          path,
-        ),
-      ),
-    ).toEqual([]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
 
 test('chart load defers the panel chunk and opening it does not fetch an SDK', async ({
   page,
@@ -46,6 +19,12 @@ test('chart load defers the panel chunk and opening it does not fetch an SDK', a
       scripts.push({ url: response.url(), body: response.text() });
   });
   await openEditor(page);
+  await page.waitForLoadState('networkidle');
+  expect(
+    (await Promise.all(scripts.map(({ body }) => body))).flatMap(
+      (body) => body.match(VAULT_CODE) ?? [],
+    ),
+  ).toEqual([]);
   expect(scripts.map(({ url }) => url).filter((url) => ASSISTANT_CHUNK.test(url))).toEqual([]);
   expect(
     (await Promise.all(scripts.map(({ body }) => body))).filter((body) => SDK_CODE.test(body)),
@@ -119,7 +98,8 @@ for (const width of [1440, 1439]) {
     if (width === 1440) {
       await expect(inspector).toBeVisible();
       const controls = await inspector.boundingBox();
-      expect(controls).toEqual({ x: 1120, y: after.y, width: 320, height: after.height });
+      expect(dock.x + dock.width).toBeLessThanOrEqual(after.x);
+      expect(controls).toEqual({ x: width - 320, y: after.y, width: 320, height: after.height });
       expect({
         panelLeft: dock.x,
         panelWidth: dock.width,

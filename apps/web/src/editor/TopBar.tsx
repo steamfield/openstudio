@@ -2,11 +2,10 @@
  * The editor's top bar, with links between steps and back to the chart library.
  */
 
-import type { JSX } from 'react';
-import { ToggleButton } from 'react-aria-components';
+import type { JSX, RefObject } from 'react';
 import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
 import { Brand } from '../shared/Brand';
-import { Badge } from '../ui';
+import { Badge, Button } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
 import { selectCheckCount, selectPublishLabel } from './state/selectors';
@@ -54,9 +53,11 @@ function StepLink({ step }: { step: Step }): JSX.Element {
 export function TopBar({
   assistantOpen,
   onToggleAssistant,
+  assistantToggleRef,
 }: {
   assistantOpen: boolean;
   onToggleAssistant(): void;
+  assistantToggleRef: RefObject<HTMLButtonElement | null>;
 }): JSX.Element {
   return (
     <header className={BAR_CLASSES}>
@@ -70,14 +71,15 @@ export function TopBar({
           <StepLink key={step} step={step} />
         ))}
       </nav>
-      <ToggleButton
+      <Button
+        ref={assistantToggleRef}
+        variant="ghost"
         isSelected={assistantOpen}
-        onChange={onToggleAssistant}
+        onPress={onToggleAssistant}
         aria-controls="assistant"
-        className="type-label inline-flex h-control items-center rounded-xs border border-transparent px-3 text-ink-2 cursor-pointer transition-chrome data-hovered:bg-panel data-hovered:text-ink data-selected:bg-panel data-selected:border-line-strong data-focus-visible:focus-ring"
       >
         Assistant
-      </ToggleButton>
+      </Button>
     </header>
   );
 }

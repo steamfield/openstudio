@@ -1,7 +1,8 @@
 /** Places the canvas, step controls and optional assistant in the editor frame. */
 
-import { type JSX, useState } from 'react';
+import { type JSX, useRef, useState } from 'react';
 import { LazySurface } from '../app/LazySurface';
+import { useKeyPresent } from '../assistant/key-present';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
@@ -39,14 +40,14 @@ function StepBody({
 }): JSX.Element {
   const { route, navigate } = useEditor();
   const asideClasses = assistantOpen
-    ? `${ASIDE_CLASSES} hidden min-[1440px]:block min-[1440px]:col-start-3 min-[1440px]:w-inspector`
+    ? `${ASIDE_CLASSES} hidden dock:block dock:col-start-3 dock:w-inspector`
     : ASIDE_CLASSES;
   if (route.name === 'data')
     return (
       <main
         className={
           assistantOpen
-            ? `${DATA_CLASSES} col-span-1 min-[1440px]:col-start-2 min-[1440px]:col-span-2`
+            ? `${DATA_CLASSES} col-span-1 dock:col-start-2 dock:col-span-2`
             : `${DATA_CLASSES} col-span-2`
         }
       >
@@ -69,19 +70,28 @@ function StepBody({
 }
 
 /** Keeps the loaded panel mounted while its dock is closed. */
-function AssistantDock({ open, onClose }: { open: boolean; onClose(): void }): JSX.Element {
+function AssistantDock({
+  open,
+  loaded,
+  onClose,
+}: {
+  open: boolean;
+  loaded: boolean;
+  onClose(): void;
+}): JSX.Element {
   return (
     <div
       id="assistant"
       hidden={!open}
-      className="min-h-0 min-w-0 col-start-2 row-start-3 overflow-auto border-l border-line-strong bg-canvas min-[1440px]:col-start-1 min-[1440px]:w-inspector min-[1440px]:border-l-0 min-[1440px]:border-r"
+      className="min-h-0 min-w-0 col-start-2 row-start-3 overflow-auto border-l border-line-strong bg-canvas dock:col-start-1 dock:w-inspector dock:border-l-0 dock:border-r"
     >
-      <LazySurface load={loadPanel} props={{ onClose }} />
+      {loaded && <LazySurface load={loadPanel} props={{ onClose }} />}
     </div>
   );
 }
 
 function useAssistantDisclosure() {
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantLoaded, setAssistantLoaded] = useState(false);
   const toggleAssistant = () => {
@@ -91,38 +101,44 @@ function useAssistantDisclosure() {
   return {
     assistantOpen,
     assistantLoaded,
+    toggleRef,
     toggleAssistant,
-    onClose: () => setAssistantOpen(false),
+    onClose: () => {
+      setAssistantOpen(false);
+      toggleRef.current?.focus();
+    },
   };
 }
 
 /** The editor frame: top bar, notice row, the canvas and the current step, and the dialogs. @throws Never. */
 export function Shell(): JSX.Element {
   const { route, state } = useEditor();
-  const { assistantOpen, assistantLoaded, toggleAssistant, onClose } = useAssistantDisclosure();
+  const { assistantOpen, assistantLoaded, toggleAssistant, onClose, toggleRef } =
+    useAssistantDisclosure();
+  // Start the shared presence read before contextual actions mount.
+  useKeyPresent();
   const isData = route.name === 'data';
   const isViewer = state.access === 'viewer';
   return (
     <div
       className={
-        assistantOpen
-          ? `${FRAME_CLASSES} min-[1440px]:grid-cols-[auto_minmax(0,1fr)_auto]`
-          : FRAME_CLASSES
+        assistantOpen ? `${FRAME_CLASSES} dock:grid-cols-[auto_minmax(0,1fr)_auto]` : FRAME_CLASSES
       }
     >
-      <TopBar assistantOpen={assistantOpen} onToggleAssistant={toggleAssistant} />
+      <TopBar
+        assistantOpen={assistantOpen}
+        onToggleAssistant={toggleAssistant}
+        assistantToggleRef={toggleRef}
+      />
       <div className="min-w-0 col-span-full row-start-2">
         <ReadOnlyNotice />
         <EditorNotice />
       </div>
-      <div
-        className={assistantOpen ? 'contents min-[1440px]:[&>section]:col-start-2' : 'contents'}
-        inert={isViewer}
-      >
-        <Canvas isHidden={isData} />
+      <div className="contents" inert={isViewer}>
+        <Canvas isHidden={isData} className={assistantOpen ? 'dock:col-start-2' : undefined} />
       </div>
       <StepBody isViewer={isViewer} assistantOpen={assistantOpen} />
-      {assistantLoaded && <AssistantDock open={assistantOpen} onClose={onClose} />}
+      <AssistantDock open={assistantOpen} loaded={assistantLoaded} onClose={onClose} />
       <JsonDialog />
       <ImportDialog />
       <FixPreviewDialog />

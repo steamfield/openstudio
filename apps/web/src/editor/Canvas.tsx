@@ -41,9 +41,11 @@ import { selectedColumnIndex } from './state/table-column-selection';
 export interface CanvasProps {
   /** Hides the canvas without unmounting the chart, so its geometry and state survive. */
   isHidden: boolean;
+  /** Places the canvas in the shell grid when a dock is open. */
+  className?: string;
 }
 
-/** The canvas fills the first column of row 3, scrolling its desk. */
+/** The canvas starts in row 3’s first column; the shell can place it beside a dock. */
 const CANVAS_CLASSES =
   'min-w-0 col-start-1 row-start-3 grid min-h-0 grid-rows-[auto_minmax(0,1fr)]';
 const HIDDEN_CLASSES = 'invisible pointer-events-none h-0 overflow-hidden';
@@ -202,7 +204,7 @@ function useReaderSelection(resets: number): {
 }
 
 /** The desk with its toolbar, the paper holding the chart, and the observation details. @throws Never. */
-export function Canvas({ isHidden }: CanvasProps): JSX.Element {
+export function Canvas({ isHidden, className }: CanvasProps): JSX.Element {
   const { state, spec, previewSpec, route, previewRef } = useEditor();
   const canvasRef = useRef<HTMLElement>(null);
   const paperRef = useRef<HTMLElement>(null);
@@ -219,7 +221,7 @@ export function Canvas({ isHidden }: CanvasProps): JSX.Element {
       aria-label="Canvas"
       role={isHidden ? undefined : 'main'}
       inert={isHidden}
-      className={classes(CANVAS_CLASSES, isHidden && HIDDEN_CLASSES)}
+      className={classes(CANVAS_CLASSES, isHidden && HIDDEN_CLASSES, className)}
     >
       <CanvasToolbar />
       <div className={DESK_CLASSES}>

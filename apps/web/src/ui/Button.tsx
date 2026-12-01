@@ -1,11 +1,14 @@
-import type { ReactNode } from 'react';
-import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
+/** Provides action, link and selected-state buttons with the design system's shared looks. */
+
+import type { ReactNode, Ref } from 'react';
+import { Button as AriaButton, Link as AriaLink, ToggleButton } from 'react-aria-components';
 import { classes } from './classes';
 import { Icon, type IconName } from './Icon';
 
 /**
  * Button: React Aria's Button, or its Link when given `href`, in the design
- * system's four looks. One `primary` per screen.
+ * system's four looks. Supplying `isSelected` makes an action a toggle.
+ * One `primary` per screen.
  */
 
 /**
@@ -44,6 +47,12 @@ interface IconOnlyButton {
 }
 
 interface PressAction {
+  /** Exposes the button for focus restoration after its controlled surface closes. */
+  ref?: Ref<HTMLButtonElement>;
+  /** Renders a toggle when supplied, with the selected look and aria-pressed. */
+  isSelected?: boolean;
+  /** Names the surface controlled by this button. */
+  'aria-controls'?: string;
   /** Fires on click, tap, Enter and Space; never while disabled. */
   onPress?: () => void;
   /** The id of supplemental text that describes the button's action. */
@@ -95,20 +104,61 @@ function buttonClasses(variant: ButtonVariant, isIconOnly: boolean): string {
   return classes(BASE_CLASSES, VARIANT_CLASSES[variant], isIconOnly && ICON_ONLY_CLASSES);
 }
 
-/** A control-height button. */
+const SELECTED_CLASSES =
+  'data-selected:border-line-strong data-selected:bg-panel data-selected:text-ink ' +
+  'data-selected:data-disabled:border-line data-selected:data-disabled:text-muted';
+
+type ActionButtonProps = ButtonLook & (WordButton | IconOnlyButton) & PressAction;
+
+function ActionButton({
+  button,
+  className,
+  children,
+}: {
+  button: ActionButtonProps;
+  className: string;
+  children: ReactNode;
+}) {
+  const shared = {
+    ref: button.ref,
+    autoFocus: button.autoFocus,
+    isDisabled: button.isDisabled,
+    'aria-label': button['aria-label'],
+    'aria-describedby': button['aria-describedby'],
+    'aria-controls': button['aria-controls'],
+    className,
+  };
+  if (button.isSelected !== undefined) {
+    return (
+      <ToggleButton
+        {...shared}
+        isSelected={button.isSelected}
+        onChange={() => button.onPress?.()}
+        className={classes(className, SELECTED_CLASSES)}
+      >
+        {children}
+      </ToggleButton>
+    );
+  }
+  return (
+    <AriaButton {...shared} onPress={button.onPress}>
+      {children}
+    </AriaButton>
+  );
+}
+
+/** A control-height action, toggle or link button. @throws Propagates errors thrown by onPress. */
 export function Button(props: ButtonProps) {
   const { variant = 'secondary', isDisabled, icon, children } = props;
   const className = buttonClasses(variant, icon !== undefined);
   const content = icon ? <Icon name={icon} /> : children;
-  const ariaLabel = props['aria-label'];
-
   if (props.href !== undefined) {
     return (
       <AriaLink
         autoFocus={props.autoFocus}
         href={props.href}
         isDisabled={isDisabled}
-        aria-label={ariaLabel}
+        aria-label={props['aria-label']}
         className={className}
       >
         {content}
@@ -116,15 +166,8 @@ export function Button(props: ButtonProps) {
     );
   }
   return (
-    <AriaButton
-      autoFocus={props.autoFocus}
-      onPress={props.onPress}
-      isDisabled={isDisabled}
-      aria-label={ariaLabel}
-      aria-describedby={props['aria-describedby']}
-      className={className}
-    >
+    <ActionButton button={props} className={className}>
       {content}
-    </AriaButton>
+    </ActionButton>
   );
 }
