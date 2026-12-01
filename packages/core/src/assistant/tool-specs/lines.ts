@@ -1,5 +1,6 @@
 /** Describes line curves, points and stroke styles available to the assistant. */
 import type { JsonSchema, ToolSpecs } from '../json-schema';
+import { seriesRef } from './colors';
 
 const strokeWidth: JsonSchema = { type: 'number', minimum: 0.5, maximum: 8 };
 
@@ -39,16 +40,7 @@ export const linesToolSpecs: ToolSpecs = {
     input: {
       type: 'object',
       properties: {
-        ref: {
-          anyOf: [
-            { type: 'string', pattern: '^series:' },
-            {
-              type: 'object',
-              properties: { kind: { const: 'series' }, name: { type: 'string' } },
-              required: ['kind', 'name'],
-            },
-          ],
-        },
+        ref: seriesRef,
         lineStyle: { type: 'string', enum: ['solid', 'dashed', 'dotted'] },
         strokeWidth,
       },
@@ -65,7 +57,7 @@ export const linesToolSpecs: ToolSpecs = {
     examples: {
       accepted: [
         { ref: 'series:Acme', lineStyle: 'dashed' },
-        { ref: { kind: 'series', name: '' }, strokeWidth: 0.5 },
+        { ref: 'series:', strokeWidth: 0.5 },
         { ref: 'series:North:West', lineStyle: 'solid', strokeWidth: 8 },
       ],
       rejected: [
@@ -75,6 +67,7 @@ export const linesToolSpecs: ToolSpecs = {
         { ref: 'legend', strokeWidth: 2 },
         { ref: 'series:Acme', strokeWidth: 8.1 },
       ],
+      parseAccepts: [{ ref: { kind: 'series', name: '' }, strokeWidth: 0.5 }],
     },
   },
   'lines.setWidth': {

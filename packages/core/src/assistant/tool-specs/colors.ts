@@ -3,16 +3,11 @@ import { SEQUENTIAL_PALETTES, SUPPORTED_SCHEME_NAMES } from '@opendata-ai/opench
 import type { JsonSchema, ToolSpecs } from '../json-schema';
 
 const hexColor: JsonSchema = { type: 'string', pattern: '^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$' };
-const seriesRef: JsonSchema = {
-  anyOf: [
-    { type: 'string', pattern: '^series:' },
-    {
-      type: 'object',
-      properties: { kind: { const: 'series' }, name: { type: 'string' } },
-      required: ['kind', 'name'],
-    },
-  ],
-  description: 'A series reference such as series:Acme; series: names the blank category.',
+/** String reference to a named series or the blank category. */
+export const seriesRef: JsonSchema = {
+  type: 'string',
+  pattern: '^series:',
+  description: 'series:<name>; series: alone names the blank category',
 };
 
 /** Assistant tool specifications for color operations. */
@@ -63,7 +58,7 @@ export const colorsToolSpecs: ToolSpecs = {
   },
   'colors.setHighlightColor': {
     description:
-      'Set the highlight color using #RGB or #RRGGBB hex notation. An empty color is invalid.',
+      'Set the highlight color using #RGB or #RRGGBB hex notation. Requires an active highlight (colors_setHighlight).',
     input: {
       type: 'object',
       properties: { color: hexColor },
@@ -76,7 +71,8 @@ export const colorsToolSpecs: ToolSpecs = {
     },
   },
   'colors.setPalette': {
-    description: 'Apply a named chart color palette. A null scheme restores the theme palette.',
+    description:
+      'Apply a named chart color palette after setting a color column (colors_setField). A null scheme restores the theme palette.',
     input: {
       type: 'object',
       properties: { scheme: { type: ['string', 'null'], enum: [...SUPPORTED_SCHEME_NAMES, null] } },
@@ -100,14 +96,15 @@ export const colorsToolSpecs: ToolSpecs = {
     examples: {
       accepted: [
         { ref: 'series:Acme', color: '#abc' },
-        { ref: { kind: 'series', name: '' }, color: '#123456' },
+        { ref: 'series:', color: '#123456' },
       ],
       rejected: [{ ref: 4, color: '#abc' }, { color: '#abc' }, { ref: 'axis:x', color: '#abc' }],
+      parseAccepts: [{ ref: { kind: 'series', name: '' }, color: '#123456' }],
     },
   },
   'colors.setSingleColor': {
     description:
-      'Use one color for the chart, supplied as #RGB or #RRGGBB hex notation. An empty color is invalid.',
+      'Use one #RGB or #RRGGBB hex color only on charts with no series field. Use highlighting (colors_setHighlight) to emphasise one series.',
     input: {
       type: 'object',
       properties: { color: hexColor },

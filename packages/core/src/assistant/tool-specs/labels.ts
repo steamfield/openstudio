@@ -5,9 +5,9 @@ const text: JsonSchema = { type: 'string' };
 const numberFormat: JsonSchema = {
   type: 'string',
   pattern:
-    '^(?:ordinal|compact|percent|currency|(?:(?:.)?[<>=^])?[+\\-( ]?[$#]?0?\\d*,?(?:\\.\\d+)?~?[a-zA-Z%]?)$',
+    '^(?:ordinal|compact|percent|currency|(?:(?:.)?[<>=^])?[+\\-( ]?[$#]?0?\\d*,?(?:\\.\\d+)?~?[efgrs%pbodxXcn]?)$',
   description:
-    'A named or d3 number format without a literal suffix; use suffix for unit text. Empty clears the format.',
+    'A d3 format such as ,.1f or .0%, or one of ordinal, compact, percent, currency. Use suffix for unit text; empty clears the format.',
 };
 
 /** Assistant tool specifications for label operations. */
@@ -59,7 +59,7 @@ export const labelsToolSpecs: ToolSpecs = {
   },
   'labels.setFormat': {
     description:
-      'Set any of format, prefix and suffix on value labels, using a named or d3 number format and separate text for units. Omitted fields stay unchanged; an empty string clears that field, and at least one field is required.',
+      'Set at least one of format, prefix and suffix on value labels, using a named or d3 number format and separate text for units; omitted fields stay unchanged and an empty string clears that field. Value labels must be shown (labels_setDataLabels).',
     input: {
       type: 'object',
       properties: { format: numberFormat, prefix: text, suffix: text },
@@ -78,7 +78,13 @@ export const labelsToolSpecs: ToolSpecs = {
         { format: 'compact' },
       ],
       rejected: [{ format: 1 }, {}, { format: '!!!' }, { format: '.0%%' }],
-      parseAccepts: [{ format: '.1f kg' }],
+      parseAccepts: [
+        { format: '.1f kg' },
+        { format: '.1k' },
+        { format: 'xyz' },
+        { format: '%Y' },
+        { format: '1e3' },
+      ],
     },
   },
   'labels.setHighlightedOnly': {

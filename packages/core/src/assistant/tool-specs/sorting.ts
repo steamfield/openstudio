@@ -5,7 +5,7 @@ import type { ToolSpecs } from '../json-schema';
 export const sortingToolSpecs: ToolSpecs = {
   'sorting.setOrder': {
     description:
-      'Sort an axis by data, value, name or a manual category order, using descending only for value or name. The order array is used only for manual sorting and must list each category once; an omitted or empty array cannot sort nonempty categories.',
+      'Sort an axis holding a category field with no fixed domain: data uses source row order, value uses the other axis’s value, and name uses category names. Manual sorting requires order listing every category exactly once; descending is allowed only for value or name.',
     input: {
       type: 'object',
       properties: {
@@ -16,7 +16,15 @@ export const sortingToolSpecs: ToolSpecs = {
       },
       required: ['axis', 'by', 'descending'],
       anyOf: [
-        { properties: { by: { enum: ['data', 'manual'] }, descending: { const: false } } },
+        { properties: { by: { const: 'data' }, descending: { const: false } } },
+        {
+          properties: {
+            by: { const: 'manual' },
+            descending: { const: false },
+            order: { type: 'array', items: { type: 'string' }, minItems: 1 },
+          },
+          required: ['order'],
+        },
         { properties: { by: { enum: ['value', 'name'] } } },
       ],
       additionalProperties: false,
@@ -25,7 +33,6 @@ export const sortingToolSpecs: ToolSpecs = {
       accepted: [
         { axis: 'x', by: 'manual', descending: false, order: ['Acme', 'Other'] },
         { axis: 'y', by: 'value', descending: true },
-        { axis: 'x', by: 'manual', descending: false },
         { axis: 'x', by: 'data', descending: false },
       ],
       rejected: [
@@ -33,7 +40,11 @@ export const sortingToolSpecs: ToolSpecs = {
         { axis: 'x', by: 'value' },
         { axis: 'y', by: 'data', descending: true },
       ],
-      parseAccepts: [{ axis: 'x', by: 'name', descending: false, order: 123 }],
+      parseAccepts: [
+        { axis: 'x', by: 'name', descending: false, order: 123 },
+        { axis: 'x', by: 'manual', descending: false },
+        { axis: 'x', by: 'manual', descending: false, order: [] },
+      ],
     },
   },
 };

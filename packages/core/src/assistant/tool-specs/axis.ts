@@ -9,7 +9,7 @@ const automaticNumber: JsonSchema = { type: ['number', 'null'] };
 export const axisToolSpecs: ToolSpecs = {
   'axis.setAffixes': {
     description:
-      'Add a prefix and suffix to axis tick labels, such as a currency symbol or unit. An empty string clears that affix.',
+      'Add a prefix and suffix to axis tick labels, such as a currency symbol or unit; an empty string clears that affix. The axis must be shown.',
     input: {
       type: 'object',
       properties: { axis, prefix: text, suffix: text },
@@ -64,7 +64,7 @@ export const axisToolSpecs: ToolSpecs = {
   },
   'axis.setGrid': {
     description:
-      'Show or hide axis gridlines with on or off. Use auto to restore the chart default.',
+      'Show or hide axis gridlines with on or off, or use auto to restore the chart default. The axis must be shown.',
     input: {
       type: 'object',
       properties: { axis, choice: { type: 'string', enum: ['auto', 'on', 'off'] } },
@@ -84,7 +84,7 @@ export const axisToolSpecs: ToolSpecs = {
       'Choose the data column for the second endpoint of a horizontal interval chart. Use axis x and a column name; an empty name does not remove the endpoint.',
     input: {
       type: 'object',
-      properties: { axis, field: text },
+      properties: { axis: { type: 'string', enum: ['x'] }, field: text },
       required: ['axis', 'field'],
       additionalProperties: false,
     },
@@ -94,6 +94,7 @@ export const axisToolSpecs: ToolSpecs = {
         { axis: 'x', field: 'End' },
       ],
       rejected: [{ axis: 'x', field: [] }, { axis: 'x' }],
+      parseAccepts: [{ axis: 'y', field: 'Upper' }],
     },
   },
   'axis.setRange': {
@@ -136,7 +137,7 @@ export const axisToolSpecs: ToolSpecs = {
   },
   'axis.setShown': {
     description:
-      'Show or hide the selected axis using shown true or false. Showing it restores the default axis settings.',
+      'Use shown:false to hide the selected axis, and call shown:true only to bring back a hidden axis. On a visible axis, shown:true clears its title, format, ticks, grid and affixes.',
     input: {
       type: 'object',
       properties: { axis, shown: { type: 'boolean' } },
@@ -153,7 +154,7 @@ export const axisToolSpecs: ToolSpecs = {
   },
   'axis.setTickCount': {
     description:
-      'Request approximately count ticks, a whole number of at least 2, replacing any tick step. Use null for automatic ticks.',
+      'Request approximately count ticks, a whole number of at least 2, replacing any tick step; use null for automatic ticks. The axis must be shown.',
     input: {
       type: 'object',
       properties: { axis, count: { type: ['integer', 'null'], minimum: 2 } },
@@ -175,7 +176,7 @@ export const axisToolSpecs: ToolSpecs = {
   },
   'axis.setTickStep': {
     description:
-      'Space numeric axis ticks by a positive step in the data column’s units, replacing any tick count. Use null for automatic spacing.',
+      'Space numeric axis ticks by a positive step in the data column’s units, replacing any tick count; use null for automatic spacing. The axis must be shown.',
     input: {
       type: 'object',
       properties: { axis, step: { type: ['number', 'null'], exclusiveMinimum: 0 } },
