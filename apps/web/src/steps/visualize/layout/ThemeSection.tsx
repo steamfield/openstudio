@@ -4,7 +4,7 @@ import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { chartTheme, themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type JSX, useEffect, useState } from 'react';
-import { themesHash } from '../../../app/routes';
+import { chartHash, themesHash } from '../../../app/routes';
 import { useThemeStore } from '../../../app/StoreProvider';
 import { useEditor } from '../../../editor/EditorProvider';
 import type { ThemeStore } from '../../../store/theme-types';
@@ -46,7 +46,7 @@ const BUILT_IN_ROWS: ListedTheme[] = BUILT_IN_THEMES.map((theme) => ({
 /** The chart's theme snapshot, the themes this browser offers, and their standing conditions. */
 export function ThemeSection(): JSX.Element {
   const { themes, themesUnavailableReason } = useThemeStore();
-  const { state, spec, apply } = useEditor();
+  const { state, spec, apply, chartId } = useEditor();
   const project = state.history.present;
   const ref = chartTheme(project).ref;
   const [loaded, setLoaded] = useState<LoadedThemes | null>(null);
@@ -72,6 +72,7 @@ export function ThemeSection(): JSX.Element {
 
   const rows = loaded?.listing.themes ?? BUILT_IN_ROWS;
   const current = rows.find((row) => row.id === ref?.id);
+  const back = chartHash(chartId, { name: 'visualize', tab: 'layout' });
   const updatedTheme =
     current?.selectable && current.theme && !themeIsCurrent(project, current.theme)
       ? current.theme
@@ -90,7 +91,6 @@ export function ThemeSection(): JSX.Element {
     setSaveError(null);
     try {
       await setDefaultTheme(themes, id);
-      setLoaded(await loadThemes(themes));
     } catch (cause) {
       if (cause instanceof StoreFullError) {
         setSaveError(
@@ -179,7 +179,7 @@ export function ThemeSection(): JSX.Element {
                 {
                   label: 'Edit theme',
                   onAction: () => {
-                    location.hash = themesHash(row.id, location.hash);
+                    location.hash = themesHash(row.id, back);
                   },
                 },
               ]
@@ -200,14 +200,11 @@ export function ThemeSection(): JSX.Element {
         )}
       />
       <div>
-        <Button
-          onPress={() => {
-            location.hash = themesHash(ref?.id ?? 'clarity', location.hash);
-          }}
-        >
+        <Button href={themesHash(current?.selectable ? current.id : 'clarity', back)}>
           Edit themes
         </Button>
       </div>
+      {/* Import announces themeChanged; the subscription refreshes this section. */}
       <ImportThemeDialog isOpen={importOpen} onOpenChange={setImportOpen} onImported={() => {}} />
       {hasSeriesColors && (
         <p className="type-caption text-muted">Series colors set in Refine stay as they are.</p>

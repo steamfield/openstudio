@@ -2,8 +2,12 @@ import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { openThemeStore } from '../store/open-theme-store';
+import { failThemeWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
+import { themeFileInput } from '../test/theme-import';
+import { saveTheme } from '../themes/theme-library';
 
 test('a missing theme can be imported into Layout', async () => {
   const herald = { ...BUILT_IN_THEMES[0], id: 'herald', name: 'Herald' };
@@ -16,14 +20,19 @@ test('a missing theme can be imported into Layout', async () => {
     .element(section.getByText('Theme not in this browser', { exact: true }))
     .toBeVisible();
   await section.getByRole('button', { name: 'Import theme', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Import theme', exact: true });
   await expect
     .element(
-      studio.getByText('Choose a theme file exported from OpenStudio. Its fonts come with it.'),
+      dialog.getByText('Choose a theme file exported from OpenStudio. Its fonts come with it.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
-  const dialog = await upload(studio, herald);
+  await upload(studio, herald);
   await dialog.getByRole('button', { name: 'Import theme', exact: true }).click();
-  await expect.element(studio.getByRole('row', { name: 'Herald In use · Yours' })).toBeVisible();
+  await expect
+    .element(studio.getByRole('row', { name: 'Herald In use · Yours', exact: true }))
+    .toBeVisible();
   await expect
     .element(section.getByText('Theme not in this browser', { exact: true }))
     .not.toBeInTheDocument();
@@ -36,9 +45,12 @@ test('a missing theme can be imported into Layout', async () => {
 });
 
 async function upload(studio: Awaited<ReturnType<typeof renderStudio>>, value: unknown) {
-  const dialog = studio.getByRole('dialog', { name: 'Import theme' });
-  const input = (await dialog.findElement()).querySelector('input[type=file]');
-  if (!input) throw new Error('Missing file input');
+  const dialog = studio.getByRole('dialog', { name: 'Import theme', exact: true });
+  const label = dialog.getByRole('button', { name: 'Choose another file', exact: true }).elements()
+    .length
+    ? 'Choose another file'
+    : 'Choose a file';
+  const input = await themeFileInput(dialog, label);
   await studio.userEvent.upload(
     input,
     new File([JSON.stringify(value)], 'herald.theme.json', { type: 'application/json' }),
@@ -69,12 +81,32 @@ test('collision offers replacement and copying, and replace updates the stored t
   const dialog = await upload(studio, changed);
   await expect
     .element(
-      dialog.getByText('“Changed Herald” is already in this browser with different settings.'),
+      dialog.getByText('“Changed Herald” is already in this browser with different settings.', {
+        exact: true,
+      }),
     )
     .toBeVisible();
+  expect(
+    dialog
+      .getByRole('paragraph')
+      .elements()
+      .map((p) => p.textContent),
+  ).toEqual([
+    'Choose a theme file exported from OpenStudio. Its fonts come with it.',
+    '“Changed Herald” is already in this browser with different settings.',
+    'Replace changes it for the 0 charts that use it the next time they apply it.',
+    'A copy is added beside it.',
+  ]);
+  expect(
+    dialog
+      .getByRole('button')
+      .elements()
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+  ).toEqual(['Close Import theme', 'Choose another file', 'Cancel', 'Replace', 'Import as a copy']);
   await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
-  await expect.element(studio.getByRole('row', { name: 'Changed Herald Yours' })).toBeVisible();
-  const { openThemeStore } = await import('../store/open-theme-store');
+  await expect
+    .element(studio.getByRole('row', { name: 'Changed Herald Yours', exact: true }))
+    .toBeVisible();
   const record = await (await openThemeStore()).themes.get('herald');
   expect(record?.meta).toEqual({
     id: 'herald',
@@ -97,14 +129,31 @@ test('collision offers replacement and copying, and replace updates the stored t
 
 test('same content is reported without writing', async () => {
   const studio = await openMissing([herald]);
-  const { openThemeStore } = await import('../store/open-theme-store');
   const { themes } = await openThemeStore();
   const before = await themes.get('herald');
   const dialog = await upload(studio, herald);
-  await expect.element(dialog.getByText('“Herald” is already in this browser.')).toBeVisible();
+  await expect
+    .element(dialog.getByText('“Herald” is already in this browser.', { exact: true }))
+    .toBeVisible();
   await expect
     .element(dialog.getByRole('button', { name: 'Import theme', exact: true }))
     .toBeDisabled();
+  expect(
+    dialog
+      .getByRole('paragraph')
+      .elements()
+      .map((p) => p.textContent),
+  ).toEqual([
+    'Choose a theme file exported from OpenStudio. Its fonts come with it.',
+    '“Herald” is already in this browser.',
+  ]);
+  expect(
+    dialog
+      .getByRole('button')
+      .elements()
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+  ).toEqual(['Close Import theme', 'Choose another file', 'Cancel', 'Import theme']);
+  expect(dialog.getByRole('alert').elements()).toEqual([]);
   expect(await themes.get('herald')).toEqual(before);
   expect(await themes.list()).toEqual([before]);
 });
@@ -113,6 +162,14 @@ test('built-in collision cannot replace the built-in', async () => {
   const studio = await openMissing([herald]);
   const dialog = await upload(studio, changed);
   await expect.element(dialog.getByRole('button', { name: 'Replace', exact: true })).toBeVisible();
+  await expect
+    .element(
+      dialog.getByText(
+        'Replace changes it for the 0 charts that use it the next time they apply it.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
   await upload(studio, { ...BUILT_IN_THEMES[0], name: 'Different' });
   await expect
     .element(
@@ -121,18 +178,40 @@ test('built-in collision cannot replace the built-in', async () => {
       }),
     )
     .toBeVisible();
-  await expect.element(dialog.getByRole('button', { name: 'Import as a copy' })).toBeVisible();
+  await expect
+    .element(dialog.getByRole('button', { name: 'Import as a copy', exact: true }))
+    .toBeVisible();
   await expect
     .element(dialog.getByRole('button', { name: 'Replace', exact: true }))
     .not.toBeInTheDocument();
+  expect(
+    dialog
+      .getByRole('paragraph')
+      .elements()
+      .map((p) => p.textContent),
+  ).toEqual([
+    'Choose a theme file exported from OpenStudio. Its fonts come with it.',
+    '“Different” is already in this browser with different settings.',
+    'A copy is added beside it.',
+  ]);
+  expect(
+    dialog
+      .getByRole('button')
+      .elements()
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent),
+  ).toEqual(['Close Import theme', 'Choose another file', 'Cancel', 'Import as a copy']);
 });
 
 test('an invalid file shows the parser refusal and allows choosing another', async () => {
   const studio = await openMissing();
   const dialog = await upload(studio, { format: 'wrong' });
-  await expect.element(dialog.getByText('This file cannot be imported')).toBeVisible();
   await expect
-    .element(dialog.getByText(`The theme's "format" field must be "openstudio-theme".`))
+    .element(dialog.getByText('This file cannot be imported', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      dialog.getByText(`The theme's "format" field must be "openstudio-theme".`, { exact: true }),
+    )
     .toBeVisible();
   expect(
     dialog
@@ -140,25 +219,27 @@ test('an invalid file shows the parser refusal and allows choosing another', asy
       .elements()
       .map((notice) => notice.textContent),
   ).toEqual([`This file cannot be importedThe theme's "format" field must be "openstudio-theme".`]);
-  const input = (await dialog.findElement()).querySelector('input[type=file]');
-  if (!input) throw new Error('Missing replacement file input');
-  const activate = vi.fn((event: Event) => event.preventDefault());
-  input.addEventListener('click', activate, { once: true });
-  await dialog.getByRole('button', { name: 'Choose another file' }).click();
-  expect(activate).toHaveBeenCalledOnce();
+  await dialog.getByRole('button', { name: 'Choose another file', exact: true }).click();
+  await upload(studio, herald);
+  await expect.element(dialog.getByText('herald.theme.json', { exact: true })).toBeVisible();
+  await expect
+    .element(dialog.getByRole('button', { name: 'Import theme', exact: true }))
+    .toBeEnabled();
+  await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
 });
 
 test('copy preserves the original and adds a separately named theme', async () => {
   const studio = await openMissing([herald]);
-  const { openThemeStore } = await import('../store/open-theme-store');
   const { themes } = await openThemeStore();
   const before = await themes.get('herald');
   const dialog = await upload(studio, changed);
-  await dialog.getByRole('button', { name: 'Import as a copy' }).click();
+  await dialog.getByRole('button', { name: 'Import as a copy', exact: true }).click();
   await expect
-    .element(studio.getByRole('row', { name: 'Copy of Changed Herald Yours' }))
+    .element(studio.getByRole('row', { name: 'Copy of Changed Herald Yours', exact: true }))
     .toBeVisible();
-  await expect.element(studio.getByRole('row', { name: 'Herald Yours' })).toBeVisible();
+  await expect
+    .element(studio.getByRole('row', { name: 'Herald Yours', exact: true }))
+    .toBeVisible();
   expect(await themes.get('herald')).toEqual(before);
   const copy = await themes.get('copy-of-changed-herald');
   expect(JSON.parse(copy?.body ?? 'null')).toEqual({
@@ -197,7 +278,6 @@ test('copy preserves the original and adds a separately named theme', async () =
 });
 
 test('storage full is shown in the import dialog', async () => {
-  const { failThemeWrites } = await import('../test/storage');
   const studio = await openMissing();
   const dialog = await upload(studio, herald);
   await expect
@@ -209,6 +289,7 @@ test('storage full is shown in the import dialog', async () => {
     .element(
       dialog.getByText(
         'The theme was not saved. This browser is out of space; delete charts or themes.',
+        { exact: true },
       ),
     )
     .toBeVisible();
@@ -220,7 +301,6 @@ test('storage full is shown in the import dialog', async () => {
   ).toEqual([
     'The theme could not be importedThe theme was not saved. This browser is out of space; delete charts or themes.',
   ]);
-  const { openThemeStore } = await import('../store/open-theme-store');
   expect(await (await openThemeStore()).themes.list()).toEqual([]);
 });
 
@@ -261,14 +341,132 @@ test('collision explains the number of charts affected by replacement', async ()
     charts: [chart, withTheme(newProject(revenueSpec), herald)],
     themes: { stored: [herald] },
   });
-  await studio.getByRole('button', { name: 'Import theme' }).click();
+  await studio.getByRole('button', { name: 'Import theme', exact: true }).click();
   const dialog = await upload(studio, changed);
   await expect
     .element(
       dialog.getByText(
         'Replace changes it for the 2 charts that use it the next time they apply it.',
+        { exact: true },
       ),
     )
     .toBeVisible();
-  await expect.element(dialog.getByText('A copy is added beside it.')).toBeVisible();
+  await expect
+    .element(dialog.getByText('A copy is added beside it.', { exact: true }))
+    .toBeVisible();
+});
+
+test('a stale replacement refreshes the plan and can be retried', async () => {
+  const studio = await openMissing([herald]);
+  const dialog = await upload(studio, changed);
+  await expect.element(dialog.getByRole('button', { name: 'Replace', exact: true })).toBeVisible();
+  const { themes } = await openThemeStore();
+  await saveTheme(themes, { ...herald, name: 'Other tab' }, 1);
+  await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+  await expect
+    .element(dialog.getByText('This theme was changed in another tab.', { exact: true }))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Replace', exact: true }).click();
+  await expect
+    .element(studio.getByRole('row', { name: 'Changed Herald Yours', exact: true }))
+    .toBeVisible();
+  expect((await themes.get('herald'))?.meta.revision).toBe(3);
+});
+
+test('a collision explains replacement for one chart', async () => {
+  const missing = { ...herald, id: 'missing', name: 'Missing' };
+  const studio = await renderStudio({
+    hash: '#/visualize/layout',
+    project: withTheme(newProject(revenueSpec), missing),
+    charts: [withTheme(newProject(revenueSpec), herald)],
+    themes: { stored: [herald] },
+  });
+  await studio.getByRole('button', { name: 'Import theme', exact: true }).click();
+  const dialog = await upload(studio, changed);
+  await expect
+    .element(
+      dialog.getByText(
+        'Replace changes it for the 1 chart that uses it the next time they apply it.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+});
+
+test('theme storage failure is not blamed on the file', async () => {
+  const studio = await openMissing([herald]);
+  const original = IDBObjectStore.prototype.get;
+  const failure = vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
+    this: IDBObjectStore,
+    key,
+  ) {
+    if (this.name === 'themeBodies') throw new DOMException('Unavailable', 'UnknownError');
+    return original.call(this, key);
+  });
+  onTestFinished(() => failure.mockRestore());
+  const dialog = await upload(studio, changed);
+  await expect
+    .element(dialog.getByText('Could not import the theme', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      dialog.getByText('Chart storage is not working. Reload the page and try again.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+});
+
+test('a chart-list failure leaves the collision import available', async () => {
+  const studio = await openMissing([herald]);
+  const original = IDBObjectStore.prototype.getAll;
+  const failure = vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(function (
+    this: IDBObjectStore,
+    ...args
+  ) {
+    if (this.name === 'meta') throw new DOMException('Unavailable', 'UnknownError');
+    return original.apply(this, args);
+  });
+  onTestFinished(() => failure.mockRestore());
+  const dialog = await upload(studio, changed);
+  await expect.element(dialog.getByRole('button', { name: 'Replace', exact: true })).toBeEnabled();
+  expect(
+    dialog
+      .getByRole('paragraph')
+      .elements()
+      .map((p) => p.textContent),
+  ).toEqual([
+    'Choose a theme file exported from OpenStudio. Its fonts come with it.',
+    '“Changed Herald” is already in this browser with different settings.',
+    'A copy is added beside it.',
+  ]);
+});
+
+test('a theme store failure during save is not blamed on the file', async () => {
+  const studio = await openMissing();
+  const dialog = await upload(studio, herald);
+  await expect
+    .element(dialog.getByRole('button', { name: 'Import theme', exact: true }))
+    .toBeEnabled();
+  const original = IDBObjectStore.prototype.put;
+  const failure = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+    this: IDBObjectStore,
+    value,
+    key,
+  ) {
+    if (this.name === 'themeBodies') throw new DOMException('Unavailable', 'UnknownError');
+    return original.call(this, value, key);
+  });
+  onTestFinished(() => failure.mockRestore());
+  await dialog.getByRole('button', { name: 'Import theme', exact: true }).click();
+  await expect
+    .element(dialog.getByText('Could not import the theme', { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(
+      dialog.getByText('Chart storage is not working. Reload the page and try again.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
 });
