@@ -343,7 +343,7 @@ Phase 2 test cases:
 Demo: the vault, CSP, sign-in and grouped-undo tests pass; `bun run build` writes the meta policy.
 Depends on: phase 1
 
-Scaffold: `apps/web/package.json` gains `@openstudio/assistant`; `docs/architecture.md` gains the `apps/web/src/assistant/` row (importable from `editor/`, `steps/` and `library/`); `applyAssistantCall`'s signature and the `editGroupClosed { group? }` action type are declared so 3/d's callers compile. The `assistant` record field (3/e) must cover every store the `describeChartStore` contract runs: memory, IndexedDB, HTTP and the file store in `apps/api`.
+Scaffold: `apps/web/package.json` gains `@openstudio/assistant` and `react-error-boundary` (catalog, current release); `docs/architecture.md` gains the `apps/web/src/assistant/` row (importable from `editor/`, `steps/` and `library/`); `applyAssistantCall`'s signature and the `editGroupClosed { group? }` action type are declared so 3/d's callers compile. The `assistant` record field (3/e) must cover every store the `describeChartStore` contract runs: memory, IndexedDB, HTTP and the file store in `apps/api`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -352,6 +352,7 @@ Scaffold: `apps/web/package.json` gains `@openstudio/assistant`; `docs/architect
 | c | M | apps/web/src/assistant/keys/openrouter-pkce.ts, apps/web/src/assistant/keys/openrouter-pkce.browser.test.tsx, apps/web/public/openrouter-callback.html, apps/web/public/openrouter-callback.js, e2e/assistant-signin.spec.ts | | | codex:gpt-6.1-sol | pending | | |
 | d | M | apps/web/src/editor/commands/run-operation.ts, packages/core/src/history.ts, packages/core/src/history.test.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/commands/commands.ts, apps/web/src/steps/DraftTextField.tsx, apps/web/src/editor/commands/assistant-call.browser.test.tsx | | | agy:gemini-4-neon | pending | | |
 | e | M | packages/library/src/assistant-record.ts, packages/library/src/types.ts, packages/library/src/memory-store.ts, packages/library/src/http-store.ts, packages/library/src/wire.ts, packages/library/test/describe-chart-store.ts, apps/web/src/store/indexeddb-store.ts, apps/api/src/file-store/, apps/web/src/charts/chart-session.ts, apps/web/src/charts/assistant-record.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
+| f | S | apps/web/src/app/LazySurface.tsx, apps/web/src/app/LazySurface.browser.test.tsx, apps/web/src/main.tsx, docs/architecture.md | | | codex:gpt-6.1-sol | pending | | |
 
 Phase 3 contracts (scaffold declares; lanes implement):
 
@@ -435,6 +436,15 @@ Phase 3 test cases:
 - Mutations: undefined treated as clear; the record inside `body`; list() reading it.
 - Done when: `bun run test -- packages/library`, `bun run test:server` and the browser test pass, and `bun run typecheck`.
 
+#### Lane 3/f brief
+
+- Goal: the repo's way to load a surface on demand, used first by the assistant panel (4/c) and the new-chart suggestions (5/a). User request 2026-12-01: follow the conventional React pattern and set the infrastructure up so it is easy to reuse.
+- Interface: `LazySurface({ load, fallback?, children? })` where `load` is the `React.lazy` component, rendered inside `Suspense` and `react-error-boundary`'s `ErrorBoundary`. Loading shows the app's quiet loading state (`DESIGN.md`); a failed import shows one sentence, "This part of the editor did not load. Check your connection and try again.", with Try again, which resets the boundary and retries the import (a `React.lazy` that rejected caches the rejection, so the retry makes a fresh `lazy()` from the same loader). `main.tsx` listens for Vite's `vite:preloadError` and reloads the page once per session (a stale chunk after a deploy), guarded by a `sessionStorage` flag so it never loops.
+- Behavior: no custom lazy implementation beyond that composition; callers write `const Panel = lazy(() => import('./AssistantPanel'))`. `docs/architecture.md` gains "Loading on demand": when to split (a surface most sessions never open, or a heavy dependency), how (`lazy` plus `LazySurface`, or a dynamic `import()` for non-React code like `createModelClient` and `charts/xlsx.ts`), and the Playwright chunk check as the way to prove it.
+- Tests (browser): a loader that resolves shows the surface after the fallback; a loader that rejects once shows the sentence and Try again loads it; a loader that keeps rejecting keeps the sentence and nothing else breaks. The loader is a function the test passes in (input, not a mocked module).
+- Mutations: retry reusing the rejected lazy component; the error boundary placed outside Suspense so a load error unmounts the editor; the preload reload without its guard.
+- Done when: `bunx vitest run apps/web/src/app/LazySurface --project web-browser`, `bun run typecheck` and `bun run lint` pass.
+
 ### Phase 4: the panel
 
 Demo: `bun run dev`, open a chart, Assistant, connect an OpenAI-compatible endpoint (a local Ollama, or the user's key), ask for a change, see it applied, Undo it in one step.
@@ -444,9 +454,9 @@ Depends on: phase 2, phase 3
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/assistant-session.ts | | | agy:gemini-4-neon | pending | | |
 | b | M | apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/ReplyChanges.tsx, apps/web/src/assistant/SentDialog.tsx | | | codex:gpt-6.1-sol | pending | | |
-| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx, apps/web/src/assistant/key-present.ts, e2e/assistant-lazy.spec.ts, docs/architecture.md | | | codex:gpt-6.1-sol | pending | | |
+| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx, apps/web/src/assistant/key-present.ts, e2e/assistant-lazy.spec.ts | | | codex:gpt-6.1-sol | pending | | |
 
-Loading on demand (user request, 2026-12-01): the assistant costs nothing until the author opens it. The main bundle holds only the top-bar button and `assistant/key-present.ts` (one IndexedDB read of `openstudio-keys` record labels, no crypto, no SDK, used to show the contextual entry points). `Shell.tsx` mounts `AssistantPanel` through `React.lazy` and `Suspense` on first open, so the panel, `useAssistant`, the loop, core's assistant modules and the vault load as one chunk then; each provider SDK loads later still, on connect, through `createModelClient`'s dynamic `import()` (phase 2). Phase 5's `NewChartSuggest` loads the same way when its entry is used. No custom lazy wrapper: `React.lazy` and dynamic `import()` directly. `docs/architecture.md` gains a short "Loading on demand" section naming the pattern for later heavy surfaces. `e2e/assistant-lazy.spec.ts` (boundary: the built app's real chunks) asserts that loading a chart requests no assistant or SDK chunk, opening the panel requests the panel chunk and no SDK chunk, and connecting loads only that provider's SDK chunk.
+Loading on demand (user request, 2026-12-01): the assistant costs nothing until the author opens it. The main bundle holds only the top-bar button and `assistant/key-present.ts` (one IndexedDB read of `openstudio-keys` record labels, no crypto, no SDK, used to show the contextual entry points). `Shell.tsx` mounts `AssistantPanel` through `React.lazy` and `Suspense` on first open, so the panel, `useAssistant`, the loop, core's assistant modules and the vault load as one chunk then; each provider SDK loads later still, on connect, through `createModelClient`'s dynamic `import()` (phase 2). Phase 5's `NewChartSuggest` loads the same way when its entry is used. Both use 3/f's `LazySurface` with `React.lazy`. `e2e/assistant-lazy.spec.ts` (boundary: the built app's real chunks) asserts that loading a chart requests no assistant or SDK chunk, opening the panel requests the panel chunk and no SDK chunk, and connecting loads only that provider's SDK chunk.
 
 ### Phase 5: entry points, checks and the output-path guard
 
@@ -471,3 +481,4 @@ Depends on: phase 4
 - 2026-12-01: Lane 1/c finished (sol, 42 refine specs, one turn). Label and map number formats use a `pattern` that refuses literal suffixes ("use suffix for unit text"), recorded as `parseAccepts`.
 - 2026-12-01: Lane 1/s finished (sol). `spike:sizes` gzipped chunks: OpenAI 82.63 KiB, Anthropic 84.25 KiB, Gemini 78.56 KiB, all under the RFC's 100 kB line, so all three adapters use the official SDK. Live CORS, the localhost endpoint from https and the real recordings wait on the user's own keys. Phase 2 contracts, test cases and briefs written.
 - 2026-12-01: User asked for lazy loading so the assistant's cost is paid only on open. Added to phase 4 lane c (React.lazy panel, `key-present.ts`, architecture note, `e2e/assistant-lazy.spec.ts`) and phase 5's NewChartSuggest; adapters were already dynamic imports.
+- 2026-12-01: User asked for the conventional React pattern with reusable infrastructure. `React.lazy` and `Suspense` are built in; the missing piece is load-failure handling, so phase 3 gains lane 3/f: `react-error-boundary` (scaffold dependency), `LazySurface`, a guarded `vite:preloadError` reload, the architecture section and its browser test. 4/c and 5/a use it.
