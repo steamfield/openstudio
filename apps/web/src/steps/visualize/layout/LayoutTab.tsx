@@ -5,11 +5,11 @@ import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
 import { Field, Section, Segmented, Select, Switch } from '../../../ui';
 import { MOTION_OPTIONS, motionValue } from './motion';
+import { ThemeSection } from './ThemeSection';
 
 /**
- * The Layout tab, as the Layout mock limited to existing controls: Section
- * "Appearance" (dark mode and chart motion) and Section "Footer" (the attribution
- * Switch). Edits go through Layout operations.
+ * Theme selection, Appearance (dark mode and chart motion), and Footer attribution.
+ * Chart edits go through operations.
  */
 
 /** The Layout tab. */
@@ -18,6 +18,7 @@ export function LayoutTab(): JSX.Element {
   const chart = chartOf(spec);
   return (
     <div>
+      <ThemeSection />
       <Section title="Appearance">
         <Field label="Dark mode" layout="stack">
           <Segmented<DarkModeSetting>

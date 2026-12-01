@@ -138,3 +138,53 @@ test('a row’s accessible name includes its rendered note', async () => {
     .element(view.getByRole('row', { name: 'Alpha Default for new charts', exact: true }))
     .toBeVisible();
 });
+
+test('removing the focused row menu returns focus to its row and keeps the selection', async () => {
+  onTestFinished(cleanup);
+  const completed = Promise.withResolvers<void>();
+  function Example() {
+    const [defaultId, setDefaultId] = useState('clarity');
+    const [selected, setSelected] = useState('clarity');
+    return (
+      <GridList
+        label="Themes"
+        items={[
+          { id: 'clarity', name: 'Clarity' },
+          { id: 'wire', name: 'Wire' },
+        ]}
+        selectedKey={selected}
+        onSelectionChange={setSelected}
+        renderRow={(item) => item.name}
+        rowMenu={(item) =>
+          item.id === defaultId
+            ? []
+            : [
+                {
+                  label: 'Use for new charts',
+                  onAction: () => {
+                    void completed.promise.then(() => setDefaultId(item.id));
+                  },
+                },
+              ]
+        }
+      />
+    );
+  }
+  const view = await render(<Example />);
+  await view.getByRole('row', { name: 'Clarity', exact: true }).click();
+  await userEvent.keyboard('{ArrowDown}{ArrowRight}');
+  await expect.element(view.getByRole('button', { name: 'More for Wire' })).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  await view.getByRole('menuitem', { name: 'Use for new charts' }).click();
+  await expect.element(view.getByRole('row', { name: 'Wire', exact: true })).toHaveFocus();
+  await userEvent.keyboard('{ArrowRight}');
+  await expect.element(view.getByRole('button', { name: 'More for Wire' })).toHaveFocus();
+  completed.resolve();
+  await expect.element(view.getByRole('button', { name: 'More for Wire' })).not.toBeInTheDocument();
+  await expect.element(view.getByRole('row', { name: 'Wire', exact: true })).toHaveFocus();
+  await expect
+    .element(view.getByRole('row', { name: 'Clarity', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await userEvent.keyboard('{ArrowUp}');
+  await expect.element(view.getByRole('row', { name: 'Clarity', exact: true })).toHaveFocus();
+});

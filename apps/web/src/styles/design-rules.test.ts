@@ -115,6 +115,8 @@ const rules: Rule[] = [
       'apps/web/src/editor/Canvas.tsx',
       // Palette strips read authored range or theme colors at runtime.
       'apps/web/src/ui/PalettePicker.tsx',
+      // theme swatch chips read theme colors at runtime
+      'apps/web/src/ui/ColorChips.tsx',
     ],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },

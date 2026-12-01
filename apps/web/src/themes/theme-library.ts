@@ -23,6 +23,8 @@ export interface ListedTheme {
   builtIn: boolean;
   /** False for damaged and newer stored themes. */
   selectable: boolean;
+  /** Why a stored row cannot be selected; null for a readable theme. */
+  unreadable: 'damaged' | 'newer' | null;
   /** The first three categorical colors, light values. */
   swatches: string[];
   /** The parsed theme, or null when it is not selectable. */
@@ -47,6 +49,7 @@ export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
         name: meta.name,
         builtIn: false,
         selectable: false,
+        unreadable: meta.status === 'newer' ? 'newer' : 'damaged',
         swatches: [],
         theme: null,
       };
@@ -121,6 +124,7 @@ function listed(theme: StudioTheme, builtIn: boolean): ListedTheme {
     name: theme.name,
     builtIn,
     selectable: true,
+    unreadable: null,
     swatches: resolveTheme(theme.config).colors.categorical.slice(0, 3),
     theme,
   };

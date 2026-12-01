@@ -76,16 +76,22 @@ it('lists built-ins in their fixed order then stored themes by name with light s
   expect(listing.failed).toBe(false);
   expect(listing.themes.map(({ id }) => id)).toEqual([...BUILT_IN_IDS, 'alpha', 'zulu']);
   expect(
-    listing.themes
-      .slice(0, 4)
-      .map(({ builtIn, selectable, theme }) => ({ builtIn, selectable, theme })),
-  ).toEqual(BUILT_IN_THEMES.map((theme) => ({ builtIn: true, selectable: true, theme })));
+    listing.themes.slice(0, 4).map(({ builtIn, selectable, unreadable, theme }) => ({
+      builtIn,
+      selectable,
+      unreadable,
+      theme,
+    })),
+  ).toEqual(
+    BUILT_IN_THEMES.map((theme) => ({ builtIn: true, selectable: true, unreadable: null, theme })),
+  );
   expect(listing.themes.slice(4)).toEqual(
     [alpha, zulu].map((theme) => ({
       id: theme.id,
       name: theme.name,
       builtIn: false,
       selectable: true,
+      unreadable: null,
       theme,
       swatches: ['#112233', '#445566', '#778899'],
     })),
@@ -94,33 +100,32 @@ it('lists built-ins in their fixed order then stored themes by name with light s
   expect(warn.mock.calls).toEqual([]);
 });
 
-it('keeps damaged and future themes listed without making them selectable', async () => {
+it.each([
+  'damaged',
+  'newer',
+] as const)('lists a %s theme with its unreadable status', async (status) => {
   const { store, factory, warn, error } = await setup();
-  await seed(factory, custom('damaged-list', 'Damaged'), '{invalid');
-  await seed(factory, custom('newer-list', 'Newer'), '{"version":2}');
+  const theme = custom(`${status}-list`, status);
+  await seed(factory, theme, status === 'damaged' ? '{invalid' : '{"version":2}');
   const first = await listThemes(store);
   expect(await listThemes(store)).toEqual(first);
   expect(first.themes.slice(4)).toEqual([
     {
-      id: 'damaged-list',
-      name: 'Damaged',
+      id: theme.id,
+      name: theme.name,
       builtIn: false,
       selectable: false,
-      swatches: [],
-      theme: null,
-    },
-    {
-      id: 'newer-list',
-      name: 'Newer',
-      builtIn: false,
-      selectable: false,
+      unreadable: status,
       swatches: [],
       theme: null,
     },
   ]);
   expect(warn.mock.calls).toEqual([
-    ['The theme “damaged-list” is damaged.'],
-    ['The theme “newer-list” was saved by a newer version of OpenStudio.'],
+    [
+      status === 'damaged'
+        ? `The theme “${theme.id}” is damaged.`
+        : `The theme “${theme.id}” was saved by a newer version of OpenStudio.`,
+    ],
   ]);
   expect(error.mock.calls).toEqual([]);
 });
