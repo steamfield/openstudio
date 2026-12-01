@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { chartHash, type EditorRoute } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
+import type { ThemeAssets } from '../themes/theme-library';
 import { AuthoringDrafts } from './AuthoringDrafts';
 import { useAutosave } from './autosave';
 import type { PreviewHandle, SupportedSpec } from './canvas/Preview';
@@ -64,6 +65,7 @@ export interface EditorApi extends EditorCommands {
   state: EditorState;
   /** First families that are not bundled and themeAssets cannot resolve; feeds Publish’s fallback notice. */
   missingFontFamilies: string[];
+  themeFonts: ThemeAssets | null;
   /** Sends an action to the reducer. */
   dispatch: Dispatch<EditorAction>;
   /** The id of the open chart. */
@@ -190,7 +192,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   const previewRef = useRef<PreviewHandle | null>(null);
   const { store, unavailableReason, location: storeLocation } = useChartStore();
   const { themes } = useThemeStore();
-  const missingFontFamilies = useThemeFonts(themes, state.history.present);
+  const themeFonts = useThemeFonts(themes, state.history.present);
   const navigate = useCallback(
     (next: EditorRoute) => {
       const hash = chartHash(chartId, next);
@@ -295,7 +297,8 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     state,
     dispatch,
     chartId,
-    missingFontFamilies,
+    missingFontFamilies: themeFonts?.missingFamilies ?? [],
+    themeFonts,
     route,
     navigate,
     previewRef,

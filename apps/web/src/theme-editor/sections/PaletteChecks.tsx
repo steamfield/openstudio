@@ -28,8 +28,8 @@ export function PaletteChecks({
       ))
     : undefined;
   return (
-    <div className="min-w-0 flex-1 [&>div]:grid-cols-[1rem_minmax(0,1fr)] [&>div]:gap-y-0 [&>div>p]:col-span-2 [&>div>p]:col-start-1 [&>div>p]:pb-1">
-      <Field label={String(index + 1)} help={help}>
+    <div className="palette-checks">
+      <Field label={String(index + 1)} layout="index" help={help}>
         {children}
       </Field>
     </div>

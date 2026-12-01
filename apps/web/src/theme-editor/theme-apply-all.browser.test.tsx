@@ -445,7 +445,7 @@ test('keeps a chart snapshot changed since confirmation and names it for review'
   expect(await store.get(before.meta.id)).toEqual(external);
 });
 
-test('going back finishes the chart in progress, stops before the next claim, and releases every lock', async () => {
+test('going back before a blocked read completes stops updates and releases every lock', async () => {
   const studio = await renderStudio({
     project: named('A chart'),
     charts: [named('B chart'), named('C chart')],
@@ -472,7 +472,7 @@ test('going back finishes the chart in progress, stops before the next claim, an
   history.back();
   await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
   await release();
-  // This queued lock is granted after the chart in progress has finished and released its claim.
+  // The queued lock is granted after the cancelled run releases its claim.
   await navigator.locks.request(`openstudio.chart.${first.meta.id}`, () => {});
   const names = before.map(({ meta }) => `openstudio.chart.${meta.id}`);
   await expect
@@ -486,8 +486,7 @@ test('going back finishes the chart in progress, stops before the next claim, an
   const after = await records(store);
   for (const original of before) {
     const actual = after.find(({ meta }) => meta.id === original.meta.id);
-    if (original.meta.title === 'A chart') expectUpdated(actual, original, changed);
-    else expect(actual).toEqual(original);
+    expect(actual).toEqual(original);
   }
 });
 
@@ -626,4 +625,53 @@ test('library events read only the named theme chart and ignore unrelated chart 
     .element(studio.getByRole('button', { name: 'Apply to all charts', exact: true }))
     .not.toBeInTheDocument();
   expect(reads).toEqual([target.meta.id]);
+});
+
+test('reports a different theme with identical settings as changed since confirmation', async () => {
+  const studio = await renderStudio({
+    project: named('Changed chart'),
+    themes: { stored: [changed] },
+    hash: '#/themes/herald',
+  });
+  const { store } = await openStore();
+  const [before] = await records(store);
+  const dialog = await confirm(studio, 'Herald', 1);
+  const external = await saveChartTheme(store, before.meta.id, {
+    ...changed,
+    id: 'other',
+    name: 'Other',
+  });
+  await dialog.getByRole('button', { name: 'Apply to charts', exact: true }).click();
+  await result(
+    studio,
+    'Updated 0 charts.Changed since confirmation: Changed chart. Review them and apply again.',
+  );
+  expect(await store.get(before.meta.id)).toEqual(external);
+});
+
+test('leaving while a chart read is blocked does not update it', async () => {
+  const studio = await renderStudio({
+    project: named('Blocked chart'),
+    themes: { stored: [changed] },
+    hash: '#/',
+  });
+  const { store } = await openStore();
+  const before = await records(store);
+  location.hash = '#/themes/herald';
+  const dialog = await confirm(studio, 'Herald', 1);
+  const release = await holdChartWrites();
+  onTestFinished(release);
+  await dialog.getByRole('button', { name: 'Apply to charts', exact: true }).click();
+  await expect
+    .poll(async () =>
+      (await navigator.locks.query()).held?.some(
+        (lock) => lock.name === `openstudio.chart.${before[0].meta.id}`,
+      ),
+    )
+    .toBe(true);
+  history.back();
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await release();
+  await navigator.locks.request(`openstudio.chart.${before[0].meta.id}`, () => {});
+  expect(await records(store)).toEqual(before);
 });

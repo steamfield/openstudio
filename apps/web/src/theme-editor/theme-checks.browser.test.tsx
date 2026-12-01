@@ -72,6 +72,13 @@ test('a dark-only flag names the mode', async () => {
   await expect
     .element(studio.getByRole('button', { name: 'Colors 2 categorical, 1 flag', exact: true }))
     .toBeVisible();
+  await studio.getByRole('textbox', { name: 'Background', exact: true }).fill('#fffdf9');
+  await studio.userEvent.tab();
+  await expect
+    .element(palette.getByRole('textbox', { name: 'Color 1', exact: true }))
+    .toHaveAccessibleDescription(
+      'Low contrast in dark mode, 2.6:1 on the background. Fine for bars and areas, too faint for text.',
+    );
 });
 
 test('a built-in theme shows all its flags while its palette is read-only', async () => {
@@ -93,4 +100,20 @@ test('a built-in theme shows all its flags while its palette is read-only', asyn
   await expect
     .element(studio.getByRole('button', { name: 'Colors 6 categorical, 6 flags', exact: true }))
     .toBeVisible();
+});
+
+test('each swatch number sits beside its color and the warning runs below both', async () => {
+  const studio = await editor();
+  await paste(studio, '#555555 #4170cb');
+  const palette = studio.getByRole('grid', { name: 'Categorical palette, in order', exact: true });
+  const label = await palette.getByText('1', { exact: true }).findElement();
+  const input = await palette.getByRole('textbox', { name: 'Color 1', exact: true }).findElement();
+  const warning = await palette.getByText(/Low contrast in dark mode/).findElement();
+  const labelBox = label.getBoundingClientRect();
+  const inputBox = input.getBoundingClientRect();
+  const warningBox = warning.getBoundingClientRect();
+  expect(labelBox.right).toBeLessThanOrEqual(inputBox.left);
+  expect(labelBox.bottom).toBeGreaterThan(inputBox.top);
+  expect(warningBox.top).toBeGreaterThanOrEqual(inputBox.bottom);
+  expect(warningBox.left).toBeLessThanOrEqual(labelBox.left);
 });

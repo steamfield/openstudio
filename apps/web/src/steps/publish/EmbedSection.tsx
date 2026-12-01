@@ -13,7 +13,7 @@ import { GetTheData } from './GetTheData';
 
 /** Uses the published spec, so neither preview-year nor image controls alter the embed. */
 export function EmbedSection(): JSX.Element {
-  const { state, hasData, primaryAction, downloadEmbed, openTestEmbed } = useEditor();
+  const { state, hasData, primaryAction, downloadEmbed, openTestEmbed, themeFonts } = useEditor();
   const project = state.history.present;
   const darkMode = darkModeOf(project);
   const [siteAddress, setSiteAddress] = useState(readSiteAddress);
@@ -26,6 +26,7 @@ export function EmbedSection(): JSX.Element {
   }>();
   const [measurement, setMeasurement] = useState<{
     chart: typeof chart;
+    fonts: typeof themeFonts;
     height?: number;
     error?: string;
   }>();
@@ -44,33 +45,43 @@ export function EmbedSection(): JSX.Element {
   const standingRefusal = typeof documentResult === 'string' ? documentResult : undefined;
   const slug = embedSlug(project);
   useEffect(() => {
-    if (code !== 'iframe' || !chart || !hasData || state.renderError !== null) return;
+    if (code !== 'iframe' || !chart || !hasData || state.renderError !== null || !themeFonts)
+      return;
     const controller = new AbortController();
     void measureImage(chart.spec, DEFAULT_IMAGE_OPTIONS, state.width, controller.signal, {
       darkMode: exportDarkMode(darkMode),
+      fonts: themeFonts.fonts,
     }).then(
       (size) => {
-        if (!controller.signal.aborted) setMeasurement({ chart, height: size.height });
+        if (!controller.signal.aborted)
+          setMeasurement({ chart, fonts: themeFonts, height: size.height });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         console.error(`Could not measure iframe for ${slug} at ${state.width}px.`, error);
         setMeasurement({
           chart,
+          fonts: themeFonts,
           error: 'The iframe height could not be measured. Use Responsive, or try again.',
         });
       },
     );
     return () => controller.abort();
-  }, [code, chart, hasData, state.renderError, state.width, slug, darkMode]);
+  }, [code, chart, hasData, state.renderError, state.width, slug, darkMode, themeFonts]);
   const height =
-    measurement?.chart === chart && measurement.height !== undefined
+    measurement?.chart === chart &&
+    measurement.fonts === themeFonts &&
+    themeFonts !== null &&
+    measurement.height !== undefined
       ? measurement.height + (chart?.getTheData ? DATA_LINK_ROW_HEIGHT : 0)
       : undefined;
   const refusal =
     standingRefusal ?? (feedback?.project === project ? feedback.download : undefined);
   const testMessage = feedback?.project === project ? feedback.test : undefined;
-  const measurementError = measurement?.chart === chart ? measurement.error : undefined;
+  const measurementError =
+    measurement?.chart === chart && measurement.fonts === themeFonts
+      ? measurement.error
+      : undefined;
   const snippetTitle = chart?.title;
   const snippets = useMemo(
     () =>
