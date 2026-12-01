@@ -5,15 +5,19 @@ import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { formatRef, parseRef, refLabel } from '@openstudio/core/chart-ref';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
+import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
 import { changeSection } from '../steps/visualize/change-section';
 import { Button, Field, Notice, Select, TextField } from '../ui';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
+import { useKeyPresent } from './key-present';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
 import { useAssistant } from './useAssistant';
 import { useFinishSignIn } from './useSignIn';
+
+const loadNewChartSuggest = () => import('./NewChartSuggest');
 
 /** What the shell passes the panel. */
 export interface AssistantPanelProps {
@@ -25,6 +29,7 @@ export interface AssistantPanelProps {
 /** Renders the assistant panel region using the open chart's session. */
 export default function AssistantPanel({ onClose, isOpen = true }: AssistantPanelProps) {
   const { view, session } = useAssistant();
+  const keyPresent = useKeyPresent();
   const editor = useEditor();
   const [draft, setDraft] = useState('');
   const [checks, setChecks] = useState<string[]>();
@@ -117,6 +122,11 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
           />
         </div>
       )}
+      {!connecting &&
+        keyPresent &&
+        !view.readOnly &&
+        editor.route.name === 'data' &&
+        editor.hasData && <LazySurface load={loadNewChartSuggest} props={{ view, session }} />}
       {!connecting && (connected || hasTranscript) && (
         <Conversation
           entries={view.transcript.entries}
