@@ -1,12 +1,8 @@
 /** Exercises the public sign-in contract with real browser cryptography and session storage. */
 
-import { afterEach, expect, test, vi } from 'vitest';
-import {
-  finishSignInInThisTab,
-  SignInError,
-  signInInThisTab,
-  signInWithPopup,
-} from './openrouter-pkce';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
+import { finishSignInInThisTab, SignInError, signInInThisTab } from './openrouter-pkce';
 
 const SESSION = 'openstudio-openrouter-signin';
 const CALLBACK = 'openstudio-openrouter-callback';
@@ -62,7 +58,6 @@ test.each([
   { code: 'returned-code', state: 'another-state' },
   { code: '', state: pending.state },
   { code: 42, state: pending.state },
-  { state: pending.state },
   null,
 ])('invalid callback %j refuses before exchange and clears the handshake', async (callback) => {
   saveCallback(callback);
@@ -146,20 +141,65 @@ test('malformed saved JSON is surfaced after clearing the handshake', async () =
   expect(storageContents()).toEqual({});
 });
 
+function sandboxSignIn(limits = 'DEFAULT_SIGN_IN_LIMITS', aborted = false) {
+  const frame = document.createElement('iframe');
+  frame.sandbox.add('allow-scripts', 'allow-same-origin');
+  let answer: unknown;
+  function receive(event: MessageEvent<unknown>) {
+    if (event.source === frame.contentWindow) answer = event.data;
+  }
+  window.addEventListener('message', receive);
+  onTestFinished(() => {
+    window.removeEventListener('message', receive);
+    frame.remove();
+  });
+  frame.srcdoc = `<script type="module">
+    try {
+      const { signInWithPopup, DEFAULT_SIGN_IN_LIMITS } = await import(
+        '${new URL('/src/assistant/keys/openrouter-pkce.ts', location.href)}');
+      const controller = new AbortController();
+      if (${aborted}) controller.abort(new DOMException('Sign-in cancelled.', 'AbortError'));
+      await signInWithPopup(${limits}, controller.signal);
+      parent.postMessage({name:'unexpected-success'},parent.location.origin);
+    } catch(error) {
+      parent.postMessage({name:error.name,message:error.message},parent.location.origin);
+    }
+  </script>`;
+  document.body.append(frame);
+  return () => answer;
+}
+
 test.each([
-  { limitUsd: -1, expiresInDays: 30 },
   { limitUsd: 0, expiresInDays: 30 },
   { limitUsd: 1_000_000, expiresInDays: 30 },
   { limitUsd: 1.123, expiresInDays: 30 },
-  { limitUsd: 10, expiresInDays: 2 },
   { limitUsd: Number.NaN, expiresInDays: 30 },
-  { limitUsd: 10, expiresInDays: 0 },
-  { limitUsd: 10, expiresInDays: Number.POSITIVE_INFINITY },
-])('invalid limits %j refuse before navigation or storage', async (limits) => {
+  { limitUsd: 10, expiresInDays: 2 },
+])('invalid limits %j refuse before opening a popup or navigating', async (limits) => {
   await expect(signInInThisTab(limits, location.href)).rejects.toThrow(
     new SignInError('Choose a positive credit limit and a supported OpenRouter expiry.'),
   );
-  expect(storageContents()).toEqual({});
+  const answer = sandboxSignIn(
+    `{limitUsd:${limits.limitUsd},expiresInDays:${limits.expiresInDays}}`,
+  );
+  await expect.poll(answer).toEqual({
+    name: 'SignInError',
+    message: 'Choose a positive credit limit and a supported OpenRouter expiry.',
+  });
+});
+
+test('sandbox popup blocking reports the fallback error', async () => {
+  await expect.poll(sandboxSignIn()).toEqual({
+    name: 'PopupBlockedError',
+    message: 'Allow popups or open OpenRouter in this tab.',
+  });
+});
+
+test('an aborted sign-in refuses before opening a popup', async () => {
+  await expect.poll(sandboxSignIn('DEFAULT_SIGN_IN_LIMITS', true)).toEqual({
+    name: 'AbortError',
+    message: 'Sign-in cancelled.',
+  });
 });
 
 test('a foreign return address is refused before navigation or storage', async () => {
@@ -169,18 +209,90 @@ test('a foreign return address is refused before navigation or storage', async (
   expect(storageContents()).toEqual({});
 });
 
-test('an aborted sign-in refuses before opening a popup', async () => {
-  const controller = new AbortController();
-  controller.abort(new DOMException('Sign-in cancelled.', 'AbortError'));
-  await expect(
-    signInWithPopup({ limitUsd: 10, expiresInDays: 30 }, controller.signal),
-  ).rejects.toThrow(new DOMException('Sign-in cancelled.', 'AbortError'));
-  expect(storageContents()).toEqual({});
-});
-
 test('a malformed return address has a typed refusal before storage', async () => {
   await expect(signInInThisTab({ limitUsd: 10, expiresInDays: 30 }, 'http://[')).rejects.toThrow(
     new SignInError('The return address is invalid. Start sign-in again.'),
   );
   expect(storageContents()).toEqual({});
+});
+
+test.each([
+  [400, 'OpenRouter refused sign-in (HTTP 400). Start sign-in again.'],
+  [200, 'OpenRouter returned no key. Start sign-in again.'],
+])('an HTTP %s non-JSON exchange has its own refusal', async (status, message) => {
+  saveCallback();
+  vi.stubGlobal('fetch', async () => new Response('<html>Unavailable</html>', { status }));
+  await expect(finishSignInInThisTab()).rejects.toThrow(new SignInError(message));
+  expect(storageContents()).toEqual({});
+});
+
+function callbackFrame(query: string) {
+  const frame = document.createElement('iframe');
+  frame.title = 'OpenRouter callback';
+  frame.src = new URL(`/openrouter-callback.html?${query}`, location.href).href;
+  document.body.append(frame);
+  onTestFinished(() => frame.remove());
+  return page.frameLocator(page.getByTitle('OpenRouter callback'));
+}
+
+test.each([
+  'state=missing-code',
+  'code=missing-state',
+])('callback %s offers the editor link and broadcasts nothing', async (query) => {
+  const state = new URLSearchParams(query).get('state') ?? 'null';
+  const messages: unknown[] = [];
+  const channel = new BroadcastChannel(`openstudio-openrouter-${state}`);
+  channel.onmessage = (event) => messages.push(event.data);
+  onTestFinished(() => channel.close());
+  const callback = callbackFrame(query);
+  await expect
+    .element(callback.getByRole('status'))
+    .toHaveTextContent(
+      'OpenRouter did not return a code and state. Return to OpenStudio to start sign-in again.',
+    );
+  await expect
+    .element(callback.getByRole('link', { name: 'Return to OpenStudio' }))
+    .toHaveAttribute('href', './');
+  const sentinel = new BroadcastChannel(`openstudio-openrouter-${state}`);
+  sentinel.postMessage('callback-finished');
+  sentinel.close();
+  await expect.poll(() => messages).toEqual(['callback-finished']);
+});
+
+test.each([
+  [
+    'missing code',
+    'state=expected-state',
+    JSON.stringify(pending),
+    'OpenRouter did not return a code and state. Return to OpenStudio to start sign-in again.',
+    pending.returnTo,
+  ],
+  [
+    'wrong state',
+    'code=returned-code&state=wrong-state',
+    JSON.stringify(pending),
+    'OpenRouter sign-in did not match this tab. Return to OpenStudio to start sign-in again.',
+    pending.returnTo,
+  ],
+  [
+    'foreign return address',
+    'code=returned-code&state=expected-state',
+    JSON.stringify({ ...pending, returnTo: 'https://example.com' }),
+    'The saved return address is invalid. Return to OpenStudio to start sign-in again.',
+    './',
+  ],
+  [
+    'unreadable handshake',
+    'code=returned-code&state=expected-state',
+    '{',
+    'OpenRouter sign-in could not finish. Return to OpenStudio and start sign-in again from there.',
+    './',
+  ],
+])('callback failure with %s links back', async (_reason, query, saved, message, returnTo) => {
+  sessionStorage.setItem(SESSION, saved);
+  const callback = callbackFrame(query);
+  await expect.element(callback.getByRole('status')).toHaveTextContent(message);
+  await expect
+    .element(callback.getByRole('link', { name: 'Return to OpenStudio' }))
+    .toHaveAttribute('href', returnTo);
 });

@@ -11,7 +11,8 @@ const EXPIRATIONS: Readonly<Record<number, string>> = {
   180: '180-days',
   365: '1-year',
 };
-const DEFAULT_LIMITS = { limitUsd: 10, expiresInDays: 30 };
+/** The setup card’s initial credit limit and expiry, which the author can change. */
+export const DEFAULT_SIGN_IN_LIMITS: SignInLimits = { limitUsd: 10, expiresInDays: 30 };
 
 /** The prefilled credit limit and lifetime the author can change at OpenRouter. */
 export interface SignInLimits {
@@ -74,19 +75,23 @@ function readSavedJson(text: string): unknown {
   }
 }
 
-async function authorizationUrl(limits: SignInLimits, pending: PendingSignIn): Promise<URL> {
+function validateLimits(limits: SignInLimits): void {
   if (
     !limits ||
     !Number.isFinite(limits.limitUsd) ||
     limits.limitUsd <= 0 ||
     limits.limitUsd >= 1_000_000 ||
     Math.round(limits.limitUsd * 100) / 100 !== limits.limitUsd ||
-    !Number.isFinite(limits.expiresInDays) ||
-    limits.expiresInDays <= 0 ||
     !EXPIRATIONS[limits.expiresInDays]
   ) {
     throw new SignInError('Choose a positive credit limit and a supported OpenRouter expiry.');
   }
+}
+
+async function authorizationUrl(
+  limits: SignInLimits,
+  pending: Pick<PendingSignIn, 'verifier' | 'state'>,
+): Promise<URL> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pending.verifier));
   const url = new URL('https://openrouter.ai/auth');
   url.search = new URLSearchParams({
@@ -101,6 +106,19 @@ async function authorizationUrl(limits: SignInLimits, pending: PendingSignIn): P
   return url;
 }
 
+async function readExchangeResponse(response: Response): Promise<unknown> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    const message = response.ok
+      ? 'OpenRouter returned no key. Start sign-in again.'
+      : `OpenRouter refused sign-in (HTTP ${response.status}). Start sign-in again.`;
+    throw new SignInError(message, { cause });
+  }
+}
+
 async function exchange(code: string, verifier: string, signal?: AbortSignal): Promise<string> {
   const response = await fetch('https://openrouter.ai/api/v1/auth/keys', {
     method: 'POST',
@@ -108,7 +126,7 @@ async function exchange(code: string, verifier: string, signal?: AbortSignal): P
     body: JSON.stringify({ code, code_verifier: verifier, code_challenge_method: 'S256' }),
     signal,
   });
-  const body = readSavedJson(await response.text());
+  const body = await readExchangeResponse(response);
   if (!response.ok) {
     const message =
       body &&
@@ -166,19 +184,22 @@ function waitForCode(
 
 /**
  * Opens sign-in while the click still has browser activation, then returns the exchanged key.
+ * @remarks The promise settles only on a code or abort. A closed popup cannot be detected:
+ * COOP severs the opener, making popup.closed read true. The caller must offer Cancel
+ * and abort before starting another sign-in.
  * @throws {PopupBlockedError} When the browser blocks the popup.
  * @throws {SignInError} When limits or the provider response are invalid, unreadable, or refused.
- * @throws {DOMException} When aborted or browser cryptography fails.
+ * @throws {DOMException} When aborted, browser storage is unavailable, or cryptography fails.
  * @throws {TypeError} When networking fails.
  */
-export async function signInWithPopup(
-  limits: SignInLimits = DEFAULT_LIMITS,
-  signal: AbortSignal,
-): Promise<string> {
+export async function signInWithPopup(limits: SignInLimits, signal: AbortSignal): Promise<string> {
   signal.throwIfAborted();
+  validateLimits(limits);
+  sessionStorage.removeItem(SESSION);
+  sessionStorage.removeItem(CALLBACK);
   const popup = window.open('about:blank', '_blank', 'popup,width=600,height=760');
   if (!popup) throw new PopupBlockedError('Allow popups or open OpenRouter in this tab.');
-  const pending = { verifier: randomToken(), state: randomToken(), returnTo: location.href };
+  const pending = { verifier: randomToken(), state: randomToken() };
   const channel = new BroadcastChannel(CHANNEL + pending.state);
   try {
     const url = await authorizationUrl(limits, pending);
@@ -197,10 +218,8 @@ export async function signInWithPopup(
  * @throws {SignInError} When limits or the return URL are invalid.
  * @throws {DOMException} When storage or browser cryptography is unavailable.
  */
-export async function signInInThisTab(
-  limits: SignInLimits = DEFAULT_LIMITS,
-  returnTo: string,
-): Promise<void> {
+export async function signInInThisTab(limits: SignInLimits, returnTo: string): Promise<void> {
+  validateLimits(limits);
   let destination: URL;
   try {
     destination = new URL(returnTo, location.href);
