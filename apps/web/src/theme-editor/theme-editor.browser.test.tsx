@@ -63,6 +63,9 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
         'Description size',
         'Notes and source size',
         'Axis labels size',
+        'Height',
+        'Logo description',
+        'Source prefix',
         'Background',
         'Text',
         'Grid lines',
@@ -72,7 +75,13 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
         'Space between chart and footer',
       ].map((name) => ({ name, disabled: true })),
     ]);
-  for (const name of ['Font', 'Title weight', 'Description weight', 'Notes and source weight'])
+  for (const name of [
+    'Font',
+    'Title weight',
+    'Description weight',
+    'Notes and source weight',
+    'Position',
+  ])
     await expect.element(select(settings, name)).toBeDisabled();
   for (let i = 1; i <= 6; i++) {
     await expect
@@ -87,6 +96,13 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
   await expect
     .element(settings.getByText('Drop WOFF2 files here', { exact: true }))
     .not.toBeInTheDocument();
+  await expect
+    .element(settings.getByText('Drop a PNG or SVG logo here', { exact: true }))
+    .not.toBeInTheDocument();
+  for (const name of ['Choose logo', 'Remove logo'])
+    await expect
+      .element(settings.getByRole('button', { name, exact: true }))
+      .not.toBeInTheDocument();
   await expect
     .element(settings.getByRole('switch', { name: 'Include OpenChart attribution', exact: true }))
     .toBeDisabled();
