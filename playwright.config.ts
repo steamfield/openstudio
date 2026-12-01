@@ -73,12 +73,26 @@ export default {
   webServer: localOnly
     ? undefined
     : {
-        command: 'bun run build && node scripts/serve-dist.mjs',
+        command: `set -eu
+if [ -z "\${STUDIO_TEST_DIST:-}" ]; then
+  run_folder="$(mktemp -d "\${TMPDIR:-/tmp}/openstudio-static-assets.XXXXXX")"
+  export STUDIO_TEST_DIST="$run_folder/web"
+  trap 'rm -rf "$run_folder"' EXIT
+  trap 'exit 0' INT TERM
+fi
+# Vite's chunk hashes depend on cwd; match bun run build.
+(
+  cd apps/web
+  bunx vite build --outDir "$STUDIO_TEST_DIST"
+  node ../../packages/embed/scripts/build-embed.mjs "$STUDIO_TEST_DIST/embed"
+)
+node scripts/serve-dist.mjs`,
         env: {
           STUDIO_CSP_SCRIPT_SRC: process.env.STUDIO_TEST_BASE_PATH ? origin : "'self'",
         },
         url: origin,
         reuseExistingServer: false,
+        gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
         timeout: 120_000,
       },
 } satisfies Config<ProjectOptions, PlaywrightWorkerOptions>;

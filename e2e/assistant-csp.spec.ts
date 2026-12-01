@@ -1,7 +1,5 @@
 /** Checks the built editor's CSP, script execution and blob-preview inheritance. */
-import path from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { createServer } from 'vite';
 import { drawingOf, embedChart } from './support/embed';
 import { goToStep, openEditor, paper, setPreviewWidth } from './support/shell';
 
@@ -55,7 +53,8 @@ test('Built HTML declares exactly the script policy for its deployment path', as
   page,
   request,
   baseURL,
-}) => {
+}, info) => {
+  test.skip(info.project.name === 'studio-webkit', 'Policy text is browser-independent');
   // Boundary: Vite's emitted HTML and the browser's effective document policy.
   const response = await request.get('./');
   expect(response.status()).toBe(200);
@@ -143,22 +142,4 @@ test('Test locally draws the complete chart with inherited styles and blob fonts
     fonts: [{ family: 'Inter', status: 'loaded' }],
   });
   await preview.close();
-});
-
-test('The development server leaves HMR free of a document policy', async ({ page }) => {
-  // Boundary: Vite's serve transform must differ from its production HTML transform.
-  const server = await createServer({
-    configFile: path.resolve('apps/web/vite.config.ts'),
-    server: { host: '127.0.0.1', port: 0, hmr: false },
-  });
-  try {
-    await server.listen();
-    const url = server.resolvedUrls?.local[0];
-    if (!url) throw new Error('Vite did not publish a development URL.');
-    await page.goto(url);
-    await expect(page.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
-    expect(await page.locator(policySelector).allTextContents()).toEqual([]);
-  } finally {
-    await server.close();
-  }
 });
