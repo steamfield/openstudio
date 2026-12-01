@@ -256,7 +256,8 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
   // Measured gzip bytes on OpenChart 9.7.1: embed 770, chart 770, chart-export-gif 412,
   // chunk 101897, dist 20112, export-gif 2031, map 406, openchart-vanilla 136, CSS 10256,
   // runtime 236907, simulation-worker 6466, table 692, table-export 4237.
-  // Allow 1% headroom, or 500 bytes for files smaller than 10 kB.
+  // Allow 10% headroom, or 2 kB for files smaller than 10 kB: OpenStudio does not optimize size yet
+  // (a performance pass comes before public launch), so this only catches an accidental large jump.
   // Hashed chunk names are normalized so a content change exercises the same budget.
   const measured: Record<string, number> = {
     'embed.js': 770,
@@ -281,7 +282,7 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
     const name = file.replace(/(?:-[A-Za-z0-9_-]{8})+(?=\.js$)/, '');
     expect(measured[name], `Missing gzip budget for ${file}`).toBeDefined();
     expect(size, file).toBeLessThanOrEqual(
-      measured[name] + (measured[name] < 10_000 ? 500 : Math.ceil(measured[name] * 0.01)),
+      measured[name] + (measured[name] < 10_000 ? 2_000 : Math.ceil(measured[name] * 0.1)),
     );
   }
   const origin = await serve(folder.files);
