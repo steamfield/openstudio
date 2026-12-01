@@ -1,13 +1,20 @@
-import { resolveTheme } from '@opendata-ai/openchart-core';
-import { useMemo, useState } from 'react';
+import {
+  adaptTheme,
+  resolveTheme,
+  type ThemeConfig,
+  type TokenValue,
+} from '@opendata-ai/openchart-core';
+import { useMemo, useRef, useState } from 'react';
 import {
   Button,
   ColorField,
   type ColorFieldProps,
   Dialog,
   Field,
+  PalettePicker,
   ReorderList,
   Section,
+  Segmented,
   TextArea,
 } from '../../ui';
 import type { ThemeSectionProps } from './types';
@@ -17,6 +24,32 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
     ? { categorical: theme.config.colors }
     : theme.config.colors;
   const palette = colorConfig?.categorical ?? resolved.colors.categorical;
+  const ramps = { ...resolved.colors.sequential, ...colorConfig?.sequential };
+  const defaultRamp = resolved.colors.defaultSequential;
+  const stops = ramps[defaultRamp] ?? [];
+  const customDark = stops.some((stop) => typeof stop !== 'string');
+  const darkStops = adaptTheme(resolved).colors.sequential[defaultRamp] ?? [];
+  const origins = useRef({
+    id: theme.id,
+    ramps: new Map<string, { hadRamp: boolean; hadColors: boolean }>(),
+  });
+  if (origins.current.id !== theme.id) origins.current = { id: theme.id, ramps: new Map() };
+  function changeRamp(next: TokenValue[] | undefined) {
+    const sequential = { ...colorConfig?.sequential };
+    if (next) sequential[defaultRamp] = next;
+    else delete sequential[defaultRamp];
+    const colors = { ...colorConfig };
+    if (Object.keys(sequential).length) colors.sequential = sequential;
+    else delete colors.sequential;
+    const config: ThemeConfig = { ...theme.config, colors };
+    if (!Object.keys(colors).length && origins.current.ramps.get(defaultRamp)?.hadColors === false)
+      delete config.colors;
+    onChange({ ...theme, config });
+  }
+  const defaultColors = { ...colorConfig };
+  delete defaultColors.defaultSequential;
+  const inheritedDefault = resolveTheme({ ...theme.config, colors: defaultColors }).colors
+    .defaultSequential;
   const paletteKey = JSON.stringify(palette);
   const [rowState, setRowState] = useState<{ key: string; ids: string[] }>(() => ({
     key: paletteKey,
@@ -166,9 +199,82 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
           Paste hex values
         </Button>
       </div>
-      <Field label="Dark variant">
+      <Field label="Categorical dark variant">
         <span className="type-body text-ink-2">Made from these colors</span>
       </Field>
+      <Field label="Default ramp" layout="stack">
+        <PalettePicker
+          label="Default ramp"
+          value={defaultRamp}
+          isDisabled={disabled}
+          options={Object.entries(ramps).map(([name, ramp]) => ({
+            id: name,
+            name,
+            colors: ramp.map((stop) => (typeof stop === 'string' ? stop : stop.light)),
+            meta: ramp.some((stop) => typeof stop !== 'string') ? 'Custom dark' : undefined,
+          }))}
+          onChange={(name) => {
+            if (!Object.hasOwn(ramps, name)) return;
+            const colors = { ...colorConfig };
+            if (name === inheritedDefault) delete colors.defaultSequential;
+            else colors.defaultSequential = name;
+            const config: ThemeConfig = { ...theme.config, colors };
+            if (!Object.keys(colors).length) delete config.colors;
+            onChange({ ...theme, config });
+          }}
+        />
+      </Field>
+      <Field label="Sequential dark variant" layout="stack">
+        <Segmented
+          label="Sequential dark variant"
+          value={customDark ? 'custom' : 'derived'}
+          options={[
+            { value: 'derived', label: 'Made from these colors' },
+            { value: 'custom', label: 'Custom' },
+          ]}
+          isDisabled={disabled || stops.length === 0}
+          wrap
+          onChange={(mode) => {
+            if (mode === 'custom')
+              origins.current.ramps.set(defaultRamp, {
+                hadRamp: Object.hasOwn(colorConfig?.sequential ?? {}, defaultRamp),
+                hadColors: theme.config.colors !== undefined,
+              });
+            const hadRamp =
+              origins.current.ramps.get(defaultRamp)?.hadRamp ??
+              Object.hasOwn(colorConfig?.sequential ?? {}, defaultRamp);
+            changeRamp(
+              mode === 'derived' && !hadRamp
+                ? undefined
+                : stops.map((stop, index) => {
+                    const light = typeof stop === 'string' ? stop : stop.light;
+                    return mode === 'derived'
+                      ? light
+                      : { light, dark: typeof stop === 'string' ? darkStops[index] : stop.dark };
+                  }),
+            );
+          }}
+        />
+      </Field>
+      {customDark &&
+        stops.map((stop, index) => (
+          <Field label={`Dark stop ${index + 1}`} key={index}>
+            <ThemeColorField
+              label={`Dark stop ${index + 1}`}
+              value={typeof stop === 'string' ? darkStops[index] : stop.dark}
+              isDisabled={disabled}
+              onChange={(dark) =>
+                changeRamp(
+                  stops.map((current, position) =>
+                    position === index
+                      ? { light: typeof current === 'string' ? current : current.light, dark }
+                      : current,
+                  ),
+                )
+              }
+            />
+          </Field>
+        ))}
       <Dialog
         title="Paste hex values"
         isOpen={paste}

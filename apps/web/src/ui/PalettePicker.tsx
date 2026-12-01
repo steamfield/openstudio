@@ -1,13 +1,22 @@
 /** Palette selection contract for the Refine inspector. */
-import { Button, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
+import {
+  Button,
+  ListBox,
+  ListBoxItem,
+  Popover,
+  Select,
+  SelectValue,
+  Text,
+} from 'react-aria-components';
 import { useFieldContext } from './Field';
 import { Icon } from './Icon';
 
 /** Named color strips and the controlled palette choice. @throws Never. */
 export interface PalettePickerProps {
   label: string;
-  options: readonly { id: string; name: string; colors: readonly string[] }[];
+  options: readonly { id: string; name: string; colors: readonly string[]; meta?: string }[];
   value: string;
+  isDisabled?: boolean;
   onChange(id: string): void;
 }
 
@@ -25,13 +34,14 @@ function ColorStrip({ colors }: { colors: readonly string[] }) {
 }
 
 /** Chooses a named palette with mouse or keyboard. @throws Never. */
-export function PalettePicker({ label, options, value, onChange }: PalettePickerProps) {
+export function PalettePicker({ label, options, value, onChange, isDisabled }: PalettePickerProps) {
   const field = useFieldContext();
   const selected = options.find((option) => option.id === value);
   return (
     <Select
       aria-label={label}
       value={value}
+      isDisabled={isDisabled}
       onChange={(key) => {
         if (key !== null) onChange(String(key));
       }}
@@ -41,7 +51,7 @@ export function PalettePicker({ label, options, value, onChange }: PalettePicker
       isInvalid={field?.isInvalid}
       className="group w-full"
     >
-      <Button className="type-body flex h-control w-full cursor-pointer items-center gap-2 rounded-xs border border-line-control bg-canvas px-2 text-ink transition-chrome data-hovered:border-line-strong aria-expanded:border-line-strong group-data-invalid:border-danger data-focus-visible:focus-ring">
+      <Button className="type-body flex h-control w-full cursor-pointer items-center gap-2 rounded-xs border border-line-control bg-canvas px-2 text-ink transition-chrome data-hovered:border-line-strong aria-expanded:border-line-strong group-data-invalid:border-danger data-focus-visible:focus-ring data-disabled:cursor-not-allowed data-disabled:border-line data-disabled:bg-panel data-disabled:text-muted">
         {selected && <ColorStrip colors={selected.colors} />}
         <SelectValue className="min-w-0 flex-1 truncate text-left">
           {({ selectedText }) => selectedText}
@@ -58,7 +68,12 @@ export function PalettePicker({ label, options, value, onChange }: PalettePicker
               className="option-row text-ink-2 data-selected:border-accent data-selected:bg-panel data-focused:text-ink"
             >
               <ColorStrip colors={option.colors} />
-              <span>{option.name}</span>
+              <Text slot="label">{option.name}</Text>
+              {option.meta && (
+                <Text slot="description" className="type-caption ml-auto text-muted">
+                  {option.meta}
+                </Text>
+              )}
             </ListBoxItem>
           ))}
         </ListBox>

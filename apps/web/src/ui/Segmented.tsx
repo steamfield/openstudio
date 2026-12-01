@@ -24,8 +24,8 @@ export interface SegmentedProps<T extends string> {
   label: string;
   /** The segments, in order. */
   options: readonly SegmentedOption<T>[];
-  /** The selected segment's value. */
-  value: T;
+  /** The selected segment's value; null leaves every segment unselected. */
+  value: T | null;
   /** Called with the newly selected value. */
   onChange: (value: T) => void;
   /** Disables every segment. */

@@ -72,8 +72,29 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
         'Space between chart and footer',
       ].map((name) => ({ name, disabled: true })),
     ]);
-  for (const name of ['Font', 'Title weight', 'Description weight', 'Notes and source weight'])
+  for (const name of [
+    'Font',
+    'Title font',
+    'Title weight',
+    'Description weight',
+    'Notes and source weight',
+    'Default ramp',
+  ])
     await expect.element(select(settings, name)).toBeDisabled();
+  for (const name of ['Header alignment', 'Footer alignment']) {
+    const group = settings.getByRole('radiogroup', { name, exact: true });
+    for (const option of ['Left', 'Center', 'Right'])
+      await expect.element(group.getByRole('radio', { name: option, exact: true })).toBeDisabled();
+  }
+  const variant = settings.getByRole('radiogroup', {
+    name: 'Sequential dark variant',
+    exact: true,
+  });
+  for (const option of ['Made from these colors', 'Custom'])
+    await expect.element(variant.getByRole('radio', { name: option, exact: true })).toBeDisabled();
+  expect(await settings.getByRole('textbox', { name: /^Dark stop [0-9]+$/ }).elements()).toEqual(
+    [],
+  );
   for (let i = 1; i <= 6; i++) {
     await expect
       .element(settings.getByRole('button', { name: `Move color ${i}`, exact: true }))
