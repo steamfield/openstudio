@@ -6,7 +6,11 @@ import type { ServerTag } from '@openstudio/library/location';
 import { type Context, Hono, type Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { getMimeType } from 'hono/utils/mime';
-import type { AppOptions } from './app';
+
+export type AssetSource =
+  | { dir: string }
+  | { devProxy: string }
+  | { embedded: ReadonlyMap<string, Uint8Array<ArrayBuffer>> };
 
 export function serverTagHtml(tag: ServerTag): string {
   const content = JSON.stringify(tag).replace(/[&<>"']/g, (char) => {
@@ -42,7 +46,7 @@ function decodedPath(path: string): string | undefined {
       decoded.split('/').some((part) => part === '..' || part === '.')
     )
       return;
-    return decoded;
+    return `/${decoded.split('/').filter(Boolean).join('/')}`;
   } catch (error) {
     if (!(error instanceof URIError)) throw error;
     return;
@@ -73,7 +77,7 @@ async function safeFile(root: string, path: string): Promise<string | undefined>
   }
 }
 
-export function assetRoutes(options: AppOptions['assets'], tag: ServerTag): Hono {
+export function assetRoutes(options: AssetSource, tag: ServerTag): Hono {
   const app = new Hono();
   const root = 'dir' in options ? realpathSync(options.dir) : undefined;
   app.all('*', async (c, next) => {
@@ -81,25 +85,37 @@ export function assetRoutes(options: AppOptions['assets'], tag: ServerTag): Hono
     if ('devProxy' in options) {
       return proxy(c.req.raw, options.devProxy, tag);
     }
-    return serveFile(c, next, root, tag);
+    const read = async (path: string) => {
+      if ('embedded' in options) return options.embedded.get(path);
+      if (root === undefined) return;
+      const file = await safeFile(root, path);
+      return file === undefined ? undefined : readFile(file);
+    };
+    return serveFile(c, next, read, tag);
   });
   return app;
 }
 
-async function serveFile(c: Context, next: Next, root: string | undefined, tag: ServerTag) {
+async function serveFile(
+  c: Context,
+  next: Next,
+  read: (path: string) => Promise<Uint8Array<ArrayBuffer> | undefined>,
+  tag: ServerTag,
+) {
   if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next();
   const path = decodedPath(c.req.path);
-  if (path === undefined || root === undefined) return c.body(null, 404);
-  const requested = await safeFile(root, path);
+  if (path === undefined) return c.body(null, 404);
+  const requested = await read(path);
   const isIndex = path === '/index.html' || (requested === undefined && extname(path) === '');
-  const file = isIndex ? await safeFile(root, '/index.html') : requested;
-  if (file === undefined) return next();
-  const bytes = await readFile(file);
+  const bytes = isIndex ? await read('/index.html') : requested;
+  if (bytes === undefined) return next();
   if (isIndex) {
     c.header('Cache-Control', 'no-store');
-    return c.html(inject(bytes.toString('utf8'), tag));
+    return c.html(inject(new TextDecoder().decode(bytes), tag));
   }
-  return c.body(bytes, 200, { 'Content-Type': getMimeType(file) ?? 'application/octet-stream' });
+  return c.body(bytes, 200, {
+    'Content-Type': getMimeType(path) ?? 'application/octet-stream',
+  });
 }
 
 async function proxy(request: Request, origin: string, tag: ServerTag): Promise<Response> {

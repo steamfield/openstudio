@@ -20,6 +20,7 @@ import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { Hono } from 'hono';
 import { type AppOptions, createApp } from '../src/app';
+import type { AssetSource } from '../src/assets';
 import { createLogger } from '../src/logging';
 import { type RunningServer, startServer } from '../src/server';
 import { readOrCreateToken } from '../src/token';
@@ -58,6 +59,15 @@ async function fixture(overrides: Partial<AppOptions> = {}) {
     ...overrides,
   };
   return { folder, assets, warnings, options, app: createApp(options) };
+}
+
+async function assetSource(dir: string, source: 'dir' | 'embedded'): Promise<AssetSource> {
+  if (source === 'dir') return { dir };
+  const embedded = new Map<string, Uint8Array<ArrayBuffer>>();
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.isFile()) embedded.set(`/${entry.name}`, await readFile(join(dir, entry.name)));
+  }
+  return { embedded };
 }
 
 function request(
@@ -288,14 +298,18 @@ test('every response has security headers and no access-control or hop-by-hop he
   }
 });
 
-test('the editor HTML has exactly one escaped server tag, no-store, and the optional folder label', async () => {
+test.each([
+  'dir',
+  'embedded',
+] as const)('%s: the editor HTML has exactly one escaped server tag, no-store, and the optional folder label', async (source) => {
   const folderLabel = `/Charts/"'<>&日本語$&`;
-  const { app, assets } = await fixture({ folderLabel });
+  const { assets, options } = await fixture({ folderLabel });
   // An existing injected tag must be replaced, rather than accumulated.
   await writeFile(
     join(assets, 'index.html'),
     '<html><head><meta name="openstudio-server" content="old"><META NAME=openstudio-server content=y></head><body>Editor</body></html>',
   );
+  const app = createApp({ ...options, assets: await assetSource(assets, source) });
   for (const path of ['/', '/some/path', '/index.html']) {
     const response = await request(app, path);
     const html = await response.text();
@@ -310,14 +324,26 @@ test('the editor HTML has exactly one escaped server tag, no-store, and the opti
   }
 });
 
-test('assets use the real root, serve file bytes and MIME, and refuse encoded traversal or any symlink component', async () => {
-  const { app, folder, assets, options } = await fixture();
+test.each([
+  'dir',
+  'embedded',
+] as const)('%s: assets serve file bytes and MIME, and refuse encoded traversal or any symlink component', async (source) => {
+  const { folder, assets, options } = await fixture();
   const outside = join(folder, 'outside.txt');
   await writeFile(outside, 'private sentinel');
   await symlink(outside, join(assets, 'linked.txt'));
   await symlink(join(assets, 'app.js'), join(assets, 'internal-link.js'));
   await symlink(folder, join(assets, 'linked-dir'));
   await writeFile(join(assets, 'LICENSE'), 'extensionless asset');
+  const selected = await assetSource(assets, source);
+  if ('embedded' in selected) {
+    // Even a map carrying a traversal key must not make that path reachable.
+    selected.embedded = new Map([
+      ...selected.embedded,
+      ['/../outside.txt', new TextEncoder().encode('private sentinel')],
+    ]);
+  }
+  const app = createApp({ ...options, assets: selected });
   for (const path of [
     '/..%2Foutside.txt',
     '/%252e%252e%252foutside.txt',
@@ -337,13 +363,15 @@ test('assets use the real root, serve file bytes and MIME, and refuse encoded tr
   }
   const linkedRoot = join(folder, 'asset-root');
   await symlink(assets, linkedRoot);
-  const rooted = createApp({ ...options, assets: { dir: linkedRoot } });
-  const response = await request(rooted, '/app.js');
-  expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([
-    200,
-    'text/javascript; charset=utf-8',
-    'export const editor = true;',
-  ]);
+  const rooted = createApp({ ...options, assets: await assetSource(linkedRoot, source) });
+  for (const path of ['/app.js', '//app.js', '/app.js/']) {
+    const response = await request(rooted, path);
+    expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([
+      200,
+      'text/javascript; charset=utf-8',
+      'export const editor = true;',
+    ]);
+  }
   const extensionless = await request(app, '/LICENSE');
   expect([extensionless.status, await extensionless.text()]).toEqual([200, 'extensionless asset']);
 });

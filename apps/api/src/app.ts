@@ -9,7 +9,7 @@ import type { ChartStore } from '@openstudio/library/types';
 import { statusFor } from '@openstudio/library/wire';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
-import { assetRoutes } from './assets';
+import { type AssetSource, assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
@@ -24,7 +24,7 @@ export interface AppOptions {
   folderLabel?: string;
   token: string;
   version: string;
-  assets: { dir: string } | { devProxy: string };
+  assets: AssetSource;
   store: ChartStore & { misnamed?(): Promise<string[]>; subscribe?: ChartEventSource['subscribe'] };
   events?: Omit<EventOptions, 'heartbeatMs'>;
   now?: () => number;

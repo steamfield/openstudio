@@ -11,8 +11,10 @@
     "lint": "biome check apps packages",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:server": "bun test apps/api",
-    "dev:local": "bun apps/api/src/main.ts local --dev-proxy http://127.0.0.1:6007"
+    "test:server": "bun test apps/api --path-ignore-patterns '**/tests/{release,docker}/**'",
+    "dev:local": "bun apps/api/src/main.ts local --dev-proxy http://127.0.0.1:6007",
+    "test:release": "bun test apps/api/tests/release",
+    "test:docker": "bun test apps/api/tests/docker"
   },
   "devDependencies": {
     "@openstudio/core": "workspace:*",
