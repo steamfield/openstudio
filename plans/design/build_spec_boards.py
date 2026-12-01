@@ -1,4 +1,4 @@
-"""Builds the boards added for specs 04, 05, 06, 07, 09, 10 and 11 on the editor canvas.
+"""Builds the boards added for specs 04, 05, 06, 07, 09, 10, 11, 13, 16 and 19 on the editor canvas.
 
 Run with the canvas's project folder (the one holding Main.dc.html and shell.css):
     python3 plans/design/build_spec_boards.py plans/design/mocks
@@ -2034,5 +2034,147 @@ screens_page('PublishHosted', 'Publish, with a server', 'Publish when OpenStudio
     ('Publishing: the button holds until the upload is done', hosted('\n    ' + not_pub, sec('Publish', first_body(True), meta='Publishing'), sec('Versions', '<p style="margin: 0; color: var(--muted)">None yet. Each publish adds a version you can restore.</p>', meta='0'))),
     ('The first link: version 1 is live', hosted('', sec('Published', v1, meta='Version 1'), sec('Versions', PUB['ver'](1, 'Today 14:02', 'M. Okafor', True), meta='1'))),
     ('Published, with unpublished changes: Republish', hosted('\n    ' + PUB['changes'], sec('Published', PUB['published'], meta='Version 3'), sec('Versions', PUB['versions'], meta='3')))], cols=2)
+
+# ---------------------------------------------------------------- 16 Local mode: charts as files in a folder (technical/16-local-mode.md, Interface and Errors)
+# Copy is the RFC's Interface table (itself marked proposed copy for this board). The library is drawn as LibraryScreen ships today;
+# only the strings the RFC changes and its two new notices are new. No Assistant button: RFC 19 is not built.
+LM_FOLDER = '/Users/a/OpenStudio/charts'
+LM_SAVED = '<span class="os-badge os-badge-published" role="status">Saved</span>'
+LM_NOT_SAVED = '<span class="os-badge os-badge-error" role="alert">Not saved</span>'
+def lm_notice(tone, title, body='', actions='', role=None):
+    cls = {'info': 'os-notice', 'warning': 'os-notice os-notice-warning', 'danger': 'os-notice os-notice-danger'}[tone]
+    r = role or {'info': 'status', 'warning': 'status', 'danger': 'alert'}[tone]
+    icon = WARN if tone != 'info' else ''
+    b = f'\n        <p>{body}</p>' if body else ''
+    a = f'\n      <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">{actions}</div>' if actions else ''
+    return f"""    <div class="{cls}" role="{r}" style="display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) var(--space-4) 0">
+      <div>
+        <p class="os-notice-title">{icon}{title}</p>{b}
+      </div>{a}
+    </div>
+"""
+DISMISS = '<button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Dismiss notification">' + CLOSE + '</button>'
+def lm_editor(save, notice='', deskbar_=None, title='Unemployment rate', primary=True):
+    return shell(top('Visualize', save=save, title=title, ai=False), desk(deskbar=deskbar_ or DESKBAR, before_stage=notice, rows='auto auto minmax(0, 1fr)' if notice else ''),
+                 side('\n\n'.join([closed('Vertical axis'), closed('Horizontal axis'), closed('Colors'), closed('Labels'), closed('Bars'), closed('Sorting')]), tab='Refine', footer=foot('ChartType', 'Annotate', primary=primary)))
+
+BARS_SK = 'M8 34V18h8v16z M20 34V12h8v22z M32 34V22h8v12z M44 34V8h8v26z'
+LINE_SK = 'M6 30 L18 22 L30 26 L42 12 L58 16'
+ROWS_SK = 'M8 10h48 M8 18h48 M8 26h48 M8 34h30'
+DOTS = '<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"></path></svg>'
+def lm_row(title, kind, edited, sk, filled):
+    fill, stroke = ('currentColor', 'none') if filled else ('none', 'currentColor')
+    return f"""        <li style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line)">
+          <svg viewBox="0 0 64 40" aria-hidden="true" style="width: 64px; height: 40px; flex: none; border: 1px solid var(--line); background: var(--canvas); color: var(--ink-2)"><path d="{sk}" fill="{fill}" stroke="{stroke}" stroke-width="2"></path></svg>
+          <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <a class="os-link" href="Main.dc.html" style="font-weight: 600; text-decoration: none">{title}</a>
+            <span style="{META}">{kind}</span>
+          </div>
+          <span style="flex: none; width: 120px; color: var(--muted); font-size: 12px; line-height: 16px">{edited}</span>
+          <button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-haspopup="menu" aria-label="{title}, chart actions" style="flex: none">{DOTS}</button>
+        </li>"""
+def lm_damaged(title, reason, edited, download=True):
+    btn = '\n          <button class="os-btn" type="button" style="flex: none">Download raw file</button>' if download else '\n          <span style="flex: none; width: 132px"></span>'
+    return f"""        <li style="display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line)">
+          <span aria-hidden="true" style="width: 64px; height: 40px; flex: none; border: 1px dashed var(--line-strong)"></span>
+          <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-weight: 600">{title}</span>
+            <span style="color: var(--danger); {META[META.index('font'):]}">{reason}</span>
+          </div>
+          <span style="flex: none; width: 120px; color: var(--muted); font-size: 12px; line-height: 16px">{edited}</span>{btn}
+        </li>"""
+SEARCH_IC = '<svg class="os-icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"></path></svg>'
+lm_misnamed = f"""    <div class="os-notice os-notice-warning" role="status" style="display: flex; flex-direction: column; gap: var(--space-2)">
+      <div>
+        <p class="os-notice-title">{WARN}2 files in charts were not opened</p>
+        <p>Rename them to letters, digits and dashes.</p>
+      </div>
+      <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font: 400 12px/16px var(--font-mono); color: var(--ink-2)">
+        <li>Jobs Report.studio.json</li>
+        <li>3f9c2a7e-6b1d (conflicted copy).studio.json</li>
+      </ul>
+    </div>"""
+lm_library = f"""<div class="os-shell is-wide" style="height: 100vh; min-height: 640px; overflow: hidden">
+
+  <header class="os-topbar">
+    <a class="os-brand" href="Library.dc.html">
+      {MARK}
+      <span>OpenStudio</span>
+    </a>
+    <div class="os-topbar-actions" style="margin-left: auto">
+      <a class="os-btn os-btn-primary" href="NewChart.dc.html">New chart</a>
+    </div>
+  </header>
+
+  <main style="box-sizing: border-box; width: 100%; max-width: 1024px; margin: 0 auto; padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-4)">
+    <h1 style="margin: 0; font: 500 28px/34px var(--font-display); letter-spacing: -0.01em">Charts</h1>
+
+    <div class="os-notice" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <p style="flex: 1 1 280px; font-weight: 600; color: var(--ink)">Stored in {LM_FOLDER}.</p>
+      <button class="os-btn" type="button">Back up all</button>
+      <button class="os-btn os-btn-ghost" type="button">Import projects</button>
+    </div>
+
+{lm_misnamed}
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px">
+      <label class="os-input-wrap" style="flex: 1 1 240px; max-width: 320px">
+        {SEARCH_IC}
+        <input class="os-input" type="text" placeholder="Search by title" aria-label="Search by title">
+      </label>
+      <span style="margin-left: auto; {META}">5 charts, 2 damaged</span>
+    </div>
+
+    <div>
+      <div class="os-rule-axis"></div>
+      <ul style="margin: 0; padding: 0; list-style: none">
+{lm_row('Unemployment rate', 'Column chart', 'Edited 2 minutes ago', BARS_SK, True)}
+{lm_row('Home prices by metro area', 'Line chart', 'Edited yesterday', LINE_SK, False)}
+{lm_row('Council votes by ward', 'Table', 'Edited 3 days ago', ROWS_SK, False)}
+{lm_damaged('School enrollment', 'This chart’s file is damaged and cannot be opened here.', 'Edited last week')}
+{lm_damaged('Rainfall', 'Linked files are not opened.', 'Edited last week', download=False)}
+      </ul>
+    </div>
+  </main>
+
+</div>"""
+
+lm_conflict = lm_notice('danger', 'This chart’s file was changed outside this tab.', actions='<button class="os-btn" type="button">Load the newer version</button><button class="os-btn" type="button">Keep this tab’s version</button>')
+lm_stopped = lm_notice('warning', 'OpenStudio on this computer stopped', 'Start it again; your edits are kept in this tab.')
+lm_failed = lm_notice('danger', 'Your changes are not saved to the chart’s file', 'OpenStudio could not write the chart’s file.', actions='<button class="os-btn os-btn-primary" type="button">Download project</button>' + DISMISS)
+lm_full = f"""    <div class="os-notice os-notice-danger" role="alert" style="display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) var(--space-4) 0">
+      <div>
+        <p class="os-notice-title">{WARN}This computer is out of disk space</p>
+        <p>Edits since 14:02 are only in this tab. Closing this tab will lose your unsaved edits. Download this project to keep your work. Saving starts again when you choose Try saving again.</p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)"><button class="os-btn os-btn-primary" type="button">Download project</button><button class="os-btn" type="button">Try saving again</button><a class="os-btn os-btn-ghost" href="#">Open library</a></div>
+    </div>
+"""
+# phase 1b: an outside edit to a saved, open chart reloads in place as one undo step; Undo's tooltip names it (HistoryButtons: "Undo: <label>")
+lm_undo_tip = '<span role="tooltip" style="position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); z-index: 2; padding: 4px 8px; background: var(--ink); color: var(--canvas); font: 400 12px/16px var(--font-sans); white-space: nowrap">Undo: change made outside the editor</span>'
+_u0 = DESKBAR.index('<button class="os-btn os-btn-ghost os-btn-icon" type="button" aria-label="Undo">')
+_u1 = DESKBAR.index('</button>', _u0) + len('</button>')
+lm_deskbar_1b = DESKBAR[:_u0] + '<span style="position: relative; display: inline-flex">' + DESKBAR[_u0:_u1].replace('aria-label="Undo">', 'aria-label="Undo" style="background: var(--panel)">', 1) + lm_undo_tip + '</span>' + DESKBAR[_u1:]
+
+lm_term = f"""<div style="box-sizing: border-box; height: 100vh; min-height: 640px; padding: var(--space-4); background: var(--canvas); color: var(--ink); font: 400 12px/18px var(--font-mono); white-space: pre">$ openstudio local
+OpenStudio 0.2.0, local mode
+Charts   {LM_FOLDER} (5 charts)
+Editor   http://127.0.0.1:6170/
+Only this computer can connect. Press Ctrl+C to stop.
+
+$ openstudio local
+Port 6170 is in use. Stop the other program or pass --port.
+
+$ openstudio local
+Another OpenStudio is using this folder (process 4182). Stop it first.</div>"""
+
+screens_page('LocalMode', 'Local mode: charts as files in a folder', 'RFC 16 local mode, phases 1a and 1b: the library and editor when charts are files in a folder on this computer. The folder line, the misnamed-files notice, a linked file, a stale save, the server stopped, a failed write, the disk full, an outside edit reloaded as one undo step, and what the command prints. All copy is the RFC’s proposed copy.', [
+    ('Library in a folder: the strip names the folder; misnamed files and a linked file', lm_library),
+    ('1a: the file changed outside while this tab had unsaved edits', lm_editor(LM_NOT_SAVED, lm_conflict)),
+    ('1a: OpenStudio on this computer stopped; edits stay in this tab', lm_editor(LM_NOT_SAVED, lm_stopped)),
+    ('1a: the chart’s file could not be written', lm_editor(LM_NOT_SAVED, lm_failed, primary=False)),
+    ('1a: the disk is full', lm_editor(LM_NOT_SAVED, lm_full, primary=False)),
+    ('1b: an outside edit to a saved chart reloaded in place; Undo names it', lm_editor(LM_SAVED, deskbar_=lm_deskbar_1b, title='Unemployment rate, 2015 to 2024')),
+    ('The command: what it prints at start, and its two refusals', lm_term, {'w': 760, 'h': 232})], cols=3)
 
 print('ok')

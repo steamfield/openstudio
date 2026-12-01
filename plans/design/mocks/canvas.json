@@ -353,6 +353,13 @@
    "h": 900,
    "title": "New chart, describe what you want to show",
    "expand": "fill"
+  },
+  "LocalMode.dc.html": {
+   "x": 0,
+   "y": 33000,
+   "w": 4640,
+   "h": 2484,
+   "title": "Local mode: library and editor with charts as files in a folder"
   }
  },
  "order": [
@@ -400,7 +407,8 @@
   "EmbedPage.dc.html",
   "PhoneSheets.dc.html",
   "Assistant.dc.html",
-  "AssistantNewChart.dc.html"
+  "AssistantNewChart.dc.html",
+  "LocalMode.dc.html"
  ],
  "notes": {
   "row1": {
@@ -808,6 +816,20 @@
    "text": "New. Spec: RFC 19 line 76: 'Describe what you want to show' with up to three candidates as tiles on the Data step. Suggest charts is secondary; Proceed stays the one primary.\nAll copy proposed.",
    "w": 900,
    "size": "s"
+  },
+  "row14": {
+   "x": 0,
+   "y": 32700,
+   "text": "Local mode (RFC 16, all copy proposed)",
+   "kind": "title1",
+   "maxW": 5920
+  },
+  "note-LocalMode": {
+   "x": 0,
+   "y": 35524,
+   "w": 900,
+   "size": "s",
+   "text": "New. Spec: RFC 16 local mode (technical/16-local-mode.md), reviewed and signed off 2026-11-30; phase 0 on main, phases 1a and 1b not built. Follows its Interface table (store-words.ts copy per location), Errors table, 'The file-backed store' (misnamed and linked files) and CLI.\nDrawn: library strip with the folder path (Back up all and Import projects kept: they run over any ChartStore), the misnamed-files notice with its file names, a linked file as a damaged row, the folder conflict, the stopped notice, a failed write, disk full, the 1b in-place reload whose Undo tooltip reads 'Undo: change made outside the editor' (HistoryButtons' format), and the command's start lines and two refusals.\nProposed (not in the RFC): splitting the stopped and misnamed sentences into a notice title and body; no action buttons on the stopped notice (saving resumes on reconnect), and a save that fails while stopped does not move the one primary button off Proceed; a linked file is listed with status damaged and the reason 'Linked files are not opened.', so it counts as damaged, with no Download raw file (the server never opens links); no visible notice for the 1b reload, only the undo label.\nNotice actions sit under the text, as ui/Notice.tsx renders them; the older StorageFull board puts them beside it.\nLeft out: the MCP lines and paste command (phase 3, after RFC 19); --token's first-visit cookie (Open decision 7); the Import dialog's 'Your data stays on this computer.' and the other copy-only sites, which follow the RFC table as written. No Assistant button: RFC 19 is not built.\nCopy: the RFC's Interface table, itself marked proposed copy for this board."
   }
  },
  "designSystems": [

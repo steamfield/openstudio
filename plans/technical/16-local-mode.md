@@ -2,7 +2,8 @@
 
 > **Status:** REVIEWED (2026-11-30, devil's-advocate; findings folded); signed off 2026-11-30 with the recommended defaults. Progress: phase 0 (workspace migration) done on `sprint/export-embed`, tag `export-embed-phase-1` (2026-11-30), not yet on main
 > **Product plan:** [16 API, CLI and MCP](../16-api-and-automation.md) (this RFC covers only its phase 1 part, local mode; the multi-user API, tokens and remote MCP get their own RFC after 12 and 13)
-> **Design boards:** none. No board on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) covers local mode. Its interface is copy on existing components plus two standing notices (see Interface); the README rule means a small `LocalMode` board is drawn before phase 1a's interface lane starts.
+> **Design boards:** `LocalMode` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) (drawn 2026-11-30): the library and editor states with the folder copy, the two new notices and the command's output.
+> **Execution plan:** [sprint-local-mode.md](../sprint-local-mode.md) (phases 1a, 1b, 2; phase 3 as a placeholder)
 > **Depends on:** RFC 03 and RFC 20 (done: `ChartStore`, the operations registry). Phase 3 (MCP) also needs RFC 19's per-operation input schemas and evaluation set, and RFC 21's browser-free PNG for images. Blocks RFC 12, which adds accounts to the server this RFC creates. Ordering against RFC 11: Open decision 2.
 > **Written against:** main at 4c98448, OpenChart 9.6.1
 
