@@ -15,6 +15,10 @@ import { captureProjectDownloadBytes } from '../../test/document-menu';
 import { pressChoice } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
 
+// Making the folder renders the fallback image and reads the runtime and fonts; on a busy
+// machine that passes the 1 s poll default, so wait as long as the export's 10 s deadline.
+const folderMade = { timeout: 10_000 };
+
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 const chart: ChartSpec = {
   mark: 'bar',
@@ -60,7 +64,9 @@ function download(studio: Studio) {
 async function folder(studio: Studio) {
   const downloads = captureProjectDownloadBytes();
   await download(studio).click();
-  await expect.poll(() => downloads.map(({ name }) => name)).toEqual(['rates-growth.zip']);
+  await expect
+    .poll(() => downloads.map(({ name }) => name), folderMade)
+    .toEqual(['rates-growth.zip']);
   return unzipSync(await downloads[0].bytes);
 }
 function readDocument(files: Record<string, Uint8Array>): EmbedDocument {

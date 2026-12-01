@@ -8,6 +8,10 @@ import { captureProjectDownloadBytes } from '../../test/document-menu';
 import { renderStudio } from '../../test/studio';
 import { goToStep } from '../../test/visualize-step';
 
+// Making the folder renders the fallback image and reads the runtime and fonts; on a busy
+// machine that passes the 1 s poll default, so wait as long as the export's 10 s deadline.
+const folderMade = { timeout: 10_000 };
+
 const chart: ChartSpec = {
   mark: 'bar',
   animation: false,
@@ -77,12 +81,14 @@ test('The embed download contains only the two selected CSV columns', async () =
   await list.getByText('Region', { exact: true }).click();
   const downloads = captureProjectDownloadBytes();
   await embed.getByRole('button', { name: 'Download embed' }).click();
-  await expect.poll(() => downloads.map(({ name }) => name)).toEqual(['rates.zip']);
+  await expect.poll(() => downloads.map(({ name }) => name), folderMade).toEqual(['rates.zip']);
   const files = unzipSync(await downloads[0].bytes);
   expect(strFromU8(files['rates/data.csv'])).toBe('Year,Rate\n2023,2\n2025,4');
   await embed.getByText('Get the data', { exact: true }).click();
   await embed.getByRole('button', { name: 'Download embed' }).click();
-  await expect.poll(() => downloads.map(({ name }) => name)).toEqual(['rates.zip', 'rates.zip']);
+  await expect
+    .poll(() => downloads.map(({ name }) => name), folderMade)
+    .toEqual(['rates.zip', 'rates.zip']);
   const offFiles = unzipSync(await downloads[1].bytes);
   const manifest = await (await fetch(embedAssetURL('files.json'))).json();
   expect(Object.keys(offFiles).sort()).toEqual(
@@ -131,7 +137,7 @@ test('Offering a column survives removing it from the chart', async () => {
     .toBeVisible();
   const downloads = captureProjectDownloadBytes();
   await studio.getByRole('button', { name: 'Download embed' }).click();
-  await expect.poll(() => downloads.map(({ name }) => name)).toEqual(['rates.zip']);
+  await expect.poll(() => downloads.map(({ name }) => name), folderMade).toEqual(['rates.zip']);
   expect(strFromU8(unzipSync(await downloads[0].bytes)['rates/data.csv'])).toBe(
     'Year,Rate,Region\n2023,2,North\n2025,4,South',
   );
