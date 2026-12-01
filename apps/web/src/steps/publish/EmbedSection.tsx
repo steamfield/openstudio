@@ -2,7 +2,7 @@
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
 import { DATA_LINK_ROW_HEIGHT, embedSlug, embedSnippets } from '@openstudio/core/embed-folder';
 import { DEFAULT_IMAGE_OPTIONS } from '@openstudio/core/export-options';
-import { darkModeOf } from '@openstudio/core/theme/dark-mode';
+import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import { measureImage } from '../../editor/commands/image-export';
 import { useEditor } from '../../editor/EditorProvider';
@@ -46,13 +46,9 @@ export function EmbedSection(): JSX.Element {
   useEffect(() => {
     if (code !== 'iframe' || !chart || !hasData || state.renderError !== null) return;
     const controller = new AbortController();
-    void measureImage(
-      chart.spec,
-      DEFAULT_IMAGE_OPTIONS,
-      state.width,
-      controller.signal,
-      darkMode,
-    ).then(
+    void measureImage(chart.spec, DEFAULT_IMAGE_OPTIONS, state.width, controller.signal, {
+      darkMode: exportDarkMode(darkMode),
+    }).then(
       (size) => {
         if (!controller.signal.aborted) setMeasurement({ chart, height: size.height });
       },

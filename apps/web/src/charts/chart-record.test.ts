@@ -1,6 +1,7 @@
 import { CHART_TYPE_LABELS } from '@openstudio/core/chart-type';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { referencePatterns, revenueSpec } from '@openstudio/core/samples/patterns';
+import { CLARITY_SNAPSHOT } from '@openstudio/core/theme/built-in';
 import { describe, expect, it } from 'vitest';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { createMemoryStore } from '../store/memory-store';
@@ -36,7 +37,7 @@ describe('chart metadata', () => {
       bytes: new TextEncoder().encode(serializeProject(project)).length,
       formatVersion: 2,
       status: 'ok',
-      themeId: undefined,
+      themeId: spec.theme === undefined ? undefined : 'clarity',
     });
   });
 
@@ -54,7 +55,7 @@ describe('chart metadata', () => {
 });
 
 it('writes the project theme reference into chart metadata and clears stale references on rename', async () => {
-  const project = newProject(revenueSpec);
+  const project = newProject({ ...revenueSpec, theme: { fonts: { family: 'Georgia' } } });
   project.theme = { ref: { id: 'herald', name: 'Herald' } };
   const meta = recordFor(project, null, 100);
   expect(meta.themeId).toBe('herald');
@@ -64,4 +65,10 @@ it('writes the project theme reference into chart metadata and clears stale refe
   const renamed = await renameChart(store, meta.id, 'Renamed', 200);
   expect(renamed).toHaveProperty('themeId', undefined);
   expect((await store.get(meta.id))?.meta).toHaveProperty('themeId', undefined);
+});
+
+it('records Clarity inferred from a legacy sparse snapshot', () => {
+  expect(
+    recordFor(newProject({ ...revenueSpec, theme: CLARITY_SNAPSHOT }), null, 100).themeId,
+  ).toBe('clarity');
 });

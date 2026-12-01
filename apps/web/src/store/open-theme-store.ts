@@ -2,7 +2,12 @@ import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import { BUILT_IN_IDS, type StudioTheme } from '@openstudio/core/theme/types';
 import { type IDBPDatabase, type IDBPTransaction, unwrap, wrap } from 'idb';
 import { StoreFullError, StoreUnavailableError } from './errors';
-import { StaleThemeError, ThemeNotAllowedError, ThemeNotFoundError } from './theme-errors';
+import {
+  StaleThemeError,
+  ThemeAssetMissingError,
+  ThemeNotAllowedError,
+  ThemeNotFoundError,
+} from './theme-errors';
 import type { ThemeMeta, ThemeRecord, ThemeStore } from './theme-types';
 
 /** The theme database's name. The only module that opens it is this one. */
@@ -85,6 +90,15 @@ function allowWrite(id: string) {
 
 function incomingMeta(record: ThemeRecord): ThemeMeta {
   allowWrite(record.meta.id);
+  let value: unknown;
+  try {
+    value = JSON.parse(record.body);
+  } catch (cause) {
+    throw new ThemeFormatError('This theme is not valid JSON. Check the file and try again.', {
+      cause,
+    });
+  }
+  parseTheme(value);
   const meta = checkedMeta(record, 0);
   if (meta.id !== record.meta.id) {
     throw new ThemeFormatError(
@@ -122,7 +136,9 @@ function storeError(error: unknown, transactionError?: DOMException | null): Err
   if (
     error instanceof StaleThemeError ||
     error instanceof ThemeNotFoundError ||
-    error instanceof ThemeNotAllowedError
+    error instanceof ThemeNotAllowedError ||
+    error instanceof ThemeFormatError ||
+    error instanceof ThemeAssetMissingError
   )
     return error;
   const quota = [error, transactionError].find(
@@ -191,7 +207,8 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
             .filter((meta) => meta.deletedAt === undefined)
             .map(async (meta) => {
               const entry: BodyEntry | undefined = await tx.objectStore('themeBodies').get(meta.id);
-              return checkedMeta({ meta, body: entry?.body ?? '' }, meta.revision);
+              const body = entry?.body ?? '';
+              return { meta: checkedMeta({ meta, body }, meta.revision), body };
             }),
         );
       });
@@ -227,6 +244,8 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
           const assets: (AssetEntry | undefined)[] = await Promise.all(
             meta.assetIds.map((id) => tx.objectStore('themeAssets').get(id)),
           );
+          const missing = meta.assetIds.filter((_id, index) => assets[index] === undefined);
+          if (missing.length > 0) throw new ThemeAssetMissingError(missing);
           await metas.put(meta);
           await bodies.put({ id: meta.id, body: input.body, storedAt: bodyTime(assets) });
           await collect(tx, assetIds(previous?.body ?? ''), previous?.storedAt ?? 0);
@@ -238,7 +257,7 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
       allowWrite(id);
       return transaction(
         database,
-        ['themes', 'themeBodies', 'themeAssets'],
+        ['themes', 'themeBodies', 'themeAssets', 'settings'],
         'readwrite',
         async (tx) => {
           const current: StoredThemeMeta | undefined = await tx.objectStore('themes').get(id);
@@ -252,6 +271,9 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
           );
           await tx.objectStore('themes').put({ ...current, deletedAt: Date.now() });
           await tx.objectStore('themeBodies').delete(id);
+          const settings = tx.objectStore('settings');
+          const entry: { id: string | null } | undefined = await settings.get('default');
+          if (entry?.id === id) await settings.put({ id: null }, 'default');
           await collect(tx, assetIds(previous?.body ?? ''), previous?.storedAt ?? 0);
         },
       );
@@ -307,7 +329,7 @@ export function createMemoryThemeStore(): ThemeStore {
     async list() {
       return [...records.values()]
         .filter(({ meta }) => meta.deletedAt === undefined)
-        .map(({ meta, body }) => checkedMeta({ meta, body }, meta.revision));
+        .map(({ meta, body }) => ({ meta: checkedMeta({ meta, body }, meta.revision), body }));
     },
     async get(id) {
       const record = records.get(id);
@@ -321,6 +343,8 @@ export function createMemoryThemeStore(): ThemeStore {
       const previous = records.get(input.meta.id);
       checkRevision(previous?.meta ?? null, expectedRevision);
       const meta = { ...incoming, revision: (previous?.meta.revision ?? 0) + 1 };
+      const missing = meta.assetIds.filter((id) => !assets.has(id));
+      if (missing.length > 0) throw new ThemeAssetMissingError(missing);
       records.set(meta.id, {
         id: meta.id,
         meta,
@@ -336,6 +360,7 @@ export function createMemoryThemeStore(): ThemeStore {
       if (!previous || previous.meta.deletedAt !== undefined) throw new ThemeNotFoundError(id);
       checkRevision(previous.meta, expectedRevision);
       records.set(id, { ...previous, meta: { ...previous.meta, deletedAt: Date.now() }, body: '' });
+      if (defaultId === id) defaultId = null;
       collectPrevious(previous);
     },
     async getDefaultId() {

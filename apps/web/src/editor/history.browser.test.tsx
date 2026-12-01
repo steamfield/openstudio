@@ -1,5 +1,6 @@
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { renderStudio } from '../test/studio';
+import { expectTooltip } from '../test/tooltip';
 
 type Studio = Awaited<ReturnType<typeof renderStudio>>;
 
@@ -17,23 +18,6 @@ async function setMotionOff(studio: Studio) {
   const listbox = studio.getByRole('listbox');
   await listbox.getByRole('option', { name: 'Off', exact: true }).click();
   await expect.element(listbox).not.toBeInTheDocument();
-}
-
-/** Hovers `trigger` until tooltip `name` shows: on a slow runner one pointer move can land before the trigger listens. */
-async function expectTooltip(
-  studio: Studio,
-  trigger: ReturnType<typeof historyButton>,
-  name: RegExp,
-) {
-  const tooltip = studio.getByRole('tooltip').filter({ hasText: name });
-  await vi.waitFor(
-    async () => {
-      await trigger.unhover();
-      await trigger.hover();
-      await expect.element(tooltip, { timeout: 1_000 }).toBeVisible();
-    },
-    { timeout: 10_000, interval: 200 },
-  );
 }
 
 test('with nothing to undo, Undo and Redo are disabled and say so', async () => {

@@ -3,12 +3,14 @@
 import { serializeProject } from '@openstudio/core/project';
 import { deleteDB } from 'idb';
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { page as browserPage } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
+import { RecoveryScreen } from '../editor/RecoveryScreen';
 import { titledChart } from '../test/chart-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY } from '../test/legacy-storage';
 import { seedLegacyDraft, seedThemes } from '../test/storage';
 import { renderStudio } from '../test/studio';
-import { RouteBoundary } from './RouteBoundary';
+import { RouteBoundary, RouteFallback } from './RouteBoundary';
 import { StoreProvider, useThemeStore } from './StoreProvider';
 
 function silence(method: 'error' | 'warn') {
@@ -214,4 +216,45 @@ test('seeding themes refuses temporary storage with the fallback reason', async 
   await expect(seedThemes({ defaultId: 'wire' })).rejects.toThrow(
     'This browser is not keeping themes. Export themes to save them.',
   );
+});
+
+test.each([
+  'route',
+  'editor',
+] as const)('%s recovery fits below an updated-in-another-tab banner', async (screen) => {
+  onTestFinished(async () => {
+    await cleanup();
+    await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
+    localStorage.clear();
+  });
+  await Promise.all([deleteDB('openstudio'), deleteDB('openstudio-themes')]);
+  await browserPage.viewport(1280, 900);
+  const page = await render(
+    <StoreProvider>
+      {screen === 'route' ? (
+        <RouteFallback />
+      ) : (
+        <RecoveryScreen message="" onDownloadDraft={() => {}} onRestart={() => {}} />
+      )}
+    </StoreProvider>,
+  );
+  const primary = page.getByRole('button', {
+    name: screen === 'route' ? 'Reload' : 'Download saved chart',
+    exact: true,
+  });
+  await expect.element(primary).toBeVisible();
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('openstudio-themes', 2);
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+    request.onerror = () => reject(request.error);
+  });
+  await expect.element(page.getByText(UPDATED, { exact: true })).toBeVisible();
+  const action = await primary.findElement();
+  expect(action.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  const content = action.closest('main')?.parentElement;
+  if (!content) throw new Error('Recovery screen has no scroll container.');
+  expect(content.scrollHeight).toBeLessThanOrEqual(content.clientHeight);
 });

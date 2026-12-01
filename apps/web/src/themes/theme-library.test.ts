@@ -5,6 +5,7 @@ import { BUILT_IN_IDS } from '@openstudio/core/theme/types';
 import { wrap } from 'idb';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
+import { seedRawThemes } from '../test/storage';
 import { defaultTheme, listThemes, setDefaultTheme } from './theme-library';
 
 async function setup() {
@@ -30,11 +31,7 @@ function custom(id: string, name: string): StudioTheme {
   };
 }
 
-async function save(
-  store: Awaited<ReturnType<typeof setup>>['store'],
-  theme: StudioTheme,
-  body = JSON.stringify(theme),
-) {
+async function save(store: Awaited<ReturnType<typeof setup>>['store'], theme: StudioTheme) {
   await store.put({
     meta: {
       id: theme.id,
@@ -45,8 +42,28 @@ async function save(
       assetIds: [],
       editable: true,
     },
-    body,
+    body: JSON.stringify(theme),
   });
+}
+
+async function seed(factory: IDBFactory, theme: StudioTheme, body: string) {
+  await seedRawThemes(
+    [
+      {
+        meta: {
+          id: theme.id,
+          name: theme.name,
+          revision: 1,
+          updatedAt: 100,
+          status: 'ok',
+          assetIds: [],
+          editable: true,
+        },
+        body,
+      },
+    ],
+    factory,
+  );
 }
 
 it('lists built-ins in their fixed order then stored themes by name with light swatches', async () => {
@@ -78,9 +95,9 @@ it('lists built-ins in their fixed order then stored themes by name with light s
 });
 
 it('keeps damaged and future themes listed without making them selectable', async () => {
-  const { store, warn, error } = await setup();
-  await save(store, custom('damaged-list', 'Damaged'), '{invalid');
-  await save(store, custom('newer-list', 'Newer'), '{"version":2}');
+  const { store, factory, warn, error } = await setup();
+  await seed(factory, custom('damaged-list', 'Damaged'), '{invalid');
+  await seed(factory, custom('newer-list', 'Newer'), '{"version":2}');
   const first = await listThemes(store);
   expect(await listThemes(store)).toEqual(first);
   expect(first.themes.slice(4)).toEqual([
@@ -124,16 +141,19 @@ it('keeps built-ins and reports one error when storage cannot list themes', asyn
 it('resolves an unset default, stored default, built-in default and cleared default', async () => {
   const { store, error, warn } = await setup();
   const herald = custom('herald-default', 'Herald');
-  expectClarity(await defaultTheme(store));
+  expect(await defaultTheme(store)).toBeNull();
   await save(store, herald);
   await setDefaultTheme(store, herald.id);
   expect(await store.getDefaultId()).toBe(herald.id);
   expect(await defaultTheme(store)).toEqual(herald);
-  await setDefaultTheme(store, 'wire');
-  expect(await defaultTheme(store)).toEqual(BUILT_IN_THEMES[2]);
+  for (const theme of BUILT_IN_THEMES) {
+    await setDefaultTheme(store, theme.id);
+    expect(await defaultTheme(store)).toEqual(theme);
+  }
   await setDefaultTheme(store, null);
   expect(await store.getDefaultId()).toBeNull();
-  expectClarity(await defaultTheme(store));
+  expect(await defaultTheme(store)).toBeNull();
+  expect(await defaultTheme(store)).toBeNull();
   expect(error.mock.calls).toEqual([]);
   expect(warn.mock.calls).toEqual([]);
 });
@@ -142,55 +162,51 @@ it.each([
   'missing',
   'damaged',
   'newer',
-] as const)('uses Clarity and warns only once for a %s default', async (kind) => {
-  const { store, error, warn } = await setup();
+] as const)('returns null and warns only once for a %s default', async (kind) => {
+  const { store, factory, error, warn } = await setup();
   const id = `${kind}-default`;
   if (kind !== 'missing')
-    await save(store, custom(id, kind), kind === 'damaged' ? '{}' : '{"version":2}');
+    await seed(factory, custom(id, kind), kind === 'damaged' ? '{}' : '{"version":2}');
   await setDefaultTheme(store, id);
-  expectClarity(await defaultTheme(store));
-  expectClarity(await defaultTheme(store));
+  expect(await defaultTheme(store)).toBeNull();
+  expect(await defaultTheme(store)).toBeNull();
   expect(warn.mock.calls).toEqual([
-    [`The default theme “${id}” is missing or cannot be read. Using Clarity.`],
+    [`The default theme “${id}” is missing or cannot be read. Using no default theme.`],
   ]);
   expect(error.mock.calls).toEqual([]);
 });
 
-it('uses Clarity and reports one error when the default setting cannot be read', async () => {
+it('returns null and reports one error when the default setting cannot be read', async () => {
   const { store, factory, error, warn } = await setup();
   await new Promise<void>((resolve, reject) => {
     const request = factory.deleteDatabase(THEMES_DB);
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
   });
-  expectClarity(await defaultTheme(store));
+  expect(await defaultTheme(store)).toBeNull();
+  expect(await defaultTheme(store)).toBeNull();
   expect(error.mock.calls).toEqual([
     ['This browser could not load its default theme.', expect.any(Error)],
   ]);
   expect(warn.mock.calls).toEqual([]);
 });
 
-function expectClarity(theme: StudioTheme) {
-  expect(theme).toEqual(BUILT_IN_THEMES[0]);
-  expect(theme).toHaveProperty('id', 'clarity');
-}
-
 it('warns separately for a damaged listing and its default fallback', async () => {
-  const { store, warn, error } = await setup();
+  const { store, factory, warn, error } = await setup();
   const id = 'damaged-default-after-list';
-  await save(store, custom(id, 'Damaged default'), '{}');
+  await seed(factory, custom(id, 'Damaged default'), '{}');
   await setDefaultTheme(store, id);
   await listThemes(store);
-  expectClarity(await defaultTheme(store));
-  expectClarity(await defaultTheme(store));
+  expect(await defaultTheme(store)).toBeNull();
+  expect(await defaultTheme(store)).toBeNull();
   expect(warn.mock.calls).toEqual([
     [`The theme “${id}” is damaged.`],
-    [`The default theme “${id}” is missing or cannot be read. Using Clarity.`],
+    [`The default theme “${id}” is missing or cannot be read. Using no default theme.`],
   ]);
   expect(error.mock.calls).toEqual([]);
 });
 
-it('omits a theme deleted after listing metadata and before its body is read', async () => {
+it('lists a consistent snapshot when a theme is deleted during listing', async () => {
   const { store, factory, warn, error } = await setup();
   await save(store, custom('vanishing', 'Vanishing'));
   const db = await wrap(factory.open(THEMES_DB));
@@ -222,7 +238,8 @@ it('omits a theme deleted after listing metadata and before its body is read', a
   const listing = await listThemes(store);
   await deleted.promise;
   expect(listing.failed).toBe(false);
-  expect(listing.themes.map(({ id }) => id)).toEqual(BUILT_IN_IDS);
+  expect(listing.themes.map(({ id }) => id)).toEqual([...BUILT_IN_IDS, 'vanishing']);
+  expect(await store.get('vanishing')).toBeNull();
   expect(warn.mock.calls).toEqual([]);
   expect(error.mock.calls).toEqual([]);
 });

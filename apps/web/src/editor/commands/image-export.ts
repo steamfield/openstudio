@@ -9,7 +9,6 @@ import {
 import type { StudioProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
-import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
 
@@ -23,8 +22,8 @@ export async function withImage<T>(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
+  render: { darkMode: ReturnType<typeof exportDarkMode> },
   read: (mounted: ReturnType<typeof mountVisualization>, signal: AbortSignal) => Promise<T> | T,
-  darkMode: DarkModeSetting,
 ): Promise<T> {
   signal.throwIfAborted();
   const size = imageSize(options);
@@ -43,7 +42,7 @@ export async function withImage<T>(
   document.body.append(host);
   try {
     const mounted = mountVisualization(host, imageSpec(spec, options), {
-      darkMode: exportDarkMode(darkMode),
+      darkMode: render.darkMode,
       reader: false,
       interaction: 'read',
     });
@@ -120,15 +119,10 @@ export function measureImage(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
-  darkMode: DarkModeSetting,
+  render: { darkMode: ReturnType<typeof exportDarkMode> },
 ) {
-  return withImage(
-    spec,
-    options,
-    previewWidth,
-    signal,
-    (mounted, signal) => imageDimensions(mounted, signal),
-    darkMode,
+  return withImage(spec, options, previewWidth, signal, render, (mounted, signal) =>
+    imageDimensions(mounted, signal),
   );
 }
 
@@ -162,6 +156,7 @@ export async function downloadImageFile(
     options,
     previewWidth,
     signal,
+    { darkMode: exportDarkMode(darkModeOf(project)) },
     async (mounted, signal) => {
       const { width, height } = await imageDimensions(mounted, signal);
       const maximum = options.format === 'svg' ? 3 : largestScale(width, height);
@@ -176,6 +171,5 @@ export async function downloadImageFile(
         typeof exported === 'string' ? new Blob([exported], { type: 'image/svg+xml' }) : exported;
       downloadBlob(blob, imageFileName(project, options.format));
     },
-    darkModeOf(project),
   );
 }

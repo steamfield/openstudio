@@ -85,6 +85,7 @@ function validationFailure(project: StudioProject): OperationFailure | null {
  * project-size or unsupported-type message) or `unexpected` (a bug, with a
  * fixed sentence and the original error as `cause`). Never mutates `project`.
  * `labelBefore` names a continuing edit from the project at the start of its group.
+ * Any operation other than `theme.apply` that changes `spec.theme` drops `theme.ref`.
  * @throws Never.
  */
 export function applyOperation(

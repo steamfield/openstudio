@@ -11,7 +11,7 @@ import {
 import { DEFAULT_IMAGE_OPTIONS, MAX_CANVAS_AREA } from '@openstudio/core/export-options';
 import type { StudioProject } from '@openstudio/core/project';
 import { shippedData } from '@openstudio/core/shipped-data';
-import { darkModeOf } from '@openstudio/core/theme/dark-mode';
+import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { strToU8, type Zippable, zip } from 'fflate';
 import interURL from '../../assets/InterVariable.woff2?url';
 import { downloadBlob } from '../../shared/download';
@@ -68,6 +68,7 @@ export async function makeEmbedFolder(
     DEFAULT_IMAGE_OPTIONS,
     width,
     signal,
+    { darkMode: exportDarkMode(darkModeOf(project)) },
     async (mounted, active) => {
       const size = await imageDimensions(mounted, active);
       const area = Math.ceil(size.width) * Math.ceil(size.height);
@@ -83,7 +84,6 @@ export async function makeEmbedFolder(
         height: Math.ceil(size.height),
       };
     },
-    darkModeOf(project),
   ).catch((cause: unknown) => {
     throw new Error('Could not render fallback.png.', { cause });
   });

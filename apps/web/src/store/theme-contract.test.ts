@@ -4,13 +4,19 @@ import type { StudioTheme } from '@openstudio/core/theme/types';
 import { BUILT_IN_IDS } from '@openstudio/core/theme/types';
 import { unwrap, wrap } from 'idb';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { seedRawThemes } from '../test/storage';
 import {
   createIndexedDbThemeStore,
   createMemoryThemeStore,
   openThemeStore,
   THEMES_DB,
 } from './open-theme-store';
-import { StaleThemeError, ThemeNotAllowedError, ThemeNotFoundError } from './theme-errors';
+import {
+  StaleThemeError,
+  ThemeAssetMissingError,
+  ThemeNotAllowedError,
+  ThemeNotFoundError,
+} from './theme-errors';
 import type { ThemeRecord } from './theme-types';
 
 function record(id = 'herald', assetIds: string[] = []): ThemeRecord {
@@ -54,7 +60,7 @@ describe.each([
     const meta = await store.put(input, { expectedRevision: null });
     expect(meta).toEqual({ ...input.meta, revision: 1 });
     expect(await store.get(meta.id)).toEqual({ meta, body: input.body });
-    expect(await store.list()).toEqual([meta]);
+    expect(await store.list()).toEqual([{ meta, body: input.body }]);
     expect(await store.put(input, { expectedRevision: 1 })).toEqual({ ...meta, revision: 2 });
   });
 
@@ -88,7 +94,12 @@ describe.each([
 
   it.each(BUILT_IN_IDS)('refuses writes and deletes of reserved id %s', async (id) => {
     const store = await createStore();
-    await expect(store.put(record(id))).rejects.toBeInstanceOf(ThemeNotAllowedError);
+    const saving = store.put(record(id));
+    await expect(saving).rejects.toBeInstanceOf(ThemeNotAllowedError);
+    await expect(saving).rejects.toHaveProperty(
+      'message',
+      'Built-in themes cannot be changed. Duplicate this one to edit it.',
+    );
     await expect(store.delete(id)).rejects.toBeInstanceOf(ThemeNotAllowedError);
     expect(await store.list()).toEqual([]);
   });
@@ -168,7 +179,7 @@ describe.each([
     const meta = await store.put(input);
     expect(meta).toEqual({ ...record().meta, revision: 1 });
     expect(await store.get(meta.id)).toEqual({ meta, body: input.body });
-    expect(await store.list()).toEqual([meta]);
+    expect(await store.list()).toEqual([{ meta, body: input.body }]);
   });
 
   it('refuses a write whose metadata id differs from its readable body id', async () => {
@@ -205,16 +216,49 @@ describe.each([
     expect(await store.getDefaultId()).toBeNull();
   });
 
-  it('lists invalid JSON and invalid themes as damaged and future versions as newer', async () => {
+  it.each([
+    '{broken',
+    JSON.stringify({ version: 1 }),
+    JSON.stringify({ version: 2 }),
+  ])('refuses invalid body %s without storing a record', async (body) => {
     const store = await createStore();
-    const bodies = ['{broken', JSON.stringify({ version: 1 }), JSON.stringify({ version: 2 })];
-    for (const [index, body] of bodies.entries())
-      await store.put({ ...record(`bad-${index}`), body });
-    expect((await store.list()).map(({ id, status }) => ({ id, status }))).toEqual([
-      { id: 'bad-0', status: 'damaged' },
-      { id: 'bad-1', status: 'damaged' },
-      { id: 'bad-2', status: 'newer' },
-    ]);
+    await expect(store.put({ ...record(), body })).rejects.toBeInstanceOf(ThemeFormatError);
+    expect(await store.get('herald')).toBeNull();
+    expect(await store.list()).toEqual([]);
+  });
+
+  it('refuses missing font assets without changing the record or collecting stored assets', async () => {
+    const store = await createStore();
+    const stored = await store.putAsset(new Blob(['stored font']));
+    const input = record('herald', [stored]);
+    const meta = await store.put(input);
+    const saving = store.put(record('herald', ['missing-a', stored, 'missing-b']), {
+      expectedRevision: meta.revision,
+    });
+    await expect(saving).rejects.toBeInstanceOf(ThemeAssetMissingError);
+    await expect(saving).rejects.toMatchObject({
+      name: 'ThemeAssetMissingError',
+      assetIds: ['missing-a', 'missing-b'],
+      message: 'This theme uses a font file that is no longer stored. Upload the font again.',
+    });
+    expect(await store.get('herald')).toEqual({ meta, body: input.body });
+    expect(await (await store.getAsset(stored))?.text()).toBe('stored font');
+    await expect(store.put(record('new', ['missing-a']))).rejects.toMatchObject({
+      name: 'ThemeAssetMissingError',
+      assetIds: ['missing-a'],
+    });
+    expect(await store.get('new')).toBeNull();
+  });
+
+  it('clears a deleted default while keeping another theme’s default', async () => {
+    const store = await createStore();
+    await store.put(record('a'));
+    await store.put(record('b'));
+    await store.setDefaultId('a');
+    await store.delete('b');
+    expect(await store.getDefaultId()).toBe('a');
+    await store.delete('a');
+    expect(await store.getDefaultId()).toBeNull();
   });
 
   it('isolates stored metadata from mutations of inputs and returned values', async () => {
@@ -226,10 +270,30 @@ describe.each([
     input.body = '{}';
     const meta = await write;
     meta.name = 'Changed again';
-    (await store.list())[0].assetIds.push('also changed');
+    (await store.list())[0].meta.assetIds.push('also changed');
     expect(await store.get('herald')).toEqual({
       meta: { ...record().meta, revision: 1 },
       body: record().body,
     });
   });
+});
+
+it('lists already-stored invalid JSON and invalid themes as damaged and future versions as newer', async () => {
+  const factory = new IDBFactory();
+  const { themes } = await openThemeStore(factory);
+  const bodies = ['{broken', JSON.stringify({ version: 1 }), JSON.stringify({ version: 2 })];
+  const records = bodies.map((body, index) => ({ ...record(`bad-${index}`), body }));
+  await seedRawThemes(records, factory);
+  expect(await themes.list()).toEqual(
+    records.map(({ meta, body }, index) => ({
+      meta: { ...meta, status: index === 2 ? 'newer' : 'damaged' },
+      body,
+    })),
+  );
+  for (const { meta, body } of records) {
+    expect(await themes.get(meta.id)).toEqual({
+      meta: { ...meta, status: meta.id === 'bad-2' ? 'newer' : 'damaged' },
+      body,
+    });
+  }
 });

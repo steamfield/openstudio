@@ -30,18 +30,19 @@ export interface ThemeStore {
   /** RFC 12 adds 'server'. */
   readonly kind: 'indexeddb' | 'memory';
   /** @throws StoreUnavailableError */
-  list(): Promise<ThemeMeta[]>;
+  list(): Promise<ThemeRecord[]>;
   /** @throws StoreUnavailableError */
   get(id: string): Promise<ThemeRecord | null>;
-  /** Collects assets no theme references after the write. @throws StaleThemeError, StoreFullError, ThemeNotAllowedError */
+  /** Collects assets no theme references after the write. @throws StaleThemeError, StoreFullError, StoreUnavailableError, ThemeNotAllowedError, ThemeFormatError, ThemeAssetMissingError */
   put(record: ThemeRecord, options?: { expectedRevision?: number | null }): Promise<ThemeMeta>;
-  /** @throws ThemeNotFoundError, StaleThemeError, ThemeNotAllowedError */
+  /** @throws ThemeNotFoundError, StaleThemeError, ThemeNotAllowedError, StoreFullError, StoreUnavailableError */
   delete(id: string, options?: { expectedRevision?: number }): Promise<void>;
-  /** The default for new charts as this user sees it: in the browser, this browser's. */
+  /** The default for new charts as this user sees it: in the browser, this browser's. @throws StoreUnavailableError */
   getDefaultId(): Promise<string | null>;
-  /** @throws ThemeNotAllowedError, StoreUnavailableError */
+  /** @throws StoreFullError, ThemeNotAllowedError, StoreUnavailableError */
   setDefaultId(id: string | null): Promise<void>;
-  /** WOFF2 files by content hash (hex SHA-256 of the bytes). @throws StoreFullError */
+  /** WOFF2 files by content hash (hex SHA-256 of the bytes). @throws StoreFullError, StoreUnavailableError */
   putAsset(file: Blob): Promise<string>;
+  /** @throws StoreUnavailableError */
   getAsset(id: string): Promise<Blob | null>;
 }

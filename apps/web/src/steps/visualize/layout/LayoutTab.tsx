@@ -1,5 +1,5 @@
 import { chartOf } from '@openstudio/core/spec-kind';
-import { darkModeOf } from '@openstudio/core/theme/dark-mode';
+import { DARK_MODE_NAMES, DARK_MODES, darkModeOf } from '@openstudio/core/theme/dark-mode';
 import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
@@ -22,11 +22,7 @@ export function LayoutTab(): JSX.Element {
         <Field label="Dark mode" layout="stack">
           <Segmented<DarkModeSetting>
             label="Dark mode"
-            options={[
-              { value: 'off', label: 'Light' },
-              { value: 'force', label: 'Dark' },
-              { value: 'auto', label: 'Reader’s device' },
-            ]}
+            options={DARK_MODES.map((value) => ({ value, label: DARK_MODE_NAMES[value] }))}
             value={darkModeOf(state.history.present)}
             onChange={(mode) => apply({ name: 'theme.setDarkMode', input: { mode } })}
           />

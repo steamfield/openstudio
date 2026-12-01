@@ -253,12 +253,12 @@ test('A table fallback decodes at twice the reference width and reflects its fir
     DEFAULT_IMAGE_OPTIONS,
     768,
     new AbortController().signal,
+    { darkMode: 'off' },
     async (mounted) => {
       const exported = await mounted.export({ format: 'png', scale: 2 });
       if (typeof exported === 'string') throw new Error('Expected a PNG.');
       return createImageBitmap(exported);
     },
-    'off',
   );
   expect(png.height).toBeLessThan(allRows.height);
   allRows.close();
@@ -491,6 +491,7 @@ test('Initial table export keeps every row when pagination is off', async () => 
     DEFAULT_IMAGE_OPTIONS,
     768,
     new AbortController().signal,
+    { darkMode: 'off' },
     async (mounted) => {
       const exported = await mounted.export({ format: 'svg', scale: 1 });
       const svg = new DOMParser().parseFromString(
@@ -499,7 +500,6 @@ test('Initial table export keeps every row when pagination is off', async () => 
       );
       return Array.from(svg.querySelectorAll('text'), (node) => node.textContent);
     },
-    'off',
   );
   expect(texts).toEqual(['NAME', 'Alpha', 'Beta', 'Gamma']);
 });
@@ -639,8 +639,11 @@ test('A tall unpaginated fallback drops to 1x while keeping its reference CSS wi
     rasterWidth: 768,
     cssWidth: 768,
     cssHeight: Math.ceil(
-      (await measureImage(table, DEFAULT_IMAGE_OPTIONS, 768, new AbortController().signal, 'off'))
-        .height,
+      (
+        await measureImage(table, DEFAULT_IMAGE_OPTIONS, 768, new AbortController().signal, {
+          darkMode: 'off',
+        })
+      ).height,
     ),
   });
   expect(png.width * png.height * 4).toBeGreaterThan(16_777_216);
@@ -777,7 +780,7 @@ test('Site address fills both snippets, survives reopening the app and clears to
     DEFAULT_IMAGE_OPTIONS,
     768,
     new AbortController().signal,
-    'off',
+    { darkMode: 'off' },
   );
   const iframe = (site: string) =>
     `<iframe src="${site}/rates-growth/index.html" title="Rates &amp; growth" width="100%" height="${Math.ceil(size.height)}" style="border:0"></iframe>`;
@@ -795,7 +798,7 @@ test('Iframe includes a data link row when the chart has no source line', async 
     DEFAULT_IMAGE_OPTIONS,
     768,
     new AbortController().signal,
-    'off',
+    { darkMode: 'off' },
   );
   await expect
     .element(embed(studio).getByRole('region', { name: 'Embed code' }))
