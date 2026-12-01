@@ -32,7 +32,13 @@ function folderInput(): EmbedFolderInput {
   };
 }
 
-function page(json: string, base = 'runtime/', title = 'Rates', alt = 'Yearly rates'): string {
+function page(
+  json: string,
+  base = 'runtime/',
+  title = 'Rates',
+  alt = 'Yearly rates',
+  data = '',
+): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -41,7 +47,7 @@ function page(json: string, base = 'runtime/', title = 'Rates', alt = 'Yearly ra
 <title>${title}</title>
 <link rel="stylesheet" href="${base}openchart.css">
 <link rel="stylesheet" href="fonts/fonts.css">
-</head>
+${data}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
 <div id="openstudio-embed"><img src="fallback.png" alt="${alt}" width="640" height="397"></div>
@@ -61,7 +67,16 @@ it.each([
   const before = structuredClone(input);
   expect(embedFolder(input)).toEqual({
     files: [
-      { path: 'rates/index.html', contents: page(JSON.stringify(input.document)) },
+      {
+        path: 'rates/index.html',
+        contents: page(
+          JSON.stringify(input.document),
+          'runtime/',
+          'Rates',
+          'Yearly rates',
+          getTheData ? '<link rel="alternate" type="text/csv" href="data.csv">\n' : '',
+        ),
+      },
       { path: 'rates/embed.js', contents: new Uint8Array([4]) },
       { path: 'rates/runtime/runtime.js', contents: new Uint8Array([1]) },
       { path: 'rates/runtime/chunks/table-abc.js', contents: new Uint8Array([2]) },
@@ -197,4 +212,23 @@ it('overrides every local asset reference and CSP while preserving the packaged 
           : file,
     ),
   });
+});
+
+it('uses the supplied CSV asset URL in the page and keeps the CSV bytes', () => {
+  const input = folderInput();
+  input.document.getTheData = true;
+  input.csv = 'Year,Rate\n2025,2';
+  const calls: [string, string | Uint8Array][] = [];
+  const result = embedFolder({
+    ...input,
+    assetURL: (path, contents) => {
+      calls.push([path, contents]);
+      return `blob:${path}`;
+    },
+  });
+  expect(calls.filter(([path]) => path === 'data.csv')).toEqual([['data.csv', input.csv]]);
+  expect(result.files[0].contents).toContain(
+    '<link rel="alternate" type="text/csv" href="blob:data.csv">',
+  );
+  expect(result.files.at(-1)).toEqual({ path: 'rates/data.csv', contents: input.csv });
 });

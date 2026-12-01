@@ -690,3 +690,33 @@ test('The local CSP refuses inline scripts while the absolute runtime draws', as
   expect(local.document.documentElement.dataset.cspProbe).toBeUndefined();
   await expect.poll(() => violations).toEqual(['script-src-elem:inline']);
 });
+
+test('Test locally offers the chosen CSV from a blob download link', async () => {
+  const project = {
+    ...newProject(chart),
+    published: { columns: 'chart' as const, getTheData: ['Year'] },
+  };
+  const studio = await renderStudio({ hash: '#/publish', project });
+  let tab: Window | null = null;
+  const realOpen = window.open.bind(window);
+  const open = vi.spyOn(window, 'open').mockImplementation((...args) => {
+    tab = realOpen(...args);
+    return tab;
+  });
+  onTestFinished(() => {
+    tab?.close();
+    open.mockRestore();
+  });
+  await embed(studio).getByRole('button', { name: 'Test locally', exact: true }).click();
+  await expect
+    .poll(() => tab?.document.querySelector('a[download="data.csv"]')?.getAttribute('href'))
+    .toMatch(/^blob:/);
+  if (!tab) throw new Error('No local tab.');
+  const local: Window = tab;
+  const link = local.document.querySelector<HTMLAnchorElement>('a[download="data.csv"]');
+  if (!link) throw new Error('Missing data link.');
+  expect(link.textContent).toBe('Get the data');
+  const response = await fetch(link.href);
+  expect(response.headers.get('content-type')).toBe('text/csv');
+  expect(await response.text()).toBe('Year\n2023\n2025');
+});

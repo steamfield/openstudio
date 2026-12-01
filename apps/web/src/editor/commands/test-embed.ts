@@ -26,13 +26,15 @@ async function buildTestPage(
 ): Promise<string> {
   const runtimeBase = embedAssetURL('runtime/');
   const assetURL = (path: string, contents: string | Uint8Array) => {
-    const type = path.endsWith('.css')
-      ? 'text/css'
-      : path.endsWith('.woff2')
-        ? 'font/woff2'
-        : path.endsWith('.png')
-          ? 'image/png'
-          : 'text/html';
+    const type = path.endsWith('.csv')
+      ? 'text/csv'
+      : path.endsWith('.css')
+        ? 'text/css'
+        : path.endsWith('.woff2')
+          ? 'font/woff2'
+          : path.endsWith('.png')
+            ? 'image/png'
+            : 'text/html';
     const url = URL.createObjectURL(
       new Blob([typeof contents === 'string' ? contents : new Uint8Array(contents)], { type }),
     );

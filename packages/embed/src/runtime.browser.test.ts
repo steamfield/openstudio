@@ -36,7 +36,7 @@ function inline(
     runtime: 'test',
     title: 'Revenue',
     alt: fallback.alt,
-    spec: { ...spec, animation: false },
+    spec: { ...spec, animation: spec.animation ?? false },
     darkMode,
     width: 640,
     getTheData,
@@ -300,31 +300,40 @@ function query(search: string) {
 }
 
 test.each([true, false])('offers the data link only when enabled: %s', async (enabled) => {
-  const { host } = inline(revenueSpec, 'off', enabled);
-  await boot();
-  expect(
-    [...host.querySelectorAll('a')].map((link) => [link.textContent, link.getAttribute('href')]),
-  ).toEqual(enabled ? [['Get the data', 'data.csv']] : []);
+  const { fallback } = inline(revenueSpec, 'off', enabled);
+  const starting = boot();
+  expect(fallback.isConnected).toBe(true);
+  expect(page.getByRole('link', { name: 'Get the data' }).elements()).toEqual([]);
+  await starting;
+  const links = page.getByRole('link', { name: 'Get the data' }).elements();
+  expect(links.map((link) => [link.getAttribute('href'), link.getAttribute('download')])).toEqual(
+    enabled ? [['data.csv', 'data.csv']] : [],
+  );
   await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
 });
 
-test('plain removes title and footer chrome while keeping the chart and data link', async () => {
-  query('?plain');
+test.each([false, true])('plain controls all four chrome lines: %s', async (plain) => {
+  if (plain) query('?plain');
   const { host } = inline(revenueSpec, 'off', true);
   await boot();
-  expect(host.textContent).not.toContain('Amazon pulls away from its peers');
-  expect(host.textContent).not.toContain(
+  const texts = [
+    'Amazon pulls away from its peers',
+    'Annual revenue, 2019–2024 · $ billions',
+    'Source: Company annual reports (SEC 10-K filings)',
     'Rounded example data; fiscal-year reporting periods differ.',
-  );
+  ];
+  expect(texts.map((text) => host.textContent?.includes(text))).toEqual(texts.map(() => !plain));
   await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
   await expect.element(page.getByRole('link', { name: 'Get the data' })).toBeVisible();
 });
 
 test('transparent clears the page and chart background', async () => {
   query('?transparent');
-  const { host } = inline();
+  const { host } = inline(revenueSpec, 'off', true);
   const bodyBackground = document.body.style.background;
   const htmlBackground = document.documentElement.style.background;
+  document.body.style.background = '#123456';
+  document.documentElement.style.background = '#123456';
   onTestFinished(() => {
     document.body.style.background = bodyBackground;
     document.documentElement.style.background = htmlBackground;
@@ -334,17 +343,32 @@ test('transparent clears the page and chart background', async () => {
     getComputedStyle(document.documentElement).backgroundColor,
     getComputedStyle(document.body).backgroundColor,
     host.querySelector('svg rect')?.getAttribute('fill'),
-  ]).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'transparent']);
-  await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
+    getComputedStyle(page.getByRole('link', { name: 'Get the data' }).element()).backgroundColor,
+  ]).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'transparent', 'rgba(0, 0, 0, 0)']);
 });
 
-test('dark forces the dark chart even when the device and document are light', async () => {
+test.each([
+  false,
+  true,
+])('uses the chart paper and secondary ink in dark mode: %s', async (dark) => {
   await commands.setEmbedColorScheme('light');
-  query('?dark');
-  const { host } = inline();
+  if (dark) query('?dark');
+  const { host } = inline(revenueSpec, 'off', true);
   await boot();
-  expect(host.querySelector('svg rect')?.getAttribute('fill')).not.toBe('#ffffff');
-  await expect.element(page.getByLabelText('Amazon: line with 6 data points')).toBeVisible();
+  const link = page.getByRole('link', { name: 'Get the data' }).element();
+  const css = getComputedStyle(link);
+  expect([css.color, css.backgroundColor]).toEqual(
+    dark ? ['rgb(208, 214, 224)', 'rgb(9, 9, 11)'] : ['rgb(63, 63, 70)', 'rgb(255, 255, 255)'],
+  );
+  expect(host.querySelector('svg rect')?.getAttribute('fill')).toBe(dark ? '#09090b' : '#ffffff');
+  expect(css.textDecorationLine).toBe('underline');
+  const source = page
+    .getByText('Source: Company annual reports (SEC 10-K filings)', { exact: true })
+    .element()
+    .getBoundingClientRect();
+  const bounds = link.getBoundingClientRect();
+  expect(Math.abs(source.top - bounds.top)).toBeLessThan(2);
+  expect(bounds.left).toBeGreaterThan(source.right);
 });
 
 test('static keeps the chart and data link visible without a hover tooltip', async () => {
@@ -361,5 +385,32 @@ test('static keeps the chart and data link visible without a hover tooltip', asy
     .elementLocator(host)
     .hover({ position: { x: bounds.right - 1 - area.left, y: bounds.top + 1 - area.top } });
   expect(page.getByRole('tooltip').elements()).toEqual([]);
+  expect(host.getAnimations({ subtree: true })).toEqual([]);
   await expect.element(page.getByRole('link', { name: 'Get the data' })).toBeVisible();
+});
+
+test('static leaves table pagination usable by mouse', async () => {
+  query('?static');
+  const { host } = inline({
+    type: 'table',
+    columns: [{ key: 'company', label: 'Company' }],
+    data: [{ company: 'Alpha' }, { company: 'Beta' }, { company: 'Gamma' }],
+    pagination: { pageSize: 2 },
+    animation: 'fluid',
+  });
+  await boot();
+  expect(host.getAnimations({ subtree: true })).toEqual([]);
+  await page.getByRole('button', { name: /next/i }).click();
+  expect(
+    page
+      .getByRole('row')
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['Company', 'Gamma']);
+});
+
+test('an animated chart without static has entrance animations', async () => {
+  const { host } = inline(revenueSpec);
+  await boot();
+  expect(host.getAnimations({ subtree: true }).length).toBeGreaterThan(0);
 });

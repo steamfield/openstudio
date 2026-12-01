@@ -98,7 +98,7 @@ export function embedFolder(input: EmbedFolderInput): EmbedFolder {
 ${input.contentSecurityPolicy ? `<meta http-equiv="Content-Security-Policy" content="${html(input.contentSecurityPolicy)}">\n` : ''}<title>${html(chart.title)}</title>
 <link rel="stylesheet" href="${html(input.assetURL?.('runtime/openchart.css', input.runtimeFiles.find(({ path }) => path === 'openchart.css')?.bytes ?? '') ?? `${base}openchart.css`)}">
 <link rel="stylesheet" href="${html(input.assetURL?.('fonts/fonts.css', fontsCSS) ?? 'fonts/fonts.css')}">
-</head>
+${chart.getTheData && input.csv !== undefined ? `<link rel="alternate" type="text/csv" href="${html(input.assetURL?.('data.csv', input.csv) ?? 'data.csv')}">\n` : ''}</head>
 <body>
 <!-- Serve this page over HTTP to load the chart runtime. -->
 <div id="openstudio-embed"><img src="${html(input.assetURL?.('fallback.png', fallback.bytes) ?? 'fallback.png')}" alt="${html(chart.alt)}" width="${fallback.width}" height="${Math.ceil(fallback.height)}"></div>
