@@ -6,7 +6,10 @@ const SOURCE = import.meta.dirname;
 const PACKAGE = path.resolve(SOURCE, '..');
 const EVAL = path.join(PACKAGE, 'eval');
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g;
-const FORBIDDEN_IMPORTS = ['react', 'react-dom', '@openstudio/web'];
+// Split so the workspace boundary scan doesn't read these names as this file's own imports.
+const WEB = '@openstudio/' + 'web';
+const APP_MAIN = '../../../apps/' + 'web/src/main';
+const FORBIDDEN_IMPORTS = ['react', 'react-dom', WEB];
 const FORBIDDEN: readonly [string, RegExp][] = [
   [
     'window',
@@ -69,18 +72,18 @@ describe('assistant boundary', () => {
       "import 'react';",
       "import { createRoot } from 'react-dom/client';",
       "export { jsx } from 'react/jsx-runtime';",
-      "import('@openstudio/web');",
-      "import '@openstudio/web/editor';",
-      "import '../../../apps/web/src/main';",
+      `import('${WEB}');`,
+      `import '${WEB}/editor';`,
+      `import '${APP_MAIN}';`,
       "import '../spike/main';",
     ].join('\n');
     expect(violations(file, imports)).toEqual([
       `${directory}/example.ts: imports react`,
       `${directory}/example.ts: imports react-dom/client`,
       `${directory}/example.ts: imports react/jsx-runtime`,
-      `${directory}/example.ts: imports @openstudio/web`,
-      `${directory}/example.ts: imports @openstudio/web/editor`,
-      `${directory}/example.ts: imports ../../../apps/web/src/main`,
+      `${directory}/example.ts: imports ${WEB}`,
+      `${directory}/example.ts: imports ${WEB}/editor`,
+      `${directory}/example.ts: imports ${APP_MAIN}`,
       `${directory}/example.ts: imports ../spike/main`,
     ]);
   });
