@@ -4,6 +4,7 @@ import {
   type ThemeConfig,
   type TokenValue,
 } from '@opendata-ai/openchart-core';
+import { paletteFlags } from '@openstudio/core/theme/checks';
 import { useMemo, useRef, useState } from 'react';
 import {
   Button,
@@ -17,6 +18,7 @@ import {
   Segmented,
   TextArea,
 } from '../../ui';
+import { PaletteChecks } from './PaletteChecks';
 import type { ThemeSectionProps } from './types';
 export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) {
   const resolved = resolveTheme(theme.config);
@@ -24,6 +26,7 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
     ? { categorical: theme.config.colors }
     : theme.config.colors;
   const palette = colorConfig?.categorical ?? resolved.colors.categorical;
+  const flags = paletteFlags(theme.config.colors);
   const ramps = { ...resolved.colors.sequential, ...colorConfig?.sequential };
   const defaultRamp = resolved.colors.defaultSequential;
   const stops = ramps[defaultRamp] ?? [];
@@ -103,7 +106,10 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
     setError(undefined);
   }
   return (
-    <Section title="Colors" meta={`${palette.length} categorical`}>
+    <Section
+      title="Colors"
+      meta={`${palette.length} categorical${flags.length ? `, ${flags.length} flag${flags.length === 1 ? '' : 's'}` : ''}`}
+    >
       {(
         [
           ['Background', 'background'],
@@ -126,49 +132,53 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
           />
         </Field>
       ))}
-      <ReorderList
-        label="Categorical palette, in order"
-        items={palette.map((color, index) => ({ color, index, id: rowState.ids[index] }))}
-        getKey={(item) => item.id}
-        getTextValue={(item) => `Color ${item.index + 1}`}
-        getHandleLabel={(item) => `Move color ${item.index + 1}`}
-        isDraggable={() => !disabled}
-        onReorder={(from, to) => {
-          const next = [...palette];
-          const [color] = next.splice(from, 1);
-          next.splice(to, 0, color);
-          const ids = [...rowState.ids];
-          const [id] = ids.splice(from, 1);
-          ids.splice(to, 0, id);
-          colors(next, ids);
-        }}
-      >
-        {(item) => (
-          <>
-            <span className="type-data text-muted">{item.index + 1}</span>
-            <ThemeColorField
-              label={`Color ${item.index + 1}`}
-              value={typeof item.color === 'string' ? item.color : item.color.light}
-              isDisabled={disabled}
-              onChange={(value) =>
-                colors(palette.map((color, index) => (index === item.index ? value : color)))
-              }
-            />
-            <Button
-              variant="ghost"
-              icon="close"
-              aria-label={`Remove color ${item.index + 1}`}
-              isDisabled={disabled || palette.length <= 2}
-              onPress={() =>
-                colors(
-                  palette.filter((_, index) => index !== item.index),
-                  rowState.ids.filter((_, index) => index !== item.index),
-                )
-              }
-            />
-          </>
-        )}
-      </ReorderList>
+      <div className="[&_[role=row]]:items-start">
+        <ReorderList
+          label="Categorical palette, in order"
+          items={palette.map((color, index) => ({ color, index, id: rowState.ids[index] }))}
+          getKey={(item) => item.id}
+          getTextValue={(item) => `Color ${item.index + 1}`}
+          getHandleLabel={(item) => `Move color ${item.index + 1}`}
+          isDraggable={() => !disabled}
+          onReorder={(from, to) => {
+            const next = [...palette];
+            const [color] = next.splice(from, 1);
+            next.splice(to, 0, color);
+            const ids = [...rowState.ids];
+            const [id] = ids.splice(from, 1);
+            ids.splice(to, 0, id);
+            colors(next, ids);
+          }}
+        >
+          {(item) => (
+            <PaletteChecks
+              index={item.index}
+              flags={flags.filter((flag) => flag.index === item.index)}
+            >
+              <ThemeColorField
+                label={`Color ${item.index + 1}`}
+                value={typeof item.color === 'string' ? item.color : item.color.light}
+                isDisabled={disabled}
+                onChange={(value) =>
+                  colors(palette.map((color, index) => (index === item.index ? value : color)))
+                }
+              />
+              <Button
+                variant="ghost"
+                icon="close"
+                aria-label={`Remove color ${item.index + 1}`}
+                isDisabled={disabled || palette.length <= 2}
+                onPress={() =>
+                  colors(
+                    palette.filter((_, index) => index !== item.index),
+                    rowState.ids.filter((_, index) => index !== item.index),
+                  )
+                }
+              />
+            </PaletteChecks>
+          )}
+        </ReorderList>
+      </div>
       <p className="type-caption text-muted">
         Drag a handle to reorder. With the keyboard: Enter, then the arrow keys, then Enter.
       </p>
