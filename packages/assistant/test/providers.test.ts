@@ -70,9 +70,7 @@ describe('PROVIDERS and createModelClient', () => {
     }
   });
 
-  // This block asserts stub rejection until lanes 2/b, 2/c and 2/d implement the adapter factories,
-  // when each case will assert the constructed client's `provider` instead.
-  describe('stub adapter factory resolution (changes when adapter lanes land)', () => {
+  describe('adapter factory resolution', () => {
     const cases: readonly { provider: ProviderId; options: { key: string; baseUrl?: string } }[] = [
       { provider: 'openrouter', options: { key: 'test-key' } },
       { provider: 'openai', options: { key: 'test-key' } },
@@ -84,11 +82,12 @@ describe('PROVIDERS and createModelClient', () => {
       },
     ];
 
-    it.each(cases)('routes $provider to its stub adapter factory', async ({
+    it.each(cases)('routes $provider to a client for that provider', async ({
       provider,
       options,
     }) => {
-      await expect(createModelClient(provider, options)).rejects.toThrow('not implemented');
+      const client = await createModelClient(provider, options);
+      expect(client.provider).toBe(provider);
     });
   });
 });
