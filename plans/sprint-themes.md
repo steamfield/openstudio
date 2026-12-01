@@ -13,7 +13,7 @@ Product plan: [10 Themes, branding and locale](10-themes-and-branding.md). Techn
 
 Scaffold: 95fe776 (phase 1). Known red at the scaffold: `one-path.test.ts` (no operation test names `theme.apply` until lane 1/a); lane 1/a lands first.
 
-Progress (updated at every landing, here, in RFC 10's row of plans/README.md and in the RFC's Status line): plan written and critiqued; phase 1 scaffolded, lanes running.
+Progress (updated at every landing, here, in RFC 10's row of plans/README.md and in the RFC's Status line): phase 1 landed and tagged `themes-phase-1` (2026-12-01: theme model, separate theme store, dark mode in Layout and exports, GridList; boundary review fixed); OpenChart phase 2 lanes a, b, c, e, f merged on its `deliver/themes`, lane d running.
 
 Lanes run as Codex delegates through foreman (`foreman start <name> --new-worktree --from <scaffold sha> --setup "<worktree setup>" --contract <file> --write --model <model> --wait`, in the background). Models: `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled ones, never a 6.2 model. Each contract carries the lane brief below, names `.claude/rules/testing.md`, the RFC sections and the boards to read, and asks for a "Read" line per document in the hand-off. The contract drops foreman's in-run Codex review: every lane gets a lane review by a `ce:code-reviewer` agent on opus, phase 1 gets an opus phase boundary review, and the final review is opus. The orchestrator reads every diff and runs `check-lane` and the gate before merging. Files and folders move only with `git mv` or a script looping it. A test that exposes a product bug means fixing the product, never reshaping fixtures or setup to pass. Any `expect.poll` that waits on an off-screen render, a font load or a download uses `RENDERED_DOWNLOAD` from `apps/web/src/test/document-menu.ts`. No pixel comparisons: compare SVG text boxes, fills and `FontFace` status, as `drawingOf` and `drift` in `e2e/support/embed.ts` do.
 
@@ -127,7 +127,7 @@ export function openThemeStore(factory?: IDBFactory, options?: { onVersionChange
 export interface ThemeListing { themes: ListedTheme[]; failed: boolean }
 export interface ListedTheme { id: string; name: string; builtIn: boolean; selectable: boolean; swatches: string[]; theme: StudioTheme | null }
 export function listThemes(store: ThemeStore): Promise<ThemeListing>;    // built-ins first, then stored by name
-export function defaultTheme(store: ThemeStore): Promise<StudioTheme>;   // never rejects: Clarity when unset, missing, damaged, newer or unreadable
+export function defaultTheme(store: ThemeStore): Promise<StudioTheme | null>;   // never rejects: null when unset, missing, damaged, newer or unreadable (births then skip withTheme)
 export function setDefaultTheme(store: ThemeStore, id: string | null): Promise<void>;
 // themeAssets(store, project) and the write side are phase 3.
 ```
