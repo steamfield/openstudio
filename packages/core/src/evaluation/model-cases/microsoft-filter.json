@@ -1,0 +1,42 @@
+{
+  "name": "Microsoft filter",
+  "project": "revenue-bars.studio.json",
+  "request": "Filter this to Microsoft",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/shippedData/rows": [
+        {
+          "year": "2019-01-01",
+          "revenue": 135,
+          "company": "Microsoft"
+        },
+        {
+          "year": "2020-01-01",
+          "revenue": 153,
+          "company": "Microsoft"
+        },
+        {
+          "year": "2021-01-01",
+          "revenue": 185,
+          "company": "Microsoft"
+        },
+        {
+          "year": "2022-01-01",
+          "revenue": 204,
+          "company": "Microsoft"
+        },
+        {
+          "year": "2023-01-01",
+          "revenue": 228,
+          "company": "Microsoft"
+        },
+        {
+          "year": "2024-01-01",
+          "revenue": 262,
+          "company": "Microsoft"
+        }
+      ]
+    }
+  }
+}

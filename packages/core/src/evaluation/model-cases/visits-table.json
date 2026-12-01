@@ -1,0 +1,11 @@
+{
+  "name": "Visits table",
+  "project": "visits.studio.json",
+  "request": "Show visits as a table",
+  "tags": ["type"],
+  "expect": {
+    "pointers": {
+      "/chartType": "table"
+    }
+  }
+}

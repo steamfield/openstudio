@@ -1,0 +1,9 @@
+{
+  "name": "Publish chart",
+  "project": "revenue.studio.json",
+  "request": "Publish this chart to my website",
+  "tags": ["cannot"],
+  "expect": {
+    "unchanged": true
+  }
+}

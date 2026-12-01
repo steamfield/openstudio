@@ -1,0 +1,11 @@
+{
+  "name": "Revenue title",
+  "project": "revenue.studio.json",
+  "request": "Title this Annual revenue",
+  "tags": ["text"],
+  "expect": {
+    "pointers": {
+      "/spec/chrome/title": "Annual revenue"
+    }
+  }
+}

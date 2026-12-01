@@ -1,0 +1,11 @@
+{
+  "name": "Show bar labels",
+  "project": "revenue-bars.studio.json",
+  "request": "Show all the data labels",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/labels/density": "all"
+    }
+  }
+}

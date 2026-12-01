@@ -1,0 +1,11 @@
+{
+  "name": "Include zero",
+  "project": "visits.studio.json",
+  "request": "Start the vertical axis at zero",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/encoding/y/scale/zero": true
+    }
+  }
+}

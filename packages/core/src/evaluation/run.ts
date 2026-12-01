@@ -73,12 +73,18 @@ function ownValue(value: unknown, key: string): unknown {
     return Object.getOwnPropertyDescriptor(value, key)?.value;
 }
 
-function jsonValue(value: unknown): unknown {
+/** Converts a value to its JSON representation for comparison. */
+export function jsonValue(value: unknown): unknown {
   const text = JSON.stringify(value);
   return text === undefined ? undefined : JSON.parse(text);
 }
 
-function firstDifference(expected: unknown, actual: unknown, pointer: string): Difference | null {
+/** Returns the first JSON difference at or below the given pointer. */
+export function firstDifference(
+  expected: unknown,
+  actual: unknown,
+  pointer: string,
+): Difference | null {
   if (Object.is(expected, actual)) return null;
   const bothArrays = Array.isArray(expected) && Array.isArray(actual);
   const bothObjects = isPlainObject(expected) && isPlainObject(actual);
@@ -114,7 +120,8 @@ function atPointer(project: StudioProject, pointer: string): unknown {
   return value;
 }
 
-function checkPointers(
+/** Checks JSON pointer expectations against a project. */
+export function checkPointers(
   project: StudioProject,
   pointers: Record<string, unknown>,
   caseName: string,

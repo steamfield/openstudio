@@ -1,0 +1,42 @@
+{
+  "name": "Amazon filter",
+  "project": "revenue.studio.json",
+  "request": "Only show Amazon",
+  "tags": ["reshape"],
+  "expect": {
+    "pointers": {
+      "/shippedData/rows": [
+        {
+          "year": "2019-01-01",
+          "revenue": 280,
+          "company": "Amazon"
+        },
+        {
+          "year": "2020-01-01",
+          "revenue": 386,
+          "company": "Amazon"
+        },
+        {
+          "year": "2021-01-01",
+          "revenue": 470,
+          "company": "Amazon"
+        },
+        {
+          "year": "2022-01-01",
+          "revenue": 514,
+          "company": "Amazon"
+        },
+        {
+          "year": "2023-01-01",
+          "revenue": 574,
+          "company": "Amazon"
+        },
+        {
+          "year": "2024-01-01",
+          "revenue": 638,
+          "company": "Amazon"
+        }
+      ]
+    }
+  }
+}

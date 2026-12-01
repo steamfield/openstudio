@@ -1,0 +1,11 @@
+{
+  "name": "Hide legend",
+  "project": "revenue-bars.studio.json",
+  "request": "Hide the legend",
+  "tags": ["settings"],
+  "expect": {
+    "pointers": {
+      "/spec/legend/show": false
+    }
+  }
+}

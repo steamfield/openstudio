@@ -1,0 +1,11 @@
+{
+  "name": "Visits description",
+  "project": "visits.studio.json",
+  "request": "Set the alt text to Monthly visits",
+  "tags": ["text"],
+  "expect": {
+    "pointers": {
+      "/spec/a11y/description": "Monthly visits"
+    }
+  }
+}

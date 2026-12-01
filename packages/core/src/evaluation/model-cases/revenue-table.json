@@ -1,0 +1,11 @@
+{
+  "name": "Revenue table",
+  "project": "revenue.studio.json",
+  "request": "Put the revenue in a table",
+  "tags": ["type"],
+  "expect": {
+    "pointers": {
+      "/chartType": "table"
+    }
+  }
+}
