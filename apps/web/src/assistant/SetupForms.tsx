@@ -43,7 +43,13 @@ export function SetupForms({
       remember,
     });
   return (
-    <>
+    <form
+      className="contents"
+      onSubmit={(event) => {
+        event.preventDefault();
+        connect();
+      }}
+    >
       <h3 className="type-headline-small text-ink">
         {endpoint ? 'Use an OpenAI-compatible endpoint' : 'Paste a key'}
       </h3>
@@ -126,7 +132,7 @@ export function SetupForms({
       <div className="self-start">
         <Button
           variant="primary"
-          onPress={connect}
+          type="submit"
           isDisabled={!canConnect || checking || view.readOnly}
         >
           {checking ? 'Connecting' : endpoint && view.connectError ? 'Try again' : 'Connect'}
@@ -137,6 +143,6 @@ export function SetupForms({
           Back to all providers
         </Button>
       </div>
-    </>
+    </form>
   );
 }

@@ -57,6 +57,8 @@ interface PressAction {
   'aria-controls'?: string;
   /** Fires on click, tap, Enter and Space; never while disabled. */
   onPress?: () => void;
+  /** `submit` makes this the form's default button, so Enter in a field submits it. */
+  type?: 'button' | 'submit';
   /** The id of supplemental text that describes the button's action. */
   'aria-describedby'?: string;
   href?: never;
@@ -148,7 +150,7 @@ function ActionButton({
     );
   }
   return (
-    <AriaButton {...shared} onPress={button.onPress}>
+    <AriaButton {...shared} type={button.type} onPress={button.onPress}>
       {children}
     </AriaButton>
   );

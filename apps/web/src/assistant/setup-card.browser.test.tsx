@@ -147,6 +147,35 @@ it('endpoint requires its URL and model, accepts no key, and shows unreachable h
     .toBeVisible();
 });
 
+it('Enter in the endpoint form connects once its URL and model are filled', async () => {
+  const original = globalThis.fetch;
+  const checks: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
+    checks.push(`${request.method} ${request.url}`);
+    return Response.json({ data: [{ id: 'test-model' }] });
+  });
+  const studio = await setup();
+  await studio.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  const model = studio.getByRole('textbox', { name: 'Model', exact: true });
+  await model.fill('test-model');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
+  expect(checks).toEqual([]);
+  await studio
+    .getByRole('textbox', { name: 'Base URL', exact: true })
+    .fill('http://localhost:11434/v1');
+  await model.click();
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+  // One connect checks the endpoint, then lists its models.
+  expect(checks).toEqual([
+    'GET http://localhost:11434/v1/models',
+    'GET http://localhost:11434/v1/models',
+  ]);
+});
+
 async function endpoint(exchange: RecordedExchange) {
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
