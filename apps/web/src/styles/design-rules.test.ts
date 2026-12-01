@@ -39,11 +39,18 @@ const rules: Rule[] = [
     allow: [
       'apps/web/src/styles/tokens.css',
       'packages/core/samples/patterns.ts',
+      // Built-in chart themes pin palette and typography colors, independent of editor chrome.
+      'packages/core/src/theme/built-in.ts',
       'apps/web/src/ui/ColorField.tsx',
       'apps/web/src/specimen/InputSpecimens.tsx',
     ],
   },
-  { name: 'a pixel font size', pattern: /font(-size)?:[^;]*\dpx|fontSize:\s*['"]?\d/ },
+  {
+    name: 'a pixel font size',
+    pattern: /font(-size)?:[^;]*\dpx|fontSize:\s*['"]?\d/,
+    // Chart-theme typography uses OpenChart's numeric sizes; editor chrome uses tokens.
+    allow: ['packages/core/src/theme/built-in.ts'],
+  },
   {
     name: 'a native select or details element',
     pattern: /<(select|details)\b/,

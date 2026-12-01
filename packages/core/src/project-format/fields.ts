@@ -2,7 +2,7 @@
 
 import { ProjectFormatError } from '../errors';
 
-const RESERVED_OBJECTS = ['columns', 'theme', 'geography', 'linkedSource', 'tables'];
+const RESERVED_OBJECTS = ['columns', 'geography', 'linkedSource', 'tables'];
 
 /** Whether a value is a plain object suitable for a project field. */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -39,6 +39,21 @@ export function checkProjectExtensions(project: Record<string, unknown>): void {
     if (field === undefined) continue;
     if (!isPlainObject(field) || (key === 'columns' && !Object.values(field).every(isPlainObject)))
       throw new ProjectFormatError(`The project's "${key}" field must be an object.`);
+  }
+  const { theme } = project;
+  if (theme !== undefined) {
+    if (!isPlainObject(theme))
+      throw new ProjectFormatError(`The project's "theme" field must be an object.`);
+    if (theme.ref !== undefined) {
+      if (!isPlainObject(theme.ref))
+        throw new ProjectFormatError(`The project's "theme.ref" field must be an object.`);
+      for (const key of ['id', 'name']) {
+        if (typeof theme.ref[key] !== 'string')
+          throw new ProjectFormatError(`The project's "theme.ref.${key}" field must be text.`);
+      }
+    }
+    if (theme.darkMode !== undefined && typeof theme.darkMode !== 'string')
+      throw new ProjectFormatError(`The project's "theme.darkMode" field must be text.`);
   }
   if (project.story !== undefined && !isPlainObjectList(project.story))
     throw new ProjectFormatError(`The project's "story" field must be a list of objects.`);

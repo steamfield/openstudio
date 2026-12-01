@@ -1,8 +1,9 @@
 import type { Annotation, ChartSpec } from '@opendata-ai/openchart-core';
-import { validateSpec } from '@opendata-ai/openchart-engine';
+import { compileChart, diagnoseChart, validateSpec } from '@opendata-ai/openchart-engine';
 import { describe, expect, it } from 'vitest';
 import { referencePatterns, revenueSpec } from '../../samples/patterns';
 import { newProject, type StudioProject, updateSpec } from '../project';
+import { withTheme } from '../theme/chart-theme';
 import { applyOperation, applyOperations } from './apply';
 import type { OperationCall, OperationContext } from './types';
 
@@ -166,5 +167,60 @@ describe('applying a list of operations', () => {
     );
     expect(result).toMatchObject({ ok: false, reason: 'unknown' });
     expect(result).not.toHaveProperty('project');
+  });
+});
+
+describe('theme references across operations', () => {
+  const theme = {
+    id: 'herald',
+    name: 'Herald',
+    config: { fonts: { sizes: { axisTick: 8 } } },
+    footer: { attribution: false },
+  };
+  const project = deepFreeze({
+    ...withTheme(newProject(revenueSpec), theme),
+    theme: { ref: { id: 'herald', name: 'Herald' }, darkMode: 'force', future: true },
+  });
+
+  it('drops the ref after Publish changes axis typography and keeps other theme fields', () => {
+    const layout = compileChart(project.spec, { width: 640, height: 480 });
+    if (!('mark' in project.spec)) throw new Error('Expected chart');
+    const patch = diagnoseChart(project.spec, layout).find(
+      ({ code }) => code === 'type.small-axis',
+    )?.fix;
+    if (!patch) throw new Error('Missing small-axis fix');
+    expect(patch.label).toBe('Use 12px axis labels');
+    const result = applyOperation(project, { name: 'publish.applyFix', input: { patch } }, context);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.project.theme).toEqual({ darkMode: 'force', future: true });
+    expect(result.project.spec.theme).toEqual({ fonts: { sizes: { axisTick: 12 } } });
+  });
+
+  it('keeps the ref after a motion-only operation', () => {
+    expect(applyOperation(project, motionOff, context)).toEqual({
+      ok: true,
+      project: { ...project, spec: { ...project.spec, animation: false } },
+      label: 'Set motion to off',
+    });
+  });
+
+  it('keeps the new ref when applying changed config with the same theme id', () => {
+    const changed = {
+      ...theme,
+      name: 'Renamed Herald',
+      config: { fonts: { sizes: { axisTick: 14 } } },
+    };
+    expect(
+      applyOperation(project, { name: 'theme.apply', input: { theme: changed } }, context),
+    ).toEqual({
+      ok: true,
+      project: {
+        ...project,
+        theme: { ...project.theme, ref: { id: 'herald', name: 'Renamed Herald' } },
+        spec: { ...project.spec, theme: changed.config, watermark: false },
+      },
+      label: 'Apply theme “Renamed Herald”',
+    });
   });
 });

@@ -3,9 +3,11 @@
  * The registry imports this list; add an operation here and nowhere else.
  */
 
+import { withTheme } from '../theme/chart-theme';
+import { parseTheme, ThemeFormatError } from '../theme/parse';
 import type { ThemeInput } from '../theme/types';
-import { callInput, defineOperation, readOneOf } from './define';
-import type { AnyOperationDef } from './types';
+import { callInput, defineOperation, readObject, readOneOf } from './define';
+import { type AnyOperationDef, OperationInputError } from './types';
 
 const DARK_MODES = ['off', 'force', 'auto'] as const;
 
@@ -20,13 +22,18 @@ export const themeOperations = [
   defineOperation({
     name: 'theme.apply',
     callInput: callInput<{ theme: ThemeInput }>(),
-    parse: (_input): ThemeInput => {
-      throw new Error('not implemented');
+    parse: (input): ThemeInput => {
+      const theme = readObject(input, 'theme');
+      try {
+        return parseTheme({ ...theme, format: 'openstudio-theme', version: 1, fonts: [] });
+      } catch (cause) {
+        if (cause instanceof ThemeFormatError)
+          throw new OperationInputError(cause.message, { cause });
+        throw cause;
+      }
     },
     label: (theme) => `Apply theme “${theme.name}”`,
-    run: (_project, _theme) => {
-      throw new Error('not implemented');
-    },
+    run: withTheme,
   }),
   defineOperation({
     name: 'theme.setDarkMode',
