@@ -11,7 +11,7 @@ const columnNames: JsonSchema = { type: 'array', items: { type: 'string' } };
 /** Assistant tool specifications for chart-type operations. */
 export const chartTypeToolSpecs: ToolSpecs = {
   'chartType.choose': {
-    description: `Choose a gallery chart type, optionally assigning source columns to its roles; omit assignment to choose columns automatically. Roles by type: ${roleGuide}; the context's column roles show the current assignment.`,
+    description: `Choose a gallery chart type, optionally assigning source columns to its roles; omit assignment to choose columns automatically. Bar types draw horizontal bars; column types draw vertical columns. Roles by type: ${roleGuide}; the context's column roles show the current assignment.`,
     input: {
       type: 'object',
       additionalProperties: false,
