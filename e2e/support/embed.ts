@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { test as base, expect, type FrameLocator, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
+import pixelmatch from 'pixelmatch';
 import { downloadOf } from './fixtures';
 import { goToStep, openEditor, paper, setPreviewWidth } from './shell';
 
@@ -26,7 +27,7 @@ export const test = base.extend<{ serve: Serve }>({
     try {
       await use(async (files, directoryIndex = true) => {
         const server = createServer((request, response) => {
-          const path = new URL(request.url ?? '/', 'http://localhost').pathname;
+          const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
           const file = directoryIndex && path.endsWith('/') ? `${path}index.html` : path;
           const contents = files.get(file);
           response.writeHead(contents ? 200 : 404, {
@@ -34,11 +35,11 @@ export const test = base.extend<{ serve: Serve }>({
           });
           response.end(contents ?? 'Not found');
         });
-        servers.push(server);
         await new Promise<void>((resolve, reject) => {
           server.once('error', reject);
           server.listen(0, '127.0.0.1', resolve);
         });
+        servers.push(server);
         const address = server.address();
         if (!address || typeof address === 'string') throw new Error('No HTTP port assigned.');
         return `http://127.0.0.1:${address.port}`;
@@ -58,11 +59,16 @@ export const test = base.extend<{ serve: Serve }>({
 });
 
 /** Downloads through Publish and unzips the actual browser download, without rebuilding it. */
-export async function downloadedEmbed(page: Page, directory: string) {
+export async function downloadedEmbed(page: Page, directory: string, getTheData = false) {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
   await openEditor(page);
   await setPreviewWidth(page, 768);
   await goToStep(page, 'Publish');
+  if (getTheData) {
+    const embed = page.getByRole('group', { name: 'Embed', exact: true });
+    await embed.getByText('Get the data', { exact: true }).click();
+    await expect(embed.getByRole('switch', { name: 'Get the data', exact: true })).toBeChecked();
+  }
   const chart = paper(page)
     .getByRole('img', { name: /chart showing/ })
     .and(page.locator('svg'));
@@ -82,7 +88,14 @@ export async function downloadedEmbed(page: Page, directory: string) {
   for (const [path, bytes] of Object.entries(unzipSync(await readFile(zip)))) {
     if (!path.endsWith('/')) files.set(`/${path}`, Buffer.from(bytes));
   }
-  return { files, slug, snippet, alt, text };
+  const html = files.get(`/${slug}/index.html`)?.toString('utf8');
+  if (!html) throw new Error('Downloaded folder has no index.html.');
+  const title = await page.evaluate(
+    (html) => new DOMParser().parseFromString(html, 'text/html').title,
+    html,
+  );
+  if (!title) throw new Error('Downloaded page has no chart title.');
+  return { files, slug, snippet, alt, text, title };
 }
 
 /** Uploads beneath a host path, preserving every downloaded file's relative address. */
@@ -108,47 +121,61 @@ export function embedChart(scope: Page | FrameLocator, alt: string) {
   return scope.getByRole('img', { name: alt, exact: true }).and(scope.locator('svg'));
 }
 
-/** Compares the entire two PNGs, allowing small channel differences at anti-aliased edges. */
+/** Compares whole PNGs with pixelmatch's anti-aliasing detection and a 0.2 color threshold. */
 export async function pixelDifference(page: Page, expected: Buffer, actual: Buffer) {
-  return page.evaluate(
-    async ([before, after]) => {
-      async function pixels(base64: string) {
-        const image = new Image();
-        image.src = `data:image/png;base64,${base64}`;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error('No 2D screenshot decoder.');
-        context.drawImage(image, 0, 0);
-        return {
-          width: image.width,
-          height: image.height,
-          rgba: context.getImageData(0, 0, image.width, image.height).data,
-        };
-      }
-      const [a, b] = await Promise.all([pixels(before), pixels(after)]);
-      if (a.width !== b.width || a.height !== b.height)
-        return { expected: [a.width, a.height], actual: [b.width, b.height], ratio: 1 };
-      let different = 0;
-      for (let i = 0; i < a.rgba.length; i += 4) {
-        const r = a.rgba[i] - b.rgba[i];
-        const g = a.rgba[i + 1] - b.rgba[i + 1];
-        const blue = a.rgba[i + 2] - b.rgba[i + 2];
-        // Pixelmatch's YIQ color distance and Playwright's default 0.2 threshold.
-        const y = r * 0.29889531 + g * 0.58662247 + blue * 0.11448223;
-        const chromaI = r * 0.59597799 - g * 0.2741761 - blue * 0.32180189;
-        const chromaQ = r * 0.21147017 - g * 0.52261711 + blue * 0.31114694;
-        if (0.5053 * y ** 2 + 0.299 * chromaI ** 2 + 0.1957 * chromaQ ** 2 > 35215 * 0.2 ** 2)
-          different++;
-      }
-      return {
-        expected: [a.width, a.height],
-        actual: [b.width, b.height],
-        ratio: different / (a.width * a.height),
-      };
-    },
+  const [a, b] = await page.evaluate(
+    async (screenshots) =>
+      Promise.all(
+        screenshots.map(async (base64) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${base64}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('No 2D screenshot decoder.');
+          context.drawImage(image, 0, 0);
+          const rgba = context.getImageData(0, 0, image.width, image.height).data;
+          let binary = '';
+          for (let offset = 0; offset < rgba.length; offset += 8192)
+            binary += String.fromCharCode(...rgba.subarray(offset, offset + 8192));
+          return { width: image.width, height: image.height, rgba: btoa(binary) };
+        }),
+      ),
     [expected.toString('base64'), actual.toString('base64')],
   );
+  const dimensions = { expected: [a.width, a.height], actual: [b.width, b.height] };
+  if (a.width !== b.width || a.height !== b.height)
+    return { ...dimensions, different: a.width * a.height, diff: actual };
+  const rgba = Buffer.alloc(a.width * a.height * 4);
+  const different = pixelmatch(
+    Buffer.from(a.rgba, 'base64'),
+    Buffer.from(b.rgba, 'base64'),
+    rgba,
+    a.width,
+    a.height,
+    { threshold: 0.2, includeAA: false },
+  );
+  const png = await page.evaluate(
+    ({ pixels, width, height }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('No 2D diff encoder.');
+      context.putImageData(
+        new ImageData(
+          Uint8ClampedArray.from(atob(pixels), (byte) => byte.charCodeAt(0)),
+          width,
+          height,
+        ),
+        0,
+        0,
+      );
+      return canvas.toDataURL('image/png').split(',')[1];
+    },
+    { pixels: rgba.toString('base64'), width: a.width, height: a.height },
+  );
+  return { ...dimensions, different, diff: Buffer.from(png, 'base64') };
 }
