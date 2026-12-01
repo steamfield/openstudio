@@ -162,9 +162,10 @@ test('SVG export embeds supplied font faces and preserves all chart text', async
   const rules = [...svg.querySelectorAll('style')].flatMap((style) =>
     [...style.textContent.matchAll(/@font-face\s*\{[^}]+\}/g)].map(([rule]) => rule),
   );
+  // OpenChart 9.8 emits equal-width faces in reverse supplied order so the first match wins in CSS.
   expect(rules).toEqual([
-    "@font-face { font-family: 'MountFont'; font-weight: 400; font-style: normal; src: url('data:font/woff2;base64,AAECAw==') format('woff2'); }",
     "@font-face { font-family: 'MountFont'; font-weight: 600; font-style: normal; src: url('data:font/woff2;base64,AAECAw==') format('woff2'); }",
+    "@font-face { font-family: 'MountFont'; font-weight: 400; font-style: normal; src: url('data:font/woff2;base64,AAECAw==') format('woff2'); }",
   ]);
   expect([...svg.querySelectorAll('text')].map((text) => text.textContent)).toEqual([
     '0',
