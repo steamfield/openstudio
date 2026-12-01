@@ -214,9 +214,10 @@ test('Deployment manifest serves every built file, applies OpenChart CSS and sta
   const response = await request.get(manifestURL.href);
   expect(response.status()).toBe(200);
   const manifest: EmbedManifest = await response.json();
-  // The QA server builds into a per-port directory so concurrent checkouts/shards cannot replace it.
-  // rr runs gate tasks one at a time per host, so no other run rebuilds this folder meanwhile.
-  const dist = path.resolve(import.meta.dirname, '../apps/web/dist/embed');
+  // The QA server serves the run-owned build that playwright.config.ts names.
+  const served = process.env.STUDIO_TEST_DIST;
+  if (!served) throw new Error('STUDIO_TEST_DIST is not set; playwright.config.ts sets it.');
+  const dist = path.join(served, 'embed');
   expect(await readFile(path.join(dist, 'files.json'), 'utf8')).toBe(await response.text());
   expect(manifest).toMatchObject({
     loader: 'embed.js',

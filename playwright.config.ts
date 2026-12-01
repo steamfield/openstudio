@@ -5,6 +5,9 @@ import type {
   PlaywrightWorkerOptions,
   TestFixture,
 } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { localBaseURL } from './e2e/support/local';
 
 // Playwright accepts option fixture functions in project use overrides. Its default config
@@ -23,6 +26,17 @@ const requestedProjects = process.argv.flatMap((arg, index, args) =>
 );
 const localOnly =
   requestedProjects.length > 0 && requestedProjects.every((name) => name === 'local-desktop');
+
+/**
+ * The static build the QA server serves. Created here, before workers start, so specs that
+ * compare against the served files read the same folder; the web server removes a folder it
+ * was given through STUDIO_TEST_DIST_OWNED when it exits.
+ */
+if (!localOnly && !process.env.STUDIO_TEST_DIST) {
+  const runFolder = mkdtempSync(path.join(tmpdir(), 'openstudio-static-assets.'));
+  process.env.STUDIO_TEST_DIST = path.join(runFolder, 'web');
+  process.env.STUDIO_TEST_DIST_OWNED = runFolder;
+}
 
 /** Exercises static artifacts in Chromium and CSP inheritance in WebKit. @throws Never. */
 export default {
@@ -74,10 +88,8 @@ export default {
     ? undefined
     : {
         command: `set -eu
-if [ -z "\${STUDIO_TEST_DIST:-}" ]; then
-  run_folder="$(mktemp -d "\${TMPDIR:-/tmp}/openstudio-static-assets.XXXXXX")"
-  export STUDIO_TEST_DIST="$run_folder/web"
-  trap 'rm -rf "$run_folder"' EXIT
+if [ -n "\${STUDIO_TEST_DIST_OWNED:-}" ]; then
+  trap 'rm -rf "$STUDIO_TEST_DIST_OWNED"' EXIT
   trap 'exit 0' INT TERM
 fi
 # Vite's chunk hashes depend on cwd; match bun run build.
