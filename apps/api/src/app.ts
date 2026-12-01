@@ -23,6 +23,7 @@ export interface AppOptions {
   folder: string;
   folderLabel?: string;
   token: string;
+  requireEditorToken?: boolean;
   version: string;
   assets: AssetSource;
   store: ChartStore & { misnamed?(): Promise<string[]>; subscribe?: ChartEventSource['subscribe'] };
@@ -51,7 +52,7 @@ export function createApp(options: AppOptions) {
   });
   app.use(hostGuard());
   app.use(originGuard());
-  app.use(tokenGuard(options.token));
+  app.use(tokenGuard(options.token, options.requireEditorToken));
   app.use(
     bodyLimit({
       maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
