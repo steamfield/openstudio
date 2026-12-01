@@ -628,6 +628,7 @@ export interface AssistantSession {
 | b | M | apps/web/src/assistant/NewChartSuggest.tsx, apps/web/src/assistant/new-chart-suggest.browser.test.tsx, apps/web/src/assistant/AssistantPanel.tsx | | | codex:gpt-6.1-sol | running | foreman/assistant-5b | |
 | c | S | apps/web/src/steps/publish/ChecksSection.tsx, apps/web/src/steps/publish/fix-with-assistant.browser.test.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state.test.ts, apps/web/src/editor/Shell.tsx, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/Composer.tsx | | | codex:gpt-6.1-sol | merged | foreman/assistant-5c | |
 | d | M | apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/hand-editable.browser.test.tsx | | | codex:gpt-6.1-terra | running | foreman/assistant-5d | |
+| e | M | apps/web/src/steps/visualize/annotate/, apps/web/src/steps/visualize/refine/RefineSections.tsx, apps/web/src/steps/visualize/refine/TableRefine.tsx, apps/web/src/steps/visualize/refine/TableColumnList.tsx, apps/web/src/steps/visualize/refine/TableColumnSection.tsx, apps/web/src/steps/visualize/chart-type/, apps/web/src/editor/state/state.ts, apps/web/src/assistant/change-target.browser.test.tsx | | apps/web/src/assistant/hand-editable.browser.test.tsx | codex:gpt-6.1-sol | pending | | |
 
 Order inside the phase: 5/a, 5/c and 5/d run together; 5/b starts once 5/a and 5/c have merged (it mounts in `AssistantPanel`, which 5/c changes, and drives 5/a's session). Neon is used only for code review this run (its quota is small), so 5/a, the foundation lane, goes to an opus `ce:builder`. Lane reviews are opus `ce:code-reviewer`.
 
@@ -676,6 +677,15 @@ Phase 5 test cases:
 - Mutations: write the key into `localStorage`; log the request body with the key; render the key into the JSON dialog; route a sentinel request to another host. Each must fail its test.
 - Out of scope: product code.
 - Done when: `bunx vitest run apps/web/src/assistant/output-path apps/web/src/assistant/hand-editable --project web-browser`, `bun run typecheck` and `bun run lint` pass.
+
+
+#### Lane 5/e brief
+
+- Goal: a change row opens the item it changed, not only its tab, so the 11 failing rows of 5/d's hand-editable check pass (added 2026-12-01 after 5/d found them).
+- Interface: `state.markedChange` already carries `ref` from `callRef` (annotation id, table column field, axis, series, chrome key). Today only `RefineSections` reads it. Annotate (notes, tooltips), the table column settings and the Chart type small-multiples picker must read it the same way: select the marked note, expand the tooltip section, open the marked column's settings, show the small-multiples field.
+- Behavior: the failing rows: `mark.setSmallMultiples`; `tableColumn.setHeading`, `setPriority`, `setSortable`, `setFormat`, `setCellVisualization`, `setAlign`, `setWidth`; `annotation.add`, `annotation.update`; `tooltip.set`. A product bug in how the change applies is out of scope; report it.
+- Mutations: ignore the ref for one destination; open the wrong column; leave the tooltip section collapsed.
+- Done when: `bunx vitest run apps/web/src/assistant/hand-editable --project web-browser` passes in full, plus `bunx vitest run apps/web/src/steps apps/web/src/assistant --project web-browser`, `bun run typecheck` and `bun run lint`.
 
 ## Log
 
