@@ -3,7 +3,8 @@ import { DARK_MODE_NAMES, DARK_MODES, darkModeOf } from '@openstudio/core/theme/
 import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Field, Section, Segmented, Select, Switch } from '../../../ui';
+import { Field, Section, SectionMarkContext, Segmented, Select, Switch } from '../../../ui';
+import { useChangeMark } from '../useChangeMark';
 import { MOTION_OPTIONS, motionValue } from './motion';
 import { OutputSection } from './OutputSection';
 import { ThemeSection } from './ThemeSection';
@@ -17,44 +18,53 @@ import { ThemeSection } from './ThemeSection';
 export function LayoutTab(): JSX.Element {
   const { spec, apply, state } = useEditor();
   const chart = chartOf(spec);
+  const { section, mark } = useChangeMark();
   return (
     <div>
-      <ThemeSection />
-      <Section title="Appearance">
-        <Field label="Dark mode" layout="stack">
-          <Segmented<DarkModeSetting>
-            label="Dark mode"
-            options={DARK_MODES.map((value) => ({ value, label: DARK_MODE_NAMES[value] }))}
-            value={darkModeOf(state.history.present)}
-            onChange={(mode) => apply({ name: 'theme.setDarkMode', input: { mode } })}
-          />
-        </Field>
-        {chart && (
-          <Field label="Motion">
-            <Select
-              label="Motion"
-              options={MOTION_OPTIONS}
-              value={motionValue(chart)}
-              onChange={(choice) => apply({ name: 'layout.setMotion', input: { choice } })}
+      <SectionMarkContext.Provider value={section === 'theme' ? mark : null}>
+        <ThemeSection />
+      </SectionMarkContext.Provider>
+      <SectionMarkContext.Provider value={section === 'appearance' ? mark : null}>
+        <Section title="Appearance">
+          <Field label="Dark mode" layout="stack">
+            <Segmented<DarkModeSetting>
+              label="Dark mode"
+              options={DARK_MODES.map((value) => ({ value, label: DARK_MODE_NAMES[value] }))}
+              value={darkModeOf(state.history.present)}
+              onChange={(mode) => apply({ name: 'theme.setDarkMode', input: { mode } })}
             />
           </Field>
-        )}
-      </Section>
-      <OutputSection />
-      <Section title="Footer">
-        {spec.theme?.logo && (
+          {chart && (
+            <Field label="Motion">
+              <Select
+                label="Motion"
+                options={MOTION_OPTIONS}
+                value={motionValue(chart)}
+                onChange={(choice) => apply({ name: 'layout.setMotion', input: { choice } })}
+              />
+            </Field>
+          )}
+        </Section>
+      </SectionMarkContext.Provider>
+      <SectionMarkContext.Provider value={section === 'output' ? mark : null}>
+        <OutputSection />
+      </SectionMarkContext.Provider>
+      <SectionMarkContext.Provider value={section === 'footer' ? mark : null}>
+        <Section title="Footer">
+          {spec.theme?.logo && (
+            <Switch
+              label="Logo"
+              value={spec.chrome?.logo !== false}
+              onChange={(show) => apply({ name: 'layout.setLogo', input: { show } })}
+            />
+          )}
           <Switch
-            label="Logo"
-            value={spec.chrome?.logo !== false}
-            onChange={(show) => apply({ name: 'layout.setLogo', input: { show } })}
+            label="Include OpenChart attribution"
+            value={spec.watermark === true}
+            onChange={(watermark) => apply({ name: 'layout.setWatermark', input: { watermark } })}
           />
-        )}
-        <Switch
-          label="Include OpenChart attribution"
-          value={spec.watermark === true}
-          onChange={(watermark) => apply({ name: 'layout.setWatermark', input: { watermark } })}
-        />
-      </Section>
+        </Section>
+      </SectionMarkContext.Provider>
     </div>
   );
 }

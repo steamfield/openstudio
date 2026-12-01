@@ -154,11 +154,14 @@ function AnchorField({
 }
 
 /** The selected note's fields, absent when no note is selected. @throws OperationRefusedError When a selected note has duplicate ids. */
-export function AnnotationSettings({ chart }: { chart: ChartSpec }) {
-  const { state } = useEditor();
-  const part = state.selectedPart;
-  if (part?.kind !== 'annotation' || !chart.annotations?.some((note) => note.id === part.id))
-    return null;
-  const { note } = findNote(chart, part.id);
-  return <NoteFields key={part.id} chart={chart} note={note} id={part.id} />;
+export function AnnotationSettings({
+  chart,
+  selectedId,
+}: {
+  chart: ChartSpec;
+  selectedId: string | null;
+}) {
+  if (!selectedId || !chart.annotations?.some((note) => note.id === selectedId)) return null;
+  const { note } = findNote(chart, selectedId);
+  return <NoteFields key={selectedId} chart={chart} note={note} id={selectedId} />;
 }

@@ -349,6 +349,27 @@ describe('assistant change marks', () => {
       markedChange: change,
     });
   });
+  it('keeps the open column when a marked column is no longer shown', () => {
+    const state = {
+      ...initialEditorState(),
+      history: {
+        past: [],
+        future: [],
+        present: newProject({
+          type: 'table',
+          data: [{ Year: '2024', Rate: 10 }],
+          columns: [{ key: 'Year' }],
+        }),
+      },
+      tableColumn: { field: 'Year', index: 0 },
+    };
+    const missing = { ...change, operation: 'tableColumn.setWidth' as const, ref: 'column:Rate' };
+    expect(editorReducer(state, { type: 'changeMarked', change: missing })).toEqual({
+      ...state,
+      selectedPart: null,
+      markedChange: missing,
+    });
+  });
   const before = titled('Before');
   const after = titled('After');
   const actions: EditorAction[] = [
