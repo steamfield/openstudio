@@ -1,4 +1,4 @@
-/** Real command and listener lifecycles shared by the distribution tests. */
+/** Real command and listener lifecycles shared by server and release tests. */
 import { expect } from 'bun:test';
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -59,10 +59,16 @@ export function processHarness() {
     return { status, ...running.output() };
   }
 
-  async function freePort() {
-    const port = await probe();
+  async function reservePort() {
+    const port = await freePort();
     ports.push(port);
     return port;
+  }
+
+  async function startLocal(argv: (port: number) => string[], cwd: string, env = process.env) {
+    const running = await withFreePort((port) => start(argv(port), cwd, env));
+    ports.push(running.port);
+    return running;
   }
 
   async function cleanup() {
@@ -70,7 +76,7 @@ export function processHarness() {
     await stopChildren(children.splice(0), failures);
     for (const port of ports.splice(0)) {
       try {
-        expect(await probe(port)).toBe(port);
+        expect(await freePort(port)).toBe(port);
       } catch (error) {
         failures.push(error);
       }
@@ -84,7 +90,7 @@ export function processHarness() {
     }
     if (failures.length > 0) throw new AggregateError(failures, 'Release test cleanup failed.');
   }
-  return { temp, start, command, freePort, cleanup };
+  return { temp, start, startLocal, command, freePort: reservePort, cleanup };
 }
 
 async function stopChildren(pending: Running[], failures: unknown[]) {
@@ -105,7 +111,8 @@ async function stopChildren(pending: Running[], failures: unknown[]) {
   }
 }
 
-async function probe(port = 0): Promise<number> {
+/** Probe for CLI ports; in-process servers should bind port 0 directly. */
+export async function freePort(port = 0): Promise<number> {
   const server = createServer();
   try {
     await new Promise<void>((done, reject) => {
@@ -113,12 +120,63 @@ async function probe(port = 0): Promise<number> {
       server.listen(port, '127.0.0.1', done);
     });
     const address = server.address();
-    if (address === null || typeof address === 'string') throw new Error('Expected a TCP port');
+    if (!address || typeof address === 'string') throw new Error('Expected a TCP port');
     return address.port;
   } finally {
     if (server.listening)
       await new Promise<void>((done, reject) =>
         server.close((error) => (error ? reject(error) : done())),
       );
+  }
+}
+
+/** Retry only the CLI's exact bind refusal; every attempt remains owned by its finalizer. */
+export async function withFreePort<T extends Running>(
+  start: (port: number) => T,
+  firstPort?: number,
+): Promise<T & { port: number }> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const port = attempt === 0 && firstPort !== undefined ? firstPort : await freePort();
+    const running = start(port);
+    try {
+      await readyWithinDeadline(running);
+      return Object.assign(running, { port });
+    } catch (error) {
+      await running.exited;
+      if (
+        running.output().stderr !==
+          `Port ${port} is in use. Stop the other program or pass --port.\n` ||
+        attempt === 4
+      )
+        throw error;
+    }
+  }
+  throw new Error('No local server attempt was made.');
+}
+
+async function readyWithinDeadline(running: Running): Promise<void> {
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      running.ready,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('Local server readiness timed out.'));
+        }, 5000);
+      }),
+    ]);
+  } catch (error) {
+    if (!timedOut) throw error;
+    running.child.kill('SIGKILL');
+    await running.exited;
+    const { stdout, stderr } = running.output();
+    throw new Error(
+      `Local server did not become ready within five seconds.\nstdout:\n${stdout}stderr:\n${stderr}`,
+      { cause: error },
+    );
+  } finally {
+    clearTimeout(timer);
   }
 }

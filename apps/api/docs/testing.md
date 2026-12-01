@@ -12,8 +12,10 @@ A new endpoint adds rows for: success with its exact status and body, each error
 Scope a run with `bun test <file>` or `bun test -t "<name>"` from `apps/api`, and read the counts: a filter that matches nothing passes with every test skipped.
 
 `tests/http-store/` runs the shared derived-meta contract against a memory-backed
-`createApp` served on port 0. It imports `createHttpStore` by package name and
-closes every server in `afterEach`. Its token-refresh callback fetches `./`,
+`createApp` served on port 0, and against the production composition with
+`createFileStore` on a temporary folder. It imports `createHttpStore` by package
+name and closes servers and file stores and removes temporary folders in test
+finalizers. Its token-refresh callback fetches `./`,
 extracts the tag content and calls `readServerTag` before returning the new token.
 
 
@@ -28,7 +30,10 @@ sending SIGTERM and checks the complete output, exit status and lock removal.
 `packages/library/src/events.test.ts` runs under node Vitest and covers the shared
 SSE formatter and byte-stream reader.
 
-Watcher tests allow eight seconds, with named condition deadlines of three seconds.
+Watcher tests allow eight seconds. The shared `until` helper tries a condition up
+to 500 times and waits 10 ms between polls with `Atomics.waitAsync`. This bounds
+polling at roughly five seconds even while Bun fake timers freeze the application
+and elapsed-time clocks.
 A backup-rename case waits for the real missing-file refresh to start after the
 40 ms coalesce, holds the missing-file gap for another 100 ms, then replaces the
 file before the 500 ms retry. Directory

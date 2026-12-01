@@ -4,9 +4,10 @@ import { setImmediate } from 'node:timers/promises';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { MAX_PROJECT_BYTES, parseProject } from '@openstudio/core/project';
 import { isChartId } from '@openstudio/library/chart-id';
-import { deriveMeta } from '@openstudio/library/derive-meta';
+import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import type { ChartEvent } from '@openstudio/library/events';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartRecord, ChartStore, PutOptions } from '@openstudio/library/types';
 import { createLogger, type Logger } from '../logging';
 import {
@@ -31,6 +32,11 @@ export type FileStoreFs = Pick<
 
 export type FileStore = ChartStore & {
   kind: 'file';
+  readonly derivesMeta: true;
+  put(
+    record: { meta: Pick<ChartMeta, 'id'>; body: string },
+    options?: PutOptions,
+  ): Promise<ChartMeta>;
   misnamed(): Promise<string[]>;
   subscribe(listener: (event: ChartEvent) => void): () => void;
   changed(fileName: string): Promise<void>;
@@ -92,6 +98,7 @@ async function isFirstRun(folder: string, fs: FileStoreFs): Promise<boolean> {
 
 class DiskStore implements FileStore {
   readonly kind = 'file';
+  readonly derivesMeta = true;
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly listeners = new Set<(event: ChartEvent) => void>();
   private readonly removedRevisions = new Map<string, number>();
@@ -467,12 +474,17 @@ class DiskStore implements FileStore {
     return force ? null : this.readRecord(id, true);
   }
 
-  put(record: ChartRecord, { expectedRevision }: PutOptions = {}): Promise<ChartMeta> {
+  put(
+    record: { meta: Pick<ChartMeta, 'id'>; body: string },
+    { expectedRevision }: PutOptions = {},
+  ): Promise<ChartMeta> {
     const id = record.meta.id;
     if (!isChartId(id)) return Promise.reject(new ProjectFormatError('Choose a valid chart id.'));
     return this.queued(id, async () => {
-      const body = JSON.stringify(parseProject(record.body), null, 2);
-      if (new TextEncoder().encode(body).length > MAX_PROJECT_BYTES)
+      const project = parseProject(record.body);
+      const body = JSON.stringify(project, null, 2);
+      const bytes = new TextEncoder().encode(body).length;
+      if (bytes > MAX_PROJECT_BYTES)
         throw new ImportRefusedError('Choose a Studio project smaller than 20 MB.');
       await this.refuseCaseCollision(id);
       const previous = await this.refresh(id, expectedRevision !== undefined);
@@ -481,7 +493,11 @@ class DiskStore implements FileStore {
         (expectedRevision !== (previous?.revision ?? null) || previous?.deletedAt !== undefined)
       )
         throw new StaleWriteError('The chart changed before it could be saved.', previous);
-      const meta = deriveMeta(id, body, previous, this.now());
+      const meta = {
+        ...withThumbnail(recordFor(project, previous, this.now()), thumbnailFor(project.spec)),
+        id,
+        bytes,
+      };
       meta.revision = (previous?.revision ?? this.removedRevisions.get(id) ?? 0) + 1;
       if (previous?.deletedAt !== undefined) meta.deletedAt = previous.deletedAt;
       const path = this.path(id, meta.deletedAt !== undefined);

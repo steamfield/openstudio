@@ -33,7 +33,7 @@ export interface LocalServer extends ServerTag {
 /** Owns a fresh folder and a child process; callers register dispose in their finalizer. */
 export async function startLocalServer(
   devProxy?: string,
-  options: { assets?: string } = {},
+  options: { assets?: string; entry?: string } = {},
 ): Promise<LocalServer> {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'openstudio-local-test-')));
   let activeFolder = folder;
@@ -56,13 +56,13 @@ export async function startLocalServer(
     }
   }
 
-  async function start() {
+  async function startAttempt() {
     output = '';
     spawnError = undefined;
     child = spawn(
       'bun',
       [
-        'apps/api/src/main.ts',
+        options.entry ?? 'apps/api/src/main.ts',
         'local',
         activeFolder,
         '--port',
@@ -97,7 +97,7 @@ export async function startLocalServer(
         const response = await fetch(`http://127.0.0.1:${port}/_studio/v1/health`, {
           signal: AbortSignal.timeout(1_000),
         });
-        if (response.ok) {
+        if (response.ok && output.includes('Press Ctrl+C to stop.\n')) {
           const health: { version: string } = await response.json();
           return health.version;
         }
@@ -109,6 +109,23 @@ export async function startLocalServer(
       await pollDelay(25);
     }
     throw new Error(`Local test server did not become healthy: ${output}`, { cause: lastError });
+  }
+
+  async function start() {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        return await startAttempt();
+      } catch (error) {
+        await stop();
+        if (
+          output !== `Port ${port} is in use. Stop the other program or pass --port.\n` ||
+          attempt === 4
+        )
+          throw error;
+        port = await freePort();
+      }
+    }
+    throw new Error('No local server attempt was made.');
   }
 
   try {
@@ -125,7 +142,12 @@ export async function startLocalServer(
       async restart(options = {}) {
         await stop();
         activeFolder = options.folder ?? activeFolder;
-        await start();
+        try {
+          await startAttempt();
+        } catch (error) {
+          await stop();
+          throw error;
+        }
       },
       async dispose() {
         try {

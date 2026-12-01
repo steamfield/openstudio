@@ -2,7 +2,7 @@ import { afterEach, expect, jest, test } from 'bun:test';
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { setImmediate } from 'node:timers/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { type ChartEvent, HEARTBEAT, readChartEvents } from '@openstudio/library/events';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
@@ -11,23 +11,13 @@ import { createFileStore } from '../../src/file-store/file-store';
 import { watchCharts } from '../../src/file-store/watch';
 import { createLogger } from '../../src/logging';
 import { startServer } from '../../src/server';
+import { until } from '../helpers/until';
 
 const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   jest.useRealTimers();
   for (const close of cleanup.splice(0).reverse()) await close();
 }, 8000);
-
-async function until(
-  description: string,
-  condition: () => boolean | Promise<boolean>,
-): Promise<void> {
-  const deadline = performance.now() + 3000;
-  while (!(await condition())) {
-    if (performance.now() > deadline) throw new Error(`Timed out waiting for ${description}`);
-    await setImmediate();
-  }
-}
 
 async function fixture(now: () => number = () => 1000) {
   const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-events-'));
@@ -61,7 +51,13 @@ async function fixture(now: () => number = () => 1000) {
         },
       );
     },
-    { onError: (error) => errors.push(error), onRearm: () => rearms.push('re-armed') },
+    {
+      onError: (error) => errors.push(error),
+      onRearm: () => rearms.push('re-armed'),
+      onFolderGone: () => {
+        throw new Error('Served folder unexpectedly disappeared');
+      },
+    },
   );
   cleanup.push(() => watcher.close());
   let marker = 0;
@@ -345,13 +341,21 @@ test('the memory store does not mount an events route', async () => {
 }, 8000);
 
 test('a watcher startup error is reported and closing remains safe', async () => {
+  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-watch-startup-'));
+  cleanup.push(() => fs.rm(folder, { recursive: true, force: true }));
   const errors: unknown[] = [];
   const watcher = watchCharts(
-    '/does-not-exist/openstudio',
+    folder,
     () => {
       throw new Error('Unexpected change');
     },
-    { onError: (error) => errors.push(error), onRearm: () => {} },
+    {
+      onError: (error) => errors.push(error),
+      onRearm: () => {},
+      onFolderGone: () => {
+        throw new Error('Served folder unexpectedly disappeared');
+      },
+    },
   );
   cleanup.push(() => watcher.close());
   expect(
@@ -433,9 +437,8 @@ test('a backup-rename save spanning the coalesce window preserves creation and e
   // The missing-file notification must enter refresh before the replacement is written.
   // This is the real save gap under test, longer than the 40 ms coalesce.
   await until('missing-file refresh to start', () => f.refreshing.size > 0);
-  const gapEnds = performance.now() + 100;
-  // Hold this save gap beyond an immediate second filesystem read as well.
-  await until('100 ms backup-rename gap', () => performance.now() >= gapEnds);
+  // This delay is the external writer's save gap, not a readiness wait.
+  await delay(100);
   expect([stream.events, f.deliveries]).toEqual([[], []]);
   now = 2000;
   await fs.writeFile(path, chartFixture('chart-1', { title: 'Backup rename' }).body);
@@ -545,7 +548,7 @@ test('a failed watcher retries and reports its successful re-arm', async () => {
   cleanup.push(() => store.close());
   await store.put(chartFixture());
   const backup = join(parent, 'backup');
-  await fs.rename(folder, backup);
+  await fs.rename(join(folder, 'charts'), backup);
   const errors: unknown[] = [];
   const deliveries: ChartEvent[] = [];
   cleanup.push(store.subscribe((event) => deliveries.push(event)));
@@ -569,13 +572,16 @@ test('a failed watcher retries and reports its successful re-arm', async () => {
     {
       onError: (error) => errors.push(error),
       onRearm: () => rearms.push('re-armed'),
+      onFolderGone: () => {
+        throw new Error('Served folder unexpectedly disappeared');
+      },
     },
   );
   cleanup.push(() => watcher.close());
   expect(
     errors.map((error) => (error instanceof Error && 'code' in error ? error.code : null)),
   ).toEqual(['ENOENT']);
-  await fs.rename(backup, folder);
+  await fs.rename(backup, join(folder, 'charts'));
   await until('successful retry after watcher error', () => rearms.length > 0);
   await fs.writeFile(
     join(folder, 'charts/chart-1.studio.json'),
@@ -599,5 +605,113 @@ test('a failed watcher retries and reports its successful re-arm', async () => {
   expect([deliveries, (await store.getMeta('chart-1'))?.title]).toEqual([
     [expected(2), expected(3)],
     'Later watcher edit',
+  ]);
+}, 8000);
+
+test('a missing charts directory reports once per outage and once per recovery', async () => {
+  const folder = await fs.mkdtemp(join(tmpdir(), 'openstudio-watch-outage-'));
+  cleanup.push(() => fs.rm(folder, { recursive: true, force: true }));
+  const charts = join(folder, 'charts');
+  await fs.mkdir(charts);
+  const reports: string[] = [];
+  const gone: string[] = [];
+  const changes: string[] = [];
+  const watcher = watchCharts(folder, (name) => changes.push(name), {
+    onError: (error) => {
+      if (!(error instanceof Error) || !('code' in error)) throw error;
+      reports.push(String(error.code));
+    },
+    onRearm: () => reports.push('recovered'),
+    onFolderGone: () => gone.push('folder gone'),
+  });
+  cleanup.push(() => watcher.close());
+  jest.useFakeTimers();
+  for (let outage = 0; outage < 2; outage++) {
+    await fs.rm(charts, { recursive: true });
+    await until('missing charts report', () => {
+      jest.advanceTimersByTime(100);
+      return reports.length >= outage * 2 + 1;
+    });
+    // Advance the retry clock while the real directory remains absent.
+    jest.advanceTimersByTime(7000);
+    expect([reports, gone]).toEqual([
+      outage === 0 ? ['ENOENT'] : ['ENOENT', 'recovered', 'ENOENT'],
+      [],
+    ]);
+    await fs.mkdir(charts);
+    await until('charts recovery', () => {
+      jest.advanceTimersByTime(2000);
+      return reports.length >= (outage + 1) * 2;
+    });
+    const marker = `after-${outage}`;
+    await fs.writeFile(join(charts, marker), '');
+    await until('write after recovery', () => {
+      jest.advanceTimersByTime(50);
+      return changes.includes(marker);
+    });
+    expect([reports, gone]).toEqual([
+      Array.from({ length: outage + 1 }, () => ['ENOENT', 'recovered']).flat(),
+      [],
+    ]);
+  }
+}, 8000);
+
+test('a served folder restored before the next confirmation keeps its server available', async () => {
+  const parent = await fs.mkdtemp(join(tmpdir(), 'openstudio-folder-gap-'));
+  cleanup.push(() => fs.rm(parent, { recursive: true, force: true }));
+  const folder = join(parent, 'library');
+  const store = await createFileStore(folder, { now: () => 1000 });
+  cleanup.push(() => store.close());
+  const meta = await store.put(chartFixture());
+  const app = createApp({
+    mode: 'local',
+    folder,
+    token: 'test-token',
+    version: 'test',
+    store,
+    assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
+    logger: createLogger('silent'),
+  });
+  const server = await startServer(app, 0);
+  cleanup.push(() => server.close());
+  const gone: string[] = [];
+  const errors: unknown[] = [];
+  let closing: Promise<void> | undefined;
+  jest.useFakeTimers();
+  const watcher = watchCharts(folder, () => {}, {
+    onError: (error) => errors.push(error),
+    onRearm: () => {},
+    onFolderGone: () => {
+      gone.push('gone');
+      closing = server.close();
+    },
+  });
+  cleanup.push(async () => {
+    watcher.close();
+    await closing;
+  });
+  const backup = join(parent, 'backup');
+  jest.advanceTimersByTime(1999);
+  await fs.rename(folder, backup);
+  jest.advanceTimersByTime(1);
+  // A refresh failure in the same interval uses the same confirmation state.
+  await fs.readdir(folder).catch((error: unknown) => watcher.reportError(error));
+  const health = await fetch(`http://127.0.0.1:${server.port}/_studio/v1/health`);
+  expect([health.status, await health.json(), gone, errors]).toEqual([
+    200,
+    { version: 'test' },
+    [],
+    [],
+  ]);
+  await fs.rename(backup, folder);
+  jest.advanceTimersByTime(2000);
+  const response = await fetch(`http://127.0.0.1:${server.port}/_studio/v1/charts`, {
+    headers: { 'x-openstudio-token': 'test-token' },
+  });
+  expect([response.status, await response.json(), gone, errors]).toEqual([
+    200,
+    { charts: [meta], misnamed: [] },
+    [],
+    [],
   ]);
 }, 8000);

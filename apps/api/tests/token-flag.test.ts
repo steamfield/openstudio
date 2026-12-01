@@ -6,7 +6,7 @@ import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { serverTagHtml } from '../src/assets';
-import { processHarness } from './release/helpers/process';
+import { processHarness } from './helpers/process';
 
 const harness = processHarness();
 afterEach(harness.cleanup);
@@ -33,9 +33,8 @@ async function local(required = true) {
   const charts = join(folder, 'data');
   await mkdir(join(charts, 'charts'), { recursive: true });
   await writeFile(join(charts, 'charts/token-chart.studio.json'), chart.body);
-  const port = await harness.freePort();
-  const running = harness.start(
-    [
+  const running = await harness.startLocal(
+    (port) => [
       process.execPath,
       resolve(import.meta.dirname, '../src/main.ts'),
       'local',
@@ -49,6 +48,7 @@ async function local(required = true) {
     { ...process.env, OPENSTUDIO_ASSETS: assets, OPENSTUDIO_FOLDER_LABEL: charts },
   );
   await running.ready;
+  const { port } = running;
   const token = await readFile(join(charts, '.openstudio/token'), 'utf8');
   const origin = `http://127.0.0.1:${port}`;
   const html = index.replace(

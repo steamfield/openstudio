@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { processHarness } from './helpers/process';
+import { processHarness } from '../helpers/process';
 
 const script = resolve(import.meta.dirname, '../../scripts/check-tag.ts');
 const harness = processHarness();
