@@ -4,7 +4,7 @@
  */
 
 import {
-  CANDIDATE_LIMITS,
+  CANDIDATE_FIRST_MESSAGE,
   type ReplyEnding,
   type ReplyEvent,
   type ReplyResult,
@@ -45,7 +45,11 @@ import {
 import type { EditorState } from '../editor/state/state';
 import { connectCopy, endingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
-import { type ChartCandidate, createCandidateBuilder } from './candidate-builder';
+import {
+  type CandidateBuilder,
+  type ChartCandidate,
+  createCandidateBuilder,
+} from './candidate-builder';
 import { announceKeyChange } from './key-present';
 import {
   forgetKey,
@@ -85,7 +89,7 @@ export interface AssistantView {
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
   costUsd?: number;
   readOnly: boolean;
-  /** The latest suggestion run's candidates, kept until cleared or the chart's record is replaced. */
+  /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
   candidates?: { request: string; items: ChartCandidate[]; running: boolean; error?: string };
 }
 
@@ -129,8 +133,8 @@ export interface AssistantSession {
   suggestCharts(request: string): void;
   /**
    * Replays a finished candidate's calls on the present project with `runOperations` as one undo
-   * step labelled `Assistant: <title>`. Returns false on a refusal, whose message goes in
-   * `candidates.error`, or when there is nothing to pick.
+   * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
+   * whose message goes in `candidates.error`, while a suggestion runs, or when there is nothing to pick.
    */
   pickCandidate(index: number): boolean;
   clearCandidates(): void;
@@ -179,19 +183,25 @@ function readInitialRecord(record: AssistantRecord | null): AssistantRecord {
   }
 }
 
+/** Shown when a suggestion run hits any of its limits; candidates never enter history, so there is nothing to undo or continue. */
+export const CANDIDATES_LIMIT_COPY =
+  'The assistant reached its limit before finishing. Only the charts it finished are shown.';
+/** Shown when a suggestion run fails on the model's own candidate sequencing, whose messages are written for the model. */
+export const CANDIDATES_FAILED_COPY =
+  'The assistant could not build the charts. Try again, or describe the chart another way.';
+
 /**
- * The sentence shown for a suggestion run's ending. A stop shows nothing, since the candidates made
- * so far stay, and the limit copy names no undo, since candidates never enter history.
+ * The sentence shown for a suggestion run's ending. A stop shows nothing, since the finished
+ * candidates stay. An operation's refusal keeps its typed message.
  */
 function candidatesEndingCopy(ending: ReplyEnding, provider: ProviderId): string | undefined {
   if (ending.kind === 'stopped') return undefined;
-  if (ending.kind === 'limit' && ending.which !== 'maxTokens') {
-    const reached =
-      ending.which === 'toolCalls'
-        ? `${CANDIDATE_LIMITS.toolCalls} edits`
-        : `${CANDIDATE_LIMITS.turns} steps`;
-    return `Stopped after ${reached}. The candidates made before that are kept.`;
-  }
+  if (ending.kind === 'limit') return CANDIDATES_LIMIT_COPY;
+  if (
+    ending.kind === 'failed' &&
+    (ending.operation === 'start_candidate' || ending.message === CANDIDATE_FIRST_MESSAGE)
+  )
+    return CANDIDATES_FAILED_COPY;
   return endingCopy(ending, provider);
 }
 
@@ -822,6 +832,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function settleSuggestion(
     result: ReplyResult | { unexpected: unknown },
+    builder: CandidateBuilder,
     provider: ProviderId,
     model: string,
   ): void {
@@ -836,6 +847,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       return;
     }
     const { ending } = result;
+    // Only a reply that ends done finishes the open candidate; otherwise it may be half built.
+    if (ending.kind === 'done') builder.finish();
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       activeClient = null;
       connection = NONE_CONNECTION;
@@ -860,7 +873,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const runRecordVersion = recordVersion;
     const current = () => !disposed && recordVersion === runRecordVersion;
     const builder = createCandidateBuilder(requestProject, () => {
-      if (current()) updateCandidates({ items: builder.items() });
+      if (current()) updateCandidates({ items: builder.finished() });
     });
     // Candidates never touch history, so only a lost chart lock interrupts them.
     checkInterruption = () => {
@@ -895,10 +908,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     })
       .then(
         (result) => {
-          if (current()) settleSuggestion(result, provider, model);
+          if (current()) settleSuggestion(result, builder, provider, model);
         },
         (cause) => {
-          if (current()) settleSuggestion({ unexpected: cause }, provider, model);
+          if (current()) settleSuggestion({ unexpected: cause }, builder, provider, model);
         },
       )
       .finally(() => {
@@ -921,7 +934,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       },
       `${ASSISTANT_LABEL_PREFIX}${picked.title}`,
     );
-    updateCandidates(refusal === undefined ? {} : { error: refusal });
+    // A picked candidate is used up: picking again would stack its calls on themselves.
+    if (ok) {
+      candidates = undefined;
+      notify();
+    } else updateCandidates({ error: refusal });
     return ok;
   }
 

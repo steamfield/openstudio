@@ -141,7 +141,8 @@ export const CANDIDATES_PROMPT: string = [
   'suggest_text is not available here. When the candidates are built, reply with one short sentence.',
 ].join('\n\n');
 
-const CANDIDATE_FIRST_MESSAGE =
+/** The model-facing refusal for an operation call before any `start_candidate`; never shown to the author. */
+export const CANDIDATE_FIRST_MESSAGE =
   'No candidate is open. Call start_candidate before any chart operation.';
 const CANDIDATE_LIMIT_MESSAGE = `This request already has ${MAX_CANDIDATES} candidates, the most it can show. Finish without starting another.`;
 
@@ -329,6 +330,8 @@ function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopStat
     if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
   }
   state.candidates += 1;
+  // Each candidate gets its own failure budget, so one refusal per candidate never ends the run.
+  state.failuresByTool.clear();
   options.onEvent({ type: 'candidate', title: parsed.title, caption: parsed.caption });
   return {
     ok: true,

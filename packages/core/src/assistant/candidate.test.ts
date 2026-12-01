@@ -26,6 +26,8 @@ it.each([
     { title: 'Revenue', caption: 'C'.repeat(61) },
     '“caption” must be 1 to 60 characters; it has 61.',
   ],
+  [{ title: '   ', caption: 'Compares' }, '“title” must contain more than spaces.'],
+  [{ title: 'Revenue', caption: ' \n ' }, '“caption” must contain more than spaces.'],
   [{ title: 42, caption: 'Compares' }, '“title” must be text.'],
   [null, '“title” must be text.'],
 ])('refuses %j with a message naming the field', (input, message) => {

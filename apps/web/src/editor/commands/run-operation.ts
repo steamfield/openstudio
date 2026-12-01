@@ -35,7 +35,8 @@ const ASSISTANT_GROUP_PREFIX = 'assistant:';
 const ASSISTANT_SPLIT_SUFFIX = ':split';
 const ASSISTANT_LABEL_PREFIX = 'Assistant: ';
 
-const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
+/** The browser's clock and id source that every editor operation runs with. */
+export const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
 
 /** The open edit group id shared by every call in one assistant reply. */
 function assistantGroup(replyId: string): string {

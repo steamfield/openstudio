@@ -292,6 +292,32 @@ describe('candidates-mode reply loop', () => {
     );
   });
 
+  it('gives each candidate its own failure budget for a tool', async () => {
+    const refused = (id: string): TurnEvent => call(id, 'text_set', { key: 'nowhere', text: 'x' });
+    const s = setup(
+      [
+        [start('c1', 'One'), refused('r1'), setTitle('o1', 'One'), done(1, 'toolCalls')],
+        [start('c2', 'Two'), setTitle('o2', 'Two'), done(2, 'toolCalls')],
+        [start('c3', 'Three'), refused('r3'), setTitle('o3', 'Three'), done(3, 'toolCalls')],
+        [done(4)],
+      ],
+      'candidates',
+    );
+    const result = await runReply(s.options);
+    expect(result.ending).toEqual({ kind: 'done' });
+    expect(result.changes).toEqual([titleChange('One'), titleChange('Two'), titleChange('Three')]);
+    expect(toolResultsAfter(s, 1).map(({ id, isError }) => ({ id, isError }))).toEqual([
+      { id: 'c1', isError: false },
+      { id: 'r1', isError: true },
+      { id: 'o1', isError: false },
+    ]);
+    expect(toolResultsAfter(s, 3).map(({ id, isError }) => ({ id, isError }))).toEqual([
+      { id: 'c3', isError: false },
+      { id: 'r3', isError: true },
+      { id: 'o3', isError: false },
+    ]);
+  });
+
   it('treats suggest_text as unknown in candidates mode and start_candidate as unknown in edit mode', async () => {
     const candidates = setup(
       [

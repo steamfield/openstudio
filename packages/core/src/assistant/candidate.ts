@@ -23,12 +23,14 @@ export const CANDIDATE_TOOL: { name: 'start_candidate'; description: string; inp
         type: 'string',
         minLength: 1,
         maxLength: LIMITS.title,
+        pattern: '\\S',
         description: 'A short name for the candidate, such as "Revenue by company".',
       },
       caption: {
         type: 'string',
         minLength: 1,
         maxLength: LIMITS.caption,
+        pattern: '\\S',
         description: 'A few words on what this candidate shows best.',
       },
     },
@@ -38,6 +40,8 @@ export const CANDIDATE_TOOL: { name: 'start_candidate'; description: string; inp
 
 function readLimitedText(input: unknown, field: keyof typeof LIMITS): string {
   const text = readString(input, field);
+  if (text.length && !text.trim().length)
+    throw new OperationInputError(`“${field}” must contain more than spaces.`);
   if (!text.length || text.length > LIMITS[field])
     throw new OperationInputError(
       `“${field}” must be 1 to ${LIMITS[field]} characters; it has ${text.length}.`,
