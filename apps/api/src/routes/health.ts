@@ -6,7 +6,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router';
 
-const Health = z.object({ status: z.literal('ok') }).openapi('Health');
+const Health = z.object({ version: z.string() }).openapi('Health');
 
 const health = createRoute({
   method: 'get',
@@ -20,6 +20,6 @@ const health = createRoute({
   },
 });
 
-export function healthRoutes() {
-  return createRouter().openapi(health, (c) => c.json({ status: 'ok' as const }, 200));
+export function healthRoutes(version: string) {
+  return createRouter().openapi(health, (c) => c.json({ version }, 200));
 }

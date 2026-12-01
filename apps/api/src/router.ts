@@ -7,7 +7,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { RequestIdVariables } from 'hono/request-id';
 import { BadRequestError, type Issue } from './errors';
 
-export type AppEnv = { Variables: RequestIdVariables };
+export type AppEnv = { Variables: RequestIdVariables; Bindings: { remoteAddress?: string } };
 
 /**
  * Every router comes from here. The validation hook lives on each OpenAPIHono instance, not on the

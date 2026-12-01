@@ -3,47 +3,75 @@
  * resulting fetch handler runs through the Bun server or directly in HTTP contract tests.
  */
 
+import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
 import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
-import type { AppConfig } from './config';
+import { assetRoutes } from './assets';
 import { AppError, envelope, toAppError } from './errors';
-import { type Logger, requestLogger } from './logging';
+import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
+import { createLogger, type Logger, requestLogger } from './logging';
 import { createRouter } from './router';
 import { healthRoutes } from './routes/health';
 import { notesRoutes } from './routes/notes';
 import { createMemoryNotes, type NotesStore } from './services/notes';
 
-export type AppDeps = {
-  config: Pick<AppConfig, 'maxBodyBytes'>;
-  logger: Logger;
+export interface AppOptions {
+  mode: 'local';
+  folder: string;
+  folderLabel?: string;
+  token: string;
+  version: string;
+  assets: { dir: string } | { devProxy: string };
+  now?: () => number;
+  logger?: Logger;
+  /** Retained stack example dependencies until chart routes replace notes. */
   notes?: NotesStore;
-};
+  maxBodyBytes?: number;
+}
 
-/**
- * The whole API as a fetch handler: no Node imports, so the same app serves through
- * src/server.ts on Bun and runs in tests through app.request().
- */
-export function createApp({ config, logger, notes = createMemoryNotes() }: AppDeps) {
+export function createApp(options: AppOptions) {
+  const { logger = createLogger('info'), notes = createMemoryNotes() } = options;
   const app = createRouter();
 
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));
+  app.use(securityHeaders());
+  const warned = new Set<string>();
+  app.use(async (c, next) => {
+    await next();
+    if (c.res.status !== 421 && c.res.status !== 403) return;
+    const address = c.env?.remoteAddress ?? 'in-process';
+    if (warned.has(address)) return;
+    if (warned.size >= 1024) warned.clear();
+    warned.add(address);
+    logger.warn({ remoteAddress: address, status: c.res.status }, 'local request refused');
+  });
+  app.use(hostGuard());
+  app.use(originGuard());
+  app.use(tokenGuard(options.token));
   app.use(
     bodyLimit({
-      maxSize: config.maxBodyBytes,
+      maxSize: options.maxBodyBytes ?? MAX_PROJECT_BYTES + 65_536,
       onError: () => {
         throw new AppError('payload_too_large');
       },
     }),
   );
 
-  app.route('/', healthRoutes());
+  app.route('/', healthRoutes(options.version));
+  const assets = assetRoutes(options.assets, {
+    token: options.token,
+    folder: options.folderLabel ?? options.folder,
+    version: options.version,
+  });
   app.route('/', notesRoutes(notes));
 
   app.doc31('/openapi.json', {
     openapi: '3.1.0',
     info: { title: 'API', version: '1' },
   });
+
+  app.route('/', assets);
 
   // A wrong method on a declared path is a miss too: Hono answers both with the 404 envelope.
   app.notFound((c) => c.json(envelope(new AppError('not_found'), c.get('requestId')), 404));
@@ -56,7 +84,10 @@ export function createApp({ config, logger, notes = createMemoryNotes() }: AppDe
         {
           requestId: c.get('requestId'),
           errorClass: error.constructor.name,
-          stack: error.stack?.split('\n').slice(1).join('\n'),
+          stack: error.stack
+            ?.split('\n')
+            .filter((line) => /^\s+at\s/.test(line))
+            .join('\n'),
         },
         'unhandled error',
       );

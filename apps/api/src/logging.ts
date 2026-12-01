@@ -52,6 +52,7 @@ export function requestLogger(logger: Logger): MiddlewareHandler<{
   return async (c, next) => {
     const started = performance.now();
     await next();
+    if (c.res.status === 421 || c.res.status === 403) return;
     const route = routePath(c);
     const record = {
       requestId: c.get('requestId'),

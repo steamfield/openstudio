@@ -36,6 +36,9 @@ function pluginMessages(path: string, source: string): string[] {
 
 test.each([
   ['src/app.ts', 'import { readFileSync } from "node:fs";', 'src/server.ts'],
+  ['src/token.ts', 'export const version = Bun.version;', 'src/server.ts'],
+  ['src/assets.ts', 'import { serve } from "bun";', 'src/server.ts'],
+  ['src/routes/x.ts', 'import { readFile } from "node:fs/promises";', 'src/server.ts'],
   ['src/routes/x.ts', 'import { serve } from "@hono/node-server";', 'src/server.ts'],
   ['src/schemas/x.ts', 'import { z } from "zod";', '@hono/zod-openapi'],
   ['src/config.ts', 'export const port = process.env.PORT;', 'src/main.ts'],
@@ -52,6 +55,10 @@ test.each([
 });
 
 test.each([
+  ['src/token.ts', 'import { readFile } from "node:fs/promises";'],
+  ['src/assets.ts', 'import { realpath } from "node:fs/promises";'],
+  ['src/guards.ts', 'import { timingSafeEqual } from "node:crypto";'],
+  ['src/file-store/files.ts', 'import { readFile } from "node:fs/promises";'],
   ['src/server.ts', 'import { serve } from "@hono/node-server";'],
   ['src/main.ts', 'export const env = process.env;'],
   ['src/server.ts', 'export const version = Bun.version;'],
