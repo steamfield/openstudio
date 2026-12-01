@@ -2,7 +2,10 @@ import { newProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { expect, it, vi } from 'vitest';
+import 'fake-indexeddb/auto';
 import { createMemoryStore } from '../store/memory-store';
+import { openStore } from '../store/open-store';
+import { openThemeStore } from '../store/open-theme-store';
 import { chartFixture } from '../test/chart-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
 import { bootstrapLibrary } from './bootstrap';
@@ -87,4 +90,18 @@ it('exposes a draft that could not be moved and logs it once with its cause', as
 it('reports no migration problem when the draft moves cleanly', async () => {
   const { deps } = setup({ [LEGACY_DRAFT_KEY]: v1Fixture('line').text });
   expect((await bootstrapLibrary(deps)).migrationProblem).toBeNull();
+});
+
+it('exposes the independently opened theme store beside charts', async () => {
+  const factory = new IDBFactory();
+  const library = await bootstrapLibrary({
+    openStore: () => openStore(factory),
+    openThemeStore: () => openThemeStore(factory),
+    storage: legacyStorage(),
+  });
+  expect(library.store.kind).toBe('indexeddb');
+  expect(library.themes.kind).toBe('indexeddb');
+  expect(library.themesUnavailableReason).toBeNull();
+  await library.themes.setDefaultId('wire');
+  expect(await (await openThemeStore(factory)).themes.getDefaultId()).toBe('wire');
 });
