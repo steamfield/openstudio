@@ -142,30 +142,32 @@ describe('provider schema lowering', () => {
         Object.keys(tool.input).filter((key) => ['oneOf', 'anyOf', 'allOf'].includes(key)),
       ).toEqual([]);
     }
+    const examples = (name: string) => {
+      const source = original.find((item) => item.name === name);
+      const accepted = source
+        ? TOOL_SPECS[source.operation]?.examples.accepted
+        : name === 'compute_rows'
+          ? [{ transforms: [] }]
+          : name === 'suggest_text'
+            ? [{ field: 'title', options: ['Annual revenue'] }]
+            : undefined;
+      if (!accepted) throw new Error(`Missing examples for ${name}`);
+      return accepted;
+    };
     expect(
-      lowered.tools.flatMap((tool) => {
-        const source = original.find((item) => item.name === tool.name);
-        if (!source) throw new Error(`Unexpected tool ${tool.name}`);
-        const spec = TOOL_SPECS[source.operation];
-        if (!spec) throw new Error(`Missing spec ${source.operation}`);
-        return spec.examples.accepted.map((example) => ({
+      lowered.tools.flatMap((tool) =>
+        examples(tool.name).map((example) => ({
           name: tool.name,
           example,
           valid: structurallyAccepts(tool.input, example),
-        }));
-      }),
+        })),
+      ),
     ).toEqual(
-      original
+      tools()
         .filter((tool) => !geminiLeft.includes(tool.name))
-        .flatMap((tool) => {
-          const spec = TOOL_SPECS[tool.operation];
-          if (!spec) throw new Error(`Missing spec ${tool.operation}`);
-          return spec.examples.accepted.map((example) => ({
-            name: tool.name,
-            example,
-            valid: true,
-          }));
-        }),
+        .flatMap((tool) =>
+          examples(tool.name).map((example) => ({ name: tool.name, example, valid: true })),
+        ),
     );
   });
 

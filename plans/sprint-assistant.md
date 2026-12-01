@@ -217,11 +217,11 @@ Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest,
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-regressions.test.ts | | packages/assistant/src/loop.test.ts | agy:gemini-4-neon | pending |  | |
-| b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-regressions.test.ts | | packages/assistant/src/adapters/openai-chat.test.ts | codex:gpt-6.1-sol | pending | | |
-| c | M | packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/anthropic-regressions.test.ts | | packages/assistant/src/adapters/anthropic-messages.test.ts | codex:gpt-6.1-sol | pending | | |
-| d | M | packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-regressions.test.ts | | packages/assistant/src/adapters/gemini.test.ts | codex:gpt-6.1-sol | pending | | |
-| e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | pending | | |
+| a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-regressions.test.ts | | packages/assistant/src/loop.test.ts | agy:gemini-4-neon | running | foreman/assistant-2a | |
+| b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-regressions.test.ts | | packages/assistant/src/adapters/openai-chat.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2b | |
+| c | M | packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/anthropic-regressions.test.ts | | packages/assistant/src/adapters/anthropic-messages.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2c | |
+| d | M | packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-regressions.test.ts | | packages/assistant/src/adapters/gemini.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2d | |
+| e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | running | foreman/assistant-2e | |
 | f | M | packages/assistant/eval/, package.json | | | codex:gpt-6.1-sol | pending | | |
 
 Phase 2 contracts (scaffold writes these; lanes implement, never change them without asking):
@@ -360,6 +360,7 @@ Demo: the vault, CSP, sign-in and grouped-undo tests pass; `bun run build` write
 Depends on: phase 1
 
 Scaffold: `apps/web/package.json` gains `@openstudio/assistant` and `react-error-boundary` (catalog, current release); `docs/architecture.md` gains the `apps/web/src/assistant/` row (importable from `editor/`, `steps/` and `library/`); `applyAssistantCall`'s signature and the `editGroupClosed { group? }` action type are declared so 3/d's callers compile. The `assistant` record field (3/e) must cover every store the `describeChartStore` contract runs: memory, IndexedDB, HTTP and the file store in `apps/api`.
+Tag: assistant-phase-3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -536,3 +537,7 @@ Depends on: phase 4
 - 2026-12-01: Lane 3/d merged after one review round (label from the open entry, `reply.recorded`, split replies under `:split` refuse whole-reply undo, tests use real edits and real lock loss). 403 tests across history, editor and DraftTextField pass.
 - 2026-12-01: User: when all RFC work is done, dispatch a neon (agy) review through foreman with the ce:code-reviewer guidance, fix its findings, merge to main and clean up. This replaces the opus final review and the merge-approval stop.
 - 2026-12-01: Phase 3 gate found two regressions, fixed on the landing branch: the CSP (3/b) blocked fflate's blob: worker so the embed download hung (now `worker-src <script-src> blob:`), and the live-changes trace helper didn't wait for the assistant read 3/e added to every chart read.
+- 2026-12-01: Daemon restarted; lanes 2/a (neon), 2/b, 2/c, 2/d (sol) started. 2/e (terra) and 2/f wait for a slot.
+- 2026-12-01: 2/e asked about the locked Gemini lowering test: its example check threw on compute_rows because it looked tools up in the operation tools only. Fixed the test to use the same auxiliary-tool examples as the other targets; merged into 2/e.
+- 2026-12-01: Phase 3 tagged assistant-phase-3. Gate: lint and typecheck clean; Vitest 6050 pass with only the 131 locked phase 2 tests failing (expected until phase 2 lands); server 367 pass; e2e 65 passed, 1 skipped at the default path and at /openstudio/.
+- 2026-12-01: Adapter decisions from the 2/c review (apply to 2/b, 2/c, 2/d): a turn that stops on max tokens (or Anthropic `model_context_window_exceeded`) emits no toolCall events, like a refusal; the native message still keeps them. An unknown stop/finish reason is a `network` ProviderError, never a silent `end`. Adapters wrap only SDK/transport errors and stream-JSON SyntaxErrors in ProviderError (fixed message, no payload echo); a bug in our own code rethrows unchanged. An error body without the provider's message gets a fixed sentence with the status, never the raw body. Anthropic only: empty text blocks are dropped from the native message, and a turn with no content keeps `[{ type: 'text', text: '(no reply)' }]` so the next request isn't refused.
