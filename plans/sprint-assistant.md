@@ -518,9 +518,11 @@ export interface AssistantSession {
   setSendRows(on: boolean): void;
   send(request: string, context?: SendContext): void;   // ignored while running, read-only or not connected
   stop(): void;
+  editorChanged(): void;                           // useAssistant calls it after each committed editor change: aborts on a manual edit or lost lock
+  replaceRecord(record: AssistantRecord | null): void;   // the chart's record changed outside the session (import reset, reopen): stops a reply, adopts it, new native conversation
   undo(replyId: string): boolean;
   applySuggestion(option: string): void;            // applies the field's own operation as a normal edit
-  preview(request: string, context?: SendContext): SentPreview;   // the same builder send() uses
+  preview(request: string, context?: SendContext): SentPreview;   // once a provider is known, the same request and body builders send() uses; no body before one is
   dispose(): void;                                 // aborts a running reply
 }
 export interface SessionDeps {
