@@ -69,6 +69,7 @@ interface MountedVisualization {
   update(spec, options?: { selectedElement?: ElementRef | null }): void; // never remounts or replays (live typing);
                                                  // on failure destroys the renderer and reports through onError
   setInteraction(mode): void;                    // in place, reader started or stopped (useChartInteraction.ts:49-56)
+  setDarkMode(mode: DarkMode): void;             // in place through OpenChart's setTheme (RFC 10 phase 5); no-op for the current mode; survives update, a failed update's fresh mount and replay
   select(element: ElementRef | null): void;      // ChartInstance.select / deselect, a no-op when not drawn
   setPlacementTool(tool: AnnotationPlacementTool | null): void;
   replay(): void;                                // chart: replayEntrance; table and map: remount
