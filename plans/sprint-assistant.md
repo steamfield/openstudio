@@ -218,9 +218,9 @@ Scaffold (`agy:gemini-4-neon`): `src/model-client.ts` (ModelClient, TurnRequest,
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-regressions.test.ts | | packages/assistant/src/loop.test.ts | agy:gemini-4-neon | merged | foreman/assistant-2a | |
-| b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-message.ts, packages/assistant/src/adapters/openai-chat-regressions.test.ts | | packages/assistant/src/adapters/openai-chat.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2b | |
+| b | M | packages/assistant/src/adapters/openai-chat.ts, packages/assistant/src/adapters/openai-chat-message.ts, packages/assistant/src/adapters/openai-chat-regressions.test.ts | | packages/assistant/src/adapters/openai-chat.test.ts | codex:gpt-6.1-sol | merged | foreman/assistant-2b | |
 | c | M | packages/assistant/src/adapters/anthropic-messages.ts, packages/assistant/src/adapters/anthropic-regressions.test.ts | | packages/assistant/src/adapters/anthropic-messages.test.ts | codex:gpt-6.1-sol | merged | foreman/assistant-2c | |
-| d | M | packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-regressions.test.ts | | packages/assistant/src/adapters/gemini.test.ts | codex:gpt-6.1-sol | running | foreman/assistant-2d | |
+| d | M | packages/assistant/src/adapters/gemini.ts, packages/assistant/src/adapters/gemini-regressions.test.ts | | packages/assistant/src/adapters/gemini.test.ts | codex:gpt-6.1-sol | merged | foreman/assistant-2d | |
 | e | S | packages/assistant/src/schema-lowering.ts, packages/assistant/src/schema-lowering-regressions.test.ts | | packages/assistant/src/schema-lowering.test.ts | codex:gpt-6.1-terra | merged | foreman/assistant-2e | |
 | f | M | packages/assistant/eval/, package.json, packages/assistant/package.json, bun.lock | | | codex:gpt-6.1-sol | running | foreman/assistant-2f | |
 
@@ -546,3 +546,5 @@ Depends on: phase 4
 - 2026-12-01: Lane 2/e merged after one review round (14 lowering tests; no real tool lands in `left` for any target). Core now checks that every exclusive bound is stated in its node's description, since Gemini lowering drops it there. Open for 2/f or phase 4's live Gemini check: whether Gemini accepts `compute_rows`' typed boolean enum.
 - 2026-12-01: Lane 2/a merged after one review round (40 loop tests: 29 locked, 11 regressions). Tool error content is always `<tool> failed: <message>`.
 - 2026-12-01: Lane 2/c merged after one review round (67 Anthropic tests: 28 locked, 39 regressions).
+- 2026-12-01: Lane 2/b merged after one review round (70 OpenAI chat tests: 37 locked, 33 regressions). Message conversion lives in `openai-chat-message.ts`; a `ChatSDK` subclass keeps custom endpoints' `detail` messages.
+- 2026-12-01: Lane 2/d merged after one review round (64 Gemini tests: 30 locked, 34 regressions). The installed SDK drops `finishMessage`, so the adapter reads it from the stream through its own fetch.
