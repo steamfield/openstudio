@@ -86,6 +86,7 @@
       "dependencies": {
         "@anthropic-ai/sdk": "catalog:",
         "@google/genai": "catalog:",
+        "@opendata-ai/openchart-engine": "catalog:",
         "@openstudio/core": "workspace:*",
         "openai": "catalog:",
       },
