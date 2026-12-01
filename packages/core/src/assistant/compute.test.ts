@@ -1,0 +1,304 @@
+import type { DataRow } from '@opendata-ai/openchart-core';
+import Ajv from 'ajv';
+import { expect, it } from 'vitest';
+import { fixture, withRows } from '../../test/assistant-fixtures';
+import { OperationInputError } from '../operations/types';
+import { prepareProject } from '../project';
+import { COMPUTE_TOOL, computeRows, parseComputeInput } from './compute';
+
+it('filters, calculates and projects a previously created column without changing the project', () => {
+  const project = fixture('revenue');
+  const before = structuredClone(project);
+  const input = {
+    transforms: [
+      { filter: { field: 'company', equal: 'Amazon' } },
+      { calculate: { op: '*' as const, field: 'revenue', value: 2 }, as: 'double' },
+    ],
+    columns: ['year', 'double'],
+  };
+  expect(parseComputeInput(input)).toEqual(input);
+  expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
+  expect(computeRows(project, input)).toEqual({
+    columns: ['year', 'double'],
+    rows: [
+      { year: '2019-01-01', double: 560 },
+      { year: '2020-01-01', double: 772 },
+      { year: '2021-01-01', double: 940 },
+      { year: '2022-01-01', double: 1028 },
+      { year: '2023-01-01', double: 1148 },
+      { year: '2024-01-01', double: 1276 },
+    ],
+    totalRows: 6,
+    truncated: false,
+  });
+  expect(project).toEqual(before);
+});
+
+it.each([
+  'ascending',
+  'descending',
+] as const)('sorts %s stably and projects in requested order', (order) => {
+  const project = withRows([
+    { Month: 'A', Visits: 2 },
+    { Month: 'B', Visits: 1 },
+    { Month: 'C', Visits: 2 },
+  ]);
+  expect(
+    computeRows(project, {
+      transforms: [],
+      sort: [{ field: 'Visits', order }],
+      columns: ['Visits', 'Month'],
+    }),
+  ).toEqual({
+    columns: ['Visits', 'Month'],
+    rows:
+      order === 'ascending'
+        ? [
+            { Visits: 1, Month: 'B' },
+            { Visits: 2, Month: 'A' },
+            { Visits: 2, Month: 'C' },
+          ]
+        : [
+            { Visits: 2, Month: 'A' },
+            { Visits: 2, Month: 'C' },
+            { Visits: 1, Month: 'B' },
+          ],
+    totalRows: 3,
+    truncated: false,
+  });
+});
+
+it.each([50, 51])('bounds %i results after reporting their total', (total) => {
+  const rows = Array.from({ length: total }, (_, i) => ({ Month: `M${i}`, Visits: i }));
+  expect(computeRows(withRows(rows), { transforms: [], limit: 100 })).toEqual({
+    columns: ['Month', 'Visits'],
+    rows: rows.slice(0, 50),
+    totalRows: total,
+    truncated: total > 50,
+  });
+});
+
+it('keeps the first twenty columns', () => {
+  const row: DataRow = {
+    Month: 'A',
+    Visits: 1,
+    ...Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`C${i}`, i])),
+  };
+  const columns = Object.keys(row).slice(0, 20);
+  expect(computeRows(withRows([row]), { transforms: [] })).toEqual({
+    columns,
+    rows: [Object.fromEntries(columns.map((key) => [key, row[key]]))],
+    totalRows: 1,
+    truncated: false,
+  });
+});
+
+it.each([
+  [{ transforms: 'bad' }, 'transforms'],
+  [{ transforms: [{}] }, 'transform'],
+  [{ transforms: [{ unknown: 1 }] }, 'transform'],
+  [{ transforms: [{ density: 'revenue' }] }, 'transform'],
+  [{ transforms: [], limit: 0 }, 'limit'],
+  [{ transforms: [], limit: -1 }, 'limit'],
+  [{ transforms: [], limit: 1.5 }, 'limit'],
+  [{ transforms: [], columns: ['year', 'year'] }, 'columns'],
+])('refuses malformed compute input naming %s', (input, field) => {
+  expect(() => parseComputeInput(input)).toThrow(OperationInputError);
+  expect(() => parseComputeInput(input)).toThrow(field);
+});
+
+it.each([
+  { transforms: [{ filter: { field: 'missing', equal: 1 } }] },
+  { transforms: [], columns: ['missing'] },
+  { transforms: [], sort: [{ field: 'missing', order: 'ascending' as const }] },
+])('refuses unknown columns', (input) => {
+  expect(() => computeRows(fixture('revenue'), input)).toThrow(OperationInputError);
+  expect(() => computeRows(fixture('revenue'), input)).toThrow('missing');
+});
+
+it.each([
+  {
+    name: 'aggregate',
+    transform: {
+      aggregate: [{ op: 'sum' as const, field: 'revenue', as: 'result' }],
+      groupby: ['company'],
+    },
+    columns: ['company', 'result'],
+    rows: [{ company: 'Amazon', result: 280 }],
+  },
+  {
+    name: 'join aggregate',
+    transform: { joinaggregate: [{ op: 'sum' as const, field: 'revenue', as: 'result' }] },
+    columns: ['company', 'result'],
+    rows: [{ company: 'Amazon', result: 280 }],
+  },
+  {
+    name: 'window',
+    transform: {
+      window: [{ op: 'cumsum' as const, field: 'revenue', as: 'result' }],
+      sort: [{ field: 'year' }],
+    },
+    columns: ['company', 'result'],
+    rows: [{ company: 'Amazon', result: 280 }],
+  },
+  {
+    name: 'time unit',
+    transform: { timeUnit: 'year' as const, field: 'year', as: 'result' },
+    columns: ['company', 'result'],
+    rows: [{ company: 'Amazon', result: 2019 }],
+  },
+  {
+    name: 'bin',
+    transform: {
+      bin: { step: 100 },
+      field: 'revenue',
+      as: ['result', 'end'] satisfies [string, string],
+    },
+    columns: ['company', 'result', 'end'],
+    rows: [{ company: 'Amazon', result: 280, end: 380 }],
+  },
+  {
+    name: 'fold',
+    transform: { fold: ['revenue'], as: ['key', 'result'] satisfies [string, string] },
+    columns: ['company', 'key', 'result'],
+    rows: [{ company: 'Amazon', key: 'revenue', result: 280 }],
+  },
+])('runs the $name transform over prepared revenue rows', ({ transform, columns, rows }) => {
+  const base = fixture('revenue');
+  const project = prepareProject(
+    {
+      ...base,
+      source: base.source.map((row) => ({ ...row, year: `${String(row.year)}T12:00:00Z` })),
+    },
+    [],
+  );
+  const input = {
+    transforms: [{ filter: { field: 'id', equal: 'amazon_20190101' } }, transform],
+    columns,
+  };
+  expect(parseComputeInput(input)).toEqual(input);
+  expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
+  expect(computeRows(project, input)).toEqual({ columns, rows, totalRows: 1, truncated: false });
+});
+
+it.each([
+  { calculate: { op: '+' as const, field: 'missing', value: 1 }, as: 'result' },
+  { aggregate: [{ op: 'sum' as const, field: 'missing', as: 'result' }], groupby: ['company'] },
+  { joinaggregate: [{ op: 'sum' as const, field: 'missing', as: 'result' }] },
+  {
+    window: [{ op: 'cumsum' as const, field: 'missing', as: 'result' }],
+    sort: [{ field: 'year' }],
+  },
+  { timeUnit: 'year' as const, field: 'missing', as: 'result' },
+  { bin: true as const, field: 'missing', as: 'result' },
+  { fold: ['missing'] },
+])('refuses an unavailable transform field', (transform) => {
+  const input = { transforms: [transform] };
+  expect(() => computeRows(fixture('revenue'), input)).toThrow(OperationInputError);
+  expect(() => computeRows(fixture('revenue'), input)).toThrow('missing');
+});
+
+it('refuses a transform with two recognized keys', () => {
+  expect(() =>
+    parseComputeInput({ transforms: [{ filter: { field: 'revenue', gt: 1 }, fold: ['revenue'] }] }),
+  ).toThrow(OperationInputError);
+  expect(() =>
+    parseComputeInput({ transforms: [{ filter: { field: 'revenue', gt: 1 }, fold: ['revenue'] }] }),
+  ).toThrow('transform');
+});
+
+it.each([
+  { position: 'filter field', transform: { filter: { field: 'missing', equal: 1 } } },
+  {
+    position: 'calculate field',
+    transform: {
+      calculate: { op: '+' as const, field: 'missing', field2: 'revenue' },
+      as: 'result',
+    },
+  },
+  {
+    position: 'calculate second field',
+    transform: {
+      calculate: { op: '+' as const, field: 'revenue', field2: 'missing' },
+      as: 'result',
+    },
+  },
+  {
+    position: 'aggregate field',
+    transform: {
+      aggregate: [{ op: 'sum' as const, field: 'missing', as: 'result' }],
+      groupby: ['company'],
+    },
+  },
+  {
+    position: 'aggregate groupby',
+    transform: {
+      aggregate: [{ op: 'sum' as const, field: 'revenue', as: 'result' }],
+      groupby: ['company', 'missing'],
+    },
+  },
+  {
+    position: 'joinaggregate field',
+    transform: {
+      joinaggregate: [{ op: 'sum' as const, field: 'missing', as: 'result' }],
+      groupby: ['company'],
+    },
+  },
+  {
+    position: 'joinaggregate groupby',
+    transform: {
+      joinaggregate: [{ op: 'sum' as const, field: 'revenue', as: 'result' }],
+      groupby: ['company', 'missing'],
+    },
+  },
+  {
+    position: 'window field',
+    transform: {
+      window: [{ op: 'cumsum' as const, field: 'missing', as: 'result' }],
+      sort: [{ field: 'year' }],
+      groupby: ['company'],
+    },
+  },
+  {
+    position: 'window sort',
+    transform: {
+      window: [{ op: 'cumsum' as const, field: 'revenue', as: 'result' }],
+      sort: [{ field: 'missing' }],
+      groupby: ['company'],
+    },
+  },
+  {
+    position: 'window groupby',
+    transform: {
+      window: [{ op: 'cumsum' as const, field: 'revenue', as: 'result' }],
+      sort: [{ field: 'year' }],
+      groupby: ['company', 'missing'],
+    },
+  },
+  {
+    position: 'timeUnit field',
+    transform: { timeUnit: 'year' as const, field: 'missing', as: 'result' },
+  },
+  { position: 'bin field', transform: { bin: true as const, field: 'missing', as: 'result' } },
+  { position: 'fold field', transform: { fold: ['revenue', 'missing'] } },
+])('refuses an unknown column in $position', ({ transform }) => {
+  const run = () => computeRows(fixture('revenue'), { transforms: [transform] });
+  expect(run).toThrow(OperationInputError);
+  expect(run).toThrow('missing');
+});
+
+it('accepts an earlier calculated column as a later transform input', () => {
+  const input = {
+    transforms: [
+      { calculate: { op: '*' as const, field: 'revenue', value: 2 }, as: 'double' },
+      { filter: { field: 'double', equal: 560 } },
+    ],
+    columns: ['company', 'double'],
+  };
+  expect(computeRows(fixture('revenue'), input)).toEqual({
+    columns: ['company', 'double'],
+    rows: [{ company: 'Amazon', double: 560 }],
+    totalRows: 1,
+    truncated: false,
+  });
+});
