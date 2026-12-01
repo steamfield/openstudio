@@ -3,12 +3,15 @@
  * a {@link Field} it takes the Field's help and error.
  */
 
+import type { Ref } from 'react';
 import { TextField as AriaTextField, Input } from 'react-aria-components';
 import { classes } from './classes';
 import { useFieldContext } from './Field';
 
 /** Props for {@link TextField}. */
 export interface TextFieldProps {
+  /** The input element, for focus after a screen action. */
+  inputRef?: Ref<HTMLInputElement>;
   /** The accessible name, such as "Headline" or "Text after the number". */
   label: string;
   /** The current text. */
@@ -33,6 +36,7 @@ export interface TextFieldProps {
 /** A single-line text input. */
 export function TextField({
   label,
+  inputRef,
   value,
   onChange,
   onBlur,
@@ -56,6 +60,7 @@ export function TextField({
       className={width === 'short' ? 'w-16 max-w-full' : 'w-full min-w-0'}
     >
       <Input
+        ref={inputRef}
         placeholder={placeholder}
         className={classes(
           'block h-control w-full rounded-xs border border-line-control bg-canvas px-2 text-ink placeholder:text-muted placeholder:opacity-100',

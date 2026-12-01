@@ -3,12 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { installLeaveGuard } from '../app/leave-guard';
 
 /** Keeps the saved baseline separate from the draft and guards every route out of it. */
-export function useThemeDraft() {
+export function useThemeDraft(pendingWork = false) {
   const [saved, setSaved] = useState<StudioTheme | null>(null);
   const [draft, setDraft] = useState<StudioTheme | null>(null);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const uploadEpoch = useRef(0);
-  const dirty = JSON.stringify(saved) !== JSON.stringify(draft);
+  const dirty = pendingWork || JSON.stringify(saved) !== JSON.stringify(draft);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   const accept = (theme: StudioTheme | null) => {

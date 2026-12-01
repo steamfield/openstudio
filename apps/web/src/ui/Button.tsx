@@ -16,6 +16,8 @@ import { Icon, type IconName } from './Icon';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'text';
 
 interface ButtonLook {
+  /** Focuses this action when it mounts, including inside a dialog. */
+  autoFocus?: boolean;
   /** The look. Defaults to `secondary`. */
   variant?: ButtonVariant;
   /** Disables the button: `muted` on `panel` with a `line` edge, and no press. */
@@ -103,6 +105,7 @@ export function Button(props: ButtonProps) {
   if (props.href !== undefined) {
     return (
       <AriaLink
+        autoFocus={props.autoFocus}
         href={props.href}
         isDisabled={isDisabled}
         aria-label={ariaLabel}
@@ -114,6 +117,7 @@ export function Button(props: ButtonProps) {
   }
   return (
     <AriaButton
+      autoFocus={props.autoFocus}
       onPress={props.onPress}
       isDisabled={isDisabled}
       aria-label={ariaLabel}

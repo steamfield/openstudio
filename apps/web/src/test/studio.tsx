@@ -12,15 +12,21 @@ import { App } from '../app/App';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
+import type { ThemeRecord } from '../store/theme-types';
 import { localServer } from './local-server';
-import { seedThemes } from './storage';
+import { seedRawThemes, seedThemes } from './storage';
 
 interface StudioOptions {
   store?: 'local';
   hash?: string;
   project?: StudioProject;
   charts?: StudioProject[];
-  themes?: { stored?: StudioTheme[]; defaultId?: string | null; assets?: Uint8Array[] };
+  themes?: {
+    stored?: StudioTheme[];
+    defaultId?: string | null;
+    assets?: Uint8Array[];
+    raw?: ThemeRecord[];
+  };
   viewport?: { width: number; height: number };
 }
 
@@ -48,7 +54,10 @@ export async function renderStudio({
   });
 
   await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
-  if (themes) await seedThemes(themes);
+  if (themes) {
+    await seedThemes(themes);
+    if (themes.raw) await seedRawThemes(themes.raw, indexedDB);
+  }
   const { store } = await openStore();
   async function seed(project: StudioProject, now: number) {
     const body = serializeProject(project);

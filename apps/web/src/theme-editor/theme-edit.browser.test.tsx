@@ -1,5 +1,5 @@
 import { resolveTheme } from '@opendata-ai/openchart-core';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { chartBackground } from '../test/chart-background';
 import { RENDERED_DOWNLOAD } from '../test/document-menu';
 import { failThemeWrites } from '../test/storage';
@@ -142,6 +142,14 @@ test('default is written immediately and clearing it names Clarity', async () =>
   await expectNotices(studio, [
     'The theme was not saved. This browser is out of space; delete charts or themes.',
   ]);
+  await expect
+    .element(studio.getByRole('checkbox', { name: 'Use for new charts', exact: true }))
+    .not.toBeChecked();
+  await expect
+    .element(studio.getByRole('checkbox', { name: 'Use for new charts', exact: true }))
+    .toHaveAccessibleDescription(
+      'New charts start with Clarity now. Charts you already made keep their theme.',
+    );
   expect(await defaultTheme(await store())).toBeNull();
   await expectStoredTheme(await store(), herald, 1);
 });
@@ -152,6 +160,7 @@ test('palette paste refuses invalid colors and length, then saves the entire pal
   const dialog = studio.getByRole('dialog', { name: 'Paste hex values', exact: true });
   const values = dialog.getByRole('textbox', { name: 'Hex values', exact: true });
   for (const [text, error] of [
+    ['   ', 'A palette needs 2 to 12 colors.'],
     ['blue', '“blue” is not a hex color like #1d4e89.'],
     ['#123456', 'A palette needs 2 to 12 colors.'],
     [Array(13).fill('#123456').join(' '), 'A palette needs 2 to 12 colors.'],
@@ -235,15 +244,120 @@ test('an empty stored palette can be filled without creating an undefined color'
 test('an empty name is refused without changing the saved theme and a corrected name saves', async () => {
   const studio = await editor();
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('');
-  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
-  await expectNotices(studio, [
-    'The theme\'s "name" field must be nonempty text.',
-    'Unsaved changes',
-  ]);
+  await expect
+    .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
+    .toBeDisabled();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveAccessibleDescription('Name the theme.');
+  await expectNotices(studio, ['Name the theme.', 'Unsaved changes']);
   await expectStoredTheme(await store(), herald, 1);
   await expect.element(studio.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('');
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Recovered');
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectNotices(studio, []);
   await expectStoredTheme(await store(), { ...herald, name: 'Recovered' }, 2);
+});
+
+test('reopening palette paste clears the cancelled text and refusal', async () => {
+  const studio = await editor();
+  await studio.getByRole('button', { name: 'Paste hex values', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Paste hex values', exact: true });
+  await dialog.getByRole('textbox', { name: 'Hex values', exact: true }).fill('blue');
+  await dialog.getByRole('button', { name: 'Use colors', exact: true }).click();
+  await expectNotices(studio, ['“blue” is not a hex color like #1d4e89.']);
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(dialog).not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Paste hex values', exact: true }).click();
+  await expect
+    .element(dialog.getByRole('textbox', { name: 'Hex values', exact: true }))
+    .toHaveValue('');
+  await expectNotices(studio, []);
+});
+
+test('keyboard palette reorder keeps focus on the moved color even with duplicate colors', async () => {
+  const studio = await editor();
+  await studio.getByRole('button', { name: 'Paste hex values', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Paste hex values', exact: true });
+  await dialog
+    .getByRole('textbox', { name: 'Hex values', exact: true })
+    .fill('#123456 #123456 #abcdef');
+  await dialog.getByRole('button', { name: 'Use colors', exact: true }).click();
+  const palette = studio.getByRole('grid', { name: 'Categorical palette, in order', exact: true });
+  (await palette.getByRole('button', { name: 'Move color 3', exact: true }).findElement()).focus();
+  onTestFinished(() => studio.userEvent.keyboard('{Escape}'));
+  await studio.userEvent.keyboard('{Enter}');
+  await studio.userEvent.keyboard('{ArrowUp}{ArrowUp}');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect
+    .poll(async () =>
+      Promise.all(
+        (await palette.getByRole('textbox').elements()).map((input) => input.getAttribute('value')),
+      ),
+    )
+    .toEqual(['#123456', '#abcdef', '#123456']);
+  await expect.element(palette.getByRole('row', { name: 'Color 2', exact: true })).toHaveFocus();
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  const expected = structuredClone(herald);
+  if (!expected.config.colors || Array.isArray(expected.config.colors))
+    throw new Error('Expected named colors');
+  expected.config.colors.categorical = ['#123456', '#abcdef', '#123456'];
+  delete expected.config.colors.categoricalFill;
+  await expectStoredTheme(await store(), expected, 2);
+});
+
+test('name changes leave all four existing drawings undisturbed', async () => {
+  const studio = await editor();
+  await stroke(studio, resolveTheme(herald.config).colors.categorical.slice(0, 5));
+  const sheet = await studio
+    .getByRole('region', { name: 'Theme sheet', exact: true })
+    .findElement();
+  const changes: string[] = [];
+  const observer = new MutationObserver((records) =>
+    changes.push(...records.map((record) => record.type)),
+  );
+  observer.observe(sheet, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
+  onTestFinished(() => observer.disconnect());
+  await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('A renamed theme');
+  await expectNotices(studio, ['Unsaved changes']);
+  expect(changes).toEqual([]);
+});
+
+test('an unavailable theme store explains how to recover without changing the default', async () => {
+  const studio = await editor();
+  const original = IDBObjectStore.prototype.put;
+  const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+    this: IDBObjectStore,
+    value,
+    key,
+  ) {
+    if (this.name === 'settings') throw new DOMException('Unavailable', 'InvalidStateError');
+    return original.call(this, value, key);
+  });
+  onTestFinished(() => put.mockRestore());
+  await studio.getByText('Use for new charts', { exact: true }).click();
+  await expectNotices(studio, [
+    'Themes cannot be saved in this browser right now. Reload the page to try again.',
+  ]);
+  await expect
+    .element(studio.getByRole('checkbox', { name: 'Use for new charts', exact: true }))
+    .not.toBeChecked();
+  expect(await defaultTheme(await store())).toBeNull();
+});
+
+test('an unexpected export failure shows action-neutral recovery copy', async () => {
+  const studio = await editor();
+  const create = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+    throw new Error('Download unavailable');
+  });
+  onTestFinished(() => create.mockRestore());
+  await studio.getByRole('button', { name: 'Herald, theme menu', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Export theme', exact: true }).click();
+  await expectNotices(studio, ['The theme action failed. Reload the page and try again.']);
+  await expectStoredTheme(await store(), herald, 1);
 });

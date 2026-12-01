@@ -1,3 +1,4 @@
+import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { MAX_THEME_FONTS } from '@openstudio/core/theme/files';
 import type { ThemeFont } from '@openstudio/core/theme/types';
 import { type RefObject, useEffect, useRef, useState } from 'react';
@@ -14,31 +15,24 @@ function fileFace(name: string) {
     .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ');
-  const family = words
-    .replace(
-      /\b(?:Regular|Semi\s?Bold|Extra\s?Bold|Bold|Italic|Variable|VF|Light|Medium|Thin|Black)\b/gi,
-      '',
-    )
+  const weights: readonly [RegExp, string][] = [
+    [/\b(?:Variable|VF)\b/i, '100 900'],
+    [/\b(?:Extra|Ultra)\s?Light\b/i, '200'],
+    [/\bSemi\s?Bold\b/i, '600'],
+    [/\b(?:Extra|Ultra)\s?Bold\b/i, '800'],
+    [/\bBold\b/i, '700'],
+    [/\bMedium\b/i, '500'],
+    [/\bLight\b/i, '300'],
+    [/\bThin\b/i, '100'],
+    [/\bBlack\b/i, '900'],
+  ];
+  const family = weights
+    .reduce((family, [word]) => family.replace(word, ''), words)
+    .replace(/\b(?:Regular|Italic)\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const weight = /variable|\bVF\b/i.test(words)
-    ? '100 900'
-    : /semi\s?bold/i.test(words)
-      ? '600'
-      : /extra\s?bold/i.test(words)
-        ? '800'
-        : /bold/i.test(words)
-          ? '700'
-          : /medium/i.test(words)
-            ? '500'
-            : /light/i.test(words)
-              ? '300'
-              : /thin/i.test(words)
-                ? '100'
-                : /black/i.test(words)
-                  ? '900'
-                  : '400';
-  const style: 'normal' | 'italic' = /italic/i.test(words) ? 'italic' : 'normal';
+  const weight = weights.find(([word]) => word.test(words))?.[1] ?? '400';
+  const style: 'normal' | 'italic' = /\bItalic\b/i.test(words) ? 'italic' : 'normal';
   return { family, weight, style };
 }
 export function fontFamilyError(family: string): string | undefined {
@@ -56,68 +50,104 @@ export function FontUpload({
   attested,
   onAttestedChange,
   uploadEpoch,
+  onUploadingChange,
 }: ThemeSectionProps & {
   store: ThemeStore;
   attested: boolean;
   onAttestedChange(value: boolean): void;
   uploadEpoch: RefObject<number>;
+  onUploadingChange(value: boolean): void;
 }) {
-  const [error, setError] = useState<string>();
+  const [errors, setErrors] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
-  const files = useRef(new WeakMap<ThemeFont, { name: string; size: number }>());
+  // Keep the selected stack linked through an invalid in-progress family edit.
+  const lastValid = useRef(new WeakMap<ThemeFont, string>());
+  const [sizes, setSizes] = useState<ReadonlyMap<string, number>>(new Map());
+  const sizeCache = useRef(new Map<string, number>());
+  const assetKey = [...new Set(theme.fonts.map((font) => font.assetId))].sort().join(',');
+  useEffect(() => {
+    let active = true;
+    void Promise.all(
+      assetKey
+        .split(',')
+        .filter(Boolean)
+        .map(async (id) => {
+          if (sizeCache.current.has(id)) return;
+          const asset = await store.getAsset(id);
+          if (asset) sizeCache.current.set(id, asset.size);
+        }),
+    ).then(
+      () => {
+        if (active) setSizes(new Map(sizeCache.current));
+      },
+      (cause) => {
+        if (active) setErrors([themeFailure(cause)]);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [assetKey, store]);
   const latest = useRef(theme);
   latest.current = theme;
   const queue = useRef(Promise.resolve());
+  const pendingUploads = useRef(0);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      onUploadingChange(false);
     };
-  }, []);
+  }, [onUploadingChange]);
   function accept(incoming: File[]) {
     if (!attested) {
-      setError('Tick “I may embed this font in published charts” to upload fonts.');
+      setErrors(
+        incoming.map(
+          (file) =>
+            `${file.name}: Tick “I may embed this font in published charts” to upload fonts.`,
+        ),
+      );
       return;
     }
     const epoch = uploadEpoch.current;
     const active = () => alive.current && uploadEpoch.current === epoch;
+    pendingUploads.current++;
+    setUploading(true);
+    onUploadingChange(true);
     queue.current = queue.current.then(async () => {
-      if (!active()) return;
-      setUploading(true);
       try {
-        setError(undefined);
+        if (!active()) return;
+        setErrors([]);
         for (const file of incoming) {
           if (!active()) return;
-          const current = latest.current;
-          if (current.fonts.length >= MAX_THEME_FONTS) {
-            setError(
-              'A theme can hold up to four font files. Remove a font before uploading another.',
-            );
-            return;
-          }
-          const face = fileFace(file.name);
-          const invalid = fontFamilyError(face.family);
-          if (invalid) {
-            setError(invalid);
-            return;
+          if (latest.current.fonts.length >= MAX_THEME_FONTS) {
+            setErrors((previous) => [
+              ...previous,
+              `${file.name}: A theme can hold up to four font files. Remove a font before uploading another.`,
+            ]);
+            continue;
           }
           try {
             const assetId = await uploadFont(store, file);
             if (!active()) return;
-            const font = { ...face, assetId };
-            files.current.set(font, { name: file.name, size: file.size });
+            sizeCache.current.set(assetId, file.size);
+            setSizes(new Map(sizeCache.current));
+            const font = { ...fileFace(file.name), assetId };
             const next = { ...latest.current, fonts: [...latest.current.fonts, font] };
             latest.current = next;
             onChange(next);
           } catch (cause) {
             const message = themeFailure(cause);
-            if (active()) setError(`${file.name}: ${message}`);
-            return;
+            if (active()) setErrors((previous) => [...previous, `${file.name}: ${message}`]);
           }
         }
       } finally {
-        if (alive.current) setUploading(false);
+        pendingUploads.current--;
+        if (alive.current && pendingUploads.current === 0) {
+          setUploading(false);
+          onUploadingChange(false);
+        }
       }
     });
   }
@@ -126,11 +156,11 @@ export function FontUpload({
       {uploading && <output className="type-caption text-muted">Uploading fonts</output>}
       <p className="type-label text-ink-2">Uploaded fonts, {theme.fonts.length} of 4</p>
       {theme.fonts.map((font, index) => {
-        const file = files.current.get(font);
-        const name = file?.name ?? font.family;
+        const name = `font ${index + 1}`;
+        const previousFamily = lastValid.current.get(font) ?? font.family;
         function update(next: typeof font) {
-          if (file) files.current.set(next, file);
-          const selected = theme.config.fonts?.family?.startsWith(`"${font.family}"`);
+          const selected = theme.config.fonts?.family?.startsWith(`"${previousFamily}"`);
+          lastValid.current.set(next, fontFamilyError(next.family) ? previousFamily : next.family);
           onChange({
             ...theme,
             fonts: theme.fonts.map((face, i) => (i === index ? next : face)),
@@ -149,22 +179,26 @@ export function FontUpload({
         }
         return (
           <fieldset
-            aria-label={name}
+            aria-label={`Uploaded ${name}`}
             key={`${index}-${font.assetId}`}
             className="grid gap-2 border-y border-line py-2"
           >
             <div className="flex items-center gap-2">
-              <span className="type-data min-w-0 flex-1 truncate">{name}</span>
-              {file && (
-                <span className="type-caption text-muted">{Math.ceil(file.size / 1024)} KB</span>
+              <span className="type-data min-w-0 flex-1 truncate">
+                {font.family || 'Unnamed font'}
+              </span>
+              {sizes.has(font.assetId) && (
+                <span className="type-caption text-muted">
+                  {Math.ceil((sizes.get(font.assetId) ?? 0) / 1024)} KB
+                </span>
               )}
               <Button
                 variant="text"
                 isDisabled={disabled}
                 onPress={() => {
                   const fonts = theme.fonts.filter((_, i) => i !== index);
-                  const stillUsed = fonts.some((face) => face.family === font.family);
-                  const selected = theme.config.fonts?.family?.startsWith(`"${font.family}"`);
+                  const stillUsed = fonts.some((face) => face.family === previousFamily);
+                  const selected = theme.config.fonts?.family?.startsWith(`"${previousFamily}"`);
                   onChange({
                     ...theme,
                     fonts,
@@ -174,7 +208,7 @@ export function FontUpload({
                             ...theme.config,
                             fonts: {
                               ...theme.config.fonts,
-                              family: '"Inter Variable", Inter, sans-serif',
+                              family: BUILT_IN_THEMES[0].config.fonts?.family,
                             },
                           },
                         }
@@ -223,6 +257,11 @@ export function FontUpload({
           </fieldset>
         );
       })}
+      {errors.slice(disabled ? 0 : 1).map((error, index) => (
+        <p key={`${index}-${error}`} role="alert" className="type-caption text-danger">
+          {error}
+        </p>
+      ))}
       {!disabled && (
         <>
           <Dropzone
@@ -230,7 +269,7 @@ export function FontUpload({
             accept={['.woff2']}
             chooseLabel="Choose files"
             onFiles={accept}
-            error={error}
+            error={errors[0]}
           >
             Up to 2 MB per file and four files per theme.
           </Dropzone>

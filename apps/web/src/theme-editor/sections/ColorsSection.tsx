@@ -17,10 +17,21 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
     ? { categorical: theme.config.colors }
     : theme.config.colors;
   const palette = colorConfig?.categorical ?? resolved.colors.categorical;
+  const paletteKey = JSON.stringify(palette);
+  const [rowState, setRowState] = useState<{ key: string; ids: string[] }>(() => ({
+    key: paletteKey,
+    ids: palette.map(() => crypto.randomUUID()),
+  }));
+  if (rowState.key !== paletteKey)
+    setRowState({ key: paletteKey, ids: palette.map(() => crypto.randomUUID()) });
   const [paste, setPaste] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
-  function colors(categorical: typeof palette) {
+  function colors(categorical: typeof palette, ids: string[] = rowState.ids) {
+    setRowState({
+      key: JSON.stringify(categorical),
+      ids: categorical.map((_, index) => ids[index] ?? crypto.randomUUID()),
+    });
     onChange({
       ...theme,
       config: {
@@ -30,7 +41,10 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
     });
   }
   function pasteColors() {
-    const tokens = text.trim().split(/[\s,;]+/);
+    const tokens = text
+      .trim()
+      .split(/[\s,;]+/)
+      .filter(Boolean);
     const invalid = tokens.find((token) => !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(token));
     if (invalid !== undefined) {
       setError(`“${invalid}” is not a hex color like #1d4e89.`);
@@ -50,6 +64,7 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
               .join('')}`.toLowerCase()
           : token.toLowerCase(),
       ),
+      [],
     );
     setPaste(false);
     setError(undefined);
@@ -80,7 +95,7 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
       ))}
       <ReorderList
         label="Categorical palette, in order"
-        items={palette.map((color, index) => ({ color, index, id: String(index) }))}
+        items={palette.map((color, index) => ({ color, index, id: rowState.ids[index] }))}
         getKey={(item) => item.id}
         getTextValue={(item) => `Color ${item.index + 1}`}
         getHandleLabel={(item) => `Move color ${item.index + 1}`}
@@ -89,7 +104,10 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
           const next = [...palette];
           const [color] = next.splice(from, 1);
           next.splice(to, 0, color);
-          colors(next);
+          const ids = [...rowState.ids];
+          const [id] = ids.splice(from, 1);
+          ids.splice(to, 0, id);
+          colors(next, ids);
         }}
       >
         {(item) => (
@@ -108,7 +126,12 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
               icon="close"
               aria-label={`Remove color ${item.index + 1}`}
               isDisabled={disabled || palette.length <= 2}
-              onPress={() => colors(palette.filter((_, index) => index !== item.index))}
+              onPress={() =>
+                colors(
+                  palette.filter((_, index) => index !== item.index),
+                  rowState.ids.filter((_, index) => index !== item.index),
+                )
+              }
             />
           </>
         )}
@@ -131,7 +154,15 @@ export function ColorsSection({ theme, disabled, onChange }: ThemeSectionProps) 
         >
           Add a color
         </Button>
-        <Button variant="text" isDisabled={disabled} onPress={() => setPaste(true)}>
+        <Button
+          variant="text"
+          isDisabled={disabled}
+          onPress={() => {
+            setText('');
+            setError(undefined);
+            setPaste(true);
+          }}
+        >
           Paste hex values
         </Button>
       </div>

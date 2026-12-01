@@ -1,5 +1,8 @@
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
+import { Button, Checkbox, Dropzone } from './index';
 
 test('TextField shows a placeholder for the title', async () => {
   const { block } = await renderSpecimen('TextField');
@@ -220,9 +223,6 @@ test('ColorField preserves the edited color after invalid text', async () => {
 });
 
 test('Dropzone delivers all dropped files in order', async () => {
-  const { render, cleanup } = await import('vitest-browser-react/pure');
-  const { onTestFinished } = await import('vitest');
-  const { Dropzone } = await import('./Dropzone');
   onTestFinished(cleanup);
   const received: string[][] = [];
   const view = await render(
@@ -239,4 +239,50 @@ test('Dropzone delivers all dropped files in order', async () => {
     new DragEvent('drop', { bubbles: true, dataTransfer: transfer }),
   );
   expect(received).toEqual([['first.woff2', 'second.woff2']]);
+});
+
+test('Dropzone chooses multiple files in order', async () => {
+  onTestFinished(cleanup);
+  const received: string[][] = [];
+  const view = await render(
+    <Dropzone
+      title="Fonts"
+      accept={['.woff2']}
+      onFiles={(files) => received.push(files.map((file) => file.name))}
+    />,
+  );
+  // FileTrigger exposes its native input only through the chooser button.
+  const input = view.container.querySelector('input[type="file"]');
+  if (!(input instanceof HTMLInputElement)) throw new Error('Missing file chooser input');
+  await userEvent.upload(input, [
+    new File(['first'], 'first.woff2'),
+    new File(['second'], 'second.woff2'),
+  ]);
+  expect(received).toEqual([['first.woff2', 'second.woff2']]);
+});
+
+test('Checkbox exposes its description separately from its label', async () => {
+  onTestFinished(cleanup);
+  const view = await render(
+    <Checkbox
+      label="Use for new charts"
+      description="New charts start with Herald now."
+      value={false}
+      onChange={() => {}}
+    />,
+  );
+  await expect
+    .element(view.getByRole('checkbox', { name: 'Use for new charts', exact: true }))
+    .toHaveAccessibleDescription('New charts start with Herald now.');
+});
+
+test('Button forwards initial focus to the requested action', async () => {
+  onTestFinished(cleanup);
+  const view = await render(
+    <>
+      <Button>Delete theme</Button>
+      <Button autoFocus>Cancel</Button>
+    </>,
+  );
+  await expect.element(view.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
 });

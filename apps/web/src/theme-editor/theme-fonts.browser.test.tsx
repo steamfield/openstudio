@@ -1,88 +1,312 @@
-import { expect, test } from 'vitest';
+import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
+import type { StudioTheme } from '@openstudio/core/theme/types';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { select } from '../test/data-step';
 import { RENDERED_DOWNLOAD } from '../test/document-menu';
 import { ttfBytes, woff2Bytes } from '../test/fonts';
+import { renderStudio } from '../test/studio';
 import {
+  chart,
   drop,
   editor,
+  expectLeaveDialog,
   expectNotices,
   expectStoredTheme,
   herald,
+  holdThemeAssets,
+  holdThemeTime,
   store,
 } from '../test/theme-editor';
 
-test('font uploads require attestation and refuse a disguised TTF', async () => {
+const invalidFamily =
+  'Use 1 to 64 letters, numbers, spaces, underscores or hyphens, without leading or trailing spaces.';
+const familyStack = '"Herald Mono", "Inter Variable", Inter, sans-serif';
+function row(studio: Awaited<ReturnType<typeof editor>>, index = 1) {
+  return studio.getByRole('group', { name: `Uploaded font ${index}`, exact: true });
+}
+function faces(family = 'Herald Mono') {
+  return Array.from(document.fonts)
+    .filter((face) => face.family === family)
+    .map((face) => ({
+      family: face.family,
+      weight: face.weight,
+      style: face.style,
+      status: face.status,
+    }));
+}
+async function upload() {
+  const studio = await editor();
+  const bytes = await woff2Bytes();
+  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
+  await drop(studio, [new File([new Uint8Array(bytes)], 'HeraldMono-Regular.woff2')]);
+  await expect
+    .element(row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true }))
+    .toHaveValue('Herald Mono');
+  const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
+  const assetId = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  return { studio, bytes, assetId };
+}
+async function chooseFont(studio: Awaited<ReturnType<typeof editor>>, name = 'Herald Mono') {
+  await select(studio, 'Font').click();
+  await studio.getByRole('option', { name, exact: true }).click();
+}
+
+test('font refusals leave the draft and uploaded rows unchanged', async () => {
   const studio = await editor();
   const invalid = new File([new Uint8Array(ttfBytes())], 'HeraldSans-Bold.otf');
   await drop(studio, [invalid]);
   await expectNotices(studio, [
-    'Tick “I may embed this font in published charts” to upload fonts.',
+    'HeraldSans-Bold.otf: Tick “I may embed this font in published charts” to upload fonts.',
   ]);
+  await expect.element(studio.getByText('Uploaded fonts, 0 of 4', { exact: true })).toBeVisible();
+  expect(await studio.getByRole('group', { name: /^Uploaded font / }).elements()).toEqual([]);
   await studio.getByText('I may embed this font in published charts', { exact: true }).click();
   await drop(studio, [invalid]);
   await expectNotices(studio, [
     'HeraldSans-Bold.otf: This file is not a WOFF2 font. Convert it to WOFF2 and upload it again.',
   ]);
+  await expect.element(studio.getByText('Uploaded fonts, 0 of 4', { exact: true })).toBeVisible();
+  expect(await studio.getByRole('group', { name: /^Uploaded font / }).elements()).toEqual([]);
+  await expectStoredTheme(await store(), herald, 1);
 });
-test('WOFF2 loads in the sheet, persists the face and refuses a fifth file', async () => {
-  const studio = await editor();
-  const bytes = await woff2Bytes();
-  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
-  await drop(studio, [new File([new Uint8Array(bytes)], 'IBMPlexMono-Regular.woff2')]);
-  const fileRow = studio.getByRole('group', { name: 'IBMPlexMono-Regular.woff2', exact: true });
+
+test('upload registers the face and choosing it draws the sheet in that font', async () => {
+  const { studio } = await upload();
+  await expect.element(row(studio).getByText('15 KB', { exact: true })).toBeVisible();
   await expect
-    .element(fileRow.getByText('IBMPlexMono-Regular.woff2', { exact: true }))
-    .toBeVisible();
-  await expect.element(fileRow.getByText('15 KB', { exact: true })).toBeVisible();
-  await expect.element(fileRow.getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
-  await expect
-    .element(
-      fileRow.getByRole('textbox', { name: 'Family for IBMPlexMono-Regular.woff2', exact: true }),
-    )
-    .toHaveValue('IBM Plex Mono');
-  await expect
-    .poll(
-      () =>
-        Array.from(document.fonts)
-          .filter((face) => face.family === 'Herald Mono')
-          .map((face) => ({
-            family: face.family,
-            weight: face.weight,
-            style: face.style,
-            status: face.status,
-          })),
-      RENDERED_DOWNLOAD,
-    )
-    .toEqual([]);
-  await fileRow
-    .getByRole('textbox', { name: 'Family for IBMPlexMono-Regular.woff2', exact: true })
-    .fill('Herald Mono');
-  await expect
-    .poll(
-      () =>
-        Array.from(document.fonts)
-          .filter((face) => face.family === 'Herald Mono')
-          .map((face) => ({
-            family: face.family,
-            weight: face.weight,
-            style: face.style,
-            status: face.status,
-          })),
-      RENDERED_DOWNLOAD,
-    )
+    .poll(() => faces(), RENDERED_DOWNLOAD)
     .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
-  await select(studio, 'Font').click();
-  await studio.getByRole('option', { name: 'Herald Mono', exact: true }).click();
+  await chooseFont(studio);
   const title = studio
     .getByRole('region', { name: 'Line preview', exact: true })
     .getByText(/^Amazon pulls away/);
   await expect
     .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
-    .toBe('"Herald Mono", "Inter Variable", Inter, sans-serif');
+    .toBe(familyStack);
+  await expectNotices(studio, ['Unsaved changes']);
+});
+
+test('saving an uploaded face persists its entire body', async () => {
+  const { studio, assetId } = await upload();
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, []);
+  await expectStoredTheme(
+    await store(),
+    { ...herald, fonts: [{ family: 'Herald Mono', weight: '400', style: 'normal', assetId }] },
+    2,
+  );
+});
+
+test('a fifth font is refused while every existing face remains', async () => {
+  const { studio, bytes } = await upload();
+  await drop(
+    studio,
+    ['Two', 'Three', 'Four'].map(
+      (name) => new File([new Uint8Array(bytes)], `${name}-Regular.woff2`),
+    ),
+  );
+  await expect.element(studio.getByText('Uploaded fonts, 4 of 4', { exact: true })).toBeVisible();
+  await drop(studio, [new File([new Uint8Array(bytes)], 'Five-Regular.woff2')]);
+  await expectNotices(studio, [
+    'Unsaved changes',
+    'Five-Regular.woff2: A theme can hold up to four font files. Remove a font before uploading another.',
+  ]);
   await expect
-    .element(studio.getByText('Unsaved changes', { exact: true }))
+    .poll(async () =>
+      Promise.all(
+        (await studio.getByRole('textbox', { name: /^Family for font / }).elements()).map((input) =>
+          input.getAttribute('value'),
+        ),
+      ),
+    )
+    .toEqual(['Herald Mono', 'Two', 'Three', 'Four']);
+});
+
+test('Remove releases the selected face and saves the Inter option as the fallback', async () => {
+  const { studio } = await upload();
+  await chooseFont(studio);
+  await expect
+    .poll(() => faces(), RENDERED_DOWNLOAD)
+    .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
+  await row(studio).getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect.poll(() => faces(), RENDERED_DOWNLOAD).toEqual([]);
+  await expect.element(select(studio, 'Font')).toHaveTextContent('Inter');
+  await expect.element(studio.getByText('Uploaded fonts, 0 of 4', { exact: true })).toBeVisible();
+  expect(await studio.getByRole('group', { name: /^Uploaded font / }).elements()).toEqual([]);
+  // Keep a real edit after removal so the fallback is persisted even when the original was Inter.
+  await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('After removal');
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, []);
+  await expectStoredTheme(
+    await store(),
+    {
+      ...herald,
+      name: 'After removal',
+      config: {
+        ...herald.config,
+        fonts: { ...herald.config.fonts, family: BUILT_IN_THEMES[0].config.fonts?.family },
+      },
+    },
+    2,
+  );
+});
+
+test('leaving an unsaved theme releases its registered faces', async () => {
+  const { studio } = await upload();
+  await expect
+    .poll(() => faces(), RENDERED_DOWNLOAD)
+    .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
+  await studio.getByRole('button', { name: 'Back to the chart', exact: true }).click();
+  const dialog = await expectLeaveDialog(studio, 'Herald');
+  await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect.poll(() => location.hash).toBe(studio.back);
+  await expect.poll(() => faces(), RENDERED_DOWNLOAD).toEqual([]);
+});
+
+test('a selected family stays selected through an invalid rename and saves the corrected stack', async () => {
+  const { studio, assetId } = await upload();
+  await chooseFont(studio);
+  const family = row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true });
+  await family.fill('');
+  await expectNotices(studio, [invalidFamily, 'Unsaved changes']);
+  await expect
+    .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
+    .toBeDisabled();
+  await family.fill('Renamed Mono');
+  await expect.element(select(studio, 'Font')).toHaveTextContent('Renamed Mono');
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, []);
+  await expectStoredTheme(
+    await store(),
+    {
+      ...herald,
+      fonts: [{ family: 'Renamed Mono', weight: '400', style: 'normal', assetId }],
+      config: {
+        ...herald.config,
+        fonts: {
+          ...herald.config.fonts,
+          family: '"Renamed Mono", "Inter Variable", Inter, sans-serif',
+        },
+      },
+    },
+    2,
+  );
+});
+
+test('invalid guessed families upload into editable rows with inline reasons', async () => {
+  const { studio, bytes } = await upload();
+  await row(studio).getByRole('button', { name: 'Remove', exact: true }).click();
+  await drop(studio, [
+    new File([new Uint8Array(bytes)], 'Regular.woff2'),
+    new File([new Uint8Array(bytes)], '東京-Regular.woff2'),
+  ]);
+  await expect
+    .element(row(studio, 1).getByRole('textbox', { name: 'Family for font 1', exact: true }))
+    .toHaveValue('');
+  await expect
+    .element(row(studio, 2).getByRole('textbox', { name: 'Family for font 2', exact: true }))
+    .toHaveValue('東京');
+  await expectNotices(studio, [invalidFamily, invalidFamily, 'Unsaved changes']);
+  await row(studio, 1)
+    .getByRole('textbox', { name: 'Family for font 1', exact: true })
+    .fill('First');
+  await row(studio, 2)
+    .getByRole('textbox', { name: 'Family for font 2', exact: true })
+    .fill('Second');
+  await expectNotices(studio, ['Unsaved changes']);
+  await expect
+    .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
+    .toBeEnabled();
+});
+
+test('filename face guessing respects word boundaries and Extra or Ultra Light', async () => {
+  const studio = await editor();
+  const bytes = await woff2Bytes();
+  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
+  await drop(
+    studio,
+    [
+      'Lightfoot-Regular',
+      'HeraldSans-ExtraLight',
+      'HeraldSans-UltraLight',
+      'HeraldSans-SemiBoldItalic',
+    ].map((name) => new File([new Uint8Array(bytes)], `${name}.woff2`)),
+  );
+  for (const [index, family, weight, style] of [
+    [1, 'Lightfoot', '400', 'Normal'],
+    [2, 'Herald Sans', '200', 'Normal'],
+    [3, 'Herald Sans', '200', 'Normal'],
+    [4, 'Herald Sans', '600', 'Italic'],
+  ]) {
+    const number = Number(index);
+    await expect
+      .element(
+        row(studio, number).getByRole('textbox', {
+          name: `Family for font ${number}`,
+          exact: true,
+        }),
+      )
+      .toHaveValue(String(family));
+    await expect
+      .element(select(row(studio, number), `Weight for font ${number}`))
+      .toHaveTextContent(String(weight));
+    await expect
+      .element(select(row(studio, number), `Style for font ${number}`))
+      .toHaveTextContent(String(style));
+  }
+  await expectNotices(studio, ['Unsaved changes']);
+});
+
+test('a multi-file drop reports every refusal and continues with the valid files', async () => {
+  const studio = await editor();
+  const bytes = await woff2Bytes();
+  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
+  await drop(studio, [
+    new File([new Uint8Array(ttfBytes())], 'Bad.otf'),
+    new File([new Uint8Array(bytes)], 'Good-Regular.woff2'),
+    new File(['bad'], 'Broken.woff2'),
+  ]);
+  await expectNotices(studio, [
+    'Bad.otf: This file is not a WOFF2 font. Convert it to WOFF2 and upload it again.',
+    'Broken.woff2: This file is not a WOFF2 font. Convert it to WOFF2 and upload it again.',
+    'Unsaved changes',
+  ]);
+  await expect.element(studio.getByText('Uploaded fonts, 1 of 4', { exact: true })).toBeVisible();
+  await expect
+    .element(row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true }))
+    .toHaveValue('Good');
+  expect(
+    (await studio.getByRole('group', { name: /^Uploaded font / }).elements()).map((group) =>
+      group.getAttribute('aria-label'),
+    ),
+  ).toEqual(['Uploaded font 1']);
+});
+
+test('Save and Discard wait for a held upload before the complete face can be saved', async () => {
+  const studio = await editor();
+  const bytes = await woff2Bytes();
+  const release = await holdThemeAssets();
+  await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('With upload');
+  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
+  await drop(studio, [new File([new Uint8Array(bytes)], 'Held-Regular.woff2')]);
+  await expect.element(studio.getByText('Uploading fonts', { exact: true })).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
+    .toBeDisabled();
+  await expect
+    .element(studio.getByRole('button', { name: 'Discard changes', exact: true }))
+    .toBeDisabled();
+  await release();
+  await expect
+    .element(row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true }))
+    .toHaveValue('Held');
+  await expect
+    .element(studio.getByText('Uploading fonts', { exact: true }))
     .not.toBeInTheDocument();
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, []);
   const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
   const assetId = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
@@ -91,184 +315,179 @@ test('WOFF2 loads in the sheet, persists the face and refuses a fifth file', asy
     await store(),
     {
       ...herald,
-      fonts: [{ family: 'Herald Mono', weight: '400', style: 'normal', assetId }],
-      config: {
-        ...herald.config,
-        fonts: {
-          ...herald.config.fonts,
-          family: '"Herald Mono", "Inter Variable", Inter, sans-serif',
-        },
-      },
+      name: 'With upload',
+      fonts: [{ family: 'Held', weight: '400', style: 'normal', assetId }],
     },
     2,
   );
-  await drop(
-    studio,
-    ['Two', 'Three', 'Four'].map(
-      (name) => new File([new Uint8Array(bytes)], `${name}-Regular.woff2`),
-    ),
-  );
-  await expect.element(studio.getByText('Uploaded fonts, 4 of 4', { exact: true })).toBeVisible();
-  await expect
-    .poll(async () =>
-      (await studio.getByRole('group', { name: /\.woff2$/ }).elements()).map((row) =>
-        row.getAttribute('aria-label'),
-      ),
-    )
-    .toEqual([
-      'IBMPlexMono-Regular.woff2',
-      'Two-Regular.woff2',
-      'Three-Regular.woff2',
-      'Four-Regular.woff2',
-    ]);
-  await drop(studio, [new File([new Uint8Array(bytes)], 'Five-Regular.woff2')]);
-  await expectNotices(studio, [
-    'Unsaved changes',
-    'A theme can hold up to four font files. Remove a font before uploading another.',
-  ]);
-  await fileRow.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect
-    .poll(
-      () =>
-        Array.from(document.fonts)
-          .filter((face) => face.family === 'Herald Mono')
-          .map((face) => face.status),
-      RENDERED_DOWNLOAD,
-    )
-    .toEqual([]);
-  await expect.element(fileRow).not.toBeInTheDocument();
-  await expect
-    .poll(
-      () =>
-        Array.from(document.fonts)
-          .filter((face) => ['Two', 'Three', 'Four'].includes(face.family))
-          .map((face) => ({ family: face.family, status: face.status }))
-          .sort((a, b) => a.family.localeCompare(b.family)),
-      RENDERED_DOWNLOAD,
-    )
-    .toEqual([
-      { family: 'Four', status: 'loaded' },
-      { family: 'Three', status: 'loaded' },
-      { family: 'Two', status: 'loaded' },
-    ]);
-  await studio.getByRole('button', { name: 'Back to the chart', exact: true }).click();
-  await studio
-    .getByRole('dialog', { name: 'Discard changes to “Herald”?', exact: true })
-    .getByRole('button', { name: 'Discard changes', exact: true })
-    .click();
-  await expect.poll(() => location.hash).toBe(studio.back);
-  await expect
-    .poll(
-      () =>
-        Array.from(document.fonts)
-          .filter((face) => ['Herald Mono', 'Two', 'Three', 'Four'].includes(face.family))
-          .map((face) => face.family),
-      RENDERED_DOWNLOAD,
-    )
-    .toEqual([]);
 });
 
-test('font family validation refuses bundled and unsafe names and filename words prefill the face', async () => {
-  const studio = await editor();
-  const bytes = await woff2Bytes();
-  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
-  await drop(studio, [new File([new Uint8Array(bytes)], 'Inter-Regular.woff2')]);
-  await expectNotices(studio, [
-    '“Inter” is a font OpenStudio already includes. Name the uploaded font differently.',
-  ]);
-  await drop(studio, [new File([new Uint8Array(bytes)], 'HeraldSans-SemiBoldItalic.woff2')]);
-  const row = studio.getByRole('group', { name: 'HeraldSans-SemiBoldItalic.woff2', exact: true });
-  const family = row.getByRole('textbox', {
-    name: 'Family for HeraldSans-SemiBoldItalic.woff2',
-    exact: true,
-  });
-  await expect.element(family).toHaveValue('Herald Sans');
-  await expect
-    .poll(async () =>
-      (
-        await select(row, 'Weight for HeraldSans-SemiBoldItalic.woff2').findElement()
-      ).textContent?.trim(),
-    )
-    .toBe('600');
-  await expect
-    .poll(async () =>
-      (
-        await select(row, 'Style for HeraldSans-SemiBoldItalic.woff2').findElement()
-      ).textContent?.trim(),
-    )
-    .toBe('Italic');
+test('font family validation refuses bundled and unsafe names with a valid near miss', async () => {
+  const { studio } = await upload();
+  const family = row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true });
   for (const [value, error] of [
-    [
-      '',
-      'Use 1 to 64 letters, numbers, spaces, underscores or hyphens, without leading or trailing spaces.',
-    ],
-    [
-      'Herald;',
-      'Use 1 to 64 letters, numbers, spaces, underscores or hyphens, without leading or trailing spaces.',
-    ],
+    ['', invalidFamily],
+    ['Herald;', invalidFamily],
     ['Inter', '“Inter” is a font OpenStudio already includes. Name the uploaded font differently.'],
   ]) {
     await family.fill(value);
-    await expect
-      .poll(async () => (await row.getByRole('alert').findElement()).textContent)
-      .toBe(error);
+    await expectNotices(studio, [error, 'Unsaved changes']);
     await expect
       .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
       .toBeDisabled();
   }
   await family.fill('Interstate Sans');
-  await expect.element(row.getByRole('alert')).not.toBeInTheDocument();
+  await expectNotices(studio, ['Unsaved changes']);
   await expect
     .element(studio.getByRole('button', { name: 'Save theme', exact: true }))
     .toBeEnabled();
 });
 
-test('Discard cancels a held upload and the next upload still saves normally', async () => {
-  const studio = await editor();
-  const themes = await store();
+test('opening a saved font theme draws only after the stored face is ready', async () => {
+  holdThemeTime();
   const bytes = await woff2Bytes();
   const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
   const assetId = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
-  const { holdThemeAssets } = await import('../test/theme-editor');
+  const theme: StudioTheme = {
+    ...herald,
+    fonts: [{ family: 'Herald Mono', weight: '400', style: 'normal', assetId }],
+    config: { ...herald.config, fonts: { ...herald.config.fonts, family: familyStack } },
+  };
+  const studio = await renderStudio({
+    project: chart,
+    themes: { stored: [theme], assets: [bytes] },
+    hash: '#/',
+  });
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
   const release = await holdThemeAssets();
-  await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Discard this');
-  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
-  await drop(studio, [new File([new Uint8Array(bytes)], 'Cancelled-Regular.woff2')]);
-  await expect.element(studio.getByText('Uploading fonts', { exact: true })).toBeVisible();
-  await studio.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  location.hash = '#/themes/herald';
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('Herald');
-  await release();
-  await expect
-    .poll(async () => {
-      const asset = await themes.getAsset(assetId);
-      return asset ? new Uint8Array(await asset.arrayBuffer()) : null;
-    })
-    .toEqual(bytes);
-  await expect
-    .element(studio.getByText('Uploading fonts', { exact: true }))
-    .not.toBeInTheDocument();
+  const sheet = await studio
+    .getByRole('region', { name: 'Theme sheet', exact: true })
+    .findElement();
   await expect
     .poll(async () =>
-      (await studio.getByRole('group', { name: /\.woff2$/ }).elements()).map((row) =>
-        row.getAttribute('aria-label'),
-      ),
+      (
+        await studio
+          .getByRole('region', { name: 'Theme sheet', exact: true })
+          .getByText('Loading fonts', { exact: true })
+          .elements()
+      ).map((element) => element.textContent),
     )
-    .toEqual([]);
-  await expectStoredTheme(themes, herald, 1);
+    .toEqual(['Loading fonts', 'Loading fonts', 'Loading fonts', 'Loading fonts']);
+  expect(Array.from(sheet.querySelectorAll('svg,table'))).toEqual([]);
+  expect(faces()).toEqual([]);
+  await release();
+  await expect
+    .poll(() => faces(), RENDERED_DOWNLOAD)
+    .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
+  const title = studio
+    .getByRole('region', { name: 'Line preview', exact: true })
+    .getByText(/^Amazon pulls away/);
+  await expect
+    .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
+    .toBe(familyStack);
   await expectNotices(studio, []);
+});
+
+test('family edits reuse loaded font bytes if later asset reads fail', async () => {
+  const { studio } = await upload();
+  await expect
+    .poll(() => faces(), RENDERED_DOWNLOAD)
+    .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
+  const original = IDBObjectStore.prototype.get;
+  const get = vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
+    this: IDBObjectStore,
+    key,
+  ) {
+    if (this.name === 'themeAssets') throw new DOMException('Unavailable', 'InvalidStateError');
+    return original.call(this, key);
+  });
+  onTestFinished(() => get.mockRestore());
+  await row(studio)
+    .getByRole('textbox', { name: 'Family for font 1', exact: true })
+    .fill('Renamed Mono');
+  await expect
+    .poll(() => faces('Renamed Mono'), RENDERED_DOWNLOAD)
+    .toEqual([{ family: 'Renamed Mono', weight: '400', style: 'normal', status: 'loaded' }]);
+  await expectNotices(studio, ['Unsaved changes']);
+});
+
+test('registration waits until rapid family edits settle on the final name', async () => {
+  const { studio } = await upload();
+  await expect
+    .poll(() => faces(), RENDERED_DOWNLOAD)
+    .toEqual([{ family: 'Herald Mono', weight: '400', style: 'normal', status: 'loaded' }]);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const family = row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true });
+  await family.fill('Intermediate Mono');
+  expect(faces('Intermediate Mono')).toEqual([]);
+  await family.fill('Final Mono');
+  expect(faces('Intermediate Mono')).toEqual([]);
+  expect(faces('Final Mono')).toEqual([]);
+  vi.runOnlyPendingTimers();
+  await expect
+    .poll(() => faces('Final Mono'), RENDERED_DOWNLOAD)
+    .toEqual([{ family: 'Final Mono', weight: '400', style: 'normal', status: 'loaded' }]);
+  expect(faces('Intermediate Mono')).toEqual([]);
+  await expectNotices(studio, ['Unsaved changes']);
+});
+
+test('leaving during an upload guards and cancels it while a later upload still saves', async () => {
+  const studio = await editor();
+  const bytes = await woff2Bytes();
+  const release = await holdThemeAssets();
+  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
+  await drop(studio, [new File([new Uint8Array(bytes)], 'Cancelled-Regular.woff2')]);
+  await expect.element(studio.getByText('Uploading fonts', { exact: true })).toBeVisible();
+  await studio.getByRole('button', { name: 'Back to the chart', exact: true }).click();
+  const dialog = await expectLeaveDialog(studio, 'Herald');
+  await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect.poll(() => location.hash).toBe(studio.back);
+  await release();
+  await expect.poll(() => faces('Cancelled'), RENDERED_DOWNLOAD).toEqual([]);
+  location.hash = `#/themes/herald?back=${encodeURIComponent(studio.back)}`;
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Herald');
+  await expect.element(studio.getByText('Uploaded fonts, 0 of 4', { exact: true })).toBeVisible();
+  await expectNotices(studio, []);
+  await expectStoredTheme(await store(), herald, 1);
+  await studio.getByText('I may embed this font in published charts', { exact: true }).click();
   await drop(studio, [new File([new Uint8Array(bytes)], 'AfterCancel-Regular.woff2')]);
   await expect
-    .element(studio.getByRole('group', { name: 'AfterCancel-Regular.woff2', exact: true }))
-    .toBeVisible();
+    .element(row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true }))
+    .toHaveValue('After Cancel');
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectNotices(studio, []);
+  const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
+  const assetId = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
   await expectStoredTheme(
-    themes,
+    await store(),
     { ...herald, fonts: [{ family: 'After Cancel', weight: '400', style: 'normal', assetId }] },
     2,
   );
+});
+
+test('reopening an uploaded face keeps its family label and stored size', async () => {
+  const { studio } = await upload();
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, []);
+  await studio.getByRole('row', { name: 'Broadsheet Built in', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Broadsheet');
+  await studio.getByRole('row', { name: 'Herald 1 chart', exact: true }).click();
+  await expect.element(row(studio).getByText('Herald Mono', { exact: true })).toBeVisible();
+  await expect.element(row(studio).getByText('15 KB', { exact: true })).toBeVisible();
+  await expectNotices(studio, []);
 });

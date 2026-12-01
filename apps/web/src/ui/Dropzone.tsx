@@ -11,7 +11,7 @@ import { classes } from './classes';
  */
 
 /** Props for {@link Dropzone}. */
-export interface DropzoneProps {
+interface DropzoneLook {
   /** The heading in `type-headline-small`, such as "Paste a table or drop a file". */
   title: string;
   /** Copy under the heading. */
@@ -20,13 +20,22 @@ export interface DropzoneProps {
   chooseLabel?: string;
   /** Accepted extensions and media types, such as `['.csv', 'text/csv']`. */
   accept: readonly string[];
-  /** Called with the first file dropped or chosen. */
-  onFile?: (file: File) => void;
-  /** Receives every file in order; enables multiple selection. Takes precedence over onFile. */
-  onFiles?: (files: File[]) => void;
   /** Why the last file was refused; turns the edge `danger` and shows the reason. */
   error?: string;
 }
+
+/** Exactly one delivery mode: first-file selection, or all files in chooser/drop order. */
+export type DropzoneProps = DropzoneLook &
+  (
+    | {
+        /** Receives only the first dropped or chosen file. */ onFile: (file: File) => void;
+        onFiles?: never;
+      }
+    | {
+        /** Receives every file and enables multiple selection. */ onFiles: (files: File[]) => void;
+        onFile?: never;
+      }
+  );
 
 const DROPZONE_CLASSES =
   'grid justify-items-center gap-2 border border-dashed bg-canvas px-4 py-6 text-center text-ink-2 ' +

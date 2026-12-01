@@ -1,6 +1,7 @@
 import { encodeFontData } from '@openstudio/core/theme/files';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, test } from 'vitest';
+import { select } from '../test/data-step';
 import { captureProjectDownloadBytes, RENDERED_DOWNLOAD } from '../test/document-menu';
 import { woff2Bytes } from '../test/fonts';
 import { renderStudio } from '../test/studio';
@@ -15,7 +16,6 @@ import {
   store,
   themeRows,
 } from '../test/theme-editor';
-import { announceThemeChange } from '../themes/theme-events';
 import { readThemeFile } from '../themes/theme-library';
 
 test('lists built-ins and stored themes with their live chart usage', async () => {
@@ -48,8 +48,45 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
     .element(studio.getByText('Broadsheet is built in and opens read-only.', { exact: true }))
     .toBeVisible();
   const settings = studio.getByRole('complementary', { name: 'Theme settings', exact: true });
-  for (const field of await settings.getByRole('textbox').elements())
-    await expect.element(field).toBeDisabled();
+  await expect.element(studio.getByText('Read-only', { exact: true })).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await settings.getByRole('textbox').elements()).map((field) => ({
+        name: field.getAttribute('aria-label'),
+        disabled: field.hasAttribute('disabled'),
+      })),
+    )
+    .toEqual([
+      ...[
+        'Name',
+        'Title size',
+        'Description size',
+        'Notes and source size',
+        'Axis labels size',
+        'Background',
+        'Text',
+        'Grid lines',
+        'Muted',
+        ...Array.from({ length: 6 }, (_, i) => `Color ${i + 1}`),
+        'Space between header and chart',
+        'Space between chart and footer',
+      ].map((name) => ({ name, disabled: true })),
+    ]);
+  for (const name of ['Font', 'Title weight', 'Description weight', 'Notes and source weight'])
+    await expect.element(select(settings, name)).toBeDisabled();
+  for (let i = 1; i <= 6; i++) {
+    await expect
+      .element(settings.getByRole('button', { name: `Move color ${i}`, exact: true }))
+      .toBeDisabled();
+    await expect
+      .element(settings.getByRole('button', { name: `Remove color ${i}`, exact: true }))
+      .toBeDisabled();
+  }
+  for (const name of ['Add a color', 'Paste hex values'])
+    await expect.element(settings.getByRole('button', { name, exact: true })).toBeDisabled();
+  await expect
+    .element(settings.getByText('Drop WOFF2 files here', { exact: true }))
+    .not.toBeInTheDocument();
   await expect
     .element(settings.getByRole('switch', { name: 'Include OpenChart attribution', exact: true }))
     .toBeDisabled();
@@ -65,6 +102,7 @@ test('built-ins disable editing and duplicate immediately into an editable copy'
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('Copy of Broadsheet');
   await expect.element(studio.getByRole('textbox', { name: 'Name', exact: true })).toBeEnabled();
+  await expect.element(studio.getByRole('textbox', { name: 'Name', exact: true })).toHaveFocus();
   await expect
     .poll(() => themeRows(studio))
     .toEqual([...builtInRows, 'Copy of BroadsheetNo charts']);
@@ -105,7 +143,10 @@ test('exports the complete theme through the theme menu', async () => {
     themes: { stored: [theme], assets: [bytes] },
     hash: '#/themes/herald',
   });
-  await studio.getByRole('button', { name: 'Herald, theme menu', exact: true }).click();
+  await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('Unsaved export name');
+  await studio
+    .getByRole('button', { name: 'Unsaved export name, theme menu', exact: true })
+    .click();
   await studio.getByRole('menuitem', { name: 'Export theme', exact: true }).click();
   await expect
     .poll(
@@ -127,30 +168,25 @@ test('exports the complete theme through the theme menu', async () => {
 });
 
 test('an unreadable stored theme offers deletion rather than editing', async () => {
-  const { seedRawThemes } = await import('../test/storage');
-  const studio = await renderStudio({ hash: '#/themes' });
-  await seedRawThemes(
-    [
-      {
-        meta: {
-          id: 'damaged',
-          name: 'Damaged theme',
-          revision: 1,
-          updatedAt: 1,
-          status: 'damaged',
-          assetIds: [],
-          editable: true,
+  const studio = await renderStudio({
+    hash: '#/themes/damaged',
+    themes: {
+      raw: [
+        {
+          meta: {
+            id: 'damaged',
+            name: 'Damaged theme',
+            revision: 1,
+            updatedAt: 1,
+            status: 'damaged',
+            assetIds: [],
+            editable: true,
+          },
+          body: '{broken',
         },
-        body: '{broken',
-      },
-    ],
-    indexedDB,
-  );
-  await expect
-    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
-    .toHaveValue('Clarity');
-  announceThemeChange({ type: 'themeChanged', id: 'damaged' });
-  location.hash = '#/themes/damaged';
+      ],
+    },
+  });
   await expect
     .element(studio.getByText('This theme cannot be read.', { exact: true }))
     .toBeVisible();
@@ -209,4 +245,14 @@ test('failed theme listing keeps every built-in and explains the failure', async
     )
     .toEqual(builtInRows);
   await expectNotices(studio, ['Themes could not be loaded. Reload the page to try again.']);
+});
+
+test('the shared brand opens the chart library from the theme screen', async () => {
+  const studio = await renderStudio({ hash: '#/themes' });
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Clarity');
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  await expect.poll(() => location.hash).toBe('#/');
 });

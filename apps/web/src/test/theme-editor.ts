@@ -4,7 +4,7 @@ import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, onTestFinished, vi } from 'vitest';
-import { openStore } from '../store/open-store';
+import { LIBRARY_DB, openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
 import type { ThemeStore } from '../store/theme-types';
 import { RENDERED_DOWNLOAD } from '../test/document-menu';
@@ -131,10 +131,19 @@ export async function drop(studio: Awaited<ReturnType<typeof renderStudio>>, fil
 
 /** Holds the real asset transaction queue until released; no timer controls the race. */
 export async function holdThemeAssets() {
-  const { openDB } = await import('idb');
   const { THEMES_DB } = await import('../store/open-theme-store');
-  const db = await openDB(THEMES_DB);
-  const transaction = db.transaction('themeAssets', 'readwrite');
+  return holdStore(THEMES_DB, 'themeAssets');
+}
+
+/** Pins chart usage reads while the theme menu opens. */
+export function holdChartListing() {
+  return holdStore(LIBRARY_DB, 'meta');
+}
+
+async function holdStore(database: string, name: string) {
+  const { openDB } = await import('idb');
+  const db = await openDB(database);
+  const transaction = db.transaction(name, 'readwrite');
   let released = false;
   const completion = (async () => {
     try {

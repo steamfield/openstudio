@@ -1,6 +1,6 @@
 import { FontFileError } from '@openstudio/core/theme/files';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
-import { StoreFullError } from '@openstudio/library/errors';
+import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
 import {
   StaleThemeError,
   ThemeAssetMissingError,
@@ -23,6 +23,8 @@ export function themeFailure(cause: unknown): string {
     cause instanceof FontFileError
   )
     return cause.message;
+  if (cause instanceof StoreUnavailableError)
+    return 'Themes cannot be saved in this browser right now. Reload the page to try again.';
   console.error('The theme action failed.', cause);
-  return 'The theme could not be saved. Try again.';
+  return 'The theme action failed. Reload the page and try again.';
 }

@@ -20,13 +20,16 @@ function useRoute(): AppRoute {
       const next = window.location.hash;
       if (next === acceptedHash.current) return;
       const nextState: unknown = history.state;
-      history.replaceState(acceptedState.current, '', acceptedHash.current || '#/');
+      let proceeded = false;
       requestLeave(() => {
+        proceeded = true;
         acceptedHash.current = next;
         acceptedState.current = nextState;
         history.replaceState(nextState, '', next);
         setRoute(parseAppRoute(next));
       });
+      // A held Back/Forward must not replace the entry the browser just reached.
+      if (!proceeded) history.pushState(acceptedState.current, '', acceptedHash.current || '#/');
     };
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);

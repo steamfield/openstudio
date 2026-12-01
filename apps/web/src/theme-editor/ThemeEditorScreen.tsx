@@ -1,9 +1,10 @@
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { requestLeave } from '../app/leave-guard';
 import { themesHash } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
+import { Brand } from '../shared/Brand';
 import { downloadBlob } from '../shared/download';
 import { StaleThemeError, ThemeNotFoundError } from '../store/theme-errors';
 import type { ThemeMeta } from '../store/theme-types';
@@ -38,11 +39,13 @@ const EMPTY_FONTS: ThemeAssetFont[] = [];
 export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) {
   const { themes: store, themesUnavailableReason } = useThemeStore();
   const { store: charts } = useChartStore();
-  const draft = useThemeDraft();
+  const [uploading, setUploading] = useState(false);
+  const draft = useThemeDraft(uploading);
   const { accept, dirtyRef } = draft;
   const acceptRef = useRef(accept);
   acceptRef.current = accept;
   const [listing, setListing] = useState<ThemeListing>({ themes: [], failed: false });
+  const [countsReady, setCountsReady] = useState(false);
   const [counts, setCounts] = useState<ReadonlyMap<string, number>>(new Map());
   const [defaultId, setDefaultId] = useState<string | null>(null);
   const [meta, setMeta] = useState<ThemeMeta | null>(null);
@@ -50,14 +53,23 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     'loading',
   );
   const [message, setMessage] = useState<string>();
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<'changed' | 'deleted' | null>(null);
   const [busy, setBusy] = useState(false);
   const [dark, setDark] = useState('light');
   const [deleting, setDeleting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [attested, setAttested] = useState(false);
-  const [fonts, setFonts] = useState<ThemeAssetFont[]>(EMPTY_FONTS);
-  const selected = useRef<string | null>(null);
+  const [loadedFonts, setLoadedFonts] = useState<{ key: string; fonts: ThemeAssetFont[] }>({
+    key: '[]',
+    fonts: EMPTY_FONTS,
+  });
+  const assetCache = useRef(new Map<string, Promise<Uint8Array | null>>());
+  const [selected, setSelected] = useState<string | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  const routeNotice = useRef<string | undefined>(undefined);
+  const focusAfterLoad = useRef(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const nameField = useRef<HTMLFieldSetElement>(null);
   const loadSequence = useRef(0);
   const refresh = useCallback(async () => {
     const next = await listThemes(store);
@@ -72,11 +84,17 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   const load = useCallback(
     async (themeId: string) => {
       const sequence = ++loadSequence.current;
-      setState('loading');
+      const changing = selectedRef.current !== themeId;
+      if (changing) {
+        setState('loading');
+        setMessage(routeNotice.current);
+        routeNotice.current = undefined;
+        selectedRef.current = themeId;
+        setSelected(themeId);
+      }
       try {
         const opened = await openTheme(store, themeId);
         if (sequence !== loadSequence.current) return;
-        selected.current = themeId;
         if (opened.kind === 'built-in' || opened.kind === 'stored') {
           acceptRef.current(opened.theme);
           setMeta(opened.kind === 'stored' ? opened.meta : null);
@@ -86,11 +104,11 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           setMeta(opened.kind === 'unreadable' ? opened.meta : null);
           setState(opened.kind);
         }
-        setConflict(false);
+        setConflict(null);
       } catch (cause) {
         if (sequence !== loadSequence.current) return;
         console.error('Themes could not be loaded.', cause);
-        setState('failed');
+        if (changing) setState('failed');
         setMessage('Themes could not be loaded. Reload the page to try again.');
       }
     },
@@ -103,7 +121,10 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     let active = true;
     void charts.list().then(
       (records) => {
-        if (active) setCounts(chartsByTheme(records));
+        if (active) {
+          setCounts(chartsByTheme(records));
+          setCountsReady(true);
+        }
       },
       (cause) => {
         console.error('Theme chart usage could not be loaded.', cause);
@@ -134,40 +155,51 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     () =>
       onThemeChange((event) => {
         void refresh();
-        if (event.type === 'themeChanged' && event.id === selected.current && !dirtyRef.current)
+        if (event.type === 'themeChanged' && event.id === selectedRef.current && !dirtyRef.current)
           void load(event.id);
       }),
     [refresh, load, dirtyRef],
   );
   const draftFonts = draft.draft?.fonts;
+  const fontKey = JSON.stringify(draftFonts ?? []);
   useEffect(() => {
     let active = true;
-    if (!draftFonts?.length) {
-      setFonts(EMPTY_FONTS);
-      return;
-    }
+    const nextFonts = draftFonts ?? [];
     void Promise.all(
-      draftFonts.map(async (font) => {
-        const asset = await store.getAsset(font.assetId);
-        if (!asset) {
+      nextFonts.map(async (font) => {
+        let bytes = assetCache.current.get(font.assetId);
+        if (bytes === undefined) {
+          bytes = store
+            .getAsset(font.assetId)
+            .then(async (asset) => (asset ? new Uint8Array(await asset.arrayBuffer()) : null))
+            .catch((cause) => {
+              assetCache.current.delete(font.assetId);
+              throw cause;
+            });
+          assetCache.current.set(font.assetId, bytes);
+        }
+        const loaded = await bytes;
+        if (!loaded) {
+          assetCache.current.delete(font.assetId);
           console.warn(`The font “${font.family}” is no longer stored.`);
           return null;
         }
-        return {
-          family: font.family,
-          weight: font.weight,
-          style: font.style,
-          bytes: new Uint8Array(await asset.arrayBuffer()),
-        };
+        if (fontFamilyError(font.family)) return null;
+        return { family: font.family, weight: font.weight, style: font.style, bytes: loaded };
       }),
     ).then(
       (faces) => {
-        if (active) setFonts(faces.filter((face) => face !== null));
+        if (active)
+          setLoadedFonts((previous) =>
+            previous.key === fontKey
+              ? previous
+              : { key: fontKey, fonts: faces.filter((face) => face !== null) },
+          );
       },
       (cause) => {
         console.error('The theme fonts could not be loaded.', cause);
         if (active) {
-          setFonts(EMPTY_FONTS);
+          setLoadedFonts({ key: fontKey, fonts: EMPTY_FONTS });
           setMessage('The theme fonts could not be loaded. Upload the fonts again.');
         }
       },
@@ -175,8 +207,15 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     return () => {
       active = false;
     };
-  }, [draftFonts, store]);
-  function navigate(themeId?: string) {
+  }, [draftFonts, fontKey, store]);
+  useLayoutEffect(() => {
+    if (busy || !draft.draft?.id || state !== 'ready' || !focusAfterLoad.current) return;
+    focusAfterLoad.current = false;
+    if (nameInput.current && !nameInput.current.disabled) nameInput.current.focus();
+    else nameField.current?.focus();
+  }, [state, busy, draft.draft?.id]);
+  function navigate(themeId?: string, notice?: string) {
+    routeNotice.current = notice;
     location.hash = themesHash(themeId, back);
   }
   async function action(work: () => Promise<void>) {
@@ -187,16 +226,18 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
       await work();
     } catch (cause) {
       setMessage(themeFailure(cause));
-      if (cause instanceof StaleThemeError) setConflict(true);
+      if (cause instanceof StaleThemeError) setConflict(cause.current ? 'changed' : 'deleted');
     } finally {
       setBusy(false);
     }
   }
-  function useSaved(theme: StudioTheme, nextMeta: ThemeMeta) {
+  function adoptSaved(theme: StudioTheme, nextMeta: ThemeMeta) {
     draft.accept(theme);
+    selectedRef.current = theme.id;
+    setSelected(theme.id);
     dirtyRef.current = false;
     setMeta(nextMeta);
-    setConflict(false);
+    setConflict(null);
     setState('ready');
   }
   function copy(source: StudioTheme) {
@@ -204,7 +245,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
       const invalidFamily = source.fonts.map((font) => fontFamilyError(font.family)).find(Boolean);
       if (invalidFamily) throw new ThemeFormatError(invalidFamily);
       const copied = await duplicateTheme(store, source);
-      useSaved(copied.theme, copied.meta);
+      focusAfterLoad.current = true;
+      adoptSaved(copied.theme, copied.meta);
       await refresh();
       navigate(copied.theme.id);
     });
@@ -215,26 +257,28 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     });
   }
   function save() {
-    if (!draft.draft) return;
+    if (!draft.draft?.name.trim() || uploading) return;
     const theme = draft.draft;
     void action(async () => {
       const saved = await saveTheme(store, theme, meta?.revision ?? null);
-      useSaved(theme, saved);
+      adoptSaved(theme, saved);
       await refresh();
     });
   }
   async function remove() {
     if (!meta) return;
     const deletingMeta = meta;
+    let notice: string | undefined;
     setBusy(true);
     setMessage(undefined);
     try {
       await deleteTheme(store, deletingMeta.id, deletingMeta.revision);
     } catch (cause) {
-      setMessage(themeFailure(cause));
+      notice = themeFailure(cause);
+      setMessage(notice);
       setDeleting(false);
       if (cause instanceof StaleThemeError) {
-        setConflict(true);
+        setConflict(cause.current ? 'changed' : 'deleted');
         return;
       }
       if (!(cause instanceof ThemeNotFoundError)) return;
@@ -245,7 +289,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     draft.accept(null);
     dirtyRef.current = false;
     await refresh();
-    navigate('clarity');
+    focusAfterLoad.current = true;
+    navigate('clarity', notice);
   }
   const theme = draft.draft;
   const readonly = !meta || !meta.editable;
@@ -254,23 +299,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   return (
     <div className="flex h-full min-w-desk flex-col">
       <header className="flex h-topbar shrink-0 items-center gap-4 border-b border-line-strong px-4">
-        <a
-          href="#/"
-          className="type-body-large inline-flex min-h-control items-center gap-2 tracking-brand text-ink no-underline hover:text-ink-2 focus-visible:focus-ring"
-        >
-          <svg viewBox="0 0 18 18" aria-hidden="true" className="size-icon">
-            <rect
-              x="0.5"
-              y="0.5"
-              width="17"
-              height="17"
-              fill="none"
-              stroke="currentColor"
-              strokeDasharray="2 2"
-            />
-          </svg>
-          <span className="font-bold">OpenStudio</span>
-        </a>
+        <Brand />
         {theme && (
           <Menu
             label={theme.name}
@@ -288,7 +317,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                     label: 'Export theme',
                     onAction: () => {
                       void action(async () => {
-                        const file = await exportThemeFile(store, theme);
+                        const file = await exportThemeFile(store, draft.saved ?? theme);
                         downloadBlob(
                           new Blob([new Uint8Array(file.bytes)], { type: 'application/json' }),
                           file.name,
@@ -301,6 +330,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                         {
                           id: 'delete',
                           label: 'Delete theme…',
+                          isDisabled: !countsReady,
                           isDanger: true,
                           onAction: () => setDeleting(true),
                         },
@@ -311,6 +341,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
             ]}
           />
         )}
+        {theme && readonly && <Badge>Read-only</Badge>}
         <output>{draft.dirty && <Badge tone="warning">Unsaved changes</Badge>}</output>
         <div className="ml-auto">
           <Button
@@ -341,15 +372,26 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                 actions={
                   conflict && theme ? (
                     <>
+                      {conflict === 'changed' && (
+                        <Button
+                          onPress={() => {
+                            setMessage(undefined);
+                            void load(theme.id);
+                          }}
+                        >
+                          Reload theme
+                        </Button>
+                      )}
                       <Button
-                        onPress={() => {
-                          setMessage(undefined);
-                          void load(theme.id);
-                        }}
+                        onPress={() => copy(theme)}
+                        isDisabled={
+                          uploading ||
+                          !theme.name.trim() ||
+                          theme.fonts.some((font) => fontFamilyError(font.family))
+                        }
                       >
-                        Reload theme
+                        Save as a copy
                       </Button>
-                      <Button onPress={() => copy(theme)}>Save as a copy</Button>
                     </>
                   ) : undefined
                 }
@@ -366,7 +408,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           <h1 className="type-heading">Themes</h1>
           <ThemeList
             items={listing.themes}
-            selected={selected.current}
+            selected={selected}
             counts={counts}
             onSelect={navigate}
           />
@@ -393,7 +435,11 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           </div>
           <div className="p-6">
             {state === 'ready' && theme ? (
-              <ThemeSheet theme={theme} dark={dark === 'dark'} fonts={fonts} />
+              <ThemeSheet
+                theme={theme}
+                dark={dark === 'dark'}
+                fonts={loadedFonts.key === fontKey ? loadedFonts.fonts : null}
+              />
             ) : state === 'loading' ? (
               <p>Opening theme</p>
             ) : state === 'missing' ? (
@@ -404,7 +450,11 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
             ) : state === 'unreadable' ? (
               <Notice
                 title="This theme cannot be read."
-                actions={<Button onPress={() => setDeleting(true)}>Delete theme</Button>}
+                actions={
+                  <Button onPress={() => setDeleting(true)} isDisabled={!countsReady}>
+                    Delete theme
+                  </Button>
+                }
               />
             ) : null}
           </div>
@@ -428,16 +478,29 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                       }
                     />
                   )}
-                  <Field label="Name" layout="stack">
-                    <TextField
+                  <fieldset
+                    ref={nameField}
+                    aria-label="Theme name"
+                    tabIndex={-1}
+                    className="focus-visible:focus-ring"
+                  >
+                    <Field
                       label="Name"
-                      value={theme.name}
-                      isDisabled={readonly || busy}
-                      onChange={(name) => draft.setDraft({ ...theme, name })}
-                    />
-                  </Field>
+                      layout="stack"
+                      error={!theme.name.trim() ? 'Name the theme.' : undefined}
+                    >
+                      <TextField
+                        label="Name"
+                        inputRef={nameInput}
+                        value={theme.name}
+                        isDisabled={readonly || busy}
+                        onChange={(name) => draft.setDraft({ ...theme, name })}
+                      />
+                    </Field>
+                  </fieldset>
                   <Checkbox
                     label="Use for new charts"
+                    description={`New charts start with ${defaultName} now. Charts you already made keep their theme.`}
                     value={defaultId === theme.id}
                     isDisabled={busy}
                     onChange={(value) => {
@@ -447,10 +510,6 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                       });
                     }}
                   />
-                  <p className="type-caption text-muted">
-                    New charts start with {defaultName} now. Charts you already made keep their
-                    theme.
-                  </p>
                 </div>
                 <TypographySection
                   theme={theme}
@@ -465,6 +524,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                     attested={attested}
                     onAttestedChange={setAttested}
                     uploadEpoch={draft.uploadEpoch}
+                    onUploadingChange={setUploading}
                   />
                 </TypographySection>
                 <ColorsSection
@@ -490,7 +550,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                     Nothing changes until their author applies it.
                   </p>
                   <div className="flex justify-between gap-2">
-                    <Button onPress={draft.discard} isDisabled={!draft.dirty || busy}>
+                    <Button onPress={draft.discard} isDisabled={!draft.dirty || busy || uploading}>
                       Discard changes
                     </Button>
                     <Button
@@ -499,6 +559,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                       isDisabled={
                         !draft.dirty ||
                         busy ||
+                        uploading ||
+                        !theme.name.trim() ||
                         theme.fonts.some((font) => fontFamilyError(font.family))
                       }
                     >
@@ -512,7 +574,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
         </aside>
       </div>
       <Dialog
-        title={`Discard changes to “${theme?.name ?? ''}”?`}
+        title={`Discard changes to “${draft.saved?.name ?? ''}”?`}
         isOpen={Boolean(draft.pending)}
         onOpenChange={(open) => {
           if (!open) draft.cancelLeave();

@@ -3,9 +3,11 @@ import {
   builtInRows,
   chart,
   editor,
+  expectLeaveDialog,
   expectNotices,
   expectStoredTheme,
   herald,
+  holdChartListing,
   store,
   themeRows,
 } from '../test/theme-editor';
@@ -13,7 +15,7 @@ import { THEMES_CHANNEL } from '../themes/theme-events';
 import { openTheme, saveTheme } from '../themes/theme-library';
 
 const changed = 'This theme was changed in another tab.Reload themeSave as a copy';
-const deleted = 'This theme was already deleted.Reload themeSave as a copy';
+const deleted = 'This theme was already deleted.Save as a copy';
 async function staleDraft() {
   const studio = await editor();
   const themes = await store();
@@ -65,6 +67,7 @@ test('Save as a copy preserves the dirty draft and the other stored write', asyn
     1,
   );
   await expectStoredTheme(themes, other, 2);
+  await expect.element(studio.getByRole('textbox', { name: 'Name', exact: true })).toHaveFocus();
   await expectNotices(studio, []);
 });
 
@@ -126,6 +129,9 @@ test('Delete confirms chart usage, Cancel keeps the theme, and Delete removes it
   await studio.getByRole('menuitem', { name: 'Delete theme…', exact: true }).click();
   await dialog.getByRole('button', { name: 'Delete theme', exact: true }).click();
   await expectDeleted(studio);
+  await expect
+    .element(studio.getByRole('group', { name: 'Theme name', exact: true }))
+    .toHaveFocus();
   await expectNotices(studio, []);
 });
 
@@ -214,4 +220,70 @@ test('a cross-tab change keeps every dirty draft field until Save reports the co
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectNotices(studio, [changed, 'Unsaved changes']);
   await expectStoredTheme(themes, other, 2);
+});
+
+test('opening another theme clears the previous save conflict', async () => {
+  const { studio } = await staleDraft();
+  await studio.getByRole('row', { name: 'Herald Sport No charts', exact: true }).click();
+  const dialog = await expectLeaveDialog(studio, 'Herald');
+  await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Herald Sport');
+  await expectNotices(studio, []);
+});
+
+test('deleting an unused theme explains that no charts use it', async () => {
+  const studio = await editor();
+  await studio.getByRole('row', { name: 'Herald Sport No charts', exact: true }).click();
+  await studio.getByRole('button', { name: 'Herald Sport, theme menu', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Delete theme…', exact: true }).click();
+  const dialog = studio.getByRole('dialog', { name: 'Delete theme', exact: true });
+  await expect
+    .poll(async () => (await dialog.findElement()).textContent)
+    .toBe(
+      'Delete themeNo charts in this browser use Herald Sport.This cannot be undone. Export the theme first if you may want it back.CancelDelete theme',
+    );
+  await expect.element(dialog.getByRole('button', { name: 'Cancel', exact: true })).toHaveFocus();
+});
+
+test('a clean cross-tab reload preserves focus in the inspector', async () => {
+  const studio = await editor();
+  const field = studio.getByRole('textbox', { name: 'Name', exact: true });
+  (await field.findElement()).focus();
+  await expect.element(field).toHaveFocus();
+  await saveTheme(await store(), { ...herald, name: 'Updated elsewhere' }, 1);
+  await expect.element(field).toHaveValue('Updated elsewhere');
+  await expect.element(field).toHaveFocus();
+  await expectNotices(studio, []);
+});
+
+test('Delete stays unavailable until chart usage has loaded', async () => {
+  const studio = await editor();
+  location.hash = '#/';
+  await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
+  const release = await holdChartListing();
+  location.hash = '#/themes/herald';
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Herald');
+  await studio.getByRole('button', { name: 'Herald, theme menu', exact: true }).click();
+  await expect
+    .element(studio.getByRole('menuitem', { name: 'Delete theme…', exact: true }))
+    .toHaveAttribute('aria-disabled', 'true');
+  await release();
+  await expect
+    .element(studio.getByRole('menuitem', { name: 'Delete theme…', exact: true }))
+    .not.toHaveAttribute('aria-disabled', 'true');
+  await studio.getByRole('menuitem', { name: 'Delete theme…', exact: true }).click();
+  await expect
+    .element(
+      studio
+        .getByRole('dialog', { name: 'Delete theme', exact: true })
+        .getByText(
+          'Herald is used by 1 chart in this browser. They keep their current look, and their Theme section says the theme is gone.',
+          { exact: true },
+        ),
+    )
+    .toBeVisible();
 });
