@@ -86,7 +86,7 @@ export function renderContext(context: AssistantContext): string;
 
 // compute.ts
 export interface ComputeInput { transforms: ComputeTransform[]; sort?: { field: string; order: 'ascending' | 'descending' }[]; columns?: string[]; limit?: number }
-export interface ComputeResult { columns: string[]; rows: DataRow[]; totalRows: number; truncated: boolean }
+export interface ComputeResult { columns: string[]; rows: DataRow[]; totalRows: number; truncated: boolean; sources?: Record<string, string> }   // sources: computed column -> the source column it was computed from, for figure precision; present only when some column was computed
 export const COMPUTE_TOOL: { name: 'compute_rows'; description: string; input: JsonSchema };
 export function parseComputeInput(input: unknown): ComputeInput;     // @throws OperationInputError
 export function computeRows(project: StudioProject, input: ComputeInput): ComputeResult;
