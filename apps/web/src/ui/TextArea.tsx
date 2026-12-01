@@ -16,6 +16,8 @@ export interface TextAreaProps {
   value: string;
   /** Called with the text on every keystroke. */
   onChange: (value: string) => void;
+  /** Called when the field receives focus. */
+  onFocus?: () => void;
   /** Called when the field loses focus; the editor commits text here. */
   onBlur?: () => void;
   /** Muted text shown while the field is empty; may span lines. */
@@ -34,6 +36,7 @@ export function TextArea({
   value,
   onChange,
   onBlur,
+  onFocus,
   placeholder,
   rows = 3,
   isMono,
@@ -49,6 +52,7 @@ export function TextArea({
       value={value}
       onChange={onChange}
       onBlur={onBlur}
+      onFocus={onFocus}
       isDisabled={isDisabled}
       isInvalid={field?.isInvalid}
       className="w-full min-w-0"

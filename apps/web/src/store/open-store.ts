@@ -1,11 +1,12 @@
 /** Opens the library database or supplies a page-local store with an explanation. */
 
 import { createHttpStore } from '@openstudio/library/http-store';
-import { readServerTag, type StoreLocation } from '@openstudio/library/location';
+import type { StoreLocation } from '@openstudio/library/location';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import type { ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
 import { createIndexedDbStore } from './indexeddb-store';
+import { readDocumentServerTag, refreshServerTag } from './server-tag';
 
 /** Database shared by the library and browser harness. */
 export const LIBRARY_DB = 'openstudio';
@@ -51,11 +52,8 @@ export async function openStore(
   factory?: IDBFactory,
   options?: { onVersionChange?: () => void },
 ): Promise<{ store: ChartStore; unavailableReason: string | null; location: StoreLocation }> {
-  const content =
-    globalThis.document?.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')
-      ?.content ?? null;
-  if (content !== null) {
-    const tag = readServerTag(content);
+  const { present, tag } = readDocumentServerTag();
+  if (present) {
     if (!tag)
       return {
         store: createMemoryStore(),
@@ -67,13 +65,8 @@ export async function openStore(
         fetch: globalThis.fetch.bind(globalThis),
         token: tag.token,
         async reloadToken() {
-          const response = await globalThis.fetch('./');
-          if (!response.ok) return null;
-          const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-          const refreshed = readServerTag(
-            page.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]')?.content ?? null,
-          );
-          return refreshed?.folder === tag.folder ? refreshed.token : null;
+          const refreshed = await refreshServerTag(tag.folder, globalThis.fetch.bind(globalThis));
+          return refreshed.status === 'ready' ? refreshed.tag.token : null;
         },
       }),
       unavailableReason: null,

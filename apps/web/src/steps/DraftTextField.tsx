@@ -35,7 +35,7 @@ export type DraftTextFieldProps =
   | (CommitProps & { operation?: never })
   | (FieldProps & { operation(value: string): TypedOperationCall; onCommit?: never });
 
-/** Keeps a local draft until blur or Enter, resetting after project changes. */
+/** Keeps a local draft until blur or Enter, preserving focused text across project changes. */
 function DraftInput({
   value,
   onCommit,
@@ -45,20 +45,32 @@ function DraftInput({
 }: CommitProps): JSX.Element {
   const { state } = useEditor();
   const project = state.history.present;
-  const [saved, setSaved] = useState({ project, value });
+  const [saved, setSaved] = useState({ project, value, resetValue: value });
   const [draft, setDraft] = useState(value);
+  const [focused, setFocused] = useState(false);
   if (saved.project !== project || saved.value !== value) {
-    setSaved({ project, value });
-    setDraft(value);
+    const keepDraft = focused && draft !== saved.resetValue;
+    setSaved({ project, value, resetValue: keepDraft ? saved.resetValue : value });
+    if (!keepDraft) setDraft(value);
   }
   const commit = () => {
     if (draft !== value || error || commitUnchanged) onCommit(draft);
   };
-  const input = { ...props, value: draft, onChange: setDraft, onBlur: commit };
-  if (props.rows !== undefined) return <TextArea {...input} rows={props.rows} />;
+  const input = {
+    ...props,
+    value: draft,
+    onChange: setDraft,
+    onBlur: () => {
+      setFocused(false);
+      commit();
+    },
+  };
+  if (props.rows !== undefined)
+    return <TextArea {...input} rows={props.rows} onFocus={() => setFocused(true)} />;
   return (
     <form
       noValidate
+      onFocusCapture={() => setFocused(true)}
       className={props.width === 'short' ? 'max-w-full' : 'w-full min-w-0'}
       onSubmit={(event) => {
         event.preventDefault();

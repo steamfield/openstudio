@@ -1,11 +1,11 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { type Page } from '@playwright/test';
+import { type Page, type Request } from '@playwright/test';
 import type { LocalServer } from '../apps/web/src/test/local-server-process';
 import { openEditor } from './support/shell';
-import { renameOpenChart } from './support/library';
+import { chooseLibraryAction, renameOpenChart } from './support/library';
 import { goToTab } from './support/steps';
-import { commitRenameWithoutSaveWait, expectChartTitle } from './support/tabs';
+import { commitRenameWithoutSaveWait, expectChartTitle, pauseTimers } from './support/tabs';
 import { expect, test } from './support/local';
 
 test('the local deployment serves a tagged editor and the chart library', async ({
@@ -142,10 +142,12 @@ test('two independent browser contexts conflict on the same file', async ({
   const other = await otherContext.newPage();
   await other.goto(page.url());
   await expectChartTitle(other, 'Amazon pulls away from its peers');
+  await pauseTimers(other);
+  await commitRenameWithoutSaveWait(other, 'Unsaved in the second browser');
   await renameOpenChart(page, 'Saved in the first browser');
   const { path } = await sampleFile(local.folder);
   const first = await readFile(path, 'utf8');
-  await commitRenameWithoutSaveWait(other, 'Unsaved in the second browser');
+  await other.clock.runFor(350);
   const notice = other.getByRole('region', { name: 'Notification' });
   await expect(
     notice.getByRole('button', { name: "Keep this tab's version", exact: true }),
@@ -217,6 +219,15 @@ test('a refused token refreshes from the served page before retrying the save', 
       },
     }),
   );
+  const external = pretty({
+    ...initial,
+    spec: {
+      ...initial.spec,
+      chrome: { ...initial.spec.chrome, title: 'Outside after token refresh' },
+    },
+  });
+  await writeFile(path, external);
+  await expectChartTitle(page, 'Outside after token refresh');
 });
 
 function pretty(project: unknown) {
@@ -289,7 +300,19 @@ test('restarting on another folder refuses the open tab save and leaves both fol
   await expectLocalEditor(page, local);
   const { path, id } = await sampleFile(local.folder);
   const first = await readFile(path, 'utf8');
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('events for this tab have stopped'))
+      errors.push(message.text());
+  });
   await local.restart({ folder: otherFolder });
+  await expect.poll(() => errors).toEqual([
+    'OpenStudio is serving a different folder; events for this tab have stopped.',
+  ]);
+  await expect.poll(() => page.evaluate(async () => {
+    const locks = await navigator.locks.query();
+    return (locks.held ?? []).filter((lock) => lock.name === 'openstudio.events');
+  })).toEqual([]);
   // Copied chart folders can contain the same id and revision; the folder guard must stop
   // this otherwise-valid conditional save from overwriting the other copy.
   const token = (await readFile(join(otherFolder, '.openstudio/token'), 'utf8')).trim();
@@ -322,3 +345,94 @@ async function expectLocalEditor(page: Page, local: LocalServer) {
     version: local.version,
   });
 }
+
+// Boundary: two real tabs share a single SSE connection and transfer the Web Lock on close.
+test(
+  'two tabs follow outside library writes through one stream and closing its holder hands it over',
+  async ({ page, context, local }) => {
+    const active = new Map<Request, string>();
+    const opened: string[] = [];
+    function watch(tab: Page, name: string) {
+      tab.on('response', (response) => {
+        if (new URL(response.url()).pathname !== '/_studio/v1/events' || !response.ok()) return;
+        active.set(response.request(), name);
+        opened.push(name);
+      });
+      const finished = (request: Request) => active.delete(request);
+      tab.on('requestfinished', finished);
+      tab.on('requestfailed', finished);
+      tab.on('close', () => {
+        for (const [request, owner] of active) if (owner === name) active.delete(request);
+      });
+    }
+    watch(page, 'first');
+    await page.goto('/#/');
+    const list = (tab: Page) =>
+      tab.getByRole('list', { name: 'Charts', exact: true }).getByRole('link');
+    await expect(list(page)).toHaveText(['Amazon pulls away from its peers']);
+    const other = await context.newPage();
+    watch(other, 'second');
+    await other.goto(`${local.origin}/#/`);
+    await expect(list(other)).toHaveText(['Amazon pulls away from its peers']);
+    const { path } = await sampleFile(local.folder);
+    const initial = JSON.parse(await readFile(path, 'utf8'));
+    const writeTitle = async (title: string) =>
+      writeFile(path, pretty({
+        ...initial,
+        spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title } },
+      }));
+    await writeTitle('Outside in both tabs');
+    await expect(list(page)).toHaveText(['Outside in both tabs']);
+    await expect(list(other)).toHaveText(['Outside in both tabs']);
+    expect([...active.values()]).toEqual(['first']);
+    expect(opened).toEqual(['first']);
+
+    const relists: string[] = [];
+    other.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/_studio/v1/charts' && request.method() === 'GET')
+        relists.push(request.url());
+    });
+    await chooseLibraryAction(page, 'Outside in both tabs', 'Rename');
+    const rename = page.getByRole('dialog', { name: 'Rename chart', exact: true });
+    await rename.getByRole('textbox', { name: 'Name', exact: true }).fill('Saved by the first tab');
+    await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+    await expect(list(other)).toHaveText(['Saved by the first tab']);
+    expect(relists).toEqual([`${local.origin}/_studio/v1/charts`]);
+    await local.stop();
+    await writeTitle('Outside while disconnected');
+    await local.restart();
+    await expect(list(page)).toHaveText(['Outside while disconnected']);
+    await expect(list(other)).toHaveText(['Outside while disconnected']);
+    expect([...active.values()]).toEqual(['first']);
+    expect(opened).toEqual(['first', 'first']);
+
+    const connecting = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    await other.route('**/_studio/v1/events', async (route) => {
+      connecting.resolve();
+      await release.promise;
+      await route.continue();
+    });
+    try {
+      await page.close();
+      await connecting.promise;
+      await writeTitle('Outside before the new stream');
+      // Reconcile the file while no stream is connected, so its event is lost in the gap.
+      const response = await fetch(`${local.origin}/_studio/v1/charts`, {
+        headers: { 'X-OpenStudio-Token': local.token },
+      });
+      expect(response.status).toBe(200);
+      expect((await response.json()).charts.map((chart: { title: string }) => chart.title))
+        .toEqual(['Outside before the new stream']);
+      release.resolve();
+      await expect(list(other)).toHaveText(['Outside before the new stream']);
+      expect([...active.values()]).toEqual(['second']);
+      await writeTitle('Outside after handoff');
+      await expect(list(other)).toHaveText(['Outside after handoff']);
+      expect([...active.values()]).toEqual(['second']);
+      expect(opened).toEqual(['first', 'first', 'second']);
+    } finally {
+      release.resolve();
+    }
+  },
+);

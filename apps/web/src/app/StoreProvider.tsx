@@ -1,5 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { bootstrapLibrary } from '../charts/bootstrap';
+import { startEventsStream } from '../charts/events-stream';
+import { readDocumentServerTag } from '../store/server-tag';
 import type { ThemeStore } from '../store/theme-types';
 import { Button, Notice } from '../ui';
 
@@ -46,6 +48,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (library?.location.kind !== 'folder') return;
+    const { tag } = readDocumentServerTag();
+    if (!tag) return;
+    return startEventsStream({
+      location: library.location,
+      token: tag.token,
+      fetch: globalThis.fetch.bind(globalThis),
+    });
+  }, [library]);
   const content = failed ? (
     <LibraryUnavailable />
   ) : !library ? (
