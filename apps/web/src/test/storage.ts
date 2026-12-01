@@ -79,7 +79,8 @@ export async function seedThemes({
   stored?: StudioTheme[];
   defaultId?: string | null;
 }): Promise<void> {
-  const { themes } = await openThemeStore();
+  const { themes, themesUnavailableReason } = await openThemeStore();
+  if (themesUnavailableReason !== null) throw new Error(themesUnavailableReason);
   for (const theme of stored) {
     await themes.put(
       {

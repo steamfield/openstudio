@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
+import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { BUILT_IN_IDS } from '@openstudio/core/theme/types';
 import { unwrap, wrap } from 'idb';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   createIndexedDbThemeStore,
   createMemoryThemeStore,
@@ -119,6 +120,65 @@ describe.each([
     await store.put(record('a', [pending]));
     await store.delete('a');
     expect(await store.getAsset(pending)).toBeNull();
+  });
+
+  it.each([
+    'save',
+    'delete',
+  ] as const)('keeps a deduplicated draft upload when another theme drops it by %s', async (action) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(100);
+    onTestFinished(() => clock.mockRestore());
+    const store = await createStore();
+    const file = new Blob(['shared draft font']);
+    const asset = await store.putAsset(file);
+    await store.put(record('a', [asset]));
+    expect(await store.putAsset(file)).toBe(asset);
+    if (action === 'save') await store.put(record('a'));
+    else await store.delete('a');
+    expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
+    await store.put(record('b', [asset]));
+    expect(await (await store.getAsset(asset))?.text()).toBe('shared draft font');
+    await store.put(record('b'));
+    expect(await store.getAsset(asset)).toBeNull();
+  });
+
+  it('retains a revision floor across deletion and recreation of the same id', async () => {
+    const store = await createStore();
+    const input = record();
+    const original = await store.put(input);
+    await store.delete(original.id);
+    expect(await store.get(original.id)).toBeNull();
+    expect(await store.list()).toEqual([]);
+    await expect(store.delete(original.id)).rejects.toBeInstanceOf(ThemeNotFoundError);
+    const deletedWrite = store.put(input, { expectedRevision: original.revision });
+    await expect(deletedWrite).rejects.toBeInstanceOf(StaleThemeError);
+    await expect(deletedWrite).rejects.toMatchObject({ current: null });
+    const recreated = await store.put(input, { expectedRevision: null });
+    const stale = store.put(input, { expectedRevision: original.revision });
+    await expect(stale).rejects.toBeInstanceOf(StaleThemeError);
+    await expect(stale).rejects.toMatchObject({ current: recreated });
+    expect(recreated.revision).toBe(original.revision + 1);
+    expect(await store.get(original.id)).toEqual({ meta: recreated, body: input.body });
+  });
+
+  it('derives readable metadata names from the body on put, get and list', async () => {
+    const store = await createStore();
+    const input = record();
+    input.meta.name = 'Outdated metadata';
+    const meta = await store.put(input);
+    expect(meta).toEqual({ ...record().meta, revision: 1 });
+    expect(await store.get(meta.id)).toEqual({ meta, body: input.body });
+    expect(await store.list()).toEqual([meta]);
+  });
+
+  it('refuses a write whose metadata id differs from its readable body id', async () => {
+    const store = await createStore();
+    const input = record();
+    input.meta.id = 'other-id';
+    await expect(store.put(input)).rejects.toBeInstanceOf(ThemeFormatError);
+    expect(await store.get('other-id')).toBeNull();
+    expect(await store.get('herald')).toBeNull();
+    expect(await store.list()).toEqual([]);
   });
 
   it('keeps stored metadata intact when a caller edits a stale-write error', async () => {

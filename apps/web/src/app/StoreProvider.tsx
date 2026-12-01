@@ -54,15 +54,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     <StoreContext.Provider value={library}>{children}</StoreContext.Provider>
   );
   return (
-    <>
+    <div className="flex h-screen min-w-0 flex-col bg-canvas type-body text-ink">
       {updatedElsewhere && (
-        <Notice
-          isLive={false}
-          title="OpenStudio was updated in another tab. Reload to keep saving."
-        />
+        <section aria-label="Application notice" className="shrink-0 bg-canvas px-4">
+          <Notice
+            isLive={false}
+            title="OpenStudio was updated in another tab. Reload to keep saving."
+          />
+        </section>
       )}
-      {content}
-    </>
+      <div className="min-h-0 flex-1 overflow-auto">{content}</div>
+    </div>
   );
 }
 

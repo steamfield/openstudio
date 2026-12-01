@@ -1,5 +1,5 @@
-import { parseTheme } from '@openstudio/core/theme/parse';
-import { BUILT_IN_IDS } from '@openstudio/core/theme/types';
+import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
+import { BUILT_IN_IDS, type StudioTheme } from '@openstudio/core/theme/types';
 import { type IDBPDatabase, type IDBPTransaction, unwrap, wrap } from 'idb';
 import { StoreFullError, StoreUnavailableError } from './errors';
 import { StaleThemeError, ThemeNotAllowedError, ThemeNotFoundError } from './theme-errors';
@@ -16,6 +16,11 @@ type ThemeTransaction<M extends Mode> = IDBPTransaction<unknown, StoreName[], M>
 interface BodyEntry {
   id: string;
   body: string;
+  storedAt: number;
+}
+type StoredThemeMeta = ThemeMeta & { deletedAt?: number };
+interface StoredThemeRecord extends BodyEntry {
+  meta: StoredThemeMeta;
 }
 interface AssetEntry {
   id: string;
@@ -23,7 +28,7 @@ interface AssetEntry {
   addedAt: number;
 }
 
-function bodyStatus(body: string): ThemeMeta['status'] {
+function bodyState(body: string): { status: ThemeMeta['status']; theme: StudioTheme | null } {
   try {
     const value: unknown = JSON.parse(body);
     if (
@@ -33,12 +38,11 @@ function bodyStatus(body: string): ThemeMeta['status'] {
       typeof value.version === 'number' &&
       value.version > 1
     )
-      return 'newer';
-    parseTheme(value);
-    return 'ok';
+      return { status: 'newer', theme: null };
+    return { status: 'ok', theme: parseTheme(value) };
   } catch {
     // Invalid bodies remain in the library so they can be recovered or removed.
-    return 'damaged';
+    return { status: 'damaged', theme: null };
   }
 }
 
@@ -63,10 +67,13 @@ function assetIds(body: string): string[] {
 }
 
 function checkedMeta(record: ThemeRecord, revision: number): ThemeMeta {
+  const { status, theme } = bodyState(record.body);
   return {
     ...structuredClone(record.meta),
     revision,
-    status: bodyStatus(record.body),
+    id: theme?.id ?? record.meta.id,
+    name: theme?.name ?? record.meta.name,
+    status,
     assetIds: assetIds(record.body),
     editable: true,
   };
@@ -76,9 +83,34 @@ function allowWrite(id: string) {
   if (BUILT_IN_IDS.some((builtIn) => builtIn === id)) throw new ThemeNotAllowedError();
 }
 
-function checkRevision(current: ThemeMeta | null, expected: number | null | undefined) {
-  if (expected !== undefined && expected !== (current?.revision ?? null))
-    throw new StaleThemeError('This theme was changed in another tab.', structuredClone(current));
+function incomingMeta(record: ThemeRecord): ThemeMeta {
+  allowWrite(record.meta.id);
+  const meta = checkedMeta(record, 0);
+  if (meta.id !== record.meta.id) {
+    throw new ThemeFormatError(
+      `The theme's "id" field must match its metadata id “${record.meta.id}” (received “${meta.id}”).`,
+    );
+  }
+  return meta;
+}
+
+function checkRevision(current: StoredThemeMeta | null, expected: number | null | undefined) {
+  const live = current?.deletedAt === undefined ? current : null;
+  if (expected !== undefined && expected !== (live?.revision ?? null))
+    throw new StaleThemeError('This theme was changed in another tab.', structuredClone(live));
+}
+
+function bodyTime(assets: (AssetEntry | undefined)[]): number {
+  return assets.reduce((time, asset) => Math.max(time, asset?.addedAt ?? 0), Date.now());
+}
+
+function assetTime(id: string, bodies: BodyEntry[], previous?: AssetEntry): number {
+  // Order a re-upload after the bodies using it, even within the same millisecond.
+  return bodies.reduce(
+    (time, entry) =>
+      assetIds(entry.body).includes(id) ? Math.max(time, (entry.storedAt ?? 0) + 1) : time,
+    Math.max(Date.now(), previous?.addedAt ?? 0),
+  );
 }
 
 async function hash(file: Blob): Promise<string> {
@@ -132,11 +164,18 @@ async function transaction<M extends Mode, T>(
   }
 }
 
-async function collect(tx: ThemeTransaction<'readwrite'>, candidates: string[]) {
+async function collect(
+  tx: ThemeTransaction<'readwrite'>,
+  candidates: string[],
+  uploadedBefore = Number.POSITIVE_INFINITY,
+) {
   const bodies: BodyEntry[] = await tx.objectStore('themeBodies').getAll();
   const referenced = new Set(bodies.flatMap(({ body }) => assetIds(body)));
-  for (const id of candidates)
-    if (!referenced.has(id)) await tx.objectStore('themeAssets').delete(id);
+  for (const id of candidates) {
+    const asset: AssetEntry | undefined = await tx.objectStore('themeAssets').get(id);
+    if (asset && asset.addedAt <= uploadedBefore && !referenced.has(id))
+      await tx.objectStore('themeAssets').delete(id);
+  }
 }
 
 /** A theme store over an open `openstudio-themes` database. */
@@ -146,27 +185,29 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
     kind: 'indexeddb',
     list() {
       return transaction(database, ['themes', 'themeBodies'], 'readonly', async (tx) => {
-        const metas: ThemeMeta[] = await tx.objectStore('themes').getAll();
+        const metas: StoredThemeMeta[] = await tx.objectStore('themes').getAll();
         return Promise.all(
-          metas.map(async (meta) => {
-            const entry: BodyEntry | undefined = await tx.objectStore('themeBodies').get(meta.id);
-            return checkedMeta({ meta, body: entry?.body ?? '' }, meta.revision);
-          }),
+          metas
+            .filter((meta) => meta.deletedAt === undefined)
+            .map(async (meta) => {
+              const entry: BodyEntry | undefined = await tx.objectStore('themeBodies').get(meta.id);
+              return checkedMeta({ meta, body: entry?.body ?? '' }, meta.revision);
+            }),
         );
       });
     },
     get(id) {
       return transaction(database, ['themes', 'themeBodies'], 'readonly', async (tx) => {
-        const meta: ThemeMeta | undefined = await tx.objectStore('themes').get(id);
+        const meta: StoredThemeMeta | undefined = await tx.objectStore('themes').get(id);
         const entry: BodyEntry | undefined = await tx.objectStore('themeBodies').get(id);
-        return meta && entry
+        return meta && meta.deletedAt === undefined && entry
           ? { meta: checkedMeta({ meta, body: entry.body }, meta.revision), body: entry.body }
           : null;
       });
     },
     async put(record, { expectedRevision } = {}) {
       const input = structuredClone(record);
-      allowWrite(input.meta.id);
+      const incoming = incomingMeta(input);
       return transaction(
         database,
         ['themes', 'themeBodies', 'themeAssets'],
@@ -174,13 +215,21 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
         async (tx) => {
           const metas = tx.objectStore('themes');
           const bodies = tx.objectStore('themeBodies');
-          const current: ThemeMeta | undefined = await metas.get(input.meta.id);
-          checkRevision(current ?? null, expectedRevision);
+          const current: StoredThemeMeta | undefined = await metas.get(input.meta.id);
           const previous: BodyEntry | undefined = await bodies.get(input.meta.id);
-          const meta = checkedMeta(input, (current?.revision ?? 0) + 1);
+          checkRevision(
+            current && current.deletedAt === undefined && previous
+              ? checkedMeta({ meta: current, body: previous.body }, current.revision)
+              : (current ?? null),
+            expectedRevision,
+          );
+          const meta = { ...incoming, revision: (current?.revision ?? 0) + 1 };
+          const assets: (AssetEntry | undefined)[] = await Promise.all(
+            meta.assetIds.map((id) => tx.objectStore('themeAssets').get(id)),
+          );
           await metas.put(meta);
-          await bodies.put({ id: meta.id, body: input.body });
-          await collect(tx, assetIds(previous?.body ?? ''));
+          await bodies.put({ id: meta.id, body: input.body, storedAt: bodyTime(assets) });
+          await collect(tx, assetIds(previous?.body ?? ''), previous?.storedAt ?? 0);
           return meta;
         },
       );
@@ -192,13 +241,18 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
         ['themes', 'themeBodies', 'themeAssets'],
         'readwrite',
         async (tx) => {
-          const current: ThemeMeta | undefined = await tx.objectStore('themes').get(id);
-          if (!current) throw new ThemeNotFoundError(id);
-          checkRevision(current, expectedRevision);
+          const current: StoredThemeMeta | undefined = await tx.objectStore('themes').get(id);
+          if (!current || current.deletedAt !== undefined) throw new ThemeNotFoundError(id);
           const previous: BodyEntry | undefined = await tx.objectStore('themeBodies').get(id);
-          await tx.objectStore('themes').delete(id);
+          checkRevision(
+            previous
+              ? checkedMeta({ meta: current, body: previous.body }, current.revision)
+              : current,
+            expectedRevision,
+          );
+          await tx.objectStore('themes').put({ ...current, deletedAt: Date.now() });
           await tx.objectStore('themeBodies').delete(id);
-          await collect(tx, assetIds(previous?.body ?? ''));
+          await collect(tx, assetIds(previous?.body ?? ''), previous?.storedAt ?? 0);
         },
       );
     },
@@ -217,8 +271,12 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
     },
     async putAsset(file) {
       const id = await hash(file);
-      await transaction(database, ['themeAssets'], 'readwrite', async (tx) => {
-        await tx.objectStore('themeAssets').put({ id, file, addedAt: Date.now() });
+      await transaction(database, ['themeAssets', 'themeBodies'], 'readwrite', async (tx) => {
+        const previous: AssetEntry | undefined = await tx.objectStore('themeAssets').get(id);
+        const bodies: BodyEntry[] = await tx.objectStore('themeBodies').getAll();
+        await tx
+          .objectStore('themeAssets')
+          .put({ id, file, addedAt: assetTime(id, bodies, previous) });
       });
       return id;
     },
@@ -233,39 +291,51 @@ export function createIndexedDbThemeStore(db: IDBDatabase): ThemeStore {
 
 /** A theme store that lives in memory for this page only. */
 export function createMemoryThemeStore(): ThemeStore {
-  const records = new Map<string, ThemeRecord>();
+  const records = new Map<string, StoredThemeRecord>();
   const assets = new Map<string, AssetEntry>();
   let defaultId: string | null = null;
-  function collectPrevious(previous?: ThemeRecord) {
+  function collectPrevious(previous?: StoredThemeRecord) {
     const referenced = new Set([...records.values()].flatMap(({ body }) => assetIds(body)));
-    for (const id of assetIds(previous?.body ?? '')) if (!referenced.has(id)) assets.delete(id);
+    for (const id of assetIds(previous?.body ?? '')) {
+      const asset = assets.get(id);
+      if (asset && asset.addedAt <= (previous?.storedAt ?? 0) && !referenced.has(id))
+        assets.delete(id);
+    }
   }
   return {
     kind: 'memory',
     async list() {
-      return [...records.values()].map(({ meta, body }) =>
-        checkedMeta({ meta, body }, meta.revision),
-      );
+      return [...records.values()]
+        .filter(({ meta }) => meta.deletedAt === undefined)
+        .map(({ meta, body }) => checkedMeta({ meta, body }, meta.revision));
     },
     async get(id) {
-      return structuredClone(records.get(id) ?? null);
+      const record = records.get(id);
+      return record && record.meta.deletedAt === undefined
+        ? { meta: checkedMeta(record, record.meta.revision), body: record.body }
+        : null;
     },
     async put(record, { expectedRevision } = {}) {
       const input = structuredClone(record);
-      allowWrite(input.meta.id);
+      const incoming = incomingMeta(input);
       const previous = records.get(input.meta.id);
       checkRevision(previous?.meta ?? null, expectedRevision);
-      const meta = checkedMeta(input, (previous?.meta.revision ?? 0) + 1);
-      records.set(meta.id, { meta, body: input.body });
+      const meta = { ...incoming, revision: (previous?.meta.revision ?? 0) + 1 };
+      records.set(meta.id, {
+        id: meta.id,
+        meta,
+        body: input.body,
+        storedAt: bodyTime(meta.assetIds.map((id) => assets.get(id))),
+      });
       collectPrevious(previous);
       return structuredClone(meta);
     },
     async delete(id, { expectedRevision } = {}) {
       allowWrite(id);
       const previous = records.get(id);
-      if (!previous) throw new ThemeNotFoundError(id);
+      if (!previous || previous.meta.deletedAt !== undefined) throw new ThemeNotFoundError(id);
       checkRevision(previous.meta, expectedRevision);
-      records.delete(id);
+      records.set(id, { ...previous, meta: { ...previous.meta, deletedAt: Date.now() }, body: '' });
       collectPrevious(previous);
     },
     async getDefaultId() {
@@ -276,7 +346,7 @@ export function createMemoryThemeStore(): ThemeStore {
     },
     async putAsset(file) {
       const id = await hash(file);
-      assets.set(id, { id, file, addedAt: Date.now() });
+      assets.set(id, { id, file, addedAt: assetTime(id, [...records.values()], assets.get(id)) });
       return id;
     },
     async getAsset(id) {
@@ -327,18 +397,15 @@ export async function openThemeStore(
           db.close();
           options?.onVersionChange?.();
         });
-        try {
-          await transaction(db, ['themeBodies', 'themeAssets'], 'readwrite', async (tx) => {
-            const assets: AssetEntry[] = await tx.objectStore('themeAssets').getAll();
-            await collect(
-              tx,
-              assets.filter(({ addedAt }) => addedAt < Date.now() - DAY).map(({ id }) => id),
-            );
-          });
-        } catch (error) {
-          db.close();
-          throw error;
-        }
+        void transaction(db, ['themeBodies', 'themeAssets'], 'readwrite', async (tx) => {
+          const assets: AssetEntry[] = await tx.objectStore('themeAssets').getAll();
+          await collect(
+            tx,
+            assets.filter(({ addedAt }) => addedAt < Date.now() - DAY).map(({ id }) => id),
+          );
+        }).catch((cause: unknown) => {
+          console.warn('This browser could not clear abandoned theme uploads.', cause);
+        });
         return { themes: createIndexedDbThemeStore(unwrap(db)), themesUnavailableReason: null };
       }
     }

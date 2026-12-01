@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { BUILT_IN_IDS } from '@openstudio/core/theme/types';
+import { wrap } from 'idb';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { openThemeStore, THEMES_DB } from '../store/open-theme-store';
 import { defaultTheme, listThemes, setDefaultTheme } from './theme-library';
@@ -77,10 +78,12 @@ it('lists built-ins in their fixed order then stored themes by name with light s
 });
 
 it('keeps damaged and future themes listed without making them selectable', async () => {
-  const { store } = await setup();
+  const { store, warn, error } = await setup();
   await save(store, custom('damaged-list', 'Damaged'), '{invalid');
   await save(store, custom('newer-list', 'Newer'), '{"version":2}');
-  expect((await listThemes(store)).themes.slice(4)).toEqual([
+  const first = await listThemes(store);
+  expect(await listThemes(store)).toEqual(first);
+  expect(first.themes.slice(4)).toEqual([
     {
       id: 'damaged-list',
       name: 'Damaged',
@@ -98,6 +101,11 @@ it('keeps damaged and future themes listed without making them selectable', asyn
       theme: null,
     },
   ]);
+  expect(warn.mock.calls).toEqual([
+    ['The theme “damaged-list” is damaged.'],
+    ['The theme “newer-list” was saved by a newer version of OpenStudio.'],
+  ]);
+  expect(error.mock.calls).toEqual([]);
 });
 
 it('keeps built-ins and reports one error when storage cannot list themes', async () => {
@@ -166,3 +174,55 @@ function expectClarity(theme: StudioTheme) {
   expect(theme).toEqual(BUILT_IN_THEMES[0]);
   expect(theme).toHaveProperty('id', 'clarity');
 }
+
+it('warns separately for a damaged listing and its default fallback', async () => {
+  const { store, warn, error } = await setup();
+  const id = 'damaged-default-after-list';
+  await save(store, custom(id, 'Damaged default'), '{}');
+  await setDefaultTheme(store, id);
+  await listThemes(store);
+  expectClarity(await defaultTheme(store));
+  expectClarity(await defaultTheme(store));
+  expect(warn.mock.calls).toEqual([
+    [`The theme “${id}” is damaged.`],
+    [`The default theme “${id}” is missing or cannot be read. Using Clarity.`],
+  ]);
+  expect(error.mock.calls).toEqual([]);
+});
+
+it('omits a theme deleted after listing metadata and before its body is read', async () => {
+  const { store, factory, warn, error } = await setup();
+  await save(store, custom('vanishing', 'Vanishing'));
+  const db = await wrap(factory.open(THEMES_DB));
+  if (!db) throw new Error('The theme database did not open.');
+  onTestFinished(() => db.close());
+  const deleted = Promise.withResolvers<void>();
+  const original = IDBObjectStore.prototype.getAll;
+  vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(function (
+    this: IDBObjectStore,
+    query,
+    count,
+  ) {
+    const request = original.call(this, query, count);
+    if (this.name === 'themes')
+      request.addEventListener(
+        'success',
+        () => {
+          const tx = db.transaction(['themes', 'themeBodies'], 'readwrite');
+          void Promise.all([
+            tx.objectStore('themes').delete('vanishing'),
+            tx.objectStore('themeBodies').delete('vanishing'),
+            tx.done,
+          ]).then(() => deleted.resolve(), deleted.reject);
+        },
+        { once: true },
+      );
+    return request;
+  });
+  const listing = await listThemes(store);
+  await deleted.promise;
+  expect(listing.failed).toBe(false);
+  expect(listing.themes.map(({ id }) => id)).toEqual(BUILT_IN_IDS);
+  expect(warn.mock.calls).toEqual([]);
+  expect(error.mock.calls).toEqual([]);
+});

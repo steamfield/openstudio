@@ -7,7 +7,7 @@ import { resolveTheme } from '@opendata-ai/openchart-core';
 import { BUILT_IN_THEMES, builtInTheme } from '@openstudio/core/theme/built-in';
 import { parseTheme } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
-import type { ThemeStore } from '../store/theme-types';
+import type { ThemeMeta, ThemeStore } from '../store/theme-types';
 
 /** The themes this browser can offer. */
 export interface ThemeListing {
@@ -35,17 +35,17 @@ export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
   try {
     const metas = (await store.list()).sort((a, b) => a.name.localeCompare(b.name));
     const stored = await Promise.all(
-      metas.map(async (meta): Promise<ListedTheme> => {
+      metas.map(async (listedMeta): Promise<ListedTheme | null> => {
+        const record = await store.get(listedMeta.id);
+        if (!record) return null;
+        const { meta } = record;
         if (meta.status === 'ok') {
-          const record = await store.get(meta.id);
-          if (record) {
-            try {
-              return listed(parseTheme(JSON.parse(record.body)), false);
-            } catch (cause) {
-              warnUnreadable(meta.id, cause);
-            }
+          try {
+            return listed(parseTheme(JSON.parse(record.body)), false);
+          } catch (cause) {
+            warnUnreadable(meta.id, 'damaged', cause);
           }
-        } else warnUnreadable(meta.id);
+        } else warnUnreadable(meta.id, meta.status);
         return {
           id: meta.id,
           name: meta.name,
@@ -56,7 +56,7 @@ export async function listThemes(store: ThemeStore): Promise<ThemeListing> {
         };
       }),
     );
-    return { themes: [...builtIns, ...stored], failed: false };
+    return { themes: [...builtIns, ...stored.filter((theme) => theme !== null)], failed: false };
   } catch (cause) {
     console.error('This browser could not load themes.', cause);
     return { themes: builtIns, failed: true };
@@ -76,14 +76,11 @@ export async function defaultTheme(store: ThemeStore): Promise<StudioTheme> {
       try {
         return parseTheme(JSON.parse(record.body));
       } catch (cause) {
-        warnUnreadable(id, cause);
+        warnDefault(id, cause);
         return clarity;
       }
     }
-    if (!warned.has(id)) {
-      warned.add(id);
-      console.warn(`The default theme “${id}” is missing or cannot be read. Using Clarity.`);
-    }
+    warnDefault(id);
   } catch (cause) {
     console.error('This browser could not load its default theme.', cause);
   }
@@ -97,10 +94,27 @@ export function setDefaultTheme(store: ThemeStore, id: string | null): Promise<v
 
 const warned = new Set<string>();
 
-function warnUnreadable(id: string, cause?: unknown) {
-  if (warned.has(id)) return;
-  warned.add(id);
-  console.warn(`The theme “${id}” cannot be read in this OpenStudio.`, cause);
+function warnOnce(key: string, message: string, cause?: unknown) {
+  if (warned.has(key)) return;
+  warned.add(key);
+  if (cause === undefined) console.warn(message);
+  else console.warn(message, cause);
+}
+
+function warnUnreadable(id: string, status: Exclude<ThemeMeta['status'], 'ok'>, cause?: unknown) {
+  const message =
+    status === 'newer'
+      ? `The theme “${id}” was saved by a newer version of OpenStudio.`
+      : `The theme “${id}” is damaged.`;
+  warnOnce(id, message, cause);
+}
+
+function warnDefault(id: string, cause?: unknown) {
+  warnOnce(
+    `default:${id}`,
+    `The default theme “${id}” is missing or cannot be read. Using Clarity.`,
+    cause,
+  );
 }
 
 function listed(theme: StudioTheme, builtIn: boolean): ListedTheme {

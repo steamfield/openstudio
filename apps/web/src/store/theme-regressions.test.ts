@@ -178,7 +178,7 @@ it('opens both stores concurrently, falls back at five seconds and closes late t
     expect(result?.store.kind).toBe('memory');
     expect(result?.themes.kind).toBe('memory');
     expect(result?.themesUnavailableReason).toBe(UNAVAILABLE);
-    expect((await result?.store.list())?.length).toBe(1);
+    expect(await result?.store.list()).toMatchObject([{ id: 'revenue-sample', status: 'ok' }]);
   } finally {
     for (const db of blockers) db?.close();
     await deleted;
@@ -211,8 +211,95 @@ it('uses the previous body rather than stale metadata to find dropped assets', a
     assetIds: [],
     editable: true,
   });
-  await tx.objectStore('themeBodies').put({ id: 'saved', body: savedTheme(asset).body });
+  await tx
+    .objectStore('themeBodies')
+    .put({ id: 'saved', body: savedTheme(asset).body, storedAt: Date.now() });
   await tx.done;
   await createIndexedDbThemeStore(unwrap(db)).delete('saved');
   expect(await themes.getAsset(asset)).toBeNull();
+});
+
+it('keeps IndexedDB available and warns once when the abandoned-upload sweep fails', async () => {
+  const factory = new IDBFactory();
+  const { themes } = await openThemeStore(factory);
+  const asset = await themes.putAsset(new Blob(['abandoned']));
+  const db = await wrap(factory.open(THEMES_DB));
+  if (!db) throw new Error('The theme database did not open.');
+  onTestFinished(() => db.close());
+  const entry: { id: string; file: Blob; addedAt: number } = await db.get('themeAssets', asset);
+  await db.put('themeAssets', { ...entry, addedAt: Date.now() - DAY - 1 });
+  const quota = new DOMException('Full during maintenance', 'QuotaExceededError');
+  const original = IDBObjectStore.prototype.delete;
+  vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (
+    this: IDBObjectStore,
+    key,
+  ) {
+    if (this.name === 'themeAssets') throw quota;
+    return original.call(this, key);
+  });
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const reopened = await openThemeStore(factory);
+  expect(reopened.themes.kind).toBe('indexeddb');
+  expect(reopened.themesUnavailableReason).toBeNull();
+  await expect
+    .poll(() => warn.mock.calls)
+    .toEqual([
+      ['This browser could not clear abandoned theme uploads.', expect.any(StoreFullError)],
+    ]);
+  expect(warn.mock.calls[0][1]).toHaveProperty('cause', quota);
+  expect(await (await reopened.themes.getAsset(asset))?.text()).toBe('abandoned');
+  await reopened.themes.setDefaultId('wire');
+  expect(await reopened.themes.getDefaultId()).toBe('wire');
+});
+
+it('derives readable metadata ids and names from stored bodies even when old metadata disagrees', async () => {
+  const factory = new IDBFactory();
+  const { themes } = await openThemeStore(factory);
+  const db = await wrap(factory.open(THEMES_DB));
+  if (!db) throw new Error('The theme database did not open.');
+  onTestFinished(() => db.close());
+  const input = savedTheme('font');
+  const tx = db.transaction(['themes', 'themeBodies'], 'readwrite');
+  await tx
+    .objectStore('themes')
+    .put({ ...input.meta, id: 'old-id', name: 'Old name', revision: 1 });
+  await tx.objectStore('themeBodies').put({ id: 'old-id', body: input.body, storedAt: Date.now() });
+  await tx.done;
+  const expected = { ...input.meta, revision: 1 };
+  expect(await themes.get('old-id')).toEqual({ meta: expected, body: input.body });
+  expect(await themes.list()).toEqual([expected]);
+});
+
+it('returns the persistent store while its maintenance transaction is still blocked', async () => {
+  const factory = new IDBFactory();
+  await openThemeStore(factory);
+  const db = await wrap(factory.open(THEMES_DB));
+  if (!db) throw new Error('The theme database did not open.');
+  const tx = db.transaction('themeAssets', 'readwrite');
+  let released = false;
+  const deadline = performance.now() + 5_000;
+  const holding = (async () => {
+    while (!released && performance.now() < deadline) await tx.store.count();
+    await tx.done;
+  })();
+  onTestFinished(async () => {
+    released = true;
+    await holding;
+    db.close();
+  });
+  let opened: Awaited<ReturnType<typeof openThemeStore>> | undefined;
+  const opening = openThemeStore(factory).then((result) => {
+    opened = result;
+  });
+  // This later open completes after the opener's connection, while maintenance is still held.
+  const probe = await wrap(factory.open(THEMES_DB));
+  probe?.close();
+  try {
+    expect(opened?.themes.kind).toBe('indexeddb');
+    expect(opened?.themesUnavailableReason).toBeNull();
+  } finally {
+    released = true;
+    await holding;
+    await opening;
+  }
 });
