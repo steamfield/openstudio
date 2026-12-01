@@ -30,6 +30,7 @@ it('filters, calculates and projects a previously created column without changin
     ],
     totalRows: 6,
     truncated: false,
+    sources: { double: 'revenue' },
   });
   expect(project).toEqual(before);
 });
@@ -178,7 +179,18 @@ it.each([
   };
   expect(parseComputeInput(input)).toEqual(input);
   expect(new Ajv().compile(COMPUTE_TOOL.input)(input)).toBe(true);
-  expect(computeRows(project, input)).toEqual({ columns, rows, totalRows: 1, truncated: false });
+  expect(computeRows(project, input)).toEqual({
+    columns,
+    rows,
+    totalRows: 1,
+    truncated: false,
+    sources:
+      'fold' in transform
+        ? { key: 'revenue', result: 'revenue' }
+        : 'bin' in transform
+          ? { result: 'revenue', end: 'revenue' }
+          : { result: 'timeUnit' in transform ? 'year' : 'revenue' },
+  });
 });
 
 it.each([
@@ -300,5 +312,6 @@ it('accepts an earlier calculated column as a later transform input', () => {
     rows: [{ company: 'Amazon', double: 560 }],
     totalRows: 1,
     truncated: false,
+    sources: { double: 'revenue' },
   });
 });
