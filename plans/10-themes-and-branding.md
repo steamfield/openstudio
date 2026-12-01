@@ -1,6 +1,6 @@
 # 10. Themes, branding and locale
 
-> **Status:** RFC REVIEWED (2026-11-29). The technical RFC is written and reviewed; no execution plan yet. Next: write the execution plan from the RFC
+> **Status:** DONE (2026-12-01). Shipped in seven phases per the execution plan [sprint-themes.md](sprint-themes.md) and the [technical RFC](technical/10-themes-and-branding.md); final review fixed; merged to main.
 > **Technical RFC:** [technical/10-themes-and-branding.md](technical/10-themes-and-branding.md) (reviewed 2026-11-29)
 > **Execution plan:** not written yet; write it from the RFC under `ce:deliver` when work starts
 > **Author:** Riley Hilliard
@@ -110,19 +110,19 @@ Authors expect to pick a theme and be done. Designers expect a brand kit: colors
 
 ### Must have (v1)
 
-- [ ] Theme picker in Layout; default theme for new charts
-- [ ] Theme editor: fonts (bundled and uploaded), text sizes, background, text and gridline colors, categorical, sequential and diverging palettes, logo, footer defaults
-- [ ] Live preview on four reference charts
-- [ ] Dark mode setting per chart, with a generated dark variant per theme
-- [ ] Output locale per chart, with a default per theme, for the locales OpenChart supports (RFC 21)
-- [ ] Theme import and export as JSON
-- [ ] Three built-in themes besides Clarity
-- [ ] Fonts and logo embedded in every export
+- [x] Theme picker in Layout; default theme for new charts
+- [x] Theme editor: fonts (bundled and uploaded), text sizes, background, text and gridline colors, categorical, sequential and diverging palettes, logo, footer defaults (diverging palettes are not editable in this version)
+- [x] Live preview on four reference charts
+- [x] Dark mode setting per chart, with a generated dark variant per theme
+- [x] Output locale per chart, with a default per theme, for the locales OpenChart supports (RFC 21)
+- [x] Theme import and export as JSON
+- [x] Three built-in themes besides Clarity
+- [x] Fonts and logo embedded in every export
 
 ### Should have
 
-- [ ] Colorblind simulation and palette warnings
-- [ ] "Apply theme to all my charts"
+- [x] Colorblind simulation and palette warnings (red-green and contrast warnings on the categorical palette; a "Colors as seen with" preview is not built)
+- [x] "Apply theme to all my charts"
 
 ### Won't have (this version)
 
@@ -155,8 +155,8 @@ Authors expect to pick a theme and be done. Designers expect a brand kit: colors
 
 ## Open questions
 
-- [ ] Should a chart store a reference to a theme, a copy, or both? Recommendation: both. The reference allows updates; the copy keeps exported JSON portable and old charts stable.
-- [ ] Which three built-in themes? Suggest one serif editorial, one compact for dashboards, one high-contrast.
+- [x] Should a chart store a reference to a theme, a copy, or both? Decided: both. The reference allows updates; the copy keeps exported JSON portable and old charts stable.
+- [x] Which three built-in themes? Decided 2026-11-29: Broadsheet (serif editorial), Wire (compact) and High contrast.
 
 ## Handoff
 
