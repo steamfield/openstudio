@@ -470,6 +470,7 @@ Demo: `bun run dev`, open a chart, Assistant, connect an OpenAI-compatible endpo
 Depends on: phase 2, phase 3
 
 Scaffold: commit 489f2d0 (session, copy and key-present contracts with stubbed bodies, the placeholder `AssistantPanel`, `keys/vault-names.ts`, `use-stick-to-bottom`).
+Tag: assistant-phase-4
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
