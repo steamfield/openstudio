@@ -15,7 +15,7 @@ import { type ReadChartResult, readChart } from '@openstudio/library/read-chart'
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { requestPersistence } from '../store/persistence';
-import { announceLibraryChange } from './library-events';
+import { announceChartWrite, onLibraryChange, onStoreReconnect } from './library-events';
 import { storeWords } from './store-words';
 
 /** The outcome of trying to open one chart from the library. */
@@ -41,6 +41,11 @@ export type SaveResult =
 export interface ChartSession {
   readonly id: string;
   readonly location: StoreLocation;
+  /** Follows saved outside revisions until the returned unsubscribe is called. */
+  followChanges(observer: {
+    hasUnsavedEdits(): boolean;
+    reload(project: StudioProject): boolean | Promise<boolean>;
+  }): () => void;
   /** Saves when the revision still matches, coalescing overlapping edits. */
   save(project: StudioProject): Promise<SaveResult>;
   /** Saves against the latest live revision instead of the last one this editor saw. */
@@ -129,6 +134,57 @@ export function createChartSession(
   let revision = opened.revision;
   let inFlight = false;
   let pending: PendingSave | undefined;
+  let outsideRevision: number | null | undefined;
+  let observer: Parameters<ChartSession['followChanges']>[0] | undefined;
+  let refreshing = false;
+
+  async function refreshOutside() {
+    if (inFlight || refreshing || !observer || outsideRevision === undefined) return;
+    const currentObserver = observer;
+    const eventRevision = outsideRevision;
+    outsideRevision = undefined;
+    if (eventRevision !== null && eventRevision <= revision) return;
+    if (currentObserver.hasUnsavedEdits()) return;
+    const previousRevision = revision;
+    refreshing = true;
+    try {
+      const chart = await openChart(store, id);
+      if (
+        observer === currentObserver &&
+        !inFlight &&
+        !currentObserver.hasUnsavedEdits() &&
+        revision === previousRevision &&
+        chart.status === 'ready' &&
+        chart.revision > revision
+      ) {
+        if (await currentObserver.reload(chart.project)) revision = chart.revision;
+      }
+    } catch (error) {
+      console.warn('Could not reload the chart changed outside the editor.', error);
+    } finally {
+      refreshing = false;
+      if (outsideRevision !== undefined) void refreshOutside();
+    }
+  }
+
+  async function resolveConflict(project: StudioProject): Promise<SaveResult> {
+    try {
+      const record = await store.get(id);
+      if (!record || record.meta.deletedAt !== undefined)
+        return { status: 'failed', message: storeWords(location).deleted };
+      const chart = readChart(record);
+      if (
+        chart.status === 'ready' &&
+        serializeProject(chart.project) === serializeProject(project)
+      ) {
+        revision = record.meta.revision;
+        return { status: 'saved', meta: record.meta };
+      }
+      return { status: 'conflict', current: record.meta };
+    } catch (error) {
+      return saveFailure(error, location);
+    }
+  }
 
   async function write(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
     let meta: ChartMeta;
@@ -136,7 +192,7 @@ export function createChartSession(
       const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
       const current = live.meta;
-      if (!overwrite && current.revision !== revision) return { status: 'conflict', current };
+      if (!overwrite && current.revision !== revision) return resolveConflict(project);
 
       const body = serializeProject(project);
       const nextMeta = withThumbnail(
@@ -148,11 +204,12 @@ export function createChartSession(
         { expectedRevision: overwrite ? current.revision : revision },
       );
     } catch (error) {
-      return saveFailure(error, location);
+      const failed = saveFailure(error, location);
+      return failed.status === 'conflict' ? resolveConflict(project) : failed;
     }
     revision = meta.revision;
     if (deps.unavailableReason == null) requestChartPersistence(store, location);
-    announceLibraryChange(id);
+    announceChartWrite(id, meta.revision, location);
     return { status: 'saved', meta };
   }
 
@@ -164,6 +221,8 @@ export function createChartSession(
       completion.resolve(await write(project, overwrite));
     }
     inFlight = false;
+    // Let the save's completion mark its project saved before examining held events.
+    queueMicrotask(() => void refreshOutside());
   }
 
   function queue(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
@@ -177,6 +236,31 @@ export function createChartSession(
   return {
     id,
     location,
+    followChanges(nextObserver) {
+      if (location.kind !== 'folder') return () => {};
+      observer = nextObserver;
+      const unsubscribe = onLibraryChange((changedId, changedRevision) => {
+        if (changedId !== id || (changedRevision !== null && changedRevision <= revision)) return;
+        // Announcements and the stream can arrive in different orders. Retain the newest
+        // held revision; null means a reconnect or a write whose revision is unknown.
+        outsideRevision =
+          changedRevision === null || outsideRevision === null
+            ? null
+            : Math.max(outsideRevision ?? 0, changedRevision);
+        void refreshOutside();
+      });
+      const stopReconnect = onStoreReconnect(() => {
+        outsideRevision = null;
+        void refreshOutside();
+      });
+      outsideRevision = null;
+      void refreshOutside();
+      return () => {
+        stopReconnect();
+        unsubscribe();
+        if (observer === nextObserver) observer = undefined;
+      };
+    },
     save: (project) => queue(project, false),
     overwrite: (project) => queue(project, true),
   };

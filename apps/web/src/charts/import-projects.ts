@@ -13,7 +13,7 @@ import {
   reserveBudget,
 } from './import-limits';
 import { insertChart } from './library-actions';
-import { announceLibraryChange } from './library-events';
+import { announceChartWrite } from './library-events';
 
 const INVALID_JSON = 'Not valid JSON.';
 const INVALID_UTF8 = 'File is not valid UTF-8 text.';
@@ -137,7 +137,8 @@ export async function importProjectFiles(
       }
     }
   } finally {
-    if (result.created.length > 0) announceLibraryChange(result.created[0].id);
+    if (result.created.length > 0)
+      announceChartWrite(result.created[0].id, result.created[0].revision);
   }
   return result;
 }

@@ -41,11 +41,18 @@ test.each(
   const { store: charts } = await openStore();
   const record = await charts.get(route.id);
   if (!record) throw new Error('Expected the saved chart.');
+  if (store === 'local') {
+    holdAutosave();
+    await renameDocument(studio, 'This tab title');
+  }
   await charts.put(
     { meta: record.meta, body: serializeProject(titledChart('Outside title')) },
     { expectedRevision: record.meta.revision },
   );
-  await renameDocument(studio, 'This tab title');
+  if (store === 'local') {
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    vi.useRealTimers();
+  } else await renameDocument(studio, 'This tab title');
   await expect.element(saveStatus(studio)).toMatchTextContent(wholeText('Not saved'));
   const notice = studio.getByRole('region', { name: 'Notification', exact: true });
   await expect

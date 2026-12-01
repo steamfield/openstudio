@@ -7,7 +7,7 @@ import { newChartMeta, recordFor, withThumbnail } from '@openstudio/library/char
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord, ChartStore } from '@openstudio/library/types';
 import { isChartOwnedElsewhere } from './chart-lock';
-import { announceLibraryChange } from './library-events';
+import { announceChartWrite } from './library-events';
 
 const LOCKED_CHART_MESSAGE = 'This chart is open in another tab. Close it there first.';
 
@@ -81,7 +81,7 @@ export async function createChart(
   now: number,
 ): Promise<ChartMeta> {
   const created = await insertChart(store, project, now);
-  announceLibraryChange(created.id);
+  announceChartWrite(created.id, created.revision);
   return created;
 }
 
@@ -103,7 +103,7 @@ export async function duplicateChart(
   // Thumbnails leave out the title, so the original's drawing fits the copy as it is.
   const meta = withThumbnail(recordFor(copy, null, now), record.meta.thumbnail ?? null);
   const created = await putNewChart(store, copy, meta);
-  announceLibraryChange(created.id);
+  announceChartWrite(created.id, created.revision);
   return created;
 }
 
@@ -130,7 +130,7 @@ export async function renameChart(
     { meta, body: serializeProject(project) },
     { expectedRevision: record.meta.revision },
   );
-  announceLibraryChange(id);
+  announceChartWrite(id, saved.revision);
   return saved;
 }
 
@@ -143,7 +143,7 @@ export async function renameChart(
 export async function deleteChart(store: ChartStore, id: string, now: number): Promise<void> {
   await assertUnlockedElsewhere(id);
   await store.delete(id, now);
-  announceLibraryChange(id);
+  announceChartWrite(id);
 }
 
 /**
@@ -153,5 +153,5 @@ export async function deleteChart(store: ChartStore, id: string, now: number): P
  */
 export async function restoreChart(store: ChartStore, id: string): Promise<void> {
   await store.restore(id);
-  announceLibraryChange(id);
+  announceChartWrite(id);
 }

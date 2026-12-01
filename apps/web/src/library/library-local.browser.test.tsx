@@ -1,7 +1,7 @@
 /** Location copy and folder files through the real library and local server. */
 import { serializeProject } from '@openstudio/core/project';
 import { titledChart } from '@openstudio/library/test/chart-fixtures';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { renderStudio } from '../test/studio';
 
@@ -39,6 +39,24 @@ test.each(
   locations,
 )('a row action on a removed chart names its storage location (%s)', async (store) => {
   const project = titledChart('Removed chart');
+  const requested = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  onTestFinished(() => release.resolve());
+  let heldPath: string | undefined;
+  if (store === 'local') {
+    const network = globalThis.fetch.bind(globalThis);
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (
+        (init?.method ?? 'GET') === 'GET' &&
+        new URL(String(input), location.origin).pathname === heldPath
+      ) {
+        requested.resolve();
+        await release.promise;
+      }
+      return network(input, init);
+    });
+    onTestFinished(() => fetch.mockRestore());
+  }
   const studio = await renderStudio({ store, project, hash: '#/' });
   const library = studio.getByRole('main');
   await expect
@@ -47,9 +65,21 @@ test.each(
   const { store: charts } = await openStore();
   const meta = (await charts.list()).find((meta) => meta.title === 'Removed chart');
   if (!meta) throw new Error('Expected the seeded chart.');
-  await charts.delete(meta.id, Date.now());
-  await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
-  await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  if (store === 'local') {
+    heldPath = `/_studio/v1/charts/${meta.id}`;
+    await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
+    await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+    await requested.promise;
+    await charts.delete(meta.id, Date.now());
+    await expect
+      .element(library.getByRole('link', { name: 'Removed chart', exact: true }))
+      .not.toBeInTheDocument();
+    release.resolve();
+  } else {
+    await charts.delete(meta.id, Date.now());
+    await library.getByRole('button', { name: 'Actions for Removed chart', exact: true }).click();
+    await studio.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+  }
   await expect
     .element(library.getByRole('alert'))
     .toMatchTextContent(

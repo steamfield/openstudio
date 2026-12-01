@@ -26,7 +26,7 @@ import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
-import { partReducers } from './selection';
+import { partAfterHistory, partReducers } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
 
 /** Which rows the Data step shows: the source as imported, or the prepared rows the chart plots. */
@@ -199,6 +199,7 @@ export type EditorAction =
       revision: number;
       unavailableReason?: string | null;
     }
+  | { type: 'outsideChartChanged'; project: StudioProject; base: StudioProject }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed' }
   | { type: 'undone' }
@@ -269,12 +270,19 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
 function restoreHistory(state: EditorState, history: NamedHistory): EditorState {
   const next = applyHistory(state, history);
   if (next === state) return state;
-  return { ...next, tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec) };
+  return {
+    ...next,
+    tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec),
+    selectedPart: partAfterHistory(next.selectedPart, history.present.spec),
+  };
 }
 
-/** Edits arm autosave so the provider saves the present they produce. */
-const documentReducers = {
-  chartOpened: (state, { project, unavailableReason = null }) => ({
+function openedProject(
+  state: EditorState,
+  project: StudioProject,
+  unavailableReason: string | null,
+): EditorState {
+  return {
     ...state,
     history: { past: [], present: project, future: [] },
     autosaveArmed: false,
@@ -298,7 +306,32 @@ const documentReducers = {
     notice: unavailableReason
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
       : null,
-  }),
+  };
+}
+
+/** Edits arm autosave so the provider saves the present they produce. */
+const documentReducers = {
+  chartOpened: (state, { project, unavailableReason = null }) =>
+    openedProject(state, project, unavailableReason),
+  outsideChartChanged: (state, { project, base }) => {
+    if (state.history.present !== base || state.unsavedSince !== null) return state;
+    return {
+      ...state,
+      history:
+        state.access === 'viewer'
+          ? { past: [], present: project, future: [] }
+          : {
+              ...recordOperation(state.history, project, 'change made outside the editor'),
+              present: project,
+            },
+      saveStatus: 'saved',
+      saveFailureKind: null,
+      unsavedSince: null,
+      autosaveArmed: false,
+      tableColumn: selectionAfterHistory(state.tableColumn, project.spec),
+      selectedPart: partAfterHistory(state.selectedPart, project.spec),
+    };
+  },
   operationApplied: (state, { project, label, group }) =>
     applyHistory(state, recordOperation(state.history, project, label, group)),
   editGroupClosed: (state) => {

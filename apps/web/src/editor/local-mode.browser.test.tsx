@@ -120,8 +120,11 @@ test.each([
     ...initial,
     spec: { ...initial.spec, chrome: { ...initial.spec.chrome, title: 'Changed in the file' } },
   };
-  await studio.local.writeFile(path, pretty(outside));
+  holdAutosave();
   await renameDocument(studio, 'Changed in this tab');
+  await studio.local.writeFile(path, pretty(outside));
+  window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  vi.useRealTimers();
   const notice = studio.getByRole('region', { name: 'Notification' });
   await expect
     .element(notice.getByRole('button', { name: "Keep this tab's version", exact: true }))

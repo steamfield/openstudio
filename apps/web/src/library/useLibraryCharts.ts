@@ -2,7 +2,7 @@
 
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { onLibraryChange } from '../charts/library-events';
+import { onLibraryChange, onStoreReconnect } from '../charts/library-events';
 
 /** Reads the library list and exposes whether the load failed and a refresh action to the screen. */
 export function useLibraryCharts(store: ChartStore) {
@@ -31,7 +31,9 @@ export function useLibraryCharts(store: ChartStore) {
     const stopListening = onLibraryChange(() => {
       refresh();
     });
+    const stopReconnect = onStoreReconnect(refresh);
     return () => {
+      stopReconnect();
       stopListening();
       request.current?.abort();
     };

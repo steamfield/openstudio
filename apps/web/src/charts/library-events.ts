@@ -1,21 +1,30 @@
 /** Broadcasts library updates between tabs over the shared BroadcastChannel. */
 
+import type { StoreLocation } from '@openstudio/library/location';
+import { readDocumentServerTag } from '../store/server-tag';
+
 /** Channel name shared by library refresh notices and chart-lock flush messages. */
 export const LIBRARY_CHANNEL = 'openstudio.library';
 
-function noop(): void {}
+type LibraryMessage =
+  | { type: 'changed'; id: string; revision: number | null }
+  | { type: 'reconnected' };
+const sender = crypto.randomUUID();
+const localListeners = new Set<(message: LibraryMessage) => void>();
 
-/**
- * Announces that chart `id` changed in the library so other open tabs can refresh.
- * Never throws: callers announce after a write has landed, so a channel the browser refuses
- * is logged as a warning instead of turning that write into a reported failure.
- */
-export function announceLibraryChange(id: string): void {
-  if (typeof BroadcastChannel === 'undefined') return;
+function announce(message: LibraryMessage, broadcast = true): void {
+  for (const listener of localListeners) {
+    try {
+      listener(message);
+    } catch (error) {
+      console.error('Could not deliver the library change in this tab.', error);
+    }
+  }
+  if (!broadcast || typeof BroadcastChannel === 'undefined') return;
   try {
     const channel = new BroadcastChannel(LIBRARY_CHANNEL);
     try {
-      channel.postMessage({ type: 'changed', id });
+      channel.postMessage({ ...message, sender });
     } finally {
       channel.close();
     }
@@ -24,28 +33,69 @@ export function announceLibraryChange(id: string): void {
   }
 }
 
-/**
- * Subscribes to library change notices posted by other tabs.
- * Ignores non-`changed` messages such as `flush` and `flushed` on the same channel.
- * Returns an unsubscribe function.
- */
-export function onLibraryChange(listener: (id: string) => void): () => void {
-  if (typeof BroadcastChannel === 'undefined') return noop;
-  const channel = new BroadcastChannel(LIBRARY_CHANNEL);
-  const handleMessage = (event: MessageEvent): void => {
-    const data = event.data;
-    if (
-      data &&
-      typeof data === 'object' &&
+/** Announces a landed write, including in this tab. Unknown revisions use null. */
+export function announceLibraryChange(id: string, revision: number | null = null): void {
+  announce({ type: 'changed', id, revision });
+}
+
+/** Delivers an editor write locally; folder writes reach other tabs through the stream. */
+export function announceChartWrite(
+  id: string,
+  revision: number | null = null,
+  location?: StoreLocation,
+): void {
+  const broadcast = location ? location.kind !== 'folder' : readDocumentServerTag().tag === null;
+  announce({ type: 'changed', id, revision }, broadcast);
+}
+
+/** Tells every tab that the folder server is answering again. */
+export function announceStoreReconnect(): void {
+  announce({ type: 'reconnected' });
+}
+
+function subscribe(listener: (message: LibraryMessage) => void): () => void {
+  localListeners.add(listener);
+  const channel =
+    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(LIBRARY_CHANNEL);
+  const handleMessage = ({ data }: MessageEvent<unknown>): void => {
+    if (!data || typeof data !== 'object' || !('type' in data)) return;
+    if ('sender' in data && data.sender === sender) return;
+    const revision = 'revision' in data ? data.revision : null;
+    if (data.type === 'reconnected') listener({ type: 'reconnected' });
+    else if (
       data.type === 'changed' &&
-      typeof data.id === 'string'
+      'id' in data &&
+      typeof data.id === 'string' &&
+      (revision === null ||
+        (typeof revision === 'number' && Number.isSafeInteger(revision) && revision > 0))
     ) {
-      listener(data.id);
+      listener({
+        type: 'changed',
+        id: data.id,
+        revision,
+      });
     }
   };
-  channel.addEventListener('message', handleMessage);
+  channel?.addEventListener('message', handleMessage);
   return () => {
-    channel.removeEventListener('message', handleMessage);
-    channel.close();
+    localListeners.delete(listener);
+    channel?.removeEventListener('message', handleMessage);
+    channel?.close();
   };
+}
+
+/** Subscribes to changes, ignoring the chart-lock flush messages on this channel. */
+export function onLibraryChange(
+  listener: (id: string, revision: number | null) => void,
+): () => void {
+  return subscribe((message) => {
+    if (message.type === 'changed') listener(message.id, message.revision);
+  });
+}
+
+/** Subscribes to successful stream reconnections, including in the stream's tab. */
+export function onStoreReconnect(listener: () => void): () => void {
+  return subscribe((message) => {
+    if (message.type === 'reconnected') listener();
+  });
 }
