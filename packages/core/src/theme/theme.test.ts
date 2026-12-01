@@ -375,3 +375,23 @@ it('compares every public resolved theme key when checking whether a theme is cu
       .sort(),
   ).toEqual([...RENDERED_THEME_KEYS].sort());
 });
+
+it.each([
+  '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">',
+  "<!DOCTYPE svg SYSTEM 'http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd'>",
+])('accepts an external SVG prolog and preserves the theme: %s', (doctype) => {
+  const src = `data:image/svg+xml,${encodeURIComponent(`<?xml version="1.0"?><!-- logo -->${doctype}<svg xmlns="http://www.w3.org/2000/svg"/>`)}`;
+  const theme = { ...herald, config: { logo: { src, height: 24, alt: 'Herald' } } };
+  expect(parseTheme(theme)).toEqual(theme);
+});
+
+it('refuses an SVG internal DTD subset', () => {
+  const src = `data:image/svg+xml,${encodeURIComponent('<!DOCTYPE svg [<!ENTITY label "Herald">]><svg xmlns="http://www.w3.org/2000/svg"/>')}`;
+  expect(() =>
+    parseTheme({ ...herald, config: { logo: { src, height: 24, alt: 'Herald' } } }),
+  ).toThrowError(
+    new ThemeFormatError(
+      'The theme\'s "config.logo.src" field must be a PNG or SVG data URL up to 200 KB.',
+    ),
+  );
+});

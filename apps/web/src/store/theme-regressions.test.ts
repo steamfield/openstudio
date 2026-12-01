@@ -383,3 +383,19 @@ it.each([
   expect(await themes.get('saved')).toEqual({ meta, body: input.body });
   expect(await themes.getDefaultId()).toBe('saved');
 });
+
+it('keeps metadata without a body readable as damaged and deletable', async () => {
+  const factory = new IDBFactory();
+  const { themes } = await openThemeStore(factory);
+  const db = await wrap(factory.open(THEMES_DB));
+  if (!db) throw new Error('The theme database did not open.');
+  onTestFinished(() => db.close());
+  const meta = { ...savedTheme('missing').meta, revision: 3 };
+  await db.put('themes', meta);
+  const damaged = { meta: { ...meta, status: 'damaged', assetIds: [] }, body: '' };
+  expect(await themes.list()).toEqual([damaged]);
+  expect(await themes.get(meta.id)).toEqual(damaged);
+  await themes.delete(meta.id, { expectedRevision: 3 });
+  expect(await themes.list()).toEqual([]);
+  expect(await themes.get(meta.id)).toBeNull();
+});

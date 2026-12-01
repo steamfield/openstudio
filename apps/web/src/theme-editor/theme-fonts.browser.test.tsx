@@ -1,4 +1,5 @@
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
+import { encodeFontData } from '@openstudio/core/theme/files';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { select } from '../test/data-step';
@@ -13,10 +14,12 @@ import {
   expectNotices,
   expectStoredTheme,
   herald,
+  holdFileReads,
   holdThemeAssets,
   holdThemeTime,
   store,
 } from '../test/theme-editor';
+import { exportThemeFile } from '../themes/theme-library';
 
 const invalidFamily =
   'Use 1 to 64 letters, numbers, spaces, underscores or hyphens, without leading or trailing spaces.';
@@ -89,7 +92,7 @@ test('upload registers the face and choosing it draws the sheet in that font', a
 });
 
 test('saving an uploaded face persists its entire body', async () => {
-  const { studio, assetId } = await upload();
+  const { studio, assetId, bytes } = await upload();
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectNotices(studio, []);
   await expectStoredTheme(
@@ -97,6 +100,24 @@ test('saving an uploaded face persists its entire body', async () => {
     { ...herald, fonts: [{ family: 'Herald Mono', weight: '400', style: 'normal', assetId }] },
     2,
   );
+  const themes = await store();
+  const file = await exportThemeFile(themes, {
+    ...herald,
+    fonts: [{ family: 'Herald Mono', weight: '400', style: 'normal', assetId }],
+  });
+  expect(JSON.parse(new TextDecoder().decode(file.bytes))).toEqual({
+    ...herald,
+    fonts: [
+      {
+        family: 'Herald Mono',
+        weight: '400',
+        style: 'normal',
+        assetId,
+        data: encodeFontData(bytes),
+      },
+    ],
+  });
+  expect(new Uint8Array(await (await themes.getAsset(assetId))!.arrayBuffer())).toEqual(bytes);
 });
 
 test('a fifth font is refused while every existing face remains', async () => {
@@ -287,7 +308,7 @@ test('a multi-file drop reports every refusal and continues with the valid files
 test('Save and Discard wait for a held upload before the complete face can be saved', async () => {
   const studio = await editor();
   const bytes = await woff2Bytes();
-  const release = await holdThemeAssets();
+  const release = holdFileReads('Held-Regular.woff2');
   await studio.getByRole('textbox', { name: 'Name', exact: true }).fill('With upload');
   await studio.getByText('I may embed this font in published charts', { exact: true }).click();
   await drop(studio, [new File([new Uint8Array(bytes)], 'Held-Regular.woff2')]);
@@ -443,7 +464,7 @@ test('registration waits until rapid family edits settle on the final name', asy
 test('leaving during an upload guards and cancels it while a later upload still saves', async () => {
   const studio = await editor();
   const bytes = await woff2Bytes();
-  const release = await holdThemeAssets();
+  const release = holdFileReads('Cancelled-Regular.woff2');
   await studio.getByText('I may embed this font in published charts', { exact: true }).click();
   await drop(studio, [new File([new Uint8Array(bytes)], 'Cancelled-Regular.woff2')]);
   await expect.element(studio.getByText('Uploading fonts', { exact: true })).toBeVisible();
@@ -490,4 +511,32 @@ test('reopening an uploaded face keeps its family label and stored size', async 
   await expect.element(row(studio).getByText('Herald Mono', { exact: true })).toBeVisible();
   await expect.element(row(studio).getByText('15 KB', { exact: true })).toBeVisible();
   await expectNotices(studio, []);
+});
+
+test.each([
+  'Remove',
+  'Discard changes',
+])('an uploaded font stays out of storage after %s', async (action) => {
+  const { studio, assetId } = await upload();
+  await studio.getByRole('button', { name: action, exact: true }).click();
+  await expect.element(studio.getByText('Uploaded fonts, 0 of 4', { exact: true })).toBeVisible();
+  expect(await (await store()).getAsset(assetId)).toBeNull();
+  await expectStoredTheme(await store(), herald, 1);
+});
+
+test('invalid uploaded family names never become selectable font options', async () => {
+  const { studio } = await upload();
+  await row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true }).fill('');
+  for (const label of ['Font', 'Title font']) {
+    await select(studio, label).click();
+    expect(
+      studio
+        .getByRole('option')
+        .elements()
+        .map((option) => option.textContent),
+    ).toEqual(
+      label === 'Font' ? ['Inter', 'Source Serif 4'] : ['Same as body', 'Inter', 'Source Serif 4'],
+    );
+    await studio.userEvent.keyboard('{Escape}');
+  }
 });

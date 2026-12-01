@@ -1,10 +1,11 @@
 import { themeIsCurrent } from '@openstudio/core/theme/chart-theme';
-import { ThemeFormatError } from '@openstudio/core/theme/parse';
+import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { requestLeave } from '../app/leave-guard';
 import { themesHash } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
+import { onLibraryChange } from '../charts/library-events';
 import { Brand } from '../shared/Brand';
 import { downloadBlob } from '../shared/download';
 import { StaleThemeError, ThemeNotFoundError } from '../store/theme-errors';
@@ -125,6 +126,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
         applyController.current?.abort();
         setState('loading');
         setApplyResult(null);
+        setApplyTarget(null);
+        setApplyProgress(null);
         setMessage(routeNotice.current);
         routeNotice.current = undefined;
         selectedRef.current = themeId;
@@ -202,20 +205,27 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   }, [charts, draft.saved]);
   useEffect(() => {
     let active = true;
-    void charts.list().then(
-      (records) => {
-        if (active) {
-          setCounts(chartsByTheme(records));
-          setCountsReady(true);
-        }
-      },
-      (cause) => {
-        console.error('Theme chart usage could not be loaded.', cause);
-        if (active) setMessage(CHARTS_LOAD_FAILURE);
-      },
-    );
+    let sequence = 0;
+    const refreshCounts = () => {
+      const request = ++sequence;
+      void charts.list().then(
+        (records) => {
+          if (active && request === sequence) {
+            setCounts(chartsByTheme(records));
+            setCountsReady(true);
+          }
+        },
+        (cause) => {
+          console.error('Theme chart usage could not be loaded.', cause);
+          if (active && request === sequence) setMessage(CHARTS_LOAD_FAILURE);
+        },
+      );
+    };
+    const unsubscribe = onLibraryChange(refreshCounts);
+    refreshCounts();
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [charts]);
   useEffect(() => {
@@ -250,7 +260,9 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     const nextFonts = draftFonts ?? [];
     void Promise.all(
       nextFonts.map(async (font) => {
-        let bytes = assetCache.current.get(font.assetId);
+        let bytes = draft.pendingFonts.has(font.assetId)
+          ? Promise.resolve(draft.pendingFonts.get(font.assetId) ?? null)
+          : assetCache.current.get(font.assetId);
         if (bytes === undefined) {
           bytes = store
             .getAsset(font.assetId)
@@ -290,7 +302,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     return () => {
       active = false;
     };
-  }, [draftFonts, fontKey, store]);
+  }, [draftFonts, fontKey, draft.pendingFonts, store]);
   useLayoutEffect(() => {
     if (busy || !draft.draft?.id || state !== 'ready' || !focusAfterLoad.current) return;
     focusAfterLoad.current = false;
@@ -324,10 +336,19 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     setConflict(null);
     setState('ready');
   }
+  async function persistPendingFonts(theme: StudioTheme) {
+    // Validate the complete draft before the first asset write.
+    parseTheme(theme);
+    for (const id of new Set(theme.fonts.map((font) => font.assetId))) {
+      const bytes = draft.pendingFonts.get(id);
+      if (bytes) await store.putAsset(new Blob([new Uint8Array(bytes)]));
+    }
+  }
   function copy(source: StudioTheme) {
     void action(async () => {
       const invalidFamily = source.fonts.map((font) => fontFamilyError(font.family)).find(Boolean);
       if (invalidFamily) throw new ThemeFormatError(invalidFamily);
+      await persistPendingFonts(source);
       const copied = await duplicateTheme(store, source);
       focusAfterLoad.current = true;
       adoptSaved(copied.theme, copied.meta);
@@ -353,6 +374,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     if (!draft.draft || saveBlocked(draft.draft)) return;
     const theme = draft.draft;
     void action(async () => {
+      await persistPendingFonts(theme);
       const saved = await saveTheme(store, theme, meta?.revision ?? null);
       adoptSaved(theme, saved);
       await refresh();
@@ -537,10 +559,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
         <section aria-label="Theme notices">
           {themesUnavailableReason && (
             <div className="px-4">
-              <Notice
-                isLive={false}
-                title="This browser is not keeping themes. Export themes to save them."
-              />
+              <Notice isLive={false} title={themesUnavailableReason} />
             </div>
           )}
           {(listing.failed || message) && (
@@ -734,6 +753,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                     disabled={readonly || busy}
                     onChange={draft.setDraft}
                     store={store}
+                    pendingFonts={draft.pendingFonts}
+                    onPendingFont={draft.addPendingFont}
                     attested={attested}
                     onAttestedChange={setAttested}
                     uploadEpoch={draft.uploadEpoch}
@@ -745,6 +766,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                   theme={theme}
                   disabled={readonly || busy}
                   onChange={draft.setDraft}
+                  uploadEpoch={draft.uploadEpoch}
                   onUploadingChange={setUploadingLogo}
                 />
                 <ColorsSection
@@ -829,7 +851,10 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           onOpenChange={setImporting}
           onImported={(imported) => {
             setImporting(false);
-            requestLeave(() => navigate(imported.id));
+            requestLeave(() => {
+              if (imported.id === selectedRef.current) void load(imported.id);
+              else navigate(imported.id);
+            });
             void refresh();
           }}
         />
