@@ -1,6 +1,8 @@
 import { resolveTheme } from '@opendata-ai/openchart-core';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { Field, NumberField, Section, Select } from '../../ui';
+import { uploadedStack } from './FontUpload';
+import { TypographyTitle } from './TypographyTitle';
 import type { ThemeSectionProps } from './types';
 
 export function TypographySection({
@@ -14,7 +16,7 @@ export function TypographySection({
     { value: BUILT_IN_THEMES[0].config.fonts?.family ?? '', label: 'Inter' },
     { value: BUILT_IN_THEMES[1].config.fonts?.family ?? '', label: 'Source Serif 4' },
     ...Array.from(new Set(theme.fonts.map((font) => font.family))).map((family) => ({
-      value: `"${family}", "Inter Variable", Inter, sans-serif`,
+      value: uploadedStack(family),
       label: family,
     })),
   ];
@@ -60,6 +62,7 @@ export function TypographySection({
           }
         />
       </Field>
+      <TypographyTitle theme={theme} disabled={disabled} onChange={onChange} />
       {children}
       {(
         [

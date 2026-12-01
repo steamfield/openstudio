@@ -1,5 +1,6 @@
+import type { ThemeConfig } from '@opendata-ai/openchart-core';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
-import { MAX_THEME_FONTS } from '@openstudio/core/theme/files';
+import { MAX_THEME_FONTS, themeFamilies } from '@openstudio/core/theme/files';
 import type { ThemeFont } from '@openstudio/core/theme/types';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { ThemeStore } from '../../store/theme-types';
@@ -41,6 +42,38 @@ export function fontFamilyError(family: string): string | undefined {
   if (!/^[A-Za-z0-9_-](?:[A-Za-z0-9 _-]{0,62}[A-Za-z0-9_-])?$/.test(family))
     return 'Use 1 to 64 letters, numbers, spaces, underscores or hyphens, without leading or trailing spaces.';
   return undefined;
+}
+
+export function uploadedStack(family: string): string {
+  return `"${family}", "Inter Variable", Inter, sans-serif`;
+}
+
+function retargetFamily(config: ThemeConfig, previousFamily: string, nextFamily?: string) {
+  function matches(stack: string | undefined) {
+    return (
+      themeFamilies({ fonts: { family: stack } })[0]?.toLowerCase() === previousFamily.toLowerCase()
+    );
+  }
+  const next: ThemeConfig = { ...config };
+  if (matches(config.fonts?.family))
+    next.fonts = {
+      ...config.fonts,
+      family: nextFamily ? uploadedStack(nextFamily) : BUILT_IN_THEMES[0].config.fonts?.family,
+    };
+  if (config.chrome) {
+    const chrome = { ...config.chrome };
+    for (const key of ['eyebrow', 'title', 'subtitle', 'source', 'byline', 'footer'] as const) {
+      if (!matches(chrome[key]?.fontFamily)) continue;
+      const text = { ...chrome[key] };
+      if (nextFamily) text.fontFamily = uploadedStack(nextFamily);
+      else delete text.fontFamily;
+      if (Object.keys(text).length) chrome[key] = text;
+      else delete chrome[key];
+    }
+    if (Object.keys(chrome).length) next.chrome = chrome;
+    else delete next.chrome;
+  }
+  return next;
 }
 export function FontUpload({
   theme,
@@ -159,20 +192,13 @@ export function FontUpload({
         const name = `font ${index + 1}`;
         const previousFamily = lastValid.current.get(font) ?? font.family;
         function update(next: typeof font) {
-          const selected = theme.config.fonts?.family?.startsWith(`"${previousFamily}"`);
           lastValid.current.set(next, fontFamilyError(next.family) ? previousFamily : next.family);
           onChange({
             ...theme,
             fonts: theme.fonts.map((face, i) => (i === index ? next : face)),
-            ...(selected && font.family !== next.family && !fontFamilyError(next.family)
+            ...(font.family !== next.family && !fontFamilyError(next.family)
               ? {
-                  config: {
-                    ...theme.config,
-                    fonts: {
-                      ...theme.config.fonts,
-                      family: `"${next.family}", "Inter Variable", Inter, sans-serif`,
-                    },
-                  },
+                  config: retargetFamily(theme.config, previousFamily, next.family),
                 }
               : {}),
           });
@@ -198,19 +224,12 @@ export function FontUpload({
                 onPress={() => {
                   const fonts = theme.fonts.filter((_, i) => i !== index);
                   const stillUsed = fonts.some((face) => face.family === previousFamily);
-                  const selected = theme.config.fonts?.family?.startsWith(`"${previousFamily}"`);
                   onChange({
                     ...theme,
                     fonts,
-                    ...(selected && !stillUsed
+                    ...(!stillUsed
                       ? {
-                          config: {
-                            ...theme.config,
-                            fonts: {
-                              ...theme.config.fonts,
-                              family: BUILT_IN_THEMES[0].config.fonts?.family,
-                            },
-                          },
+                          config: retargetFamily(theme.config, previousFamily),
                         }
                       : {}),
                   });
