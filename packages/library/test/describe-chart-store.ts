@@ -21,19 +21,9 @@ export function describeChartStore(
   make: () => Promise<ChartStore> | ChartStore,
   variant: 'caller-meta' | 'derived-meta',
 ): void {
-  if (variant === 'derived-meta') throw new Error('derived-meta cases land in phase 2');
   const { describe, it, expect } = api;
-  describe('chart store contract', () => {
+  describe('shared core', () => {
     const createStore = make;
-    it('returns null for an unknown id and reads back metadata and body after a put', async () => {
-      const store = await createStore();
-      const record = chartFixture();
-      expect(await store.get(record.meta.id)).toBeNull();
-      const meta = await store.put(record, { expectedRevision: null });
-      expect(meta).toEqual({ ...record.meta, revision: 1 });
-      expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
-    });
-
     it('reads metadata alone, deleted charts included, and null for an unknown id', async () => {
       const store = await createStore();
       expect(await store.getMeta('chart-1')).toBeNull();
@@ -142,6 +132,36 @@ export function describeChartStore(
     });
 
     it('returns copies from put, get, getMeta and list', async () => {
+      const store = await createStore();
+      const record = chartFixture();
+      const original = await store.put(record);
+      const expected = { ...original };
+      original.title = 'put result changed';
+      const result = (await store.get(record.meta.id))!;
+      result.meta.title = 'get result changed';
+      result.body = '{}';
+      (await store.getMeta(record.meta.id))!.title = 'getMeta result changed';
+      (await store.list())[0].title = 'list result changed';
+      expect(await store.get(record.meta.id)).toEqual({
+        meta: expected,
+        body: record.body,
+      });
+    });
+  });
+
+  if (variant === 'derived-meta') throw new Error('derived-meta cases land in phase 2');
+  describe('caller meta', () => {
+    const createStore = make;
+    it('returns null for an unknown id and reads back metadata and body after a put', async () => {
+      const store = await createStore();
+      const record = chartFixture();
+      expect(await store.get(record.meta.id)).toBeNull();
+      const meta = await store.put(record, { expectedRevision: null });
+      expect(meta).toEqual({ ...record.meta, revision: 1 });
+      expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
+    });
+
+    it('returns the caller metadata after mutations to store results', async () => {
       const store = await createStore();
       const record = chartFixture();
       (await store.put(record)).title = 'put result changed';

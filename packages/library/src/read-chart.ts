@@ -5,7 +5,7 @@ import type { ChartRecord } from './types';
 
 const UNREADABLE_CHART = "This chart's file is damaged and cannot be opened here.";
 
-type ReadChart =
+export type ReadChartResult =
   | { status: 'ready'; id: string; project: StudioProject; revision: number }
   | { status: 'damaged' | 'newer'; id: string; raw: string; reason: string };
 
@@ -17,7 +17,7 @@ function damagedReason(error: unknown): string {
   return UNREADABLE_CHART;
 }
 
-export function readChart(record: ChartRecord): ReadChart {
+export function readChart(record: ChartRecord): ReadChartResult {
   const { meta, body: raw } = record;
   const { id } = meta;
   try {

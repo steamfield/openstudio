@@ -5,7 +5,7 @@ import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import { StaleWriteError, StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
-import { readChart } from '@openstudio/library/read-chart';
+import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
 import { thumbnailFor } from '@openstudio/library/thumbnail';
 import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { requestPersistence } from '../store/persistence';
@@ -14,10 +14,7 @@ import { announceLibraryChange } from './library-events';
 const DELETED_CHART = 'This chart was deleted in another tab.';
 
 /** The outcome of trying to open one chart from the library. */
-export type OpenedChart =
-  | { status: 'ready'; id: string; project: StudioProject; revision: number }
-  | { status: 'damaged' | 'newer'; id: string; raw: string; reason: string }
-  | { status: 'missing'; id: string };
+export type OpenedChart = ReadChartResult | { status: 'missing'; id: string };
 
 /**
  * Reads and migrates one chart without writing back to the library.

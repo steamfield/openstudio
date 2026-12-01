@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The checkable items of DESIGN.md's "Do not" list, run over every source file
- * in the app and core. Tests (`*.test.ts` and `*.test.tsx`) and test/fixtures are not scanned:
+ * in the app, core and library. Tests (`*.test.ts` and `*.test.tsx`) and test/fixtures are not scanned:
  * they hold fixture data and the patterns these rules look for. The `data-legacy` and `studio.css`
  * rules have no allowlist: the prototype editor is gone, and nothing may bring
  * its markup or stylesheet back.

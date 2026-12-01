@@ -1,13 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
@@ -39,10 +31,11 @@ const SPECIFIER =
 it('keeps packages independent of apps and web imports behind package names', () => {
   const packageFiles = filesUnder(PACKAGES);
   const webFiles = filesUnder(WEB);
-  const apiFiles = existsSync(path.join(APPS, 'api')) ? filesUnder(path.join(APPS, 'api')) : [];
+  const apiFiles = filesUnder(path.join(APPS, 'api'));
   const e2eFiles = filesUnder(E2E);
   expect(packageFiles.length).toBeGreaterThan(0);
   expect(webFiles.length).toBeGreaterThan(0);
+  expect(apiFiles.length).toBeGreaterThan(0);
   expect(e2eFiles.length).toBeGreaterThan(0);
   const violations = [...packageFiles, ...webFiles, ...apiFiles, ...e2eFiles].flatMap((file) => {
     const text = readFileSync(file, 'utf8');
