@@ -185,6 +185,24 @@ test('closing a group preserves projects and steps without recording an edit', (
   expect(closeGroup(empty)).toBe(empty);
 });
 
+test('closing a named group closes only a matching open group', () => {
+  const history = recordOperation(empty, changed, 'First', 'assistant:reply-1');
+  expect(closeGroup(history, 'title')).toBe(history);
+  expect(closeGroup(history, '')).toBe(history);
+  expect(closeGroup(history, 'assistant:reply-1')).toEqual({
+    past: history.past,
+    present: changed,
+    future: [],
+  });
+  expect(closeGroup(empty, 'assistant:reply-1')).toBe(empty);
+  const blankGroup = recordOperation(empty, changed, 'Blank', '');
+  expect(closeGroup(blankGroup, '')).toEqual({
+    past: blankGroup.past,
+    present: changed,
+    future: [],
+  });
+});
+
 test('history keeps the latest 100 steps', () => {
   let history = empty;
   for (let index = 0; index < 105; index++) {

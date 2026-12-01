@@ -202,7 +202,7 @@ export type EditorAction =
     }
   | { type: 'outsideChartChanged'; project: StudioProject; base: StudioProject }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
-  | { type: 'editGroupClosed' }
+  | { type: 'editGroupClosed'; group?: string }
   | { type: 'undone' }
   | { type: 'redone' }
   | { type: 'imported' }
@@ -338,8 +338,8 @@ const documentReducers = {
   },
   operationApplied: (state, { project, label, group }) =>
     applyHistory(state, recordOperation(state.history, project, label, group)),
-  editGroupClosed: (state) => {
-    const history = closeGroup(state.history);
+  editGroupClosed: (state, { group }) => {
+    const history = closeGroup(state.history, group);
     return history === state.history ? state : { ...state, history };
   },
   undone: (state) => restoreHistory(state, undoHistory(state.history)),

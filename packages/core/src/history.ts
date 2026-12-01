@@ -81,9 +81,14 @@ export function redoHistory(history: NamedHistory): NamedHistory {
   };
 }
 
-/** Removes an open edit group without recording a project change. @throws Never. */
-export function closeGroup(history: NamedHistory): NamedHistory {
+/**
+ * Removes an open edit group without recording a project change.
+ * When `group` is given, closes only a matching open group.
+ * @throws Never.
+ */
+export function closeGroup(history: NamedHistory, group?: string): NamedHistory {
   if (history.group === undefined) return history;
+  if (group !== undefined && history.group !== group) return history;
   return { past: history.past, present: history.present, future: history.future };
 }
 
