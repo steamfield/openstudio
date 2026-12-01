@@ -19,6 +19,8 @@ import type { SupportedSpec } from './spec-kind';
 export interface ShippedData {
   /** Shipped columns, in prepared-row order. */
   columns: string[];
+  /** Prepared visible columns that can be offered for download, in row order. */
+  offerableColumns: string[];
   /** The prepared rows projected onto `columns`. Identity fields never ship. */
   rows: DataRow[];
   /** Prepared or source columns that stay in the project. */
@@ -231,6 +233,7 @@ export function shippedData(project: StudioProject): ShippedData {
   const getTheData = prepared.filter((field) => getSelected.has(field));
   return {
     columns,
+    offerableColumns: prepared,
     rows: projectRows(spec.data, columns),
     withheld,
     getTheData: getColumns
@@ -246,14 +249,17 @@ export function columnPhrase(columns: readonly string[]): string {
 }
 
 /** "What leaves with the chart: the Year and Rate columns, 10 rows. The Note column stays in this project." */
-export function publishedSentence({ columns, rows, withheld }: ShippedData): {
+export function publishedSentence({ columns, rows, withheld, getTheData }: ShippedData): {
   lead: string;
   text: string;
 } {
   const leaves = columns.length ? `the ${columnPhrase(columns)}` : 'no columns';
   const rowCount = `${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`;
-  const stays = withheld.length
-    ? ` The ${columnPhrase(withheld)} ${withheld.length === 1 ? 'stays' : 'stay'} in this project.`
+  const offered = getTheData?.columns.filter((column) => !columns.includes(column)) ?? [];
+  const staying = withheld.filter((column) => !getTheData?.columns.includes(column));
+  const stays = staying.length
+    ? ` The ${columnPhrase(staying)} ${staying.length === 1 ? 'stays' : 'stay'} in this project.`
     : '';
-  return { lead: 'What leaves with the chart:', text: `${leaves}, ${rowCount}.${stays}` };
+  const also = offered.length ? ` Get the data also offers the ${columnPhrase(offered)}.` : '';
+  return { lead: 'What leaves with the chart:', text: `${leaves}, ${rowCount}.${stays}${also}` };
 }

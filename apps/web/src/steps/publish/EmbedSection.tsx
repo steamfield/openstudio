@@ -7,6 +7,7 @@ import { measureImage } from '../../editor/commands/image-export';
 import { useEditor } from '../../editor/EditorProvider';
 import { selectActionVariant } from '../../editor/state/selectors';
 import { Button, CodeBlock, Field, Section, Segmented } from '../../ui';
+import { GetTheData } from './GetTheData';
 
 /** Uses the published spec, so neither preview-year nor image controls alter the embed. */
 export function EmbedSection(): JSX.Element {
@@ -146,6 +147,7 @@ export function EmbedSection(): JSX.Element {
             ? 'An iframe keeps a fixed height. Use Responsive if your site allows scripts.'
             : `An iframe keeps its height of ${Math.ceil(height)} px. Use Responsive if your site allows scripts.`}
       </p>
+      <GetTheData />
     </Section>
   );
 }

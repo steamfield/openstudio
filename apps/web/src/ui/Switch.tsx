@@ -17,15 +17,24 @@ export interface SwitchProps {
   onChange: (value: boolean) => void;
   /** Disables the switch. */
   isDisabled?: boolean;
+  /** The id of supplemental text that describes the switch. */
+  'aria-describedby'?: string;
 }
 
 /** A switch with its label. */
-export function Switch({ label, value, onChange, isDisabled }: SwitchProps) {
+export function Switch({
+  label,
+  value,
+  onChange,
+  isDisabled,
+  'aria-describedby': describedBy,
+}: SwitchProps) {
   return (
     <AriaSwitch
       isSelected={value}
       onChange={onChange}
       isDisabled={isDisabled}
+      aria-describedby={describedBy}
       className="group relative type-body inline-flex min-h-control w-fit max-w-full cursor-pointer items-center gap-2 text-ink data-disabled:cursor-not-allowed data-disabled:text-muted"
     >
       <span
