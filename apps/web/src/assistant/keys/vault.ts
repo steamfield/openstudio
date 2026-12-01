@@ -2,6 +2,7 @@
 
 import { PROVIDER_IDS, type ProviderId } from '@openstudio/assistant/provider-id';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
+import { KEYS_DATABASE, KEYS_STORE } from './vault-names';
 
 /** Describes a connected provider without exposing its key. */
 export interface KeyLine {
@@ -37,7 +38,6 @@ interface KeyDatabase extends DBSchema {
   crypto: { key: string; value: CryptoKey };
 }
 
-const DATABASE_NAME = 'openstudio-keys';
 const ENCRYPTION_KEY_ID = 'aes-gcm';
 const IV_BYTES = 12;
 const MINIMUM_LABEL_LENGTH = 12;
@@ -81,9 +81,9 @@ async function optionalStorage<T>(access: () => Promise<T>, fallback: T): Promis
 
 async function withDatabase<T>(use: (db: IDBPDatabase<KeyDatabase>) => Promise<T>): Promise<T> {
   const db = await accessStorage(() =>
-    openDB<KeyDatabase>(DATABASE_NAME, 1, {
+    openDB<KeyDatabase>(KEYS_DATABASE, 1, {
       upgrade(database) {
-        database.createObjectStore('keys', { keyPath: 'provider' });
+        database.createObjectStore(KEYS_STORE, { keyPath: 'provider' });
         database.createObjectStore('crypto');
       },
     }),
@@ -143,7 +143,7 @@ async function deleteFailedRecord(
   failed: EncryptedKey,
 ): Promise<boolean> {
   return accessStorage(async () => {
-    const transaction = db.transaction('keys', 'readwrite');
+    const transaction = db.transaction(KEYS_STORE, 'readwrite');
     const deleteUnchanged = async () => {
       const current = await transaction.store.get(failed.provider);
       if (
@@ -164,7 +164,7 @@ async function readRememberedKey(
   db: IDBPDatabase<KeyDatabase>,
   provider: ProviderId,
 ): Promise<KeptKey | null> {
-  const record = await accessStorage(() => db.get('keys', provider));
+  const record = await accessStorage(() => db.get(KEYS_STORE, provider));
   if (!record) return null;
   const storedKey = await accessStorage(() => db.get('crypto', ENCRYPTION_KEY_ID));
   let key: string;
@@ -202,12 +202,12 @@ async function rememberKey(kept: KeptKey): Promise<void> {
       new TextEncoder().encode(kept.key),
     );
     const { key: _key, remembered: _remembered, ...identity } = kept;
-    await accessStorage(() => db.put('keys', { ...identity, iv, ciphertext }));
+    await accessStorage(() => db.put(KEYS_STORE, { ...identity, iv, ciphertext }));
   });
 }
 
 function deleteRememberedKey(provider: ProviderId): Promise<void> {
-  return withDatabase((db) => accessStorage(() => db.delete('keys', provider)));
+  return withDatabase((db) => accessStorage(() => db.delete(KEYS_STORE, provider)));
 }
 
 /**
@@ -260,7 +260,7 @@ export async function forgetKey(provider: ProviderId): Promise<void> {
 /** Lists masked provider metadata without decrypting keys, with this tab's entries taking precedence. */
 export async function keyLines(): Promise<KeyLine[]> {
   const remembered = await optionalStorage(
-    () => withDatabase((db) => accessStorage(() => db.getAll('keys'))),
+    () => withDatabase((db) => accessStorage(() => db.getAll(KEYS_STORE))),
     [],
   );
   const lines = new Map(remembered.map((record) => [record.provider, lineFor(record, true)]));

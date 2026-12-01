@@ -22,6 +22,7 @@
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",
     "react-error-boundary": "catalog:",
+    "use-stick-to-bottom": "catalog:",
     "read-excel-file": "catalog:",
     "world-atlas": "catalog:",
     "@openstudio/library": "workspace:*"

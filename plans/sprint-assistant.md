@@ -470,15 +470,114 @@ Depends on: phase 2, phase 3
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/assistant-session.ts | | | agy:gemini-4-neon | pending | | |
-| b | M | apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/ReplyChanges.tsx, apps/web/src/assistant/SentDialog.tsx | | | codex:gpt-6.1-sol | pending | | |
-| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx, apps/web/src/assistant/key-present.ts, e2e/assistant-lazy.spec.ts | | | codex:gpt-6.1-sol | pending | | |
+| a | L | apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/assistant-copy.ts, apps/web/src/assistant/assistant-session.browser.test.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/open-chart.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx | | | agy:gemini-4-neon | pending | | |
+| b | L | apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/ReplyChanges.tsx, apps/web/src/assistant/SentDialog.tsx, apps/web/src/assistant/Conversation.tsx, apps/web/src/assistant/Composer.tsx, apps/web/src/ui/TextArea.tsx, apps/web/src/styles/app.css, apps/web/src/assistant/assistant-panel.browser.test.tsx, apps/web/src/assistant/setup-card.browser.test.tsx, apps/web/src/assistant/conversation.browser.test.tsx, e2e/assistant-signin.spec.ts, e2e/assistant-connect.spec.ts | | | codex:gpt-6.1-sol | pending | | |
+| c | S | apps/web/src/editor/Shell.tsx, apps/web/src/editor/TopBar.tsx, apps/web/src/assistant/key-present.ts, apps/web/src/editor/assistant-shell.browser.test.tsx, e2e/assistant-lazy.spec.ts | | | codex:gpt-6.1-sol | pending | | |
 
 Loading on demand (user request, 2026-12-01): the assistant costs nothing until the author opens it. The main bundle holds only the top-bar button and `assistant/key-present.ts` (one IndexedDB read of `openstudio-keys` record labels, no crypto, no SDK, used to show the contextual entry points). `Shell.tsx` mounts `AssistantPanel` through `<LazySurface load={loadPanel} props={...} />` (a module-level `const loadPanel = () => import('./AssistantPanel')`; LazySurface makes the `React.lazy` component, so callers never call `lazy()` themselves) on first open, so the panel, `useAssistant`, the loop, core's assistant modules and the vault load as one chunk then; each provider SDK loads later still, on connect, through `createModelClient`'s dynamic `import()` (phase 2). Phase 5's `NewChartSuggest` loads the same way when its entry is used. Both use 3/f's `LazySurface` with a module-level loader. `e2e/assistant-lazy.spec.ts` (boundary: the built app's real chunks) asserts that loading a chart requests no assistant or SDK chunk, opening the panel requests the panel chunk and no SDK chunk, and connecting loads only that provider's SDK chunk. One more case covers retry on a real chunk: route the panel chunk to abort once (with the preload-reload stamp pre-set so the page does not reload), check the "This part of the editor did not load" notice, restore the route, press Try again and check the panel loads; browsers have cached failed module fetches before, and only the built app shows whether a retry refetches.
 
 Chat UI (user request, 2026-12-01): port the message list, composer, streaming text and tool-call presentation from opendata's `frontend/app/routes/ask` instead of designing them fresh, including its native bottom-pinned scrolling with a `flex-direction: column-reverse` list. A porting brief (what to port, adapt to OpenStudio's `ui/` primitives and DESIGN.md, and leave out, and which of its tests to carry over as behavior) is written before 4/b is dispatched and attached to its contract. The user owns opendata and approved copying its code into OpenStudio (Apache-2.0) on 2026-12-01, so lanes may copy and adapt source directly. opendata itself replaced `column-reverse` with normal flow and `use-stick-to-bottom` (commit `e92e86b1e`, because column-reverse shoves a scrolled-up reader), so the port uses that, with instant scrolling (no spring) per DESIGN.md.
 
 Setup card (from the 3/c review): `signInWithPopup` settles only on a code or an abort, because a closed popup can't be detected once COOP severs the opener. The setup card shows a waiting state with Cancel wired to the signal, offers "Open OpenRouter in this tab" there, prefills limits from `DEFAULT_SIGN_IN_LIMITS`, and aborts any earlier sign-in before starting another. The lane that builds it rewrites `e2e/assistant-signin.spec.ts` to drive the real "Sign in with OpenRouter" and "Open OpenRouter in this tab" controls and deletes the spec's stand-in bundle of the module.
+
+
+Order inside the phase: 4/a and 4/c run together; 4/b starts once 4/a has merged, because the panel's browser tests drive the real session. The scaffold commit adds `use-stick-to-bottom` (catalog and `apps/web/package.json`), a placeholder `AssistantPanel.tsx` (default export, the props below, a region named "Assistant" with a Close button) so 4/c can mount it, and the 4/a contract below with stubbed bodies.
+
+Phase 4 contracts (scaffold declares; lanes implement):
+
+```ts
+// apps/web/src/assistant/assistant-session.ts (4/a): framework-free, one per open chart
+export type Connection =
+  | { state: 'none' }                                           // no kept key: request field disabled, the RFC's banner
+  | { state: 'checking'; provider: ProviderId }
+  | { state: 'connected'; key: KeyLine; models: ModelInfo[]; model: string };
+export interface SentPreview { parts: { label: string; text: string }[]; body: string }   // body: the next request as JSON, key removed
+export interface AssistantView {
+  connection: Connection;
+  connectError?: string;            // the setup card's message for a refused key or an unreachable endpoint (RFC Errors copy)
+  transcript: Transcript;           // ended replies carry their RFC copy in `error`
+  running: boolean;
+  sendRows: boolean;
+  undoReplyId?: string;             // set only for the latest reply, settled, with changes, still the newest history entry
+  suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
+  costUsd?: number;                 // this conversation's total, when the provider reports cost
+  readOnly: boolean;                // viewer tab
+}
+export interface ConnectInput { provider: ProviderId; key?: string; baseUrl?: string; model?: string; remember: boolean }
+export interface SendContext { selected?: string; checks?: readonly string[] }
+export interface AssistantSession {
+  view(): AssistantView;
+  subscribe(listener: () => void): () => void;
+  restore(): Promise<void>;                        // reconnects with a kept key, if any (checkKey not repeated)
+  connect(input: ConnectInput): Promise<void>;     // createModelClient, checkKey, then keepKey; failure sets connectError, keeps nothing
+  forget(): Promise<void>;                         // forgetKey, back to 'none'
+  chooseModel(id: string): void;                   // a new conversation: native history cleared, a divider entry added
+  setSendRows(on: boolean): void;
+  send(request: string, context?: SendContext): void;   // ignored while running, read-only or not connected
+  stop(): void;
+  undo(replyId: string): boolean;
+  applySuggestion(option: string): void;            // applies the field's own operation as a normal edit
+  preview(request: string, context?: SendContext): SentPreview;   // the same builder send() uses
+  dispose(): void;                                 // aborts a running reply
+}
+export interface SessionDeps {
+  commands: CommandDeps;            // the editor's own: apply through applyAssistantCall, undo through undoAssistantReply
+  record: AssistantRecord | null;   // the chart's stored record
+  saveRecord(record: AssistantRecord): void;   // into editor state, so autosave carries it
+  hostname: string;                 // for rememberAllowed
+}
+export function createAssistantSession(deps: SessionDeps): AssistantSession;
+
+// apps/web/src/assistant/assistant-copy.ts (4/a): the RFC Errors table, one function per surface
+export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | undefined;   // undefined for 'done'
+export function connectCopy(error: unknown, provider: ProviderId, baseUrl?: string): string;
+
+// apps/web/src/assistant/useAssistant.ts (4/a)
+export function useAssistant(): { view: AssistantView; session: AssistantSession };   // one session per open chart, disposed on close or chart change
+
+// apps/web/src/assistant/AssistantPanel.tsx (scaffold placeholder; 4/b builds it)
+export interface AssistantPanelProps { onClose(): void }
+export default function AssistantPanel(props: AssistantPanelProps): JSX.Element;
+
+// apps/web/src/assistant/key-present.ts (4/c): main bundle, no crypto, no SDK, never imports the vault
+export function announceKeyChange(sessionKeyHeld: boolean): void;   // 4/a calls it after connect, restore and forget
+export function useKeyPresent(): boolean;   // true when `openstudio-keys` holds any key record (names from keys/vault-names.ts) or a session key was announced
+```
+
+Phase 4 test cases:
+- session (4/a, browser, real store and commands through `commandDeps`, the real custom-endpoint provider against a stubbed `fetch` answering recorded SSE from `packages/assistant/test/recordings/` through `packages/assistant/test/sse.ts`): connect checks the key before keeping it, and a 401 sets the RFC copy and keeps nothing; a reply of three calls (add a note, move it, change chart type) is one undo entry and `undoReplyId` names it; a manual edit during a held stream stops the reply with the stopped copy and keeps its changes as one entry; Stop does the same; a reply whose operation fails twice leaves the project unchanged; an unexpected loop failure undoes the reply, shows the fixed sentence and logs once without key, body or rows; 402 and 429 and 5xx endings show their exact copy; `chooseModel` adds a divider and the next request carries no earlier native history; the transcript and rows switch reach the stored record through autosave and survive a reopen; `preview` equals the body the stub received, minus the key; a viewer tab cannot send.
+- panel (4/b, browser through `renderStudio`, same stub): every row of the porting brief's section 4 table (`chat-port.md`); the setup card's first run, paste-a-key and endpoint forms; a refused key shows its message under the key field; the endpoint unreachable notice; the waiting state for sign-in with Cancel and "Open OpenRouter in this tab"; "Remember on this device" disabled on a `*.github.io` host is a vault rule already tested, so the card only checks it reads `rememberAllowed`; Forget key returns to the setup card; the change list opens and marks its section; title options with "Use this"; "See what is sent" matches the stub's received body.
+- shell (4/c, browser): the top bar's Assistant button opens and closes the panel region; at 1440 px wide the panel sits left of the canvas with the inspector still present, below that it takes the inspector's column; contextual entry points render only once a key exists.
+- e2e (built app): `assistant-lazy.spec.ts` (4/c) chart load requests no assistant or SDK chunk, opening the panel requests the panel chunk and no SDK chunk, and the retry case from "Loading on demand"; `assistant-connect.spec.ts` (4/b) connecting a custom endpoint loads only the OpenAI SDK chunk; `assistant-signin.spec.ts` (4/b) rewritten to drive the real setup card.
+
+#### Lane 4/a brief
+
+- Goal: the session behind the panel: connection, the reply loop against the open chart, endings mapped to the RFC's copy, the transcript and rows switch kept in the chart's library record.
+- Interface: the Phase 4 contracts. `useAssistant` uses `useSyncExternalStore` on the session. The editor holds the chart's `AssistantRecord` as per-chart state: loaded from `openChart`'s result, reset in both `chartOpened` and `imported` and replaced by `outsideChartChanged` only as AGENTS.md's invariant says, and passed to `createChartSession` through its `assistant` getter in `open-chart.ts` so autosave carries it; a record change schedules autosave like an edit does.
+- Behavior: the session test cases. The loop is `runReply` with `assistantTools()`, `SYSTEM_PROMPT`, `REPLY_LIMITS`, the request built by `buildAssistantContext` and `renderContext`, `apply` through `applyAssistantCall` with one `AssistantReply` per reply, and `project()` from the editor's present state. The reply aborts (ending `stopped`) when the present project is not the one it last produced, when the chart changes, when the lock is lost, or on `stop()`; on `failed` and on an unexpected rejection the reply's group is undone through `undoAssistantReply`, and the cause of an unexpected one is logged once with provider and model only. After a reply ends, dispatch `editGroupClosed` with its group. Changing provider or model starts a new conversation (native history cleared, a divider). `endingCopy` and `connectCopy` give exactly the RFC Errors table's copy, with the provider label from `PROVIDERS`.
+- Invalid inputs: an empty or whitespace request is ignored; a stored record that `parseAssistantRecord` refuses is treated as none (logged once by class).
+- Mutations: the abort check removed (a manual edit during a reply does not stop it); `failed` not undone; the key included in `preview`'s body; the record left out of autosave's put.
+- Out of scope: every component; the shell; entry points.
+- Done when: `bunx vitest run apps/web/src/assistant/assistant-session --project web-browser`, `bunx vitest run apps/web/src/editor --project web-browser` (the editor's own tests still pass with the new state), `bun run typecheck` and `bun run lint` pass.
+
+#### Lane 4/b brief
+
+- Goal: the panel as the `Assistant` board draws it (`plans/design/mocks/Assistant.dc.html`), on the 4/a session, with the chat UI ported per the attached porting brief.
+- Interface: `AssistantPanel` (default export, `AssistantPanelProps`) reads `useAssistant()`. Split it into `Conversation.tsx` (the log, entries, Jump to latest), `Composer.tsx` (request field, Send, Stop, the rows line, "See what is sent"), `ReplyChanges.tsx`, `SetupCard.tsx` and `SentDialog.tsx`. Add `onKeyDown` to `ui/TextArea.tsx`. `overflow-anchor: none` on the log goes in `app.css` `@layer components`.
+- Behavior: the panel test cases and every row of the porting brief's section 4. Scrolling uses `use-stick-to-bottom` with `{ initial: 'instant', resize: 'instant' }` and `scrollToBottom({ animation: 'instant' })`, re-pinned on send. Setup card: per the RFC Interface table and the "Setup card" paragraph above (waiting state with Cancel wired to the sign-in signal, "Open OpenRouter in this tab", limits prefilled from `DEFAULT_SIGN_IN_LIMITS`, an earlier sign-in aborted before another starts). Copy comes from the board and the RFC; ending copy arrives in `entry.error` from 4/a and is shown as is.
+- Invalid inputs: an empty key or base URL keeps Connect disabled; a model name is required for a custom endpoint.
+- Mutations: Undo offered on every reply; Stop leaving focus on `<body>`; the stick-to-bottom hook replaced by always scrolling to the bottom (a scrolled-up reader gets moved); Enter sending during an IME composition.
+- Out of scope: the shell and the top bar (4/c); session logic (4/a; report a session bug instead of working around it).
+- Done when: `bunx vitest run apps/web/src/assistant --project web-browser`, `STUDIO_TEST_PORT=<free port> bunx playwright test e2e/assistant-signin.spec.ts e2e/assistant-connect.spec.ts`, `bun run typecheck` and `bun run lint` pass.
+
+#### Lane 4/c brief
+
+- Goal: the top bar's Assistant button, the panel's place in the shell, the key-present check for contextual entry points, and the lazy-loading proof.
+- Interface: `Shell.tsx` mounts `<LazySurface load={loadPanel} props={{ onClose }} />` with a module-level `const loadPanel = () => import('../assistant/AssistantPanel')`, only after the first open. `key-present.ts` per the contract; it must not import the vault, so its IndexedDB read uses the database and store names the vault uses (read `vault.ts`; the scaffold put them in `keys/vault-names.ts`).
+- Behavior: the shell test cases and `assistant-lazy.spec.ts` per "Loading on demand". The panel docks left of the canvas from 1440 px and takes the inspector's column below that (RFC Interface). The open state is per tab and not saved.
+- Mutations: the panel imported statically (the lazy spec must fail); the key-present check importing the vault; the panel replacing the inspector at 1440 px.
+- Out of scope: the panel's contents (4/b).
+- Done when: `bunx vitest run apps/web/src/editor/assistant-shell --project web-browser`, `STUDIO_TEST_PORT=<free port> bunx playwright test e2e/assistant-lazy.spec.ts`, `bun run typecheck` and `bun run lint` pass.
 
 ### Phase 5: entry points, checks and the output-path guard
 
