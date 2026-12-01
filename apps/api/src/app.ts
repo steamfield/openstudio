@@ -16,8 +16,6 @@ import { createLogger, type Logger, requestLogger } from './logging';
 import { createRouter } from './router';
 import { chartRoutes } from './routes/charts';
 import { healthRoutes } from './routes/health';
-import { notesRoutes } from './routes/notes';
-import { createMemoryNotes, type NotesStore } from './services/notes';
 
 export interface AppOptions {
   mode: 'local';
@@ -29,13 +27,11 @@ export interface AppOptions {
   store: ChartStore & { misnamed?(): Promise<string[]> };
   now?: () => number;
   logger?: Logger;
-  /** Retained stack example dependencies until chart routes replace notes. */
-  notes?: NotesStore;
   maxBodyBytes?: number;
 }
 
 export function createApp(options: AppOptions) {
-  const { logger = createLogger('info'), notes = createMemoryNotes() } = options;
+  const { logger = createLogger('info') } = options;
   const app = createRouter();
 
   app.use(requestId({ limitLength: 128 }));
@@ -65,13 +61,12 @@ export function createApp(options: AppOptions) {
   );
 
   app.route('/', healthRoutes(options.version));
-  app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now, logger }));
+  app.route('/_studio/v1', chartRoutes(options.store, { now: options.now ?? Date.now }));
   const assets = assetRoutes(options.assets, {
     token: options.token,
     folder: options.folderLabel ?? options.folder,
     version: options.version,
   });
-  app.route('/', notesRoutes(notes));
 
   app.doc31('/openapi.json', {
     openapi: '3.1.0',
@@ -94,11 +89,16 @@ export function createApp(options: AppOptions) {
     }
     const appError = toAppError(error);
     if (appError.code === 'internal') {
-      // The class and stack go to the log; the message may hold secrets, so it stays out.
+      // Error and cause messages may hold secrets; log only their classes, the cause code and stack frames.
+      const cause = error.cause instanceof Error ? error.cause : undefined;
+      const causeCode =
+        cause && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
       logger.error(
         {
           requestId: c.get('requestId'),
           errorClass: error.constructor.name,
+          causeClass: cause?.constructor.name,
+          causeCode,
           stack: error.stack
             ?.split('\n')
             .filter((line) => /^\s+at\s/.test(line))

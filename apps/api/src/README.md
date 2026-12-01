@@ -6,8 +6,8 @@ the folder layout and handles signals; [server.ts](server.ts) adapts the app
 to Bun HTTP.
 
 [router.ts](router.ts) supplies the validation hook every route uses.
-[routes/](routes/README.md) connects schemas in `schemas/notes.ts` to the store in
-[services/](services/README.md). [errors.ts](errors.ts) owns safe statuses and
+[routes/](routes/README.md) connects `schemas/charts.ts` to the injected
+`ChartStore` (see [services/](services/README.md)). [errors.ts](errors.ts) owns safe statuses and
 envelopes; [logging.ts](logging.ts) owns pino and request records.
 [guards.ts](guards.ts) enforces loopback, token, Origin and response-header rules;
 [assets.ts](assets.ts) serves or proxies the editor and injects its server tag.

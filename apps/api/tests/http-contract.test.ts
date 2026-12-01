@@ -1,15 +1,12 @@
 /**
  * Exercises the real app through app.request to check the public HTTP contract. It covers
- * health, OpenAPI, notes, error envelopes, response headers and request logging.
+ * health, OpenAPI, error envelopes, response headers and request logging.
  */
 
 import { describe, expect, it } from 'bun:test';
+import { createMemoryStore } from '@openstudio/library/memory-store';
 import { ErrorEnvelope, errorTable } from '../src/errors';
-import { Note, NotePage } from '../src/schemas/notes';
-import type { NotesStore } from '../src/services/notes';
 import { jsonBody, testApp } from './helpers/app';
-
-const MISSING_ID = '00000000-0000-4000-8000-000000000000';
 
 async function expectEnvelope(res: Response, code: keyof typeof errorTable) {
   expect(res.status).toBe(errorTable[code].status);
@@ -35,56 +32,48 @@ describe('health and the OpenAPI document', () => {
 
   it('GET /openapi.json documents every route and the error envelope', async () => {
     const { app } = testApp();
-    const doc = (await (await app.request('/openapi.json')).json()) as {
-      paths: Record<string, Record<string, unknown>>;
+    const doc: {
+      paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
       components: { schemas: Record<string, unknown> };
-    };
+    } = await (await app.request('/openapi.json')).json();
     expect(Object.keys(doc.paths).sort()).toEqual([
+      '/_studio/v1/charts',
+      '/_studio/v1/charts/{id}',
+      '/_studio/v1/charts/{id}/meta',
+      '/_studio/v1/charts/{id}/restore',
       '/_studio/v1/health',
-      '/v1/notes',
-      '/v1/notes/{id}',
+      '/_studio/v1/purge',
     ]);
-    expect(Object.keys(doc.paths['/v1/notes'] ?? {}).sort()).toEqual(['get', 'post']);
+    expect(
+      Object.fromEntries(
+        Object.entries(doc.paths).map(([path, methods]) => [
+          path,
+          Object.fromEntries(
+            Object.entries(methods).map(([method, operation]) => [
+              method,
+              Object.keys(operation.responses).sort(),
+            ]),
+          ),
+        ]),
+      ),
+    ).toEqual({
+      '/_studio/v1/health': { get: ['200'] },
+      '/_studio/v1/charts': { get: ['200', '400', '500'] },
+      '/_studio/v1/charts/{id}': {
+        get: ['200', '404', '500'],
+        put: ['200', '400', '404', '409', '412', '413', '422', '500', '507'],
+        delete: ['204', '400', '404', '500', '507'],
+      },
+      '/_studio/v1/charts/{id}/meta': { get: ['200', '404', '500'] },
+      '/_studio/v1/charts/{id}/restore': { post: ['204', '404', '409', '500', '507'] },
+      '/_studio/v1/purge': { post: ['200', '400', '413', '415', '500', '507'] },
+    });
+    expect(doc.components.schemas).toHaveProperty('ChartMeta');
     expect(doc.components.schemas).toHaveProperty('Error');
   });
 });
 
-describe('notes', () => {
-  it('creates a note: 201, Location, and the logged request id', async () => {
-    const { app, requests } = testApp();
-    const res = await app.request('/v1/notes', jsonBody({ title: 'First', body: 'Hello' }));
-    expect(res.status).toBe(201);
-    const note = Note.parse(await res.json());
-    expect(note).toMatchObject({ title: 'First', body: 'Hello' });
-    expect(res.headers.get('location')).toBe(`/v1/notes/${note.id}`);
-    expect(requests()).toEqual([
-      expect.objectContaining({
-        level: 'info',
-        method: 'POST',
-        route: '/v1/notes',
-        status: 201,
-        requestId: res.headers.get('x-request-id'),
-      }),
-    ]);
-
-    const fetched = await app.request(`/v1/notes/${note.id}`);
-    expect(fetched.status).toBe(200);
-    expect(await fetched.json()).toEqual(note);
-  });
-
-  it('pages the list with limit and nextCursor', async () => {
-    const { app } = testApp();
-    for (const title of ['a', 'b', 'c']) await app.request('/v1/notes', jsonBody({ title }));
-    const first = NotePage.parse(await (await app.request('/v1/notes?limit=2')).json());
-    expect(first.items.map((note) => note.title)).toEqual(['a', 'b']);
-    expect(first.nextCursor).toBe(first.items[1]?.id);
-    const second = NotePage.parse(
-      await (await app.request(`/v1/notes?limit=2&cursor=${first.nextCursor}`)).json(),
-    );
-    expect(second.items.map((note) => note.title)).toEqual(['c']);
-    expect(second.nextCursor).toBeNull();
-  });
-
+describe('request ids', () => {
   it('keeps a supplied safe request id and replaces an unsafe one', async () => {
     const { app } = testApp();
     const kept = await app.request('/_studio/v1/health', {
@@ -100,73 +89,123 @@ describe('notes', () => {
 
 describe('errors', () => {
   it.each([
-    ['missing title', { body: 'no title' }, 'json.title'],
-    ['empty title', { title: '  ' }, 'json.title'],
-    ['unknown field', { title: 'x', extra: true }, 'json'],
-    ['wrong type', { title: 42 }, 'json.title'],
-  ])('POST /v1/notes with %s is the 400 envelope with issues', async (_, body, path) => {
+    ['unknown body field', { before: 1, extra: true }, 'json'],
+    ['missing cutoff', {}, 'json.before'],
+    ['wrong cutoff type', { before: 'one' }, 'json.before'],
+    ['null cutoff', { before: null }, 'json.before'],
+    ['wrong keep type', { before: 1, keep: 'chart' }, 'json.keep'],
+    ['invalid retained id', { before: 1, keep: ['bad_name'] }, 'json.keep.0'],
+  ])('purge with %s is the 400 envelope with issues', async (_, body, path) => {
     const { app } = testApp();
-    const res = await app.request('/v1/notes', jsonBody(body));
+    const res = await app.request('/_studio/v1/purge', jsonBody(body));
     const envelope = await expectEnvelope(res, 'bad_request');
-    expect(envelope.error.issues?.map((issue) => issue.path)).toContain(path);
-  });
-
-  it.each([
-    ['an unknown query key', '/v1/notes?sort=title'],
-    ['a limit out of range', '/v1/notes?limit=0'],
-    ['a malformed id', '/v1/notes/not-a-uuid'],
-  ])('%s is the 400 envelope', async (_, path) => {
-    const { app } = testApp();
-    await expectEnvelope(await app.request(path), 'bad_request');
-  });
-
-  it('malformed JSON is the 400 envelope', async () => {
-    const { app } = testApp();
-    const res = await app.request('/v1/notes', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: '{not json',
-    });
-    await expectEnvelope(res, 'bad_request');
-  });
-
-  it("a body that isn't JSON is the 415 envelope", async () => {
-    const { app } = testApp();
-    const res = await app.request('/v1/notes', {
-      method: 'POST',
-      headers: { 'content-type': 'text/plain' },
-      body: 'title=x',
-    });
-    await expectEnvelope(res, 'unsupported_media_type');
-  });
-
-  it('a body over the limit maps the store refusal to the 413 envelope with the core sentence', async () => {
-    const { app } = testApp({ maxBodyBytes: 64 });
-    const res = await app.request('/v1/notes', {
-      ...jsonBody({ title: 'x'.repeat(200) }),
-      headers: { 'content-type': 'application/json', 'x-request-id': 'over-limit' },
-    });
-    expect(res.status).toBe(413);
-    expect(res.headers.get('content-type')).toMatch(/^application\/json/);
-    expect(res.headers.get('x-request-id')).toBe('over-limit');
-    expect(ErrorEnvelope.parse(await res.json())).toEqual({
+    expect(envelope).toEqual({
       error: {
-        code: 'payload_too_large',
-        message: 'Choose a Studio project smaller than 20 MB.',
-        requestId: 'over-limit',
+        code: 'bad_request',
+        message: 'Invalid request.',
+        requestId: res.headers.get('x-request-id') ?? '',
+        issues: [{ path, message: expect.any(String) }],
       },
     });
   });
 
   it.each([
-    ['a missing note', 'GET', `/v1/notes/${MISSING_ID}`],
-    ['a wrong method', 'DELETE', '/v1/notes'],
-  ])('%s is the 404 envelope with one request record', async (_, method, path) => {
+    ['unknown query key', '/_studio/v1/charts?sort=title', 'query'],
+    ['invalid includeDeleted', '/_studio/v1/charts?includeDeleted=0', 'query.includeDeleted'],
+    ['missing deletion time', '/_studio/v1/charts/chart?', 'query.at'],
+    ['unknown deletion query', '/_studio/v1/charts/chart?at=1&x=1', 'query'],
+    ['empty deletion time', '/_studio/v1/charts/chart?at=', 'query.at'],
+    ['invalid deletion time', '/_studio/v1/charts/chart?at=NaN', 'query.at'],
+  ])('%s is the 400 envelope', async (_, path, issuePath) => {
+    const { app } = testApp();
+    const response = await app.request(path, {
+      method: path.includes('/chart?') ? 'DELETE' : 'GET',
+    });
+    const body = await expectEnvelope(response, 'bad_request');
+    expect(body.error.issues).toEqual([{ path: issuePath, message: expect.any(String) }]);
+  });
+
+  it('malformed JSON is the 400 envelope', async () => {
+    const { app } = testApp();
+    await expectEnvelope(
+      await app.request('/_studio/v1/purge', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{not json',
+      }),
+      'bad_request',
+    );
+  });
+
+  it("a purge body that isn't JSON is the 415 envelope", async () => {
+    const { app } = testApp();
+    await expectEnvelope(
+      await app.request('/_studio/v1/purge', {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' },
+        body: 'before=1',
+      }),
+      'unsupported_media_type',
+    );
+  });
+
+  it('a body over the limit maps the store refusal to the 413 envelope with the core sentence', async () => {
+    const { app } = testApp({ maxBodyBytes: 64 });
+    const res = await app.request('/_studio/v1/purge', {
+      ...jsonBody({ keep: ['x'.repeat(200)] }),
+      headers: { 'content-type': 'application/json', 'x-request-id': 'over-limit' },
+    });
+    expect([
+      res.status,
+      res.headers.get('content-type')?.split(';')[0],
+      res.headers.get('x-request-id') ?? '',
+      ErrorEnvelope.parse(await res.json()),
+    ]).toEqual([
+      413,
+      'application/json',
+      'over-limit',
+      {
+        error: {
+          code: 'payload_too_large',
+          message: 'Choose a Studio project smaller than 20 MB.',
+          requestId: 'over-limit',
+        },
+      },
+    ]);
+  });
+
+  it('a missing chart passes through onError with the 404 envelope and one request record', async () => {
     const { app, requests } = testApp();
-    const res = await app.request(path, { method });
-    await expectEnvelope(res, 'not_found');
-    expect(requests()).toHaveLength(1);
-    expect(requests()[0]).toMatchObject({ status: 404 });
+    const response = await app.request('/_studio/v1/charts/chart-1');
+    expect([response.status, ErrorEnvelope.parse(await response.json())]).toEqual([
+      404,
+      {
+        error: {
+          code: 'not_found',
+          message: 'There is no chart chart-1.',
+          id: 'chart-1',
+          requestId: response.headers.get('x-request-id') ?? '',
+        },
+      },
+    ]);
+    expect(requests()).toEqual([
+      {
+        level: 'info',
+        time: expect.any(String),
+        msg: 'request',
+        requestId: response.headers.get('x-request-id'),
+        method: 'GET',
+        route: '/_studio/v1/charts/:id',
+        status: 404,
+        durationMs: expect.any(Number),
+      },
+    ]);
+  });
+
+  it('a wrong method is the 404 envelope with one request record', async () => {
+    const { app, requests } = testApp();
+    await expectEnvelope(await app.request('/_studio/v1/charts', { method: 'POST' }), 'not_found');
+    expect(requests()).toEqual([expect.objectContaining({ method: 'POST', status: 404 })]);
   });
 
   it('an unknown page path serves the fixture editor with its server tag', async () => {
@@ -182,22 +221,35 @@ describe('errors', () => {
     expect(requests()).toEqual([expect.objectContaining({ method: 'GET', status: 200 })]);
   });
 
-  it('a thrown defect is a generic 500; the log has its class, not its message', async () => {
-    const failing: NotesStore = {
-      list: () => Promise.reject(new TypeError('db password=hunter2\ncontinued-secret')),
-      get: () => Promise.reject(new Error('unused')),
-      create: () => Promise.reject(new Error('unused')),
+  it('a thrown defect is a generic 500; the log has class and cause code without either message', async () => {
+    const failing = {
+      ...createMemoryStore(),
+      list: () =>
+        Promise.reject(
+          new TypeError('db password=hunter2\ncontinued-secret', {
+            cause: Object.assign(new Error('secret'), { code: 'EACCES' }),
+          }),
+        ),
     };
-    const { app, records } = testApp({ notes: failing });
-    const res = await app.request('/v1/notes');
+    const { app, records } = testApp({ store: failing });
+    const res = await app.request('/_studio/v1/charts');
+    expect(await res.clone().text()).not.toContain('secret');
     const envelope = await expectEnvelope(res, 'internal');
     expect(JSON.stringify(envelope)).not.toContain('hunter2');
-    const logged = records.find((record) => record.msg === 'unhandled error');
-    expect(logged).toMatchObject({
-      errorClass: 'TypeError',
-      requestId: envelope.error.requestId,
-    });
+    const logged = records.filter((record) => record.msg === 'unhandled error');
+    expect(logged).toEqual([
+      {
+        level: 'error',
+        time: expect.any(String),
+        msg: 'unhandled error',
+        errorClass: 'TypeError',
+        causeClass: 'Error',
+        causeCode: 'EACCES',
+        requestId: envelope.error.requestId,
+        stack: expect.stringMatching(/at /),
+      },
+    ]);
     expect(JSON.stringify(records)).not.toContain('hunter2');
-    expect(JSON.stringify(records)).not.toContain('continued-secret');
+    expect(JSON.stringify(records)).not.toContain('secret');
   });
 });
