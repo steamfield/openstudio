@@ -11,7 +11,8 @@
     "lint": "biome check apps packages",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:server": "bun test apps/api"
+    "test:server": "bun test apps/api",
+    "dev:local": "bun apps/api/src/main.ts local --dev-proxy http://127.0.0.1:6007"
   },
   "devDependencies": {
     "@openstudio/core": "workspace:*",

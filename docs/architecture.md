@@ -8,12 +8,14 @@ loaded by `apps/web/index.html`. The root scripts build, check and test the work
 | Workspace | Holds | May import |
 | --- | --- | --- |
 | `apps/web` (`@openstudio/web`) | Editor, browser storage, UI, Vite config and browser tests | Packages by name, such as `@openstudio/core/project` and `@openstudio/mount` |
+| `apps/api` (`@opendata-ai/openstudio`) | The local-mode server (RFC 16): Hono on `Bun.serve`, its guards, routes, file store and CLI; tests run under `bun test` | `@openstudio/library` and `@openstudio/core` by name; nothing of `apps/`. `Bun.*` only in `src/main.ts` and `src/server.ts` |
+| `packages/library` (`@openstudio/library`) | The chart store contract shared by the editor and the server: `ChartStore` types, store errors, the memory store, chart records and thumbnails, the chart id rule, and the shared contract suite in `test/` | `@openstudio/core` and OpenChart; no browser globals; nothing of `apps/` |
 | `packages/mount` (`@openstudio/mount`) | React-free chart, table and map mounting, reader lifecycle and image export | `@openstudio/core` and OpenChart; nothing of `apps/` |
 | `packages/core` (`@openstudio/core`) | Pure domain in `src/`, sample charts in `samples/`, shared core test fixtures in `test/` | Nothing of ours outside this package; OpenChart core and engine, d3-dsv; samples also world-atlas |
 | `packages/embed` (`@openstudio/embed`) | Standalone embed runtime, classic iframe loader and separate build script | `@openstudio/mount`, `@openstudio/core` and OpenChart; nothing of `apps/` |
 | Repo root | Workspace manifest and catalog, shared TypeScript options, Vitest projects, Playwright, `e2e/` and QA scripts | Workspaces needed by tooling |
 
-Nothing imports from `apps/`, except that the root `e2e/` suite may import the editor's test helpers in `apps/web/src/test/`. App code reaches core, samples and shared fixtures through
+No app imports another app, and packages import no app. Nothing imports from `apps/`, except that the root `e2e/` suite may import the editor's test helpers in `apps/web/src/test/`. App code reaches core, samples and shared fixtures through
 `@openstudio/core/<path>`; relative paths stay within a package. Core exports TypeScript
 source and needs no build step. `APP_VERSION` reads `packages/core/package.json`.
 Every workspace carries the root's version. Core tests may also import Vitest,

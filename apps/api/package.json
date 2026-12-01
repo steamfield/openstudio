@@ -13,7 +13,9 @@
     "hono": "catalog:",
     "@hono/zod-openapi": "catalog:",
     "zod": "catalog:",
-    "pino": "catalog:"
+    "pino": "catalog:",
+    "@openstudio/library": "workspace:*",
+    "@openstudio/core": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "catalog:"

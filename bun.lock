@@ -28,6 +28,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@hono/zod-openapi": "catalog:",
+        "@openstudio/core": "workspace:*",
+        "@openstudio/library": "workspace:*",
         "hono": "catalog:",
         "pino": "catalog:",
         "zod": "catalog:",
@@ -44,6 +46,7 @@
         "@opendata-ai/openchart-engine": "catalog:",
         "@opendata-ai/openchart-vanilla": "catalog:",
         "@openstudio/core": "workspace:*",
+        "@openstudio/library": "workspace:*",
         "@openstudio/mount": "workspace:*",
         "d3-dsv": "catalog:",
         "fflate": "catalog:",
@@ -99,6 +102,19 @@
       "devDependencies": {
         "@vitest/browser-playwright": "catalog:",
         "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/library": {
+      "name": "@openstudio/library",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opendata-ai/openchart-core": "catalog:",
+        "@opendata-ai/openchart-vanilla": "catalog:",
+        "@openstudio/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "catalog:",
         "vitest": "catalog:",
       },
     },
@@ -208,6 +224,8 @@
     "@openstudio/core": ["@openstudio/core@workspace:packages/core"],
 
     "@openstudio/embed": ["@openstudio/embed@workspace:packages/embed"],
+
+    "@openstudio/library": ["@openstudio/library@workspace:packages/library"],
 
     "@openstudio/mount": ["@openstudio/mount@workspace:packages/mount"],
 
