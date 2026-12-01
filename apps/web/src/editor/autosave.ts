@@ -5,6 +5,7 @@
 
 import { ImportRefusedError } from '@openstudio/core/errors';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import { chartTitle } from '@openstudio/library/chart-record';
 import {
   type Dispatch,
   type RefObject,
@@ -12,22 +13,33 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
-import { chartTitle } from '../charts/chart-record';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
+import { onStoreReconnect } from '../charts/library-events';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
 
 /** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;
 
-function reportSave(dispatch: Dispatch<EditorAction>, saved: SaveResult): void {
-  if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
+function reportSave(
+  dispatch: Dispatch<EditorAction>,
+  saved: SaveResult,
+  session: ChartSession,
+): void {
+  if (saved.status === 'stopped') dispatch({ type: 'saveStopped' });
+  else if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
   else if (saved.status === 'conflict')
-    dispatch({ type: 'saveConflicted', current: saved.current });
-  else dispatch({ type: 'saveFailed', kind: saved.status, message: saved.message });
+    dispatch({ type: 'saveConflicted', current: saved.current, location: session.location });
+  else
+    dispatch({
+      type: 'saveFailed',
+      kind: saved.status,
+      message: saved.message,
+    });
 }
 
 /** The project as a download offer, or undefined when it cannot be serialized. */
@@ -72,6 +84,12 @@ interface SaveAttempt {
   completion: Promise<boolean>;
 }
 
+interface OutsideReload {
+  session: ChartSession;
+  project: StudioProject;
+  completion: PromiseWithResolvers<boolean>;
+}
+
 function useChartSave(
   session: ChartSession | null,
   latestState: RefObject<EditorState>,
@@ -80,14 +98,29 @@ function useChartSave(
   const currentSession = useRef<ChartSession | null>(null);
   const savedProject = useRef<StudioProject | null>(null);
   const writing = useRef<SaveAttempt | null>(null);
+  const stoppedOverwrite = useRef(false);
+  const pendingReload = useRef<OutsideReload | null>(null);
+  const [reloadAttempt, setReloadAttempt] = useState<OutsideReload | null>(null);
   useLayoutEffect(() => {
     currentSession.current = session;
     savedProject.current = latestState.current.history.present;
     writing.current = null;
+    stoppedOverwrite.current = false;
     return () => {
       currentSession.current = null;
+      pendingReload.current?.completion.resolve(false);
+      pendingReload.current = null;
     };
   }, [session, latestState]);
+  useLayoutEffect(() => {
+    if (!reloadAttempt || pendingReload.current !== reloadAttempt) return;
+    const applied =
+      currentSession.current === reloadAttempt.session &&
+      latestState.current.history.present === reloadAttempt.project;
+    if (applied) savedProject.current = reloadAttempt.project;
+    pendingReload.current = null;
+    reloadAttempt.completion.resolve(applied);
+  }, [reloadAttempt, latestState]);
 
   const write = useCallback(
     async (overwrite = false) => {
@@ -101,12 +134,17 @@ function useChartSave(
       const completion = (overwrite ? session.overwrite(project) : session.save(project)).then(
         (saved) => {
           const latest = writing.current?.completion === completion;
-          if (latest) writing.current = null;
+          if (latest) {
+            writing.current = null;
+            stoppedOverwrite.current = saved.status === 'stopped' && overwrite;
+          }
           if (currentSession.current === session) {
-            if (saved.status !== 'saved') reportSave(dispatch, saved);
+            if (saved.status !== 'stopped') dispatch({ type: 'storeResumed' });
+            if (saved.status !== 'saved') reportSave(dispatch, saved, session);
             else if (latest) {
               savedProject.current = project;
-              if (latestState.current.history.present === project) reportSave(dispatch, saved);
+              if (latestState.current.history.present === project)
+                reportSave(dispatch, saved, session);
             }
           }
           return saved.status === 'saved';
@@ -124,6 +162,33 @@ function useChartSave(
       session !== null &&
       (writing.current !== null || savedProject.current !== latestState.current.history.present),
     [session, latestState],
+  );
+  useEffect(() => {
+    if (!session) return;
+    return session.followChanges({
+      hasUnsavedEdits,
+      reload(project) {
+        const base = latestState.current.history.present;
+        const attempt = { session, project, completion: Promise.withResolvers<boolean>() };
+        pendingReload.current = attempt;
+        // A local update guarantees a commit even when the reducer rejects the action unchanged.
+        setReloadAttempt(attempt);
+        dispatch({ type: 'outsideChartChanged', project, base });
+        return attempt.completion.promise;
+      },
+    });
+  }, [session, hasUnsavedEdits, dispatch, latestState]);
+  useEffect(
+    () =>
+      onStoreReconnect(() => {
+        if (!latestState.current.storeStopped) return;
+        if (hasUnsavedEdits()) void write(stoppedOverwrite.current);
+        else {
+          dispatch({ type: 'storeResumed' });
+          dispatch({ type: 'saveSucceeded' });
+        }
+      }),
+    [latestState, write, hasUnsavedEdits, dispatch],
   );
   const pendingWrite = useCallback(() => writing.current?.completion ?? null, []);
   return { write, hasUnsavedEdits, pendingWrite };
@@ -195,8 +260,9 @@ export function useAutosave(
     if (!session || !latestState.current.autosaveArmed || access !== 'owner') return;
     dispatch({ type: 'saveScheduled' });
     const flush = () => {
-      if (timer.current === scheduled && latestState.current.history.present === present)
-        void save();
+      if (timer.current !== scheduled || latestState.current.history.present !== present) return;
+      if (hasUnsavedEdits()) void save();
+      else dispatch({ type: 'saveSucceeded' });
     };
     const saveUnsaved = () => {
       if (hasUnsavedEdits()) void save();

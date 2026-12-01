@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { announceLibraryChange, LIBRARY_CHANNEL, onLibraryChange } from './library-events';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  announceChartWrite,
+  announceFolderChanged,
+  announceLibraryChange,
+  LIBRARY_CHANNEL,
+  onFolderChanged,
+  onLibraryChange,
+} from './library-events';
 
 describe('library events', () => {
   afterEach(() => {
@@ -26,7 +33,7 @@ describe('library events', () => {
       // flush messages ahead of it have already been delivered and ignored.
       sender.postMessage({ type: 'flush', id: 'chart-42' });
       sender.postMessage({ type: 'flushed', id: 'chart-42' });
-      sender.postMessage({ type: 'changed', id: 'chart-99' });
+      sender.postMessage({ type: 'changed', id: 'chart-99', revision: 3 });
       await vi.waitFor(() => expect(received).toEqual(['chart-99']));
     } finally {
       sender.close();
@@ -53,12 +60,108 @@ describe('library events', () => {
     }
   });
 
-  it('no-ops without throwing when BroadcastChannel is unavailable', () => {
+  it('still delivers locally when BroadcastChannel is unavailable', () => {
     vi.stubGlobal('BroadcastChannel', undefined);
     const received: string[] = [];
     const unsubscribe = onLibraryChange((id) => received.push(id));
     expect(() => announceLibraryChange('chart-1')).not.toThrow();
     expect(() => unsubscribe()).not.toThrow();
-    expect(received).toEqual([]);
+    expect(received).toEqual(['chart-1']);
   });
+});
+
+it('carries known and unknown revisions and ignores malformed changes and chart-lock messages', async () => {
+  const received: { id: string; revision: number | null }[] = [];
+  onTestFinished(onLibraryChange((id, revision) => received.push({ id, revision })));
+  const sender = new BroadcastChannel(LIBRARY_CHANNEL);
+  onTestFinished(() => sender.close());
+  for (const revision of ['2', -1, 0, 1.5, {}, NaN]) {
+    sender.postMessage({ type: 'changed', id: 'chart-1', revision });
+  }
+  sender.postMessage({ type: 'changed', id: 'legacy-chart' });
+  sender.postMessage({ type: 'flush', id: 'chart-1' });
+  sender.postMessage({ type: 'flushed', id: 'chart-1' });
+  sender.postMessage({ type: 'changed', id: 'chart-1', revision: 7 });
+  sender.postMessage({ type: 'changed', id: 'chart-2', revision: null });
+  await vi.waitFor(() =>
+    expect(received).toEqual([
+      { id: 'legacy-chart', revision: null },
+      { id: 'chart-1', revision: 7 },
+      { id: 'chart-2', revision: null },
+    ]),
+  );
+  const messages: unknown[] = [];
+  sender.addEventListener('message', (event) => messages.push(event.data));
+  announceLibraryChange('chart-3', 8);
+  announceLibraryChange('chart-4');
+  await vi.waitFor(() =>
+    expect(messages).toEqual([
+      { type: 'changed', id: 'chart-3', revision: 8, sender: expect.any(String) },
+      { type: 'changed', id: 'chart-4', revision: null, sender: expect.any(String) },
+    ]),
+  );
+  expect(received).toEqual([
+    { id: 'legacy-chart', revision: null },
+    { id: 'chart-1', revision: 7 },
+    { id: 'chart-2', revision: null },
+    { id: 'chart-3', revision: 8 },
+    { id: 'chart-4', revision: null },
+  ]);
+});
+
+it('a refused local listener cannot turn a landed write into a failure or stop other listeners', async () => {
+  onTestFinished(
+    onLibraryChange(() => {
+      throw new Error('Listener failed.');
+    }),
+  );
+  const received: unknown[] = [];
+  onTestFinished(onLibraryChange((id, revision) => received.push({ id, revision })));
+  expect(() => announceLibraryChange('chart-1', 2)).not.toThrow();
+  expect(received).toEqual([{ id: 'chart-1', revision: 2 }]);
+});
+
+it('folder writes stay local while browser writes and stream events are broadcast once', async () => {
+  const messages: unknown[] = [];
+  const local: unknown[] = [];
+  const channel = new BroadcastChannel(LIBRARY_CHANNEL);
+  onTestFinished(() => channel.close());
+  channel.addEventListener('message', ({ data }) => messages.push(data));
+  onTestFinished(onLibraryChange((id, revision) => local.push({ id, revision })));
+  announceChartWrite('folder-chart', 2, { kind: 'folder', path: '/charts' });
+  announceChartWrite('browser-chart', 3, { kind: 'browser' });
+  announceLibraryChange('folder-chart', 2);
+  await vi.waitFor(() =>
+    expect(messages).toEqual([
+      { type: 'changed', id: 'browser-chart', revision: 3, sender: expect.any(String) },
+      { type: 'changed', id: 'folder-chart', revision: 2, sender: expect.any(String) },
+    ]),
+  );
+  expect(local).toEqual([
+    { id: 'folder-chart', revision: 2 },
+    { id: 'browser-chart', revision: 3 },
+    { id: 'folder-chart', revision: 2 },
+  ]);
+});
+
+it('folder switches stay local and foreign folder switches cannot stop this tab', async () => {
+  const notices: string[] = [];
+  const messages: unknown[] = [];
+  const channel = new BroadcastChannel(LIBRARY_CHANNEL);
+  onTestFinished(() => channel.close());
+  channel.addEventListener('message', ({ data }) => messages.push(data));
+  onTestFinished(onFolderChanged(() => notices.push('folder changed here')));
+  announceFolderChanged();
+  announceLibraryChange('barrier', 1);
+  await vi.waitFor(() =>
+    expect(messages).toEqual([
+      { type: 'changed', id: 'barrier', revision: 1, sender: expect.any(String) },
+    ]),
+  );
+  const delivered: string[] = [];
+  onTestFinished(onLibraryChange((id) => delivered.push(id)));
+  channel.postMessage({ type: 'folder-changed' });
+  channel.postMessage({ type: 'changed', id: 'foreign-barrier', revision: 1 });
+  await vi.waitFor(() => expect(delivered).toEqual(['foreign-barrier']));
+  expect(notices).toEqual(['folder changed here']);
 });

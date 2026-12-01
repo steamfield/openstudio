@@ -3,18 +3,20 @@ import '../styles/app.css';
 import { newProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import { recordFor } from '@openstudio/library/chart-record';
 import { deleteDB } from 'idb';
 import { expect, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { App } from '../app/App';
 import { chartHash, DEFAULT_ROUTE, parseAppRoute } from '../app/routes';
-import { recordFor } from '../charts/chart-record';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { THEMES_DB } from '../store/open-theme-store';
+import { localServer } from './local-server';
 import { seedThemes } from './storage';
 
 interface StudioOptions {
+  store?: 'local';
   hash?: string;
   project?: StudioProject;
   charts?: StudioProject[];
@@ -30,12 +32,14 @@ function setHash(hash: string): void {
 
 /** Mounts the real app over an isolated library seeded with the supplied charts. */
 export async function renderStudio({
+  store: storeMode,
   hash,
   project = newProject(structuredClone(revenueSpec)),
   charts = [],
   themes,
   viewport = { width: 1280, height: 900 },
 }: StudioOptions = {}) {
+  const local = storeMode === 'local' ? await localServer() : undefined;
   onTestFinished(async () => {
     await cleanup();
     await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
@@ -46,17 +50,24 @@ export async function renderStudio({
   await Promise.all([deleteDB(LIBRARY_DB), deleteDB(THEMES_DB)]);
   if (themes) await seedThemes(themes);
   const { store } = await openStore();
+  async function seed(project: StudioProject, now: number) {
+    const body = serializeProject(project);
+    const meta = recordFor(project, null, now);
+    if (!local) return store.put({ meta, body });
+    const response = await local.request(`/charts/${meta.id}`, {
+      method: 'PUT',
+      headers: { 'If-None-Match': '*', 'Content-Type': 'text/plain' },
+      body,
+    });
+    if (!response.ok)
+      throw new Error(`Could not seed local chart ${meta.id}: HTTP ${response.status}.`);
+    return meta;
+  }
   const now = Date.now();
   for (const [index, extra] of charts.entries()) {
-    await store.put({
-      meta: recordFor(extra, null, now - charts.length + index),
-      body: serializeProject(extra),
-    });
+    await seed(extra, now - charts.length + index);
   }
-  const { id } = await store.put({
-    meta: recordFor(project, null, now),
-    body: serializeProject(project),
-  });
+  const { id } = await seed(project, now);
   const route = hash === undefined ? null : parseAppRoute(hash);
   if (route?.name === 'legacy') setHash(chartHash(id, route.route));
   else setHash(hash ?? chartHash(id, DEFAULT_ROUTE));
@@ -67,5 +78,5 @@ export async function renderStudio({
     .element(studio.getByText('Opening your charts', { exact: true }))
     .not.toBeInTheDocument();
   await document.fonts.ready;
-  return { ...studio, userEvent };
+  return { ...studio, userEvent, ...(local ? { local } : {}) };
 }

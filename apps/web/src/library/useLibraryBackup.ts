@@ -1,6 +1,9 @@
 /** Runs the library's Back up all download and Import projects upload and words their notices. */
 
+import type { StoreLocation } from '@openstudio/library/location';
+import type { ChartRecord, ChartStore } from '@openstudio/library/types';
 import { useState } from 'react';
+import { useChartStore } from '../app/StoreProvider';
 import { backupName, backupZips } from '../charts/backup';
 import {
   MAX_IMPORT_FILES,
@@ -12,7 +15,6 @@ import {
   type ImportProjectFile,
   importProjectFiles,
 } from '../charts/import-projects';
-import type { ChartRecord, ChartStore } from '../store/types';
 import { type BackupFeedback, importFeedback, plainFeedback } from './backup-notice';
 import { downloadBytes } from './library-download';
 
@@ -49,7 +51,11 @@ async function readLiveRecords(store: ChartStore): Promise<ChartRecord[]> {
   return records;
 }
 
-async function importSelectedFiles(store: ChartStore, files: File[]): Promise<BackupFeedback> {
+async function importSelectedFiles(
+  store: ChartStore,
+  files: File[],
+  location: StoreLocation,
+): Promise<BackupFeedback> {
   if (files.length > MAX_IMPORT_FILES) {
     return plainFeedback(
       'danger',
@@ -59,7 +65,7 @@ async function importSelectedFiles(store: ChartStore, files: File[]): Promise<Ba
   }
   const { payloads, readFailures } = await readSelectedFiles(files);
   const imported = payloads.length
-    ? await importProjectFiles(store, payloads, Date.now())
+    ? await importProjectFiles(store, payloads, Date.now(), location)
     : { created: [], failed: [] };
   return importFeedback({
     created: imported.created,
@@ -72,6 +78,7 @@ async function importSelectedFiles(store: ChartStore, files: File[]): Promise<Ba
  * all, and imports chosen files, keeping one notice.
  */
 export function useLibraryBackup(store: ChartStore, refresh: () => void) {
+  const { location } = useChartStore();
   const [feedback, setFeedback] = useState<BackupFeedback | null>(null);
   const [isBackingUp, setBackingUp] = useState(false);
   const [isImporting, setImporting] = useState(false);
@@ -100,7 +107,7 @@ export function useLibraryBackup(store: ChartStore, refresh: () => void) {
     setImporting(true);
     setFeedback(null);
     try {
-      setFeedback(await importSelectedFiles(store, files));
+      setFeedback(await importSelectedFiles(store, files, location));
     } catch (cause) {
       console.error('Could not import projects.', cause);
       setFeedback(

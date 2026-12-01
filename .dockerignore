@@ -1,0 +1,25 @@
+# Allow only build inputs; never send local state, caches, dependencies or secrets.
+**
+!package.json
+!bun.lock
+!tsconfig.base.json
+!apps/
+!apps/*/
+!apps/*/package.json
+!apps/api/README.md
+!apps/api/src/**
+!apps/api/scripts/build.ts
+!apps/web/index.html
+!apps/web/vite.config.ts
+!apps/web/embed-assets.ts
+!apps/web/src/**
+!apps/web/public/**
+!packages/
+!packages/*/
+!packages/*/package.json
+!packages/*/src/**
+!packages/core/samples/**
+!packages/embed/scripts/**
+**/*.test.ts
+**/*.test.tsx
+**/test/**

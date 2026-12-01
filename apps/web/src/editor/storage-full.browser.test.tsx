@@ -1,13 +1,13 @@
 /** The editor's storage failure messages and recovery actions. */
 
 import { serializeProject } from '@openstudio/core/project';
+import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react/pure';
 import { RecoveryBoundary } from '../app/RecoveryBoundary';
 import { parseAppRoute } from '../app/routes';
 import { StoreProvider } from '../app/StoreProvider';
 import { openStore } from '../store/open-store';
-import { titledChart } from '../test/chart-fixtures';
 import { readAs } from '../test/data-step';
 import { captureProjectDownload, renameDocument } from '../test/document-menu';
 import { failChartWrites, restoreChartWrites } from '../test/storage';

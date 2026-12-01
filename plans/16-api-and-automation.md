@@ -7,7 +7,8 @@
 > **Depends on:** 20 (operations), 03 (store interface). The local mode shell ships first (since 2026-11-30 the assistant holds its key in the browser, so RFC 19 no longer waits on it); the MCP tools follow the assistant and use its evaluation set; the multi-user API and remote MCP also need 12 and 13.
 > **Technical RFC:** [local mode](technical/16-local-mode.md) (phase 1 part only; DRAFT 2026-11-30)
 > **Size:** L
-> **Design boards:** none yet on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z). Add boards there before interface work starts.
+> **Execution plan:** [sprint-local-mode.md](sprint-local-mode.md) (local mode only)
+> **Design boards:** `LocalMode` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) (local mode). The connection, token and tool-result screens get boards before that interface work starts.
 
 ## TL;DR
 

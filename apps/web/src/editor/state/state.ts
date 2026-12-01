@@ -21,11 +21,13 @@ import {
 import type { RepeatRetry } from '@openstudio/core/operations/repeat-fixes';
 import { newProject, type StudioProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { StoreLocation } from '@openstudio/library/location';
+import type { ChartMeta } from '@openstudio/library/types';
 import type { EditorRoute, VisualizeTab } from '../../app/routes';
-import type { ChartMeta } from '../../store/types';
+import { OUTSIDE_EDIT_UNDO } from '../../charts/store-words';
 import { canvasReducers } from './canvasReducers';
 import { overlayReducers } from './overlayReducers';
-import { partReducers } from './selection';
+import { partAfterHistory, partReducers } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
 
 /** Which rows the Data step shows: the source as imported, or the prepared rows the chart plots. */
@@ -86,6 +88,8 @@ export interface EditorState {
   autosaveArmed: boolean;
   /** The chart's save state as the top bar shows it. */
   saveStatus: SaveStatus;
+  /** Whether the local server has stopped answering store requests. */
+  storeStopped: boolean;
   /** The active save failure, retained while a retry is pending. */
   saveFailureKind: SaveFailureKind | null;
   /** The time of the first edit not yet saved, or null when everything is saved. */
@@ -157,6 +161,7 @@ export function initialEditorState(): EditorState {
     history: { past: [], present: newProject(revenueSpec), future: [] },
     autosaveArmed: false,
     saveStatus: 'idle',
+    storeStopped: false,
     saveFailureKind: null,
     unsavedSince: null,
     access: 'owner',
@@ -195,6 +200,7 @@ export type EditorAction =
       revision: number;
       unavailableReason?: string | null;
     }
+  | { type: 'outsideChartChanged'; project: StudioProject; base: StudioProject }
   | { type: 'operationApplied'; project: StudioProject; label: string; group?: string }
   | { type: 'editGroupClosed' }
   | { type: 'undone' }
@@ -233,10 +239,13 @@ export type EditorAction =
       repeats?: EditorNotice['repeats'];
     }
   | { type: 'noticeDismissed' }
+  | { type: 'storeStopped' }
+  | { type: 'storeResumed' }
   | { type: 'saveScheduled' }
   | { type: 'saveSucceeded' }
+  | { type: 'saveStopped' }
   | { type: 'saveFailed'; kind: SaveFailureKind; message: string }
-  | { type: 'saveConflicted'; current: ChartMeta }
+  | { type: 'saveConflicted'; current: ChartMeta; location: StoreLocation }
   | { type: 'chartLockLost' }
   | { type: 'chartLockGained' }
   | { type: 'routeChanged'; route: EditorRoute };
@@ -262,15 +271,23 @@ function applyHistory(state: EditorState, history: NamedHistory): EditorState {
 function restoreHistory(state: EditorState, history: NamedHistory): EditorState {
   const next = applyHistory(state, history);
   if (next === state) return state;
-  return { ...next, tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec) };
+  return {
+    ...next,
+    tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec),
+    selectedPart: partAfterHistory(next.selectedPart, history.present.spec),
+  };
 }
 
-/** Edits arm autosave so the provider saves the present they produce. */
-const documentReducers = {
-  chartOpened: (state, { project, unavailableReason = null }) => ({
+function openedProject(
+  state: EditorState,
+  project: StudioProject,
+  unavailableReason: string | null,
+): EditorState {
+  return {
     ...state,
     history: { past: [], present: project, future: [] },
     autosaveArmed: false,
+    storeStopped: false,
     saveStatus: 'saved',
     saveFailureKind: null,
     unsavedSince: null,
@@ -290,7 +307,35 @@ const documentReducers = {
     notice: unavailableReason
       ? { tone: 'danger', message: unavailableReason, source: 'save', kind: 'failed' }
       : null,
-  }),
+  };
+}
+
+/** Edits arm autosave so the provider saves the present they produce. */
+const documentReducers = {
+  chartOpened: (state, { project, unavailableReason = null }) =>
+    openedProject(state, project, unavailableReason),
+  outsideChartChanged: (state, { project, base }) => {
+    if (state.history.present !== base || state.unsavedSince !== null) return state;
+    return {
+      ...state,
+      history:
+        state.access === 'viewer'
+          ? { past: [], present: project, future: [] }
+          : {
+              ...recordOperation(state.history, project, OUTSIDE_EDIT_UNDO),
+              // Equal outside projects must still become the saved snapshot autosave tracks.
+              present: project,
+            },
+      patch: null,
+      dialog: state.dialog === 'fix' ? null : state.dialog,
+      saveStatus: 'saved',
+      saveFailureKind: null,
+      unsavedSince: null,
+      autosaveArmed: false,
+      tableColumn: selectionAfterHistory(state.tableColumn, project.spec),
+      selectedPart: partAfterHistory(state.selectedPart, project.spec),
+    };
+  },
   operationApplied: (state, { project, label, group }) =>
     applyHistory(state, recordOperation(state.history, project, label, group)),
   editGroupClosed: (state) => {
@@ -320,6 +365,8 @@ const inspectorReducers = {
 } satisfies Partial<ActionReducers>;
 
 const reducers: ActionReducers = {
+  storeStopped: (state) => (state.storeStopped ? state : { ...state, storeStopped: true }),
+  storeResumed: (state) => (state.storeStopped ? { ...state, storeStopped: false } : state),
   ...documentReducers,
   ...inspectorReducers,
   ...canvasReducers,

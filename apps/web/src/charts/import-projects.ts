@@ -2,8 +2,9 @@
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { parseProject, type StudioProject } from '@openstudio/core/project';
-import { StoreFullError, StoreUnavailableError } from '../store/errors';
-import type { ChartMeta, ChartStore } from '../store/types';
+import { StoreFullError, StoreUnavailableError } from '@openstudio/library/errors';
+import type { StoreLocation } from '@openstudio/library/location';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { type ArchiveContents, isZipName, readZipArchive } from './import-archive';
 import {
   emptyBudget,
@@ -13,7 +14,7 @@ import {
   reserveBudget,
 } from './import-limits';
 import { insertChart } from './library-actions';
-import { announceLibraryChange } from './library-events';
+import { announceChartWrite } from './library-events';
 
 const INVALID_JSON = 'Not valid JSON.';
 const INVALID_UTF8 = 'File is not valid UTF-8 text.';
@@ -120,6 +121,7 @@ export async function importProjectFiles(
   store: ChartStore,
   files: ImportProjectFile[],
   now: number,
+  location: StoreLocation,
 ): Promise<ImportProjectsResult> {
   if (files.length > MAX_IMPORT_FILES) {
     return { created: [], failed: [{ name: `${files.length} files`, reason: FILE_COUNT_LIMIT }] };
@@ -137,7 +139,8 @@ export async function importProjectFiles(
       }
     }
   } finally {
-    if (result.created.length > 0) announceLibraryChange(result.created[0].id);
+    if (result.created.length > 0)
+      announceChartWrite(result.created[0].id, result.created[0].revision, location);
   }
   return result;
 }

@@ -1,13 +1,13 @@
 /** IndexedDB chart storage, with metadata and bodies in separate object stores. */
 
-import type { IDBPDatabase, IDBPTransaction } from 'idb';
 import {
   ChartNotFoundError,
   StaleWriteError,
   StoreFullError,
   StoreUnavailableError,
-} from './errors';
-import type { ChartMeta, ChartStore } from './types';
+} from '@openstudio/library/errors';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
+import type { IDBPDatabase, IDBPTransaction } from 'idb';
 
 type Mode = 'readonly' | 'readwrite';
 type StoreName = 'meta' | 'bodies';

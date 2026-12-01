@@ -1,24 +1,25 @@
 /** Opens stored charts and serializes the writes from one editor. */
 
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
-import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
-import { NewerProjectError } from '@openstudio/core/project-format/version';
+import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
-import { StaleWriteError, StoreFullError, StoreUnavailableError } from '../store/errors';
+import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
+import {
+  StaleWriteError,
+  StoreFolderChangedError,
+  StoreFullError,
+  StoreStoppedError,
+} from '@openstudio/library/errors';
+import type { StoreLocation } from '@openstudio/library/location';
+import { type ReadChartResult, readChart } from '@openstudio/library/read-chart';
+import { thumbnailFor } from '@openstudio/library/thumbnail';
+import type { ChartMeta, ChartStore } from '@openstudio/library/types';
 import { requestPersistence } from '../store/persistence';
-import type { ChartMeta, ChartRecord, ChartStore } from '../store/types';
-import { recordFor, withThumbnail } from './chart-record';
-import { announceLibraryChange } from './library-events';
-import { thumbnailFor } from './thumbnail';
-
-const UNREADABLE_CHART = "This chart's file is damaged and cannot be opened here.";
-const DELETED_CHART = 'This chart was deleted in another tab.';
+import { announceChartWrite, onLibraryChange, onStoreReconnect } from './library-events';
+import { storeWords } from './store-words';
 
 /** The outcome of trying to open one chart from the library. */
-export type OpenedChart =
-  | { status: 'ready'; id: string; project: StudioProject; revision: number }
-  | { status: 'damaged' | 'newer'; id: string; raw: string; reason: string }
-  | { status: 'missing'; id: string };
+export type OpenedChart = ReadChartResult | { status: 'missing'; id: string };
 
 /**
  * Reads and migrates one chart without writing back to the library.
@@ -30,37 +31,21 @@ export async function openChart(store: ChartStore, id: string): Promise<OpenedCh
   return readChart(record);
 }
 
-/** Why a chart cannot be read: a format refusal's own sentence, else the fixed one, logging a bug. */
-function damagedReason(error: unknown): string {
-  if (error instanceof ProjectFormatError || error instanceof ImportRefusedError)
-    return error.message;
-  if (!(error instanceof SyntaxError)) console.error('Could not read the chart.', error);
-  return UNREADABLE_CHART;
-}
-
-function readChart(record: ChartRecord): Exclude<OpenedChart, { status: 'missing' }> {
-  const { meta, body: raw } = record;
-  const { id } = meta;
-  try {
-    const project = parseProject(raw);
-    if (meta.status === 'ok') return { status: 'ready', id, project, revision: meta.revision };
-    return { status: meta.status, id, raw, reason: meta.statusReason ?? UNREADABLE_CHART };
-  } catch (error) {
-    if (error instanceof NewerProjectError)
-      return { status: 'newer', id, raw, reason: error.message };
-    return { status: 'damaged', id, raw, reason: meta.statusReason ?? damagedReason(error) };
-  }
-}
-
 /** The outcome of saving a chart at its last known revision. */
 export type SaveResult =
   | { status: 'saved'; meta: ChartMeta }
   | { status: 'conflict'; current: ChartMeta }
-  | { status: 'full' | 'failed'; message: string };
+  | { status: 'full' | 'failed' | 'stopped'; message: string };
 
 /** The one revision-aware writer for an open chart. */
 export interface ChartSession {
   readonly id: string;
+  readonly location: StoreLocation;
+  /** Follows saved outside revisions until the returned unsubscribe is called. */
+  followChanges(observer: {
+    hasUnsavedEdits(): boolean;
+    reload(project: StudioProject): boolean | Promise<boolean>;
+  }): () => void;
   /** Saves when the revision still matches, coalescing overlapping edits. */
   save(project: StudioProject): Promise<SaveResult>;
   /** Saves against the latest live revision instead of the last one this editor saw. */
@@ -68,24 +53,33 @@ export interface ChartSession {
 }
 
 /** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
-function saveFailureMessage(error: unknown): string {
+function saveFailureMessage(error: unknown, location: StoreLocation): string {
   return error instanceof ProjectFormatError ||
     error instanceof ImportRefusedError ||
-    error instanceof StoreUnavailableError
+    error instanceof StoreFolderChangedError
     ? error.message
-    : 'This browser could not save the chart.';
+    : storeWords(location).saveFailed;
 }
 
-function saveFailure(error: unknown): SaveResult {
+function saveFailure(error: unknown, location: StoreLocation): SaveResult {
   if (error instanceof StaleWriteError) {
     if (!error.current || error.current.deletedAt !== undefined)
-      return { status: 'failed', message: DELETED_CHART };
+      return { status: 'failed', message: storeWords(location).deleted };
     return { status: 'conflict', current: error.current };
   }
   if (error instanceof StoreFullError)
-    return { status: 'full', message: 'This browser is out of space' };
-  console.error('Could not save the chart.', error);
-  return { status: 'failed', message: saveFailureMessage(error) };
+    return { status: 'full', message: storeWords(location).full };
+  if (error instanceof StoreStoppedError && location.kind === 'folder')
+    return { status: 'stopped', message: error.message };
+  if (
+    !(
+      error instanceof StoreFolderChangedError ||
+      error instanceof ProjectFormatError ||
+      error instanceof ImportRefusedError
+    )
+  )
+    console.error('Could not save the chart.', error);
+  return { status: 'failed', message: saveFailureMessage(error, location) };
 }
 
 /**
@@ -97,16 +91,21 @@ async function readLiveMeta(
   store: ChartStore,
   id: string,
   overwrite: boolean,
+  location: StoreLocation,
 ): Promise<{ meta: ChartMeta } | { failure: string }> {
   if (!overwrite) {
     const meta = await store.getMeta(id);
-    if (!meta || meta.deletedAt !== undefined) return { failure: DELETED_CHART };
+    if (!meta || meta.deletedAt !== undefined) return { failure: storeWords(location).deleted };
     if (meta.status === 'ok') return { meta };
   }
   const record = await store.get(id);
-  if (!record || record.meta.deletedAt !== undefined) return { failure: DELETED_CHART };
+  if (!record || record.meta.deletedAt !== undefined)
+    return { failure: storeWords(location).deleted };
   const readable = readChart(record);
-  return readable.status === 'ready' ? { meta: record.meta } : { failure: readable.reason };
+  return readable.status === 'ready' ||
+    (overwrite && location.kind === 'folder' && readable.status === 'damaged')
+    ? { meta: record.meta }
+    : { failure: readable.reason };
 }
 
 interface PendingSave {
@@ -117,50 +116,109 @@ interface PendingSave {
 
 const persistenceRequested = new WeakSet<ChartStore>();
 
-function requestChartPersistence(store: ChartStore): void {
-  if (store.kind !== 'indexeddb' || persistenceRequested.has(store)) return;
+function requestChartPersistence(store: ChartStore, location: StoreLocation): void {
+  if (location.kind !== 'browser' || persistenceRequested.has(store)) return;
   persistenceRequested.add(store);
   void requestPersistence();
 }
 
 /**
- * Opens a writer for a readable chart. Each save that reaches the store carries a thumbnail
- * from `deps.thumbnail`, or `thumbnailFor` when none is given, and is announced to other tabs.
+ * Opens a writer for a readable chart. Caller-meta stores get a thumbnail from
+ * `deps.thumbnail` or `thumbnailFor`; the HTTP server derives its own metadata.
+ * Successful saves are announced to other tabs.
  */
 export function createChartSession(
   store: ChartStore,
   opened: Extract<OpenedChart, { status: 'ready' }>,
-  deps: { now(): number; thumbnail?(spec: SupportedSpec): string | null } = { now: Date.now },
+  deps: {
+    now(): number;
+    thumbnail?(spec: SupportedSpec): string | null;
+    unavailableReason?: string | null;
+  } = { now: Date.now },
+  location: StoreLocation,
 ): ChartSession {
   const { id } = opened;
   const renderThumbnail = deps.thumbnail ?? thumbnailFor;
   let revision = opened.revision;
   let inFlight = false;
   let pending: PendingSave | undefined;
+  let outsideRevision: number | null | undefined;
+  let observer: Parameters<ChartSession['followChanges']>[0] | undefined;
+  let refreshing = false;
+
+  async function refreshOutside() {
+    if (inFlight || refreshing || !observer || outsideRevision === undefined) return;
+    const currentObserver = observer;
+    const eventRevision = outsideRevision;
+    outsideRevision = undefined;
+    if (eventRevision !== null && eventRevision <= revision) return;
+    if (currentObserver.hasUnsavedEdits()) return;
+    const previousRevision = revision;
+    refreshing = true;
+    try {
+      const chart = await openChart(store, id);
+      if (
+        observer === currentObserver &&
+        !inFlight &&
+        !currentObserver.hasUnsavedEdits() &&
+        revision === previousRevision &&
+        chart.status === 'ready' &&
+        chart.revision > revision
+      ) {
+        if (await currentObserver.reload(chart.project)) revision = chart.revision;
+      }
+    } catch (error) {
+      console.warn('Could not reload the chart changed outside the editor.', error);
+    } finally {
+      refreshing = false;
+      if (outsideRevision !== undefined) void refreshOutside();
+    }
+  }
+
+  async function resolveConflict(project: StudioProject): Promise<SaveResult> {
+    try {
+      const record = await store.get(id);
+      if (!record || record.meta.deletedAt !== undefined)
+        return { status: 'failed', message: storeWords(location).deleted };
+      const chart = readChart(record);
+      if (
+        chart.status === 'ready' &&
+        serializeProject(chart.project) === serializeProject(project)
+      ) {
+        revision = record.meta.revision;
+        return { status: 'saved', meta: record.meta };
+      }
+      return { status: 'conflict', current: record.meta };
+    } catch (error) {
+      return saveFailure(error, location);
+    }
+  }
 
   async function write(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
     let meta: ChartMeta;
     try {
-      const live = await readLiveMeta(store, id, overwrite);
+      const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
       const current = live.meta;
-      if (!overwrite && current.revision !== revision) return { status: 'conflict', current };
+      if (!overwrite && current.revision !== revision) return resolveConflict(project);
 
       const body = serializeProject(project);
-      const nextMeta = withThumbnail(
-        recordFor(project, current, deps.now()),
-        renderThumbnail(project.spec),
-      );
+      // The HTTP store ignores caller metadata and derives it from the body.
+      const nextMeta =
+        store.kind === 'http'
+          ? current
+          : withThumbnail(recordFor(project, current, deps.now()), renderThumbnail(project.spec));
       meta = await store.put(
         { meta: nextMeta, body },
         { expectedRevision: overwrite ? current.revision : revision },
       );
     } catch (error) {
-      return saveFailure(error);
+      const failed = saveFailure(error, location);
+      return failed.status === 'conflict' ? resolveConflict(project) : failed;
     }
     revision = meta.revision;
-    requestChartPersistence(store);
-    announceLibraryChange(id);
+    if (deps.unavailableReason == null) requestChartPersistence(store, location);
+    announceChartWrite(id, meta.revision, location);
     return { status: 'saved', meta };
   }
 
@@ -172,6 +230,8 @@ export function createChartSession(
       completion.resolve(await write(project, overwrite));
     }
     inFlight = false;
+    // Let the save's completion mark its project saved before examining held events.
+    queueMicrotask(() => void refreshOutside());
   }
 
   function queue(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
@@ -184,6 +244,32 @@ export function createChartSession(
 
   return {
     id,
+    location,
+    followChanges(nextObserver) {
+      if (location.kind !== 'folder') return () => {};
+      observer = nextObserver;
+      const unsubscribe = onLibraryChange((changedId, changedRevision) => {
+        if (changedId !== id || (changedRevision !== null && changedRevision <= revision)) return;
+        // Announcements and the stream can arrive in different orders. Retain the newest
+        // held revision; null means a reconnect or a write whose revision is unknown.
+        outsideRevision =
+          changedRevision === null || outsideRevision === null
+            ? null
+            : Math.max(outsideRevision ?? 0, changedRevision);
+        void refreshOutside();
+      });
+      const stopReconnect = onStoreReconnect(() => {
+        outsideRevision = null;
+        void refreshOutside();
+      });
+      outsideRevision = null;
+      void refreshOutside();
+      return () => {
+        stopReconnect();
+        unsubscribe();
+        if (observer === nextObserver) observer = undefined;
+      };
+    },
     save: (project) => queue(project, false),
     overwrite: (project) => queue(project, true),
   };

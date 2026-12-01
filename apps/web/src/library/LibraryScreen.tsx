@@ -1,14 +1,17 @@
 /** The local chart library, its search and its row actions. */
 
+import { StoreFolderChangedError } from '@openstudio/library/errors';
+import type { ChartMeta } from '@openstudio/library/types';
 import { useState } from 'react';
 import { useChartStore } from '../app/StoreProvider';
+import { libraryFailureDetail } from '../charts/library-failure';
 import { downloadBlob } from '../shared/download';
-import type { ChartMeta } from '../store/types';
 import { Button, Notice, TextField } from '../ui';
 import { BackupNotice } from './BackupNotice';
 import { BackupStrip } from './BackupStrip';
 import { ChartRow } from './ChartRow';
 import { DamagedRow } from './DamagedRow';
+import { FolderProblemsNotice } from './FolderProblemsNotice';
 import { LibraryTopBar } from './LibraryTopBar';
 import { countLine, visibleCharts } from './library-list';
 import { RenameDialog, RenameDialogStatus } from './RenameDialog';
@@ -19,7 +22,7 @@ import { useLibraryCharts } from './useLibraryCharts';
 
 /** Lists charts stored in this browser and lets the author manage them. */
 export function LibraryScreen() {
-  const { store, unavailableReason, migrationProblem } = useChartStore();
+  const { store, unavailableReason, migrationProblem, location: storeLocation } = useChartStore();
   const { charts, loadFailed, refresh } = useLibraryCharts(store);
   const actions = useLibraryActions(store, refresh);
   const backup = useLibraryBackup(store, refresh);
@@ -40,6 +43,7 @@ export function LibraryScreen() {
           isBackingUp={backup.isBackingUp}
           isImporting={backup.isImporting}
         />
+        {charts && <FolderProblemsNotice />}
         {unavailableReason && <StorageUnavailableNotice reason={unavailableReason} />}
         {migrationProblem && (
           <Notice
@@ -59,9 +63,13 @@ export function LibraryScreen() {
           <Notice
             tone="danger"
             title="Could not load your charts"
-            actions={<Button onPress={refresh}>Try again</Button>}
+            actions={
+              loadFailed.cause instanceof StoreFolderChangedError ? undefined : (
+                <Button onPress={refresh}>Try again</Button>
+              )
+            }
           >
-            Try again, or reload the page.
+            {libraryFailureDetail(loadFailed.cause, storeLocation)}
           </Notice>
         )}
         {charts && <ChartList charts={charts} actions={actions} />}

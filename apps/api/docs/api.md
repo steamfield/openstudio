@@ -1,0 +1,130 @@
+# Routes, errors and logging
+
+## Modules
+
+- `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup takes the folder lock (`.openstudio/lock`; a live owner prints "Another OpenStudio is using this folder (process <pid>). Stop it first."), opens the file store (which creates the folder layout and seeds the sample chart on first run), reads or creates the token, purges trash past 30 days at start and every 24 hours, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM close the chart watcher and events streams, stop accepting connections, drain requests for up to five seconds, flush the store, release the lock and exit 0.
+- `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts` and `file-store/**`.
+- `src/app.ts` builds the app from its options (folder, token, version, assets, logger and a required chart store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
+- `src/router.ts` exports `createRouter()`. Every route module builds its router with it.
+
+## Routes
+
+1. Schemas in `src/schemas/<resource>.ts`, built with `z` from `@hono/zod-openapi` and named with `.openapi("<Name>")` so they appear once under `components.schemas`. Inputs are `z.strictObject` (unknown fields and query keys are a 400). Query numbers use `z.coerce`.
+2. Each operation is a `createRoute({ method, path, operationId, request, responses })`. Paths use `{param}`, not `:param`. List every status the handler can return; error statuses use `errorResponse(description)`.
+3. Register with `.openapi(route, handler)` and read input only with `c.req.valid("param" | "query" | "json")`. Return `c.json(value, status)` with the status written out.
+4. Mount the router in `src/app.ts` with `app.route("/", router)`.
+
+A body route sets `request.body.required: true`; without it an empty body reaches the handler as `{}`.
+
+## Errors
+
+`errorTable` in `src/errors.ts` is the one place a status and its safe message live. Throw `NotFoundError`, `BadRequestError` or a new `AppError` subclass; `app.onError` turns it into:
+
+```json
+{ "error": { "code": "not_found", "message": "Resource not found.", "requestId": "..." } }
+```
+
+Validation failures add `issues: [{ path, message }]`, with paths such as `json.title` or `query.limit`. Hono's own exceptions (malformed JSON 400, missing content type 415) keep their status through `toAppError`. Anything else is `internal` (500): the client gets the generic message, and the log gets the error class and stack, never its message, which may carry data.
+
+Expected startup failures use `UsageError` with a corrective stderr line. Unexpected startup failures log only the error class and stack frames, excluding the message, and exit 1.
+
+## Logging
+
+`createLogger(level)` writes JSON lines to its destination (stdout by default): ISO `time`, text `level`, `msg`, flat fields. Keys named like secrets (`password`, `token`, `authorization`, `cookie`, `secret`) are redacted one level deep as a backstop; pass only the fields you need.
+
+`requestLogger` omits guard refusals (421 and 403). Other requests produce one `request` record with `requestId`, `method`, `route` (the pattern, never the URL with its query), `status` and `durationMs`. Health probes log at debug.
+
+The local CLI uses level `warn` and writes logs to stderr, leaving stdout for its four startup lines. Guard refusals produce only one warning per remote address; the address history clears before adding an address beyond its 1024-entry limit.
+
+## Token files
+
+Tokens are 64 lowercase hex characters. Valid files are trimmed on read, and permissions wider than 0600 are tightened. Invalid files are replaced through an exclusive 0600 temporary file and rename.
+
+## Request ids
+
+`hono/request-id` keeps a client's `X-Request-Id` when it is at most 128 word characters, `-` or `=`, and generates one otherwise. The id is on every response, every request record and every error envelope.
+
+## Chart operations
+
+All paths below start with `/_studio/v1`. The health probe is public; other
+operations require `X-OpenStudio-Token`. Mutations also require the matching Origin.
+
+| Method and path | Success | Body |
+| --- | --- | --- |
+| `GET /events` | 200 | Server-sent chart events (file stores only) |
+| `GET /charts[?includeDeleted=1]` | 200 | `{ charts, misnamed }` |
+| `GET /charts/:id` | 200 | `{ meta, body }`, with quoted revision in `ETag` |
+| `GET /charts/:id/meta` | 200 | Chart metadata |
+| `PUT /charts/:id` | 200 | Stored metadata |
+| `DELETE /charts/:id?at=<timestamp>` | 204 | Empty |
+| `POST /charts/:id/restore` | 204 | Empty |
+| `POST /purge` | 200 | `{ purged }`; accepts `{ before, keep? }` |
+
+PUT takes raw project text. Its declaration uses `text/plain`, which
+`@hono/zod-openapi` 1.6.3 leaves unparsed. `parseProject` runs before any store
+access, followed by `store.put`. Stores with the `derivesMeta` capability derive
+metadata themselves; the route calls `deriveMeta` for caller-meta stores. Malformed JSON becomes a
+`ProjectFormatError` (422), with no write. Invalid chart ids return 404 before
+any store access.
+
+`If-Match: "<revision>"` checks the last read revision; `If-None-Match: *` requires
+a new chart. A missing precondition permits creation but returns 409 for an
+existing chart. A failed explicit precondition returns 412 with `current` metadata
+(or null). For this internal API, `If-Match: *` means an unconditional store write,
+including a missing or deleted chart; this differs from RFC 9110. It preserves
+`ChartStore.put` semantics when the HTTP caller omits `expectedRevision`.
+
+Routes throw store failures. `app.onError` uses `statusFor` to write the shared
+`{ error: { code, message, requestId, current?, id? } }` envelope. The client
+`errorFor` rebuilds typed failures, using the id for 404 rather than the server's
+sentence. Full stores return 507; project limits return 413 with the core sentence.
+Unexpected failures return the fixed 500 sentence and log their class and stack once.
+
+
+## Chart events and watching
+
+`GET /_studio/v1/events` streams `text/event-stream` when the store implements
+`subscribe`. It requires the same loopback Host and token as the chart routes;
+unknown query keys return 400. A memory-backed app has no events route.
+
+Each write sends `data: {"id":"chart-1","revision":2}\n\n`. The shared
+`@openstudio/library/events` module formats these frames and reads byte streams,
+including frames split across chunks or UTF-8 characters. It drops malformed data
+and ignores comments. Chart ids use the shared id rule. If an event handler
+throws, the reader cancels its source before releasing the lock. There is no replay history: reconnecting clients read current
+chart metadata.
+
+The OpenAPI handler uses Hono `streamSSE`. The stream starts with `: ping\n\n` to flush headers, then sends that comment every
+20 seconds. Bun's idle timeout stays at 60 seconds. Disconnecting cancels the timer
+and removes the store subscription. The CLI aborts streams before draining the
+server on shutdown, so an open tab cannot hold shutdown until its deadline.
+
+`main.ts` starts `file-store/watch.ts` on `charts/`. It coalesces notifications per
+filename for 40 ms, then asks `FileStore.changed` to hash through the per-id
+queue, including when a tool preserved the stat values. A notification without a filename refreshes the directory. PUT, delete and
+restore emit after their index changes land; refresh emits only for changed bytes
+or a changed location. The rename notification from an editor save finds the same
+revision and emits nothing. Touching unchanged bytes also emits nothing.
+
+A watcher refresh retries a missing file after 500 ms before forgetting it, so
+backup-rename saves keep `createdAt` and emit one change. A file still absent
+after that retry emits a removal revision. The store remembers
+that revision until the id is written again, so recreating the file advances it.
+Purging a trashed chart also emits a removal. These remembered revisions live only
+for the server's lifetime, like the events stream itself.
+
+Listener failures are caught individually and logged through pino; they cannot
+fail a landed write or prevent delivery to another listener.
+
+Watcher startup, runtime and refresh errors go through pino on stderr. The watcher
+also watches the parent directory to follow a replaced `charts/`. It retries errors
+with backoff from 100 ms to a two-second cap, logs once per outage and successful
+re-arm, and rescans
+after re-arming. Closing cancels retries and pending notifications; store scans
+check for closure before queuing more refreshes. The server keeps running while
+watching recovers. A two-second existence check detects removal of the served
+folder itself. Two missing samples at least two seconds apart make the CLI print
+one corrective stderr line and exit 1. Watcher and refresh failures use that same
+confirmation; a transient folder rename can recover. Network
+drives and Docker bind mounts can miss
+notifications; conditional PUT still forces a hash check to refuse stale writes.

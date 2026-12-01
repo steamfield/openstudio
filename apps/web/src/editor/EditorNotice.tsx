@@ -2,15 +2,13 @@
 
 import type { StudioProject } from '@openstudio/core/project';
 import { type JSX, useState } from 'react';
+import { useChartStore } from '../app/StoreProvider';
+import { storeWords } from '../charts/store-words';
 import { Button, Notice } from '../ui';
 import { useEditor } from './EditorProvider';
 import { RepeatFixes } from './RepeatFixes';
 import { selectActionVariant, selectNoticeOffersDownload } from './state/selectors';
 import type { EditorNotice as EditorNoticeState } from './state/state';
-
-const FAILED_SAVE_TITLE = 'Your changes are not saved in this browser';
-const STORAGE_FULL_TITLE = 'This browser is out of space';
-const CONFLICT_TITLE = 'This chart was changed in another tab.';
 
 function DownloadProject(): JSX.Element {
   const { downloadProject, primaryAction } = useEditor();
@@ -41,12 +39,13 @@ function formatEditTime(at: number): string {
 }
 
 function StorageFullNotice(): JSX.Element {
+  const { location } = useChartStore();
   const { retrySave, state } = useEditor();
   const unsavedTime = state.unsavedSince === null ? null : formatEditTime(state.unsavedSince);
   return (
     <Notice
       tone="danger"
-      title={STORAGE_FULL_TITLE}
+      title={storeWords(location).full}
       actions={
         <>
           <DownloadProject />
@@ -76,11 +75,12 @@ function StorageFullNotice(): JSX.Element {
 }
 
 function ConflictNotice(): JSX.Element {
+  const { location } = useChartStore();
   const { resolveConflict } = useEditor();
   return (
     <Notice
       tone="danger"
-      title={CONFLICT_TITLE}
+      title={storeWords(location).conflict}
       actions={
         <>
           <Button onPress={() => resolveConflict('reload')}>Load the newer version</Button>
@@ -106,6 +106,7 @@ function RepeatNoticeActions({
 }
 
 function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
+  const { location } = useChartStore();
   if (!selectNoticeOffersDownload(notice)) {
     return (
       <Notice
@@ -126,7 +127,7 @@ function NoticeContent({ notice }: { notice: EditorNoticeState }): JSX.Element {
     <Notice
       tone={recovered ? 'info' : notice.tone}
       isLive={!recovered}
-      title={recovered ? 'Your changes are saved' : FAILED_SAVE_TITLE}
+      title={recovered ? 'Your changes are saved' : storeWords(location).notSaved}
       actions={
         <>
           <DownloadProject />
@@ -154,6 +155,8 @@ function useNoticeSerial(notice: EditorNoticeState | null): number {
 export function EditorNotice(): JSX.Element {
   const { state } = useEditor();
   const { notice } = state;
+  const { location } = useChartStore();
+  const stopped = storeWords(location).stopped;
   const serial = useNoticeSerial(notice);
   const showsStorageFull = state.saveFailureKind === 'full';
   const showsConflict = state.saveStatus === 'conflict' || notice?.source === 'conflict';
@@ -166,8 +169,13 @@ export function EditorNotice(): JSX.Element {
       <output aria-label="Notifications" className="sr-only">
         <span key={serial}>{notice?.tone === 'info' ? notice.message : ''}</span>
       </output>
-      {(showsStorageFull || showsConflict || otherNotice) && (
+      {(state.storeStopped || showsStorageFull || showsConflict || otherNotice) && (
         <section aria-label="Notification" className="min-w-0 px-4 col-span-2 row-start-2">
+          {state.storeStopped && (
+            <Notice tone="warning" title={stopped.title}>
+              {stopped.body}
+            </Notice>
+          )}
           {showsStorageFull && <StorageFullNotice />}
           {showsConflict && <ConflictNotice />}
           {otherNotice && <NoticeContent key={serial} notice={otherNotice} />}

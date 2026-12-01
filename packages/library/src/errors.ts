@@ -29,15 +29,31 @@ export class StoreUnavailableError extends Error {
   override name = 'StoreUnavailableError';
 }
 
+/** The local connection stopped or was refused after refreshing its token. */
+export class StoreStoppedError extends StoreUnavailableError {
+  override name = 'StoreStoppedError';
+}
+
+export const FOLDER_CHANGED_MESSAGE = 'OpenStudio is now serving another folder. Reload the page.';
+
+/** The server now serves another folder; this tab must keep its original chart. */
+export class StoreFolderChangedError extends StoreUnavailableError {
+  override name = 'StoreFolderChangedError';
+
+  constructor() {
+    super(FOLDER_CHANGED_MESSAGE);
+  }
+}
+
 /** No chart has the id a delete or restore named. */
 export class ChartNotFoundError extends Error {
   override name = 'ChartNotFoundError';
   /** The id that was not found. */
   readonly id: string;
 
-  /** "There is no chart <id> in this browser." */
+  /** "There is no chart <id>." */
   constructor(id: string, options?: ErrorOptions) {
-    super(`There is no chart ${id} in this browser.`, options);
+    super(`There is no chart ${id}.`, options);
     this.id = id;
   }
 }

@@ -37,7 +37,7 @@ export async function chooseLibraryAction(page: Page, title: string, action: str
   await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
-/** Backdates a stored chart's `updatedAt` in IndexedDB by `hours` so an edit visibly changes its label. */
+/** Backdates a browser chart's `updatedAt` in IndexedDB by `hours` so an edit visibly changes its label. */
 export async function backdateLibraryChart(
   page: Page,
   title: string,
@@ -45,6 +45,8 @@ export async function backdateLibraryChart(
 ): Promise<void> {
   await page.evaluate(
     async ({ dbName, targetTitle, offsetMs }) => {
+      if (document.querySelector('meta[name="openstudio-server"]'))
+        throw new Error('backdateLibraryChart is IndexedDB-only; local mode derives updatedAt from the server clock.');
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(dbName, 1);
         request.onsuccess = () => resolve(request.result);
@@ -94,9 +96,19 @@ export async function libraryEditedTime(page: Page, title: string): Promise<stri
   return (await row.getByText(/^Edited /).last().innerText()).trim();
 }
 
-async function hasStoredChartTitle(page: Page, title: string): Promise<boolean> {
+export async function hasStoredChartTitle(page: Page, title: string): Promise<boolean> {
   return page.evaluate(
     async ({ dbName, targetTitle }) => {
+      const tag = document.querySelector<HTMLMetaElement>('meta[name="openstudio-server"]');
+      if (tag) {
+        const { token } = JSON.parse(tag.content);
+        const response = await fetch('/_studio/v1/charts', {
+          headers: { 'X-OpenStudio-Token': token },
+        });
+        if (!response.ok) throw new Error(`Could not list local charts: HTTP ${response.status}.`);
+        const result: { charts: { title: string }[] } = await response.json();
+        return result.charts.some((meta) => meta.title === targetTitle);
+      }
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(dbName, 1);
         request.onsuccess = () => resolve(request.result);

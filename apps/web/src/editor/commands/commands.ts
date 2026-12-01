@@ -6,12 +6,13 @@ import { ImportRefusedError, ProjectFormatError, type Result } from '@openstudio
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
+import { chartTitle } from '@openstudio/library/chart-record';
+import type { StoreLocation } from '@openstudio/library/location';
+import type { ChartStore } from '@openstudio/library/types';
 import type { Dispatch } from 'react';
 import type { EditorRoute } from '../../app/routes';
-import { chartTitle } from '../../charts/chart-record';
 import { deleteChart } from '../../charts/library-actions';
 import { libraryFailureDetail } from '../../charts/library-failure';
-import type { ChartStore } from '../../store/types';
 import type { EditorAction, EditorState } from '../state/state';
 import {
   downloadCurrentEmbed,
@@ -56,6 +57,7 @@ export interface CommandDeps {
   /** Storage and session controls, when the commands have a chart route. */
   chart?: {
     store: ChartStore;
+    location: StoreLocation;
     id: string;
     route: EditorRoute;
     isOpen: boolean;
@@ -178,10 +180,14 @@ async function deleteOpenChart(deps: CommandDeps): Promise<void> {
   const saved = await chart.flush();
   const deleted = `Deleted ${chartTitle(present(deps).spec)}.`;
   try {
-    await deleteChart(chart.store, chart.id, Date.now());
+    await deleteChart(chart.store, chart.id, Date.now(), chart.location);
   } catch (error) {
     console.error('Could not delete the chart.', error);
-    showNotice(deps, `Could not delete this chart. ${libraryFailureDetail(error)}`, 'danger');
+    showNotice(
+      deps,
+      `Could not delete this chart. ${libraryFailureDetail(error, chart.location)}`,
+      'danger',
+    );
     return;
   }
   if (chart.currentHash() === from) {

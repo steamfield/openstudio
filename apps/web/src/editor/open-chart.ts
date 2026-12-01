@@ -1,11 +1,13 @@
 /** Opens the routed chart from the library store, and returns to the library with a notice. */
 
+import type { StoreLocation } from '@openstudio/library/location';
+import type { ChartStore } from '@openstudio/library/types';
 import { type Dispatch, useCallback, useEffect, useRef, useState } from 'react';
 import { type AppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import { type ChartSession, createChartSession, openChart } from '../charts/chart-session';
 import { libraryFailureDetail } from '../charts/library-failure';
-import type { ChartStore } from '../store/types';
+import { storeWords } from '../charts/store-words';
 import type { EditorAction } from './state/state';
 
 /** Opens the library with a notice saved on its history entry. */
@@ -29,6 +31,7 @@ export function useOpenChart(
   chartId: string,
   unavailableReason: string | null,
   dispatch: Dispatch<EditorAction>,
+  storeLocation: StoreLocation,
 ): OpenChartHandle {
   const [session, setSession] = useState<ChartSession | null>(null);
   const opening = useRef<AbortController | null>(null);
@@ -46,7 +49,7 @@ export function useOpenChart(
       if (!isCurrent()) return;
       if (opened.status !== 'ready') {
         const message =
-          opened.status === 'missing' ? 'That chart is not in this browser.' : opened.reason;
+          opened.status === 'missing' ? storeWords(storeLocation).missing : opened.reason;
         openLibrary({ message }, true);
         return;
       }
@@ -56,16 +59,18 @@ export function useOpenChart(
         revision: opened.revision,
         unavailableReason,
       });
-      setSession(createChartSession(store, opened));
+      setSession(
+        createChartSession(store, opened, { now: Date.now, unavailableReason }, storeLocation),
+      );
     } catch (error) {
       if (!isCurrent()) return;
       console.error('Could not open the chart.', error);
       openLibrary(
-        { message: `The chart could not be opened. ${libraryFailureDetail(error)}` },
+        { message: `The chart could not be opened. ${libraryFailureDetail(error, storeLocation)}` },
         true,
       );
     }
-  }, [store, chartId, unavailableReason, dispatch]);
+  }, [store, chartId, unavailableReason, dispatch, storeLocation]);
   useEffect(() => {
     void reload();
     return () => opening.current?.abort();

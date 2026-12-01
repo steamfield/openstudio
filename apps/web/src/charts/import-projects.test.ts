@@ -1,10 +1,10 @@
 import { serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { strToU8, type Zippable, zipSync } from 'fflate';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { createMemoryStore } from '../store/memory-store';
-import { chartFixture, titledChart } from '../test/chart-fixtures';
 import { importProjectFiles } from './import-projects';
 import { announceLibraryChange, onLibraryChange } from './library-events';
 
@@ -69,6 +69,7 @@ describe('importProjectFiles', () => {
         { name: 'legacy-filtered.studio.json', bytes: strToU8(filteredV1.text) },
       ],
       1_000,
+      { kind: 'browser' },
     );
 
     expect(result.failed).toEqual([]);
@@ -108,6 +109,7 @@ describe('importProjectFiles', () => {
       store,
       [{ name: 'openstudio-backup-2026-11-28.zip', bytes: archive }],
       2_000,
+      { kind: 'browser' },
     );
 
     expect(result.failed).toEqual([]);
@@ -133,6 +135,7 @@ describe('importProjectFiles', () => {
         { name: 'good-two.studio.json', bytes: projectBytes('Good two') },
       ],
       3_000,
+      { kind: 'browser' },
     );
 
     expect(result.created.map((meta) => meta.title)).toEqual(['Good one', 'Good two']);
@@ -148,6 +151,7 @@ describe('importProjectFiles', () => {
       store,
       [{ name: 'plain-line.json', bytes: strToU8(JSON.stringify(revenueSpec)) }],
       4_000,
+      { kind: 'browser' },
     );
 
     expect(result.failed).toEqual([]);
@@ -167,6 +171,7 @@ describe('importProjectFiles', () => {
       store,
       [{ name: 'oversized.zip', bytes: archive }],
       5_000,
+      { kind: 'browser' },
     );
 
     expect(result.created).toEqual([]);
@@ -182,7 +187,9 @@ describe('importProjectFiles', () => {
       entries[`chart-${index}.studio.json`] = projectBytes(`Chart ${index}`);
     }
     const archive = zipWithDeclaredSize(entries, 18 * MIB);
-    const result = await importProjectFiles(store, [{ name: 'huge.zip', bytes: archive }], 6_000);
+    const result = await importProjectFiles(store, [{ name: 'huge.zip', bytes: archive }], 6_000, {
+      kind: 'browser',
+    });
 
     expect(result.created.length).toBeLessThan(6);
     expect(result.failed.length).toBeGreaterThan(0);
@@ -197,7 +204,7 @@ describe('importProjectFiles', () => {
       name: `chart-${index + 1}.studio.json`,
       bytes: sharedBytes,
     }));
-    const result = await importProjectFiles(store, files, 7_000);
+    const result = await importProjectFiles(store, files, 7_000, { kind: 'browser' });
 
     expect(result.created).toEqual([]);
     expect(result.failed.length).toBeGreaterThan(0);
@@ -220,6 +227,7 @@ describe('importProjectFiles', () => {
       store,
       [{ name: 'mixed-safety.zip', bytes: archive }],
       8_000,
+      { kind: 'browser' },
     );
 
     expect(result.created.map((meta) => meta.title)).toEqual(['Safe chart']);
@@ -253,6 +261,7 @@ describe('importProjectFiles', () => {
         { name: 'after.zip', bytes: after },
       ],
       9_000,
+      { kind: 'browser' },
     );
 
     expect(result.failed).toEqual([
@@ -273,6 +282,7 @@ describe('importProjectFiles', () => {
         bytes: projectBytes(title),
       })),
       10_000,
+      { kind: 'browser' },
     );
     expect(result.created).toHaveLength(3);
     // Announced after the import, so it arrives after anything the import posted.

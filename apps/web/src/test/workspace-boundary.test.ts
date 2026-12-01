@@ -31,11 +31,13 @@ const SPECIFIER =
 it('keeps packages independent of apps and web imports behind package names', () => {
   const packageFiles = filesUnder(PACKAGES);
   const webFiles = filesUnder(WEB);
+  const apiFiles = filesUnder(path.join(APPS, 'api'));
   const e2eFiles = filesUnder(E2E);
   expect(packageFiles.length).toBeGreaterThan(0);
   expect(webFiles.length).toBeGreaterThan(0);
+  expect(apiFiles.length).toBeGreaterThan(0);
   expect(e2eFiles.length).toBeGreaterThan(0);
-  const violations = [...packageFiles, ...webFiles, ...e2eFiles].flatMap((file) => {
+  const violations = [...packageFiles, ...webFiles, ...apiFiles, ...e2eFiles].flatMap((file) => {
     const text = readFileSync(file, 'utf8');
     const name = path.relative(ROOT, file);
     const inPackage = inside(PACKAGES, file);
@@ -44,6 +46,13 @@ it('keeps packages independent of apps and web imports behind package names', ()
     for (const [, specifier] of text.matchAll(SPECIFIER)) {
       if (!specifier.startsWith('.') && !path.isAbsolute(specifier)) continue;
       const target = path.resolve(path.dirname(file), specifier.split('?')[0]);
+      if (
+        inside(APPS, file) &&
+        inside(APPS, target) &&
+        path.relative(APPS, file).split(path.sep)[0] !==
+          path.relative(APPS, target).split(path.sep)[0]
+      )
+        findings.push(`${name}: imports ${specifier} from another app`);
       if (inPackage && inside(APPS, target))
         findings.push(`${name}: imports ${specifier} from apps`);
       if (inside(E2E, file) && inside(APPS, target) && !inside(WEB_TEST_HELPERS, target))

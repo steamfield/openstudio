@@ -1,9 +1,13 @@
 /** Opens the library database or supplies a page-local store with an explanation. */
 
+import { StoreFolderChangedError } from '@openstudio/library/errors';
+import { createHttpStore, type StoreToken } from '@openstudio/library/http-store';
+import type { StoreLocation } from '@openstudio/library/location';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import type { ChartStore } from '@openstudio/library/types';
 import { wrap } from 'idb';
 import { createIndexedDbStore } from './indexeddb-store';
-import { createMemoryStore } from './memory-store';
-import type { ChartStore } from './types';
+import { readDocumentServerTag, refreshServerTag } from './server-tag';
 
 /** Database shared by the library and browser harness. */
 export const LIBRARY_DB = 'openstudio';
@@ -47,8 +51,62 @@ async function openDatabase(factory: IDBFactory) {
  */
 export async function openStore(
   factory?: IDBFactory,
-  options?: { onVersionChange?: () => void },
-): Promise<{ store: ChartStore; unavailableReason: string | null }> {
+  options?: { onVersionChange?: () => void; onFolderChange?: () => void },
+): Promise<{
+  store: ChartStore;
+  unavailableReason: string | null;
+  location: StoreLocation;
+  token?: StoreToken;
+}> {
+  const { present, tag } = readDocumentServerTag();
+  if (present) {
+    if (!tag)
+      return {
+        store: createMemoryStore(),
+        unavailableReason: 'OpenStudio sent a page it could not read. Reload the page.',
+        location: { kind: 'browser' },
+      };
+    const fetch = globalThis.fetch.bind(globalThis);
+    let value = tag.token;
+    let changedFolder = false;
+    let refreshing: Promise<string | null> | undefined;
+    const token: StoreToken = {
+      currentToken() {
+        if (changedFolder) throw new StoreFolderChangedError();
+        return value;
+      },
+      async refreshToken(rejected, signal) {
+        signal?.throwIfAborted();
+        if (changedFolder) throw new StoreFolderChangedError();
+        if (value !== rejected) return value;
+        const pending = (refreshing ??= (async () => {
+          const refreshed = await refreshServerTag(tag.folder, fetch, signal);
+          if (refreshed.status === 'different-folder') {
+            changedFolder = true;
+            options?.onFolderChange?.();
+            throw new StoreFolderChangedError();
+          }
+          if (refreshed.status !== 'ready') return null;
+          value = refreshed.tag.token;
+          return value;
+        })());
+        try {
+          return await pending;
+        } finally {
+          if (refreshing === pending) refreshing = undefined;
+        }
+      },
+    };
+    return {
+      store: createHttpStore(globalThis.location.origin, {
+        fetch,
+        token,
+      }),
+      token,
+      unavailableReason: null,
+      location: { kind: 'folder', path: tag.folder },
+    };
+  }
   let unavailableReason = UNAVAILABLE;
   try {
     factory ??= globalThis.indexedDB;
@@ -59,7 +117,11 @@ export async function openStore(
           db.close();
           options?.onVersionChange?.();
         });
-        return { store: createIndexedDbStore(db), unavailableReason: null };
+        return {
+          store: createIndexedDbStore(db),
+          unavailableReason: null,
+          location: { kind: 'browser' },
+        };
       }
     }
   } catch (error) {
@@ -69,5 +131,5 @@ export async function openStore(
       console.warn('IndexedDB could not open the chart library.', error);
     }
   }
-  return { store: createMemoryStore(), unavailableReason };
+  return { store: createMemoryStore(), unavailableReason, location: { kind: 'browser' } };
 }

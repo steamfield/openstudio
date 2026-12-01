@@ -3,9 +3,9 @@ import { tableFromCells } from '@openstudio/core/import/table';
 import { tableProject } from '@openstudio/core/new-chart';
 import { newProject, replaceSource } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { createMemoryStore } from '@openstudio/library/memory-store';
 import { describe, expect, it } from 'vitest';
 import { chartHash, type EditorRoute } from '../../app/routes';
-import { createMemoryStore } from '../../store/memory-store';
 import { commandDeps } from '../../test/command-deps';
 import { type EditorAction, type EditorState, initialEditorState } from '../state/state';
 import { createCommands } from './commands';
@@ -36,6 +36,7 @@ function commandsOver(project: EditorState['history']['present']) {
       navigate: (next) => navigated.push(next),
       chart: {
         store,
+        location: { kind: 'browser' },
         id: 'open',
         route,
         isOpen: true,

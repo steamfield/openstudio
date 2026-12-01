@@ -1,0 +1,73 @@
+// API boundaries: Runtime access stays in the entry and server modules, every route goes through
+// createRoute, and logs go through pino.
+language js
+
+or {
+  or {
+    JsModuleSource() as $src,
+    `import($src)`
+  } where {
+    $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
+    or {
+      and {
+        $src <: r"[\"'](?:bun|bun:[^\"']*|@hono/node-server[^\"']*)[\"']",
+        $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:main|server)\.ts",
+        $src <: not r"[\"']bun:test[\"']",
+        register_diagnostic(span=$src, message="Runtime imports belong in src/server.ts and src/main.ts; keep the app a platform-free fetch handler.")
+      },
+      and {
+        $src <: r"[\"']node:[^\"']+[\"']",
+        $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:(?:main|server|token|assets|guards)\.ts|file-store/.*)",
+        register_diagnostic(span=$src, message="Node imports belong in src/server.ts, src/main.ts or the local filesystem and guard modules.")
+      },
+      and {
+        $src <: r"[\"']zod(?:/[^\"']*)?[\"']",
+        register_diagnostic(span=$src, message="Import z from @hono/zod-openapi, so schemas carry .openapi() metadata and share one zod instance.")
+      }
+    }
+  },
+  or {
+    `Bun.$x`,
+    `globalThis.Bun`
+  } as $b where {
+    $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
+    $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/(?:main|server)\.ts",
+    register_diagnostic(span=$b, message="Bun globals belong in src/server.ts and src/main.ts; keep the app a platform-free fetch handler.")
+  },
+  or {
+    `process.$x`,
+    `globalThis.process`
+  } as $p where {
+    $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
+    $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/main\.ts",
+    register_diagnostic(span=$p, message="Only src/main.ts reads process (env, signals); pass parsed config down instead.")
+  },
+  `console.$m($args)` as $c where {
+    $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
+    register_diagnostic(span=$c, message="Log with the pino logger from src/logging.ts, never console.")
+  },
+  `new OpenAPIHono($args)` as $n where {
+    $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
+    $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/router\.ts",
+    register_diagnostic(span=$n, message="Build routers with createRouter() from src/router.ts; its validation hook turns bad input into the error envelope.")
+  },
+  `$app.$m($path, $handler)` as $r where {
+    $m <: r"get|post|put|patch|delete|all|on",
+    $path <: r"[\"'`]/.*",
+    $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/routes/.*",
+    register_diagnostic(span=$r, message="Declare the route with createRoute() and register it with .openapi(), so validation and /openapi.json can't drift.")
+  },
+  or {
+    `$c.req.json()`,
+    `$c.req.parseBody($args)`,
+    `$c.req.text()`
+  } as $b where {
+    $filename <: r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/.*",
+    // PUT /charts/:id carries raw project text, which zod-openapi cannot validate as a body.
+    or {
+      $b <: not `$c.req.text()`,
+      $filename <: not r".*/apps/api/(?:\.boundary-fixture-[^/]+/)?src/routes/charts\.ts"
+    },
+    register_diagnostic(span=$b, message="Declare the body in createRoute() and read it with c.req.valid(); the validator parses it and answers bad input with the error envelope.")
+  }
+}

@@ -1,9 +1,9 @@
 import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
+import type { ChartRecord } from '@openstudio/library/types';
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { createMemoryStore } from '../store/memory-store';
-import type { ChartRecord } from '../store/types';
-import { chartFixture } from '../test/chart-fixtures';
 import { backupName, backupZips } from './backup';
 import { importProjectFiles } from './import-projects';
 
@@ -31,7 +31,7 @@ async function restoreBackup(records: ChartRecord[]) {
     name: backupName(BACKUP_DAY, index + 1),
     bytes,
   }));
-  const result = await importProjectFiles(store, files, 9_000);
+  const result = await importProjectFiles(store, files, 9_000, { kind: 'browser' });
   return { entryCounts: archives.map(entryCount), result, stored: await store.list() };
 }
 

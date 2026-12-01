@@ -1,0 +1,19 @@
+{
+  "name": "@openstudio/library",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./test/*": "./test/*.ts"
+  },
+  "dependencies": {
+    "@openstudio/core": "workspace:*",
+    "@opendata-ai/openchart-core": "catalog:",
+    "@opendata-ai/openchart-vanilla": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

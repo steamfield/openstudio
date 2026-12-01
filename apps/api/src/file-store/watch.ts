@@ -1,0 +1,143 @@
+import { lstatSync, watch } from 'node:fs';
+import { join } from 'node:path';
+
+/** Watches the parent too: a watcher on an unlinked directory cannot follow its replacement. */
+export function watchCharts(
+  folder: string,
+  onChange: (fileName: string) => void,
+  options: { onError: (error: unknown) => void; onRearm: () => void; onFolderGone: () => void },
+): { close(): void; reportError(error: unknown): void } {
+  const pending = new Map<string, ReturnType<typeof setTimeout>>();
+  const directory = join(folder, 'charts');
+  let watcher: ReturnType<typeof watch> | undefined;
+  let parent: ReturnType<typeof watch> | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let identity: string | undefined;
+  let closed = false;
+  let attempts = 0;
+  let started = false;
+  let outage = false;
+  let folderCheck: ReturnType<typeof setInterval> | undefined;
+  let missingSince: number | undefined;
+  const folderInterval = 2000;
+
+  const changed = (name: string) => {
+    if (closed) return;
+    clearTimeout(pending.get(name));
+    pending.set(
+      name,
+      setTimeout(() => {
+        pending.delete(name);
+        if (!closed) onChange(name);
+      }, 40),
+    );
+  };
+  const schedule = () => {
+    if (closed || retry) return;
+    retry = setTimeout(
+      () => {
+        retry = undefined;
+        arm();
+      },
+      Math.min(100 * 2 ** Math.min(attempts++, 5), 2000),
+    );
+  };
+  const failed = (error: unknown) => {
+    try {
+      if (!checkFolder()) {
+        schedule();
+        return;
+      }
+    } catch (cause) {
+      error = cause;
+    }
+    if (!outage) options.onError(error);
+    outage = true;
+    schedule();
+  };
+  const ensureParent = () => {
+    if (parent) return;
+    parent = watch(folder, (event, name) => {
+      // Renaming the served folder can invalidate its charts watcher too.
+      if (name === null || name === 'charts' || event === 'rename') schedule();
+    });
+    parent.on('error', (error) => {
+      parent?.close();
+      parent = undefined;
+      failed(error);
+    });
+  };
+  const arm = () => {
+    if (closed) return;
+    const rearmingParent = !parent && started;
+    try {
+      ensureParent();
+      const stat = lstatSync(directory);
+      missingSince = undefined;
+      const current = `${stat.dev}:${stat.ino}`;
+      if (watcher && identity === current) {
+        if (rearmingParent || outage) options.onRearm();
+        outage = false;
+        attempts = 0;
+        return;
+      }
+      watcher?.close();
+      watcher = watch(directory, (_event, name) => changed(name ?? ''));
+      identity = current;
+      watcher.on('error', (error) => {
+        watcher?.close();
+        watcher = undefined;
+        identity = undefined;
+        failed(error);
+      });
+      if (started || attempts > 0) {
+        options.onRearm();
+        changed('');
+      }
+      outage = false;
+      started = true;
+      attempts = 0;
+    } catch (error) {
+      watcher?.close();
+      watcher = undefined;
+      identity = undefined;
+      failed(error);
+    }
+  };
+  function checkFolder(): boolean {
+    try {
+      lstatSync(folder);
+      missingSince = undefined;
+      return true;
+    } catch (error) {
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'ENOENT') throw error;
+      const now = Date.now();
+      if (missingSince === undefined) missingSince = now;
+      else if (now - missingSince >= folderInterval) {
+        close();
+        options.onFolderGone();
+      }
+      return false;
+    }
+  }
+  function close() {
+    closed = true;
+    watcher?.close();
+    parent?.close();
+    clearTimeout(retry);
+    clearInterval(folderCheck);
+    for (const timer of pending.values()) clearTimeout(timer);
+    pending.clear();
+  }
+  // Unlink notifications can disappear with the watched folder itself.
+  folderCheck = setInterval(() => {
+    try {
+      checkFolder();
+    } catch (error) {
+      failed(error);
+    }
+  }, folderInterval);
+  folderCheck.unref();
+  arm();
+  return { close, reportError: failed };
+}

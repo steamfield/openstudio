@@ -1,9 +1,10 @@
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { newProject, parseProject, serializeProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { recordFor } from '@openstudio/library/chart-record';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture, titledChart } from '@openstudio/library/test/chart-fixtures';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { createMemoryStore } from '../store/memory-store';
-import { chartFixture, titledChart } from '../test/chart-fixtures';
 import {
   createChart,
   deleteChart,
@@ -15,7 +16,7 @@ import {
 it('creates a new record for a project and persists its serialized body', async () => {
   const store = createMemoryStore();
   const project = titledChart('My chart');
-  const meta = await createChart(store, project, 200);
+  const meta = await createChart(store, project, 200, { kind: 'browser' });
   expect(meta).toMatchObject({ title: 'My chart', formatVersion: 2, revision: 1, createdAt: 200 });
   expect(await store.list()).toEqual([meta]);
   expect(await store.get(meta.id)).toEqual({ meta, body: serializeProject(project) });
@@ -25,7 +26,7 @@ it('duplicates a chart under a new id without advancing the original’s revisio
   const store = createMemoryStore();
   const record = chartFixture();
   const meta = await store.put(record);
-  const copy = await duplicateChart(store, meta.id, 200);
+  const copy = await duplicateChart(store, meta.id, 200, { kind: 'browser' });
   expect(copy).toMatchObject({ title: 'Copy of Revenue', revision: 1, createdAt: 200 });
   expect(copy.id).not.toBe(meta.id);
   expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
@@ -50,7 +51,7 @@ it('renames through document.rename and preserves the other title properties and
     { now: () => 200, newId: () => 'new-id' },
   );
   if (!result.ok) throw new Error(result.message);
-  const renamed = await renameChart(store, original.id, 'Updated', 200);
+  const renamed = await renameChart(store, original.id, 'Updated', 200, { kind: 'browser' });
   expect(renamed).toMatchObject({ id: original.id, title: 'Updated', revision: 2 });
   expect(await store.get(original.id)).toEqual({
     meta: renamed,
@@ -70,8 +71,8 @@ it.each([
   );
   const attempted =
     action === 'rename'
-      ? renameChart(store, meta.id, 'New name', 200)
-      : duplicateChart(store, meta.id, 200);
+      ? renameChart(store, meta.id, 'New name', 200, { kind: 'browser' })
+      : duplicateChart(store, meta.id, 200, { kind: 'browser' });
   await expect(attempted).rejects.toThrow(/damaged|cannot be opened/i);
   expect(await store.list()).toEqual([meta]);
   expect(await store.get(meta.id)).toEqual({ meta, body: raw });
@@ -81,23 +82,23 @@ it('hides a deleted chart and brings it back intact when restored', async () => 
   const store = createMemoryStore();
   const record = chartFixture();
   const meta = await store.put(record);
-  await deleteChart(store, meta.id, 200);
+  await deleteChart(store, meta.id, 200, { kind: 'browser' });
   expect(await store.list()).toEqual([]);
   expect(await store.get(meta.id)).toMatchObject({ meta: { deletedAt: 200 }, body: record.body });
-  await restoreChart(store, meta.id);
+  await restoreChart(store, meta.id, { kind: 'browser' });
   expect(await store.list()).toMatchObject([{ id: meta.id, title: meta.title }]);
   expect(await store.get(meta.id)).toMatchObject({ body: record.body });
 });
 
 it('gives a new chart its drawn thumbnail and a duplicate the original’s', async () => {
   const store = createMemoryStore();
-  const created = await createChart(store, titledChart('Drawn chart'), 200);
+  const created = await createChart(store, titledChart('Drawn chart'), 200, { kind: 'browser' });
   expect(created.thumbnail).toEqual(expect.stringContaining('<svg'));
   expect((await store.get(created.id))?.meta.thumbnail).toBe(created.thumbnail);
 
   const thumbnail = '<svg data-chart="original"></svg>';
   const original = await store.put(chartFixture('original', { title: 'Original', thumbnail }));
-  const copy = await duplicateChart(store, original.id, 300);
+  const copy = await duplicateChart(store, original.id, 300, { kind: 'browser' });
   expect(copy).toMatchObject({ title: 'Copy of Original', thumbnail });
   expect((await store.get(copy.id))?.meta.thumbnail).toBe(thumbnail);
 });
@@ -120,11 +121,13 @@ it('reports a rename and a delete as done when telling other tabs fails', async 
 
   const store = createMemoryStore();
   const meta = await store.put(chartFixture());
-  await expect(renameChart(store, meta.id, 'Renamed quietly', 200)).resolves.toMatchObject({
+  await expect(
+    renameChart(store, meta.id, 'Renamed quietly', 200, { kind: 'browser' }),
+  ).resolves.toMatchObject({
     title: 'Renamed quietly',
     revision: 2,
   });
-  await expect(deleteChart(store, meta.id, 300)).resolves.toBeUndefined();
+  await expect(deleteChart(store, meta.id, 300, { kind: 'browser' })).resolves.toBeUndefined();
   expect(await store.get(meta.id)).toMatchObject({
     meta: { title: 'Renamed quietly', deletedAt: 300, revision: 3 },
   });
@@ -132,4 +135,17 @@ it('reports a rename and a delete as done when telling other tabs fails', async 
     ['Could not announce the library change.', blocked],
     ['Could not announce the library change.', blocked],
   ]);
+});
+
+it('writes the project theme reference into chart metadata and clears stale references on rename', async () => {
+  const project = newProject({ ...revenueSpec, theme: { fonts: { family: 'Georgia' } } });
+  project.theme = { ref: { id: 'herald', name: 'Herald' } };
+  const meta = recordFor(project, null, 100);
+  expect(meta.themeId).toBe('herald');
+  project.theme = {};
+  const store = createMemoryStore();
+  await store.put({ meta, body: serializeProject(project) });
+  const renamed = await renameChart(store, meta.id, 'Renamed', 200, { kind: 'browser' });
+  expect(renamed).toHaveProperty('themeId', undefined);
+  expect((await store.get(meta.id))?.meta).toHaveProperty('themeId', undefined);
 });

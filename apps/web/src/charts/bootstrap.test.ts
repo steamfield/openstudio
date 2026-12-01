@@ -3,10 +3,10 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { v1Fixture } from '@openstudio/core/test/fixtures/v1-fixtures';
 import { expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
-import { createMemoryStore } from '../store/memory-store';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
-import { chartFixture } from '../test/chart-fixtures';
 import { LEGACY_DRAFT_KEY, LIBRARY_MARKER_KEY, legacyStorage } from '../test/legacy-storage';
 import { bootstrapLibrary } from './bootstrap';
 
@@ -20,7 +20,11 @@ function setup(entries?: Record<string, string>) {
     store,
     storage,
     deps: {
-      openStore: async () => ({ store, unavailableReason: null }),
+      openStore: async (): ReturnType<typeof openStore> => ({
+        store,
+        unavailableReason: null,
+        location: { kind: 'browser' },
+      }),
       storage,
       now: () => now,
     },

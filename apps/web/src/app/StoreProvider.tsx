@@ -1,5 +1,8 @@
+import { FOLDER_CHANGED_MESSAGE } from '@openstudio/library/errors';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { bootstrapLibrary } from '../charts/bootstrap';
+import { startEventsStream } from '../charts/events-stream';
+import { announceFolderChanged, onFolderChanged } from '../charts/library-events';
 import type { ThemeStore } from '../store/theme-types';
 import { Button, Notice } from '../ui';
 
@@ -25,10 +28,15 @@ function LibraryUnavailable() {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [library, setLibrary] = useState<LibraryStore | null>(null);
   const [updatedElsewhere, setUpdatedElsewhere] = useState(false);
+  const [folderChanged, setFolderChanged] = useState(false);
+  useEffect(() => onFolderChanged(() => setFolderChanged(true)), []);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     void bootstrapLibrary({
+      onFolderChange: () => {
+        if (active) announceFolderChanged();
+      },
       onVersionChange: () => {
         if (active) setUpdatedElsewhere(true);
       },
@@ -46,6 +54,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (library?.location.kind !== 'folder' || !library.token) return;
+    return startEventsStream({
+      location: library.location,
+      token: library.token,
+      fetch: globalThis.fetch.bind(globalThis),
+    });
+  }, [library]);
   const content = failed ? (
     <LibraryUnavailable />
   ) : !library ? (
@@ -55,6 +71,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   return (
     <div className="flex h-screen min-w-0 flex-col bg-canvas type-body text-ink">
+      {folderChanged && (
+        <section aria-label="Application notice" className="shrink-0 bg-canvas px-4">
+          <Notice isLive={false} title={FOLDER_CHANGED_MESSAGE} />
+        </section>
+      )}
       {updatedElsewhere && (
         <section aria-label="Application notice" className="shrink-0 bg-canvas px-4">
           <Notice
@@ -68,7 +89,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The active library store and the reason for falling back to memory, if any. */
+/** The active library store, its location, and any reason for falling back to memory. */
 export function useChartStore(): LibraryStore {
   const library = useContext(StoreContext);
   if (!library) throw new Error('The library needs a StoreProvider.');

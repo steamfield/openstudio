@@ -2,12 +2,14 @@
 
 import { newProject } from '@openstudio/core/project';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import type { StoreLocation } from '@openstudio/library/location';
+import type { ChartStore } from '@openstudio/library/types';
 import { Component, type ReactNode } from 'react';
 import { libraryFailureDetail } from '../charts/library-failure';
+import { storeWords } from '../charts/store-words';
 import { saveFile } from '../editor/commands/downloads';
 import { startDocument } from '../editor/commands/start-chart';
 import { RecoveryScreen } from '../editor/RecoveryScreen';
-import type { ChartStore } from '../store/types';
 import { DEFAULT_ROUTE, parseAppRoute } from './routes';
 import { useChartStore } from './StoreProvider';
 
@@ -18,6 +20,7 @@ interface RecoveryProps {
 
 interface ChartRecoveryProps extends RecoveryProps {
   store: ChartStore;
+  storeLocation: StoreLocation;
   chartId: string | null;
 }
 
@@ -34,7 +37,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
     try {
       const chart = chartId === null ? null : await store.get(chartId);
       if (chart === null) {
-        this.setState({ message: 'No saved chart is available in this browser.' });
+        this.setState({ message: storeWords(this.props.storeLocation).recoveryMissing });
         return;
       }
       saveFile(chart.body, 'openchart-recovery.studio.json');
@@ -42,7 +45,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
     } catch (error) {
       console.error('Could not download the saved chart.', error);
       this.setState({
-        message: `The saved chart could not be downloaded. ${libraryFailureDetail(error)}`,
+        message: `The saved chart could not be downloaded. ${libraryFailureDetail(error, this.props.storeLocation)}`,
       });
     }
   };
@@ -55,6 +58,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
       const started = await startDocument(
         {
           store: this.props.store,
+          location: this.props.storeLocation,
           now: Date.now,
           navigate(hash) {
             if (location.hash === from) location.hash = hash;
@@ -74,6 +78,7 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
     return (
       <RecoveryScreen
         message={this.state.message}
+        location={this.props.storeLocation}
         onDownloadDraft={this.downloadSavedChart}
         onRestart={this.restartWithExample}
       />
@@ -86,10 +91,14 @@ class ChartRecovery extends Component<ChartRecoveryProps> {
  * @throws {Error} When mounted outside a StoreProvider.
  */
 export function RecoveryBoundary({ children }: RecoveryProps) {
-  const { store } = useChartStore();
+  const { store, location: storeLocation } = useChartStore();
   const route = parseAppRoute(location.hash);
   return (
-    <ChartRecovery store={store} chartId={route.name === 'chart' ? route.id : null}>
+    <ChartRecovery
+      store={store}
+      storeLocation={storeLocation}
+      chartId={route.name === 'chart' ? route.id : null}
+    >
       {children}
     </ChartRecovery>
   );

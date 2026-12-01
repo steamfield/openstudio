@@ -4,11 +4,14 @@
 | --- | --- | --- |
 | Unit | `packages/core/{src,test}/**/*.test.ts` and `apps/web/src/**/*.test.ts`, for example `packages/core/src/history.test.ts`, beside the module it tests | Pure logic and edge cases in Node. |
 | Browser integration | `apps/web/src/**/*.browser.test.tsx`, for example `apps/web/src/editor/history.browser.test.tsx` | App behavior in Chromium. Use this for new UI cases by default. |
+| Server | `apps/api/src/**/*.test.ts` and `apps/api/tests/**/*.test.ts` outside `tests/release` and `tests/docker`, run by `bun test` (`bun run test:server`), never Vitest | The local-mode server on Bun: guards, routes, the file store and the CLI, over a real port where it matters. |
+| Release | `apps/api/tests/release/*.test.ts`, run by `bun run test:release` (CI's `release` job), outside the gate and `rr gate` because it builds | The packed npm package installed in a temp folder, the host's compiled binary run with no checkout beside it, `install.sh` against a stub release server, and the tag check. |
+| Docker | `apps/api/tests/docker/*.test.ts`, run by `bun run test:docker` (CI's `docker` workflow; locally after `ensure-docker`), outside the gate | The image serving a host folder with the documented `docker run` flags. |
 | End to end | `e2e/*.spec.ts`, for example `e2e/studio.spec.ts` | Journeys and browser boundaries against the built app. |
 
 ## Full gate
 
-The gate is `bun run lint && bun run typecheck && bun run test && bun run test:e2e`, about four minutes on one machine. `rr gate` runs the same checks across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr), in 70 to 85 seconds: vitest in two halves pinned to the two fast hosts (its browser tests are three times slower on m1-mini), and Playwright in four quarters that any free host takes, each on its own `STUDIO_TEST_PORT`. `.rr.yaml` records the measured host speeds behind that split; when a host or the suite changes a lot, compare the per-task times in `~/.rr/logs/gate-*/summary.json` and rebalance. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
+The gate is `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e`, about four minutes on one machine. `rr gate` runs the same checks across the hosts named in `.rr.yaml` with [rr](https://github.com/rileyhilliard/rr), in 70 to 85 seconds: vitest in two halves pinned to the two fast hosts (its browser tests are three times slower on m1-mini), and Playwright in four quarters that any free host takes, each on its own `STUDIO_TEST_PORT`. `.rr.yaml` records the measured host speeds behind that split; when a host or the suite changes a lot, compare the per-task times in `~/.rr/logs/gate-*/summary.json` and rebalance. The hosts come from your `~/.rr/config.yaml`; without them, run the gate locally. A new host needs bun and the browser builds of the installed Playwright (`bunx playwright install chromium webkit`, which the task's setup runs).
 
 ## Browser integration
 
@@ -17,13 +20,16 @@ Import `renderStudio` from `apps/web/src/test/studio.tsx`. Call it once per test
 - Omit `hash` to open the primary project on Visualize, Refine. Pass a step hash such as `#/data` to open that chart at the step. Pass `#/` to open the library, or a full app hash to exercise a route as written.
 - `project` takes the primary `StudioProject`. It defaults to the revenue sample.
 - `charts` takes additional projects to store before the primary project.
+- `store: 'local'` starts a fresh local server and folder through typed Vitest browser commands, proxies `/_studio` with the server's Host and Origin, inserts its `openstudio-server` meta tag, and seeds charts through conditional HTTP PUTs. The finalizer removes the tag, stops the process and deletes the folder. The default stays IndexedDB. The mounted editor selects the HTTP store from that tag.
 - `viewport` takes `{ width, height }` and defaults to 1280 by 900 pixels. The editor uses the desk layout at every width, with a 1024px minimum width. Test narrow chart output with the Phone preview preset.
+
+For local tests, `studio.local` exposes `request(path, init)`, `readFile(path)`, `writeFile(path, text)`, `listCharts()`, `stop()` and `restart()`. File paths are relative to the temporary folder; restarting retains the same folder, port and token. `localServer()` in `apps/web/src/test/local-server.ts` provides the same helpers without mounting the app. Its Node commands and shared process lifecycle live beside it.
 
 `apps/web/src/test/storage.ts` provides `seedLegacyDraft(raw)` to write the former draft key before mounting. Call `failChartWrites()` after the harness seeds the charts to make IndexedDB body writes throw `QuotaExceededError`. Call `restoreChartWrites()` within the test to retry a save. The harness restores the method after the test.
 
 Start with `const studio = await renderStudio()`. Query by role and name with `studio.getByRole(...)`, send keyboard input with `studio.userEvent`, and use `await expect.element(locator)` to wait for the UI to update.
 
-Install Chromium with `bunx playwright install chromium`. `bun run test` runs the `core`, `web-node` and `web-browser` projects. Run one browser file headless, or open Chromium and watch it rerun on edits.
+Install Chromium with `bunx playwright install chromium`. `bun run test` runs the `core`, `library`, `mount`, `embed`, `web-node` and `web-browser` projects. Run one browser file headless, or open Chromium and watch it rerun on edits.
 
 ```sh
 bun run test -- apps/web/src/editor/history.browser.test.tsx
@@ -40,5 +46,6 @@ Add a Playwright case only when it needs a reload, a second tab, a real download
 - `specimen.spec.ts` keeps the Page check for 320px overflow.
 - `table-export.spec.ts` keeps the table PNG export: a real download decoded in the page, checked for 2x preview width, colors and first-page height at the Phone and Desktop previews.
 - `project-format.spec.ts` keeps the version 2 project download check.
+- `local-mode.spec.ts` keeps reloads and real chart files, a second origin, two browser contexts, a server process restart, token refresh, a different folder on restart, and two tabs on one origin sharing one events stream whose lock passes to the other tab when the holder closes.
 
-Set `STUDIO_TEST_PORT` to an unused port when running Playwright. The single `studio-desktop` project runs in Chromium.
+Set `STUDIO_TEST_PORT` to an unused port when running Playwright. `studio-desktop` runs the existing static-build cases in Chromium. `bunx playwright test --project local-desktop` runs `local-mode.spec.ts` plus the `studio`, `shell`, `project-format`, `backup`, `xlsx-upload`, `two-tabs` and `table-export` parity specs against a fresh local server per test. `library.spec.ts` stays out because it covers IndexedDB migration and storage; `embed.spec.ts` covers the static embed files, served identically in local mode. Global setup builds editor assets once into a run-owned temporary folder, builds the server bundle once into its `server/main.js`, and removes the temporary folder at teardown. The paths reach workers through `OPENSTUDIO_TEST_ASSETS` and `OPENSTUDIO_TEST_SERVER`. The fixture in `e2e/support/local.ts` starts that run-owned server bundle with `bun <entry> local …`, supplies `baseURL`, passes that assets folder through `OPENSTUDIO_ASSETS`, and stops the server and removes its chart folder in a finalizer. It writes neither `apps/api/dist` nor the static server's `apps/web/dist`. Selecting only this project does not start the static web server. Both projects also run with `STUDIO_TEST_BASE_PATH=/openstudio/`; local mode serves at its root and ignores that static deployment prefix. The HTTP helpers read the page's server token when present; `backdateLibraryChart` remains IndexedDB-only because local metadata timestamps come from the server clock.

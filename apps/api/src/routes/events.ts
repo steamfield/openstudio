@@ -1,0 +1,64 @@
+import { createRoute, z } from '@hono/zod-openapi';
+import { type ChartEvent, formatChartEvent, HEARTBEAT } from '@openstudio/library/events';
+import { streamSSE } from 'hono/streaming';
+import { errorResponse } from '../errors';
+import { createRouter } from '../router';
+
+export interface ChartEventSource {
+  subscribe(listener: (event: ChartEvent) => void): () => void;
+}
+
+export interface EventOptions {
+  heartbeatMs: number;
+  signal?: AbortSignal;
+}
+
+const events = createRoute({
+  method: 'get',
+  path: '/events',
+  operationId: 'chartEvents',
+  request: { query: z.strictObject({}) },
+  responses: {
+    200: {
+      description: 'Chart writes as data: {id, revision} frames; : ping comments every 20 seconds',
+      content: { 'text/event-stream': { schema: z.string() } },
+    },
+    400: errorResponse('Unknown query key'),
+    403: { description: 'Missing or invalid local token (empty body)' },
+    421: { description: 'Non-loopback Host (empty body)' },
+  },
+});
+
+export function eventRoutes(source: ChartEventSource, options: EventOptions) {
+  return createRouter().openapi(events, (c) =>
+    streamSSE(c, async (stream) => {
+      let ended = false;
+      let resolveDone = () => {};
+      const done = new Promise<void>((resolve) => {
+        resolveDone = resolve;
+      });
+      const write = (text: string) => {
+        if (ended) return;
+        // Hono's write handles a cancelled writer; no timer callback can reject.
+        void stream.write(text).then(() => {
+          if (stream.aborted) finish();
+        }, finish);
+      };
+      const unsubscribe = source.subscribe((event) => write(formatChartEvent(event)));
+      const timer = setInterval(() => write(HEARTBEAT), options.heartbeatMs);
+      const finish = () => {
+        if (ended) return;
+        ended = true;
+        unsubscribe();
+        clearInterval(timer);
+        options.signal?.removeEventListener('abort', finish);
+        resolveDone();
+      };
+      stream.onAbort(finish);
+      options.signal?.addEventListener('abort', finish, { once: true });
+      write(HEARTBEAT);
+      if (options.signal?.aborted) finish();
+      await done;
+    }),
+  );
+}

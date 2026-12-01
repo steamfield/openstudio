@@ -3,9 +3,9 @@
 import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { ProjectUpgradeError } from '@openstudio/core/project-format/migrate-v1';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
-import { StaleWriteError } from '../store/errors';
-import type { ChartRecord, ChartStore } from '../store/types';
-import { newChartMeta } from './chart-record';
+import { newChartMeta } from '@openstudio/library/chart-record';
+import { StaleWriteError } from '@openstudio/library/errors';
+import type { ChartRecord, ChartStore } from '@openstudio/library/types';
 
 /** The storage key used by the old single-chart editor. */
 export const DRAFT_KEY = 'openchart.studio.draft.v1';
