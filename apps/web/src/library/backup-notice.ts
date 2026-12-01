@@ -27,24 +27,31 @@ export function plainFeedback(
 }
 
 /** The notice for an import: a plain summary when every file went in, else the refused files. */
-export function importFeedback(result: ImportProjectsResult): BackupFeedback {
+export function importFeedback(
+  result: Pick<ImportProjectsResult, 'created' | 'failed'>,
+  themes = 0,
+  copied: string[] = [],
+): BackupFeedback {
   const imported = result.created.length;
   const chartWord = imported === 1 ? 'chart' : 'charts';
   const refused = result.failed.length;
+  const summary = [
+    ...(imported ? [`${imported} ${chartWord}`] : []),
+    ...(themes ? [`${themes} ${themes === 1 ? 'theme' : 'themes'}`] : []),
+  ].join(' and ');
+  const copies = copied.map((name) => `“${name}” was imported as “Copy of ${name}”.`).join(' ');
   if (refused === 0) {
     return plainFeedback(
       'info',
-      imported > 0
-        ? `Imported ${imported} ${chartWord}.`
-        : 'No charts found in the selected files.',
+      summary ? `Imported ${summary}.` : 'No charts found in the selected files.',
+      copies || null,
     );
   }
-  const body =
-    imported > 0
-      ? `Imported ${imported} ${chartWord}. Check the files below, then import them again.`
-      : 'No charts were imported. Check the files below, then try again.';
+  const body = summary
+    ? `Imported ${summary}. Check the files below, then import them again.${copies ? ` ${copies}` : ''}`
+    : 'No charts were imported. Check the files below, then try again.';
   return {
-    tone: imported === 0 ? 'danger' : 'warning',
+    tone: !summary ? 'danger' : 'warning',
     title: `${refused} ${refused === 1 ? 'file' : 'files'} could not be imported`,
     body,
     reasons: result.failed,

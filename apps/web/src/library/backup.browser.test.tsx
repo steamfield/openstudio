@@ -112,7 +112,8 @@ test('Back up all downloads a zip with ok charts, verbatim raw charts, and no de
 
   const archive = unzipSync(await downloads[0].bytes);
   const names = Object.keys(archive).sort();
-  expect(names).toHaveLength(2);
+  expect(names.filter((name) => name === 'themes/default.json')).toEqual(['themes/default.json']);
+  expect(names).toHaveLength(3);
   const studioEntry = names.find((name) => name.endsWith('.studio.json'));
   const rawEntry = names.find((name) => name.endsWith('.raw.json'));
   expect(studioEntry).toBeDefined();
@@ -240,4 +241,67 @@ test('thirty-seven refused files show the count as the title and list ten with t
   await expect.element(notice.getByText('broken-10.studio.json: Not valid JSON.')).toBeVisible();
   await expect.element(notice.getByText('broken-11.studio.json')).not.toBeInTheDocument();
   await expect.element(notice.getByText('and 27 more')).toBeVisible();
+});
+
+test('a backup restored into emptied stores imports three charts and one theme and lists it in Layout', async () => {
+  const theme = {
+    format: 'openstudio-theme',
+    version: 1,
+    id: 'herald',
+    name: 'Herald',
+    config: {},
+    fonts: [],
+    footer: { attribution: true },
+  } satisfies import('@openstudio/core/theme/types').StudioTheme;
+  const studio = await renderStudio({
+    hash: '#/',
+    charts: [titledChart('Second'), titledChart('Third')],
+    themes: { stored: [theme], defaultId: 'herald' },
+  });
+  const downloads = captureBinaryDownloads();
+  await studio.getByRole('button', { name: 'Back up all', exact: true }).click();
+  await expect.poll(() => downloads.length).toBe(1);
+  const bytes = await downloads[0].bytes;
+  const { store } = await openStore();
+  for (const meta of await store.list()) await store.delete(meta.id, Date.now());
+  const { openThemeStore } = await import('../store/open-theme-store');
+  const { themes } = await openThemeStore();
+  await themes.delete('herald');
+  await uploadProjects(studio, [
+    new File([new Uint8Array(bytes)], 'backup.zip', { type: 'application/zip' }),
+  ]);
+  await expect
+    .element(studio.getByText('Imported 3 charts and 1 theme.', { exact: true }))
+    .toBeVisible();
+  expect(await themes.getDefaultId()).toBe('herald');
+  await studio.getByRole('link', { name: SAMPLE_TITLE, exact: true }).click();
+  await studio.getByRole('tab', { name: 'Layout', exact: true }).click();
+  await expect.element(studio.getByRole('row', { name: /Herald/ })).toBeVisible();
+});
+
+test('theme entries still import when the separate chart store refuses a chart write', async () => {
+  const studio = await renderStudio({ hash: '#/' });
+  failChartWrites();
+  const theme = {
+    format: 'openstudio-theme',
+    version: 1,
+    id: 'herald',
+    name: 'Herald',
+    config: {},
+    fonts: [],
+    footer: { attribution: true },
+  };
+  const bytes = zipSync({
+    'chart.studio.json': strToU8(serializeProject(titledChart('Refused chart'))),
+    'themes/herald.theme.json': strToU8(JSON.stringify(theme)),
+  });
+  await uploadProjects(studio, [new File([bytes], 'backup.zip', { type: 'application/zip' })]);
+  await expect
+    .element(studio.getByRole('status').filter({ hasText: 'could not be imported' }))
+    .toHaveTextContent(
+      '1 file could not be importedImported 1 theme. Check the files below, then import them again.chart.studio.json: This browser is out of space.',
+    );
+  const { openThemeStore } = await import('../store/open-theme-store');
+  const { themes } = await openThemeStore();
+  expect((await themes.list()).map(({ body }) => JSON.parse(body))).toEqual([theme]);
 });

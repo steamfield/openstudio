@@ -11,6 +11,9 @@ import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
 import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
+import type { ThemeStore } from '../../store/theme-types';
+import { registerFonts } from '../../themes/fonts';
+import { type ThemeAssetFont, themeAssets } from '../../themes/theme-library';
 
 /**
  * Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds.
@@ -22,7 +25,7 @@ export async function withImage<T>(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
-  render: { darkMode: ReturnType<typeof exportDarkMode> },
+  render: { darkMode: ReturnType<typeof exportDarkMode>; fonts?: ThemeAssetFont[] },
   read: (mounted: ReturnType<typeof mountVisualization>, signal: AbortSignal) => Promise<T> | T,
 ): Promise<T> {
   signal.throwIfAborted();
@@ -39,8 +42,10 @@ export async function withImage<T>(
     width: `${size.width ?? Math.round(previewWidth)}px`,
     height: size.height === undefined ? '' : `${size.height}px`,
   });
+  const registration = await registerFonts(render.fonts ?? []);
   document.body.append(host);
   try {
+    signal.throwIfAborted();
     const mounted = mountVisualization(host, imageSpec(spec, options), {
       darkMode: render.darkMode,
       reader: false,
@@ -79,6 +84,7 @@ export async function withImage<T>(
       mounted.destroy();
     }
   } finally {
+    registration.release();
     host.remove();
   }
 }
@@ -91,9 +97,14 @@ export async function withImage<T>(
 export async function imageDimensions(
   mounted: ReturnType<typeof mountVisualization>,
   signal: AbortSignal,
+  fonts: ThemeAssetFont[] = [],
 ) {
   if (mounted.kind !== 'table') return mounted.size();
-  const exported = await mounted.export({ format: 'svg', scale: 1 });
+  const exported = await mounted.export({
+    format: 'svg',
+    scale: 1,
+    fonts: fonts.map(({ bytes, ...font }) => ({ ...font, data: bytes })),
+  });
   signal.throwIfAborted();
   const contents = typeof exported === 'string' ? exported : await exported.text();
   const svg = new DOMParser().parseFromString(contents, 'image/svg+xml').querySelector('svg');
@@ -119,10 +130,10 @@ export function measureImage(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
-  render: { darkMode: ReturnType<typeof exportDarkMode> },
+  render: { darkMode: ReturnType<typeof exportDarkMode>; fonts?: ThemeAssetFont[] },
 ) {
   return withImage(spec, options, previewWidth, signal, render, (mounted, signal) =>
-    imageDimensions(mounted, signal),
+    imageDimensions(mounted, signal, render.fonts),
   );
 }
 
@@ -150,20 +161,23 @@ export async function downloadImageFile(
   options: ImageOptions,
   previewWidth: number,
   signal: AbortSignal,
+  themes?: ThemeStore,
 ): Promise<void> {
+  const { fonts } = themes ? await themeAssets(themes, project) : { fonts: [] };
   await withImage(
     spec,
     options,
     previewWidth,
     signal,
-    { darkMode: exportDarkMode(darkModeOf(project)) },
+    { darkMode: exportDarkMode(darkModeOf(project)), fonts },
     async (mounted, signal) => {
-      const { width, height } = await imageDimensions(mounted, signal);
+      const { width, height } = await imageDimensions(mounted, signal, fonts);
       const maximum = options.format === 'svg' ? 3 : largestScale(width, height);
       if (options.format !== 'svg' && options.scale > maximum)
         throw new ImageTooLargeError(maximum);
       const exported = await mounted.export({
         format: options.format,
+        fonts: fonts.map(({ bytes, ...font }) => ({ ...font, data: bytes })),
         scale: options.format === 'svg' ? 1 : options.scale,
       });
       signal.throwIfAborted();

@@ -2,7 +2,7 @@ import { MAX_PROJECT_BYTES } from '@openstudio/core/project';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import type { ChartRecord } from '@openstudio/library/types';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { backupName, backupZips } from './backup';
 import { importProjectFiles } from './import-projects';
@@ -179,4 +179,20 @@ describe('backup', () => {
     expect(backupName(BACKUP_DAY, 2)).toBe('openstudio-backup-2026-11-28-part-2.zip');
     expect(() => backupName(BACKUP_DAY, 0)).toThrow(RangeError);
   });
+});
+
+it('places theme entries before charts and splits at the same import limits', () => {
+  const theme = { name: 'themes/herald.theme.json', bytes: strToU8('{}') };
+  const defaults = { name: 'themes/default.json', bytes: strToU8('{}') };
+  const chart = chartFixture('12345678', { title: 'Chart' });
+  expect(
+    backupZips([chart], [theme, defaults]).map((bytes) => Object.keys(unzipSync(bytes))),
+  ).toEqual([['themes/herald.theme.json', 'themes/default.json', 'chart-12345678.studio.json']]);
+  const extras = Array.from({ length: 500 }, (_, i) => ({
+    name: `themes/${i}.theme.json`,
+    bytes: strToU8('{}'),
+  }));
+  expect(
+    backupZips([], [...extras, defaults]).map((bytes) => Object.keys(unzipSync(bytes))),
+  ).toEqual([extras.map(({ name }) => name), [defaults.name]]);
 });

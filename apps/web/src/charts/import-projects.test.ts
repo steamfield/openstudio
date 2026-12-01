@@ -292,3 +292,25 @@ describe('importProjectFiles', () => {
     expect(heard).toEqual([result.created[0].id, 'after-import']);
   });
 });
+
+it('returns theme entries from archives and loose files without treating them as projects', async () => {
+  const theme = { name: 'themes/herald.theme.json', bytes: strToU8('{}') };
+  const defaults = { name: 'themes/default.json', bytes: strToU8('{}') };
+  const raw = { name: 'themes/broken.raw.json', bytes: strToU8('{') };
+  const loose = { name: 'loose.theme.json', bytes: strToU8('{}') };
+  const result = await importProjectFiles(
+    createMemoryStore(),
+    [
+      {
+        name: 'backup.zip',
+        bytes: zipSync(
+          Object.fromEntries([theme, defaults, raw].map(({ name, bytes }) => [name, bytes])),
+        ),
+      },
+      loose,
+    ],
+    100,
+    { kind: 'browser' },
+  );
+  expect(result).toEqual({ created: [], failed: [], themeEntries: [theme, defaults, raw, loose] });
+});

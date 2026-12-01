@@ -46,6 +46,7 @@ import {
 } from './state/state';
 import { useChartLock } from './useChartLock';
 import { useRouteMemory } from './useRouteMemory';
+import { useThemeFonts } from './useThemeFonts';
 
 /** Props for {@link EditorProvider}. */
 export interface EditorProviderProps {
@@ -61,6 +62,7 @@ export interface EditorProviderProps {
 export interface EditorApi extends EditorCommands {
   /** The reducer's state. */
   state: EditorState;
+  missingFontFamilies: string[];
   /** Sends an action to the reducer. */
   dispatch: Dispatch<EditorAction>;
   /** The id of the open chart. */
@@ -187,6 +189,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   const previewRef = useRef<PreviewHandle | null>(null);
   const { store, unavailableReason, location: storeLocation } = useChartStore();
   const { themes } = useThemeStore();
+  const missingFontFamilies = useThemeFonts(themes, state.history.present);
   const navigate = useCallback(
     (next: EditorRoute) => {
       const hash = chartHash(chartId, next);
@@ -291,6 +294,7 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
     state,
     dispatch,
     chartId,
+    missingFontFamilies,
     route,
     navigate,
     previewRef,

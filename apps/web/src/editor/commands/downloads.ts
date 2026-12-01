@@ -55,6 +55,7 @@ export async function exportImage(deps: CommandDeps): Promise<void> {
         options,
         state.previewWidth,
         deps.chartExports.signal,
+        deps.chart?.themes,
       ),
     `Your ${options.format.toUpperCase()} export is ready.`,
     'image',
@@ -106,7 +107,13 @@ export function downloadCurrentEmbed(deps: CommandDeps): Promise<string | undefi
     deps,
     () => {
       const chart = embedDocument(history.present, { runtime: '', width });
-      return downloadEmbed(history.present, width, deps.chartExports.signal, chart);
+      return downloadEmbed(
+        history.present,
+        width,
+        deps.chartExports.signal,
+        chart,
+        deps.chart?.themes,
+      );
     },
     'Your embed is ready.',
     'embed',
@@ -120,7 +127,7 @@ export function testCurrentEmbed(deps: CommandDeps): Promise<string | undefined>
     deps,
     () => {
       const chart = embedDocument(history.present, { runtime: '', width });
-      return openTestEmbed(history.present, width, deps.chartExports, chart);
+      return openTestEmbed(history.present, width, deps.chartExports, chart, deps.chart?.themes);
     },
     'Your local embed is ready.',
     'embed',
