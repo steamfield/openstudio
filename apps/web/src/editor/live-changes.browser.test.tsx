@@ -75,18 +75,23 @@ function traceRequests(
     const path = new URL(String(input), location.origin).pathname;
     const method = init?.method ?? 'GET';
     const chartRead = method === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path);
+    // A chart read ends with its assistant record's read, which follows a found chart.
+    const assistantRead =
+      method === 'GET' && /^\/_studio\/v1\/charts\/[^/]+\/assistant$/.test(path);
     if (tracing) requests.push({ method, path });
     else if (chartRead) {
       chartReads += 1;
       if (reconnected) readsAfterReconnect += 1;
       readsInFlight += 1;
     }
+    let found = false;
     try {
       const response = await network(input, init);
+      found = response.ok;
       if (tracing) await afterResponse(init);
       return response;
     } finally {
-      if (chartRead && !tracing) readsInFlight -= 1;
+      if (!tracing && ((chartRead && !found) || assistantRead)) readsInFlight -= 1;
     }
   });
   onTestFinished(() => fetch.mockRestore());

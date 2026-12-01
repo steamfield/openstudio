@@ -30,7 +30,8 @@ function contentSecurityPolicy(): Plugin {
           tag: 'meta',
           attrs: {
             'http-equiv': 'Content-Security-Policy',
-            content: `script-src ${source}; object-src 'none'; base-uri 'self'; form-action 'none'`,
+            // fflate's async zip (embed download) runs in a worker built from a blob: URL.
+            content: `script-src ${source}; worker-src ${source} blob:; object-src 'none'; base-uri 'self'; form-action 'none'`,
           },
           injectTo: 'head-prepend',
         },

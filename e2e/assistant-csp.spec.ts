@@ -76,7 +76,7 @@ test('Built HTML declares exactly the script policy for its deployment path', as
   );
   expect(policies).toEqual([
     {
-      content: `script-src ${scriptSource}; object-src 'none'; base-uri 'self'; form-action 'none'`,
+      content: `script-src ${scriptSource}; worker-src ${scriptSource} blob:; object-src 'none'; base-uri 'self'; form-action 'none'`,
       beforeScript: true,
     },
   ]);

@@ -37,7 +37,7 @@ it("The dev server's HTML has no script policy", async () => {
   const source = await readFile(path.join(web, 'index.html'), 'utf8');
   expect(policies(await server.transformIndexHtml('/', source))).toEqual([]);
   expect(policies(await builtHTML())).toEqual([
-    "script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'",
+    "script-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'",
   ]);
 });
 
@@ -48,7 +48,7 @@ it.each([
 ])('The build accepts the script source %s', async (source) => {
   vi.stubEnv('STUDIO_CSP_SCRIPT_SRC', source);
   expect(policies(await builtHTML())).toEqual([
-    `script-src ${source}; object-src 'none'; base-uri 'self'; form-action 'none'`,
+    `script-src ${source}; worker-src ${source} blob:; object-src 'none'; base-uri 'self'; form-action 'none'`,
   ]);
 });
 
@@ -74,6 +74,6 @@ it.each([
 ])('The callback build receives the script source %s', async (source) => {
   vi.stubEnv('STUDIO_CSP_SCRIPT_SRC', source);
   expect(policies(await builtHTML('openrouter-callback.html'))).toEqual([
-    `script-src ${source}; object-src 'none'; base-uri 'self'; form-action 'none'`,
+    `script-src ${source}; worker-src ${source} blob:; object-src 'none'; base-uri 'self'; form-action 'none'`,
   ]);
 });
