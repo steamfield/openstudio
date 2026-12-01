@@ -132,17 +132,19 @@ test('unsaved edits survive an outside event and the next save reports the folde
   const initial = newProject(structuredClone(revenueSpec));
   let intercept = false;
   const requests: { method: string; path: string }[] = [];
+  const chartReads: string[] = [];
   const network = globalThis.fetch.bind(globalThis);
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    if (intercept)
-      requests.push({
-        method: init?.method ?? 'GET',
-        path: new URL(String(input), location.origin).pathname,
-      });
+    const path = new URL(String(input), location.origin).pathname;
+    if (intercept) requests.push({ method: init?.method ?? 'GET', path });
+    else if ((init?.method ?? 'GET') === 'GET' && /^\/_studio\/v1\/charts\/[^/]+$/.test(path))
+      chartReads.push(path);
     return network(input, init);
   });
   onTestFinished(() => fetch.mockRestore());
   const studio = await renderStudio({ store: 'local', project: initial });
+  // The trace starts after the open read and the check after subscribing.
+  await expect.poll(() => chartReads.length).toBe(2);
   intercept = true;
   holdAutosave();
   await renameDocument(studio, 'Unsaved in this tab');
