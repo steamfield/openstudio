@@ -1,4 +1,4 @@
-import { ChartNotFoundError, StoreUnavailableError } from './errors';
+import { ChartNotFoundError, StoreStoppedError, StoreUnavailableError } from './errors';
 import type { ChartMeta, ChartRecord, ChartStore } from './types';
 import { errorFor } from './wire';
 
@@ -25,7 +25,7 @@ export function createHttpStore(
       try {
         return await send(`${root}${path}`, { ...init, headers });
       } catch (cause) {
-        throw new StoreUnavailableError(
+        throw new StoreStoppedError(
           'OpenStudio on this computer stopped. Start it again to save.',
           { cause },
         );
@@ -46,7 +46,7 @@ export function createHttpStore(
     }
     if (!response.ok) {
       if (response.status === 403)
-        throw new StoreUnavailableError(
+        throw new StoreStoppedError(
           'OpenStudio refused its connection after refreshing the token.',
         );
       let body: unknown;

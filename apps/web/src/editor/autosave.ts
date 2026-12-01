@@ -23,11 +23,21 @@ import type { ChartAccess, EditorAction, EditorState } from './state/state';
 /** How long autosave waits after an edit before it writes the chart. */
 export const AUTOSAVE_DELAY_MS = 350;
 
-function reportSave(dispatch: Dispatch<EditorAction>, saved: SaveResult): void {
-  if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
+function reportSave(
+  dispatch: Dispatch<EditorAction>,
+  saved: SaveResult,
+  session: ChartSession,
+): void {
+  if (saved.status === 'stopped') dispatch({ type: 'saveStopped' });
+  else if (saved.status === 'saved') dispatch({ type: 'saveSucceeded' });
   else if (saved.status === 'conflict')
-    dispatch({ type: 'saveConflicted', current: saved.current });
-  else dispatch({ type: 'saveFailed', kind: saved.status, message: saved.message });
+    dispatch({ type: 'saveConflicted', current: saved.current, location: session.location });
+  else
+    dispatch({
+      type: 'saveFailed',
+      kind: saved.status,
+      message: saved.message,
+    });
 }
 
 /** The project as a download offer, or undefined when it cannot be serialized. */
@@ -103,10 +113,12 @@ function useChartSave(
           const latest = writing.current?.completion === completion;
           if (latest) writing.current = null;
           if (currentSession.current === session) {
-            if (saved.status !== 'saved') reportSave(dispatch, saved);
+            if (saved.status !== 'stopped') dispatch({ type: 'storeResumed' });
+            if (saved.status !== 'saved') reportSave(dispatch, saved, session);
             else if (latest) {
               savedProject.current = project;
-              if (latestState.current.history.present === project) reportSave(dispatch, saved);
+              if (latestState.current.history.present === project)
+                reportSave(dispatch, saved, session);
             }
           }
           return saved.status === 'saved';

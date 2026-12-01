@@ -1,26 +1,82 @@
 /** Built-editor deployment boundary: one real local server and folder per test. */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { test as base } from '@playwright/test';
+import { createServer } from 'node:http';
+import { chmod, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { type BrowserContext, type TestFixture, test as base } from '@playwright/test';
 import { type LocalServer, startLocalServer } from '../../apps/web/src/test/local-server-process';
 
 export { expect } from '@playwright/test';
 
-export const test = base.extend<{ local: LocalServer }, { localAssets: void }>({
-  localAssets: [async ({}, use) => {
-    await promisify(execFile)('bun', ['run', 'build']);
-    await use();
-  }, { scope: 'worker' }],
-  local: async ({ localAssets }, use) => {
-    void localAssets;
-    const local = await startLocalServer();
+const servers = new Map<string, LocalServer>();
+
+/** Project option override: also reaches specs that import @playwright/test directly. */
+export const localBaseURL: TestFixture<string | undefined, {}> = async ({}, use) => {
+  const assets = process.env.OPENSTUDIO_TEST_ASSETS;
+  if (!assets) throw new Error('The local project did not build its run-owned assets.');
+  const local = await startLocalServer(undefined, { assets });
+  servers.set(local.origin, local);
+  try {
+    await use(local.origin);
+  } finally {
+    servers.delete(local.origin);
+    await local.dispose();
+  }
+};
+
+export const test = base.extend<{
+  local: LocalServer;
+  foreignOrigin: string;
+  otherContext: BrowserContext;
+  otherFolder: string;
+  blockChartWrites(): Promise<void>;
+}>({
+  otherFolder: async ({ local }, use) => {
+    const folder = await realpath(await mkdtemp(join(tmpdir(), 'openstudio-local-test-')));
     try {
-      await use(local);
+      await use(folder);
     } finally {
-      await local.dispose();
+      await local.stop();
+      await rm(folder, { recursive: true, force: true });
     }
   },
-  baseURL: async ({ local }, use) => {
-    await use(local.origin);
+  blockChartWrites: async ({ local }, use) => {
+    const charts = join(local.folder, 'charts');
+    try {
+      await use(() => chmod(charts, 0o500));
+    } finally {
+      await chmod(charts, 0o700);
+    }
+  },
+  foreignOrigin: async ({}, use) => {
+    const server = createServer((_request, response) => {
+      response.setHeader('Content-Type', 'text/html');
+      response.end('<!doctype html><title>Another origin</title>');
+    });
+    server.listen(0, '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('No foreign origin port.');
+      await use(`http://127.0.0.1:${address.port}`);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  },
+  otherContext: async ({ browser }, use) => {
+    const context = await browser.newContext();
+    try {
+      await use(context);
+    } finally {
+      await context.close();
+    }
+  },
+  local: async ({ baseURL }, use) => {
+    const local = baseURL && servers.get(baseURL);
+    if (!local) throw new Error('The local project did not start its server.');
+    await use(local);
   },
 });
