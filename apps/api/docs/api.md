@@ -2,7 +2,7 @@
 
 ## Modules
 
-- `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup creates the folder layout and token, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM stop accepting connections, drain requests for up to five seconds and exit 0.
+- `src/main.ts` is the import-safe process entry. `parseLocalArgs` parses `local [folder]` and its flags; startup takes the folder lock (`.openstudio/lock`; a live owner prints "Another OpenStudio is using this folder (process <pid>). Stop it first."), opens the file store (which creates the folder layout and seeds the sample chart on first run), reads or creates the token, purges trash past 30 days at start and every 24 hours, checks the editor build, then starts the server. Startup failures print one stderr line and exit 1. SIGINT and SIGTERM stop accepting connections, drain requests for up to five seconds, flush the store, release the lock and exit 0.
 - `src/server.ts` serves the app with `Bun.serve`. Bun globals and runtime imports stay in `src/main.ts` and `src/server.ts`; only `main.ts` reads `process`. Node built-ins (`node:*`) are allowed in `main.ts`, `server.ts`, `token.ts`, `assets.ts`, `guards.ts` and `file-store/**`.
 - `src/app.ts` builds the app from its options (folder, token, version, assets, logger and a required chart store). It must stay a plain fetch handler, so the same app runs in `app.request()` tests and could run on another runtime.
 - `src/router.ts` exports `createRouter()`. Every route module builds its router with it.
