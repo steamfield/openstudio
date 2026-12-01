@@ -1,9 +1,9 @@
 /**
  * Streams OpenAI Chat Completions for OpenAI, OpenRouter and custom endpoints.
- * The SDK handles transport; native deltas retain provider extension fields.
+ * The SDK handles transport and still reads OPENAI_CUSTOM_HEADERS from the environment.
  */
 
-import OpenAI from 'openai';
+import OpenAI, { type APIError } from 'openai';
 import type { Stream } from 'openai/streaming';
 import {
   type ClientOptions,
@@ -16,57 +16,18 @@ import {
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
 import { lowerTools } from '../schema-lowering';
+import { completionEvents, type Fields, fields, mergeDelta } from './openai-chat-message';
 
-type Fields = Record<string, unknown>;
-type Stop = Extract<TurnEvent, { type: 'done' }>['stop'];
-
-function fields(value: unknown): Fields {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
-    : {};
-}
-
-function mergeArray(previous: unknown, fragments: unknown[]): unknown[] {
-  const entries = new Map<number, unknown>();
-  if (Array.isArray(previous)) {
-    for (const [position, entry] of previous.entries()) {
-      const index = fields(entry).index;
-      entries.set(typeof index === 'number' ? index : position, entry);
-    }
-  }
-  for (const [position, fragment] of fragments.entries()) {
-    const index = fields(fragment).index;
-    const slot = typeof index === 'number' ? index : position;
-    entries.set(slot, mergeValue('', entries.get(slot), fragment));
-  }
-  return [...entries].sort(([a], [b]) => a - b).map(([, entry]) => entry);
-}
-
-function mergeValue(name: string, previous: unknown, fragment: unknown): unknown {
-  if (fragment === null && previous !== undefined) return previous;
-  if (Array.isArray(fragment)) return mergeArray(previous, fragment);
-  if (fragment !== null && typeof fragment === 'object') {
-    return mergeDelta(fields(previous), fields(fragment));
-  }
-  if (typeof fragment === 'string' && !['role', 'id', 'type', 'format'].includes(name)) {
-    return typeof previous === 'string' ? previous + fragment : fragment;
-  }
-  return fragment;
-}
-
-function mergeDelta(previous: Fields, delta: Fields): Fields {
-  return {
-    ...previous,
-    ...Object.fromEntries(
-      Object.entries(delta).map(([name, fragment]) => [
-        name,
-        mergeValue(name, previous[name], fragment),
-      ]),
-    ),
-  };
-}
-
-function errorKind(status: number | undefined, error: Fields): ProviderErrorKind {
+function errorKind(
+  status: number | undefined,
+  error: Fields,
+  profile: ProviderProfile,
+): ProviderErrorKind {
+  if (
+    status === 403 &&
+    (isModerationError(error, profile) || error.code === 'unsupported_country_region_territory')
+  )
+    return 'badRequest';
   const discriminator = `${error.code ?? ''} ${error.type ?? ''} ${error.message ?? ''}`;
   if (
     status === 401 ||
@@ -84,6 +45,7 @@ function errorKind(status: number | undefined, error: Fields): ProviderErrorKind
     return 'contextLength';
   }
   if (
+    status === 408 ||
     (status !== undefined && status >= 500) ||
     /overloaded|server_error|provider_unavailable/i.test(discriminator)
   ) {
@@ -92,19 +54,66 @@ function errorKind(status: number | undefined, error: Fields): ProviderErrorKind
   return status !== undefined ? 'badRequest' : 'network';
 }
 
+function isModerationError(error: Fields, profile: ProviderProfile): boolean {
+  const metadata = fields(error.metadata);
+  return (
+    profile.id === 'openrouter' &&
+    (Array.isArray(metadata.reasons) || typeof metadata.flagged_input === 'string')
+  );
+}
+
+function moderationFailure(cause: unknown, profile: ProviderProfile): cause is APIError {
+  if (!(cause instanceof OpenAI.APIError)) return false;
+  const error = fields(cause.error);
+  return (cause.status === 403 || error.code === 403) && isModerationError(error, profile);
+}
+
+function errorMessage(payload: unknown, status?: number, detail?: unknown): string {
+  const error = fields(payload);
+  if (typeof error.message === 'string') return error.message;
+  if (typeof payload === 'string') return payload;
+  if (typeof detail === 'string') return detail;
+  return status === undefined
+    ? 'The provider connection failed.'
+    : `The endpoint answered HTTP ${status}.`;
+}
+
+class ChatSDK extends OpenAI {
+  protected override makeStatusError(
+    status: number,
+    payload: unknown,
+    _message: string | undefined,
+    headers: Headers,
+  ) {
+    const envelope = fields(payload);
+    // Preserve custom endpoint detail messages before the SDK unwraps error envelopes.
+    const error = {
+      ...fields(envelope.error),
+      message: errorMessage(envelope.error, status, envelope.detail),
+    };
+    return super.makeStatusError(status, { error }, undefined, headers);
+  }
+}
+
 function providerFailure(cause: unknown, profile: ProviderProfile, signal: AbortSignal): never {
   signal.throwIfAborted();
-  if (cause instanceof ProviderError) throw cause;
-  const error = cause instanceof OpenAI.APIError ? fields(cause.error) : {};
+  const streamJSONError =
+    cause instanceof SyntaxError &&
+    cause.message === 'Error reading response: malformed server-sent event JSON.';
+  if (!(cause instanceof OpenAI.OpenAIError) && !streamJSONError) throw cause;
+  const payload = cause instanceof OpenAI.APIError ? cause.error : undefined;
+  const error = fields(payload);
   const status = cause instanceof OpenAI.APIError ? cause.status : undefined;
   const wireStatus = typeof error.code === 'number' ? error.code : status;
-  const message =
-    typeof error.message === 'string'
-      ? error.message
-      : cause instanceof Error
-        ? cause.message
-        : 'The provider request failed.';
-  const failure = new ProviderError(errorKind(wireStatus, error), profile.id, message, status);
+  const message = streamJSONError
+    ? 'The provider sent malformed stream JSON.'
+    : errorMessage(payload, status);
+  const failure = new ProviderError(
+    errorKind(wireStatus, error, profile),
+    profile.id,
+    message,
+    status,
+  );
   failure.cause = cause;
   throw failure;
 }
@@ -128,78 +137,11 @@ function requestBody(request: TurnRequest, profile: ProviderProfile): Fields {
   };
 }
 
-function stopReason(finish: unknown, assistant: Fields): Stop {
-  if (!['stop', 'length', 'tool_calls', 'content_filter'].includes(String(finish))) {
-    throw new Error('The provider stream ended without a recognized finish_reason.');
+function* checkedEvents(events: TurnEvent[], signal: AbortSignal): Iterable<TurnEvent> {
+  for (const event of events) {
+    signal.throwIfAborted();
+    yield event;
   }
-  if (assistant.refusal || finish === 'content_filter') return 'refusal';
-  if (finish === 'length') return 'maxTokens';
-  if (finish === 'tool_calls') return 'toolCalls';
-  return 'end';
-}
-
-function parseArguments(argumentsText: string): unknown {
-  try {
-    return JSON.parse(argumentsText);
-  } catch (cause) {
-    if (cause instanceof SyntaxError) return argumentsText;
-    throw cause;
-  }
-}
-
-function toolEvents(assistant: Fields): TurnEvent[] {
-  if (!Array.isArray(assistant.tool_calls)) return [];
-  return assistant.tool_calls.map((entry) => {
-    const call = fields(entry);
-    const fn = fields(call.function);
-    if (
-      typeof call.id !== 'string' ||
-      typeof fn.name !== 'string' ||
-      typeof fn.arguments !== 'string'
-    ) {
-      throw new Error('The provider stream returned an incomplete tool call.');
-    }
-    return { type: 'toolCall', id: call.id, name: fn.name, input: parseArguments(fn.arguments) };
-  });
-}
-
-function nativeAssistant(assistant: Fields): Fields {
-  if (!Array.isArray(assistant.tool_calls)) return assistant;
-  return {
-    ...assistant,
-    tool_calls: assistant.tool_calls.map((entry) => {
-      const { index: _index, ...call } = fields(entry);
-      return call;
-    }),
-  };
-}
-
-function* completionEvents(
-  assistant: Fields,
-  finish: unknown,
-  usage: Fields,
-  profile: ProviderProfile,
-  signal: AbortSignal,
-): Iterable<TurnEvent> {
-  const stop = stopReason(finish, assistant);
-  if (stop !== 'refusal') {
-    for (const event of toolEvents(assistant)) {
-      signal.throwIfAborted();
-      yield event;
-    }
-  }
-  yield {
-    type: 'usage',
-    inputTokens: typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : 0,
-    outputTokens: typeof usage.completion_tokens === 'number' ? usage.completion_tokens : 0,
-    ...(typeof usage.cost === 'number' ? { costUsd: usage.cost } : {}),
-  };
-  signal.throwIfAborted();
-  yield {
-    type: 'done',
-    stop,
-    native: { provider: profile.id, message: nativeAssistant(assistant) },
-  };
 }
 
 async function* streamTurn(
@@ -208,11 +150,14 @@ async function* streamTurn(
   request: TurnRequest,
   signal: AbortSignal,
 ): AsyncIterable<TurnEvent> {
+  const body = requestBody(request, profile);
+  let hasOutput = false;
   try {
     signal.throwIfAborted();
-    // The public SDK transport accepts native extension fields without narrowing the conversation.
+    // create's parameter types reject reasoning_details/reasoning on assistant messages.
+    // post sends the native messages unchanged.
     const stream = await sdk.post<Stream<unknown>>('/chat/completions', {
-      body: requestBody(request, profile),
+      body,
       stream: true,
       signal,
     });
@@ -225,26 +170,52 @@ async function* streamTurn(
       if (payload.usage) usage = fields(payload.usage);
       const choice = Array.isArray(payload.choices) ? fields(payload.choices[0]) : {};
       const delta = fields(choice.delta);
+      hasOutput ||= Object.entries(delta).some(
+        ([name, value]) => name !== 'role' && value != null && value !== '',
+      );
       assistant = mergeDelta(assistant, delta);
       if (choice.finish_reason != null) finish = choice.finish_reason;
       if (typeof delta.content === 'string' && delta.content)
         yield { type: 'text', delta: delta.content };
     }
     signal.throwIfAborted();
-    yield* completionEvents(assistant, finish, usage, profile, signal);
+    yield* checkedEvents(completionEvents(assistant, finish, usage, profile.id), signal);
   } catch (cause) {
+    signal.throwIfAborted();
+    if (!hasOutput && moderationFailure(cause, profile)) {
+      const refusal = errorMessage(cause.error, cause.status);
+      yield* checkedEvents(
+        completionEvents(
+          { role: 'assistant', content: null, refusal },
+          'content_filter',
+          {},
+          profile.id,
+        ),
+        signal,
+      );
+      return;
+    }
     providerFailure(cause, profile, signal);
   }
 }
 
 function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[] {
   const models = fields(payload).data;
-  if (!Array.isArray(models)) throw new Error('The provider model list is missing its data array.');
+  if (!Array.isArray(models))
+    throw new ProviderError(
+      'network',
+      profile.id,
+      'The provider model list is missing its data array.',
+    );
   return models
     .flatMap((entry): ModelInfo[] => {
       const model = fields(entry);
       if (typeof model.id !== 'string')
-        throw new Error('The provider returned a model without an id.');
+        throw new ProviderError(
+          'network',
+          profile.id,
+          'The provider returned a model without an id.',
+        );
       const tested = profile.testedModels.includes(model.id);
       if (profile.id === 'openai' && !tested) return [];
       if (
@@ -290,8 +261,14 @@ export function createOpenAIChatClient(
   const baseURL = options.baseUrl?.trim() || profile.baseUrl;
   if (!baseURL)
     throw new ProviderError('badRequest', profile.id, 'A custom endpoint needs a base URL.');
-  const sdk = new OpenAI({
-    apiKey: options.key,
+  const sdk = new ChatSDK({
+    apiKey: options.key || 'keyless-custom-endpoint',
+    defaultHeaders: profile.id === 'custom' && !options.key ? { Authorization: null } : undefined,
+    adminAPIKey: null,
+    webhookSecret: null,
+    organization: null,
+    project: null,
+    logLevel: 'warn',
     baseURL,
     maxRetries: 0,
     dangerouslyAllowBrowser: true,
@@ -304,11 +281,7 @@ export function createOpenAIChatClient(
     },
     async listModels(signal) {
       const payload = await getPayload(sdk, profile, '/models', signal);
-      try {
-        return availableModels(payload, profile);
-      } catch (cause) {
-        providerFailure(cause, profile, signal);
-      }
+      return availableModels(payload, profile);
     },
     streamTurn: (request, signal) => streamTurn(sdk, profile, request, signal),
     userMessage: (text) => ({ provider: profile.id, message: { role: 'user', content: text } }),
