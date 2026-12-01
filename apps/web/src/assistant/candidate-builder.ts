@@ -1,0 +1,83 @@
+/** Builds chart candidates on scratch copies of the request-time project during a candidates-mode reply. */
+
+import type { ApplyOutcome } from '@openstudio/assistant/loop';
+import { callRef } from '@openstudio/core/assistant/call-ref';
+import { formatRef } from '@openstudio/core/chart-ref';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import type { OperationCall } from '@openstudio/core/operations/types';
+import type { StudioProject } from '@openstudio/core/project';
+import { OPERATION_CONTEXT } from '../editor/commands/run-operation';
+
+/** One candidate: its title and caption, the calls that built it, and the project they produced. */
+export interface ChartCandidate {
+  title: string;
+  caption: string;
+  calls: OperationCall[];
+  project: StudioProject;
+}
+
+/** The scratch state of one suggestion run; nothing here reaches the editor's history. */
+export interface CandidateBuilder {
+  /** The finished candidates, as a new array whenever one finishes. */
+  finished(): ChartCandidate[];
+  /** The open candidate's project, or the request-time project before any candidate opens. */
+  project(): StudioProject;
+  /** Finishes the open candidate and opens a new one on a fresh copy of the request-time project. */
+  open(title: string, caption: string): void;
+  /** Applies `call` to the open candidate's project and records it. @throws {Error} When no candidate is open, which the loop never allows. */
+  apply(call: OperationCall): ApplyOutcome;
+  /** Finishes the open candidate when the reply ends done; any other ending leaves it unfinished. */
+  finish(): void;
+}
+
+/**
+ * Creates the scratch builder for one suggestion run from the project as it was when the request was sent.
+ * A candidate is finished when the next one opens or the reply ends done, and only if a call changed it.
+ * `onFinished` runs whenever the finished list grows.
+ * @throws Never.
+ */
+export function createCandidateBuilder(
+  requestProject: StudioProject,
+  onFinished: () => void,
+): CandidateBuilder {
+  let finished: ChartCandidate[] = [];
+  let open: ChartCandidate | null = null;
+
+  function closeOpen(): void {
+    const closing = open;
+    open = null;
+    if (!closing?.calls.length) return;
+    finished = [...finished, closing];
+    onFinished();
+  }
+
+  return {
+    finished: () => finished,
+    project: () => open?.project ?? requestProject,
+    open(title, caption) {
+      closeOpen();
+      open = { title, caption, calls: [], project: requestProject };
+    },
+    apply(call) {
+      if (!open) throw new Error(`${call.name} ran before any candidate opened.`);
+      const applied = applyOperation(open.project, call, OPERATION_CONTEXT);
+      if (!applied.ok) {
+        if (applied.reason === 'unexpected')
+          console.error(
+            `Operation ${call.name} failed`,
+            'cause' in applied ? applied.cause : undefined,
+          );
+        return { ok: false, message: applied.message };
+      }
+      open = { ...open, calls: [...open.calls, call], project: applied.project };
+      const ref = callRef(call, applied.project);
+      return {
+        ok: true,
+        label: applied.label,
+        ...(ref ? { ref: formatRef(ref) } : {}),
+        ...(applied.notice === undefined ? {} : { notice: applied.notice }),
+      };
+    },
+    finish: closeOpen,
+  };
+}

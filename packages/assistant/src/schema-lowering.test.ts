@@ -1,3 +1,4 @@
+import { CANDIDATE_TOOL } from '@openstudio/core/assistant/candidate';
 import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute';
 import { SUGGEST_TOOL } from '@openstudio/core/assistant/suggest';
 import { TOOL_SPECS } from '@openstudio/core/assistant/tool-specs/index';
@@ -36,7 +37,13 @@ const tools = () => [
   ...assistantTools().map(({ name, description, input }) => ({ name, description, input })),
   COMPUTE_TOOL,
   SUGGEST_TOOL,
+  CANDIDATE_TOOL,
 ];
+const auxiliaryExamples: Record<string, readonly unknown[]> = {
+  compute_rows: [{ transforms: [] }],
+  suggest_text: [{ field: 'title', options: ['Annual revenue'] }],
+  start_candidate: [{ title: 'Revenue by company', caption: 'Compares each company' }],
+};
 
 function walkSchema(schema: unknown): string[] {
   if (typeof schema !== 'object' || schema === null || Array.isArray(schema))
@@ -76,9 +83,7 @@ describe('provider schema lowering', () => {
         const source = original.find((item) => item.name === tool.name);
         const examples = source
           ? TOOL_SPECS[source.operation]?.examples.accepted
-          : tool.name === 'compute_rows'
-            ? [{ transforms: [] }]
-            : [{ field: 'title', options: ['Annual revenue'] }];
+          : auxiliaryExamples[tool.name];
         if (!examples) throw new Error(`Missing examples for ${tool.name}`);
         const validate = ajv.compile(tool.input);
         return examples.map((example) => ({ name: tool.name, example, valid: validate(example) }));
@@ -88,9 +93,7 @@ describe('provider schema lowering', () => {
         const source = original.find((item) => item.name === tool.name);
         const examples = source
           ? TOOL_SPECS[source.operation]?.examples.accepted
-          : tool.name === 'compute_rows'
-            ? [{ transforms: [] }]
-            : [{ field: 'title', options: ['Annual revenue'] }];
+          : auxiliaryExamples[tool.name];
         if (!examples) throw new Error(`Missing examples for ${tool.name}`);
         return examples.map((example) => ({ name: tool.name, example, valid: true }));
       }),
@@ -146,11 +149,7 @@ describe('provider schema lowering', () => {
       const source = original.find((item) => item.name === name);
       const accepted = source
         ? TOOL_SPECS[source.operation]?.examples.accepted
-        : name === 'compute_rows'
-          ? [{ transforms: [] }]
-          : name === 'suggest_text'
-            ? [{ field: 'title', options: ['Annual revenue'] }]
-            : undefined;
+        : auxiliaryExamples[name];
       if (!accepted) throw new Error(`Missing examples for ${name}`);
       return accepted;
     };

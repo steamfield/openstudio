@@ -1,0 +1,110 @@
+{
+  "source": "documented",
+  "docs": "https://platform.openai.com/docs/api-reference/chat/streaming",
+  "provider": "openai",
+  "transport": "sdk",
+  "model": "gpt-6.1-sol",
+  "date": "2026-12-01T00:00:00.000Z",
+  "origin": "http://localhost:5173",
+  "exchanges": [
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "gpt-6.1-sol",
+        "stream": true
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_c1\",\"type\":\"function\",\"function\":{\"name\":\"start_candidate\",\"arguments\":\"{\\\"title\\\": \\\"Revenue by company\\\", \\\"caption\\\": \\\"Compares each company\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_c1_title\",\"type\":\"function\",\"function\":{\"name\":\"text_set\",\"arguments\":\"{\\\"key\\\": \\\"title\\\", \\\"text\\\": \\\"Revenue by company\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":2,\"id\":\"call_c1_type\",\"type\":\"function\",\"function\":{\"name\":\"chartType_choose\",\"arguments\":\"{\\\"type\\\": \\\"stacked-area\\\", \\\"assignment\\\": {\\\"labels\\\": [\\\"year\\\"], \\\"values\\\": [\\\"revenue\\\"], \\\"groupBy\\\": [\\\"company\\\"]}}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":3,\"id\":\"call_c2\",\"type\":\"function\",\"function\":{\"name\":\"start_candidate\",\"arguments\":\"{\\\"title\\\": \\\"Revenue trend\\\", \\\"caption\\\": \\\"Shows the change over time\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":4,\"id\":\"call_c2_title\",\"type\":\"function\",\"function\":{\"name\":\"text_set\",\"arguments\":\"{\\\"key\\\": \\\"title\\\", \\\"text\\\": \\\"Revenue trend\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":5,\"id\":\"call_c2_subtitle\",\"type\":\"function\",\"function\":{\"name\":\"text_set\",\"arguments\":\"{\\\"key\\\": \\\"subtitle\\\", \\\"text\\\": \\\"Each company over time\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-1\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":300,\"completion_tokens\":90,\"total_tokens\":390,\"cost\":0.002}}\n\n"
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ]
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "gpt-6.1-sol",
+        "stream": true
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_c3\",\"type\":\"function\",\"function\":{\"name\":\"start_candidate\",\"arguments\":\"{\\\"title\\\": \\\"Revenue by firm\\\", \\\"caption\\\": \\\"Names each firm\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_c3_rename\",\"type\":\"function\",\"function\":{\"name\":\"data_renameColumn\",\"arguments\":\"{\\\"column\\\": \\\"company\\\", \\\"name\\\": \\\"Firm\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":2,\"id\":\"call_c3_title\",\"type\":\"function\",\"function\":{\"name\":\"text_set\",\"arguments\":\"{\\\"key\\\": \\\"title\\\", \\\"text\\\": \\\"Revenue by firm\\\"}\"}}]},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-2\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":420,\"completion_tokens\":40,\"total_tokens\":460,\"cost\":0.001}}\n\n"
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ]
+    },
+    {
+      "url": "https://api.openai.com/v1/chat/completions",
+      "status": 200,
+      "request": {
+        "model": "gpt-6.1-sol",
+        "stream": true
+      },
+      "headers": {
+        "accept": "application/json",
+        "content-type": "application/json"
+      },
+      "events": [
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-3\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Here are three candidates.\"},\"finish_reason\":null}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-3\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+        },
+        {
+          "frame": "data: {\"id\":\"chatcmpl-candidates-3\",\"object\":\"chat.completion.chunk\",\"created\":1796140900,\"model\":\"gpt-6.1-sol\",\"choices\":[],\"usage\":{\"prompt_tokens\":480,\"completion_tokens\":6,\"total_tokens\":486,\"cost\":0.0005}}\n\n"
+        },
+        {
+          "frame": "data: [DONE]\n\n"
+        }
+      ]
+    }
+  ]
+}

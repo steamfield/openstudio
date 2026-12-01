@@ -1,8 +1,13 @@
 /**
  * Assistant reply loop contract: drives streamed turns, executes tool calls and
- * enforces reply limits, honest-figure checks and abort handling.
+ * enforces reply limits, honest-figure checks and abort handling, in edit or candidates mode.
  */
 
+import {
+  CANDIDATE_TOOL,
+  type CandidateInput,
+  parseCandidateInput,
+} from '@openstudio/core/assistant/candidate';
 import {
   COMPUTE_TOOL,
   type ComputeResult,
@@ -43,6 +48,8 @@ export type ReplyEvent =
   | { type: 'text'; delta: string }
   | { type: 'change'; change: ReplyChange }
   | { type: 'suggestions'; field: SuggestInput['field']; options: string[] }
+  /** Candidates mode: a new candidate opened; the operation calls that follow build it. */
+  | { type: 'candidate'; title: string; caption: string }
   | { type: 'usage'; inputTokens: number; outputTokens: number; costUsd?: number };
 
 /** Terminal status of a completed or interrupted reply. */
@@ -70,16 +77,31 @@ export interface ReplyOptions {
   messages: readonly NativeMessage[];
   /** Author prompt combined with the rendered chart context as one user message. */
   request: string;
-  /** Operation tools from `assistantTools()`; the loop adds `compute_rows` and `suggest_text`. */
+  /**
+   * Operation tools from `assistantTools()`; the loop adds `compute_rows` and, in edit mode,
+   * `suggest_text`, or in candidates mode `start_candidate`.
+   */
   tools: readonly AssistantTool[];
-  /** Reads the present project before each tool call. */
+  /** Reads the present project before each tool call; in candidates mode, the open candidate's. */
   project(): StudioProject;
-  /** Executes one chart operation against the open project. */
+  /** Executes one chart operation against the open project, or the open candidate's copy. */
   apply(call: OperationCall): ApplyOutcome;
   /** Chart rows switch forwarded to `computeRows`. */
   sendRows: boolean;
   signal: AbortSignal;
   onEvent(event: ReplyEvent): void;
+  /**
+   * `'candidates'` builds up to three chart candidates, each opened by `start_candidate`, under
+   * `CANDIDATE_LIMITS` and with `CANDIDATES_PROMPT` appended to `system`. Defaults to `'edit'`.
+   */
+  mode?: 'edit' | 'candidates';
+}
+
+/** The limits shared by both modes' replies. */
+interface ReplyLimits {
+  toolCalls: number;
+  turns: number;
+  maxTokens: number;
 }
 
 /** Hard limits enforced by `runReply` on every assistant reply. */
@@ -88,6 +110,15 @@ export const REPLY_LIMITS: { toolCalls: 12; turns: 6; maxTokens: 4096 } = {
   turns: 6,
   maxTokens: 4096,
 };
+
+/** Hard limits enforced by `runReply` on a candidates-mode reply, which builds up to three charts. */
+export const CANDIDATE_LIMITS: { toolCalls: 30; turns: 8; maxTokens: 4096 } = {
+  toolCalls: 30,
+  turns: 8,
+  maxTokens: 4096,
+};
+
+const MAX_CANDIDATES = 3;
 
 /**
  * Default system prompt for the OpenStudio visualization assistant.
@@ -102,6 +133,18 @@ export const SYSTEM_PROMPT: string = [
   'When no tool can do what the author asks (publishing, sharing, saving or exporting, for example), say so and make no changes.',
   'Keep replies concise, report what changed, and explain clearly when a request cannot be fulfilled with the available tools.',
 ].join('\n\n');
+
+/** Appended to the system prompt in candidates mode, where the model drafts charts instead of editing. */
+export const CANDIDATES_PROMPT: string = [
+  'This request asks for chart candidates instead of an edit to the open chart. Build up to three different charts that show what the author describes.',
+  'Start each candidate with start_candidate, giving a short title and a caption of a few words, then call the chart operation tools to build it. Operation calls change only the candidate started last, and each candidate starts from the chart as it was when the request was sent, so repeat any setup a candidate needs.',
+  'suggest_text is not available here. When the candidates are built, reply with one short sentence.',
+].join('\n\n');
+
+/** The model-facing refusal for an operation call before any `start_candidate`; never shown to the author. */
+export const CANDIDATE_FIRST_MESSAGE =
+  'No candidate is open. Call start_candidate before any chart operation.';
+const CANDIDATE_LIMIT_MESSAGE = `This request already has ${MAX_CANDIDATES} candidates, the most it can show. Finish without starting another.`;
 
 const MAX_FAILURES_PER_TOOL = 1;
 
@@ -123,6 +166,10 @@ interface LoopState {
   readonly failuresByTool: Map<string, number>;
   readonly computed: ComputeResult[];
   readonly changes: ReplyChange[];
+  /** Candidates opened so far; always 0 in edit mode. */
+  candidates: number;
+  /** Candidates mode: the project when the reply started, which candidate figures are checked against. */
+  readonly requestProject?: StudioProject;
 }
 
 function isAbortError(error: unknown, signal: AbortSignal): boolean {
@@ -133,25 +180,33 @@ function isAbortError(error: unknown, signal: AbortSignal): boolean {
   );
 }
 
-function buildToolDefinitions(tools: readonly AssistantTool[]): ToolDefinition[] {
+function isCandidates(options: Pick<ReplyOptions, 'mode'>): boolean {
+  return options.mode === 'candidates';
+}
+
+function replyLimits(options: Pick<ReplyOptions, 'mode'>): ReplyLimits {
+  return isCandidates(options) ? CANDIDATE_LIMITS : REPLY_LIMITS;
+}
+
+function buildToolDefinitions(options: Pick<ReplyOptions, 'tools' | 'mode'>): ToolDefinition[] {
   return [
-    ...tools.map(({ name, description, input }) => ({ name, description, input })),
+    ...options.tools.map(({ name, description, input }) => ({ name, description, input })),
     COMPUTE_TOOL,
-    SUGGEST_TOOL,
+    isCandidates(options) ? CANDIDATE_TOOL : SUGGEST_TOOL,
   ];
 }
 
-/** Builds a provider turn with the loop's operation and auxiliary tools and token limit. */
+/** Builds a provider turn with the mode's operation and auxiliary tools, system prompt and token limit. */
 export function buildTurnRequest(
-  options: Pick<ReplyOptions, 'model' | 'system' | 'tools'>,
+  options: Pick<ReplyOptions, 'model' | 'system' | 'tools' | 'mode'>,
   messages: readonly NativeMessage[],
 ): TurnRequest {
   return {
     model: options.model,
-    system: options.system,
+    system: isCandidates(options) ? `${options.system}\n\n${CANDIDATES_PROMPT}` : options.system,
     messages,
-    tools: buildToolDefinitions(options.tools),
-    maxTokens: REPLY_LIMITS.maxTokens,
+    tools: buildToolDefinitions(options),
+    maxTokens: replyLimits(options).maxTokens,
   };
 }
 
@@ -257,6 +312,33 @@ function runSuggestTool(
   return { ok: true, content: 'Suggestions shown to the author.' };
 }
 
+function runCandidateTool(input: unknown, options: ReplyOptions, state: LoopState): ToolExecution {
+  if (state.candidates >= MAX_CANDIDATES) return { ok: false, message: CANDIDATE_LIMIT_MESSAGE };
+  let parsed: CandidateInput;
+  try {
+    parsed = parseCandidateInput(input);
+  } catch (error) {
+    if (error instanceof OperationInputError) return { ok: false, message: error.message };
+    throw error;
+  }
+  const source: FigureSource = {
+    project: state.requestProject ?? options.project(),
+    computed: state.computed,
+  };
+  for (const text of [parsed.title, parsed.caption]) {
+    const figureCheck = checkFigures(text, source);
+    if (!figureCheck.ok) return { ok: false, message: figureCheck.message };
+  }
+  state.candidates += 1;
+  // Each candidate gets its own failure budget, so one refusal per candidate never ends the run.
+  state.failuresByTool.clear();
+  options.onEvent({ type: 'candidate', title: parsed.title, caption: parsed.caption });
+  return {
+    ok: true,
+    content: `Candidate ${state.candidates} of at most ${MAX_CANDIDATES} started from the chart as it was when the request was sent.`,
+  };
+}
+
 function runOperationTool(
   call: OperationCall,
   options: ReplyOptions,
@@ -282,24 +364,34 @@ function runOperationTool(
 function executeToolCall(
   toolCall: ToolCallEvent,
   options: ReplyOptions,
-  computed: ComputeResult[],
-  changes: ReplyChange[],
+  state: LoopState,
 ): ToolExecution {
+  const candidates = isCandidates(options);
   if (toolCall.name === COMPUTE_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
-    return runComputeTool(toolCall.input, options, computed);
+    return runComputeTool(toolCall.input, options, state.computed);
   }
-  if (toolCall.name === SUGGEST_TOOL.name) {
+  if (!candidates && toolCall.name === SUGGEST_TOOL.name) {
     if (typeof toolCall.input === 'string') return invalidJsonFailure();
-    return runSuggestTool(toolCall.input, options, computed);
+    return runSuggestTool(toolCall.input, options, state.computed);
+  }
+  if (candidates && toolCall.name === CANDIDATE_TOOL.name) {
+    if (typeof toolCall.input === 'string') return invalidJsonFailure();
+    return runCandidateTool(toolCall.input, options, state);
   }
   const operation = toolOperation(toolCall.name, options.tools);
   if (operation === undefined) {
     return { ok: false, message: 'Unknown tool. Call one of the tools in this request.' };
   }
+  if (candidates && state.candidates === 0) return { ok: false, message: CANDIDATE_FIRST_MESSAGE };
   // Adapters pass the raw argument string when streamed JSON fails to parse.
   if (typeof toolCall.input === 'string') return invalidJsonFailure();
-  return runOperationTool({ name: operation, input: toolCall.input }, options, computed, changes);
+  return runOperationTool(
+    { name: operation, input: toolCall.input },
+    options,
+    state.computed,
+    state.changes,
+  );
 }
 
 function runTurnToolCalls(
@@ -310,11 +402,11 @@ function runTurnToolCalls(
   const results: ToolResult[] = [];
   for (const toolCall of toolCalls) {
     if (options.signal.aborted) return { status: 'ended', ending: { kind: 'stopped' } };
-    if (state.toolCallsExecuted >= REPLY_LIMITS.toolCalls) {
+    if (state.toolCallsExecuted >= replyLimits(options).toolCalls) {
       return { status: 'ended', ending: { kind: 'limit', which: 'toolCalls' } };
     }
     state.toolCallsExecuted += 1;
-    const execution = executeToolCall(toolCall, options, state.computed, state.changes);
+    const execution = executeToolCall(toolCall, options, state);
     if (execution.ok) {
       results.push({
         id: toolCall.id,
@@ -342,8 +434,15 @@ function runTurnToolCalls(
   return { status: 'continue', results };
 }
 
-function createLoopState(): LoopState {
-  return { toolCallsExecuted: 0, failuresByTool: new Map(), computed: [], changes: [] };
+function createLoopState(options: ReplyOptions, changes: ReplyChange[]): LoopState {
+  return {
+    toolCallsExecuted: 0,
+    failuresByTool: new Map(),
+    computed: [],
+    changes,
+    candidates: 0,
+    ...(isCandidates(options) ? { requestProject: options.project() } : {}),
+  };
 }
 
 /**
@@ -354,20 +453,22 @@ function createLoopState(): LoopState {
  */
 export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
   const initialMessages = [...options.messages];
-  const state = createLoopState();
+  const limits = replyLimits(options);
+  const changes: ReplyChange[] = [];
   const halt = (ending: ReplyEnding): ReplyResult => ({
     ending,
     messages: [...initialMessages],
-    changes: state.changes,
+    changes,
   });
   if (options.signal.aborted) return halt({ kind: 'stopped' });
+  const state = createLoopState(options, changes);
 
   const conversation: NativeMessage[] = [
     ...initialMessages,
     options.client.userMessage(options.request),
   ];
 
-  for (let turn = 1; turn <= REPLY_LIMITS.turns; turn += 1) {
+  for (let turn = 1; turn <= limits.turns; turn += 1) {
     if (options.signal.aborted) return halt({ kind: 'stopped' });
     const streamed = await streamSingleTurn(options, [...conversation]);
     if (streamed.status === 'ended') return halt(streamed.ending);
@@ -378,13 +479,13 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
 
     conversation.push(done.native);
     if (toolCalls.length === 0) {
-      return { ending: { kind: 'done' }, messages: conversation, changes: state.changes };
+      return { ending: { kind: 'done' }, messages: conversation, changes };
     }
 
     const executed = runTurnToolCalls(toolCalls, options, state);
     if (executed.status === 'ended') return halt(executed.ending);
     if (options.signal.aborted) return halt({ kind: 'stopped' });
-    if (turn === REPLY_LIMITS.turns) return halt({ kind: 'limit', which: 'turns' });
+    if (turn === limits.turns) return halt({ kind: 'limit', which: 'turns' });
     conversation.push(options.client.toolResults(executed.results));
   }
   return halt({ kind: 'limit', which: 'turns' });

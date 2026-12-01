@@ -1,6 +1,11 @@
-/** The assistant session for one open chart: connection, replies against the editor, and the stored record. */
+/**
+ * The assistant session for one open chart: connection, replies against the editor, chart
+ * candidates built on scratch copies, and the stored record.
+ */
 
 import {
+  CANDIDATE_FIRST_MESSAGE,
+  type ReplyEnding,
   type ReplyEvent,
   type ReplyResult,
   runReply,
@@ -34,11 +39,17 @@ import {
   type AssistantReply,
   applyAssistantCall,
   applyWithNotice,
+  runOperations,
   undoAssistantReply,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
 import { connectCopy, endingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
+import {
+  type CandidateBuilder,
+  type ChartCandidate,
+  createCandidateBuilder,
+} from './candidate-builder';
 import { announceKeyChange } from './key-present';
 import {
   forgetKey,
@@ -49,6 +60,8 @@ import {
   keepKey,
   keyLines,
 } from './keys/vault';
+
+export type { ChartCandidate } from './candidate-builder';
 
 /** Whether the panel can send, and with which key and model. */
 export type Connection =
@@ -76,6 +89,8 @@ export interface AssistantView {
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
   costUsd?: number;
   readOnly: boolean;
+  /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
+  candidates?: { request: string; items: ChartCandidate[]; running: boolean; error?: string };
 }
 
 /** What the setup card submits. */
@@ -111,6 +126,18 @@ export interface AssistantSession {
   undo(replyId: string): boolean;
   applySuggestion(option: string): void;
   preview(request: string, context?: SendContext): SentPreview;
+  /**
+   * Runs a candidates-mode reply against scratch copies of the present project; never touches
+   * history. Ignored while running, read-only, not connected, or for an empty request.
+   */
+  suggestCharts(request: string): void;
+  /**
+   * Replays a finished candidate's calls on the present project with `runOperations` as one undo
+   * step labelled `Assistant: <title>`, then clears the candidates. Returns false on a refusal,
+   * whose message goes in `candidates.error`, while a suggestion runs, or when there is nothing to pick.
+   */
+  pickCandidate(index: number): boolean;
+  clearCandidates(): void;
   dispose(): void;
 }
 
@@ -130,6 +157,7 @@ interface UndoTarget {
 }
 
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
+const ASSISTANT_LABEL_PREFIX = 'Assistant: ';
 const NONE_CONNECTION: Connection = { state: 'none' };
 
 // Remembers the tab's last connected provider and model across chart switches in memory only.
@@ -153,6 +181,28 @@ function readInitialRecord(record: AssistantRecord | null): AssistantRecord {
     });
     return { sendRows: false, transcript: emptyTranscript() };
   }
+}
+
+/** Shown when a suggestion run hits any of its limits; candidates never enter history, so there is nothing to undo or continue. */
+export const CANDIDATES_LIMIT_COPY =
+  'The assistant reached its limit before finishing. Only the charts it finished are shown.';
+/** Shown when a suggestion run fails on the model's own candidate sequencing, whose messages are written for the model. */
+export const CANDIDATES_FAILED_COPY =
+  'The assistant could not build the charts. Try again, or describe the chart another way.';
+
+/**
+ * The sentence shown for a suggestion run's ending. A stop shows nothing, since the finished
+ * candidates stay. An operation's refusal keeps its typed message.
+ */
+function candidatesEndingCopy(ending: ReplyEnding, provider: ProviderId): string | undefined {
+  if (ending.kind === 'stopped') return undefined;
+  if (ending.kind === 'limit') return CANDIDATES_LIMIT_COPY;
+  if (
+    ending.kind === 'failed' &&
+    (ending.operation === 'start_candidate' || ending.message === CANDIDATE_FIRST_MESSAGE)
+  )
+    return CANDIDATES_FAILED_COPY;
+  return endingCopy(ending, provider);
 }
 
 function suggestionOperation(field: SuggestInput['field'], option: string): TypedOperationCall {
@@ -262,6 +312,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let running = false;
   let restoring = false;
   let suggestions: AssistantView['suggestions'];
+  let candidates: AssistantView['candidates'];
   let costUsd: number | undefined;
   let activeClient: ModelClient | null = null;
   let nativeMessages: NativeMessage[] = [];
@@ -296,7 +347,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.undoReplyId === undoReplyId &&
       cachedView.suggestions === suggestions &&
       cachedView.costUsd === costUsd &&
-      cachedView.readOnly === readOnly
+      cachedView.readOnly === readOnly &&
+      cachedView.candidates === candidates
     ) {
       return cachedView;
     }
@@ -311,6 +363,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       ...(suggestions === undefined ? {} : { suggestions }),
       ...(costUsd === undefined ? {} : { costUsd }),
       readOnly,
+      ...(candidates === undefined ? {} : { candidates }),
     };
     return cachedView;
   }
@@ -401,6 +454,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     recordVersion += 1;
     activeReplyId = null;
     resetConversation();
+    candidates = undefined;
     const replacement = readInitialRecord(record);
     sendRows = replacement.sendRows;
     transcript = replacement.transcript;
@@ -768,6 +822,132 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     });
   }
 
+  /** Replaces the given candidates fields and drops any earlier error unless `next` sets one. */
+  function updateCandidates(next: Partial<NonNullable<AssistantView['candidates']>>): void {
+    if (!candidates) return;
+    const { error: _error, ...rest } = candidates;
+    candidates = { ...rest, ...next };
+    notify();
+  }
+
+  function settleSuggestion(
+    result: ReplyResult | { unexpected: unknown },
+    builder: CandidateBuilder,
+    provider: ProviderId,
+    model: string,
+  ): void {
+    if ('unexpected' in result) {
+      console.error('Assistant suggestion failed unexpectedly.', {
+        provider,
+        model,
+        errorClass:
+          result.unexpected instanceof Error ? result.unexpected.name : typeof result.unexpected,
+      });
+      updateCandidates({ running: false, error: UNEXPECTED_REPLY_COPY });
+      return;
+    }
+    const { ending } = result;
+    // Only a reply that ends done finishes the open candidate; otherwise it may be half built.
+    if (ending.kind === 'done') builder.finish();
+    if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
+      activeClient = null;
+      connection = NONE_CONNECTION;
+    }
+    const error = candidatesEndingCopy(ending, provider);
+    updateCandidates({ running: false, ...(error === undefined ? {} : { error }) });
+  }
+
+  function suggestCharts(request: string): void {
+    const trimmed = request.trim();
+    if (disposed || !trimmed || running || connection.state !== 'connected' || !activeClient)
+      return;
+    const startState = deps.commands.getState();
+    if (startState.access === 'viewer') return;
+
+    const client = activeClient;
+    const provider = connection.key.provider;
+    const model = connection.model;
+    const requestProject = startState.history.present;
+    const controller = new AbortController();
+    const runConversation = conversation;
+    const runRecordVersion = recordVersion;
+    const current = () => !disposed && recordVersion === runRecordVersion;
+    const builder = createCandidateBuilder(requestProject, () => {
+      if (current()) updateCandidates({ items: builder.finished() });
+    });
+    // Candidates never touch history, so only a lost chart lock interrupts them.
+    checkInterruption = () => {
+      if (deps.commands.getState().access === 'viewer') controller.abort();
+      return controller.signal.aborted;
+    };
+    activeAbort = controller;
+    running = true;
+    candidates = { request: trimmed, items: [], running: true };
+    notify();
+
+    void runReply({
+      mode: 'candidates',
+      client,
+      model,
+      system: SYSTEM_PROMPT,
+      messages: [],
+      request: buildTurnMessage(requestProject, sendRows, trimmed).text,
+      tools: assistantTools(),
+      project: builder.project,
+      apply: builder.apply,
+      sendRows,
+      signal: controller.signal,
+      onEvent(event) {
+        if (event.type === 'candidate') builder.open(event.title, event.caption);
+        else if (event.type === 'usage' && event.costUsd !== undefined) {
+          if (conversation !== runConversation || !current()) return;
+          costUsd = (costUsd ?? 0) + event.costUsd;
+          notify();
+        }
+      },
+    })
+      .then(
+        (result) => {
+          if (current()) settleSuggestion(result, builder, provider, model);
+        },
+        (cause) => {
+          if (current()) settleSuggestion({ unexpected: cause }, builder, provider, model);
+        },
+      )
+      .finally(() => {
+        checkInterruption = null;
+        activeAbort = null;
+        running = false;
+        if (!disposed) notify();
+      });
+  }
+
+  function pickCandidate(index: number): boolean {
+    const picked = candidates?.items[index];
+    if (disposed || running || !candidates || candidates.running || !picked) return false;
+    let refusal: string | undefined;
+    const ok = runOperations(
+      deps.commands,
+      picked.calls,
+      (message) => {
+        refusal = message;
+      },
+      `${ASSISTANT_LABEL_PREFIX}${picked.title}`,
+    );
+    // A picked candidate is used up: picking again would stack its calls on themselves.
+    if (ok) {
+      candidates = undefined;
+      notify();
+    } else updateCandidates({ error: refusal });
+    return ok;
+  }
+
+  function clearCandidates(): void {
+    if (disposed || !candidates || candidates.running) return;
+    candidates = undefined;
+    notify();
+  }
+
   const session: AssistantSession = {
     view,
     subscribe(listener) {
@@ -788,6 +968,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     undo,
     applySuggestion,
     preview,
+    suggestCharts,
+    pickCandidate,
+    clearCandidates,
     dispose,
   };
 
