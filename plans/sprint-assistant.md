@@ -469,6 +469,8 @@ Phase 3 test cases:
 Demo: `bun run dev`, open a chart, Assistant, connect an OpenAI-compatible endpoint (a local Ollama, or the user's key), ask for a change, see it applied, Undo it in one step.
 Depends on: phase 2, phase 3
 
+Scaffold: commit 489f2d0 (session, copy and key-present contracts with stubbed bodies, the placeholder `AssistantPanel`, `keys/vault-names.ts`, `use-stick-to-bottom`).
+
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | L | apps/web/src/assistant/useAssistant.ts, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/assistant-copy.ts, apps/web/src/assistant/assistant-session.browser.test.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/open-chart.ts, apps/web/src/editor/autosave.ts, apps/web/src/editor/EditorProvider.tsx | | | agy:gemini-4-neon | pending | | |
