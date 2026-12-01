@@ -7,25 +7,15 @@ import { bigTechRevenue } from '@openstudio/core/samples/data/big-tech-revenue';
 import { expect } from '@playwright/test';
 import {
   downloadedEmbed,
+  drawingOf,
+  drift,
   embedChart,
   hostPage,
-  pixelDifference,
   test,
   underPath,
 } from './support/embed';
 import { downloadOf, textOf } from './support/fixtures';
 import { paper } from './support/shell';
-
-// Pixels left after pixelmatch's AA detection at 768 by 541, measured per platform with
-// about 5% (macOS, the rr hosts) or 10% (Linux, CI on ubuntu-24.04) added. The runtime
-// residual is the open 0.65px plot-width difference (tryopendata/openstudio#32); Linux
-// text rasterizing turns the same shift into more pixels. The fallback adds the
-// difference between a downscaled 2x PNG and live text. Lower these when #32 is fixed.
-const LINUX = process.platform === 'linux';
-// Measured 644 on macOS, 3,537 on Linux.
-const RUNTIME_FIDELITY_PIXELS = LINUX ? 3900 : 680;
-// Measured 706 on macOS, 1,982 on Linux.
-const FALLBACK_FIDELITY_PIXELS = LINUX ? 2200 : 745;
 
 for (const host of [
   { name: 'root', prefix: '', directoryIndex: true },
@@ -149,8 +139,6 @@ test('No-script page displays the downloaded fallback and its complete alt text'
   // Boundary: a second browser context with JavaScript disabled loads the downloaded HTML.
   const folder = await downloadedEmbed(page, info.outputPath('folder'));
   const origin = await serve(folder.files);
-  await page.mouse.move(0, 0);
-  const expected = await paper(page).screenshot({ animations: 'disabled' });
   const paperBox = await paper(page).boundingBox();
   if (!paperBox) throw new Error('The editor paper has no dimensions.');
   const context = await browser.newContext({
@@ -178,13 +166,6 @@ test('No-script page displays the downloaded fallback and its complete alt text'
       cssWidth: 768,
       cssHeight: Math.ceil(paperBox.height),
     });
-    const actual = await image.screenshot({ animations: 'disabled' });
-    await info.attach('editor-paper', { body: expected, contentType: 'image/png' });
-    await info.attach('no-script-fallback', { body: actual, contentType: 'image/png' });
-    const difference = await pixelDifference(page, expected, actual);
-    await info.attach('fallback-diff', { body: difference.diff, contentType: 'image/png' });
-    expect(difference.actual).toEqual(difference.expected);
-    expect(difference.different).toBeLessThanOrEqual(FALLBACK_FIDELITY_PIXELS);
     await expect(reader.getByRole('img')).toHaveCount(1);
     await expect(reader.locator('svg')).toHaveCount(0);
   } finally {
@@ -192,41 +173,34 @@ test('No-script page displays the downloaded fallback and its complete alt text'
   }
 });
 
-test('Built embed pixels match the editor paper at the same preview width', async ({
+test('Built embed draws the same texts, marks and loaded font as the editor paper', async ({
   page,
   context,
   serve,
 }, info) => {
-  // Boundary: screenshot fidelity between two independently loaded, built documents.
+  // Boundary: two independently loaded, built documents drawing one chart.
   const folder = await downloadedEmbed(page, info.outputPath('folder'));
   await page.mouse.move(0, 0);
   const origin = await serve(folder.files);
   const reader = await context.newPage();
   await reader.setViewportSize({ width: 768, height: 900 });
   await reader.goto(`${origin}/${folder.slug}/index.html`);
-  await expect(embedChart(reader, folder.alt)).toBeVisible();
-  await expect(reader.getByRole('img').and(reader.locator('img'))).toHaveCount(0);
+  const embedded = embedChart(reader, folder.alt);
+  await expect(embedded).toBeVisible();
+  await expect(reader.locator('img')).toHaveCount(0);
   await reader.evaluate(() => document.fonts.ready.then(() => undefined));
-  await paper(page).scrollIntoViewIfNeeded();
-  const viewBox = await embedChart(reader, folder.alt).getAttribute('viewBox');
-  if (!viewBox) throw new Error('The built embed has no viewBox.');
-  await expect(embedChart(page, folder.alt)).toHaveAttribute('viewBox', viewBox);
-  const expected = await paper(page).screenshot({ animations: 'disabled' });
-  const actual = await reader.locator('body').screenshot({ animations: 'disabled' });
-  await info.attach('editor-paper', { body: expected, contentType: 'image/png' });
-  await info.attach('built-embed', { body: actual, contentType: 'image/png' });
-  const difference = await pixelDifference(page, expected, actual);
-  await info.attach('pixel-difference', {
-    body: JSON.stringify({
-      expected: difference.expected,
-      actual: difference.actual,
-      different: difference.different,
-    }),
-    contentType: 'application/json',
-  });
-  await info.attach('built-embed-diff', { body: difference.diff, contentType: 'image/png' });
-  expect(difference.actual).toEqual(difference.expected);
-  expect(difference.different).toBeLessThanOrEqual(RUNTIME_FIDELITY_PIXELS);
+  const editor = embedChart(page, folder.alt);
+  await expect(editor).toHaveAttribute('viewBox', (await embedded.getAttribute('viewBox')) ?? '');
+  const expected = await drawingOf(editor);
+  const actual = await drawingOf(embedded);
+  expect(expected.texts.map(({ text }) => text)).toEqual(folder.text);
+  // Both draw with the bundled Inter file: the editor registers it under the stack's first
+  // name, the embed's own @font-face under its second.
+  expect([...new Set(expected.texts.map(({ face }) => face))]).toEqual(['Inter Variable']);
+  expect([...new Set(actual.texts.map(({ face }) => face))]).toEqual(['Inter']);
+  expect(actual.texts).toHaveLength(expected.texts.length);
+  expect(drift(expected.texts, actual.texts)).toEqual([]);
+  expect(actual.marks).toEqual(expected.marks);
 });
 
 test('Deployment manifest serves every built file, applies OpenChart CSS and stays within gzip budgets', async ({

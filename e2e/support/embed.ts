@@ -2,9 +2,8 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
-import { test as base, expect, type FrameLocator, type Page } from '@playwright/test';
+import { test as base, expect, type FrameLocator, type Locator, type Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import pixelmatch from 'pixelmatch';
 import { downloadOf } from './fixtures';
 import { goToStep, openEditor, paper, setPreviewWidth } from './shell';
 
@@ -121,61 +120,64 @@ export function embedChart(scope: Page | FrameLocator, alt: string) {
   return scope.getByRole('img', { name: alt, exact: true }).and(scope.locator('svg'));
 }
 
-/** Compares whole PNGs with pixelmatch's anti-aliasing detection and a 0.2 color threshold. */
-export async function pixelDifference(page: Page, expected: Buffer, actual: Buffer) {
-  const [a, b] = await page.evaluate(
-    async (screenshots) =>
-      Promise.all(
-        screenshots.map(async (base64) => {
-          const image = new Image();
-          image.src = `data:image/png;base64,${base64}`;
-          await image.decode();
-          const canvas = document.createElement('canvas');
-          canvas.width = image.width;
-          canvas.height = image.height;
-          const context = canvas.getContext('2d');
-          if (!context) throw new Error('No 2D screenshot decoder.');
-          context.drawImage(image, 0, 0);
-          const rgba = context.getImageData(0, 0, image.width, image.height).data;
-          let binary = '';
-          for (let offset = 0; offset < rgba.length; offset += 8192)
-            binary += String.fromCharCode(...rgba.subarray(offset, offset + 8192));
-          return { width: image.width, height: image.height, rgba: btoa(binary) };
-        }),
-      ),
-    [expected.toString('base64'), actual.toString('base64')],
-  );
-  const dimensions = { expected: [a.width, a.height], actual: [b.width, b.height] };
-  if (a.width !== b.width || a.height !== b.height)
-    return { ...dimensions, different: a.width * a.height, diff: actual };
-  const rgba = Buffer.alloc(a.width * a.height * 4);
-  const different = pixelmatch(
-    Buffer.from(a.rgba, 'base64'),
-    Buffer.from(b.rgba, 'base64'),
-    rgba,
-    a.width,
-    a.height,
-    { threshold: 0.2, includeAA: false },
-  );
-  const png = await page.evaluate(
-    ({ pixels, width, height }) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('No 2D diff encoder.');
-      context.putImageData(
-        new ImageData(
-          Uint8ClampedArray.from(atob(pixels), (byte) => byte.charCodeAt(0)),
-          width,
-          height,
-        ),
-        0,
-        0,
-      );
-      return canvas.toDataURL('image/png').split(',')[1];
-    },
-    { pixels: rgba.toString('base64'), width: a.width, height: a.height },
-  );
-  return { ...dimensions, different, diff: Buffer.from(png, 'base64') };
+/**
+ * What a drawn chart shows, read from the live SVG: every text with its box relative to the
+ * chart, fill and the loaded font file it draws with, and every mark's paint. Two documents drawing the same chart give equal drawings within a pixel.
+ */
+export async function drawingOf(chart: Locator) {
+  return chart.evaluate((svg: SVGSVGElement) => {
+    const origin = svg.getBoundingClientRect();
+    const round = (value: number) => Math.round(value * 10) / 10;
+    const unquote = (family: string) => family.trim().replace(/["']/g, '');
+    const loaded = new Set(
+      [...document.fonts]
+        .filter(({ status }) => status === 'loaded')
+        .map(({ family }) => unquote(family)),
+    );
+    const texts = [...svg.querySelectorAll('text')].map((text) => {
+      const box = text.getBoundingClientRect();
+      const style = getComputedStyle(text);
+      return {
+        text: text.textContent ?? '',
+        x: round(box.x - origin.x),
+        y: round(box.y - origin.y),
+        width: round(box.width),
+        fill: style.fill,
+        font: style.fontFamily,
+        // The first family in the stack backed by a loaded font file; null means a system font.
+        face:
+          style.fontFamily
+            .split(',')
+            .map(unquote)
+            .find((family) => loaded.has(family)) ?? null,
+      };
+    });
+    const marks = [...svg.querySelectorAll('path, rect, circle, line')].map((mark) => {
+      const style = getComputedStyle(mark);
+      return `${mark.tagName} ${style.fill} ${style.stroke}`;
+    });
+    return { texts, marks };
+  });
+}
+
+/** Texts whose box moved or resized by more than a pixel, or whose content, fill or font stack differ. */
+export function drift(
+  expected: Awaited<ReturnType<typeof drawingOf>>['texts'],
+  actual: Awaited<ReturnType<typeof drawingOf>>['texts'],
+) {
+  const moved = (a: number, b: number) => Math.abs(a - b) > 1;
+  return expected.flatMap((want, index) => {
+    const got = actual[index];
+    if (
+      got &&
+      got.text === want.text &&
+      got.fill === want.fill &&
+      got.font === want.font &&
+      !moved(got.x, want.x) &&
+      !moved(got.y, want.y) &&
+      !moved(got.width, want.width)
+    )
+      return [];
+    return [{ index, want, got }];
+  });
 }

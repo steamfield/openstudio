@@ -24,7 +24,6 @@
     "@vitest/browser-playwright": "catalog:",
     "fake-indexeddb": "catalog:",
     "fflate": "catalog:",
-    "pixelmatch": "^8.0.0",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
