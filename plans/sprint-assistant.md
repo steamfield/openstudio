@@ -624,10 +624,10 @@ export interface AssistantSession {
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/core/src/assistant/candidate.ts, packages/core/src/assistant/candidate.test.ts, packages/assistant/src/loop.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/test/recordings/openai/, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/assistant-candidates.browser.test.tsx | | | claude:opus (ce:builder) | pending | | |
+| a | M | packages/core/src/assistant/candidate.ts, packages/core/src/assistant/candidate.test.ts, packages/assistant/src/loop.ts, packages/assistant/src/loop-candidates.test.ts, packages/assistant/test/recordings/openai/, apps/web/src/assistant/assistant-session.ts, apps/web/src/assistant/assistant-candidates.browser.test.tsx | | | claude:opus (ce:builder) | running | lane/assistant-5a | |
 | b | M | apps/web/src/assistant/NewChartSuggest.tsx, apps/web/src/assistant/new-chart-suggest.browser.test.tsx | | | codex:gpt-6.1-sol | pending | | |
-| c | S | apps/web/src/steps/publish/ChecksSection.tsx, apps/web/src/steps/publish/fix-with-assistant.browser.test.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state.test.ts, apps/web/src/editor/Shell.tsx, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/Composer.tsx | | | codex:gpt-6.1-sol | pending | | |
-| d | M | apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/hand-editable.browser.test.tsx | | | codex:gpt-6.1-terra | pending | | |
+| c | S | apps/web/src/steps/publish/ChecksSection.tsx, apps/web/src/steps/publish/fix-with-assistant.browser.test.tsx, apps/web/src/editor/state/state.ts, apps/web/src/editor/state/state.test.ts, apps/web/src/editor/Shell.tsx, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/Composer.tsx | | | codex:gpt-6.1-sol | running | foreman/assistant-5c | |
+| d | M | apps/web/src/assistant/output-path.browser.test.tsx, apps/web/src/assistant/hand-editable.browser.test.tsx | | | codex:gpt-6.1-terra | running | foreman/assistant-5d | |
 
 Order inside the phase: 5/a, 5/c and 5/d run together; 5/b starts once 5/a and 5/c have merged (it mounts in `AssistantPanel`, which 5/c changes, and drives 5/a's session). Neon is used only for code review this run (its quota is small), so 5/a, the foundation lane, goes to an opus `ce:builder`. Lane reviews are opus `ce:code-reviewer`.
 
