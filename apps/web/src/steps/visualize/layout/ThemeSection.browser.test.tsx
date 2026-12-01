@@ -60,8 +60,8 @@ test('Layout lists the complete built-in and stored themes with their notes', as
       .map((head) => head.textContent),
   ).toEqual(['Theme', 'Appearance', 'Footer']);
   await expect
-    .element(studio.getByRole('button', { name: 'Edit themes', exact: true }))
-    .not.toBeInTheDocument();
+    .element(studio.getByRole('link', { name: 'Edit themes', exact: true }))
+    .toBeVisible();
 });
 
 test('Broadsheet redraws the title and one Undo and Redo restore the project selection', async () => {
@@ -129,7 +129,7 @@ test.each([
   await expect.poll(size, RENDERED_DOWNLOAD).toBe('16px');
 });
 
-test('Use for new charts refreshes default notes and removes the new default menu', async () => {
+test('Use for new charts refreshes default notes and keeps the edit menu', async () => {
   const studio = await renderStudio({
     hash: '#/visualize/layout',
     themes: { defaultId: 'clarity' },
@@ -153,7 +153,7 @@ test('Use for new charts refreshes default notes and removes the new default men
       .getByRole('menuitem')
       .elements()
       .map((item) => item.textContent),
-  ).toEqual(['Use for new charts']);
+  ).toEqual(['Use for new charts', 'Edit theme']);
   const release = await holdThemeStore();
   try {
     await studio.getByRole('menuitem', { name: 'Use for new charts', exact: true }).click();
@@ -171,10 +171,14 @@ test('Use for new charts refreshes default notes and removes the new default men
   await expect
     .element(list.getByRole('row', { name: 'Clarity In use', exact: true }))
     .toHaveAttribute('aria-selected', 'true');
-  await expect.element(list.getByRole('button', { name: 'More for Wire' })).not.toBeInTheDocument();
-  await expect
-    .element(list.getByRole('row', { name: 'Wire Default for new charts', exact: true }))
-    .toHaveFocus();
+  await list.getByRole('button', { name: 'More for Wire', exact: true }).click();
+  expect(
+    studio
+      .getByRole('menuitem')
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(['Edit theme']);
+  await studio.userEvent.keyboard('{Escape}');
   await expect.element(list.getByRole('button', { name: 'More for Clarity' })).toBeVisible();
   await expect.element(studio.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });

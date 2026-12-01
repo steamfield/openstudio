@@ -4,9 +4,12 @@ import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { chartTheme, themeIsCurrent } from '@openstudio/core/theme/chart-theme';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type JSX, useEffect, useState } from 'react';
+import { chartHash, themesHash } from '../../../app/routes';
 import { useThemeStore } from '../../../app/StoreProvider';
 import { useEditor } from '../../../editor/EditorProvider';
 import type { ThemeStore } from '../../../store/theme-types';
+import { ImportThemeDialog } from '../../../theme-editor/ImportThemeDialog';
+import { onThemeChange } from '../../../themes/theme-events';
 import {
   type ListedTheme,
   listThemes,
@@ -43,24 +46,33 @@ const BUILT_IN_ROWS: ListedTheme[] = BUILT_IN_THEMES.map((theme) => ({
 /** The chart's theme snapshot, the themes this browser offers, and their standing conditions. */
 export function ThemeSection(): JSX.Element {
   const { themes, themesUnavailableReason } = useThemeStore();
-  const { state, spec, apply } = useEditor();
+  const { state, spec, apply, chartId } = useEditor();
   const project = state.history.present;
   const ref = chartTheme(project).ref;
   const [loaded, setLoaded] = useState<LoadedThemes | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    void loadThemes(themes).then((result) => {
-      if (active) setLoaded(result);
-    });
+    let sequence = 0;
+    const refresh = () => {
+      const request = ++sequence;
+      void loadThemes(themes).then((result) => {
+        if (active && request === sequence) setLoaded(result);
+      });
+    };
+    const unsubscribe = onThemeChange(refresh);
+    refresh();
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [themes]);
 
   const rows = loaded?.listing.themes ?? BUILT_IN_ROWS;
   const current = rows.find((row) => row.id === ref?.id);
+  const back = chartHash(chartId, { name: 'visualize', tab: 'layout' });
   const updatedTheme =
     current?.selectable && current.theme && !themeIsCurrent(project, current.theme)
       ? current.theme
@@ -79,7 +91,6 @@ export function ThemeSection(): JSX.Element {
     setSaveError(null);
     try {
       await setDefaultTheme(themes, id);
-      setLoaded(await loadThemes(themes));
     } catch (cause) {
       if (cause instanceof StoreFullError) {
         setSaveError(
@@ -126,7 +137,12 @@ export function ThemeSection(): JSX.Element {
         </Notice>
       )}
       {loaded && !loaded.listing.failed && ref && !current && (
-        <Notice isLive={false} tone="warning" title="Theme not in this browser">
+        <Notice
+          isLive={false}
+          tone="warning"
+          title="Theme not in this browser"
+          actions={<Button onPress={() => setImportOpen(true)}>Import theme</Button>}
+        >
           This chart uses “{ref.name}”, which is not in this browser. It keeps its look. Import the
           theme or choose another to change it.
         </Notice>
@@ -148,12 +164,22 @@ export function ThemeSection(): JSX.Element {
           if (row) choose(row);
         }}
         rowMenu={(row) =>
-          row.selectable && row.id !== loaded?.defaultId
+          row.selectable
             ? [
+                ...(row.id !== loaded?.defaultId
+                  ? [
+                      {
+                        label: 'Use for new charts',
+                        onAction: () => {
+                          void useForNewCharts(row.id);
+                        },
+                      },
+                    ]
+                  : []),
                 {
-                  label: 'Use for new charts',
+                  label: 'Edit theme',
                   onAction: () => {
-                    void useForNewCharts(row.id);
+                    location.hash = themesHash(row.id, back);
                   },
                 },
               ]
@@ -173,6 +199,13 @@ export function ThemeSection(): JSX.Element {
           </span>
         )}
       />
+      <div>
+        <Button href={themesHash(current?.selectable ? current.id : 'clarity', back)}>
+          Edit themes
+        </Button>
+      </div>
+      {/* Import announces themeChanged; the subscription refreshes this section. */}
+      <ImportThemeDialog isOpen={importOpen} onOpenChange={setImportOpen} onImported={() => {}} />
       {hasSeriesColors && (
         <p className="type-caption text-muted">Series colors set in Refine stay as they are.</p>
       )}
