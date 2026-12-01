@@ -3,6 +3,7 @@ import type { ChartTypeId } from '../chart-type';
 import type { ColumnFormat } from '../reading/types';
 import type { RecipeStep } from '../recipe/types';
 import type { SupportedSpec } from '../spec-kind';
+import type { ChartTheme } from '../theme/types';
 
 /**
  * The project file at version 2: the envelope every later spec writes into,
@@ -79,8 +80,8 @@ export interface StudioProjectV2 {
   columns?: Record<string, ColumnMeta>;
   /** RFC 04 header-row and swap state; absent means the default reading. */
   sourceReading?: SourceReading;
-  /** RFC 10 theme reference with snapshot. */
-  theme?: Reserved;
+  /** RFC 10: the theme this chart follows and its dark mode; the snapshot is `spec.theme`. */
+  theme?: ChartTheme;
   /** RFC 08 geography reference. */
   geography?: Reserved;
   /** RFC 14 linked source. */

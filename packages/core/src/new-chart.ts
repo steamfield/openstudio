@@ -4,6 +4,8 @@ import { clarity, type FieldMetadata } from '@opendata-ai/openchart-core';
 import { type ImportedData, importDelimited } from './document';
 import { newProject, parseProject, type StudioProject } from './project';
 import { isPercentFormat } from './reading/numbers';
+import { withTheme } from './theme/chart-theme';
+import type { ThemeInput } from './theme/types';
 
 /**
  * Whether pasted text is a JSON document rather than delimited rows. A leading brace alone is
@@ -36,11 +38,11 @@ function importedFields(imported: ImportedData): Record<string, FieldMetadata> {
 
 /**
  * A new table document that shows every imported column, keeping how each column was read in
- * `columns` when the import says.
+ * `columns` when the import says. With `theme`, the table starts in that theme instead of Clarity.
  * @throws {ProjectFormatError} When the imported rows do not make a supported table.
  */
-export function tableProject(imported: ImportedData): StudioProject {
-  const project = newProject({
+export function tableProject(imported: ImportedData, theme?: ThemeInput): StudioProject {
+  const born = newProject({
     type: 'table',
     theme: clarity,
     watermark: false,
@@ -57,16 +59,18 @@ export function tableProject(imported: ImportedData): StudioProject {
       title: 'What does your data show?',
     },
   });
+  const project = theme ? withTheme(born, theme) : born;
   return imported.columns ? { ...project, columns: imported.columns } : project;
 }
 
 /**
- * Opens a JSON spec or Studio project, or starts a table from CSV or TSV.
+ * Opens a JSON spec or Studio project, or starts a table from CSV or TSV. `theme` applies only to
+ * a table started from delimited text; a JSON document keeps its own theme.
  * @throws {SyntaxError} When the text is JSON that does not parse.
  * @throws {Error} When the import exceeds its limits or cannot be validated or upgraded.
  */
-export function newChartFromText(text: string): StudioProject {
-  if (!isJsonDocument(text)) return tableProject(importDelimited(text));
+export function newChartFromText(text: string, theme?: ThemeInput): StudioProject {
+  if (!isJsonDocument(text)) return tableProject(importDelimited(text), theme);
   try {
     return parseProject(text.replace(/^﻿/, ''));
   } catch (cause) {

@@ -24,6 +24,7 @@ import { sourceRowOperations } from './source-rows';
 import { tableColumnOrderOperations } from './table-column-order';
 import { tableColumnLayoutOperations } from './table-columns';
 import { tableSettingsOperations } from './table-settings';
+import { themeOperations } from './theme';
 import { tooltipOperations } from './tooltip';
 import type { AnyOperationDef, OperationName } from './types';
 
@@ -60,6 +61,7 @@ const AREA_OPERATIONS = [
   tooltipOperations,
   sourceLinkOperations,
   layoutOperations,
+  themeOperations,
   publishOperations,
 ] as const satisfies readonly (readonly AnyOperationDef[])[];
 

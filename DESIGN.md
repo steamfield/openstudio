@@ -174,6 +174,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Palette picker | Select whose trigger and options show a strip of up to 7 swatches and the palette name (Pickers board) |
 | Color field swatches | Theme colors as a “Palette colors” group of pressed-state swatch buttons below the hue slider |
 | Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
+| Grid list | Single-selection rows that each hold a row action: hairline-separated `option-row`s, the selected row with the accent leading rule, and a square ghost More button (`dots-three`, `aria-label` "More for <row name>") in its own cell that opens a `Menu`. Use it in place of a listbox when a row needs its own button |
 
 A label that does not fit a 28px control truncates with an ellipsis and shows the full text on hover. The fix is a shorter label.
 

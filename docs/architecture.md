@@ -25,11 +25,13 @@ The folders below are relative to `apps/web/src/`.
 
 | Folder | What lives there | May import |
 | --- | --- | --- |
-| `app/` | The app shell: `App`, `RecoveryBoundary`, `StoreProvider`, and `routes.ts` (the hash routes and the links built from them) | everything below except `test` |
-| `store/` | Storage adapters behind `ChartStore` (IndexedDB and memory) | `core` |
+| `app/` | The app shell: `App`, `RecoveryBoundary`, `StoreProvider`, and `routes.ts` (the hash routes and the links built from them) | everything below except `test`, including `themes` and `theme-editor` |
+| `store/` | Storage adapters behind `ChartStore` and `ThemeStore` (IndexedDB and memory) | `core` |
 | `charts/` | Chart services over the store: session, locks, backup, import, thumbnails, library events | `core`, `store`, `samples` |
-| `library/` | The library and new-chart screens | `app`, `charts`, `store`, `core`, `samples`, `shared`, `ui` |
-| `editor/` | The editor frame. `state/` holds reducers and selectors, `commands/` the commands that run operations, import, export and downloads, `canvas/` the preview. Components, `EditorProvider`, and the autosave, open-chart and shortcut modules sit at the root | `app`, `charts`, `store`, `core`, `samples`, `shared`, `ui`; `Shell.tsx` mounts the steps |
+| `themes/` | Theme services over the theme store: the list of built-in and stored themes, the default for new charts, save, import and fonts (RFC 10) | `core`, `store`; `charts` only for "Apply theme to all my charts" |
+| `library/` | The library and new-chart screens | `app`, `charts`, `themes`, `store`, `core`, `samples`, `shared`, `ui` |
+| `theme-editor/` | The theme editor screen at `#/themes` and its theme sheet (RFC 10) | `app`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, and `@openstudio/mount` |
+| `editor/` | The editor frame. `state/` holds reducers and selectors, `commands/` the commands that run operations, import, export and downloads, `canvas/` the preview. Components, `EditorProvider`, and the autosave, open-chart and shortcut modules sit at the root | `app`, `charts`, `themes`, `store`, `core`, `samples`, `shared`, `ui`, and `@openstudio/mount`; `Shell.tsx` mounts the steps |
 | `steps/` | The Data, Visualize and Publish steps; the root keeps only what several steps share | `editor`, plus what `editor` may import |
 | `shared/` | Small named modules used across features: `download.ts`, `ChartThumbnail.tsx`, `SheetPicker.tsx`. Never a utils or helpers file | `core`, `ui` |
 | `ui/` | Design-system components | nothing of ours |

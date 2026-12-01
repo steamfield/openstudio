@@ -23,6 +23,8 @@ export interface ChartMeta {
   statusReason?: string;
   /** SVG text, or absent for the type drawing. */
   thumbnail?: string;
+  /** The id of the theme the chart follows (RFC 10), always written by recordFor, undefined included. */
+  themeId?: string;
   /** Set by delete; cleared by restore. */
   deletedAt?: number;
 }

@@ -41,9 +41,13 @@ async function openDatabase(factory: IDBFactory) {
   }
 }
 
-/** Opens the browser's chart store, falling back to memory if it cannot open. */
+/**
+ * Opens the browser's chart store, falling back to memory if it cannot open. `onVersionChange`
+ * runs after the database closes for another tab's upgrade.
+ */
 export async function openStore(
   factory?: IDBFactory,
+  options?: { onVersionChange?: () => void },
 ): Promise<{ store: ChartStore; unavailableReason: string | null }> {
   let unavailableReason = UNAVAILABLE;
   try {
@@ -51,7 +55,10 @@ export async function openStore(
     if (factory) {
       const db = await openDatabase(factory);
       if (db) {
-        db.addEventListener('versionchange', () => db.close());
+        db.addEventListener('versionchange', () => {
+          db.close();
+          options?.onVersionChange?.();
+        });
         return { store: createIndexedDbStore(db), unavailableReason: null };
       }
     }
