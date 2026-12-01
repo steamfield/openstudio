@@ -8,6 +8,7 @@ import type {
   ReaderSelection,
 } from '@opendata-ai/openchart-core';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import type { TableColumnSelection } from '../state/state';
 
 /** Controls for the rendered preview. @throws Never. */
@@ -31,6 +32,8 @@ export interface PreviewProps {
   selectedElement?: ElementRef | null;
   /** The chart, map or table to render, including any preview-only filtering. */
   spec: SupportedSpec;
+  /** Color scheme used by the visualization. */
+  darkMode: DarkModeSetting;
   /** Canonical document for reviewing a filtered preview. */
   editSource?: SupportedSpec;
   /** Increment to replay a chart in place or remount a table or map for its entrance. */

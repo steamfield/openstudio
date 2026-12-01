@@ -8,6 +8,8 @@ import {
 } from '@openstudio/core/export-options';
 import type { StudioProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
+import type { DarkModeSetting } from '@openstudio/core/theme/types';
 import { mountVisualization } from '@openstudio/mount';
 import { downloadBlob } from '../../shared/download';
 
@@ -22,6 +24,7 @@ export async function withImage<T>(
   previewWidth: number,
   signal: AbortSignal,
   read: (mounted: ReturnType<typeof mountVisualization>, signal: AbortSignal) => Promise<T> | T,
+  darkMode: DarkModeSetting = 'off',
 ): Promise<T> {
   signal.throwIfAborted();
   const size = imageSize(options);
@@ -40,7 +43,7 @@ export async function withImage<T>(
   document.body.append(host);
   try {
     const mounted = mountVisualization(host, imageSpec(spec, options), {
-      darkMode: 'off',
+      darkMode: exportDarkMode(darkMode),
       reader: false,
       interaction: 'read',
     });
@@ -148,17 +151,25 @@ export async function downloadImageFile(
   previewWidth: number,
   signal: AbortSignal,
 ): Promise<void> {
-  await withImage(spec, options, previewWidth, signal, async (mounted, signal) => {
-    const { width, height } = await imageDimensions(mounted, signal);
-    const maximum = options.format === 'svg' ? 3 : largestScale(width, height);
-    if (options.format !== 'svg' && options.scale > maximum) throw new ImageTooLargeError(maximum);
-    const exported = await mounted.export({
-      format: options.format,
-      scale: options.format === 'svg' ? 1 : options.scale,
-    });
-    signal.throwIfAborted();
-    const blob =
-      typeof exported === 'string' ? new Blob([exported], { type: 'image/svg+xml' }) : exported;
-    downloadBlob(blob, imageFileName(project, options.format));
-  });
+  await withImage(
+    spec,
+    options,
+    previewWidth,
+    signal,
+    async (mounted, signal) => {
+      const { width, height } = await imageDimensions(mounted, signal);
+      const maximum = options.format === 'svg' ? 3 : largestScale(width, height);
+      if (options.format !== 'svg' && options.scale > maximum)
+        throw new ImageTooLargeError(maximum);
+      const exported = await mounted.export({
+        format: options.format,
+        scale: options.format === 'svg' ? 1 : options.scale,
+      });
+      signal.throwIfAborted();
+      const blob =
+        typeof exported === 'string' ? new Blob([exported], { type: 'image/svg+xml' }) : exported;
+      downloadBlob(blob, imageFileName(project, options.format));
+    },
+    darkModeOf(project),
+  );
 }

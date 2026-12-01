@@ -10,11 +10,14 @@ import { Preview } from './Preview';
 
 test('switching from chart to table and back leaves only the requested visualization drawn', async () => {
   onTestFinished(cleanup);
-  const view = await render(<Preview spec={revenueSpec} replay={0} onInspect={() => {}} />);
+  const view = await render(
+    <Preview darkMode="off" spec={revenueSpec} replay={0} onInspect={() => {}} />,
+  );
   const chart = view.getByRole('img', { name: /Line chart showing/ });
   await expect.element(chart).toBeVisible();
   await view.rerender(
     <Preview
+      darkMode="off"
       spec={{
         type: 'table',
         chrome: { title: 'Replacement' },
@@ -36,7 +39,9 @@ test('switching from chart to table and back leaves only the requested visualiza
       .elements()
       .map((row) => row.textContent),
   ).toEqual(['namevalue', 'A10', 'B20']);
-  await view.rerender(<Preview spec={revenueSpec} replay={0} onInspect={() => {}} />);
+  await view.rerender(
+    <Preview darkMode="off" spec={revenueSpec} replay={0} onInspect={() => {}} />,
+  );
   await expect.element(chart).toBeVisible();
   expect(chart.elements()).toHaveLength(1);
   await expect.element(view.getByRole('grid')).not.toBeInTheDocument();
@@ -61,6 +66,7 @@ function SelectableTable() {
   return (
     <>
       <Preview
+        darkMode="off"
         spec={pinTable}
         replay={0}
         selectColumns

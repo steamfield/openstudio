@@ -10,6 +10,7 @@ import {
   Button,
   CodeBlock,
   Dropzone,
+  GridList,
   MultiSelect,
   Notice,
   PalettePicker,
@@ -116,6 +117,7 @@ export function StatusSpecimens() {
         <Echo name="Chart type" value={chartType} />
       </SpecimenSection>
 
+      <GridListSpecimen />
       <TileGridSpecimen />
       <MultiSelectSpecimen />
       <PalettePickerSpecimen />
@@ -212,6 +214,29 @@ function TileGridSpecimen() {
         </div>
       ))}
       <Echo name="Gallery chart type" value={selected} />
+    </SpecimenSection>
+  );
+}
+
+/** A selectable list with row actions. */
+function GridListSpecimen() {
+  const [selected, setSelected] = useState('clarity');
+  const [action, setAction] = useState('none');
+  return (
+    <SpecimenSection title="GridList">
+      <GridList
+        label="Themes"
+        items={[
+          { id: 'clarity', name: 'Clarity' },
+          { id: 'wire', name: 'Wire' },
+        ]}
+        selectedKey={selected}
+        onSelectionChange={setSelected}
+        renderRow={(item) => item.name}
+        rowMenu={(item) => [{ label: 'Edit theme', onAction: () => setAction(item.name) }]}
+      />
+      <Echo name="Theme" value={selected} />
+      <Echo name="Edit theme" value={action} />
     </SpecimenSection>
   );
 }

@@ -19,6 +19,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
   const {
     spec,
     replay,
+    darkMode,
     interaction = 'read',
     selectedElement,
     selectColumns = false,
@@ -64,7 +65,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
     const current = latest.current;
     mountedSpec.current = current.spec;
     const mounted = mountVisualization(host, current.spec, {
-      darkMode: 'off',
+      darkMode,
       reader: true,
       interaction: current.mode,
       selectionColor: getComputedStyle(host).getPropertyValue('--accent').trim() || undefined,
@@ -109,7 +110,7 @@ export const Preview = forwardRef<PreviewHandle, PreviewProps>(function Preview(
       instance.current = null;
       actualSelection.current = null;
     };
-  }, [kind]);
+  }, [kind, darkMode]);
   const previous = useRef({ spec, column, kind });
   useEffect(() => {
     const before = previous.current;

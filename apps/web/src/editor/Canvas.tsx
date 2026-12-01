@@ -1,6 +1,7 @@
 /** The chart canvas, preview controls and observation details. */
 import type { ReaderSelection } from '@opendata-ai/openchart-core';
 import { type SupportedSpec, tableOf } from '@openstudio/core/spec-kind';
+import { darkModeOf } from '@openstudio/core/theme/dark-mode';
 import { type JSX, type RefObject, useEffect, useRef, useState } from 'react';
 import { classes } from '../ui';
 import { CanvasToolbar } from './CanvasToolbar';
@@ -169,6 +170,7 @@ function Paper({ paperRef, isHidden, onInspect }: PaperProps): JSX.Element {
             onPlacementToolChange={(tool) => dispatch({ type: 'placementToolChanged', tool })}
             onReview={(diagnostics) => dispatch({ type: 'diagnosticsChanged', diagnostics })}
             spec={previewSpec}
+            darkMode={darkModeOf(state.history.present)}
             editSource={spec}
             replay={state.replay}
             onEdit={edit}

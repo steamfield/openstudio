@@ -20,9 +20,9 @@ test('a failed interaction change reports an error while the preview stays mount
       throw new Error('Placement cancellation failed.');
     },
   };
-  const view = await render(<Preview {...props} ref={ref} interaction="edit" />);
+  const view = await render(<Preview darkMode="off" {...props} ref={ref} interaction="edit" />);
   ref.current?.setPlacementTool({ type: 'text' });
-  await view.rerender(<Preview {...props} ref={ref} interaction="read" />);
+  await view.rerender(<Preview darkMode="off" {...props} ref={ref} interaction="read" />);
   await expect.element(view.getByRole('alert')).toHaveTextContent('Placement cancellation failed.');
   await expect.element(view.getByRole('img').first()).toBeVisible();
 });
@@ -33,6 +33,7 @@ test('a failed controlled selection reports an error while the preview stays mou
     spec: revenueSpec,
     replay: 0,
     interaction: 'edit',
+    darkMode: 'off',
     onInspect: () => {},
     onSelect: () => {
       throw new Error('Selection failed.');
@@ -54,6 +55,7 @@ test('a table never reports a chart layout when its authored source is a chart',
   const drawn = vi.fn();
   const view = await render(
     <Preview
+      darkMode="off"
       spec={{ type: 'table', data: [{ name: 'A' }], columns: [{ key: 'name' }] }}
       editSource={revenueSpec}
       replay={0}
