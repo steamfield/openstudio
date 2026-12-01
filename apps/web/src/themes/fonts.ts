@@ -1,4 +1,3 @@
-import { encodeFontData } from '@openstudio/core/theme/files';
 import type { ThemeAssetFont } from './theme-library';
 export const BUNDLED_CHART_FAMILIES: readonly string[] = [
   'Inter Variable',
@@ -20,12 +19,17 @@ const registered = new Map<string, RegisteredFace>();
 export async function registerFonts(fonts: readonly ThemeAssetFont[]): Promise<FontRegistration> {
   const owned = new Map<string, RegisteredFace>();
   for (const font of fonts) {
-    const key = JSON.stringify([font.family, font.weight, font.style, encodeFontData(font.bytes)]);
-    if (owned.has(key)) continue;
-    let entry = registered.get(key);
-    if (!entry) {
-      try {
-        const face = new FontFace(font.family, new Uint8Array(font.bytes), {
+    try {
+      const bytes = new Uint8Array(font.bytes);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hash = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('');
+      const key = JSON.stringify([font.family, font.weight, font.style, hash]);
+      if (owned.has(key)) continue;
+      let entry = registered.get(key);
+      if (!entry) {
+        const face = new FontFace(font.family, bytes, {
           weight: font.weight,
           style: font.style,
         });
@@ -43,13 +47,12 @@ export async function registerFonts(fonts: readonly ThemeAssetFont[]): Promise<F
             },
           );
         entry = created;
-      } catch (cause) {
-        console.warn(`Could not load the font “${font.family}”.`, cause);
-        continue;
       }
+      entry.references += 1;
+      owned.set(key, entry);
+    } catch (cause) {
+      console.warn(`Could not load the font “${font.family}”.`, cause);
     }
-    entry.references += 1;
-    owned.set(key, entry);
   }
   await Promise.all([...owned.values()].map(({ loaded }) => loaded));
   let released = false;

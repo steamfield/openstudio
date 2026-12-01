@@ -11,12 +11,18 @@ import {
   checkWoff2,
   decodeFontData,
   encodeFontData,
+  FontFileError,
+  MAX_FONT_BYTES,
   themeFamilies,
 } from '@openstudio/core/theme/files';
 import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import type { ChartMeta } from '@openstudio/library/types';
-import { ThemeAssetMissingError, ThemeNotAllowedError } from '../store/theme-errors';
+import {
+  StaleThemeError,
+  ThemeAssetMissingError,
+  ThemeNotAllowedError,
+} from '../store/theme-errors';
 import type { ThemeMeta, ThemeStore } from '../store/theme-types';
 import { BUNDLED_CHART_FAMILIES } from './fonts';
 import { announceThemeChange } from './theme-events';
@@ -224,8 +230,17 @@ export async function duplicateTheme(
   const valid = parseTheme(source);
   const copyName = name ?? `Copy of ${valid.name}`;
   const taken = new Set((await store.list()).map(({ meta }) => meta.id));
-  const theme = withoutFontData({ ...valid, id: themeIdFor(copyName, taken), name: copyName });
-  return { theme, meta: await saveTheme(store, theme, null) };
+  for (let attempt = 1; ; attempt += 1) {
+    const theme = withoutFontData({ ...valid, id: themeIdFor(copyName, taken), name: copyName });
+    try {
+      return { theme, meta: await saveTheme(store, theme, null) };
+    } catch (cause) {
+      // A competing creation can claim the slug after list. Limit retries under contention.
+      if (!(cause instanceof StaleThemeError) || cause.current === null || attempt >= 8)
+        throw cause;
+      taken.add(theme.id);
+    }
+  }
 }
 /** Deletes and announces. @throws ThemeNotFoundError, StaleThemeError, ThemeNotAllowedError, StoreFullError, StoreUnavailableError */
 export async function deleteTheme(
@@ -233,11 +248,15 @@ export async function deleteTheme(
   id: string,
   expectedRevision: number,
 ): Promise<void> {
+  const wasDefault = (await store.getDefaultId()) === id;
   await store.delete(id, { expectedRevision });
   announceThemeChange({ type: 'themeChanged', id });
+  if (wasDefault) announceThemeChange({ type: 'defaultChanged' });
 }
 /** checkWoff2, then putAsset. @throws FontFileError, StoreFullError, StoreUnavailableError */
 export async function uploadFont(store: ThemeStore, file: Blob): Promise<string> {
+  if (file.size > MAX_FONT_BYTES)
+    throw new FontFileError('too-large', 'This font is over 2 MB. Choose a file of 2 MB or less.');
   checkWoff2(new Uint8Array(await file.arrayBuffer()));
   return store.putAsset(file);
 }
@@ -270,7 +289,7 @@ export type ThemeImportPlan =
   | { kind: 'add'; theme: StudioTheme }
   | { kind: 'same'; theme: StudioTheme }
   | { kind: 'collision'; theme: StudioTheme; existing: ThemeMeta | null; canReplace: boolean };
-/** @throws StoreUnavailableError */
+/** @throws StoreUnavailableError, ThemeFormatError */
 export async function planThemeImport(
   store: ThemeStore,
   theme: StudioTheme,
@@ -304,10 +323,11 @@ export async function importTheme(
   plan: Exclude<ThemeImportPlan, { kind: 'same' }>,
   choice: 'add' | 'replace' | 'copy',
 ): Promise<{ theme: StudioTheme; meta: ThemeMeta }> {
-  if (choice !== 'add' && choice !== 'replace' && choice !== 'copy')
-    throw new ThemeFormatError('Choose whether to add, replace or copy this theme.');
-  if (choice === 'replace' && (plan.kind !== 'collision' || !plan.canReplace || !plan.existing))
-    throw new ThemeNotAllowedError();
+  if (choice === 'replace') {
+    if (plan.kind !== 'collision')
+      throw new Error('importTheme: replace requires a collision plan.');
+    if (!plan.canReplace || !plan.existing) throw new ThemeNotAllowedError();
+  }
   const valid = parseTheme(plan.theme);
   // Validate all embedded files before the first asset write.
   const files = valid.fonts.map((font, index) => {

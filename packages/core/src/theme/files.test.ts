@@ -47,21 +47,11 @@ it.each([
   expect(() => checkWoff2(kind === 'short' ? bytes.subarray(0, 47) : bytes)).toThrowError(
     new FontFileError('not-woff2', notWoff),
   );
-  try {
-    checkWoff2(kind === 'short' ? bytes.subarray(0, 47) : bytes);
-  } catch (error) {
-    expect(error).toMatchObject({ reason: 'not-woff2' });
-  }
 });
 it('refuses one byte above 2 MB with its size sentence', () => {
   expect(() => checkWoff2(patched(MAX_FONT_BYTES + 1))).toThrowError(
     new FontFileError('too-large', 'This font is over 2 MB. Choose a file of 2 MB or less.'),
   );
-  try {
-    checkWoff2(patched(MAX_FONT_BYTES + 1));
-  } catch (error) {
-    expect(error).toMatchObject({ reason: 'too-large' });
-  }
 });
 it('encodes real bytes and decodes them without changes', () => {
   const data = encodeFontData(real);
@@ -83,7 +73,7 @@ it('refuses base64 that is not WOFF2 and oversized embedded data at their font f
     new ThemeFormatError('The theme\'s "fonts.1.data" field is not a WOFF2 font.'),
   );
   expect(() => decodeFontData(encodeFontData(patched(MAX_FONT_BYTES + 1)), 1)).toThrowError(
-    ThemeFormatError,
+    new ThemeFormatError('The theme\'s "fonts.1.data" field must hold a font of 2 MB or less.'),
   );
 });
 it('reads the first text family of each stack, removes quotes and generics, dedupes and ignores mono', () => {

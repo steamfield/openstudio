@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
-import { encodeFontData } from '@openstudio/core/theme/files';
+import { encodeFontData, FontFileError, MAX_FONT_BYTES } from '@openstudio/core/theme/files';
 import { ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
 import { StoreFullError } from '@openstudio/library/errors';
@@ -167,7 +167,30 @@ for (const kind of ['memory', 'indexeddb'] as const)
         { type: 'themeChanged', id: next.theme.id },
         { type: 'defaultChanged' },
         { type: 'themeChanged', id: next.theme.id },
+        { type: 'defaultChanged' },
       ]);
+    });
+    it.each([
+      'duplicate',
+      'import copy',
+    ] as const)('retries a %s slug claimed after listing without changing the other theme', async (action) => {
+      const { store } = await setup();
+      const source = BUILT_IN_THEMES[0];
+      const copying =
+        action === 'duplicate'
+          ? duplicateTheme(store, source)
+          : importTheme(store, { kind: 'add', theme: source }, 'copy');
+      // Import first awaits its asset writes; let it reach duplicateTheme's list.
+      if (action === 'import copy') await Promise.resolve();
+      const rival = { ...source, id: 'copy-of-clarity', name: 'Created in another tab' };
+      const [copy, rivalMeta] = await Promise.all([copying, saveTheme(store, rival, null)]);
+      const expected = { ...source, id: 'copy-of-clarity-2', name: 'Copy of Clarity' };
+      expect(copy.theme).toEqual(expected);
+      expect(await store.get(rival.id)).toEqual({ meta: rivalMeta, body: JSON.stringify(rival) });
+      expect(await store.get(expected.id)).toEqual({
+        meta: copy.meta,
+        body: JSON.stringify(expected),
+      });
     });
     it('plans additions, identical content and each kind of collision including reserved ids', async () => {
       const { store } = await setup();
@@ -298,18 +321,24 @@ it('refuses oversized theme files before parsing', async () => {
 });
 it('preserves parser refusals and names missing or invalid embedded data', async () => {
   await expect(readThemeFile(fileBytes({ ...custom(), format: 'other' }))).rejects.toThrowError(
-    'The theme\'s "format" field must be "openstudio-theme".',
+    new ThemeFormatError('The theme\'s "format" field must be "openstudio-theme".'),
   );
   const font = { family: 'Herald Sans', weight: '400', style: 'normal', assetId: 'untrusted' };
   await expect(
     readThemeFile(fileBytes({ ...custom(), fonts: [{ ...font, family: 'Herald;}' }] })),
-  ).rejects.toThrowError(/fonts.0.family/);
+  ).rejects.toThrowError(
+    new ThemeFormatError(
+      'The theme\'s "fonts.0.family" field may use only letters, digits, spaces, hyphens and underscores, up to 64 characters, without leading or trailing spaces.',
+    ),
+  );
   await expect(readThemeFile(fileBytes({ ...custom(), fonts: [font] }))).rejects.toThrowError(
-    'The theme\'s "fonts.0.data" field must hold the font file.',
+    new ThemeFormatError('The theme\'s "fonts.0.data" field must hold the font file.'),
   );
   await expect(
     readThemeFile(fileBytes({ ...custom(), fonts: [{ ...font, data: 'bad!' }] })),
-  ).rejects.toThrowError('The theme\'s "fonts.0.data" field must be base64 WOFF2 data.');
+  ).rejects.toThrowError(
+    new ThemeFormatError('The theme\'s "fonts.0.data" field must be base64 WOFF2 data.'),
+  );
 });
 it('opens damaged and newer stored records as unreadable', async () => {
   const factory = new IDBFactory();
@@ -358,4 +387,32 @@ it('refuses export if an asset disappeared from IndexedDB', async () => {
   await expect(exportThemeFile(themes, theme)).rejects.toThrowError(
     new ThemeAssetMissingError([theme.fonts[0].assetId]),
   );
+});
+
+it('refuses an oversized upload before reading any bytes', async () => {
+  class OversizedFont extends Blob {
+    override get size() {
+      return MAX_FONT_BYTES + 1;
+    }
+    override async arrayBuffer(): Promise<ArrayBuffer> {
+      throw new Error('Oversized font bytes must not be read.');
+    }
+  }
+  const store = createMemoryThemeStore();
+  await expect(uploadFont(store, new OversizedFont())).rejects.toThrowError(
+    new FontFileError('too-large', 'This font is over 2 MB. Choose a file of 2 MB or less.'),
+  );
+  expect(await store.list()).toEqual([]);
+});
+it('identifies replacing a non-collision import plan as a programmer error', async () => {
+  const store = createMemoryThemeStore();
+  const replacing = importTheme(store, { kind: 'add', theme: custom() }, 'replace');
+  await expect(replacing).rejects.toThrowError(
+    new Error('importTheme: replace requires a collision plan.'),
+  );
+  await replacing.catch((cause: unknown) => {
+    if (!(cause instanceof Error)) throw new Error('Expected a programmer error.');
+    expect(cause.constructor).toBe(Error);
+  });
+  expect(await store.list()).toEqual([]);
 });

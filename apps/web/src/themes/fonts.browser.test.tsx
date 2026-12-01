@@ -1,4 +1,5 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
+import mediumUrl from '../assets/fonts/IBMPlexMono-Medium.woff2?url';
 import { RENDERED_DOWNLOAD } from '../test/document-menu';
 import { ttfBytes, woff2Bytes } from '../test/fonts';
 import { BUNDLED_CHART_FAMILIES, registerFonts } from './fonts';
@@ -90,5 +91,34 @@ it('warns once for a failed face, resolves, removes it and can retry with good b
     { family: 'Herald Sans', weight: '400', style: 'normal', status: 'loaded' },
   ]);
   retry.release();
+  expect(faces()).toEqual([]);
+});
+
+it('retains different font bytes independently even when all descriptors match', async () => {
+  const response = await fetch(mediumUrl);
+  if (!response.ok) throw new Error(`Could not fetch medium font: HTTP ${response.status}.`);
+  const font = {
+    family: 'Herald Sans',
+    weight: '400',
+    style: 'normal',
+    bytes: await woff2Bytes(),
+  } as const;
+  const [first, second] = await Promise.all([
+    registerFonts([font]),
+    registerFonts([{ ...font, bytes: new Uint8Array(await response.arrayBuffer()) }]),
+  ]);
+  onTestFinished(() => {
+    first.release();
+    second.release();
+  });
+  expect(faces()).toEqual([
+    { family: 'Herald Sans', weight: '400', style: 'normal', status: 'loaded' },
+    { family: 'Herald Sans', weight: '400', style: 'normal', status: 'loaded' },
+  ]);
+  first.release();
+  expect(faces()).toEqual([
+    { family: 'Herald Sans', weight: '400', style: 'normal', status: 'loaded' },
+  ]);
+  second.release();
   expect(faces()).toEqual([]);
 });
