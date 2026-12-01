@@ -1,6 +1,7 @@
 /** Runs editor operations and dispatches their changes and refusal notices. */
 
 import type { ApplyOutcome } from '@openstudio/assistant/loop';
+import { recordOperation } from '@openstudio/core/history';
 import { applyOperation, applyOperations } from '@openstudio/core/operations/apply';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import { isRepeatRetry, repeatsCause } from '@openstudio/core/operations/repeat-fixes';
@@ -17,18 +18,19 @@ import type { CommandDeps } from './commands';
 /** Where a refused operation's message goes: the notice row, or a dialog's own field. @throws From the callback. */
 export type OperationReport = (message: string) => void;
 
-/** One assistant reply's identity and first recorded change label for grouped undo. */
+/** One assistant reply's identity and history-recording state for grouped undo. */
 export interface AssistantReply {
   /** Reply identifier; its open edit group is `'assistant:' + id`. */
-  id: string;
-  /** Label of the first successful call in this reply, kept for the whole undo step. */
-  firstLabel?: string;
+  readonly id: string;
+  /** True once a call in this reply has changed history; stays true across splits. */
+  recorded: boolean;
 }
 
 /** Why a viewer's edit is refused: its tab never saves, so the edit would only be lost. */
 const VIEWER_EDIT_REFUSED = 'This chart is open in another tab. Take over to edit here.';
 
 const ASSISTANT_GROUP_PREFIX = 'assistant:';
+const ASSISTANT_SPLIT_SUFFIX = ':split';
 const ASSISTANT_LABEL_PREFIX = 'Assistant: ';
 
 const OPERATION_CONTEXT = { now: Date.now, newId: () => crypto.randomUUID() };
@@ -99,9 +101,10 @@ export function applyOperationResult(
 
 /**
  * Applies one assistant tool call to the present project under the reply's edit group.
- * Labels the call against the present project, records the reply's undo step with
- * `'Assistant: ' + (reply.firstLabel ?? label)`, and returns any operation notice in the
- * outcome instead of dispatching it to the notice row.
+ * Labels each call against the present project, keeps the open reply entry's label when
+ * extending it, sets `reply.recorded` when history changes, and moves later calls onto
+ * `'assistant:' + id + ':split'` if another change closed the reply's group.
+ * Returns any operation notice in the outcome instead of dispatching it to the notice row.
  * @throws Never.
  */
 export function applyAssistantCall(
@@ -116,13 +119,16 @@ export function applyAssistantCall(
   const applied = applyOperation(project, call, OPERATION_CONTEXT);
   logUnexpected(call.name, applied);
   if (!applied.ok) return { ok: false, message: applied.message };
-  const group = assistantGroup(reply.id);
+  const baseGroup = assistantGroup(reply.id);
+  const split = reply.recorded && history.group !== baseGroup;
+  const group = split ? `${baseGroup}${ASSISTANT_SPLIT_SUFFIX}` : baseGroup;
   const existingLabel = history.group === group ? history.past.at(-1)?.label : undefined;
-  const recordedLabel =
-    reply.firstLabel !== undefined
-      ? `${ASSISTANT_LABEL_PREFIX}${reply.firstLabel}`
-      : (existingLabel ?? `${ASSISTANT_LABEL_PREFIX}${applied.label}`);
-  commit(deps, applied, project, group, recordedLabel);
+  const recordedLabel = existingLabel ?? `${ASSISTANT_LABEL_PREFIX}${applied.label}`;
+  const nextHistory = recordOperation(history, applied.project, recordedLabel, group);
+  if (nextHistory !== history) {
+    commit(deps, applied, project, group, recordedLabel);
+    reply.recorded = split || nextHistory.group === baseGroup;
+  }
   return {
     ok: true,
     label: applied.label,
