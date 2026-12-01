@@ -218,3 +218,25 @@ test('ColorField preserves the edited color after invalid text', async () => {
     await expect.element(readout).toHaveTextContent(editedColor);
   }
 });
+
+test('Dropzone delivers all dropped files in order', async () => {
+  const { render, cleanup } = await import('vitest-browser-react/pure');
+  const { onTestFinished } = await import('vitest');
+  const { Dropzone } = await import('./Dropzone');
+  onTestFinished(cleanup);
+  const received: string[][] = [];
+  const view = await render(
+    <Dropzone
+      title="Fonts"
+      accept={['.woff2']}
+      onFiles={(files) => received.push(files.map((file) => file.name))}
+    />,
+  );
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(['first'], 'first.woff2'));
+  transfer.items.add(new File(['second'], 'second.woff2'));
+  (await view.getByText('Fonts', { exact: true }).findElement()).dispatchEvent(
+    new DragEvent('drop', { bubbles: true, dataTransfer: transfer }),
+  );
+  expect(received).toEqual([['first.woff2', 'second.woff2']]);
+});

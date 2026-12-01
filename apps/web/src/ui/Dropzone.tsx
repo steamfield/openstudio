@@ -21,7 +21,9 @@ export interface DropzoneProps {
   /** Accepted extensions and media types, such as `['.csv', 'text/csv']`. */
   accept: readonly string[];
   /** Called with the first file dropped or chosen. */
-  onFile: (file: File) => void;
+  onFile?: (file: File) => void;
+  /** Receives every file in order; enables multiple selection. Takes precedence over onFile. */
+  onFiles?: (files: File[]) => void;
   /** Why the last file was refused; turns the edge `danger` and shows the reason. */
   error?: string;
 }
@@ -40,19 +42,20 @@ export function Dropzone({
   chooseLabel = 'Choose a file',
   accept,
   onFile,
+  onFiles,
   error,
 }: DropzoneProps) {
   // React Aria's onDrop reads dropped files through webkitGetAsEntry, which returns
   // null for a script-built DataTransfer, so the drop is read from `dataTransfer.files`
   // in the capture phase, before DropZone stops the event.
   function acceptDropped(event: DragEvent) {
-    const file = event.dataTransfer.files.item(0);
-    if (file) onFile(file);
+    acceptChosen(event.dataTransfer.files);
   }
 
   function acceptChosen(files: FileList | null) {
     const file = files?.item(0);
-    if (file) onFile(file);
+    if (files?.length && onFiles) onFiles(Array.from(files));
+    else if (file) onFile?.(file);
   }
 
   return (
@@ -67,7 +70,11 @@ export function Dropzone({
           {title}
         </Text>
         {children && <div className="type-body">{children}</div>}
-        <FileTrigger acceptedFileTypes={[...accept]} onSelect={acceptChosen}>
+        <FileTrigger
+          acceptedFileTypes={[...accept]}
+          allowsMultiple={Boolean(onFiles)}
+          onSelect={acceptChosen}
+        >
           <Button>{chooseLabel}</Button>
         </FileTrigger>
         {error && (
