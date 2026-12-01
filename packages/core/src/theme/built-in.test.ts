@@ -215,10 +215,8 @@ describe('built-in chart themes', () => {
   });
 
   it('gives resolved High contrast ink 7:1, every series 3:1 and distinguishes all pairs', () => {
-    const threshold = 125;
-    expect(checkPaletteDistinguishability(['#d62728', '#2ca02c'], 'deuteranopia', threshold)).toBe(
-      false,
-    );
+    // OpenChart's default ΔE (CIE76, 15). High contrast's nearest pair under deuteranopia is ~25.8.
+    expect(checkPaletteDistinguishability(['#d62728', '#2ca02c'], 'deuteranopia')).toBe(false);
     const light = resolveTheme(requiredTheme('high-contrast').config);
     for (const theme of [light, adaptTheme(light)]) {
       for (const color of [
@@ -231,7 +229,7 @@ describe('built-in chart themes', () => {
       for (const palette of [theme.colors.categorical, theme.colors.categoricalFill]) {
         for (const color of palette)
           expect(contrastRatio(color, theme.colors.background)).toBeGreaterThanOrEqual(3);
-        expect(checkPaletteDistinguishability(palette, 'deuteranopia', threshold)).toBe(true);
+        expect(checkPaletteDistinguishability(palette, 'deuteranopia')).toBe(true);
       }
     }
   });

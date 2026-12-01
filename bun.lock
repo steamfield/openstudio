@@ -137,9 +137,9 @@
   "catalog": {
     "@biomejs/biome": "2.4.4",
     "@hono/zod-openapi": "1.6.3",
-    "@opendata-ai/openchart-core": "9.7.1",
-    "@opendata-ai/openchart-engine": "9.7.1",
-    "@opendata-ai/openchart-vanilla": "9.7.1",
+    "@opendata-ai/openchart-core": "9.8.0",
+    "@opendata-ai/openchart-engine": "9.8.0",
+    "@opendata-ai/openchart-vanilla": "9.8.0",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.4.5",
@@ -215,11 +215,11 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@9.7.1", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-8jdWdxSwKDYYXagLbmJKUUgfQjmHAdoiWXhg/DRggF12TK+gTGwrWY7z6KJ2onvNvUt/Ul/qDcGWQDJXqIXjrg=="],
+    "@opendata-ai/openchart-core": ["@opendata-ai/openchart-core@9.8.0", "", { "dependencies": { "d3-color": "^3.1.0", "d3-format": "^3.1.0", "d3-time-format": "^4.1.0" } }, "sha512-DHTIEvJhIpqqM1zyebSXzYQ7YXQWj9FhjbIIBoCtQhwBxRXM2zSTj4HlHmCilE8G2ze0anGAbvRCge9KTTmz9Q=="],
 
-    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@9.7.1", "", { "dependencies": { "@opendata-ai/openchart-core": "9.7.1", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0" } }, "sha512-5OJvwRBIr9vJUKLdmp3GzQdrmNQLuM6rxy6tLMoxPQg0VU3FaSN9E64jQGu+ht2MBv2Q0fOIQlcHSwaGAF97LA=="],
+    "@opendata-ai/openchart-engine": ["@opendata-ai/openchart-engine@9.8.0", "", { "dependencies": { "@opendata-ai/openchart-core": "9.8.0", "d3-array": "^3.2.0", "d3-format": "^3.1.2", "d3-geo": "^3.1.0", "d3-interpolate": "^3.0.0", "d3-sankey": "^0.12.3", "d3-scale": "^4.0.0", "d3-shape": "^3.2.0", "d3-time": "^3.1.0", "d3-time-format": "^4.1.0", "topojson-client": "^3.1.0" } }, "sha512-HkPIFhCaCKu6fCS4urCPEwI+y3DmsVOYqDK82UDCE+Q02j4agWkfOChOCEr2hCWvIrpMibU9/6MhrOuJiJDA/A=="],
 
-    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@9.7.1", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "9.7.1", "@opendata-ai/openchart-engine": "9.7.1", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0" }, "optionalPeers": ["3d-force-graph", "gifenc", "three", "three-spritetext"] }, "sha512-8D3M+lRObwm29rA6vZej3511Vp1r/Rqp5WLCpUr2nHyjIWi7M6sSLeO1gTidraZKd+GL8IvSKJHcUKXCW/2HvQ=="],
+    "@opendata-ai/openchart-vanilla": ["@opendata-ai/openchart-vanilla@9.8.0", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "@opendata-ai/openchart-core": "9.8.0", "@opendata-ai/openchart-engine": "9.8.0", "d3-force": "^3.0.0", "d3-force-3d": "^3.0.6", "d3-interpolate": "^3.0.0", "d3-quadtree": "^3.0.1" }, "peerDependencies": { "3d-force-graph": ">=1.80.0", "gifenc": ">=1.0.0", "three": ">=0.179 <1", "three-spritetext": ">=1.9.0" }, "optionalPeers": ["3d-force-graph", "gifenc", "three", "three-spritetext"] }, "sha512-54vZQ6PaFA2VG1hDnefoakx+4/ASl1Z4/j3egMFc2W5+jEdofn2NE3G16fQVX2xFnAZs9sQ7LhIOwk155Nsxkw=="],
 
     "@opendata-ai/openstudio": ["@opendata-ai/openstudio@workspace:apps/api"],
 
