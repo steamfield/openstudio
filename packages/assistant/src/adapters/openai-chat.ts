@@ -1,20 +1,293 @@
 /**
- * OpenAI Chat Completions adapter used by OpenRouter, OpenAI and custom OpenAI-compatible endpoints.
- * Uses the official `openai` SDK (spike gzipped chunk: 82.63 KiB, under the 100 kB limit).
+ * Streams OpenAI Chat Completions for OpenAI, OpenRouter and custom endpoints.
+ * The SDK handles transport and still reads OPENAI_CUSTOM_HEADERS from the environment.
  */
 
-import type { ClientOptions, ModelClient } from '../model-client';
+import OpenAI, { type APIError } from 'openai';
+import type { Stream } from 'openai/streaming';
+import {
+  type ClientOptions,
+  type ModelClient,
+  type ModelInfo,
+  ProviderError,
+  type ProviderErrorKind,
+  type TurnEvent,
+  type TurnRequest,
+} from '../model-client';
 import type { ProviderProfile } from '../providers';
+import { lowerTools } from '../schema-lowering';
+import { completionEvents, type Fields, fields, mergeDelta } from './openai-chat-message';
+
+function errorKind(
+  status: number | undefined,
+  error: Fields,
+  profile: ProviderProfile,
+): ProviderErrorKind {
+  if (
+    status === 403 &&
+    (isModerationError(error, profile) || error.code === 'unsupported_country_region_territory')
+  )
+    return 'badRequest';
+  const discriminator = `${error.code ?? ''} ${error.type ?? ''} ${error.message ?? ''}`;
+  if (
+    status === 401 ||
+    status === 403 ||
+    /invalid_api_key|authentication_error/i.test(discriminator)
+  )
+    return 'auth';
+  if (status === 402 || /insufficient_quota|insufficient_credit/i.test(discriminator))
+    return 'credit';
+  if (status === 429 || /rate_limit/i.test(discriminator)) return 'rateLimit';
+  if (
+    status === 413 ||
+    /context.{0,30}(length|long|exceed)|prompt.{0,30}(long|exceed)/i.test(discriminator)
+  ) {
+    return 'contextLength';
+  }
+  if (
+    status === 408 ||
+    (status !== undefined && status >= 500) ||
+    /overloaded|server_error|provider_unavailable/i.test(discriminator)
+  ) {
+    return 'overloaded';
+  }
+  return status !== undefined ? 'badRequest' : 'network';
+}
+
+function isModerationError(error: Fields, profile: ProviderProfile): boolean {
+  const metadata = fields(error.metadata);
+  return (
+    profile.id === 'openrouter' &&
+    (Array.isArray(metadata.reasons) || typeof metadata.flagged_input === 'string')
+  );
+}
+
+function moderationFailure(cause: unknown, profile: ProviderProfile): cause is APIError {
+  if (!(cause instanceof OpenAI.APIError)) return false;
+  const error = fields(cause.error);
+  return (cause.status === 403 || error.code === 403) && isModerationError(error, profile);
+}
+
+function errorMessage(payload: unknown, status?: number, detail?: unknown): string {
+  const error = fields(payload);
+  if (typeof error.message === 'string') return error.message;
+  if (typeof payload === 'string') return payload;
+  if (typeof detail === 'string') return detail;
+  return status === undefined
+    ? 'The provider connection failed.'
+    : `The endpoint answered HTTP ${status}.`;
+}
+
+class ChatSDK extends OpenAI {
+  protected override makeStatusError(
+    status: number,
+    payload: unknown,
+    _message: string | undefined,
+    headers: Headers,
+  ) {
+    const envelope = fields(payload);
+    // Preserve custom endpoint detail messages before the SDK unwraps error envelopes.
+    const error = {
+      ...fields(envelope.error),
+      message: errorMessage(envelope.error, status, envelope.detail),
+    };
+    return super.makeStatusError(status, { error }, undefined, headers);
+  }
+}
+
+function providerFailure(cause: unknown, profile: ProviderProfile, signal: AbortSignal): never {
+  signal.throwIfAborted();
+  const streamJSONError =
+    cause instanceof SyntaxError &&
+    cause.message === 'Error reading response: malformed server-sent event JSON.';
+  if (!(cause instanceof OpenAI.OpenAIError) && !streamJSONError) throw cause;
+  const payload = cause instanceof OpenAI.APIError ? cause.error : undefined;
+  const error = fields(payload);
+  const status = cause instanceof OpenAI.APIError ? cause.status : undefined;
+  const wireStatus = typeof error.code === 'number' ? error.code : status;
+  const message = streamJSONError
+    ? 'The provider sent malformed stream JSON.'
+    : errorMessage(payload, status);
+  const failure = new ProviderError(
+    errorKind(wireStatus, error, profile),
+    profile.id,
+    message,
+    status,
+  );
+  failure.cause = cause;
+  throw failure;
+}
+
+function requestBody(request: TurnRequest, profile: ProviderProfile): Fields {
+  return {
+    model: request.model,
+    messages: [
+      { role: 'system', content: request.system },
+      ...request.messages.flatMap(({ message }) => (Array.isArray(message) ? message : [message])),
+    ],
+    tools: lowerTools(request.tools, 'openai').tools.map(({ name, description, input }) => ({
+      type: 'function',
+      function: { name, description, parameters: input },
+    })),
+    stream: true,
+    stream_options: { include_usage: true },
+    ...(profile.id === 'openai'
+      ? { max_completion_tokens: request.maxTokens }
+      : { max_tokens: request.maxTokens }),
+  };
+}
+
+function* checkedEvents(events: TurnEvent[], signal: AbortSignal): Iterable<TurnEvent> {
+  for (const event of events) {
+    signal.throwIfAborted();
+    yield event;
+  }
+}
+
+async function* streamTurn(
+  sdk: OpenAI,
+  profile: ProviderProfile,
+  request: TurnRequest,
+  signal: AbortSignal,
+): AsyncIterable<TurnEvent> {
+  const body = requestBody(request, profile);
+  let hasOutput = false;
+  try {
+    signal.throwIfAborted();
+    // create's parameter types reject reasoning_details/reasoning on assistant messages.
+    // post sends the native messages unchanged.
+    const stream = await sdk.post<Stream<unknown>>('/chat/completions', {
+      body,
+      stream: true,
+      signal,
+    });
+    let assistant: Fields = { role: 'assistant', content: null };
+    let finish: unknown;
+    let usage: Fields = {};
+    for await (const chunk of stream) {
+      signal.throwIfAborted();
+      const payload = fields(chunk);
+      if (payload.usage) usage = fields(payload.usage);
+      const choice = Array.isArray(payload.choices) ? fields(payload.choices[0]) : {};
+      const delta = fields(choice.delta);
+      hasOutput ||= Object.entries(delta).some(
+        ([name, value]) => name !== 'role' && value != null && value !== '',
+      );
+      assistant = mergeDelta(assistant, delta);
+      if (choice.finish_reason != null) finish = choice.finish_reason;
+      if (typeof delta.content === 'string' && delta.content)
+        yield { type: 'text', delta: delta.content };
+    }
+    signal.throwIfAborted();
+    yield* checkedEvents(completionEvents(assistant, finish, usage, profile.id), signal);
+  } catch (cause) {
+    signal.throwIfAborted();
+    if (!hasOutput && moderationFailure(cause, profile)) {
+      const refusal = errorMessage(cause.error, cause.status);
+      yield* checkedEvents(
+        completionEvents(
+          { role: 'assistant', content: null, refusal },
+          'content_filter',
+          {},
+          profile.id,
+        ),
+        signal,
+      );
+      return;
+    }
+    providerFailure(cause, profile, signal);
+  }
+}
+
+function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[] {
+  const models = fields(payload).data;
+  if (!Array.isArray(models))
+    throw new ProviderError(
+      'network',
+      profile.id,
+      'The provider model list is missing its data array.',
+    );
+  return models
+    .flatMap((entry): ModelInfo[] => {
+      const model = fields(entry);
+      if (typeof model.id !== 'string')
+        throw new ProviderError(
+          'network',
+          profile.id,
+          'The provider returned a model without an id.',
+        );
+      const tested = profile.testedModels.includes(model.id);
+      if (profile.id === 'openai' && !tested) return [];
+      if (
+        profile.id === 'openrouter' &&
+        !(Array.isArray(model.supported_parameters) && model.supported_parameters.includes('tools'))
+      )
+        return [];
+      return [
+        {
+          id: model.id,
+          label: typeof model.name === 'string' ? model.name : model.id,
+          tested: profile.id !== 'custom' && tested,
+        },
+      ];
+    })
+    .sort((a, b) => Number(b.tested) - Number(a.tested));
+}
+
+async function getPayload(
+  sdk: OpenAI,
+  profile: ProviderProfile,
+  path: string,
+  signal: AbortSignal,
+) {
+  try {
+    signal.throwIfAborted();
+    const payload = await sdk.get<unknown>(path, { signal });
+    signal.throwIfAborted();
+    return payload;
+  } catch (cause) {
+    providerFailure(cause, profile, signal);
+  }
+}
 
 /**
- * Creates a `ModelClient` speaking the OpenAI Chat Completions streaming API.
- * @throws {Error} Stub throws `'not implemented'` until lane 2/b implements the adapter.
+ * Creates a ModelClient using the official OpenAI SDK with retries disabled.
+ * @throws {ProviderError} When a custom endpoint has no base URL.
  */
 export function createOpenAIChatClient(
   profile: ProviderProfile,
   options: ClientOptions,
 ): ModelClient {
-  void profile;
-  void options;
-  throw new Error('not implemented');
+  const baseURL = options.baseUrl?.trim() || profile.baseUrl;
+  if (!baseURL)
+    throw new ProviderError('badRequest', profile.id, 'A custom endpoint needs a base URL.');
+  const sdk = new ChatSDK({
+    apiKey: options.key || 'keyless-custom-endpoint',
+    defaultHeaders: profile.id === 'custom' && !options.key ? { Authorization: null } : undefined,
+    adminAPIKey: null,
+    webhookSecret: null,
+    organization: null,
+    project: null,
+    logLevel: 'warn',
+    baseURL,
+    maxRetries: 0,
+    dangerouslyAllowBrowser: true,
+    fetch: globalThis.fetch,
+  });
+  return {
+    provider: profile.id,
+    async checkKey(signal) {
+      await getPayload(sdk, profile, profile.id === 'openrouter' ? '/key' : '/models', signal);
+    },
+    async listModels(signal) {
+      const payload = await getPayload(sdk, profile, '/models', signal);
+      return availableModels(payload, profile);
+    },
+    streamTurn: (request, signal) => streamTurn(sdk, profile, request, signal),
+    userMessage: (text) => ({ provider: profile.id, message: { role: 'user', content: text } }),
+    toolResults: (results) => ({
+      provider: profile.id,
+      message: results.map(({ id, content }) => ({ role: 'tool', tool_call_id: id, content })),
+    }),
+  };
 }
