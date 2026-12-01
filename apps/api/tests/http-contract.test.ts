@@ -39,6 +39,7 @@ describe('health and the OpenAPI document', () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/_studio/v1/charts',
       '/_studio/v1/charts/{id}',
+      '/_studio/v1/charts/{id}/assistant',
       '/_studio/v1/charts/{id}/meta',
       '/_studio/v1/charts/{id}/restore',
       '/_studio/v1/health',
@@ -63,6 +64,10 @@ describe('health and the OpenAPI document', () => {
         get: ['200', '404', '500'],
         put: ['200', '400', '404', '409', '412', '413', '422', '500', '507'],
         delete: ['204', '400', '404', '500', '507'],
+      },
+      '/_studio/v1/charts/{id}/assistant': {
+        get: ['200', '404', '500'],
+        put: ['204', '400', '404', '413', '415', '500', '507'],
       },
       '/_studio/v1/charts/{id}/meta': { get: ['200', '404', '500'] },
       '/_studio/v1/charts/{id}/restore': { post: ['204', '404', '409', '500', '507'] },

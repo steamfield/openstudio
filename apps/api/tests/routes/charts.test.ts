@@ -258,6 +258,7 @@ it.each([
     get: forbidden,
     getMeta: forbidden,
     put: forbidden,
+    putAssistant: forbidden,
     delete: forbidden,
     restore: forbidden,
     purge: forbidden,
@@ -266,6 +267,11 @@ it.each([
   for (const [suffix, init] of [
     ['', {}],
     ['/meta', {}],
+    ['/assistant', {}],
+    [
+      '/assistant',
+      { method: 'PUT', headers: { 'content-type': 'application/json' }, body: 'null' },
+    ],
     ['', put()],
     ['?at=1', { method: 'DELETE' }],
     ['/restore', { method: 'POST' }],

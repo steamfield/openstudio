@@ -1,6 +1,11 @@
 /** IndexedDB chart storage, with metadata and bodies in separate object stores. */
 
 import {
+  type AssistantRecord,
+  AssistantRecordError,
+  parseAssistantRecord,
+} from '@openstudio/library/assistant-record';
+import {
   ChartNotFoundError,
   StaleWriteError,
   StoreFullError,
@@ -14,7 +19,12 @@ type StoreName = 'meta' | 'bodies';
 type ChartTransaction<M extends Mode> = IDBPTransaction<unknown, StoreName[], M>;
 
 function storeError(error: unknown, transactionError?: DOMException | null): Error {
-  if (error instanceof ChartNotFoundError || error instanceof StaleWriteError) return error;
+  if (
+    error instanceof AssistantRecordError ||
+    error instanceof ChartNotFoundError ||
+    error instanceof StaleWriteError
+  )
+    return error;
   const quota = [error, transactionError].find(
     (cause) => cause instanceof DOMException && cause.name === 'QuotaExceededError',
   );
@@ -84,8 +94,18 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
       return runTransaction(db, ['meta', 'bodies'], 'readonly', async (tx) => {
         const meta: ChartMeta | undefined = await tx.objectStore('meta').get(id);
         if (!meta) return null;
-        const entry: { body: string } | undefined = await tx.objectStore('bodies').get(id);
-        return entry ? { meta, body: entry.body } : null;
+        const entry: { body: string; assistant?: AssistantRecord } | undefined = await tx
+          .objectStore('bodies')
+          .get(id);
+        return entry
+          ? {
+              meta,
+              body: entry.body,
+              ...(entry.assistant == null
+                ? {}
+                : { assistant: parseAssistantRecord(entry.assistant) }),
+            }
+          : null;
       });
     },
     async getMeta(id) {
@@ -110,9 +130,26 @@ export function createIndexedDbStore(db: IDBPDatabase): ChartStore {
         const meta = { ...incoming, revision: (current?.revision ?? 0) + 1 };
         if (current?.deletedAt !== undefined) meta.deletedAt = current.deletedAt;
         else delete meta.deletedAt;
-        await tx.objectStore('bodies').put({ id, body });
+        const bodies = tx.objectStore('bodies');
+        const previous: { assistant?: AssistantRecord } | undefined = await bodies.get(id);
+        const assistant = record.assistant === undefined ? previous?.assistant : record.assistant;
+        await bodies.put({
+          id,
+          body,
+          ...(assistant == null ? {} : { assistant: parseAssistantRecord(assistant) }),
+        });
         await metas.put(meta);
         return meta;
+      });
+    },
+    async putAssistant(id, assistant) {
+      await runTransaction(db, ['meta', 'bodies'], 'readwrite', async (tx) => {
+        const bodies = tx.objectStore('bodies');
+        const current = await bodies.get(id);
+        if (!current) throw new ChartNotFoundError(id);
+        if (assistant === null) delete current.assistant;
+        else current.assistant = parseAssistantRecord(assistant);
+        await bodies.put(current);
       });
     },
     delete(id, at) {

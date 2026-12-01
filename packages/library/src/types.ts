@@ -4,6 +4,8 @@
  * server implement. The store knows nothing about projects. Types only.
  */
 
+import type { AssistantRecord } from './assistant-record';
+
 /** What the library lists about a chart; never the project body. */
 export interface ChartMeta {
   id: string;
@@ -33,6 +35,8 @@ export interface ChartMeta {
 export interface ChartRecord {
   meta: ChartMeta;
   body: string;
+  /** Undefined preserves stored state on put; null clears it; a value replaces it. */
+  assistant?: AssistantRecord | null;
 }
 
 /** Options for {@link ChartStore.list}. */
@@ -58,7 +62,10 @@ export interface ChartStore {
   readonly kind: 'indexeddb' | 'memory' | 'file' | 'http';
   /** Metadata of every chart, newest `updatedAt` first; reads no bodies. */
   list(options?: ListOptions): Promise<ChartMeta[]>;
-  /** The chart with its body, or null; deleted charts too. */
+  /**
+   * The chart with its body and assistant state, or null; deleted charts too.
+   * @throws {AssistantRecordError} When stored assistant state cannot be parsed.
+   */
   get(id: string): Promise<ChartRecord | null>;
   /** The chart's metadata without reading its body, or null; deleted charts too. */
   getMeta(id: string): Promise<ChartMeta | null>;
@@ -66,9 +73,16 @@ export interface ChartStore {
    * Writes meta and body in one transaction and returns the stored meta.
    * The stored chart supplies the deletion state. New charts start live.
    * @throws {StaleWriteError} When `expectedRevision` does not match or the conditional put targets a deleted chart.
-   * @throws {StoreFullError} When the browser refuses the write for space.
+   * @throws {StoreFullError} When storage refuses the write for space.
+   * @throws {AssistantRecordError} When supplied assistant state is malformed.
    */
   put(record: ChartRecord, options?: PutOptions): Promise<ChartMeta>;
+  /**
+   * Replaces or clears assistant state without changing the chart revision.
+   * @throws {ChartNotFoundError} When no chart has `id`.
+   * @throws {ProjectFormatError} When the assistant record is malformed.
+   */
+  putAssistant(id: string, assistant: AssistantRecord | null): Promise<void>;
   /**
    * Soft delete: sets `deletedAt` to `at`.
    * @throws {ChartNotFoundError} When no chart has `id`.

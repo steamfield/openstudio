@@ -3,6 +3,7 @@
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { type StudioProject, serializeProject } from '@openstudio/core/project';
 import type { SupportedSpec } from '@openstudio/core/spec-kind';
+import { type AssistantRecord, parseAssistantRecord } from '@openstudio/library/assistant-record';
 import { recordFor, withThumbnail } from '@openstudio/library/chart-record';
 import {
   StaleWriteError,
@@ -19,7 +20,9 @@ import { announceChartWrite, onLibraryChange, onStoreReconnect } from './library
 import { storeWords } from './store-words';
 
 /** The outcome of trying to open one chart from the library. */
-export type OpenedChart = ReadChartResult | { status: 'missing'; id: string };
+export type OpenedChart =
+  | (ReadChartResult & { assistant?: AssistantRecord })
+  | { status: 'missing'; id: string };
 
 /**
  * Reads and migrates one chart without writing back to the library.
@@ -28,7 +31,10 @@ export type OpenedChart = ReadChartResult | { status: 'missing'; id: string };
 export async function openChart(store: ChartStore, id: string): Promise<OpenedChart> {
   const record = await store.get(id);
   if (!record || record.meta.deletedAt !== undefined) return { status: 'missing', id };
-  return readChart(record);
+  const opened = readChart(record);
+  return opened.status === 'ready' && record.assistant != null
+    ? { ...opened, assistant: record.assistant }
+    : opened;
 }
 
 /** The outcome of saving a chart at its last known revision. */
@@ -47,9 +53,9 @@ export interface ChartSession {
     reload(project: StudioProject): boolean | Promise<boolean>;
   }): () => void;
   /** Saves when the revision still matches, coalescing overlapping edits. */
-  save(project: StudioProject): Promise<SaveResult>;
+  save(project: StudioProject, assistant?: AssistantRecord): Promise<SaveResult>;
   /** Saves against the latest live revision instead of the last one this editor saw. */
-  overwrite(project: StudioProject): Promise<SaveResult>;
+  overwrite(project: StudioProject, assistant?: AssistantRecord): Promise<SaveResult>;
 }
 
 /** The save notice's sentence: a refusal's or store failure's own message, else a fixed one. */
@@ -111,6 +117,7 @@ async function readLiveMeta(
 interface PendingSave {
   project: StudioProject;
   overwrite: boolean;
+  assistant?: AssistantRecord;
   completion: PromiseWithResolvers<SaveResult>;
 }
 
@@ -133,6 +140,7 @@ export function createChartSession(
   deps: {
     now(): number;
     thumbnail?(spec: SupportedSpec): string | null;
+    assistant?(): AssistantRecord | undefined;
     unavailableReason?: string | null;
   } = { now: Date.now },
   location: StoreLocation,
@@ -175,7 +183,10 @@ export function createChartSession(
     }
   }
 
-  async function resolveConflict(project: StudioProject): Promise<SaveResult> {
+  async function resolveConflict(
+    project: StudioProject,
+    assistant?: AssistantRecord,
+  ): Promise<SaveResult> {
     try {
       const record = await store.get(id);
       if (!record || record.meta.deletedAt !== undefined)
@@ -183,7 +194,9 @@ export function createChartSession(
       const chart = readChart(record);
       if (
         chart.status === 'ready' &&
-        serializeProject(chart.project) === serializeProject(project)
+        serializeProject(chart.project) === serializeProject(project) &&
+        (assistant === undefined ||
+          JSON.stringify(record.assistant) === JSON.stringify(parseAssistantRecord(assistant)))
       ) {
         revision = record.meta.revision;
         return { status: 'saved', meta: record.meta };
@@ -194,13 +207,17 @@ export function createChartSession(
     }
   }
 
-  async function write(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
+  async function write(
+    project: StudioProject,
+    overwrite: boolean,
+    assistant?: AssistantRecord,
+  ): Promise<SaveResult> {
     let meta: ChartMeta;
     try {
       const live = await readLiveMeta(store, id, overwrite, location);
       if ('failure' in live) return { status: 'failed', message: live.failure };
       const current = live.meta;
-      if (!overwrite && current.revision !== revision) return resolveConflict(project);
+      if (!overwrite && current.revision !== revision) return resolveConflict(project, assistant);
 
       const body = serializeProject(project);
       // The HTTP store ignores caller metadata and derives it from the body.
@@ -209,12 +226,12 @@ export function createChartSession(
           ? current
           : withThumbnail(recordFor(project, current, deps.now()), renderThumbnail(project.spec));
       meta = await store.put(
-        { meta: nextMeta, body },
+        { meta: nextMeta, body, ...(assistant === undefined ? {} : { assistant }) },
         { expectedRevision: overwrite ? current.revision : revision },
       );
     } catch (error) {
       const failed = saveFailure(error, location);
-      return failed.status === 'conflict' ? resolveConflict(project) : failed;
+      return failed.status === 'conflict' ? resolveConflict(project, assistant) : failed;
     }
     revision = meta.revision;
     if (deps.unavailableReason == null) requestChartPersistence(store, location);
@@ -225,19 +242,28 @@ export function createChartSession(
   async function drain() {
     inFlight = true;
     while (pending) {
-      const { project, overwrite, completion } = pending;
+      const { project, overwrite, assistant, completion } = pending;
       pending = undefined;
-      completion.resolve(await write(project, overwrite));
+      completion.resolve(await write(project, overwrite, assistant));
     }
     inFlight = false;
     // Let the save's completion mark its project saved before examining held events.
     queueMicrotask(() => void refreshOutside());
   }
 
-  function queue(project: StudioProject, overwrite: boolean): Promise<SaveResult> {
+  function queue(
+    project: StudioProject,
+    overwrite: boolean,
+    assistant = deps.assistant?.(),
+  ): Promise<SaveResult> {
     const completion = pending?.completion ?? Promise.withResolvers<SaveResult>();
     // An explicit keep still applies when a newer edit replaces its queued snapshot.
-    pending = { project, overwrite: overwrite || (pending?.overwrite ?? false), completion };
+    pending = {
+      project,
+      assistant: assistant === undefined ? undefined : structuredClone(assistant),
+      overwrite: overwrite || (pending?.overwrite ?? false),
+      completion,
+    };
     if (!inFlight) void drain();
     return completion.promise;
   }
@@ -270,7 +296,7 @@ export function createChartSession(
         if (observer === nextObserver) observer = undefined;
       };
     },
-    save: (project) => queue(project, false),
-    overwrite: (project) => queue(project, true),
+    save: (project, assistant) => queue(project, false, assistant),
+    overwrite: (project, assistant) => queue(project, true, assistant),
   };
 }

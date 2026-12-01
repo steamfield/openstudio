@@ -1,9 +1,13 @@
+/** Defines the shared observable storage rules for browser and server adapters. */
+
 import { parseProject } from '@openstudio/core/project';
+import type { AssistantRecord } from '../src/assistant-record';
 import { deriveMeta } from '../src/derive-meta';
 import { StaleWriteError } from '../src/errors';
 import type { ChartStore } from '../src/types';
 import { chartFixture } from './chart-fixtures';
 
+/** Runs the observable chart storage contract against each adapter. */
 export function describeChartStore(
   api: {
     describe: (name: string, run: () => void) => unknown;
@@ -37,6 +41,113 @@ export function describeChartStore(
       expect(await store.getMeta(meta.id)).toEqual(meta);
       await store.delete(meta.id, 50);
       expect(await store.getMeta(meta.id)).toEqual({ ...meta, revision: 2, deletedAt: 50 });
+    });
+
+    it('keeps, replaces and clears private assistant state without putting it in the body or metadata', async () => {
+      const store = await createStore();
+      const record = chartFixture();
+      const first: AssistantRecord = {
+        sendRows: false,
+        transcript: {
+          entries: [
+            { role: 'you', id: 'request', text: 'Private conversation', context: 'Selected title' },
+          ],
+        },
+      };
+      let meta = await store.put({ ...record, assistant: first });
+      const body = (await store.get(meta.id))!.body;
+      expect(JSON.parse(body)).toEqual(JSON.parse(record.body));
+      expect(await store.get(meta.id)).toEqual({ meta, body, assistant: first });
+      expect(await store.list()).toEqual([meta]);
+      expect(await store.getMeta(meta.id)).toEqual(meta);
+      first.transcript.entries[0].text = 'Changed by caller';
+      const read = (await store.get(meta.id))!;
+      if (read.assistant) read.assistant.transcript.entries[0].text = 'Changed by reader';
+      const kept = {
+        sendRows: false,
+        transcript: {
+          entries: [
+            { role: 'you', id: 'request', text: 'Private conversation', context: 'Selected title' },
+          ],
+        },
+      };
+      meta = await store.put({ ...record, assistant: undefined });
+      expect(await store.get(meta.id)).toEqual({ meta, body, assistant: kept });
+      const replacement: AssistantRecord = {
+        sendRows: true,
+        transcript: { entries: [{ role: 'divider', id: 'new-topic', text: 'New conversation' }] },
+      };
+      meta = await store.put({ ...record, assistant: replacement });
+      expect(await store.get(meta.id)).toEqual({ meta, body, assistant: replacement });
+      await store.delete(meta.id, 50);
+      await store.restore(meta.id);
+      meta = { ...meta, revision: meta.revision + 2 };
+      expect(await store.get(meta.id)).toEqual({ meta, body, assistant: replacement });
+      meta = await store.put({ ...record, assistant: null });
+      expect(await store.get(meta.id)).toEqual({ meta, body });
+    });
+
+    it('writes assistant state separately without advancing the chart revision and purges it with the chart', async () => {
+      const store = await createStore();
+      const record = chartFixture();
+      const meta = await store.put(record);
+      const body = (await store.get(meta.id))!.body;
+      const assistant: AssistantRecord = { sendRows: true, transcript: { entries: [] } };
+      await store.putAssistant(meta.id, assistant);
+      expect(await store.get(meta.id)).toEqual({ meta, body, assistant });
+      expect(await store.list()).toEqual([meta]);
+      expect(await store.getMeta(meta.id)).toEqual(meta);
+      await store.putAssistant(meta.id, null);
+      expect(await store.get(meta.id)).toEqual({ meta, body });
+      await store.putAssistant(meta.id, assistant);
+      await store.delete(meta.id, 1);
+      await store.purge(2);
+      expect(await store.get(meta.id)).toBeNull();
+      const recreated = await store.put(record);
+      expect(await store.get(meta.id)).toEqual({ meta: recreated, body });
+    });
+
+    it('settles interrupted replies and retains every transcript field on read', async () => {
+      const store = await createStore();
+      const record = chartFixture();
+      const assistant: AssistantRecord = {
+        sendRows: true,
+        transcript: {
+          entries: [
+            { role: 'you', id: 'you', text: 'Rename', context: 'Title' },
+            {
+              role: 'assistant',
+              id: 'reply',
+              text: 'Renamed',
+              status: 'running',
+              changes: [{ label: 'Rename', operation: 'layout.setMotion', ref: 'title' }],
+            },
+            {
+              role: 'assistant',
+              id: 'failed',
+              text: '',
+              status: 'providerError',
+              changes: [],
+              error: 'Provider unavailable',
+            },
+            { role: 'divider', id: 'divider', text: 'New topic' },
+          ],
+        },
+      };
+      const meta = await store.put({ ...record, assistant });
+      const body = (await store.get(meta.id))!.body;
+      expect(await store.get(meta.id)).toEqual({
+        meta,
+        body,
+        assistant: {
+          ...assistant,
+          transcript: {
+            entries: assistant.transcript.entries.map((entry) =>
+              entry.id === 'reply' ? { ...entry, status: 'stopped' } : entry,
+            ),
+          },
+        },
+      });
     });
 
     it('advances revisions on each write', async () => {
