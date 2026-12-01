@@ -482,7 +482,7 @@ class DiskStore implements FileStore {
     if (!path) return null;
     const body = await readProjectText(path, this.fs);
     if (body !== null && hashText(body) === this.entry(id)?.sha256) {
-      const assistant = await readAssistant(this.folder, id, this.fs);
+      const assistant = await readAssistant(this.folder, id, this.fs, this.logger);
       return { meta, body, ...(assistant === undefined ? {} : { assistant }) };
     }
     return force ? null : this.readRecord(id, true);
@@ -526,6 +526,7 @@ class DiskStore implements FileStore {
     assistant?: AssistantRecord | null,
   ): Promise<ChartMeta> {
     const { id } = meta;
+    if (assistant !== undefined) await writeAssistant(this.folder, id, assistant, this.fs);
     const path = this.path(id, meta.deletedAt !== undefined);
     const stat = await atomicWrite(this.folder, path, body, this.fs);
     const { thumbnail, ...indexedMeta } = meta;
@@ -540,10 +541,23 @@ class DiskStore implements FileStore {
       },
       thumbnail,
     );
-    if (assistant !== undefined) await writeAssistant(this.folder, id, assistant, this.fs);
     this.removedRevisions.delete(id);
     this.emit(id, meta.revision);
     return this.meta(id) ?? meta;
+  }
+
+  /**
+   * Reads the private sidecar after checking the chart's path without opening its body.
+   * @throws {ChartNotFoundError} When no chart has the id.
+   * @throws {Error} When the chart directories cannot be listed.
+   */
+  getAssistant(id: string): Promise<AssistantRecord | null> {
+    if (!isChartId(id)) return Promise.reject(new ChartNotFoundError(id));
+    return this.queued(id, async () => {
+      if (!(await this.exactPath(id, false)) && !(await this.exactPath(id, true)))
+        throw new ChartNotFoundError(id);
+      return (await readAssistant(this.folder, id, this.fs, this.logger)) ?? null;
+    });
   }
 
   /**

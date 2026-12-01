@@ -10,7 +10,7 @@ import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors'
 import type { ChartMeta, ChartStore, PutOptions } from '@openstudio/library/types';
 import { BadRequestError, errorResponse } from '../errors';
 import { type AppEnv, createRouter } from '../router';
-import { ChartMetaSchema } from '../schemas/charts';
+import { AssistantRecordSchema, ChartMetaSchema } from '../schemas/charts';
 
 const json = <T>(schema: T) => ({ 'application/json': { schema } });
 const params = z.object({ id: z.string() });
@@ -80,50 +80,13 @@ const put = createRoute({
     507: errorResponse('Store is full'),
   },
 });
-const assistantSchema = z
-  .object({
-    sendRows: z.boolean(),
-    transcript: z.object({
-      entries: z.array(
-        z.discriminatedUnion('role', [
-          z.object({
-            role: z.literal('you'),
-            id: z.string(),
-            text: z.string(),
-            context: z.string().optional(),
-          }),
-          z.object({ role: z.literal('divider'), id: z.string(), text: z.string() }),
-          z.object({
-            role: z.literal('assistant'),
-            id: z.string(),
-            text: z.string(),
-            status: z.enum([
-              'running',
-              'done',
-              'stopped',
-              'refused',
-              'failed',
-              'limit',
-              'providerError',
-            ]),
-            changes: z.array(
-              z.object({ label: z.string(), operation: z.string(), ref: z.string().optional() }),
-            ),
-            error: z.string().optional(),
-          }),
-        ]),
-      ),
-    }),
-  })
-  .nullable()
-  .openapi('AssistantRecord');
 const getAssistant = createRoute({
   method: 'get',
   path: '/charts/{id}/assistant',
   operationId: 'getChartAssistant',
   request: { params },
   responses: {
-    200: { description: 'Private assistant state, or null', content: json(assistantSchema) },
+    200: { description: 'Private assistant state, or null', content: json(AssistantRecordSchema) },
     ...failure,
   },
 });
@@ -265,9 +228,7 @@ export function chartRoutes(
     })
     .openapi(getAssistant, async (c) => {
       const id = chartId(c.req.valid('param').id);
-      const record = await store.get(id);
-      if (!record) throw new ChartNotFoundError(id);
-      return c.json(record.assistant ?? null, 200);
+      return c.json(await store.getAssistant(id), 200);
     })
     .openapi(putAssistant, async (c) => {
       await store.putAssistant(chartId(c.req.valid('param').id), c.req.valid('json'));

@@ -64,7 +64,7 @@ export interface ChartStore {
   list(options?: ListOptions): Promise<ChartMeta[]>;
   /**
    * The chart with its body and assistant state, or null; deleted charts too.
-   * @throws {AssistantRecordError} When stored assistant state cannot be parsed.
+   * Unreadable assistant state is omitted and logged without its contents.
    */
   get(id: string): Promise<ChartRecord | null>;
   /** The chart's metadata without reading its body, or null; deleted charts too. */
@@ -72,15 +72,24 @@ export interface ChartStore {
   /**
    * Writes meta and body in one transaction and returns the stored meta.
    * The stored chart supplies the deletion state. New charts start live.
+   * The HTTP store writes assistant state after the chart; a failed assistant write leaves the chart saved.
    * @throws {StaleWriteError} When `expectedRevision` does not match or the conditional put targets a deleted chart.
    * @throws {StoreFullError} When storage refuses the write for space.
    * @throws {AssistantRecordError} When supplied assistant state is malformed.
    */
   put(record: ChartRecord, options?: PutOptions): Promise<ChartMeta>;
   /**
+   * Reads assistant state without reading the project body; null means none is stored.
+   * @throws {ChartNotFoundError} When no chart has `id`.
+   * @throws {StoreUnavailableError} When the store cannot read the record.
+   */
+  getAssistant(id: string): Promise<AssistantRecord | null>;
+  /**
    * Replaces or clears assistant state without changing the chart revision.
    * @throws {ChartNotFoundError} When no chart has `id`.
-   * @throws {ProjectFormatError} When the assistant record is malformed.
+   * @throws {AssistantRecordError} When the assistant record is malformed.
+   * @throws {StoreFullError} When storage refuses the write for space.
+   * @throws {StoreUnavailableError} When the store cannot write the record.
    */
   putAssistant(id: string, assistant: AssistantRecord | null): Promise<void>;
   /**

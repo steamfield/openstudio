@@ -9,6 +9,7 @@ import {
 import { createHttpStore } from '@openstudio/library/http-store';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { type ErrorCode, ErrorEnvelope } from '../../src/errors';
+import { AssistantRecordSchema } from '../../src/schemas/charts';
 import { testApp } from '../helpers/app';
 
 const assistant: AssistantRecord = {
@@ -46,24 +47,45 @@ it('reads, replaces and clears assistant state without changing the project, met
 });
 
 const malformedRecords: [unknown, string][] = [
-  [null, 'record'],
-  [[], 'record'],
-  [{}, 'sendRows'],
-  [{ sendRows: 'yes', transcript: { entries: [] } }, 'sendRows'],
-  [{ sendRows: true }, 'transcript'],
-  [{ sendRows: true, transcript: { entries: {} } }, 'transcript.entries'],
-  [{ sendRows: true, transcript: { entries: [null] } }, 'transcript.entries.0'],
+  [[], 'The assistant "record" field must be an object.'],
+  [{}, 'The assistant "sendRows" field must be true or false.'],
+  [
+    { sendRows: 'yes', transcript: { entries: [] } },
+    'The assistant "sendRows" field must be true or false.',
+  ],
+  [{ sendRows: true }, 'The assistant "transcript" field must be an object.'],
+  [
+    { sendRows: true, transcript: { entries: {} } },
+    'The assistant "transcript.entries" field must be a list.',
+  ],
+  [
+    { sendRows: true, transcript: { entries: [null] } },
+    'The assistant "transcript.entries.0" field must be an object.',
+  ],
   ...[
-    [{ role: 'unknown', id: 'a', text: '' }, 'role'],
-    [{ role: 'you', text: '' }, 'id'],
-    [{ role: 'you', id: 'a', text: 1 }, 'text'],
-    [{ role: 'you', id: 'a', text: '', context: false }, 'context'],
-    [{ role: 'assistant', id: 'a', text: '', status: 'unknown', changes: [] }, 'status'],
-    [{ role: 'assistant', id: 'a', text: '', status: 'done', changes: {} }, 'changes'],
-    [{ role: 'assistant', id: 'a', text: '', status: 'done', changes: [null] }, 'changes.0'],
+    [{ role: 'unknown', id: 'a', text: '' }, 'role', 'must be you, assistant or divider.'],
+    [{ role: 'you', text: '' }, 'id', 'must be text.'],
+    [{ role: 'you', id: 'a', text: 1 }, 'text', 'must be text.'],
+    [{ role: 'you', id: 'a', text: '', context: false }, 'context', 'must be text.'],
+    [
+      { role: 'assistant', id: 'a', text: '', status: 'unknown', changes: [] },
+      'status',
+      'is not a reply status.',
+    ],
+    [
+      { role: 'assistant', id: 'a', text: '', status: 'done', changes: {} },
+      'changes',
+      'must be a list.',
+    ],
+    [
+      { role: 'assistant', id: 'a', text: '', status: 'done', changes: [null] },
+      'changes.0',
+      'must be an object.',
+    ],
     [
       { role: 'assistant', id: 'a', text: '', status: 'done', changes: [{ label: false }] },
       'changes.0.label',
+      'must be text.',
     ],
     [
       {
@@ -74,6 +96,7 @@ const malformedRecords: [unknown, string][] = [
         changes: [{ label: '', operation: 'unknown' }],
       },
       'changes.0.operation',
+      'must name an operation.',
     ],
     [
       {
@@ -84,21 +107,21 @@ const malformedRecords: [unknown, string][] = [
         changes: [{ label: '', operation: 'document.setTitle', ref: 1 }],
       },
       'changes.0.ref',
+      'must be text.',
     ],
-    [{ role: 'assistant', id: 'a', text: '', status: 'done', changes: [], error: false }, 'error'],
-  ].map(([entry, field]): [unknown, string] => [
+    [
+      { role: 'assistant', id: 'a', text: '', status: 'done', changes: [], error: false },
+      'error',
+      'must be text.',
+    ],
+  ].map(([entry, field, requirement]): [unknown, string] => [
     { sendRows: true, transcript: { entries: [entry] } },
-    `transcript.entries.0.${field}`,
+    `The assistant "transcript.entries.0.${field}" field ${requirement}`,
   ]),
 ];
 it.each(
   malformedRecords,
-)('refuses a malformed assistant field %j with its field name', async (value, field) => {
-  // Null is the wire's clear operation, but is not itself an AssistantRecord.
-  if (value === null) {
-    expect(() => parseAssistantRecord(value)).toThrow(AssistantRecordError);
-    return;
-  }
+)('refuses a malformed assistant field %j with its field name', async (value, message) => {
   const { app, store } = testApp();
   await store.put({ ...chartFixture(), assistant });
   const original = await store.get('chart-1');
@@ -108,8 +131,8 @@ it.each(
     400,
     {
       error: {
-        code: 'bad_request',
-        message: expect.stringContaining(`"${field}"`),
+        code: 'invalid_assistant',
+        message,
         requestId: response.headers.get('x-request-id') ?? '',
       },
     },
@@ -175,4 +198,14 @@ it.each(
       },
     },
   ]);
+});
+
+it.each([
+  ...malformedRecords.map(([value]): [unknown, boolean] => [value, false]),
+  [assistant, true],
+])('the HTTP assistant schema and parser agree on %j', (value, accepted) => {
+  const schema = AssistantRecordSchema.safeParse(value);
+  expect(schema.success).toBe(accepted);
+  if (accepted) expect(schema.data).toEqual(parseAssistantRecord(value));
+  else expect(() => parseAssistantRecord(value)).toThrow(AssistantRecordError);
 });

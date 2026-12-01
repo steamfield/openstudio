@@ -13,6 +13,7 @@ import { ChartMetaSchema } from './schemas/charts';
  */
 export const errorTable = {
   bad_request: { status: 400, message: 'Invalid request.' },
+  invalid_assistant: { status: 400, message: 'Invalid assistant record.' },
   not_found: { status: 404, message: 'Resource not found.' },
   conflict: { status: 409, message: 'This chart has changed.' },
   precondition_failed: { status: 412, message: 'This chart has changed.' },

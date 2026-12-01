@@ -49,6 +49,11 @@ export function createMemoryStore(): ChartStore {
       });
       return { ...meta };
     },
+    async getAssistant(id) {
+      const record = records.get(id);
+      if (!record) throw new ChartNotFoundError(id);
+      return structuredClone(record.assistant ?? null);
+    },
     async putAssistant(id, assistant) {
       const record = records.get(id);
       if (!record) throw new ChartNotFoundError(id);

@@ -259,6 +259,7 @@ it.each([
     getMeta: forbidden,
     put: forbidden,
     putAssistant: forbidden,
+    getAssistant: forbidden,
     delete: forbidden,
     restore: forbidden,
     purge: forbidden,

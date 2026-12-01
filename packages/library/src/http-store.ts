@@ -88,6 +88,11 @@ export function createHttpStore(
   }
 
   const chartPath = (id: string) => `/charts/${encodeURIComponent(id)}`;
+  async function getAssistant(id: string): Promise<AssistantRecord | null> {
+    const assistant = await readJson<unknown>(await request(`${chartPath(id)}/assistant`));
+    return assistant === null ? null : parseAssistantRecord(assistant);
+  }
+
   async function putAssistant(id: string, assistant: AssistantRecord | null): Promise<void> {
     await request(`${chartPath(id)}/assistant`, {
       method: 'PUT',
@@ -113,11 +118,18 @@ export function createHttpStore(
     async get(id): Promise<ChartRecord | null> {
       try {
         const record = await readJson<ChartRecord>(await request(chartPath(id)));
-        const assistant = await readJson<unknown>(await request(`${chartPath(id)}/assistant`));
+        let assistant: AssistantRecord | null = null;
+        try {
+          assistant = await getAssistant(id);
+        } catch (error) {
+          console.warn('Could not read the chart assistant record.', {
+            errorClass: error instanceof Error ? error.constructor.name : typeof error,
+          });
+        }
         return {
           meta: record.meta,
           body: record.body,
-          ...(assistant === null ? {} : { assistant: parseAssistantRecord(assistant) }),
+          ...(assistant === null ? {} : { assistant }),
         };
       } catch (error) {
         if (error instanceof ChartNotFoundError) return null;
@@ -133,6 +145,8 @@ export function createHttpStore(
       }
     },
     async put(record, { expectedRevision } = {}): Promise<ChartMeta> {
+      const assistant =
+        record.assistant == null ? record.assistant : parseAssistantRecord(record.assistant);
       const headers = new Headers({ 'Content-Type': 'text/plain' });
       if (expectedRevision === null) headers.set('If-None-Match', '*');
       else headers.set('If-Match', expectedRevision === undefined ? '*' : `"${expectedRevision}"`);
@@ -146,9 +160,10 @@ export function createHttpStore(
             : {}),
         }),
       );
-      if (record.assistant !== undefined) await putAssistant(record.meta.id, record.assistant);
+      if (assistant !== undefined) await putAssistant(record.meta.id, assistant);
       return meta;
     },
+    getAssistant,
     putAssistant,
     async delete(id, at) {
       await request(`${chartPath(id)}?at=${encodeURIComponent(at)}`, { method: 'DELETE' });

@@ -5,29 +5,19 @@ import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { createHttpStore } from '@openstudio/library/http-store';
 import type { StoreLocation } from '@openstudio/library/location';
 import { chartFixture } from '@openstudio/library/test/chart-fixtures';
-import { describeChartStore } from '@openstudio/library/test/describe-chart-store';
 import { deleteDB, openDB } from 'idb';
-import { describe, expect, it, onTestFinished } from 'vitest';
-import { createIndexedDbStore } from '../store/indexeddb-store';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { LIBRARY_DB, openStore } from '../store/open-store';
 import { localServer } from '../test/local-server';
 import { createChartSession, openChart } from './chart-session';
 
 async function browserStore() {
-  const name = `assistant-${crypto.randomUUID()}`;
-  const db = await openDB(name, 1, {
-    upgrade(db) {
-      db.createObjectStore('meta', { keyPath: 'id' });
-      db.createObjectStore('bodies', { keyPath: 'id' });
-    },
-  });
-  onTestFinished(async () => {
-    db.close();
-    await deleteDB(name);
-  });
-  return createIndexedDbStore(db);
+  await deleteDB(LIBRARY_DB);
+  onTestFinished(() => deleteDB(LIBRARY_DB));
+  const opened = await openStore();
+  if (opened.unavailableReason) throw new Error(opened.unavailableReason);
+  return opened.store;
 }
-
-describeChartStore({ describe, it, expect }, browserStore, 'caller-meta');
 
 async function chartSessionFixture(kind: 'browser' | 'folder') {
   const local = kind === 'folder' ? await localServer() : undefined;
@@ -94,7 +84,7 @@ for (const kind of ['browser', 'folder'] as const) {
     });
   });
 
-  it(`refuses to acknowledge a stale ${kind} save until its assistant state is stored`, async () => {
+  it(`saves assistant state after an identical ${kind} chart was already saved`, async () => {
     const { store, record, opened, project, body, storeLocation } = await chartSessionFixture(kind);
     const session = createChartSession(store, opened, undefined, storeLocation);
     const current: AssistantRecord = { sendRows: false, transcript: { entries: [] } };
@@ -103,11 +93,100 @@ for (const kind of ['browser', 'folder'] as const) {
       sendRows: true,
       transcript: { entries: [{ role: 'you', id: 'request', text: 'A new conversation' }] },
     };
-    expect(await session.save(project, assistant)).toEqual({ status: 'conflict', current: meta });
-    expect(await store.get(opened.id)).toEqual({ meta, body, assistant: current });
-    const saved = await session.overwrite(project, assistant);
-    const savedMeta = await store.getMeta(opened.id);
-    expect(saved).toEqual({ status: 'saved', meta: savedMeta });
-    expect(await store.get(opened.id)).toEqual({ meta: savedMeta, body, assistant });
+    expect(await session.save(project, assistant)).toEqual({ status: 'saved', meta });
+    expect(await store.get(opened.id)).toEqual({ meta, body, assistant });
   });
 }
+
+it('omits a malformed IndexedDB record and preserves its raw value on a later chart save', async () => {
+  const store = await browserStore();
+  const record = chartFixture();
+  const meta = await store.put(record);
+  const malformed = { sendRows: 'Private malformed content' };
+  const db = await openDB(LIBRARY_DB);
+  onTestFinished(() => db.close());
+  await db.put('bodies', { id: meta.id, body: record.body, assistant: malformed });
+  const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warnings.mockRestore());
+  expect(await store.get(meta.id)).toEqual({ meta, body: record.body });
+  expect(warnings.mock.calls).toEqual([
+    ['Could not read the chart assistant record.', { errorClass: 'AssistantRecordError' }],
+  ]);
+  const nextMeta = await store.put(record);
+  expect(await db.get('bodies', meta.id)).toEqual({
+    id: meta.id,
+    body: record.body,
+    assistant: malformed,
+  });
+  expect(await store.get(meta.id)).toEqual({ meta: nextMeta, body: record.body });
+});
+
+it('refuses malformed HTTP assistant state before writing any chart content', async () => {
+  const { store, record, opened } = await chartSessionFixture('folder');
+  const original = await store.get(opened.id);
+  const write = store.put({
+    ...record,
+    body: serializeProject({
+      ...opened.project,
+      spec: { ...opened.project.spec, title: 'Must not be saved' },
+    }),
+    assistant: JSON.parse('{"sendRows":"wrong"}'),
+  });
+  await expect(write).rejects.toMatchObject({
+    name: 'AssistantRecordError',
+    message: 'The assistant "sendRows" field must be true or false.',
+  });
+  expect(await store.get(opened.id)).toEqual(original);
+});
+
+it('retries only assistant state after its HTTP PUT fails with the chart already saved', async () => {
+  const local = await localServer();
+  let failAssistant = false;
+  const store = createHttpStore(location.origin, {
+    token: { currentToken: () => local.token, refreshToken: async () => null },
+    fetch: async (input, init) =>
+      failAssistant && init?.method === 'PUT' && String(input).endsWith('/assistant')
+        ? Response.json(
+            { error: { code: 'insufficient_storage', message: 'Assistant storage is full.' } },
+            { status: 507 },
+          )
+        : fetch(input, init),
+  });
+  const record = chartFixture();
+  await store.put(record);
+  const opened = await openChart(store, record.meta.id);
+  if (opened.status !== 'ready') throw new Error('Expected a readable chart.');
+  const project = {
+    ...opened.project,
+    spec: { ...opened.project.spec, title: 'Saved before assistant failure' },
+  };
+  const assistant: AssistantRecord = { sendRows: true, transcript: { entries: [] } };
+  const session = createChartSession(
+    store,
+    opened,
+    { now: () => 1, assistant: () => assistant },
+    { kind: 'folder', path: local.folder },
+  );
+  failAssistant = true;
+  const write = store.put(
+    { meta: record.meta, body: serializeProject(project), assistant },
+    { expectedRevision: opened.revision },
+  );
+  await expect(write).rejects.toMatchObject({
+    name: 'StoreFullError',
+    message: 'Assistant storage is full.',
+  });
+  const meta = await store.getMeta(opened.id);
+  expect(await store.get(opened.id)).toEqual({ meta, body: JSON.stringify(project, null, 2) });
+  expect(await session.save(project)).toEqual({
+    status: 'full',
+    message: 'This computer is out of disk space',
+  });
+  failAssistant = false;
+  expect(await session.save(project)).toEqual({ status: 'saved', meta });
+  expect(await store.get(opened.id)).toEqual({
+    meta,
+    body: JSON.stringify(project, null, 2),
+    assistant,
+  });
+});

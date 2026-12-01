@@ -194,10 +194,13 @@ export function createChartSession(
       const chart = readChart(record);
       if (
         chart.status === 'ready' &&
-        serializeProject(chart.project) === serializeProject(project) &&
-        (assistant === undefined ||
-          JSON.stringify(record.assistant) === JSON.stringify(parseAssistantRecord(assistant)))
+        serializeProject(chart.project) === serializeProject(project)
       ) {
+        if (
+          assistant !== undefined &&
+          JSON.stringify(record.assistant) !== JSON.stringify(parseAssistantRecord(assistant))
+        )
+          await store.putAssistant(id, assistant);
         revision = record.meta.revision;
         return { status: 'saved', meta: record.meta };
       }

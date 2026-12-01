@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { chartFixture } from '../test/chart-fixtures';
 import { FOLDER_CHANGED_MESSAGE, StoreFolderChangedError, StoreUnavailableError } from './errors';
 import { createHttpStore, type StoreToken } from './http-store';
@@ -71,4 +71,33 @@ it.each([
     message: 'OpenStudio could not read the response. Try again, or reload the page.',
     cause: { status, body, cause: expect.any(SyntaxError) },
   });
+});
+
+it.each([
+  [
+    404,
+    { error: { code: 'not_found', id: 'chart-1', message: 'Private upstream sentence' } },
+    'ChartNotFoundError',
+  ],
+  [
+    500,
+    { error: { code: 'internal', message: 'Private upstream sentence' } },
+    'StoreUnavailableError',
+  ],
+  [200, { sendRows: 'Private malformed content' }, 'AssistantRecordError'],
+])('opens the chart without assistant state when its GET returns %s and %j', async (status, body, errorClass) => {
+  const record = chartFixture();
+  const warnings = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warnings.mockRestore());
+  const store = createHttpStore('http://127.0.0.1', {
+    fetch: async (input) =>
+      String(input).endsWith('/assistant')
+        ? Response.json(body, { status })
+        : Response.json(record),
+    token: { currentToken: () => 'token', refreshToken: async () => null },
+  });
+  expect(await store.get(record.meta.id)).toEqual(record);
+  expect(warnings.mock.calls).toEqual([
+    ['Could not read the chart assistant record.', { errorClass }],
+  ]);
 });

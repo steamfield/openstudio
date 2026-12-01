@@ -3,7 +3,7 @@
 import { parseProject } from '@openstudio/core/project';
 import type { AssistantRecord } from '../src/assistant-record';
 import { deriveMeta } from '../src/derive-meta';
-import { StaleWriteError } from '../src/errors';
+import { ChartNotFoundError, StaleWriteError } from '../src/errors';
 import type { ChartStore } from '../src/types';
 import { chartFixture } from './chart-fixtures';
 
@@ -19,7 +19,7 @@ export function describeChartStore(
       toEqual(expected: unknown): unknown;
       toMatchObject(expected: object): unknown;
       rejects: {
-        toBeInstanceOf(expected: typeof StaleWriteError): unknown;
+        toBeInstanceOf(expected: typeof StaleWriteError | typeof ChartNotFoundError): unknown;
         toMatchObject(expected: object): unknown;
       };
     };
@@ -41,6 +41,26 @@ export function describeChartStore(
       expect(await store.getMeta(meta.id)).toEqual(meta);
       await store.delete(meta.id, 50);
       expect(await store.getMeta(meta.id)).toEqual({ ...meta, revision: 2, deletedAt: 50 });
+    });
+
+    it('reads private assistant state independently, including deleted charts and copies', async () => {
+      const store = await createStore();
+      await expect(store.getAssistant('missing')).rejects.toBeInstanceOf(ChartNotFoundError);
+      const meta = await store.put(chartFixture());
+      expect(await store.getAssistant(meta.id)).toBeNull();
+      const assistant: AssistantRecord = {
+        sendRows: true,
+        transcript: { entries: [{ role: 'you', id: 'request', text: 'Private' }] },
+      };
+      await store.putAssistant(meta.id, assistant);
+      const read = await store.getAssistant(meta.id);
+      expect(read).toEqual(assistant);
+      if (read) read.transcript.entries[0].text = 'Changed by reader';
+      expect(await store.getAssistant(meta.id)).toEqual(assistant);
+      await store.delete(meta.id, 1);
+      expect(await store.getAssistant(meta.id)).toEqual(assistant);
+      await store.putAssistant(meta.id, null);
+      expect(await store.getAssistant(meta.id)).toBeNull();
     });
 
     it('keeps, replaces and clears private assistant state without putting it in the body or metadata', async () => {
