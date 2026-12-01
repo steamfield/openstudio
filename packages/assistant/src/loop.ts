@@ -140,11 +140,14 @@ function buildToolDefinitions(tools: readonly AssistantTool[]): ToolDefinition[]
 }
 
 function formatToolError(toolName: string, message: string): string {
-  return message.includes(toolName) ? message : `${toolName}: ${message}`;
+  return `${toolName} failed: ${message}`;
 }
 
-function invalidJsonFailure(toolName: string): ToolExecution {
-  return { ok: false, message: `Tool “${toolName}” received invalid JSON arguments.` };
+function invalidJsonFailure(): ToolExecution {
+  return {
+    ok: false,
+    message: "Invalid JSON arguments. Send one JSON object that matches the tool's input schema.",
+  };
 }
 
 function recordStreamEvent(
@@ -277,19 +280,19 @@ function executeToolCall(
   changes: ReplyChange[],
 ): ToolExecution {
   if (toolCall.name === COMPUTE_TOOL.name) {
-    if (typeof toolCall.input === 'string') return invalidJsonFailure(toolCall.name);
+    if (typeof toolCall.input === 'string') return invalidJsonFailure();
     return runComputeTool(toolCall.input, options, computed);
   }
   if (toolCall.name === SUGGEST_TOOL.name) {
-    if (typeof toolCall.input === 'string') return invalidJsonFailure(toolCall.name);
+    if (typeof toolCall.input === 'string') return invalidJsonFailure();
     return runSuggestTool(toolCall.input, options, computed);
   }
   const operation = toolOperation(toolCall.name, options.tools);
   if (operation === undefined) {
-    return { ok: false, message: `Unknown tool “${toolCall.name}”.` };
+    return { ok: false, message: 'Unknown tool. Call one of the tools in this request.' };
   }
   // Adapters pass the raw argument string when streamed JSON fails to parse.
-  if (typeof toolCall.input === 'string') return invalidJsonFailure(toolCall.name);
+  if (typeof toolCall.input === 'string') return invalidJsonFailure();
   return runOperationTool({ name: operation, input: toolCall.input }, options, computed, changes);
 }
 
@@ -361,7 +364,7 @@ export async function runReply(options: ReplyOptions): Promise<ReplyResult> {
 
   for (let turn = 1; turn <= REPLY_LIMITS.turns; turn += 1) {
     if (options.signal.aborted) return halt({ kind: 'stopped' });
-    const streamed = await streamSingleTurn(options, conversation, tools);
+    const streamed = await streamSingleTurn(options, [...conversation], tools);
     if (streamed.status === 'ended') return halt(streamed.ending);
 
     const { done, toolCalls } = streamed;

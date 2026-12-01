@@ -5,7 +5,7 @@ import { parseProject } from '@openstudio/core/project';
 import { describe, expect, it } from 'vitest';
 import { scriptedClient } from '../test/scripted-client';
 import { type ReplyEvent, type ReplyOptions, runReply } from './loop';
-import type { NativeMessage, TurnEvent } from './model-client';
+import type { NativeMessage, TurnEvent, TurnRequest } from './model-client';
 
 const history: NativeMessage[] = [
   { provider: 'openai', message: { role: 'assistant', content: 'Earlier' } },
@@ -112,7 +112,14 @@ describe('assistant reply loop regressions', () => {
       provider: 'openai',
       message: {
         role: 'tool',
-        results: [{ id: 's1', name: 'suggest_text', content: expect.any(String), isError: false }],
+        results: [
+          {
+            id: 's1',
+            name: 'suggest_text',
+            content: 'Suggestions shown to the author.',
+            isError: false,
+          },
+        ],
       },
     });
   });
@@ -236,7 +243,7 @@ describe('assistant reply loop regressions', () => {
           {
             id: 'a',
             name,
-            content: expect.stringContaining(name),
+            content: `${name} failed: Invalid JSON arguments. Send one JSON object that matches the tool's input schema.`,
             isError: true,
           },
         ],
@@ -246,7 +253,110 @@ describe('assistant reply loop regressions', () => {
       ending: {
         kind: 'failed',
         operation: name,
-        message: `Tool “${name}” received invalid JSON arguments.`,
+        message:
+          "Invalid JSON arguments. Send one JSON object that matches the tool's input schema.",
+      },
+      messages: history,
+      changes: [],
+    });
+    expect(s.events).toEqual([]);
+    expect(s.client.requests).toHaveLength(2);
+  });
+
+  it('passes a snapshot of conversation messages to each turn request', async () => {
+    const turns: TurnEvent[][] = [
+      [call('a', 'text_set', { key: 'title', text: 'Annual revenue' }), done(1, 'toolCalls')],
+      [done(2)],
+    ];
+    const s = setup([]);
+    const keptRequests: TurnRequest[] = [];
+    let turnIndex = 0;
+    s.options.client = {
+      ...s.client,
+      async *streamTurn(request) {
+        keptRequests.push(request);
+        const events = turns[turnIndex];
+        turnIndex += 1;
+        for (const event of events) yield event;
+      },
+    };
+
+    const result = await runReply(s.options);
+    const toolMessage: NativeMessage = {
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'a',
+            name: 'text_set',
+            content: 'Set the title to “Annual revenue”',
+            isError: false,
+          },
+        ],
+      },
+    };
+
+    expect(keptRequests).toHaveLength(2);
+    expect(keptRequests[0].messages).toEqual([...history, user]);
+    expect(keptRequests[1].messages).toEqual([...history, user, native(1), toolMessage]);
+    expect(result).toEqual({
+      ending: { kind: 'done' },
+      messages: [...history, user, native(1), toolMessage, native(2)],
+      changes: [{ operation: 'text.set', label: 'Set the title to “Annual revenue”' }],
+    });
+  });
+
+  it('treats a custom abort reason thrown from signal.reason as stopped', async () => {
+    const s = setup([]);
+    const reason = new Error('Manual edit interrupted reply');
+    s.options.client = {
+      ...s.client,
+      async *streamTurn(_request, signal) {
+        yield { type: 'text', delta: 'Starting' };
+        s.controller.abort(reason);
+        signal.throwIfAborted();
+      },
+    };
+
+    const result = await runReply(s.options);
+
+    expect(result).toEqual({
+      ending: { kind: 'stopped' },
+      messages: history,
+      changes: [],
+    });
+    expect(s.events).toEqual([{ type: 'text', delta: 'Starting' }]);
+  });
+
+  it('prefixes unknown tool errors with the tool name and recovery guidance', async () => {
+    const s = setup([
+      [call('x', 'no_such_tool', {}), done(1, 'toolCalls')],
+      [call('y', 'no_such_tool', {}), done(2, 'toolCalls')],
+    ]);
+
+    const result = await runReply(s.options);
+    const firstResult = s.client.requests[1].messages[3];
+
+    expect(firstResult).toEqual({
+      provider: 'openai',
+      message: {
+        role: 'tool',
+        results: [
+          {
+            id: 'x',
+            name: 'no_such_tool',
+            content: 'no_such_tool failed: Unknown tool. Call one of the tools in this request.',
+            isError: true,
+          },
+        ],
+      },
+    });
+    expect(result).toEqual({
+      ending: {
+        kind: 'failed',
+        operation: 'no_such_tool',
+        message: 'Unknown tool. Call one of the tools in this request.',
       },
       messages: history,
       changes: [],
