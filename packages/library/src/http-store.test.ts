@@ -73,16 +73,26 @@ it.each([
   });
 });
 
+it('refuses to open the chart when its assistant GET fails, so a later save cannot clear the record', async () => {
+  const record = chartFixture();
+  const store = createHttpStore('http://127.0.0.1', {
+    fetch: async (input) =>
+      String(input).endsWith('/assistant')
+        ? Response.json(
+            { error: { code: 'internal', message: 'Private upstream sentence' } },
+            { status: 500 },
+          )
+        : Response.json(record),
+    token: { currentToken: () => 'token', refreshToken: async () => null },
+  });
+  await expect(store.get(record.meta.id)).rejects.toBeInstanceOf(StoreUnavailableError);
+});
+
 it.each([
   [
     404,
     { error: { code: 'not_found', id: 'chart-1', message: 'Private upstream sentence' } },
     'ChartNotFoundError',
-  ],
-  [
-    500,
-    { error: { code: 'internal', message: 'Private upstream sentence' } },
-    'StoreUnavailableError',
   ],
   [200, { sendRows: 'Private malformed content' }, 'AssistantRecordError'],
 ])('opens the chart without assistant state when its GET returns %s and %j', async (status, body, errorClass) => {

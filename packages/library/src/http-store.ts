@@ -1,6 +1,10 @@
 /** Adapts chart and private assistant HTTP resources to the library store contract. */
 
-import { type AssistantRecord, parseAssistantRecord } from './assistant-record';
+import {
+  type AssistantRecord,
+  AssistantRecordError,
+  parseAssistantRecord,
+} from './assistant-record';
 import {
   ChartNotFoundError,
   StoreFolderChangedError,
@@ -122,6 +126,9 @@ export function createHttpStore(
         try {
           assistant = await getAssistant(id);
         } catch (error) {
+          // A failed read is not "no record": saving after it would clear the stored one.
+          if (!(error instanceof AssistantRecordError || error instanceof ChartNotFoundError))
+            throw error;
           console.warn('Could not read the chart assistant record.', {
             errorClass: error instanceof Error ? error.constructor.name : typeof error,
           });
