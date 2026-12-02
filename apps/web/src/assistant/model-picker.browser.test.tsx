@@ -15,6 +15,32 @@ const VENDORS = ['Anthropic', 'Google', 'Mistral', 'OpenAI', 'Qwen'];
 function longModelList() {
   const data: unknown[] = [
     {
+      id: '~openai/gpt-sol-latest',
+      name: 'OpenAI: GPT Sol Latest',
+      supported_parameters: ['tools'],
+      context_length: 400000,
+      pricing: { prompt: '0.000002', completion: '0.00001' },
+    },
+    {
+      id: 'vendorx/slow-model:batch',
+      name: 'VendorX: Slow Model (batch)',
+      supported_parameters: ['tools'],
+      context_length: 200000,
+    },
+    {
+      id: 'openrouter/auto',
+      name: 'Auto Router',
+      supported_parameters: ['tools'],
+      context_length: 2000000,
+    },
+    {
+      id: '~anthropic/claude-opus-latest',
+      name: 'Anthropic: Claude Opus Latest',
+      supported_parameters: ['tools'],
+      context_length: 200000,
+      pricing: { prompt: '0.000005', completion: '0.000025' },
+    },
+    {
       id: 'moonshotai/kimi-k3.1-pro',
       name: 'MoonshotAI: Kimi K3.1 Pro',
       supported_parameters: ['tools'],
@@ -94,6 +120,7 @@ it('groups models by vendor with tested models first and shows context and price
       (group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
     );
   expect(headers).toEqual([
+    'Suggested',
     'Tested with OpenStudio',
     'Anthropic',
     'Google',
@@ -108,7 +135,37 @@ it('groups models by vendor with tested models first and shows context and price
   await expect
     .element(listbox.getByRole('option', { name: /Claude Sonnet 5\.5/ }))
     .toHaveTextContent('Claude Sonnet 5.5200K · $3 / $15');
-  await expect.element(studio.getByText('304 models', { exact: true })).toBeVisible();
+  await expect.element(studio.getByText('306 models', { exact: true })).toBeVisible();
+});
+
+it('lists suggested models first in the suggested order and hides unfit entries', async () => {
+  const { studio, trigger } = await connectOpenRouter();
+  await trigger.click();
+  const listbox = studio.getByRole('listbox');
+  await expect.element(listbox).toBeVisible();
+
+  const suggested = listbox.getByRole('group', { name: 'Suggested' });
+  await expect
+    .poll(() => optionNames(suggested))
+    .toEqual(['Anthropic: Claude Opus Latest', 'OpenAI: GPT Sol Latest']);
+  // A model appears once: the Suggested rows are not repeated in their vendor section.
+  await expect
+    .poll(() => optionNames(listbox).filter((name) => name?.includes('Latest')))
+    .toEqual(['Anthropic: Claude Opus Latest', 'OpenAI: GPT Sol Latest']);
+
+  const search = studio.getByRole('searchbox', { name: 'Search models' });
+  await search.fill('slow model');
+  await expect.element(studio.getByText('No models match.', { exact: true })).toBeVisible();
+  await search.fill('auto router');
+  await expect.element(studio.getByText('No models match.', { exact: true })).toBeVisible();
+  await search.fill('latest');
+  // A search flattens the sections, so the rows follow the provider's own order.
+  await expect
+    .poll(() => optionNames(listbox))
+    .toEqual(['OpenAI: GPT Sol Latest', 'Anthropic: Claude Opus Latest']);
+  await search.fill('');
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(trigger).toHaveTextContent('MoonshotAI: Kimi K3.1 Pro');
 });
 
 it('searches by every typed word in any order and filters to free models', async () => {

@@ -205,6 +205,31 @@ async function* streamTurn(
   }
 }
 
+const MIN_CONTEXT_LENGTH = 32000;
+
+/**
+ * Whether an OpenRouter catalog entry suits an interactive chart-editing assistant.
+ * Refused: models without tool support; `:batch` ids (async batch endpoints); entries with an
+ * `expiration_date` (being retired); routers that pick a model for you (`openrouter/*` and
+ * ids whose model part ends in `-router`; `~` aliases are not routers); models whose output is
+ * not text only (image or audio); and contexts under 32000 tokens.
+ */
+function isOpenRouterChatFit(model: Fields, id: string): boolean {
+  if (!(Array.isArray(model.supported_parameters) && model.supported_parameters.includes('tools')))
+    return false;
+  if (id.endsWith(':batch')) return false;
+  if (model.expiration_date != null) return false;
+  if (
+    id.startsWith('openrouter/') ||
+    (id.split('/').pop() ?? '').replace(/:.*$/, '').endsWith('-router')
+  )
+    return false;
+  const outputs = fields(model.architecture).output_modalities;
+  if (Array.isArray(outputs) && !(outputs.length === 1 && outputs[0] === 'text')) return false;
+  const contextLength = model.context_length;
+  return !(typeof contextLength === 'number' && contextLength < MIN_CONTEXT_LENGTH);
+}
+
 function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[] {
   const models = fields(payload).data;
   if (!Array.isArray(models))
@@ -224,11 +249,7 @@ function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[
         );
       const tested = profile.testedModels.includes(model.id);
       if (profile.id === 'openai' && !tested) return [];
-      if (
-        profile.id === 'openrouter' &&
-        !(Array.isArray(model.supported_parameters) && model.supported_parameters.includes('tools'))
-      )
-        return [];
+      if (profile.id === 'openrouter' && !isOpenRouterChatFit(model, model.id)) return [];
       const contextLength = model.context_length;
       const pricing = perMillion(model.pricing);
       return [
@@ -236,6 +257,7 @@ function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[
           id: model.id,
           label: typeof model.name === 'string' ? model.name : model.id,
           tested: profile.id !== 'custom' && tested,
+          ...(profile.suggestedModels.includes(model.id) ? { suggested: true } : {}),
           ...(typeof contextLength === 'number' && contextLength > 0 ? { contextLength } : {}),
           ...(pricing ? { pricing } : {}),
         },

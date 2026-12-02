@@ -15,6 +15,7 @@ export interface ModelSection {
   rows: ModelRow[];
 }
 
+export const SUGGESTED_SECTION = 'Suggested';
 export const TESTED_SECTION = 'Tested with OpenStudio';
 export const OTHER_SECTION = 'Other';
 
@@ -46,14 +47,22 @@ export function matchesQuery(model: ModelInfo, query: string): boolean {
 }
 
 /**
- * Tested models first, then one section per vendor A to Z, with vendors that
+ * Suggested models first, in `suggestedOrder`, then tested models, then one section per vendor A to Z, with vendors that
  * list a single model gathered under "Other" at the end.
  */
-export function sectionModels(models: readonly ModelInfo[]): ModelSection[] {
+export function sectionModels(
+  models: readonly ModelInfo[],
+  suggestedOrder: readonly string[] = [],
+): ModelSection[] {
+  const suggested: ModelRow[] = [];
   const tested: ModelRow[] = [];
   const byVendor = new Map<string, ModelRow[]>();
   for (const model of models) {
     const row = modelRow(model);
+    if (model.suggested) {
+      suggested.push(row);
+      continue;
+    }
     if (model.tested) {
       tested.push(row);
       continue;
@@ -68,7 +77,9 @@ export function sectionModels(models: readonly ModelInfo[]): ModelSection[] {
     if (rows.length > 1 && vendor) vendors.push({ title: vendor, rows });
     else other.push(...rows);
   }
+  suggested.sort((a, b) => suggestedOrder.indexOf(a.model.id) - suggestedOrder.indexOf(b.model.id));
   return [
+    ...(suggested.length ? [{ title: SUGGESTED_SECTION, rows: suggested }] : []),
     ...(tested.length ? [{ title: TESTED_SECTION, rows: tested }] : []),
     ...vendors,
     ...(other.length ? [{ title: OTHER_SECTION, rows: other }] : []),
