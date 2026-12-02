@@ -1,7 +1,7 @@
 # 24. Find public data with the assistant
 
-> **Status:** BUILT on this branch
-> **Progress:** OpenData discovery and the assistant's data-plan flow are built; the one-click connection handoff is being built in parallel.
+> **Status:** BUILT, in final review
+> **Progress:** Search, the data-plan flow and the one-click connection handoff are built (phases 1 to 3 of the delivery plan); manual QA and the final review are next.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-02
 > **Phase:** 2 (a desk can run on it)
@@ -33,9 +33,7 @@ A successful anonymous search with one search remaining shows a caption. A sign-
 
 Choosing a card creates a placeholder table chart named for the dataset, opens it on Data and queues the question in the assistant panel. Leaving setup can leave that chart in the library. The panel shows two steps: connect OpenData first, then connect a model using the existing assistant setup. Steps already satisfied are skipped. The request resumes after setup. The panel explains that the question and dataset names go to OpenData, and the question, schema and preview rows can go to the model provider.
 
-The current connection form links to OpenData's key settings and accepts a pasted key. Remembering the key is selected by default where the origin permits it; otherwise it lasts for the tab session. The OpenData key has a separate vault slot from model keys.
-
-The one-click handoff is being built in parallel. Its intended flow opens OpenData sign-in or sign-up and consent in a popup, with a same-tab redirect fallback; a single-use code and verifier are exchanged for an OpenData app key. The paste-a-key form remains the fallback.
+“Connect OpenData” opens OpenData's sign-in or sign-up and a consent page in a popup, falling back to this tab when the popup is blocked (the pending request, or the last search on `#/new`, survives the round trip). OpenData returns a single-use code that the app exchanges, with its PKCE verifier, for a read-only app key labelled with the account email. The panel then shows “Connected to OpenData as <email>” and a Disconnect control. “Paste a key instead” keeps the key form as a fallback. At the anonymous search cap, “Sign up free” starts the same handoff and reruns the last search with the key. Remembering the key is on by default where the origin permits it; otherwise it lasts for the tab session. The OpenData key has a separate vault slot from model keys.
 
 The assistant searches and inspects datasets, then writes SQL to filter and aggregate the data to a chartable grain. It can calculate derived values in SQL. Progress shows descriptions of its work, with SQL behind “Show query.” A data plan shows the title, description, row and column counts, first eight rows, source and available coverage and update date, a link to OpenData, the first known limitation, and an app-generated outline of filters, grouping, ordering and limit. The author can accept it or ask for a change; the previous plan remains available while a revision runs.
 
@@ -100,7 +98,7 @@ OpenStudio has no analytics. Use a moderated five-author test and OpenData's ser
 
 The source proposal placed the panel on `#/new`; the built flow creates a placeholder chart and opens the panel in the editor. The proposal's full query runs and is validated before the plan appears, not after acceptance. Derived values are computed in SQL rather than added as recipe steps. The plan displays the first limitation and an outline of filters, grouping, ordering and limit, rather than every limitation and all SQL structure. Credit links to the OpenData dataset page, not the agency page.
 
-The accepted import starts suggestions on Data with rows disabled and clears the conversation; it does not open Visualize with the discovery transcript or use the per-chart row switch. Provenance contains a title and a list of datasets as well as SQL, parameters, retrieval time and URL; the Data step does not yet show it. A no-match search offers a request link rather than two closest results. Rejected searches are not automatically retried, and query failures have no fixed one-retry rule. Metadata uses the dataset metadata endpoint without a separate views request, and preview results sent to the model omit the total row count. The setup does not show a connected email or a disconnect control. Server-mode controls and the one-click handoff are not yet in this branch.
+The accepted import starts suggestions on Data with rows disabled and clears the conversation; it does not open Visualize with the discovery transcript or use the per-chart row switch. Provenance contains a title and a list of datasets as well as SQL, parameters, retrieval time and URL; the Data step does not yet show it. A no-match search offers a request link rather than two closest results. Rejected searches are not automatically retried, and query failures have no fixed one-retry rule. Metadata uses the dataset metadata endpoint without a separate views request, and preview results sent to the model omit the total row count. Server-mode controls are not built.
 
 ## Technical notes
 
