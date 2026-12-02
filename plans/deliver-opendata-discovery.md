@@ -253,6 +253,7 @@ Test cases:
 
 ### Phase 3: connect handoff, setup order, docs
 
+Tag: opendata-discovery-phase-3
 Demo: from a card with nothing set up, sign up for OpenData through the connect popup, connect a model, and the request resumes.
 Depends on: phase 2
 
