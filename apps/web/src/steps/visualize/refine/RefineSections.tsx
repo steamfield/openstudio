@@ -23,12 +23,11 @@ import { SortingSection } from './SortingSection';
 /** Shows only the declared controls, in section order. @throws Error When color resolution fails. */
 export function RefineSections({ chart }: { chart: ChartSpec }) {
   const { state } = useEditor();
-  const { section: declared, mark: changeMark } = useChangeMark();
+  const { section: declared, ref: changeRef, mark: changeMark } = useChangeMark();
   const clearPart = useClearPart();
   const sections = refineOf(chart);
   const refTarget = refineTargetOf(
-    state.selectedPart ??
-      (state.markedChange?.ref ? optionalChartRef(state.markedChange.ref) : null),
+    state.selectedPart ?? (changeRef ? optionalChartRef(changeRef) : null),
     chart,
     sections.map(({ section }) => section),
     sections,

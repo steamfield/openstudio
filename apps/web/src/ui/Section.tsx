@@ -6,12 +6,13 @@ import { Icon } from './Icon';
 
 /**
  * What marks this disclosure: a canvas selection or a pressed change, which stays until cleared, or
- * with `flash`, an assistant change that opens it, scrolls it into view and flashes its head once.
+ * with `flash`, an assistant change that opens it, scrolls it into view and flashes its head once,
+ * calling `onFlashEnd` when the flash has played.
  * @throws Never.
  */
 export type SectionMark =
   | { revealKey: string; clearLabel: string; onClear(): void; flash?: never }
-  | { revealKey: string; flash: true };
+  | { revealKey: string; flash: true; onFlashEnd?(): void };
 
 /** The mark for the immediate section, never its nested disclosures. @throws Never. */
 export const SectionMarkContext = createContext<SectionMark | null>(null);
@@ -49,15 +50,18 @@ function SectionHead({
   mark: SectionMark | null;
 }) {
   const held = mark && !mark.flash ? mark : null;
+  const flash = mark?.flash ? mark : null;
   return (
     <Heading
-      // A new key remounts the head so the flash plays again.
-      key={mark?.flash ? mark.revealKey : undefined}
       className={classes(
         'flex items-center',
         held && 'bg-panel inset-shadow-section-mark',
-        mark?.flash && 'change-flash',
+        flash && 'change-flash',
       )}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && event.animationName === 'change-flash')
+          flash?.onFlashEnd?.();
+      }}
     >
       <AriaButton slot="trigger" className={HEAD_CLASSES}>
         <span
@@ -83,11 +87,13 @@ export function Section({ title, meta, defaultExpanded = true, children }: Secti
   const mark = useContext(SectionMarkContext);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [revealed, setRevealed] = useState<string | undefined>(undefined);
+  const [flashKey, setFlashKey] = useState<string | undefined>(undefined);
   const section = useRef<HTMLDivElement>(null);
   const revealKey = mark?.revealKey;
   if (revealKey !== revealed) {
     setRevealed(revealKey);
     if (revealKey !== undefined) setExpanded(true);
+    if (mark?.flash) setFlashKey(revealKey);
   }
   useEffect(() => {
     if (revealKey !== undefined) section.current?.scrollIntoView({ block: 'nearest' });
@@ -101,7 +107,15 @@ export function Section({ title, meta, defaultExpanded = true, children }: Secti
     >
       {({ isExpanded }) => (
         <>
-          <SectionHead title={title} meta={meta} isExpanded={isExpanded} mark={mark} />
+          <SectionHead
+            // A new flash remounts the head so its animation plays again; clearing a played flash
+            // keeps the head, and the focus inside it.
+            key={flashKey}
+            title={title}
+            meta={meta}
+            isExpanded={isExpanded}
+            mark={mark}
+          />
           <DisclosurePanel>
             <SectionMarkContext.Provider value={null}>
               <div className="grid gap-2 px-3 pt-1 pb-3">{children}</div>
