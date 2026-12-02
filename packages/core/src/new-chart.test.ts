@@ -57,8 +57,12 @@ describe('the placeholder chart a find-data search starts', () => {
 
     expect(validateSpec(project.spec).errors).toEqual([]);
     expect(parseProject(serializeProject(project))).toEqual(project);
-    expect(project.spec.type).toBe('table');
-    expect(project.spec.chrome?.title).toBe('HUD Fair Market Rents');
+    expect(project.spec).toMatchObject({
+      type: 'table',
+      chrome: { title: 'HUD Fair Market Rents' },
+      data: [{ _rowId: expect.any(String) }],
+      columns: [],
+    });
     expect(project.spec.data).toEqual([{ _rowId: expect.any(String) }]);
     expect(chartTheme(project)).toEqual({ ref: { id: 'broadsheet', name: 'Broadsheet' } });
   });
