@@ -2,16 +2,16 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
 import { CHART_TYPE_METADATA, GALLERY_GROUPS } from '@openstudio/core/chart-types/metadata';
 import { ImportRefusedError } from '@openstudio/core/errors';
-import { MAX_IMPORT_ROWS } from '@openstudio/core/import/limits';
 import { isJsonDocument, newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import type { OperationResult } from '@openstudio/core/operations/types';
 import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
-import { isPlainObject, isPlainObjectList } from '@openstudio/core/project-format/fields';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { isChartId } from '@openstudio/library/chart-id';
 import { chartPath } from '@openstudio/library/chart-link';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
+import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 
 export async function listChartTypes(): Promise<CallToolResult> {
@@ -73,46 +73,6 @@ export async function readChart(input: unknown, context: ToolContext): Promise<C
   } catch (error) {
     return thrownFailure(error, context.logger);
   }
-}
-
-function csvCell(value: unknown, quoted = false): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean')
-    throw new ImportRefusedError('Row values must be text, numbers, booleans or null.');
-  const text = String(value);
-  return quoted || /[",;\t\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-function checkExpandedCsvSize(bytes: number): void {
-  if (bytes > MAX_PROJECT_BYTES)
-    throw new ImportRefusedError(
-      'These rows expand beyond 20 MB as CSV. Reduce the rows or columns.',
-    );
-}
-
-/** Bound sparse expansion before allocating the matrix, then account for actual UTF-8 bytes. */
-function rowsText(rows: unknown): string {
-  if (!isPlainObjectList(rows))
-    throw new ImportRefusedError('Supply rows as an array of plain objects keyed by column name.');
-  if (rows.length > MAX_IMPORT_ROWS)
-    throw new ImportRefusedError('Studio accepts up to 20,000 rows.');
-  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
-  // Even empty cells require a separator; reject impossible sizes before visiting every cell.
-  checkExpandedCsvSize(columns.length * (rows.length + 1) - 1);
-  // Quoted headings cannot be mistaken for JSON or for a different delimiter by the importer.
-  const lines = [columns.map((column) => csvCell(column, true)).join(',')];
-  const encoder = new TextEncoder();
-  let bytes = encoder.encode(lines[0]).byteLength;
-  checkExpandedCsvSize(bytes);
-  for (const row of rows) {
-    const line = columns
-      .map((column) => csvCell(Object.hasOwn(row, column) ? row[column] : null))
-      .join(',');
-    bytes += 1 + encoder.encode(line).byteLength;
-    checkExpandedCsvSize(bytes);
-    lines.push(line);
-  }
-  return lines.join('\n');
 }
 
 function createInput(input: unknown): Record<string, unknown> & { text: string } {

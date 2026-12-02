@@ -35,10 +35,7 @@ test.each(versions)('negotiates %s and serves its tool calls', async (version) =
     jsonrpc: '2.0',
     id: 2,
     result: {
-      content: [
-        { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
-      ],
-      isError: true,
+      content: [{ type: 'text', text: 'No charts in this folder.' }],
     },
   });
 });

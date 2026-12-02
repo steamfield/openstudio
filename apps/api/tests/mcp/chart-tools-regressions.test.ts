@@ -182,7 +182,7 @@ test('sparse rows that expand beyond the CSV budget are refused without saving',
   try {
     const rows = Array.from({ length: 4500 }, (_, index) => ({ [`column-${index}`]: index }));
     expect(clean(await client.callTool({ name: 'create_chart', arguments: { rows } }))).toEqual({
-      ...textResult('These rows expand beyond 20 MB as CSV. Reduce the rows or columns.'),
+      ...textResult('These rows come to more than 5 MB as CSV. Send fewer rows or columns.'),
       isError: true,
     });
     expect(await store.list({ includeDeleted: true })).toEqual([]);
@@ -197,7 +197,7 @@ test('row serialization stops when UTF-8 values exceed its byte budget', async (
     const value = 'é'.repeat(2500);
     const rows = Array.from({ length: 4000 }, () => ({ value }));
     expect(await createChart({ rows }, context)).toEqual({
-      ...textResult('These rows expand beyond 20 MB as CSV. Reduce the rows or columns.'),
+      ...textResult('These rows come to more than 5 MB as CSV. Send fewer rows or columns.'),
       isError: true,
     });
     expect(await store.list({ includeDeleted: true })).toEqual([]);

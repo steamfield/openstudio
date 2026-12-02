@@ -295,7 +295,9 @@ test('a supplied stale revision refuses the batch without writing', async () => 
       arguments: { id: 'chart-1', revision: 1, operations: [calls[0]] },
     });
     expect(clean(result)).toEqual({
-      ...textResult('This chart was changed in another tab.'),
+      ...textResult(
+        'This chart is at revision 2, not 1. Read it again with read_chart before changing it.',
+      ),
       isError: true,
     });
     expect(await store.get('chart-1')).toEqual(before);
@@ -558,7 +560,11 @@ test.each([
     if (!saved) throw new Error('Missing chart');
     if (guarded || count === 2) {
       expect(clean(result)).toEqual({
-        ...textResult('This chart was changed in another tab.'),
+        ...textResult(
+          guarded
+            ? 'This chart is at revision 2, not 1. Read it again with read_chart before changing it.'
+            : 'This chart was changed in another tab.',
+        ),
         isError: true,
       });
       expect(parseProject(saved.body)).toEqual(competingProject(project, context));

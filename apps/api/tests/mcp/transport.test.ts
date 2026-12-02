@@ -21,10 +21,7 @@ test('modern client title and name are recorded per request', async () => {
     });
     expect(response.status).toBe(200);
     expect((await response.json()).result).toEqual({
-      content: [
-        { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
-      ],
-      isError: true,
+      content: [{ type: 'text', text: 'No charts in this folder.' }],
       resultType: 'complete',
       _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' } },
     });
@@ -47,7 +44,9 @@ test('legacy user agents supply a per-request name and unknown clients fall back
       { 'User-Agent': agent },
     );
     expect(response.status).toBe(200);
-    expect((await response.json()).result.isError).toBe(true);
+    expect((await response.json()).result).toEqual({
+      content: [{ type: 'text', text: 'No charts in this folder.' }],
+    });
   }
   expect(
     records.filter((record) => record.event === 'mcp.tool').map((record) => record.client),

@@ -4,8 +4,7 @@ import { textResult } from '../../src/mcp/results';
 import { type McpTool, runTool } from '../../src/mcp/run';
 import { ENVELOPE, MCP_HEADERS, mcpTestApp } from '../helpers/mcp-client';
 
-// Scaffold handlers have no backend yet. Exercise the public tool boundary with
-// a real abort signal; transport-to-tool cancellation is completed with handlers.
+// Exercise the public tool boundary with work that waits for a real abort signal.
 test.each([
   'modern',
   'legacy',
@@ -89,27 +88,17 @@ test.each([
         content: [
           {
             type: 'text',
-            text: 'OpenStudio could not finish that. The server log has the details.',
+            text: 'No charts in this folder.',
           },
         ],
-        isError: true,
       },
     });
   expect(
     records.filter((record) => record.level === 'error').map(({ msg, cause }) => ({ msg, cause })),
-  ).toEqual(
-    era === 'modern'
-      ? []
-      : [
-          {
-            msg: 'MCP tool failed',
-            cause: { type: 'Error', message: 'not implemented', stack: expect.any(String) },
-          },
-        ],
-  );
+  ).toEqual([]);
   expect(
     records
       .filter((record) => record.event === 'mcp.tool')
       .map(({ tool, outcome }) => ({ tool, outcome })),
-  ).toEqual([{ tool: 'list_charts', outcome: era === 'modern' ? 'rejected' : 'error' }]);
+  ).toEqual([{ tool: 'list_charts', outcome: era === 'modern' ? 'rejected' : 'ok' }]);
 });

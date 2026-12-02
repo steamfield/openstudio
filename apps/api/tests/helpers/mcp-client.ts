@@ -100,3 +100,11 @@ export async function mcpClient(options: McpTestOptions & { era: 'modern' | 'leg
   await client.connect(transport);
   return { ...fixture, client, transport };
 }
+
+/** Fail at the injected store boundary without replacing a tool handler. */
+export function failingReadStore(): RouteStore {
+  const fail = async () => {
+    throw new Error('Injected store read failure');
+  };
+  return { ...createMemoryStore(), get: fail, list: fail };
+}

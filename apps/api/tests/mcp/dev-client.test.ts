@@ -39,10 +39,24 @@ test.each(['modern', 'legacy'])('dev client lists all tools on %s', async (era) 
   );
   expect(result).toEqual({ status: 0, stdout: `${TOOL_NAMES.join('\n')}\n`, stderr: '' });
   const called = await harness.command(
-    [process.execPath, script, 'call', 'list_charts', '{}', '--url', url, '--era', era],
+    [
+      process.execPath,
+      script,
+      'call',
+      'list_charts',
+      '{"query":"missing-cli-chart"}',
+      '--url',
+      url,
+      '--era',
+      era,
+    ],
     root,
   );
-  expect(called.status).toBe(1);
+  expect(called).toEqual({
+    status: 0,
+    stdout: 'No charts match "missing-cli-chart".\n',
+    stderr: '',
+  });
   let contents = '';
   await until('tool call in MCP log', async () => {
     try {
@@ -64,12 +78,12 @@ test.each(['modern', 'legacy'])('dev client lists all tools on %s', async (era) 
 test('dev client returns 1 and prints a tool refusal', async () => {
   const { url } = await server();
   const result = await harness.command(
-    [process.execPath, script, 'call', 'list_charts', '{}', '--url', url],
+    [process.execPath, script, 'call', 'read_chart', '{"id":"missing-chart"}', '--url', url],
     root,
   );
   expect(result).toEqual({
     status: 1,
-    stdout: 'OpenStudio could not finish that. The server log has the details.\n',
+    stdout: 'There is no chart missing-chart.\n',
     stderr: '',
   });
 });
@@ -149,7 +163,7 @@ test('folder supplies the token and json prints the raw tool result', async () =
       script,
       'call',
       'list_charts',
-      '{}',
+      '{"query":"missing-cli-chart"}',
       '--url',
       url,
       '--folder',
@@ -160,12 +174,9 @@ test('folder supplies the token and json prints the raw tool result', async () =
     ],
     root,
   );
-  expect(result.status).toBe(1);
+  expect(result.status).toBe(0);
   expect(result.stderr).toBe('');
   expect(JSON.parse(result.stdout)).toEqual({
-    content: [
-      { type: 'text', text: 'OpenStudio could not finish that. The server log has the details.' },
-    ],
-    isError: true,
+    content: [{ type: 'text', text: 'No charts match "missing-cli-chart".' }],
   });
 });
