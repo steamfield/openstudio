@@ -252,8 +252,10 @@ test('Search is disabled for empty and whitespace-only text', async () => {
 
 test('a second search replaces a slower first one, whose late answer is ignored', async () => {
   const slowFirst = Promise.withResolvers<void>();
+  let firstSignal: AbortSignal | undefined;
   answerSearches(async (request, signal) => {
     if (searchedQuery(request) === 'rent by state') {
+      firstSignal = signal;
       await Promise.race([slowFirst.promise, untilAborted(signal)]);
       return discoverResponse([FAIR_MARKET_RENTS]);
     }
@@ -263,9 +265,9 @@ test('a second search replaces a slower first one, whose late answer is ignored'
   await search(studio, 'rent by state');
   await search(studio, 'household income');
   expect(await cardNames(studio)).toEqual(['Census Median Household Income']);
+  await expect.poll(() => firstSignal?.aborted).toBe(true);
 
   slowFirst.resolve();
-  await new Promise(requestAnimationFrame);
   expect(await cardNames(studio)).toEqual(['Census Median Household Income']);
 });
 
