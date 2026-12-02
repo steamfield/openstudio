@@ -1,4 +1,4 @@
-import fontUrl from '../assets/fonts/IBMPlexMono-Regular.woff2?url';
+import fontUrl from '@openstudio/fonts/files/IBMPlexMono-Regular.woff2?url';
 
 /** Fetches the bundled WOFF2 font bytes. */
 export async function woff2Bytes(): Promise<Uint8Array> {

@@ -210,8 +210,10 @@ it('makes Use this data primary and sends a revision', async () => {
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   const use = panel.getByRole('button', { name: USE_DATA_COPY, exact: true });
   await expect.element(use).toBeEnabled();
-  expect(getComputedStyle(use.element()).backgroundColor).toBe(tokenColor('--accent'));
-  expect(getComputedStyle(use.element()).color).toBe(tokenColor('--accent-ink'));
+  await expect
+    .poll(() => getComputedStyle(use.element()).backgroundColor)
+    .toBe(tokenColor('--accent'));
+  await expect.poll(() => getComputedStyle(use.element()).color).toBe(tokenColor('--accent-ink'));
   await panel.getByRole('textbox', { name: REVISE_DATA_COPY }).fill('Only show 2025');
   await panel
     .getByRole('region', { name: 'Data plan' })

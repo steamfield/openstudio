@@ -1,12 +1,19 @@
 /** Broadcasts library updates between tabs over the shared BroadcastChannel. */
 
+import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import type { StoreLocation } from '@openstudio/library/location';
 
 /** Channel name shared by library refresh notices and chart-lock flush messages. */
 export const LIBRARY_CHANNEL = 'openstudio.library';
 
 type LibraryMessage =
-  | { type: 'changed'; id: string; revision: number | null }
+  | {
+      type: 'changed';
+      id: string;
+      revision: number | null;
+      change?: { by: string; changes: ReplyChange[] };
+    }
+  | { type: 'open'; id: string; tab: string }
   | { type: 'reconnected' }
   | { type: 'folder-changed' };
 const sender = crypto.randomUUID();

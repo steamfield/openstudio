@@ -43,6 +43,7 @@ describe('health and the OpenAPI document', () => {
       '/_studio/v1/charts/{id}/meta',
       '/_studio/v1/charts/{id}/restore',
       '/_studio/v1/health',
+      '/_studio/v1/presence',
       '/_studio/v1/purge',
     ]);
     expect(
@@ -59,6 +60,7 @@ describe('health and the OpenAPI document', () => {
       ),
     ).toEqual({
       '/_studio/v1/health': { get: ['200'] },
+      '/_studio/v1/presence': { put: ['204', '400', '403', '413', '415', '421'] },
       '/_studio/v1/charts': { get: ['200', '400', '500'] },
       '/_studio/v1/charts/{id}': {
         get: ['200', '404', '500'],

@@ -337,6 +337,7 @@ test('the memory store does not mount an events route', async () => {
     '/_studio/v1/charts/{id}/meta',
     '/_studio/v1/charts/{id}/restore',
     '/_studio/v1/health',
+    '/_studio/v1/presence',
     '/_studio/v1/purge',
   ]);
 }, 8000);

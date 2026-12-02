@@ -87,3 +87,85 @@ it('cancels the source before releasing the reader when the event handler throws
   ).rejects.toThrow('handler failed');
   expect([cancellations, body.locked]).toEqual([[failure], false]);
 });
+
+it('formats changed metadata and open requests without changing their wire shape', () => {
+  expect([
+    formatChartEvent({
+      type: 'changed',
+      id: 'chart-1',
+      revision: 2,
+      change: {
+        by: 'Claude Code',
+        changes: [{ label: 'Set title', operation: 'chrome.set', ref: 'title' }],
+      },
+    }),
+    formatChartEvent({ type: 'open', id: 'chart-2', tab: 'tab-1' }),
+  ]).toEqual([
+    'data: {"type":"changed","id":"chart-1","revision":2,"change":{"by":"Claude Code","changes":[{"label":"Set title","operation":"chrome.set","ref":"title"}]}}\n\n',
+    'data: {"type":"open","id":"chart-2","tab":"tab-1"}\n\n',
+  ]);
+});
+
+it('reads legacy writes, changed metadata and open requests in the same stream', async () => {
+  const expected: ChartEvent[] = [
+    { id: 'chart-1', revision: 2 },
+    {
+      type: 'changed',
+      id: 'chart-1',
+      revision: 3,
+      change: {
+        by: 'Claude Code',
+        changes: [
+          { label: 'Set title', operation: 'chrome.set', ref: 'title' },
+          { label: 'Set theme', operation: 'theme.set' },
+        ],
+      },
+    },
+    { type: 'open', id: 'chart-2', tab: 'tab-1' },
+    { type: 'changed', id: 'chart-2', revision: 1 },
+    { id: 'chart-2', revision: 2, change: { by: '', changes: [] } },
+  ];
+  const bytes = encode(expected.map(formatChartEvent).join(''));
+  expect(await events(Array.from(bytes, (byte) => new Uint8Array([byte])))).toEqual(expected);
+});
+
+it('drops unknown event kinds and malformed open requests and keeps reading', async () => {
+  const invalid = [
+    { type: 'unknown', id: 'chart-1', revision: 2 },
+    { type: null, id: 'chart-1', revision: 2 },
+    { type: 'open', id: 'chart-1' },
+    { type: 'open', id: 'chart-1', tab: 1 },
+    { type: 'open', id: '../outside', tab: 'tab-1' },
+  ];
+  const text = invalid.map((value) => `data: ${JSON.stringify(value)}\n\n`).join('');
+  expect(await events([encode(`${text}${formatChartEvent({ id: 'next', revision: 4 })}`)])).toEqual(
+    [{ id: 'next', revision: 4 }],
+  );
+});
+
+it('drops malformed change metadata and keeps reading the following write', async () => {
+  const invalid = [
+    null,
+    [],
+    {},
+    { by: 1, changes: [] },
+    { by: 'Agent' },
+    { by: 'Agent', changes: null },
+    { by: 'Agent', changes: {} },
+    ...[
+      null,
+      [],
+      {},
+      { label: 1, operation: 'chrome.set' },
+      { label: 'Title', operation: null },
+      { label: 'Title', operation: 'unknown' },
+      { label: 'Title', operation: 'chrome.set', ref: 2 },
+    ].map((change) => ({ by: 'Agent', changes: [change] })),
+  ];
+  const text = invalid
+    .map((change) => `data: ${JSON.stringify({ id: 'chart-1', revision: 2, change })}\n\n`)
+    .join('');
+  expect(await events([encode(`${text}${formatChartEvent({ id: 'next', revision: 4 })}`)])).toEqual(
+    [{ id: 'next', revision: 4 }],
+  );
+});

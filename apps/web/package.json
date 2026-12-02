@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@openstudio/assistant": "workspace:*",
+    "@openstudio/fonts": "workspace:*",
     "@openstudio/core": "workspace:*",
     "@openstudio/mount": "workspace:*",
     "@opendata-ai/openchart-core": "catalog:",

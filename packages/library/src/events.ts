@@ -1,10 +1,15 @@
+import type { ReplyChange } from '@openstudio/core/assistant/transcript';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { isChartId } from './chart-id';
 
-export interface ChartEvent {
-  id: string;
-  revision: number;
-}
+export type ChartEvent =
+  | {
+      type?: 'changed';
+      id: string;
+      revision: number;
+      change?: { by: string; changes: ReplyChange[] };
+    }
+  | { type: 'open'; id: string; tab: string };
 
 export const HEARTBEAT = ': ping\n\n';
 
@@ -20,16 +25,43 @@ function chartEvent(data: string): ChartEvent | null {
     if (error instanceof SyntaxError) return null;
     throw error;
   }
+  if (!isPlainObject(value) || typeof value.id !== 'string' || !isChartId(value.id)) return null;
+  if (value.type === 'open')
+    return typeof value.tab === 'string' ? { type: 'open', id: value.id, tab: value.tab } : null;
   if (
-    !isPlainObject(value) ||
-    typeof value.id !== 'string' ||
-    !isChartId(value.id) ||
+    (value.type !== undefined && value.type !== 'changed') ||
     typeof value.revision !== 'number' ||
     !Number.isSafeInteger(value.revision) ||
     value.revision < 1
   )
     return null;
-  return { id: value.id, revision: value.revision };
+  const change = value.change;
+  if (change !== undefined && !isChange(change)) return null;
+  return {
+    ...(value.type === 'changed' ? { type: value.type } : {}),
+    id: value.id,
+    revision: value.revision,
+    ...(change === undefined ? {} : { change: { by: change.by, changes: change.changes } }),
+  };
+}
+
+function isChange(value: unknown): value is { by: string; changes: ReplyChange[] } {
+  return (
+    isPlainObject(value) &&
+    typeof value.by === 'string' &&
+    Array.isArray(value.changes) &&
+    value.changes.every(isReplyChange)
+  );
+}
+
+function isReplyChange(value: unknown): value is ReplyChange {
+  return (
+    isPlainObject(value) &&
+    typeof value.label === 'string' &&
+    typeof value.operation === 'string' &&
+    /^[^.\s]+\.[^.\s]+$/.test(value.operation) &&
+    (value.ref === undefined || typeof value.ref === 'string')
+  );
 }
 
 /** Reads SSE frames without depending on a browser or a network implementation. */

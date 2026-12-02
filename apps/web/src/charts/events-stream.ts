@@ -48,11 +48,11 @@ export function startEventsStream(options: EventsStreamOptions): () => void {
         const connectedAt = Date.now();
         let delivered = false;
         try {
-          await readChartEvents(response.body, ({ id, revision }) => {
-            if (signal.aborted) return;
+          await readChartEvents(response.body, (event) => {
+            if (signal.aborted || event.type === 'open') return;
             delivered = true;
             warned = false;
-            announceLibraryChange(id, revision);
+            announceLibraryChange(event.id, event.revision);
           });
         } finally {
           if (delivered || Date.now() - connectedAt >= 20_000) {
