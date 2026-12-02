@@ -45,6 +45,8 @@ import {
   runOperations,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
+import type { FindDataRequest } from '../opendata/request';
+import type { ProposedData } from '../opendata/tools';
 import {
   connectCopy,
   endingCopy,
@@ -84,8 +86,25 @@ export interface SentPreview {
   body?: string;
 }
 
+/** One find-data tool step, with its SQL when it previews or proposes a query. */
+export interface FindDataStep {
+  sentence: string;
+  sql?: string;
+}
+
+/** A pending public-data request, its progress and the plan the author can accept. */
+export interface FindDataView {
+  request: FindDataRequest;
+  steps: FindDataStep[];
+  running: boolean;
+  proposal?: ProposedData;
+  error?: string;
+  needs?: 'opendata' | 'model';
+}
+
 /** Everything the panel renders. */
 export interface AssistantView {
+  findData?: FindDataView;
   /** True while the kept connection is being restored. */
   restoring: boolean;
   connection: Connection;
@@ -133,6 +152,10 @@ export interface SendContext {
 
 /** The session's commands, used by the panel through `useAssistant`. */
 export interface AssistantSession {
+  findData(request: FindDataRequest): void;
+  useProposal(): Promise<boolean>;
+  reviseProposal(text: string): void;
+  connectOpenData(key: string, remember: boolean): Promise<void>;
   view(): AssistantView;
   subscribe(listener: () => void): () => void;
   restore(): Promise<void>;
@@ -1220,6 +1243,18 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   }
 
   const session: AssistantSession = {
+    findData(_request) {
+      throw new Error('Not implemented: findData');
+    },
+    async useProposal() {
+      throw new Error('Not implemented: useProposal');
+    },
+    reviseProposal(_text) {
+      throw new Error('Not implemented: reviseProposal');
+    },
+    async connectOpenData(_key, _remember) {
+      throw new Error('Not implemented: connectOpenData');
+    },
     view,
     subscribe(listener) {
       listeners.add(listener);

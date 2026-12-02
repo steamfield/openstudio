@@ -182,6 +182,9 @@ it('names every registered operation in an operation test', () => {
         ),
     ),
   );
+  expect(readSource('packages/core/src/operations/import-open-data.test.ts').text).toContain(
+    "'data.importOpenData'",
+  );
   const registry = readSource(REGISTRY);
   const offenders = Object.keys(operations)
     .filter((name) => !names.has(name))
