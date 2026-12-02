@@ -89,22 +89,15 @@ test('a search shows the first three of four datasets as cards that say what eac
   ]);
 
   const [rents, cpi] = [0, 1].map((index) => results(studio).getByRole('listitem').nth(index));
-  await expect.element(rents).toHaveTextContent('U.S. Department of Housing and Urban Development');
-  await expect.element(rents).toHaveTextContent('203,795 rows');
-  await expect.element(rents).toHaveTextContent(TOO_LARGE_COPY);
-  await expect.element(rents).toHaveTextContent('2005 to 2025');
-  await expect.poll(() => rents.element().textContent).toMatch(/Oct(ober)? 1, 2025|2025-10-01/);
-  await expect
-    .element(rents)
-    .toHaveTextContent(
-      'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
-    );
-  await expect
-    .element(rents)
-    .toHaveTextContent(
-      'Limitation: Estimates for small counties are based on the nearest metro area.',
-    );
-  await expect.element(rents).not.toHaveTextContent('Rents are set once a year.');
+  for (const line of [
+    'U.S. Department of Housing and Urban Development',
+    `203,795 rows · ${TOO_LARGE_COPY} · 2005 to 2025 · Updated Oct 1, 2025`,
+    'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
+    'Limitation: Estimates for small counties are based on the nearest metro area.',
+  ]) {
+    await expect.element(rents.getByText(line, { exact: true })).toBeVisible();
+  }
+  expect(rents.getByText('Rents are set once a year.').elements()).toEqual([]);
   await expect
     .element(rents.getByRole('link', { name: 'View on OpenData', exact: true }))
     .toHaveAttribute('href', 'https://tryopendata.ai/datasets/hud/fair-market-rents');
@@ -115,8 +108,8 @@ test('a search shows the first three of four datasets as cards that say what eac
     .element(rents.getByRole('button', { name: 'Build a chart with the assistant', exact: true }))
     .toBeVisible();
 
-  await expect.element(cpi).toHaveTextContent('3,000 rows');
-  await expect.element(cpi).not.toHaveTextContent(TOO_LARGE_COPY);
+  await expect.element(cpi.getByText('3,000 rows', { exact: true })).toBeVisible();
+  expect(cpi.getByText(TOO_LARGE_COPY, { exact: false }).elements()).toEqual([]);
 
   expect(requests).toEqual([
     {

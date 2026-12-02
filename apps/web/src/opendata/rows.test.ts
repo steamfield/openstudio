@@ -71,13 +71,13 @@ describe('importedFromResult', () => {
       {
         _rowId: ROW_ID,
         day: '2024-01-05',
-        logged_at: expect.stringMatching(/^2024-01-0[45]T/),
+        logged_at: '2024-01-05T12:00:00.000Z',
         rent: 812.5,
       },
       {
         _rowId: ROW_ID,
         day: '2024-02-05',
-        logged_at: expect.stringMatching(/^2024-02-0[45]T/),
+        logged_at: '2024-02-05T12:00:00.000Z',
         rent: 820,
       },
     ]);
