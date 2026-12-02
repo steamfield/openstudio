@@ -47,18 +47,28 @@ export function Splitter({
   onCommit,
   onReset,
 }: SplitterProps) {
-  const drag = useRef<{ startX: number; startWidth: number; width: number } | null>(null);
+  const drag = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    width: number;
+  } | null>(null);
   const clamp = (width: number) => Math.round(Math.max(min, Math.min(max, width)));
 
   const onPointerDown = (event: PointerEvent<HTMLHRElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { startX: event.clientX, startWidth: value, width: value };
+    drag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: value,
+      width: value,
+    };
   };
   const onPointerMove = (event: PointerEvent<HTMLHRElement>) => {
     const current = drag.current;
-    if (!current) return;
+    if (!current || event.pointerId !== current.pointerId) return;
     const width = clamp(current.startWidth + (event.clientX - current.startX) * direction);
     if (width === current.width) return;
     current.width = width;
@@ -96,6 +106,7 @@ export function Splitter({
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
       onDoubleClick={onReset}
       style={{ gridColumn: column, gridRow: row }}
