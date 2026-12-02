@@ -109,6 +109,7 @@ Layout after phase 5:
       guards.ts                   gains the /mcp branches of the Origin and token guards (phase 1 lane a)
       mcp/server.ts               mcpRoutes(deps): the modern and legacy legs, one server per request; wiring only
       mcp/client-name.ts          the display name of the calling client, from the request
+      mcp/run.ts                  ToolContext, McpTool, RenderDeps, runTool (one mcp.log record per call)
       mcp/tools.ts                the tool list: name, description, input schema, handler; registration only
       mcp/results.ts              tool results: text, error and image blocks, editor links, writeResult
       mcp/chart-target.ts         resolveChartId, readLiveChart and saveChart: the shared read and save path
@@ -168,7 +169,7 @@ Phase 1 contracts:
     // packages/library/src/chart-link.ts (implemented)
     export function chartPath(id: string): string;   // `#/chart/${encodeURIComponent(id)}`
 
-    // apps/api/src/mcp/tools.ts (z from @hono/zod-openapi, as the boundaries plugin requires)
+    // apps/api/src/mcp/run.ts: the tool context, the runTool logging boundary, MCP_TOOL_EVENT = 'mcp.tool'
     export interface RenderDeps { measure: MeasureText; png(spec, size, dark): Uint8Array; svg(spec, size, dark): string }   // phase 4 supplies it
     export interface ToolContext {
       store: RouteStore;
@@ -180,8 +181,10 @@ Phase 1 contracts:
       openChart(): string | null;        // null until phase 5
       requestOpen(id: string): boolean;  // false until phase 5: no tab took the request
       render: RenderDeps | null;         // null until phase 4
+      call: { chartId?: string; revisionBefore?: number; revisionAfter?: number };   // filled by readLiveChart and saveChart, logged by runTool
     }
     export interface McpTool { name: string; description: string; inputSchema: z.ZodObject; handler(input: unknown, context: ToolContext): Promise<CallToolResult> }
+    // apps/api/src/mcp/tools.ts (registration only; z from @hono/zod-openapi, as the boundaries plugin requires)
     export const MCP_TOOLS: readonly McpTool[];   // all ten, with their final input schemas (id optional, image, format, dark, open); handlers stubbed
 
     // apps/api/src/mcp/results.ts (implemented)
@@ -189,7 +192,7 @@ Phase 1 contracts:
     export function operationFailure(result: Extract<OperationResult, { ok: false }>, logger: Logger, call?: { index: number; name: string }): CallToolResult;
     export function thrownFailure(error: unknown, logger: Logger): CallToolResult;   // typed refusals and SyntaxError as is; else the fixed sentence and one log line
     export function chartLinkLine(origin: string, id: string): string;   // "Editor: http://127.0.0.1:6170/#/chart/<id>"
-    export function writeResult(context: ToolContext, written: { id: string; revision: number; labels: string[]; notice?: string; project: StudioProject; image?: boolean }): CallToolResult;   // labels, notice, revision, link, report; phase 4 adds the image
+    export function writeResult(context: ToolContext, written: { id: string; revision: number; labels: string[]; notes?: string[]; project: StudioProject; image?: boolean }): CallToolResult;   // labels, notes, Chart: <id>, Revision: <n>, link, report; phase 4 adds the image
 
     // apps/api/src/mcp/chart-target.ts (implemented)
     export function resolveChartId(input: { id?: string }, context: ToolContext): string;   // throws ChartNotFoundError for a bad id; phase 5 adds the open chart
