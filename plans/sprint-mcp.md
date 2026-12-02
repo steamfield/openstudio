@@ -334,7 +334,7 @@ Scaffold (committed to the landing branch together with phase 5's, before either
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/mcp/render.ts, apps/api/src/mcp/results.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/render-regressions.test.ts, apps/api/tests/release/fonts.test.ts | contracts, packages/core/src/export-options.ts | | gpt-6.1-sol | pending | | render cases pass; report uses font metrics; the packed binary renders with fonts |
+| a | M | apps/api/src/mcp/render.ts, apps/api/src/mcp/results.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/render-regressions.test.ts, apps/api/tests/release/fonts.test.ts | contracts, packages/core/src/export-options.ts | | gpt-6.1-sol | running | foreman/mcp-p4 | render cases pass; report uses font metrics; the packed binary renders with fonts |
 
 Intent: `render.ts` builds `RenderDeps` from the font bytes; `render_chart` takes a size preset or width and height, `format` (`png` default, `svg`) and `dark`; `writeResult` attaches one PNG at the chart size unless `image: false`, so `create_chart` (phase 5's file) gets it without an edit; pictures derive from `imageSpec` (the published-output invariant); a font fallback is stated once.
 
