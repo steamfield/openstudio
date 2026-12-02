@@ -1,0 +1,162 @@
+/** The model picker over a long OpenRouter list, through the real setup card and session. */
+
+import { afterEach, expect, it, vi } from 'vitest';
+import { renderStudio } from '../test/studio';
+import { forgetKey } from './keys/vault';
+
+afterEach(async () => {
+  await forgetKey('openrouter');
+  vi.restoreAllMocks();
+});
+
+const VENDORS = ['Anthropic', 'Google', 'Mistral', 'OpenAI', 'Qwen'];
+
+/** About 300 tool-capable models, shaped like OpenRouter's /models response. */
+function longModelList() {
+  const data: unknown[] = [
+    {
+      id: 'moonshotai/kimi-k3.1-pro',
+      name: 'MoonshotAI: Kimi K3.1 Pro',
+      supported_parameters: ['tools'],
+      context_length: 262144,
+      pricing: { prompt: '0.0000006', completion: '0.0000025' },
+    },
+    {
+      id: 'anthropic/claude-sonnet-5.5',
+      name: 'Anthropic: Claude Sonnet 5.5',
+      supported_parameters: ['tools'],
+      context_length: 200000,
+      pricing: { prompt: '0.000003', completion: '0.000015' },
+    },
+    {
+      id: 'meta-llama/llama-5-scout:free',
+      name: 'Meta: Llama 5 Scout (free)',
+      supported_parameters: ['tools'],
+      context_length: 131072,
+      pricing: { prompt: '0', completion: '0' },
+    },
+    {
+      id: 'solo/one-model',
+      name: 'Solo: One Model',
+      supported_parameters: ['tools'],
+    },
+  ];
+  for (let i = 0; i < 300; i += 1) {
+    const vendor = VENDORS[i % VENDORS.length];
+    data.push({
+      id: `${vendor.toLowerCase()}/model-${i}`,
+      name: `${vendor}: Model ${i}`,
+      supported_parameters: ['tools'],
+      context_length: 32000,
+      pricing: { prompt: '0.000001', completion: '0.000002' },
+    });
+  }
+  return { data };
+}
+
+async function connectOpenRouter() {
+  const original = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (!request.url.startsWith('https://openrouter.ai/')) return original(input, init);
+    if (request.url.endsWith('/key')) return Response.json({ data: { label: 'test' } });
+    if (request.url.endsWith('/models')) return Response.json(longModelList());
+    throw new Error(`Unexpected provider request ${request.url}`);
+  });
+  const studio = await renderStudio();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await studio.getByRole('button', { name: 'Paste a key', exact: true }).click();
+  await studio.getByLabelText('OpenRouter key', { exact: true }).fill('sk-or-v1-test0000');
+  await studio.getByRole('button', { name: 'Connect', exact: true }).click();
+  const trigger = studio.getByRole('button', { name: /Model/ });
+  await expect.element(trigger).toHaveTextContent('MoonshotAI: Kimi K3.1 Pro');
+  return { studio, trigger };
+}
+
+function optionNames(listbox: ReturnType<Awaited<ReturnType<typeof renderStudio>>['getByRole']>) {
+  return listbox
+    .getByRole('option')
+    .elements()
+    .map((option) => option.querySelector('[slot="label"]')?.textContent);
+}
+
+it('groups models by vendor with tested models first and shows context and price', async () => {
+  const { studio, trigger } = await connectOpenRouter();
+  await trigger.click();
+  const listbox = studio.getByRole('listbox');
+  await expect.element(listbox).toBeVisible();
+
+  // Each section is a group named by its header.
+  const headers = listbox
+    .getByRole('group')
+    .elements()
+    .map(
+      (group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
+    );
+  expect(headers).toEqual([
+    'Tested with OpenStudio',
+    'Anthropic',
+    'Google',
+    'Mistral',
+    'OpenAI',
+    'Qwen',
+    'Other',
+  ]);
+  await expect
+    .element(listbox.getByRole('option', { name: /^MoonshotAI: Kimi K3\.1 Pro/ }))
+    .toHaveTextContent('MoonshotAI: Kimi K3.1 Pro262K · $0.60 / $2.50');
+  await expect
+    .element(listbox.getByRole('option', { name: /Claude Sonnet 5\.5/ }))
+    .toHaveTextContent('Claude Sonnet 5.5200K · $3 / $15');
+  await expect.element(studio.getByText('304 models', { exact: true })).toBeVisible();
+});
+
+it('searches by every typed word in any order and filters to free models', async () => {
+  const { studio, trigger } = await connectOpenRouter();
+  await trigger.click();
+  const listbox = studio.getByRole('listbox');
+  const search = studio.getByRole('searchbox', { name: 'Search models' });
+  await expect.element(search).toHaveFocus();
+
+  await search.fill('sonnet claude');
+  await expect.poll(() => optionNames(listbox)).toEqual(['Anthropic: Claude Sonnet 5.5']);
+  await expect.element(studio.getByText('1 model', { exact: true })).toBeVisible();
+
+  await search.fill('');
+  await studio.getByRole('radiogroup', { name: 'Show' }).getByText('Free', { exact: true }).click();
+  await expect.poll(() => optionNames(listbox)).toEqual(['Meta: Llama 5 Scout (free)']);
+});
+
+it('picks a model far down the list and starts a new conversation with it', async () => {
+  const { studio, trigger } = await connectOpenRouter();
+  await trigger.click();
+  const listbox = studio.getByRole('listbox');
+  await studio.getByRole('searchbox', { name: 'Search models' }).fill('qwen model 294');
+  await listbox.getByRole('option', { name: /Qwen: Model 294/ }).click();
+
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(trigger).toHaveTextContent('Qwen: Model 294');
+  await expect
+    .element(studio.getByRole('log').getByText('OpenRouter · qwen/model-294', { exact: true }))
+    .toBeVisible();
+});
+
+it('a click that opens the picker and Escape both keep the current model', async () => {
+  const { studio, trigger } = await connectOpenRouter();
+  await trigger.click();
+  const listbox = studio.getByRole('listbox');
+  await expect.element(listbox).toBeVisible();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(trigger).toHaveTextContent('MoonshotAI: Kimi K3.1 Pro');
+  await expect
+    .poll(() =>
+      studio
+        .getByRole('log')
+        .getByText(/^OpenRouter · /)
+        .elements()
+        .map((divider) => divider.textContent),
+    )
+    // A model change adds a divider (see the far-pick case); keeping the model adds none.
+    .toEqual([]);
+});

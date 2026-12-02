@@ -19,18 +19,33 @@
       },
       "events": [
         {
-          "frame": "{\"data\":[{\"id\":\"moonshotai/kimi-k3.1-pro\",\"name\":\"Kimi\",\"supported_parameters\":[\"tools\"]},{\"id\":\"unlisted/tool-model\",\"name\":\"Unlisted\",\"supported_parameters\":[\"tools\"]},{\"id\":\"no-tools\",\"name\":\"No tools\",\"supported_parameters\":[\"temperature\"]}]}",
+          "frame": "{\"data\":[{\"id\":\"moonshotai/kimi-k3.1-pro\",\"name\":\"Kimi\",\"supported_parameters\":[\"tools\"],\"context_length\":262144,\"pricing\":{\"prompt\":\"0.0000006\",\"completion\":\"0.0000025\"}},{\"id\":\"unlisted/tool-model\",\"name\":\"Unlisted\",\"supported_parameters\":[\"tools\"]},{\"id\":\"meta-llama/llama-5-scout:free\",\"name\":\"Meta: Llama 5 Scout (free)\",\"supported_parameters\":[\"tools\"],\"context_length\":131072,\"pricing\":{\"prompt\":\"0\",\"completion\":\"0\"}},{\"id\":\"no-tools\",\"name\":\"No tools\",\"supported_parameters\":[\"temperature\"]}]}",
           "payload": {
             "data": [
               {
                 "id": "moonshotai/kimi-k3.1-pro",
                 "name": "Kimi",
-                "supported_parameters": ["tools"]
+                "supported_parameters": ["tools"],
+                "context_length": 262144,
+                "pricing": {
+                  "prompt": "0.0000006",
+                  "completion": "0.0000025"
+                }
               },
               {
                 "id": "unlisted/tool-model",
                 "name": "Unlisted",
                 "supported_parameters": ["tools"]
+              },
+              {
+                "id": "meta-llama/llama-5-scout:free",
+                "name": "Meta: Llama 5 Scout (free)",
+                "supported_parameters": ["tools"],
+                "context_length": 131072,
+                "pricing": {
+                  "prompt": "0",
+                  "completion": "0"
+                }
               },
               {
                 "id": "no-tools",

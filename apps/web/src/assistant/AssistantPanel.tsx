@@ -8,10 +8,11 @@ import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
 import { changeSection } from '../steps/visualize/change-section';
-import { Button, Field, Notice, Select, TextField } from '../ui';
+import { Button, Field, Notice, TextField } from '../ui';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { useKeyPresent } from './key-present';
+import { ModelPicker } from './ModelPicker';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
 import { useAssistant } from './useAssistant';
@@ -207,10 +208,9 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
               disabled={view.readOnly || view.running}
             />
           ) : (
-            <Select
-              label="Model"
+            <ModelPicker
+              models={connected.models}
               value={connected.model}
-              options={connected.models.map((model) => ({ value: model.id, label: model.label }))}
               onChange={session.chooseModel}
               isDisabled={view.readOnly || view.running}
             />

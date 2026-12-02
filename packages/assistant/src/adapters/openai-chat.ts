@@ -225,15 +225,35 @@ function availableModels(payload: unknown, profile: ProviderProfile): ModelInfo[
         !(Array.isArray(model.supported_parameters) && model.supported_parameters.includes('tools'))
       )
         return [];
+      const contextLength = model.context_length;
+      const pricing = perMillion(model.pricing);
       return [
         {
           id: model.id,
           label: typeof model.name === 'string' ? model.name : model.id,
           tested: profile.id !== 'custom' && tested,
+          ...(typeof contextLength === 'number' && contextLength > 0 ? { contextLength } : {}),
+          ...(pricing ? { pricing } : {}),
         },
       ];
     })
     .sort((a, b) => Number(b.tested) - Number(a.tested));
+}
+
+/**
+ * Reads OpenRouter's per-token price strings as dollars per million tokens.
+ * Router entries list negative prices for "varies", which read as unknown.
+ */
+function perMillion(value: unknown): ModelInfo['pricing'] {
+  const pricing = fields(value);
+  const input = Number(pricing.prompt);
+  const output = Number(pricing.completion);
+  if (typeof pricing.prompt !== 'string' || typeof pricing.completion !== 'string')
+    return undefined;
+  if (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0)
+    return undefined;
+  // Rounded to a ten-thousandth of a dollar so float noise never reaches the label.
+  return { input: Math.round(input * 1e10) / 1e4, output: Math.round(output * 1e10) / 1e4 };
 }
 
 async function getPayload(

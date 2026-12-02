@@ -58,6 +58,7 @@
   --spacing-icon: var(--icon);
   --spacing-topbar: var(--topbar-h);
   --spacing-inspector: var(--inspector-w);
+  --spacing-picker: var(--picker-w);
   --spacing-desk: var(--desk-w);
   --spacing-map: var(--map-h);
 

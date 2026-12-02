@@ -582,8 +582,21 @@ it('lists OpenRouter tool-capable models with tested models first', async () => 
   vi.stubGlobal('fetch', replayJson(replay));
   const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
   await expect(client.listModels(signal())).resolves.toEqual([
-    { id: 'moonshotai/kimi-k3.1-pro', label: expect.any(String), tested: true },
-    { id: 'unlisted/tool-model', label: expect.any(String), tested: false },
+    {
+      id: 'moonshotai/kimi-k3.1-pro',
+      label: 'Kimi',
+      tested: true,
+      contextLength: 262144,
+      pricing: { input: 0.6, output: 2.5 },
+    },
+    { id: 'unlisted/tool-model', label: 'Unlisted', tested: false },
+    {
+      id: 'meta-llama/llama-5-scout:free',
+      label: 'Meta: Llama 5 Scout (free)',
+      tested: false,
+      contextLength: 131072,
+      pricing: { input: 0, output: 0 },
+    },
   ]);
 });
 

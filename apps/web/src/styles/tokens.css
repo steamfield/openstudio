@@ -100,6 +100,8 @@
   --icon: 16px;
   --topbar-h: 48px;
   --inspector-w: 320px;
+  /* The model picker's popover, wider than the dock so names and prices fit on one row. */
+  --picker-w: 400px;
   --desk-w: 1024px;
   /* A map chart's height; maps have no intrinsic height of their own. */
   --map-h: 500px;

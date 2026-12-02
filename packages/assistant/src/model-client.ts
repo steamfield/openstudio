@@ -53,6 +53,10 @@ export interface ModelInfo {
   id: string;
   label: string;
   tested: boolean;
+  /** Tokens the model accepts in one request, when the provider lists it. */
+  contextLength?: number;
+  /** US dollars per million input and output tokens, when the provider lists them. */
+  pricing?: { input: number; output: number };
 }
 
 /** Seam between the assistant reply loop and a single model provider's wire format. */
