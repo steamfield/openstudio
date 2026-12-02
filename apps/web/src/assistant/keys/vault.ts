@@ -40,6 +40,7 @@ interface EncryptedKey {
   iv: Uint8Array<ArrayBuffer>;
   ciphertext: ArrayBuffer;
   baseUrl?: string;
+  email?: string;
 }
 
 interface KeyDatabase extends DBSchema {
@@ -53,7 +54,7 @@ const MINIMUM_LABEL_LENGTH = 12;
 const STORAGE_UNAVAILABLE =
   'This browser can’t remember keys here. Keep the key for this tab only.';
 const SHARED_ORIGIN = 'This address is shared with other sites, so keys can’t be remembered here.';
-const OPENDATA_KEY_FORMAT = /^od_live_[A-Za-z0-9]{32}$/;
+export const OPENDATA_KEY_FORMAT = /^od_live_[A-Za-z0-9]{32}$/;
 const NOT_AN_OPENDATA_KEY = 'That doesn’t look like an OpenData key. It starts with od_live_.';
 const sessionKeys = new Map<ProviderId, KeptKey>();
 let sessionOpenDataKey: KeptOpenDataKey | null = null;
@@ -230,7 +231,7 @@ export async function getKey(provider: ProviderId): Promise<KeptKey | null> {
 }
 
 async function rememberKey(
-  identity: Pick<EncryptedKey, 'provider' | 'label' | 'baseUrl'>,
+  identity: Pick<EncryptedKey, 'provider' | 'label' | 'baseUrl' | 'email'>,
   key: string,
 ): Promise<void> {
   await withDatabase(async (db) => {
@@ -313,6 +314,7 @@ export async function keyLines(): Promise<KeyLine[]> {
 
 /** Describes the kept OpenData key without exposing it. */
 export interface OpenDataKeyLine {
+  email?: string;
   label: string;
   remembered: boolean;
 }
@@ -328,14 +330,18 @@ type KeptOpenDataKey = OpenDataKeyLine & { key: string };
  */
 export async function keepOpenDataKey(
   key: string,
-  options: { remember: boolean; hostname?: string },
+  options: { remember: boolean; hostname?: string; email?: string },
 ): Promise<OpenDataKeyLine> {
   const trimmed = typeof key === 'string' ? key.trim() : '';
   if (!OPENDATA_KEY_FORMAT.test(trimmed)) throw new KeyStorageError(NOT_AN_OPENDATA_KEY);
   checkRememberAllowed(options);
-  const line = { label: keyLabel(trimmed), remembered: options.remember };
+  const line = {
+    label: keyLabel(trimmed),
+    remembered: options.remember,
+    ...(options.email ? { email: options.email } : {}),
+  };
   if (options.remember) {
-    await rememberKey({ provider: OPENDATA_RECORD, label: line.label }, trimmed);
+    await rememberKey({ provider: OPENDATA_RECORD, label: line.label, email: line.email }, trimmed);
     sessionOpenDataKey = null;
   } else {
     sessionOpenDataKey = { ...line, key: trimmed };
@@ -354,7 +360,14 @@ export async function getOpenDataKey(): Promise<KeptOpenDataKey | null> {
     () => withDatabase((db) => readRememberedKey(db, OPENDATA_RECORD)),
     null,
   );
-  return remembered && { label: remembered.record.label, remembered: true, key: remembered.key };
+  return (
+    remembered && {
+      label: remembered.record.label,
+      remembered: true,
+      key: remembered.key,
+      ...(remembered.record.email ? { email: remembered.record.email } : {}),
+    }
+  );
 }
 
 /**

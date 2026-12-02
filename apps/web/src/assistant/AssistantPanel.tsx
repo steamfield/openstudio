@@ -8,6 +8,7 @@ import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
 import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
+import { useConnectOpenData } from '../opendata/useConnectOpenData';
 import { changeSection } from '../steps/visualize/change-section';
 import { Button, Field, Menu, Notice, TextField } from '../ui';
 import { Composer } from './Composer';
@@ -44,6 +45,20 @@ export default function AssistantPanel({
   useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const keyPresent = useKeyPresent();
   const editor = useEditor();
+  const openData = useConnectOpenData({
+    resume: view.findData
+      ? { surface: 'chart', chartId: editor.chartId, request: view.findData.request }
+      : undefined,
+    save: () => editor.commandDeps.chart?.flush() ?? Promise.resolve(true),
+    onReturn(resume) {
+      if (resume.surface === 'chart' && resume.chartId === editor.chartId)
+        session.findData(resume.request);
+    },
+    onConnected(resume) {
+      if (resume?.surface === 'chart' && resume.chartId === editor.chartId)
+        session.findData(resume.request);
+    },
+  });
   const [draft, setDraft] = useState('');
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const [checks, setChecks] = useState<string[]>();
@@ -229,8 +244,20 @@ export default function AssistantPanel({
       </header>
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
+      {(connecting || !view.findData) && (
+        <>
+          {openData.error && <Notice tone="danger" title={openData.error} />}
+          {openData.notice && <p className="type-body p-3 text-muted">{openData.notice}</p>}
+          {openData.finishing ? (
+            <p className="type-body p-3 text-muted">Finishing OpenData connection</p>
+          ) : (
+            openData.success && <p className="type-body p-3 text-muted">{openData.success}</p>
+          )}
+        </>
+      )}
       {!connecting && view.findData && (
         <FindDataPanel
+          openData={openData}
           view={view}
           session={session}
           changing={changing}

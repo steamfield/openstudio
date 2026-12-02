@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 
-const entries = ['index.html', 'openrouter-callback.html'];
+const entries = ['index.html', 'openrouter-callback.html', 'opendata-callback.html'];
 const pages = 'https://example.github.io/openstudio';
 const script = resolve(import.meta.dirname, '../../../..', 'scripts/verify-pages-build.sh');
 const policy = (url: string) =>
@@ -30,12 +30,12 @@ function trees() {
     verify: () => spawnSync('bash', [script, tested, built, pages], { encoding: 'utf8' }),
   };
 }
-it('accepts CSP-only differences in both HTML entries', () => {
+it('accepts CSP-only differences in all HTML entries', () => {
   const { verify } = trees();
   const result = verify();
   expect({ status: result.status, stdout: result.stdout, stderr: result.stderr }).toEqual({
     status: 0,
-    stdout: `${policy(pages)}\n${policy(pages)}\n`,
+    stdout: entries.map(() => `${policy(pages)}\n`).join(''),
     stderr: '',
   });
 });

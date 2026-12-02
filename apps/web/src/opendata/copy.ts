@@ -46,3 +46,6 @@ export function searchingOpenDataCopy(queries: readonly string[]): string {
   return `Searching OpenData for “${queries.join(', ')}”`;
 }
 export const READING_DATASET_COPY = 'Reading the dataset details';
+
+/** A refused consent is an outcome, not a connection failure. */
+export const CONNECT_DENIED_COPY = 'OpenData wasn’t connected.';

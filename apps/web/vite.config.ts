@@ -58,6 +58,7 @@ export default defineConfig({
       input: {
         main: resolve(root, 'index.html'),
         openrouterCallback: resolve(root, 'openrouter-callback.html'),
+        opendataCallback: resolve(root, 'opendata-callback.html'),
       },
     },
   },

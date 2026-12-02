@@ -10,7 +10,7 @@ import {
   type OpenDataClient,
   OpenDataError,
 } from './client';
-import { OPENDATA_EXPIRED_COPY, SIGN_UP_URL, UNREACHABLE_COPY } from './copy';
+import { OPENDATA_EXPIRED_COPY, UNREACHABLE_COPY } from './copy';
 
 /** How many datasets a search asks for and shows. */
 const RESULT_LIMIT = 3;
@@ -21,7 +21,7 @@ export type SearchStatus =
   | { kind: 'searching' }
   | { kind: 'found'; lastFreeSearch: boolean }
   | { kind: 'noMatch' }
-  | { kind: 'signupRequired'; signupUrl: string }
+  | { kind: 'signupRequired' }
   | { kind: 'failed'; message: string };
 
 /** The cards on show and the search text that found them. */
@@ -67,8 +67,7 @@ function foundStatus(found: DiscoverResult, searchedWithKey: boolean): SearchSta
 /** The status a failed search shows: OpenData's own words where they help the author. */
 function failureStatus(cause: unknown): SearchStatus {
   if (!(cause instanceof OpenDataError)) return { kind: 'failed', message: UNREACHABLE_COPY };
-  if (cause.kind === 'signupRequired')
-    return { kind: 'signupRequired', signupUrl: cause.signupUrl ?? SIGN_UP_URL };
+  if (cause.kind === 'signupRequired') return { kind: 'signupRequired' };
   if (cause.kind === 'network' || cause.kind === 'unavailable')
     return { kind: 'failed', message: UNREACHABLE_COPY };
   return { kind: 'failed', message: cause.message };
@@ -117,11 +116,13 @@ export function useDatasetSearch(client: OpenDataClient) {
   const [status, setStatus] = useState<SearchStatus>({ kind: 'idle' });
   const [shown, setShown] = useState<ShownResults>({ question: '', datasets: [] });
   const inFlight = useRef<AbortController | null>(null);
+  const lastQuestion = useRef('');
   useEffect(() => () => inFlight.current?.abort(), []);
 
   async function search(text: string) {
     const question = text.trim();
     if (!question) return;
+    lastQuestion.current = question;
     inFlight.current?.abort();
     const controller = new AbortController();
     inFlight.current = controller;
@@ -151,5 +152,5 @@ export function useDatasetSearch(client: OpenDataClient) {
     }
   }
 
-  return { hasKey, status, shown, search };
+  return { hasKey, status, shown, search, lastQuestion, connected: () => setHasKey(true) };
 }
