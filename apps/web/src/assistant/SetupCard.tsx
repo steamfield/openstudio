@@ -18,7 +18,7 @@ const EXPIRY_OPTIONS = [1, 7, 30, 90, 180, 365].map((days) => ({
  * browser, `reconnect` asks again once it has been connected before, and `change` picks a new
  * provider while the current one stays connected.
  */
-export type SetupIntro = 'first' | 'reconnect' | 'change';
+export type SetupIntro = 'first' | 'reconnect' | 'change' | 'findData';
 
 /** Renders first-run, waiting, pasted-key and endpoint setup states. */
 export function SetupCard({
@@ -72,7 +72,7 @@ export function SetupCard({
     </Button>
   );
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className={intro === 'findData' ? 'flex flex-col gap-3' : 'flex flex-col gap-3 p-3'}>
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
       {signIn.waiting ? (
         <>
@@ -117,7 +117,7 @@ export function SetupCard({
                 Cancel
               </Button>
             </div>
-          ) : (
+          ) : intro === 'reconnect' ? (
             <div className="flex flex-col gap-1">
               <h3 className="type-label-strong text-ink">Connect again</h3>
               <p className="type-caption text-muted">
@@ -125,7 +125,13 @@ export function SetupCard({
                 without one.
               </p>
             </div>
-          )}
+          ) : onCancel ? (
+            <div className="self-start">
+              <Button variant="text" onPress={onCancel} isDisabled={checking}>
+                Cancel
+              </Button>
+            </div>
+          ) : null}
           <div className="flex gap-3">
             <div className="w-24">
               <Field label="Spend limit" layout="stack">

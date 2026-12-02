@@ -26,7 +26,7 @@ export interface Token {
 }
 
 const WORD_CHARACTER = /[\w$./:-]/;
-const OPERATOR_CHARACTER = /[^\s\w$./:'"(),;-]/;
+const OPERATOR_CHARACTER = /[^\s\w$./:'"(),;?-]/;
 
 const PUNCTUATION: Record<string, TokenKind> = {
   '(': 'open',
@@ -105,6 +105,7 @@ function readToken(sql: string, start: number): { kind: TokenKind; end: number }
   const character = sql[start];
   if (character === "'") return { kind: 'string', end: endOfQuoted(sql, start) };
   if (character === '"') return { kind: 'quoted', end: endOfQuoted(sql, start) };
+  if (character === '?') return { kind: 'operator', end: start + 1 };
   const punctuation = PUNCTUATION[character];
   if (punctuation) return { kind: punctuation, end: start + 1 };
   if (WORD_CHARACTER.test(character))
