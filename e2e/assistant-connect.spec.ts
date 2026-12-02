@@ -74,13 +74,24 @@ test('a shared github.io origin disables Remember and explains why', async ({ ba
     ],
     { stdio: 'ignore' },
   );
+  const address = new URL(baseURL);
+  address.protocol = 'https:';
+  address.hostname = 'assistant-review.github.io';
   const proxy = createServer(
     { key: await readFile(key), cert: await readFile(cert) },
     async (request, response) => {
       try {
         const upstream = await fetch(new URL(request.url ?? '/', baseURL));
-        response.writeHead(upstream.status, Object.fromEntries(upstream.headers));
-        response.end(Buffer.from(await upstream.arrayBuffer()));
+        const body = Buffer.from(await upstream.arrayBuffer());
+        const html = upstream.headers.get('content-type')?.includes('text/html');
+        // A Pages build names its own URL as the script source; a base-path test build
+        // names the local server, so rewrite it to this origin as that build would.
+        const served = html ? Buffer.from(body.toString().replaceAll(baseURL, address.href)) : body;
+        const headers = Object.fromEntries(upstream.headers);
+        delete headers['content-length'];
+        delete headers['content-encoding'];
+        response.writeHead(upstream.status, headers);
+        response.end(served);
       } catch (cause) {
         response.writeHead(502);
         response.end(cause instanceof Error ? cause.name : 'Proxy failed');
@@ -91,9 +102,6 @@ test('a shared github.io origin disables Remember and explains why', async ({ ba
     await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
     const bound = proxy.address();
     if (!bound || typeof bound === 'string') throw new Error('The TLS proxy did not bind.');
-    const address = new URL(baseURL);
-    address.protocol = 'https:';
-    address.hostname = 'assistant-review.github.io';
     address.port = String(bound.port);
     const browser = await chromium.launch({
       args: ['--host-resolver-rules=MAP assistant-review.github.io 127.0.0.1', '--no-proxy-server'],
