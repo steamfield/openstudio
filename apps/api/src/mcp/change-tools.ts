@@ -2,15 +2,14 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { callRef } from '@openstudio/core/assistant/call-ref';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import type { ChartRef } from '@openstudio/core/chart-ref';
-import { importDelimited, MAX_IMPORT_BYTES } from '@openstudio/core/document';
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
+import { importDelimited } from '@openstudio/core/document';
+import { ProjectFormatError } from '@openstudio/core/errors';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import {
   readBoolean,
   readNumber,
   readObject,
   readOptional,
-  readRows,
   readString,
 } from '@openstudio/core/operations/define';
 import {
@@ -23,6 +22,7 @@ import type { StudioProject } from '@openstudio/core/project';
 import { StaleWriteError } from '@openstudio/library/errors';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { operationFailure, writeResult } from './results';
+import { rowsText } from './rows-csv';
 import type { ToolContext } from './run';
 
 interface AppliedChange {
@@ -79,7 +79,10 @@ export async function applyAndSave(
   for (let attempt = 0; ; attempt++) {
     const current = await readLiveChart(context, id);
     if (options.revision !== undefined && options.revision !== current.revision)
-      throw new StaleWriteError('This chart was changed in another tab.', current.record.meta);
+      throw new StaleWriteError(
+        `This chart is at revision ${current.revision}, not ${options.revision}. Read it again with read_chart before changing it.`,
+        current.record.meta,
+      );
     const applied = applyCalls(current.project, calls, operationContext);
     if (!applied.ok) return applied;
     try {
@@ -150,50 +153,6 @@ export async function changeChart(input: unknown, context: ToolContext): Promise
   }
 }
 
-function checkCsvBytes(bytes: number): void {
-  if (bytes > MAX_IMPORT_BYTES)
-    throw new ImportRefusedError(
-      'Replacement rows expand beyond the 5 MB import limit. Use fewer columns or rows.',
-    );
-}
-
-function quotedCell(value: unknown, budget: { bytes: number }): string {
-  if (
-    value !== undefined &&
-    value !== null &&
-    typeof value !== 'string' &&
-    typeof value !== 'number' &&
-    typeof value !== 'boolean'
-  )
-    throw new OperationInputError('“rows” cells must be text, numbers, booleans or null.');
-  const text = String(value ?? '');
-  if (text === '') return '';
-  // The importer also sniffs tabs and semicolons as delimiters in headings.
-  const quoted = /[",;\t\r\n]/.test(text);
-  budget.bytes += new Blob([text]).size + (quoted ? 2 : 0);
-  for (let index = text.indexOf('"'); index !== -1; index = text.indexOf('"', index + 1))
-    budget.bytes++;
-  checkCsvBytes(budget.bytes);
-  return quoted ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-/** Bound sparse-row expansion before allocating the rectangular CSV. */
-function rowsText(input: unknown): string {
-  const rows = readRows(input, 'rows');
-  const columns = [...new Set(rows.flatMap(Object.keys))];
-  const budget = {
-    bytes: (rows.length + 1) * Math.max(0, columns.length - 1) + rows.length,
-  };
-  checkCsvBytes(budget.bytes);
-  const quote = (value: unknown) => quotedCell(value, budget);
-  return [
-    columns.map(quote).join(','),
-    ...rows.map((row) =>
-      columns.map((key) => quote(Object.hasOwn(row, key) ? row[key] : undefined)).join(','),
-    ),
-  ].join('\n');
-}
-
 /** Source replacement is intentionally separate from the assistant's exposed calls. */
 export async function replaceData(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
@@ -202,7 +161,7 @@ export async function replaceData(input: unknown, context: ToolContext): Promise
     const id = resolveChartId({ id: readOptional(value, 'id', readString) }, context);
     if ((value.csv === undefined) === (value.rows === undefined))
       throw new OperationInputError('Supply exactly one of csv or rows.');
-    const text = value.csv === undefined ? rowsText(value) : readString(value, 'csv');
+    const text = value.csv === undefined ? rowsText(value.rows) : readString(value, 'csv');
     const imported = importDelimited(text);
     const explicit = readOptional(value, 'mapping', readObject) ?? {};
     const mapping = Object.fromEntries([

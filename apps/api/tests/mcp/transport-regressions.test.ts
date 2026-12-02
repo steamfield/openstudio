@@ -10,7 +10,7 @@ import { createLogger } from '../../src/logging';
 import { parseLocalArgs, startLines, UsageError } from '../../src/main';
 import { clientName } from '../../src/mcp/client-name';
 import { startServer } from '../../src/server';
-import { mcpTestApp, TOOL_NAMES } from '../helpers/mcp-client';
+import { failingReadStore, mcpTestApp, TOOL_NAMES } from '../helpers/mcp-client';
 import { processHarness } from '../helpers/process';
 
 test('legacy GET on the localhost MCP endpoint is a method refusal without an editor redirect', async () => {
@@ -121,7 +121,7 @@ test.each([
     },
     onError: (cause, name) => errors.push([name, cause]),
   });
-  const fixture = mcpTestApp();
+  const fixture = mcpTestApp({ store: failingReadStore() });
   const app = createApp({
     mode: 'local',
     folder,

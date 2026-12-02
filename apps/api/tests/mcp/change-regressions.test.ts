@@ -149,9 +149,7 @@ test.each([
       arguments: { id: 'chart-1', rows },
     });
     expect({ content: result.content, isError: result.isError }).toEqual({
-      ...textResult(
-        'Replacement rows expand beyond the 5 MB import limit. Use fewer columns or rows.',
-      ),
+      ...textResult('These rows come to more than 5 MB as CSV. Send fewer rows or columns.'),
       isError: true,
     });
     expect(await store.get('chart-1')).toEqual(before);

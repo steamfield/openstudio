@@ -1,7 +1,14 @@
 import { expect, test } from 'bun:test';
 import { z } from '@hono/zod-openapi';
 import { MCP_TOOLS } from '../../src/mcp/tools';
-import { ENVELOPE, MCP_HEADERS, mcpClient, mcpTestApp, TOOL_NAMES } from '../helpers/mcp-client';
+import {
+  ENVELOPE,
+  failingReadStore,
+  MCP_HEADERS,
+  mcpClient,
+  mcpTestApp,
+  TOOL_NAMES,
+} from '../helpers/mcp-client';
 
 test.each([
   'modern',
@@ -126,9 +133,9 @@ test.each([
   'modern',
   'legacy',
 ] as const)('%s thrown handler is a tool error, never a protocol error', async (era) => {
-  const { client, records } = await mcpClient({ era });
+  const { client, records } = await mcpClient({ era, store: failingReadStore() });
   try {
-    expect(await client.callTool({ name: 'list_charts', arguments: {} })).toEqual({
+    expect(await client.callTool({ name: 'read_chart', arguments: { id: 'chart-1' } })).toEqual({
       ...(era === 'modern'
         ? {
             _meta: {
@@ -149,7 +156,7 @@ test.each([
         msg: 'mcp.tool',
         event: 'mcp.tool',
         requestId: expect.any(String),
-        tool: 'list_charts',
+        tool: 'read_chart',
         client: era === 'modern' ? 'test' : 'An agent',
         era,
         chartId: null,
@@ -160,6 +167,19 @@ test.each([
         durationMs: expect.any(Number),
         resultChars: 65,
         imageBytes: 0,
+      },
+    ]);
+    expect(records.filter((record) => record.level === 'error')).toEqual([
+      {
+        level: 'error',
+        time: expect.any(String),
+        requestId: expect.any(String),
+        msg: 'MCP tool failed',
+        cause: {
+          type: 'Error',
+          message: 'Injected store read failure',
+          stack: expect.any(String),
+        },
       },
     ]);
     expect(records.filter((record) => record.msg === 'MCP protocol error')).toEqual([]);
