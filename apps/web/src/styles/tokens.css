@@ -113,6 +113,10 @@
   --duration-fast: 120ms;
   --duration: 160ms;
   --duration-slow: 200ms;
+  /* How long a field the assistant just changed holds its flash before fading. */
+  --change-hold: 1s;
+  /* One cycle of the working indicator's pulse. */
+  --pulse: 1.2s;
 }
 
 /*

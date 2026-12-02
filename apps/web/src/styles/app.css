@@ -163,6 +163,67 @@
   }
 }
 
+/*
+ * The three opacity moves DESIGN.md rule 6 allows. Each runs only when the
+ * reader has not asked for reduced motion, so the end state shows at once.
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes change-flash {
+  0%,
+  80% {
+    background-color: var(--color-accent-wash);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+/* A chat entry or status that arrives during the session. */
+@utility fade-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fade-in var(--duration-slow) var(--ease) backwards;
+  }
+}
+
+/* One dot of the working indicator; siblings start a third of a cycle apart. */
+@utility pulse-dot {
+  opacity: 0.35;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pulse-dot var(--pulse) ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: calc(var(--pulse) / 6);
+    }
+
+    &:nth-child(3) {
+      animation-delay: calc(var(--pulse) / 3);
+    }
+  }
+}
+
+/* A field the assistant just changed: an accent-wash fill held, then faded. */
+@utility change-flash {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: change-flash calc(var(--change-hold) + var(--duration-slow)) var(--ease);
+  }
+}
+
 /* The desk beside the docked inspector. */
 @utility grid-cols-desk {
   grid-template-columns: minmax(0, 1fr) var(--spacing-inspector);

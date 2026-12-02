@@ -21,12 +21,12 @@ The design system artifact is the source. When a token changes there, `src/style
 
 The chrome is set the way a newspaper's graphics desk sets a page: ink rules and hairlines carry the structure, a serif sets the headlines, corners are square.
 
-1. The chart is the only colored object. Chrome is `canvas`, `panel`, `ink` and rules. `accent` is the single chrome color and marks four things: keyboard focus, the one primary button, the current tab or selected option, and selection handles drawn over the chart.
+1. The chart is the only colored object. Chrome is `canvas`, `panel`, `ink` and rules. `accent` is the single chrome color and marks four things: keyboard focus, the one primary button, the current tab or selected option, and selection handles drawn over the chart. `accent-wash` also flashes behind an inspector field for a moment after the assistant changes it.
 2. Structure comes from rules, never from boxes. Panels dock to the window edge and meet at a 1px rule. Use `line-strong` where a region begins (under the top bar, under a tab row, under a table header, beside the inspector) and `line` between items inside a region. No cards, no panel shadows, no tinted section backgrounds.
 3. Headlines are serif and everything else is sans. Newsreader sets page titles, dialog titles and the dropzone heading. The inspector, menus and controls are Schibsted Grotesk. Numbers in the data grid, number inputs, format strings and code are IBM Plex Mono.
 4. The chrome font is never the chart font. Charts render in their theme's font (Inter in the default theme), so an author can tell tool text from chart text at a glance.
 5. Controls are dense and square. Every control is `control-h` (28px) tall with `body` text and `radius-xs` corners. On touch screens the same controls are `control-h-touch` (44px). The smallest text anywhere is `caption` (11px).
-6. Motion shows continuity only. 120 to 200ms ease-out on color, border and the section caret. No springs, no entrance animation, no blur. Chart animation belongs to the chart.
+6. Motion shows continuity only. 120 to 200ms ease-out on color, border and the section caret. No springs, no blur, no slides and no transforms. Chart animation belongs to the chart. Three opacity moves are allowed, all off under reduced motion: a chat entry added during the session and the preview of an assistant change fade in over `duration-slow`; the assistant's working indicator pulses three dots; a field the assistant just changed holds an `accent-wash` fill for about a second and fades it over `duration-slow`.
 
 ## Tokens
 
@@ -48,6 +48,9 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | `option-row` | A menu or listbox row with its focused fill and accent leading rule |
 | `transition-chrome` | The `duration-fast` ease-out transition on color, fill and edge, off under reduced motion |
 | `grid-cols-desk` | The desk beside the docked inspector |
+| `fade-in` | The 200ms opacity entrance of a new chat entry or status, off under reduced motion |
+| `pulse-dot` | One dot of the three-dot working indicator, off under reduced motion |
+| `change-flash` | The held and faded `accent-wash` fill on a field the assistant just changed, off under reduced motion |
 
 ### Color
 
@@ -63,7 +66,7 @@ A class string that three or more files need becomes a shared `@utility` in `src
 | `line-strong` | `#101010` | `#f2f2ee` | Ink rules where a region begins; the edge of buttons, popovers and dialogs |
 | `accent` | `#07798d` | `#22d3ee` | Focus, the primary button, the current tab, the selected option, on-canvas handles |
 | `accent-ink` | `#ffffff` | `#0e0f10` | Text and icons on an accent fill |
-| `accent-wash` | `#e1eff1` | `#112e34` | A selected range of grid cells; selected text |
+| `accent-wash` | `#e1eff1` | `#112e34` | A selected range of grid cells; selected text; the brief flash on a field the assistant just changed |
 | `danger` | `#b42318` | `#ff9a8f` | Error text and the edge of an invalid input, always beside a word or icon |
 | `warning` | `#8a5a00` | `#f0bf5f` | Warning text and the unpublished-changes badge, always beside a word |
 
@@ -122,13 +125,13 @@ Set numbers that line up in columns in `type-data`. Do not turn on tabular figur
 
 ## Layout
 
-The window is three docked regions: a top bar on a `line-strong` rule, the desk, and the inspector behind a `line-strong` rule. The desk is `panel`. The chart sits on it as a sheet of `canvas` with a `line` hairline, because that surface is a preview of a page.
+The window is a top bar on a `line-strong` rule over the desk and up to two docked panels, the inspector and the assistant, each behind a `line-strong` rule. The desk is `panel`. The chart sits on it as a sheet of `canvas` with a `line` hairline, because that surface is a preview of a page.
 
 The editor is built for laptop screens and wider; below 1024px the window scrolls sideways.
 
-The top bar holds the mark and name, the chart's title as a document menu, the save state, the three steps, and the Assistant button. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
+The top bar holds the mark and name, the chart's title as a document menu, the save state, the three steps, the Assistant and Inspector buttons, and the Layout menu. Each screen has one primary button. In the editor that is "Proceed" at the foot of the inspector; exporting and publishing live in the Publish step.
 
-The assistant docks left of the desk at 1440 px and wider and takes the inspector’s column below that, separated by a `line-strong` rule.
+Each panel docks to the left or right edge, as the author chooses in the Layout menu; when both share an edge the assistant is outermost. The inspector can be hidden. Both panels show while the desk keeps at least 560px; below that the open assistant takes the inspector's place. A panel's width is the author's, set with a splitter on its desk-facing edge, and the panel preferences are kept in the browser, not the chart.
 
 The section rule with ticks (`.os-rule-axis`) may open a page-level section such as the library's list. Use it at most once per page and never in the inspector.
 
@@ -176,6 +179,11 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Palette picker | Select whose trigger and options show a strip of up to 7 swatches and the palette name (Pickers board) |
 | Color field swatches | Theme colors as a “Palette colors” group of pressed-state swatch buttons below the hue slider |
 | Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |
+| Splitter | A `separator` on a panel's desk-facing edge: the panel's 1px `line-strong` rule with an 8px hit area and a `col-resize` cursor, `focus-ring-inset` on focus. Arrow keys step 16px (64px with Shift), Home and End go to the limits, a double-click restores the default width |
+| Model picker | A select whose popover holds a search field, an All or Free segmented control with a count, and a sectioned list: tested models first, then one section per vendor. Each row shows the model's name in `ink` and its context and price in `muted` `type-data` at the end. While a search is typed the list is flat and each row keeps its vendor |
+| Chat turn | The author's request sits right-aligned in a `panel` fill with `radius-xs`, at most 85% of the log's width. The reply is plain `ink` text on `canvas`, with no caption, followed by its changes. A working reply shows three pulsing dots and the status of a slow step in `muted` |
+| Chat error | An inline notice under whatever the reply wrote: the `danger` title in plain words, a `muted` line on what was kept, a Details disclosure holding the exact message, and its retry buttons |
+| Disclosure | A text button with a caret that shows or hides detail below it. Use it in place of a native `<details>` |
 | Grid list | Single-selection rows that each hold a row action: hairline-separated `option-row`s, the selected row with the accent leading rule, and a square ghost More button (`overflow` icon, `aria-label` "More for <row name>") at the row's end, reached with the Right arrow, that opens a `Menu`. Use it in place of a listbox when a row needs its own button |
 
 A label that does not fit a 28px control truncates with an ellipsis and shows the full text on hover. The fix is a shorter label.
@@ -208,11 +216,11 @@ Reviewers check a diff against this list. Items marked `design-rules` are checke
 | Hard-code a pixel font size outside the tokens | `design-rules` |
 | Use a Tailwind arbitrary color or font size (`bg-[#…]`, `text-[13px]`), or an opacity modifier on a color (`bg-ink/40`) | `design-rules`. Add a token instead |
 | Read a token or `calc` in an arbitrary class value (`grid-cols-[…var(--…)]`) | `design-rules`. Use the theme's utility, `--spacing()` or a shared `@utility` |
-| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color and the paper's width |
+| Set a `style` prop for anything but a runtime value | `design-rules`. Only the swatch's color, the paper's width, and the author-set panel widths and the editor grid's columns |
 | Use a native `<select>`, `<details>`, color, range or file input | `design-rules`. Dropzone's hidden file input behind its button is allowed |
 | Use an arrow or other unicode character as an icon, or add an arrow to a label | `design-rules` |
 | Write an uppercase or letter-spaced label | `design-rules` for uppercase; review for letter spacing |
-| Animate with a spring, blur a backdrop or animate an entrance | `design-rules` for springs and backdrop blur; review for entrances |
+| Animate with a spring, blur a backdrop or animate an entrance | `design-rules` for springs and backdrop blur; review for entrances. The three opacity moves in rule 6 are the only exceptions |
 | Set chrome in the chart font | `design-rules`. `font-chart` appears only on the element OpenChart renders into |
 | Give a panel a shadow, a tint, a rounded corner or a floating card | Review. A shadow appears only as the `shadow-overlay` utility, through `overlay-frame` |
 | Use `accent` for decoration, for a second button on a screen, or for a status | Review |
