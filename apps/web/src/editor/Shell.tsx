@@ -8,6 +8,7 @@ import { readSessionItem } from '../shared/session-storage';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
+import { changeSection } from '../steps/visualize/change-section';
 import { classes, Splitter } from '../ui';
 import { Canvas } from './Canvas';
 import { EditorNotice } from './EditorNotice';
@@ -176,27 +177,38 @@ function PanelSplitter({
         onLive({ [field]: undefined });
       }}
       onReset={() => {
-        writeLayout({ [field]: DEFAULT_PANEL_WIDTH });
+        // The default can exceed what the other panel leaves; a wider reset would displace it.
+        writeLayout({
+          [field]: Math.max(MIN_PANEL_WIDTH, Math.min(DEFAULT_PANEL_WIDTH, place.maxWidth)),
+        });
         onLive({ [field]: undefined });
       }}
     />
   );
 }
 
-/** Reopens a hidden inspector when the author asks for a part of it: a change row or a chart part. */
-function useRevealOnRequest(): void {
-  const { state } = useEditor();
-  const markedKey = state.markedChange?.key;
+/**
+ * Reopens a hidden inspector when the author asks for a part of it: a chart part, or a change row
+ * whose control is on a Visualize tab. A change to the data or recipe opens the Data step instead.
+ */
+function useRevealOnRequest(showInspector: () => void): void {
+  const { state, spec } = useEditor();
+  const marked = state.markedChange;
+  const markedOnVisualize =
+    marked !== null && changeSection(marked.operation, spec)?.route?.name === 'visualize';
+  const revealKey = markedOnVisualize ? marked.key : undefined;
   const selectedPart = state.selectedPart;
+  const latestShow = useRef(showInspector);
+  latestShow.current = showInspector;
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    if ((markedKey !== undefined || selectedPart) && readLayout().inspectorHidden)
-      writeLayout({ inspectorHidden: false });
-  }, [markedKey, selectedPart]);
+    if ((revealKey !== undefined || selectedPart) && readLayout().inspectorHidden)
+      latestShow.current();
+  }, [revealKey, selectedPart]);
 }
 
 /** Drops the fields a settled drag cleared, so the stored width shows again. */
@@ -213,7 +225,6 @@ export function Shell(): JSX.Element {
     useAssistantDisclosure();
   // Start the shared presence read before contextual actions mount.
   useKeyPresent();
-  useRevealOnRequest();
   const stored = useLayoutPrefs();
   const [live, setLive] = useState<Partial<LayoutPrefs>>({});
   const prefs = { ...stored, ...withoutUnset(live) };
@@ -223,11 +234,7 @@ export function Shell(): JSX.Element {
     setLive((current) => ({ ...current, ...change }));
   const isData = route.name === 'data';
   const isViewer = state.access === 'viewer';
-  const toggleInspector = () => {
-    if (layout.aside) {
-      writeLayout({ inspectorHidden: true });
-      return;
-    }
+  const showInspector = () => {
     writeLayout({ inspectorHidden: false });
     // The assistant gives up its room when both panels don't fit.
     const shown = frameLayout({
@@ -237,6 +244,11 @@ export function Shell(): JSX.Element {
       step: route.name,
     });
     if (shown.displaced) closeAssistant();
+  };
+  useRevealOnRequest(showInspector);
+  const toggleInspector = () => {
+    if (layout.aside) writeLayout({ inspectorHidden: true });
+    else showInspector();
   };
   return (
     <div className={FRAME_CLASSES} style={{ gridTemplateColumns: layout.template }}>
