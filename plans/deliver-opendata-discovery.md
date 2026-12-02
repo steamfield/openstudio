@@ -124,6 +124,8 @@ export function forgetOpenDataKey(): Promise<void>
 
 ### Phase 1: search on #/new, the find-data engine (MVP)
 
+Scaffold: 88d60b5
+
 Demo: `bun run dev`, open `#/new`, search "rent by state" with `VITE_OPENDATA_API_URL` pointed at a local OpenData backend (or watch `bun run test -- apps/web/src/opendata`): cards appear, the cap caption and sign-up prompt show on the faked 429, and a card opens an empty chart on Data. The loop and tools are exercised by their tests.
 
 Test cases:
@@ -140,10 +142,10 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-find-data-regressions.test.ts | contracts, packages/assistant/src/loop-candidates.test.ts | packages/assistant/src/loop-find-data.test.ts | opus | pending | | loop tests pass |
-| b | M | packages/core/src/opendata/query-outline.ts, packages/core/src/project-format/data-origin.ts, packages/core/src/project-format/fields.ts, packages/core/src/opendata/core-opendata-regressions.test.ts | contracts, packages/core/src/project-format/column-meta.ts | packages/core/src/opendata/query-outline.test.ts, packages/core/src/project-format/data-origin.test.ts | sonnet | pending | | core tests pass |
-| c | M | apps/web/src/opendata/FindDataSection.tsx, apps/web/src/opendata/DatasetCard.tsx, apps/web/src/opendata/pending-chart.ts, apps/web/src/library/NewChartScreen.tsx, apps/web/src/opendata/find-data-section-regressions.browser.test.tsx | contracts, apps/web/src/library/NewChartScreen.tsx, DESIGN.md | apps/web/src/opendata/find-data-section.browser.test.tsx | opus | pending | | #/new tests pass |
-| d | M | apps/web/src/opendata/tools.ts, apps/web/src/opendata/rows.ts, apps/web/src/assistant/keys/vault.ts, apps/web/src/assistant/key-present.ts, apps/web/src/opendata/tools-regressions.test.ts | contracts, apps/web/src/opendata/client.ts, packages/core/src/import/table.ts | apps/web/src/opendata/tools.test.ts, apps/web/src/opendata/rows.test.ts, apps/web/src/assistant/keys/opendata-key.browser.test.tsx | opus | pending | | tools, rows and key tests pass |
+| a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-find-data-regressions.test.ts | contracts, packages/assistant/src/loop-candidates.test.ts | packages/assistant/src/loop-find-data.test.ts | opus | running | deliver/opendata-discovery-1a | loop tests pass |
+| b | M | packages/core/src/opendata/query-outline.ts, packages/core/src/project-format/data-origin.ts, packages/core/src/project-format/fields.ts, packages/core/src/opendata/core-opendata-regressions.test.ts | contracts, packages/core/src/project-format/column-meta.ts | packages/core/src/opendata/query-outline.test.ts, packages/core/src/project-format/data-origin.test.ts | sonnet | running | deliver/opendata-discovery-1b | core tests pass |
+| c | M | apps/web/src/opendata/FindDataSection.tsx, apps/web/src/opendata/DatasetCard.tsx, apps/web/src/opendata/pending-chart.ts, apps/web/src/library/NewChartScreen.tsx, apps/web/src/opendata/find-data-section-regressions.browser.test.tsx | contracts, apps/web/src/library/NewChartScreen.tsx, DESIGN.md | apps/web/src/opendata/find-data-section.browser.test.tsx | opus | running | deliver/opendata-discovery-1c | #/new tests pass |
+| d | M | apps/web/src/opendata/tools.ts, apps/web/src/opendata/rows.ts, apps/web/src/assistant/keys/vault.ts, apps/web/src/assistant/key-present.ts, apps/web/src/opendata/tools-regressions.test.ts | contracts, apps/web/src/opendata/client.ts, packages/core/src/import/table.ts | apps/web/src/opendata/tools.test.ts, apps/web/src/opendata/rows.test.ts, apps/web/src/assistant/keys/opendata-key.browser.test.tsx | opus | running | deliver/opendata-discovery-1d | tools, rows and key tests pass |
 
 #### Lane a brief
 
