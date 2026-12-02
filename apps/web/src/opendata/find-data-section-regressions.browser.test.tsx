@@ -60,7 +60,7 @@ test('a card shows each fact about the dataset on its own, and only the first li
   const rents = card(studio, 0);
   const lines = [
     'U.S. Department of Housing and Urban Development',
-    `203,795 rows · ${TOO_LARGE_COPY} · 2005 to 2025 · Updated Oct 1, 2025`,
+    `203,795 rows · ${TOO_LARGE_COPY} · 2005–2025 · Updated Oct 1, 2025`,
     'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
     'Limitation: Estimates for small counties are based on the nearest metro area.',
   ];

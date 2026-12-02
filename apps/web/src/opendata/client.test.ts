@@ -149,7 +149,7 @@ describe('discover', () => {
     expect(result).toEqual({ datasets: [], joinHints: [] });
   });
 
-  it('reads optional agency, period and last-updated fields when OpenData sends them', async () => {
+  it('reads the agency, the covered years and the last sync when OpenData sends them', async () => {
     const { fetch } = fakeFetch(() =>
       json({
         datasets: [
@@ -157,9 +157,17 @@ describe('discover', () => {
             provider: 'fred',
             slug: 'gdp',
             provider_name: 'Federal Reserve',
-            period_covered: '1947–2026',
-            last_updated: '2026-11-30',
+            temporal_coverage_start: '1947-01-01T00:00:00Z',
+            temporal_coverage_end: '2026-07-01T00:00:00Z',
+            last_synced_at: '2026-11-30T08:15:00Z',
           },
+          {
+            provider: 'bls',
+            slug: 'one-year',
+            temporal_coverage_start: '2024-01-01T00:00:00Z',
+            temporal_coverage_end: '2024-12-01T00:00:00Z',
+          },
+          { provider: 'bls', slug: 'open-ended', temporal_coverage_start: '2001-01-01T00:00:00Z' },
           { slug: 'no-provider' },
         ],
       }),
@@ -168,6 +176,7 @@ describe('discover', () => {
 
     const { datasets } = await client.discover(['gdp'], {});
 
+    const bare = { limitations: [], columns: [], views: [] };
     expect(datasets).toEqual([
       {
         ref: 'fred/gdp',
@@ -176,11 +185,26 @@ describe('discover', () => {
         name: 'fred/gdp',
         agency: 'Federal Reserve',
         period: '1947–2026',
-        lastUpdated: '2026-11-30',
-        limitations: [],
-        columns: [],
-        views: [],
+        lastUpdated: '2026-11-30T08:15:00Z',
+        ...bare,
         pageUrl: 'https://tryopendata.ai/datasets/fred/gdp',
+      },
+      {
+        ref: 'bls/one-year',
+        provider: 'bls',
+        slug: 'one-year',
+        name: 'bls/one-year',
+        period: '2024',
+        ...bare,
+        pageUrl: 'https://tryopendata.ai/datasets/bls/one-year',
+      },
+      {
+        ref: 'bls/open-ended',
+        provider: 'bls',
+        slug: 'open-ended',
+        name: 'bls/open-ended',
+        ...bare,
+        pageUrl: 'https://tryopendata.ai/datasets/bls/open-ended',
       },
     ]);
   });

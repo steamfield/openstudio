@@ -255,6 +255,19 @@ function viewNames(value: unknown): string[] {
   });
 }
 
+function utcYear(value: unknown): number | undefined {
+  const time = Date.parse(text(value) ?? '');
+  return Number.isNaN(time) ? undefined : new Date(time).getUTCFullYear();
+}
+
+/** The covered years from OpenData's coverage timestamps: "1990–2024", one year, or nothing. */
+function periodOf(start: unknown, end: unknown): string | undefined {
+  const first = utcYear(start);
+  const last = utcYear(end);
+  if (first === undefined || last === undefined) return undefined;
+  return first === last ? String(first) : `${first}–${last}`;
+}
+
 function summaryOf(value: unknown): DatasetSummary | null {
   const dataset = objectOf(value);
   const provider = text(dataset.provider);
@@ -267,9 +280,9 @@ function summaryOf(value: unknown): DatasetSummary | null {
     rows: typeof dataset.rows === 'number' ? dataset.rows : undefined,
     temporalGranularity: text(dataset.temporal_granularity),
     geographicScope: text(dataset.geographic_scope),
-    agency: text(dataset.provider_name) ?? text(dataset.agency),
-    period: text(dataset.period_covered) ?? text(dataset.temporal_coverage),
-    lastUpdated: text(dataset.last_updated) ?? text(dataset.updated_at),
+    agency: text(dataset.provider_name),
+    period: periodOf(dataset.temporal_coverage_start, dataset.temporal_coverage_end),
+    lastUpdated: text(dataset.last_synced_at),
   };
   return {
     ref,

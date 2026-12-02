@@ -32,8 +32,9 @@ export interface DatasetJson {
   rows?: number;
   description_layman?: string;
   known_limitations?: string[];
-  period_covered?: string;
-  last_updated?: string;
+  temporal_coverage_start?: string;
+  temporal_coverage_end?: string;
+  last_synced_at?: string;
 }
 
 /** HUD's Fair Market Rents: over the 20,000-row chart limit, with a known limitation. */
@@ -49,8 +50,9 @@ export const FAIR_MARKET_RENTS: DatasetJson = {
     'Estimates for small counties are based on the nearest metro area.',
     'Rents are set once a year.',
   ],
-  period_covered: '2005 to 2025',
-  last_updated: '2025-10-01',
+  temporal_coverage_start: '2005-01-01T00:00:00Z',
+  temporal_coverage_end: '2025-01-01T00:00:00Z',
+  last_synced_at: '2025-10-01T14:30:00Z',
 };
 
 /** BLS's Consumer Price Index: small enough to chart directly. */

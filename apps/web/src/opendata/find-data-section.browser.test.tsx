@@ -91,7 +91,7 @@ test('a search shows the first three of four datasets as cards that say what eac
   const [rents, cpi] = [0, 1].map((index) => results(studio).getByRole('listitem').nth(index));
   for (const line of [
     'U.S. Department of Housing and Urban Development',
-    `203,795 rows · ${TOO_LARGE_COPY} · 2005 to 2025 · Updated Oct 1, 2025`,
+    `203,795 rows · ${TOO_LARGE_COPY} · 2005–2025 · Updated Oct 1, 2025`,
     'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
     'Limitation: Estimates for small counties are based on the nearest metro area.',
   ]) {
