@@ -201,3 +201,19 @@ test('client forwards an injected store, clock and id factory', async () => {
     await client.close();
   }
 });
+
+test('a 100 KB agent id has a bounded refusal through the SDK', async () => {
+  const { client } = await mcpClient({ era: 'modern' });
+  try {
+    const result = await client.callTool({
+      name: 'read_chart',
+      arguments: { id: 'x'.repeat(100_000) },
+    });
+    expect({ content: result.content, isError: result.isError }).toEqual({
+      ...textResult(`There is no chart ${'x'.repeat(80)}….`),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});

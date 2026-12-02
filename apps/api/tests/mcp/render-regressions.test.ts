@@ -184,6 +184,17 @@ test('a missing font is reported once with the bundled fallback selected from it
       content: [{ type: 'text', text: formatReport(report) }],
       isError: undefined,
     });
+    const rendered = await fixture.client.callTool({
+      name: 'render_chart',
+      arguments: { id: 'chart-1' },
+    });
+    expect({ content: rendered.content, isError: rendered.isError }).toEqual({
+      content: [
+        { type: 'text', text: 'Drawn with Roboto in place of Missing Face.' },
+        await image(missing),
+      ],
+      isError: undefined,
+    });
     expect(formatReport(report).match(/Drawn with Roboto in place of Missing Face\./g)).toEqual([
       'Drawn with Roboto in place of Missing Face.',
     ]);
@@ -237,7 +248,7 @@ test('a viewport whose scaled side rounds to zero is a plain input refusal', asy
       name: 'render_chart',
       arguments: {
         id: 'chart-1',
-        size: { width: 1_000_000_000, height: 1 },
+        size: { width: 16_384, height: 1 },
       },
     });
     expect({ content: result.content, isError: result.isError }).toEqual({
@@ -411,4 +422,30 @@ test.each(
 )('every font the built-in %s theme names is bundled, so nothing falls back', (_id, theme) => {
   const spec = { ...structuredClone(revenueSpec), theme: structuredClone(theme.config) };
   expect(render.fallbackFonts(spec)).toEqual([]);
+});
+
+test.each(['width', 'height'])('the SDK refuses a render %s above 16,384', async (side) => {
+  const fixture = await mcpClient({ era: 'modern' });
+  try {
+    const result = await fixture.client.callTool({
+      name: 'render_chart',
+      arguments: {
+        size: { width: 400, height: 400, [side]: 100_000_000 },
+      },
+    });
+    expect({ content: result.content, isError: result.isError }).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: `Input validation error: Invalid arguments for tool render_chart: size.${side}: Too big: expected number to be <=16384`,
+        },
+      ],
+      isError: true,
+    });
+    expect(
+      fixture.records.filter(({ event }) => event === 'mcp.tool').map(({ outcome }) => outcome),
+    ).toEqual(['rejected']);
+  } finally {
+    await fixture.client.close();
+  }
 });

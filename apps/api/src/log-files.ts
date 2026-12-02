@@ -49,14 +49,6 @@ function rotateFile(
   else fs.unlinkSync(join(dir, name));
 }
 
-export async function rotateOnStart(
-  dir: string,
-  names: readonly string[],
-  keep: number,
-): Promise<void> {
-  rotate(dir, names, keep, nodeFs);
-}
-
 export async function openLogFiles(
   folder: string,
   options: {

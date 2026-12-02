@@ -3,6 +3,7 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord, PutOptions } from '@openstudio/library/types';
+import { agentInput } from './results';
 import type { ToolContext } from './run';
 
 /** Omitted ids target the chart in the most recently visible editor tab. */
@@ -13,7 +14,8 @@ export function resolveChartId(input: { id?: string }, context: ToolContext): st
     error.message = 'No chart is open in the editor. Name one with id.';
     throw error;
   }
-  if (typeof id !== 'string' || !isChartId(id)) throw new ChartNotFoundError(String(id));
+  if (typeof id !== 'string' || !isChartId(id))
+    throw new ChartNotFoundError(agentInput(String(id)));
   return id;
 }
 

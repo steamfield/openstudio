@@ -6,10 +6,15 @@ import {
   TIME_UNITS,
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
-import { SIZE_PRESETS } from '@openstudio/core/export-options';
 import { changeChart, replaceData } from './change-tools';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
-import { checkChart, computeChartRows, listOperations, renderChart } from './inspect-tools';
+import {
+  checkChart,
+  computeChartRows,
+  listOperations,
+  renderChart,
+  renderInput,
+} from './inspect-tools';
 import type { McpTool } from './run';
 
 const target = {
@@ -180,18 +185,8 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'render_chart',
     description:
-      'Render a chart, table or map as PNG (default) or SVG, at a size preset or explicit dimensions in light or dark mode. Use PNG to judge the picture and SVG for exact inspection; default images have a long edge of at most 1,568 px.',
-    inputSchema: z.strictObject({
-      ...target,
-      format: z.enum(['png', 'svg']).optional(),
-      size: z
-        .union([
-          z.enum(SIZE_PRESETS.map(({ id }) => id)),
-          z.strictObject({ width: z.number().positive(), height: z.number().positive() }),
-        ])
-        .optional(),
-      dark: z.boolean().optional(),
-    }),
+      'Render a chart, table or map as PNG (default) or SVG, at a size preset or explicit dimensions in light or dark mode. Use PNG to judge the picture and SVG for exact inspection; PNG output always has a long edge of at most 1,568 px, including at explicit dimensions.',
+    inputSchema: renderInput,
     handler: renderChart,
   },
 ];

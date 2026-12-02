@@ -163,3 +163,32 @@ it.each(referencePatterns)('formats the $id sample within the output budget', ({
   expect(report.sizes.map(({ size }) => size)).toEqual(reportSizes(project));
   expect(text.length).toBeLessThan(6000);
 });
+
+it('caps every quoted report string at 120 characters plus an ellipsis', () => {
+  const long = 'x'.repeat(121);
+  const quoted = `"${'x'.repeat(120)}…"`;
+  const size: RenderReport['sizes'][number] = {
+    ...base.sizes[0],
+    chrome: [{ part: 'title', text: long, lines: 1, truncated: false }],
+    axes: [{ axis: 'x', title: long, tickLabels: [long] }],
+    series: [{ name: long, color: '#123456', marks: 1, labelsDrawn: 1, labelsHidden: 0 }],
+    legend: { entries: [long] },
+    annotations: [{ index: 0, text: long, drawn: null }],
+    table: { columns: [{ name: long }], rowsShown: 1, rows: 1, overflowsPhone: false },
+  };
+  expect(formatReport({ ...base, sizes: [size] })).toBe(
+    [
+      'Text widths are estimated.',
+      'A simple chart',
+      '',
+      'chart (768 x 480 px)',
+      `title: ${quoted}; 1 line`,
+      `x axis ${quoted}: ${quoted}`,
+      `Series ${quoted} #123456: 1 marks; labels 1 drawn, 0 hidden`,
+      `Legend: ${quoted}`,
+      `Annotation 0: ${quoted}; not drawn`,
+      `Table: 1 of 1 rows; columns ${quoted}; phone overflow: no`,
+      'Checks: none',
+    ].join('\n'),
+  );
+});

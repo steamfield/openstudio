@@ -13,7 +13,7 @@ import { AppError, envelope, toAppError } from './errors';
 import { hostGuard, originGuard, securityHeaders, tokenGuard } from './guards';
 import { createLogger, type Logger, requestLogger } from './logging';
 import { type McpDeps, mcpRoutes } from './mcp/server';
-import { createPresence } from './presence';
+import { createPresence, type Presence } from './presence';
 import { createRouter } from './router';
 import { chartRoutes, type RouteStore } from './routes/charts';
 import { type ChartEventSource, type EventOptions, eventRoutes } from './routes/events';
@@ -33,13 +33,15 @@ export interface AppOptions {
   now?: () => number;
   logger?: Logger;
   maxBodyBytes?: number;
-  mcp?: Omit<McpDeps, 'store' | 'logger' | 'token'>;
+  /** Which editor tab has which chart open; one per server. */
+  presence?: Presence;
+  mcp?: Omit<McpDeps, 'store' | 'logger' | 'token' | 'openChart' | 'requestOpen'>;
 }
 
 export function createApp(options: AppOptions) {
   const { logger = createLogger('info') } = options;
   const app = createRouter();
-  const presence = createPresence(options.now ?? Date.now);
+  const presence = options.presence ?? createPresence(options.now ?? Date.now);
 
   app.use(requestId({ limitLength: 128 }));
   app.use(requestLogger(logger));

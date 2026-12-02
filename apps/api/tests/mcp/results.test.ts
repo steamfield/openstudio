@@ -4,7 +4,8 @@ import { NewerProjectError } from '@openstudio/core/project-format/version';
 import { formatReport } from '@openstudio/core/render-report/format';
 import { renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
-import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
+import { AssistantRecordError } from '@openstudio/library/assistant-record';
+import { ChartNotFoundError, StaleWriteError, StoreFullError } from '@openstudio/library/errors';
 import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import {
   chartLinkLine,
@@ -17,6 +18,8 @@ import { mcpTestApp } from '../helpers/mcp-client';
 
 test.each([
   new ChartNotFoundError('gone'),
+  new StoreFullError('The chart folder is full. Free some space and try again.'),
+  new AssistantRecordError('Invalid assistant record.'),
   new StaleWriteError('Read again.', null),
   new NewerProjectError('9.0.0'),
   new ProjectFormatError('Invalid chart.'),

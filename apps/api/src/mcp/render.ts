@@ -61,7 +61,7 @@ export function createRenderDeps(fonts: StaticFont[]): RenderDeps {
       const height = Number(bounds?.[2]);
       if (!Number.isFinite(height) || height <= 0)
         throw new StaticPNGError('The chart has no positive, finite image height.');
-      return renderStaticPNG(sized, {
+      return renderStaticPNG(viewportSpec(spec, size), {
         width: size.width,
         height,
         scale: Math.min(2, 1568 / Math.max(size.width, height)),

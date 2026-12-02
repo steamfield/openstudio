@@ -47,10 +47,13 @@ export async function listCharts(input: unknown, context: ToolContext): Promise<
     return textResult(
       [
         `${charts.length} ${charts.length === 1 ? 'chart' : 'charts'}`,
-        ...charts.map(
-          (meta) =>
-            `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : ` (${meta.status === 'damaged' ? 'damaged' : 'newer version'}: ${meta.statusReason})`}${meta.id === openChart ? '  (open in the editor)' : ''}`,
-        ),
+        ...charts
+          .slice(0, 200)
+          .map(
+            (meta) =>
+              `${meta.id}  ${meta.title}  ${meta.typeLabel}  revision ${meta.revision}${meta.status === 'ok' ? '' : ` (${meta.status === 'damaged' ? 'damaged' : 'newer version'}: ${meta.statusReason})`}${meta.id === openChart ? '  (open in the editor)' : ''}`,
+          ),
+        ...(charts.length > 200 ? [`and ${charts.length - 200} more; narrow with query.`] : []),
       ].join('\n'),
     );
   } catch (error) {

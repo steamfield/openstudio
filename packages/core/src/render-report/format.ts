@@ -7,7 +7,7 @@ function list<T>(items: readonly T[], describe: (item: T) => string): string[] {
   return lines;
 }
 
-const quote = (text: string) => JSON.stringify(text);
+const quote = (text: string) => JSON.stringify(text.length > 120 ? `${text.slice(0, 120)}…` : text);
 
 /** Facts in drawing order, with checks and actionable spec paths after each layout. */
 export function formatReport(report: RenderReport): string {

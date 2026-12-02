@@ -290,8 +290,6 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
               now: Date.now,
               newId: randomUUID,
               origin: `http://127.0.0.1:${args.port}`,
-              openChart: () => null,
-              requestOpen: () => false,
               render: createRenderDeps(
                 await Promise.all(
                   FONT_FACES.map(async (face) => ({

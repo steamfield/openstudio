@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { multistream } from 'pino';
@@ -30,29 +30,37 @@ afterEach(async () => {
 });
 
 test('startup rotation retains exactly five generations of each log', async () => {
-  const { rotateOnStart } = await import('../src/log-files');
-  const dir = await mkdtemp(join(tmpdir(), 'openstudio-logs-'));
-  folders.push(dir);
+  const folder = await mkdtemp(join(tmpdir(), 'openstudio-logs-'));
+  folders.push(folder);
   const names = ['server.log', 'errors.log', 'mcp.log'];
   for (let generation = 1; generation <= 7; generation++) {
-    for (const name of names) await writeFile(join(dir, name), `${name} ${generation}\n`);
-    await rotateOnStart(dir, names, 5);
+    const logs = await openLogFiles(folder, { level: 'info', now: () => 100 });
+    for (const { stream } of logs.streams)
+      stream.write(`${JSON.stringify({ event: 'mcp.tool', generation })}\n`);
+    await logs.close();
   }
+  const logs = await openLogFiles(folder, { level: 'info', now: () => 100 });
+  await logs.close();
+  const dir = join(folder, '.openstudio/logs');
   expect((await readdir(dir)).sort()).toEqual(
     names
-      .flatMap((name) =>
-        Array.from({ length: 5 }, (_, index) => name.replace('.log', `.${index + 1}.log`)),
-      )
+      .flatMap((name) => [
+        name,
+        ...Array.from({ length: 5 }, (_, index) => name.replace('.log', `.${index + 1}.log`)),
+      ])
       .sort(),
   );
   for (const name of names) {
+    expect(await readFile(join(dir, name), 'utf8')).toBe('');
     expect(
       await Promise.all(
         Array.from({ length: 5 }, (_, index) =>
           readFile(join(dir, name.replace('.log', `.${index + 1}.log`)), 'utf8'),
         ),
       ),
-    ).toEqual([7, 6, 5, 4, 3].map((generation) => `${name} ${generation}\n`));
+    ).toEqual(
+      [7, 6, 5, 4, 3].map((generation) => `${JSON.stringify({ event: 'mcp.tool', generation })}\n`),
+    );
   }
 });
 

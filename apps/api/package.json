@@ -19,7 +19,7 @@
     "@modelcontextprotocol/server": "catalog:",
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/inspector": "catalog:",
-    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
+    "@modelcontextprotocol/conformance": "catalog:",
     "@types/bun": "catalog:",
     "@opendata-ai/openchart-vanilla": "catalog:",
     "@opendata-ai/openchart-core": "catalog:",
@@ -29,7 +29,12 @@
     "pino": "catalog:",
     "@openstudio/library": "workspace:*",
     "@openstudio/fonts": "workspace:*",
-    "@openstudio/core": "workspace:*"
+    "@openstudio/core": "workspace:*",
+    "@cf-wasm/resvg": "catalog:",
+    "fontkit": "catalog:",
+    "bidi-js": "catalog:",
+    "unicode-properties": "catalog:",
+    "buffer": "catalog:"
   },
   "bin": {
     "openstudio": "dist/main.js"
@@ -43,12 +48,5 @@
   "license": "Apache-2.0",
   "engines": {
     "bun": ">=1.4.2"
-  },
-  "dependencies": {
-    "@cf-wasm/resvg": "0.4.0",
-    "fontkit": "3.0.0",
-    "bidi-js": "^1.1.0",
-    "unicode-properties": "^2.0.2",
-    "buffer": "^6.0.3"
   }
 }

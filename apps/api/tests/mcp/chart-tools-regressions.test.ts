@@ -1,9 +1,13 @@
 import { expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { buildAssistantContext } from '@openstudio/core/assistant/context';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
 import { MAX_PROJECT_BYTES, parseProject, serializeProject } from '@openstudio/core/project';
 import { deriveMeta } from '@openstudio/library/derive-meta';
+import { createFileStore } from '../../src/file-store/file-store';
 import { saveChart } from '../../src/mcp/chart-target';
 import { createChart } from '../../src/mcp/chart-tools';
 import { textResult, writeResult } from '../../src/mcp/results';
@@ -58,16 +62,38 @@ test('creating with an existing id refuses without replacing or reviving it', as
 });
 
 test('new charts request an editor open only when enabled and report the result', async () => {
-  const { client, context, store } = await mcpClient({ era: 'modern' });
-  const requested: string[] = [];
-  context.requestOpen = (id) => {
-    requested.push(id);
-    return id === 'chart-2';
-  };
+  const folder = await mkdtemp(join(tmpdir(), 'studio-open-result-'));
+  const store = await createFileStore(folder, { now: () => 100 });
+  const { app, client, context } = await mcpClient({ era: 'modern', store });
+  const stream = await app.request('/_studio/v1/events', {
+    headers: { host: '127.0.0.1', 'x-openstudio-token': 'test-token' },
+  });
+  if (!stream.body) throw new Error('Missing event stream');
+  const reader = stream.body.getReader();
+  const decoder = new TextDecoder();
+  expect(decoder.decode((await reader.read()).value)).toBe(': ping\n\n');
   try {
     for (const [index, open] of [true, true, false].entries()) {
       const id = `chart-${index + 1}`;
-      const result = await createChart({ csv: 'name\nAlice', open, image: false }, context);
+      if (index === 1) {
+        const reported = await app.request('/_studio/v1/presence', {
+          method: 'PUT',
+          headers: {
+            host: '127.0.0.1',
+            origin: 'http://127.0.0.1',
+            'x-openstudio-token': 'test-token',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ tab: 'editor', chart: null, visible: true }),
+        });
+        expect([reported.status, await reported.text()]).toEqual([204, '']);
+      }
+      const result = clean(
+        await client.callTool({
+          name: 'create_chart',
+          arguments: { csv: 'name\nAlice', open, image: false },
+        }),
+      );
       const saved = await store.get(id);
       if (!saved) throw new Error('Missing created chart');
       const notes = [
@@ -86,9 +112,23 @@ test('new charts request an editor open only when enabled and report the result'
         }),
       );
     }
-    expect(requested).toEqual(['chart-1', 'chart-2']);
+    // A final targeted event bounds the full sequence, including unwanted open requests.
+    expect(context.requestOpen('barrier')).toBe(true);
+    const frames: string[] = [];
+    for (let index = 0; index < 5; index++)
+      frames.push(decoder.decode((await reader.read()).value));
+    expect(frames).toEqual([
+      'data: {"id":"chart-1","revision":1}\n\n',
+      'data: {"id":"chart-2","revision":1}\n\n',
+      'data: {"type":"open","id":"chart-2","tab":"editor"}\n\n',
+      'data: {"id":"chart-3","revision":1}\n\n',
+      'data: {"type":"open","id":"barrier","tab":"editor"}\n\n',
+    ]);
   } finally {
+    await reader.cancel();
     await client.close();
+    await store.close();
+    await rm(folder, { recursive: true, force: true });
   }
 });
 

@@ -13,6 +13,7 @@ test('modern client title and name are recorded per request', async () => {
   for (const info of [
     { name: 'claude-code', title: 'Claude Code', version: '2.1.332' },
     { name: 'Example Client', version: '1.0' },
+    { name: 'ignored', title: `  Multi\nline\t${'title '.repeat(30)}  `, version: '1.0' },
   ]) {
     const response = await post(call({ ...ENVELOPE, 'io.modelcontextprotocol/clientInfo': info }), {
       'Mcp-Protocol-Version': '2026-07-28',
@@ -28,7 +29,11 @@ test('modern client title and name are recorded per request', async () => {
   }
   expect(
     records.filter((record) => record.event === 'mcp.tool').map((record) => record.client),
-  ).toEqual(['Claude Code', 'Example Client']);
+  ).toEqual([
+    'Claude Code',
+    'Example Client',
+    `${`Multi line ${'title '.repeat(30)}`.trim().slice(0, 60)}…`,
+  ]);
 });
 
 test('legacy user agents supply a per-request name and unknown clients fall back', async () => {

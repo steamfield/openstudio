@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { referencePatterns } from '@openstudio/core/samples/patterns';
+import { createMemoryStore } from '@openstudio/library/memory-store';
+import { chartFixture } from '@openstudio/library/test/chart-fixtures';
 import { saveChart } from '../../src/mcp/chart-target';
 import { mcpClient } from '../helpers/mcp-client';
 
@@ -54,6 +56,63 @@ test.each(cases)('$id $name write and refusal fit the text budgets', async ({ sp
       .join('');
     expect(errorText.length).toBeLessThan(2000);
     expect(errorText).not.toBe('OpenStudio could not finish that. The server log has the details.');
+  } finally {
+    await client.close();
+  }
+});
+
+test('a large folder lists 200 charts and a remainder, and a query narrows it', async () => {
+  const store = createMemoryStore();
+  const chart = chartFixture('seed');
+  const ids = Array.from({ length: 205 }, (_, i) => `chart-${String(i).padStart(3, '0')}`);
+  for (const id of ids) await store.put({ ...chart, meta: { ...chart.meta, id, title: id } });
+  const { client } = await mcpClient({ era: 'modern', store });
+  try {
+    const listed = await client.callTool({ name: 'list_charts', arguments: {} });
+    const line = (id: string) => `${id}  ${id}  ${chart.meta.typeLabel}  revision 1`;
+    expect(listed.content).toEqual([
+      {
+        type: 'text',
+        text: ['205 charts', ...ids.slice(0, 200).map(line), 'and 5 more; narrow with query.'].join(
+          '\n',
+        ),
+      },
+    ]);
+    const narrowed = await client.callTool({
+      name: 'list_charts',
+      arguments: { query: 'chart-204' },
+    });
+    expect(narrowed.content).toEqual([{ type: 'text', text: `1 chart\n${line('chart-204')}` }]);
+  } finally {
+    await client.close();
+  }
+});
+
+test('long chart labels keep a write under 8,000 characters', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = newProject({
+      type: 'table',
+      watermark: false,
+      data: [{ value: 1 }],
+      columns: [{ key: 'value', label: 'Long label '.repeat(1000) }],
+    });
+    await saveChart(context, 'long-label', project, { expectedRevision: null });
+    const result = await client.callTool({
+      name: 'change_chart',
+      arguments: {
+        id: 'long-label',
+        image: false,
+        operations: [{ name: 'document.rename', input: { title: 'Budget' } }],
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const text = result.content
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('');
+    expect(text.length).toBeLessThan(8000);
+    expect(text).toContain(JSON.stringify(`${'Long label '.repeat(1000).slice(0, 120)}…`));
   } finally {
     await client.close();
   }

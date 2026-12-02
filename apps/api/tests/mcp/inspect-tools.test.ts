@@ -155,3 +155,21 @@ test('compute_rows names the invalid transform operand', async () => {
     await client.close();
   }
 });
+
+test('a long unknown area has a bounded refusal', async () => {
+  const { assistantTools } = await import('@openstudio/core/assistant/tools');
+  const { client } = await mcpClient({ era: 'modern' });
+  try {
+    const areas = [...new Set(assistantTools().map((tool) => tool.operation.split('.')[0]))];
+    const result = await client.callTool({
+      name: 'list_operations',
+      arguments: { area: 'x'.repeat(100_000) },
+    });
+    expect(clean(result)).toEqual({
+      ...textResult(`No operations in area “${'x'.repeat(80)}…”. Areas: ${areas.join(', ')}.`),
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
