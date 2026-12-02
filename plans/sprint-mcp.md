@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.12/shared/scripts/plan_graph.py
-Started: not yet (planned and critiqued 2026-12-02). Starts from main after `deliver/opendata-discovery` merges (see Assumptions). Timebox: none. Landing branch: deliver/mcp.
+Started: 2026-12-02, from main at 62b35b1 while `deliver/opendata-discovery` is still in flight (see Assumptions). Timebox: none. Landing branch: deliver/mcp (worktree /Users/riley/Projects/openstudio-mcp).
 Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e` (about 300s; time it once before phase 1). Filtered tests: `bunx vitest run <path or pattern>`; server suites `bun test <path>`; one Playwright spec: `bunx playwright test e2e/<name>.spec.ts`. Typecheck: `bun run typecheck`.
 Runner: `rr gate` for the full gate; plain commands inside lanes.
 Worktree setup: `bun install --frozen-lockfile && bunx playwright install chromium`.
@@ -12,20 +12,20 @@ Manifests: bun.lock
 > **Product plan:** [16 API, CLI and MCP](16-api-and-automation.md) (local MCP, the phase 1 part)
 > **Technical RFC:** [technical/16-local-mode.md](technical/16-local-mode.md), phase 3 "MCP endpoint" and Open decisions 7 and 15; this plan revises the transport and tool list and adds the agent feedback design and the editor's handling of agent changes, which the RFC does not cover (see Spec)
 > **Execution plan:** this file
-> **Design boards:** `LocalMode` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) (`project/LocalMode.dc.html`); phase 4 adds no screen, only an Undo label and the existing change reveal, so the board note gains the label copy and no new board is drawn
+> **Design boards:** `LocalMode` on the [editor mock canvas](https://claude.ai/artifact/EwKshpiWehAGqVNxrRLA1Z) (`project/LocalMode.dc.html`); phase 5 adds no screen, only an Undo label and the existing change reveal, so the board note gains the label copy and no new board is drawn
 
-Lanes run as Codex delegates through foreman, as in [sprint-local-mode.md](sprint-local-mode.md): `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled or mechanical ones (test writing from a settled list included), never a 6.2 model. Each contract carries the lane brief, `.claude/rules/testing.md`, `.claude/rules/hono-api/` for `apps/api/` work, and the `ce:writing-tests` binding section, and drops foreman's in-run Codex review. Every lane gets a lane review by a `ce:code-reviewer` agent on opus; the final review is opus too. Each delegate's report starts with a "Read" line per defining document (this plan, the RFC sections its brief names, `.claude/rules/testing.md`, `docs/architecture.md`). Lanes run filtered tests only. The OpenChart lane (phase 2) runs in `~/Projects/openchart` under that repo's rules and releases without a separate ask.
+Lanes run as Codex delegates through foreman, as in [sprint-local-mode.md](sprint-local-mode.md): `gpt-6.1-sol` for lanes that need judgment, `gpt-6.1-terra` for settled or mechanical ones (test writing from a settled list included), never a 6.2 model. Each contract carries the lane brief, `.claude/rules/testing.md`, `.claude/rules/hono-api/` for `apps/api/` work, and the `ce:writing-tests` binding section, and keeps foreman's in-run Codex review on `gpt-6.1-sol` as the lane review, with `ce:code-reviewer`'s body as the reviewer (the user asked on 2026-12-02 to spend Claude usage sparingly and Codex freely; this replaces the opus lane reviews). Opus runs only the phase 1 boundary review and the final review. Each delegate's report starts with a "Read" line per defining document (this plan, the RFC sections its brief names, `.claude/rules/testing.md`, `docs/architecture.md`). Lanes run filtered tests only. The OpenChart lane (phase 3) runs in `~/Projects/openchart` under that repo's rules and releases without a separate ask.
 
 ## Spec
 
-An author runs `openstudio local`, connects Claude Code (or any MCP client) to `http://127.0.0.1:6170/mcp`, and works with Claude on one side of the screen and the editor on the other. Claude creates and changes charts through the same operations the editor's controls and the in-app assistant use. Every change shows up in the open editor tab without a reload, with an Undo step named for what changed and the inspector section it touched revealed, the way the in-app assistant's replies do today. Claude sees what it made: every write returns a text report of what was drawn and what the checks found, and from phase 3 a picture of the chart.
+An author runs `openstudio local`, connects Claude Code (or any MCP client) to `http://127.0.0.1:6170/mcp`, and works with Claude on one side of the screen and the editor on the other. Claude creates and changes charts through the same operations the editor's controls and the in-app assistant use. Every change shows up in the open editor tab without a reload, with an Undo step named for what changed and the inspector section it touched revealed, the way the in-app assistant's replies do today. Claude sees what it made: every write returns a text report of what was drawn and what the checks found, and from phase 4 a picture of the chart.
 
 ### What the agent sees (decided 2026-12-02)
 
 Agents get three kinds of feedback, each matched to what it is good for:
 
 1. A render report, as text, on every write and from `check_chart`. It comes from the engine's compiled layout (`compileChart` gives a `ChartLayout`: resolved chrome, axes with their tick labels, marks, labels drawn or moved to tooltips, legends, annotations with their pixel boxes, `unplacedAnnotations`, and `a11y.altText`, the engine's own one-line description), `diagnoseChart`'s `DesignDiagnostic` list, the theme's `paletteFlags`, and the core checks the editor already runs (`unplacedAnnotationIds`, `overflowsPhone` for tables, `GeoMapLayout.warnings` for unmatched map keys). It is computed at two sizes, the chart's size and Phone, because responsiveness is where charts break. This is the main loop. It states exact facts (a label was dropped, an annotation was not placed, a title wraps to three lines at 320, two series fail the colorblind check), ties each to a spec path, and costs a few hundred tokens.
-2. A PNG, from `render_chart` and attached to write results from phase 3. Multimodal models judge overall balance, clutter and whether the chart reads as its story far better from a picture than from coordinates. A 1280 × 800 PNG costs Claude about 1,400 input tokens, less than the SVG of the same chart.
+2. A PNG, from `render_chart` and attached to write results from phase 4. Multimodal models judge overall balance, clutter and whether the chart reads as its story far better from a picture than from coordinates. A 1280 × 800 PNG costs Claude about 1,400 input tokens, less than the SVG of the same chart.
 3. The SVG, only on request (`render_chart` with `format: 'svg'`). Measured 2026-12-02 with `renderStaticSVG` at 640 × 400 on `packages/core/samples/patterns.ts`: the line, ranking, composition, distribution and change samples are 12.7 to 20.1 KB (about 4,000 to 6,300 tokens) and the US map sample is 319 KB (about 100,000 tokens, 85% path data). Models do not reliably work out overlap, clipping or collisions from absolute coordinates, and path data gives them nothing to act on. What the SVG holds that an agent can use (text, colors, which labels were drawn) is already in the report, tied to spec paths. The SVG stays for exact inspection, such as a hex value or a text run.
 
 A check's `fix` is a `SpecPatch` only `publish.applyFix` applies, and that operation is not exposed (`WONT_EXPOSE`). The report shows each fix's label and its changes (path and value) as advice; the agent makes the change with the matching operation. Exposing fixes directly is a follow-up (Log).
@@ -50,7 +50,7 @@ An agent building or debugging this integration has to see what the server did w
    - `bunx mcp-inspector --cli --transport http --server-url http://127.0.0.1:6171/mcp --protocol-era modern --method tools/list --format json`
    - `--method tools/call --tool-name <tool> --tool-args-json '<json>'`
    - `--protocol-era legacy` checks the 2025 leg; the CLI's default is legacy.
-5. Conformance, phase 1 script and phase 5 CI job. `@modelcontextprotocol/conformance` 0.1.16 is pinned as a dev dependency. `bun run test:mcp-conformance` starts the server on a temp folder and a free port, runs `conformance server --url … --requirements 2026-07-28` and again with `--requirements 2025-11-25`, and checks failures against `apps/api/tests/mcp/conformance-baseline.yml`, which starts empty. It sits outside the gate like `test:release`. Phase 5 adds it to CI.
+5. Conformance, phase 1 script and phase 6 CI job. `@modelcontextprotocol/conformance` 0.1.16 is pinned as a dev dependency. `bun run test:mcp-conformance` starts the server on a temp folder and a free port, runs `conformance server --url … --requirements 2026-07-28` and again with `--requirements 2025-11-25`, and checks failures against `apps/api/tests/mcp/conformance-baseline.yml`, which starts empty. It sits outside the gate like `test:release`. Phase 6 adds it to CI.
 6. Output budgets, phase 1 tests:
    - Claude Code warns at 10,000 tokens of tool output and stores results over `MAX_MCP_OUTPUT_TOKENS` (default 25,000) or 50,000 characters in a file instead of passing them on. So `formatReport` stays under 6,000 characters for every fixture, and a write result under 8,000 characters plus at most one image.
    - Pictures default to a long edge of at most 1,568 px, the size Claude reads without downscaling; `render_chart` can ask for more.
@@ -69,23 +69,23 @@ Tools (ten, under the RFC's dozen):
 
 | Tool | Does | Phase |
 | --- | --- | --- |
-| `list_chart_types` | The gallery's types from `CHART_TYPE_METADATA` in `GALLERY_GROUPS` order, with what each is for | 1 |
-| `list_charts` | Charts in the folder (trashed ones left out), optional title search; from phase 4 marks the one open in the editor | 1 |
-| `read_chart` | The chart's context as the in-app assistant sees it (`buildAssistantContext` with `sendRows: true`, rendered by `renderContext`: columns, settings without rows, prepared rows up to `ROW_LIMITS`, recipe), its revision and editor link; `id` falls back to the open chart from phase 4 | 1 |
-| `create_chart` | A chart from CSV text or rows through `newChartFromText`, then `chartType.applyFirstSuggestion` (or `chartType.choose` for a named type), optional title; with nothing suggested it stays a table, as in the editor; returns the id, link and report; from phase 4 opens it in the editor tab | 1 |
-| `change_chart` | Operation calls applied in order, all or nothing, onto the current file; only operations `assistantTools()` lists; returns each change's label, any notice, the new revision and the report | 1 |
-| `replace_data` | `data.replaceData` with CSV text or rows and an optional column `mapping` (default: same names) | 1 |
-| `list_operations` | `assistantTools()`'s operation names, descriptions and input schemas, optional area filter | 1 |
-| `compute_rows` | The assistant's read-only computations (`computeRows`, `sendRows: true`) over the chart's rows | 1 |
-| `check_chart` | The render report alone | 1 |
-| `render_chart` | PNG (default) or SVG at a size preset or width and height, light or dark | 3 |
+| `list_chart_types` | The gallery's types from `CHART_TYPE_METADATA` in `GALLERY_GROUPS` order, with what each is for | 2 |
+| `list_charts` | Charts in the folder (trashed ones left out), optional title search; from phase 5 marks the one open in the editor | 2 |
+| `read_chart` | The chart's context as the in-app assistant sees it (`buildAssistantContext` with `sendRows: true`, rendered by `renderContext`: columns, settings without rows, prepared rows up to `ROW_LIMITS`, recipe), its revision and editor link; `id` falls back to the open chart from phase 5 | 2 |
+| `create_chart` | A chart from CSV text or rows through `newChartFromText`, then `chartType.applyFirstSuggestion` (or `chartType.choose` for a named type), optional title; with nothing suggested it stays a table, as in the editor; returns the id, link and report; from phase 5 opens it in the editor tab | 2 |
+| `change_chart` | Operation calls applied in order, all or nothing, onto the current file; only operations `assistantTools()` lists; returns each change's label, any notice, the new revision and the report | 2 |
+| `replace_data` | `data.replaceData` with CSV text or rows and an optional column `mapping` (default: same names) | 2 |
+| `list_operations` | `assistantTools()`'s operation names, descriptions and input schemas, optional area filter | 2 |
+| `compute_rows` | The assistant's read-only computations (`computeRows`, `sendRows: true`) over the chart's rows | 2 |
+| `check_chart` | The render report alone | 2 |
+| `render_chart` | PNG (default) or SVG at a size preset or width and height, light or dark | 4 |
 
 Changes from the RFC's list: `compute_rows` added (agents analyse before they change); `read_chart` and `list_charts` cover "the chart the author is looking at" instead of an extra tool; results carry the render report in place of "the open checks".
 
 Out of scope: the multi-user API, per-user tokens and remote MCP (RFC 16's later RFC, after 12 and 13); an MCP-specific eval (MCP has no model of its own; the client's agent calls the same `TOOL_SPECS` schemas RFC 19's eval set exercises); publishing and applying check fixes (`WONT_EXPOSE` unchanged); raw source cell edits; a "Claude is editing" banner (Open decision 13 chose no notice for outside reloads); the author's default theme for server-made charts (themes live in the browser, Open decision 16; `create_chart` charts start in Clarity, as `newChartFromText` makes them, and the result says so in one line); stdio transport.
 
 Assumptions:
-- Start point. `deliver/opendata-discovery` is in flight. It leaves `ReplyChange`, `newChartFromText` and `assistantTools` as they are, adds `data.importOpenData` to `WONT_EXPOSE`, and adds a case to `describe-chart-store.ts`. Phase 1 starts after it merges, and every path and name below is rechecked against main then.
+- Start point. `deliver/opendata-discovery` is in flight. It leaves `ReplyChange`, `newChartFromText` and `assistantTools` as they are, adds `data.importOpenData` to `WONT_EXPOSE`, and adds a case to `describe-chart-store.ts`; it also edits `apps/web/src/editor/state/state.ts` and `apps/api/src/schemas/charts.ts`. The user asked to start on 2026-12-02 before it merged. Phases 1 to 4 touch none of its files; main is merged into the landing branch once it lands, and before phase 5's scaffold at the latest, with the paths phase 5 names rechecked then.
 - Transport, ported from opendata (`~/Projects/opendata/mcp/src/app.ts:426-664`, decided 2026-12-02, see Log): stateless, one `McpServer` and transport per request, no session map. The modern leg is `createMcpHandler` with `legacy: 'reject'` for MCP revision 2026-07-28 (no `initialize`, no `Mcp-Session-Id`); requests `isLegacyRequest` classifies go to `WebStandardStreamableHTTPServerTransport` with `sessionIdGenerator: undefined` and `enableJsonResponse: true`, for clients still on the 2025 handshake. One factory registers the tools for both. The body is parsed once before either leg (a malformed body is a JSON-RPC parse error, 400, logged at warn), and GET, DELETE, PUT and PATCH on `/mcp` answer 405 with `Allow: POST, OPTIONS` before the SDK sees them (the SDK would open an idle event stream on GET and report a fake session close on DELETE). SDK packages at opendata's pins: `@modelcontextprotocol/server` and `@modelcontextprotocol/client` 2.4.0. opendata removed its session map after 769 stale-session recoveries in 30 days; a local server restarts more often than that.
 - Tool runs follow the `typescript-mcp` stack's `runTool` (`stacks show typescript-mcp`, `files/src/tools/run.ts`): one `mcp.log` record per call (fields in "Working on it"), never its arguments or result unless `--log-mcp-args` is on. The scaffold implements it in `tools.ts`'s registration, so every tool gets it.
 - The SDK also ships `@modelcontextprotocol/hono` 2.0.2, a first-party Hono adapter. The scaffold checks whether it can host the two-leg composition with JSON responses on the legacy leg; if it can, it replaces the hand-written mounting and the ported tests stay as they are; if not, the opendata port stands.
@@ -95,14 +95,14 @@ Assumptions:
 - An author's unsaved edit and an agent write: autosave runs 350 ms after an edit; when the agent's write lands first, the editor's next save gets the existing folder conflict notice (RFC 16 1b, unchanged).
 - Rows. `read_chart` and `compute_rows` use `sendRows: true`: a local agent can read the `.studio.json` file anyway. Identity and hidden columns stay withheld, because `buildAssistantContext` withholds them (`context.ts:251-254`) and the agent should see what the in-app assistant sees. Rows are wrapped as untrusted data by `renderContext`.
 - Sizes, for the report and pictures (proposed): the chart size is the spec's `width` and `height` when set, else 768 × 480 (the preview's default width, `state.ts:211`); Phone is 320 × 400. The report can differ from the live preview, whose height comes from the page; the tool description says so. `render_chart` takes any `SIZE_PRESETS` id (with these defaults filling missing dimensions) or a width and height.
-- Fonts. The editor ships 16 WOFF2 files in `apps/web/src/assets/fonts`. `apps/api` may not import `apps/web`, and `src/mcp/` may not touch `node:` or `Bun.*` (`apps/api/biome-plugins/boundaries.grit`). So the phase 3 scaffold moves the font files into a package (`packages/fonts`, `git mv`, the editor's imports rewritten), `main.ts` reads the bytes and passes them in through the app's deps, and the release build embeds them (RFC 16 phase 2's `with { type: 'file' }`). Phase 2's brief covers WOFF2 decoding and the variable fonts among them. A theme font the server lacks is measured and drawn with the theme's fallback, and the result says "Drawn with <fallback> in place of <font>." (proposed).
-- Text measurement before phase 3: the report compiles without `measureText`, which falls back to the heuristic, and starts with "Text widths are estimated." Phase 3 passes the font measurer and drops the line.
+- Fonts. The editor ships 16 WOFF2 files in `apps/web/src/assets/fonts`. `apps/api` may not import `apps/web`, and `src/mcp/` may not touch `node:` or `Bun.*` (`apps/api/biome-plugins/boundaries.grit`). So the phase 4 scaffold moves the font files into a package (`packages/fonts`, `git mv`, the editor's imports rewritten), `main.ts` reads the bytes and passes them in through the app's deps, and the release build embeds them (RFC 16 phase 2's `with { type: 'file' }`). Phase 3's brief covers WOFF2 decoding and the variable fonts among them. A theme font the server lacks is measured and drawn with the theme's fallback, and the result says "Drawn with <fallback> in place of <font>." (proposed).
+- Text measurement before phase 4: the report compiles without `measureText`, which falls back to the heuristic, and starts with "Text widths are estimated." Phase 4 passes the font measurer and drops the line.
 - Proposed copy. Undo label for an agent change: the change's label, or "<n> changes" for a batch, then " (<client>)", for example "Undo: Set y axis title (Claude Code)", following the casing `OUTSIDE_EDIT_UNDO` and the operation labels use; without change info it stays `OUTSIDE_EDIT_UNDO` ("change made outside the editor"). `create_chart` with no editor tab open: "Open it in the editor: <url>". `read_chart` with no id and no open chart: "No chart is open in the editor. Name one with id."
 Error model: `applyOperation` never throws; its `{ ok: false, reason, message }` maps to a tool result with `isError: true` and the message as is for `input`, `refused` and `invalid` (which cover `OperationInputError`, `OperationRefusedError`, `CompositionError` and validation), prefixed in a batch with "Call <n> (<operation>): ". `unexpected` maps to "OpenStudio could not finish that. The server log has the details." with one pino error line carrying `cause`. Thrown typed refusals from the store and import (`ChartNotFoundError`, `StaleWriteError` after the retry, `NewerProjectError`, `ProjectFormatError`, `CellReadError`, `ImportRefusedError`, and `SyntaxError` from `newChartFromText` reading JSON) pass their message as is; anything else is the fixed sentence and one log line. A refused call writes nothing. Protocol errors (bad JSON-RPC, unknown tool, input failing the tool's schema) are the SDK's. Guard failures are 421 or 403 with no body. The report never fails a write: when compiling throws, the write stands and the report says "Could not draw this chart: <message>" with `validateSpec`'s messages.
 
 ## Contracts (scaffold commit)
 
-Layout after phase 4:
+Layout after phase 5:
 
     apps/api/src/
       app.ts                      wiring: mounts mcpRoutes(deps) at /mcp before the asset routes
@@ -115,10 +115,10 @@ Layout after phase 4:
       mcp/chart-tools.ts          list_chart_types, list_charts, read_chart, create_chart
       mcp/change-tools.ts         change_chart, replace_data, and applyAndSave (apply one call at a time, put, retry once)
       mcp/inspect-tools.ts        check_chart, compute_rows, list_operations, render_chart
-      mcp/render.ts               phase 3: the measurer, PNG and SVG from font bytes passed in deps
-      routes/presence.ts          phase 4: PUT /_studio/v1/presence from editor tabs
-      presence.ts                 phase 4: which tab shows which chart; open requests as events
-      routes/events.ts            phase 4: merges store events and presence events into one stream
+      mcp/render.ts               phase 4: the measurer, PNG and SVG from font bytes passed in deps
+      routes/presence.ts          phase 5: PUT /_studio/v1/presence from editor tabs
+      presence.ts                 phase 5: which tab shows which chart; open requests as events
+      routes/events.ts            phase 5: merges store events and presence events into one stream
     packages/core/src/render-report/
       report.ts                   renderReport(project, sizes, measure?): RenderReport; pure
       chart.ts                    the chart part, from compileChart and diagnoseChart
@@ -127,10 +127,10 @@ Layout after phase 4:
       sizes.ts                    reportSizes(project): chart size, then phone
     packages/library/src/
       chart-link.ts               chartPath(id); apps/web's chartHash builds on it
-      events.ts                   phase 4: ChartEvent gains change; an open event kind
-      types.ts                    phase 4: PutOptions gains origin
-    packages/fonts/               phase 3: the 16 WOFF2 files, moved from apps/web/src/assets/fonts
-    apps/web/src/charts/presence.ts  phase 4: reports this tab's chart; follows open requests
+      events.ts                   phase 5: ChartEvent gains change; an open event kind
+      types.ts                    phase 5: PutOptions gains origin
+    packages/fonts/               phase 4: the 16 WOFF2 files, moved from apps/web/src/assets/fonts
+    apps/web/src/charts/presence.ts  phase 5: reports this tab's chart; follows open requests
 
 Phase 1 contracts:
 
@@ -169,7 +169,7 @@ Phase 1 contracts:
     export function chartPath(id: string): string;   // `#/chart/${encodeURIComponent(id)}`
 
     // apps/api/src/mcp/tools.ts (z from @hono/zod-openapi, as the boundaries plugin requires)
-    export interface RenderDeps { measure: MeasureText; png(spec, size, dark): Uint8Array; svg(spec, size, dark): string }   // phase 3 supplies it
+    export interface RenderDeps { measure: MeasureText; png(spec, size, dark): Uint8Array; svg(spec, size, dark): string }   // phase 4 supplies it
     export interface ToolContext {
       store: RouteStore;
       clientName: string;
@@ -177,9 +177,9 @@ Phase 1 contracts:
       now(): number;
       newId(): string;
       logger: Logger;
-      openChart(): string | null;        // null until phase 4
-      requestOpen(id: string): boolean;  // false until phase 4: no tab took the request
-      render: RenderDeps | null;         // null until phase 3
+      openChart(): string | null;        // null until phase 5
+      requestOpen(id: string): boolean;  // false until phase 5: no tab took the request
+      render: RenderDeps | null;         // null until phase 4
     }
     export interface McpTool { name: string; description: string; inputSchema: z.ZodObject; handler(input: unknown, context: ToolContext): Promise<CallToolResult> }
     export const MCP_TOOLS: readonly McpTool[];   // all ten, with their final input schemas (id optional, image, format, dark, open); handlers stubbed
@@ -189,55 +189,44 @@ Phase 1 contracts:
     export function operationFailure(result: Extract<OperationResult, { ok: false }>, logger: Logger, call?: { index: number; name: string }): CallToolResult;
     export function thrownFailure(error: unknown, logger: Logger): CallToolResult;   // typed refusals and SyntaxError as is; else the fixed sentence and one log line
     export function chartLinkLine(origin: string, id: string): string;   // "Editor: http://127.0.0.1:6170/#/chart/<id>"
-    export function writeResult(context: ToolContext, written: { id: string; revision: number; labels: string[]; notice?: string; project: StudioProject; image?: boolean }): CallToolResult;   // labels, notice, revision, link, report; phase 3 adds the image
+    export function writeResult(context: ToolContext, written: { id: string; revision: number; labels: string[]; notice?: string; project: StudioProject; image?: boolean }): CallToolResult;   // labels, notice, revision, link, report; phase 4 adds the image
 
     // apps/api/src/mcp/chart-target.ts (implemented)
-    export function resolveChartId(input: { id?: string }, context: ToolContext): string;   // throws ChartNotFoundError for a bad id; phase 4 adds the open chart
+    export function resolveChartId(input: { id?: string }, context: ToolContext): string;   // throws ChartNotFoundError for a bad id; phase 5 adds the open chart
     export function readLiveChart(context: ToolContext, id: string): Promise<{ project: StudioProject; revision: number; record: ChartRecord }>;   // trashed is ChartNotFoundError
-    export function saveChart(context: ToolContext, id: string, project: StudioProject, options: { expectedRevision: number | null; origin?: unknown }): Promise<ChartMeta>;   // meta as the routes derive it; origin ignored until phase 4
+    export function saveChart(context: ToolContext, id: string, project: StudioProject, options: { expectedRevision: number | null; origin?: unknown }): Promise<ChartMeta>;   // meta as the routes derive it; origin ignored until phase 5
 
     // apps/api/src/mcp/server.ts
     export interface McpDeps { store: RouteStore; token: string | null; logger: Logger; now(): number; newId(): string; origin: string; openChart(): string | null; requestOpen(id: string): boolean; render: RenderDeps | null }
     export function mcpRoutes(deps: McpDeps): Hono;
 
-Phase 1 scaffold, in two commits (lane-dag "Scaffold", over 30 cases), starting from code that already works. Copy from opendata, not the whole `mcp/` folder: `src/app.ts`'s transport block (the two legs, parse-first, the 405 handler, the body limit; about 240 lines) into `apps/api/src/mcp/server.ts` with its OAuth, telemetry and validation-reporting calls removed, and its transport tests (`tests/stateless-transport.test.ts`, `protocol-versions.test.ts`, `origin-validation.test.ts`, `http-hardening.test.ts`, `cancel-propagation.test.ts`, about 1,200 lines) into `apps/api/tests/mcp/`, moved from Vitest to `bun test` and pointed at `createApp` with a one-tool server. Those tests pass in the scaffold, so lane a starts from a green transport and adds the guards, client name and CLI. Then the contracts and stubs above; the agent guidance from "Working on it" item 7 (`apps/api/docs/mcp.md`, `.claude/rules/mcp.md`, `.claude/skills/mcp-tool/SKILL.md`); `runTool` with its `mcp.log` record; `.openstudio-dev/` in `.gitignore`; the `local-mcp` entry in `.claude/launch.json`; root scripts `mcp`, `dev:mcp` and `test:mcp-conformance` (stubs that print "not implemented" until lane a); `@modelcontextprotocol/server` and `@modelcontextprotocol/client` 2.4.0, `@modelcontextprotocol/inspector` 2.17.0 and `@modelcontextprotocol/conformance` 0.1.16 in `apps/api` and `bun.lock`, `AppOptions.mcp` and the mount in `app.ts`, `routes.ts`'s `chartHash` on `chartPath`, the implemented helpers marked above, a `renderReport` stub returning `{ kind, estimated: true, sizes: [], paletteFlags: [], fallbackFonts: [] }` and a `formatReport` stub returning its first line, and the MCP test client (`apps/api/tests/helpers/mcp-client.ts`: the SDK's `Client` over a `fetch` that calls `app.request`, both legs). Then two test-writing lanes on `gpt-6.1-terra` with the case list below (one for `apps/api/tests/mcp/`, one for `packages/core/src/render-report/`), read against the list before the phase's `Scaffold:` line is recorded.
+Phase 1 scaffold, in two commits (lane-dag "Scaffold", over 30 cases), starting from code that already works. Copy from opendata, not the whole `mcp/` folder: `src/app.ts`'s transport block (the two legs, parse-first, the 405 handler, the body limit; about 240 lines) into `apps/api/src/mcp/server.ts` with its OAuth, telemetry and validation-reporting calls removed, and its transport tests (`tests/stateless-transport.test.ts`, `protocol-versions.test.ts`, `origin-validation.test.ts`, `http-hardening.test.ts`, `cancel-propagation.test.ts`, about 1,200 lines) into `apps/api/tests/mcp/`, moved from Vitest to `bun test` and pointed at `createApp` with a one-tool server. Those tests pass in the scaffold, so lane a starts from a green transport and adds the guards, client name and CLI. Then the contracts and stubs above; the agent guidance from "Working on it" item 7 (`apps/api/docs/mcp.md`, `.claude/rules/mcp.md`, `.claude/skills/mcp-tool/SKILL.md`); `runTool` with its `mcp.log` record; `.openstudio-dev/` in `.gitignore`; the `local-mcp` entry in `.claude/launch.json`; root scripts `mcp`, `dev:mcp` and `test:mcp-conformance` (stubs that print "not implemented" until lane a); `@modelcontextprotocol/server` and `@modelcontextprotocol/client` 2.4.0, `@modelcontextprotocol/inspector` 2.17.0 and `@modelcontextprotocol/conformance` 0.1.16 in `apps/api` and `bun.lock`, `AppOptions.mcp` and the mount in `app.ts`, `routes.ts`'s `chartHash` on `chartPath`, the implemented helpers marked above, a `renderReport` stub returning `{ kind, estimated: true, sizes: [], paletteFlags: [], fallbackFonts: [] }` and a `formatReport` stub returning its first line, and the MCP test client (`apps/api/tests/helpers/mcp-client.ts`: the SDK's `Client` over a `fetch` that calls `app.request`, both legs). Then two test-writing lanes on `gpt-6.1-terra` with phase 1's case list (one for the `apps/api` tests, one for `packages/core/src/render-report/`), read against the list before the phase's `Scaffold:` line is recorded. The tool handlers' tests are phase 2's scaffold, written the same way by one `gpt-6.1-terra` lane once phase 1 tags.
+
+How it ran (2026-12-02): opendata's `mcp/src/app.ts` and the five transport test files (with `tests/helpers.ts`) were `cp`'d into `apps/api/src/mcp/server.ts` and `apps/api/tests/mcp/` unchanged as the first scaffold commit, so the port's diff shows exactly what was stripped; one `gpt-6.1-sol` delegate then did the port and the rest of the scaffold above.
 
 ## Phases
 
-### Phase 1: an agent makes and changes charts, and reads what it drew (MVP)
+### Phase 1: the endpoint, and the tooling to see it work (DX foundation)
 
-Demo: `bun run build && bun apps/api/src/main.ts local /tmp/os-mcp --no-open` prints an `MCP` line and the `claude mcp add` line; in Claude Code, "make a line chart from this CSV" creates a chart file, and the editor tab on that chart shows each later "change the title / make the line red / add a note at the peak" as it lands (labelled `change made outside the editor` until phase 4); every result carries the render report; `bun run test:server` passes.
+Split out on 2026-12-02 so the agent-facing tooling is solid, reviewed and tagged before any tool handler is built (the user's ask): phase 2's lanes develop against `bun run dev:mcp`, `bun run mcp`, the log files and the report.
+
+Demo: `bun run dev:mcp` starts on port 6171 with the seeded `.openstudio-dev/` folder and prints the `MCP`, `claude mcp add` and `Logs` lines; `bun run mcp tools` and the Inspector CLI list the ten tools on both protocol eras; calling a tool gives its "not implemented" refusal (exit 1) and an `mcp.log` record; a restart rotates the logs; `bun run test:mcp-conformance` runs against both requirement sets with the baseline recorded; `renderReport` and `formatReport` describe every sample (core tests).
 Checkpoint: none
 
-Test cases (server cases under `bun test` through the MCP test client against `createApp` with the memory store unless the file store is named; each seen failing once):
-- Transport: on the modern leg, `tools/list` with no `initialize` returns exactly the ten tool names and their schemas; on the legacy leg, `initialize` then `tools/list` returns the same; neither returns an `Mcp-Session-Id`; a server restart between two calls (a new `createApp`) does not fail the second call.
-- Client name: a request carrying Claude Code's identifiers (as recorded in the scaffold) labels as "Claude Code"; an unknown client is "An agent".
+Test cases (server cases under `bun test` through the MCP test client against `createApp` with the memory store; each seen failing once):
+- Transport: on the modern leg, `tools/list` with no `initialize` returns exactly the ten tool names and their schemas; on the legacy leg, `initialize` then `tools/list` returns the same; neither returns an `Mcp-Session-Id`; a server restart between two calls (a new `createApp`) does not fail the second call. A tool whose handler throws becomes a tool error with the fixed sentence and one `mcp.log` record, never a protocol error.
+- Client name: a request carrying Claude Code's identifiers (modern `_meta` client info, or the legacy `User-Agent`) is recorded as "Claude Code" in its `mcp.log` record; an unknown client is "An agent".
 - Guards: a POST to `/mcp` with a foreign `Origin` gets 403 and runs no tool; with no `Origin` it passes; without `Content-Type: application/json` it is refused; with a token required, no `Authorization` gets 403 (not the 401 cookie page), a wrong bearer 403, the right bearer passes; `Host: evil.example` gets 421; the editor's cookie flow on `/` is unchanged.
 - CLI: the start lines gain `MCP      http://127.0.0.1:<port>/mcp` and `claude mcp add --transport http openstudio http://127.0.0.1:<port>/mcp` (with `--header "Authorization: Bearer <token>"` under `--token`), asserted as the whole list; `OPENSTUDIO_DOCKER=1` without `--token` starts the editor, leaves `/mcp` answering 404, and prints "MCP needs --token in Docker." (proposed).
 - Log files: after a start, a request, a tool call and a refused tool call, `server.log`, `errors.log` and `mcp.log` hold exactly the expected records (the refusal in `errors.log` only at warn or above, the tool call in `mcp.log` with every listed field and no `arguments` key); with `--log-mcp-args` the record has `arguments` cut to 4 KB; a second start shifts each file to `.1.log` and a sixth start leaves five generations; a file passing 20 MB shifts during the run (size injected); a token value in a header or argument never appears in any file.
-- Dev client: `bun run mcp tools` against a spawned server prints the ten tools and exits 0; `call` with a refused batch prints the refusal and exits 1; an unreachable URL exits 2; `render` writes the PNG under `logs/renders/` and prints its path (phase 3; until then the image-writing path is tested with a stub image result); `--era legacy` and `--era modern` both list the tools.
-- Budgets: on every chart in the fixture set, `formatReport` is under 6,000 characters, every write result's text under 8,000, every refusal under 2,000.
-- `list_chart_types` lists every `GalleryTypeId` once, in gallery order, with its label and the question it answers.
-- `list_charts` returns each live chart's id, title, type label, revision and link, newest first; `query` matches titles case-insensitively; a damaged chart is listed with its reason; a trashed chart is left out.
-- `read_chart`: the text equals `renderContext(buildAssistantContext(project, { sendRows: true, … }))` plus the revision and link; an identity column's values do not appear; an unknown or trashed id is `ChartNotFoundError`'s message with `isError`; a version 3 file is `NewerProjectError`'s; no `id` in phase 1 is "No chart is open in the editor. Name one with id."
-- `create_chart` with CSV text stores a project equal to `newChartFromText(text)` with `chartType.applyFirstSuggestion` and the title operation applied, and returns the id, link, the Clarity line and the report; with `rows` the same through CSV serialization; with `type` it uses `chartType.choose` and a type that cannot build is that operation's refusal; text with no suggestion stays a table; unreadable text is `CellReadError`'s or `ImportRefusedError`'s message and nothing is written; bad JSON is the `SyntaxError` message; over 20,000 rows is the import refusal.
-- `change_chart` applies three calls and the stored project equals applying them through `applyOperation` in order; the result lists the three labels in order, any notice and revision + 1; a batch whose second call is refused writes nothing and says "Call 2 (<operation>): <message>"; an operation not in `assistantTools()` (unknown, `WONT_EXPOSE`, or registered without a tool spec) is refused by name; an empty batch is an input error; an `unexpected` result gives the fixed sentence and one log line with the cause.
-- `change_chart` race: a write injected between the tool's read and put makes it reapply onto the newer project once and succeed with both changes present; a second race refuses with `StaleWriteError`'s message; `revision` given and passed refuses without applying; a trashed chart is `ChartNotFoundError`.
-- `replace_data` with same-named columns replaces the rows and returns the operation's notice when a column was dropped; with an explicit `mapping` it maps as given; a field with no mapped column is refused listing the unmapped fields; `csv` and `rows` together, or neither, is an input error.
-- `list_operations` returns exactly `assistantTools()`'s operation names, descriptions and inputs, filtered by `area`.
-- `compute_rows` equals `computeRows` on the chart's prepared rows with `sendRows: true`; an invalid transform is an input error naming the field.
-- `check_chart` and every write's report, on the revenue sample: the text starts with "Text widths are estimated.", gives the alt text, names the title and its line count at both sizes, both axes with their tick labels, each series with its color and mark count; an annotation whose anchor is off the scale is "not placed" with the reason; a spec that fails to compile still saves on a write and the report says "Could not draw this chart:" with the problems; a table reports its columns, row counts and phone overflow; a map reports its warnings.
+- Dev client: `bun run mcp tools` against a spawned server prints the ten tools and exits 0; `call` on a stubbed tool prints its refusal and exits 1; an unreachable URL exits 2; an image block is written under `logs/renders/` and its path printed (tested with a stub image result until phase 4); `--era legacy` and `--era modern` both list the tools.
 - `renderReport` (core, Vitest) on fixtures: a label the engine hid counts in `labelsHidden`; a title that wraps at 320 has `lines > 1` only at the phone size, matching `wrapText`; `paletteFlags` equal the theme editor's for the same theme; a check with a fix lists the fix label and its changes; `formatReport` cuts 30 series to 12 and "and 18 more"; the input project is unchanged (deep equal before and after).
-- File store run: `create_chart` then `change_chart` on `createFileStore` in a temp folder leave a pretty-printed `charts/<id>.studio.json` whose parsed project equals the memory-store run, and the store emits one event per write.
+- Budgets (core): on every sample in `packages/core/samples/patterns.ts` and the table and map fixtures, `formatReport` is under 6,000 characters.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/mcp/server.ts, apps/api/src/mcp/client-name.ts, apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/logging.ts, apps/api/src/log-files.ts, apps/api/scripts/mcp.ts, apps/api/scripts/dev-mcp.ts, apps/api/scripts/mcp-conformance.ts, apps/api/tests/mcp/transport-regressions.test.ts | contracts, ~/Projects/opendata/mcp/src/app.ts | apps/api/tests/mcp/transport.test.ts, apps/api/tests/mcp/guards.test.ts, apps/api/tests/cli.test.ts, apps/api/tests/log-files.test.ts, apps/api/tests/mcp/dev-client.test.ts | gpt-6.1-sol | pending | | transport, client name, guard, CLI, log file and dev client cases pass; `bun run test:mcp-conformance` runs and its baseline is recorded |
-| b | M | apps/api/src/mcp/chart-tools.ts, apps/api/tests/mcp/chart-tools-regressions.test.ts | contracts, packages/core/src/assistant/context.ts | apps/api/tests/mcp/chart-tools.test.ts | gpt-6.1-sol | pending | | list, read and create cases pass |
-| c | M | apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/change-regressions.test.ts | contracts, packages/core/src/operations/apply.ts | apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/file-store-run.test.ts | gpt-6.1-sol | pending | | change, race, replace, list_operations, compute and file-store cases pass |
-| d | M | packages/core/src/render-report/report.ts, packages/core/src/render-report/chart.ts, packages/core/src/render-report/table-map.ts, packages/core/src/render-report/format.ts, packages/core/src/render-report/sizes.ts, packages/core/src/render-report/report-regressions.test.ts | contracts, apps/web/src/editor/canvas/design-review.ts | packages/core/src/render-report/report.test.ts, packages/core/src/render-report/format.test.ts | gpt-6.1-sol | pending | | renderReport and formatReport cases pass; core boundary test passes |
-
-The report cases asserted through the tools (`check_chart` and write results on the revenue sample) live in `apps/api/tests/mcp/report-through-tools.test.ts`, which no lane owns and which passes once lane d lands; the phase gate runs it.
+| b | M | packages/core/src/render-report/report.ts, packages/core/src/render-report/chart.ts, packages/core/src/render-report/table-map.ts, packages/core/src/render-report/format.ts, packages/core/src/render-report/sizes.ts, packages/core/src/render-report/report-regressions.test.ts | contracts, apps/web/src/editor/canvas/design-review.ts | packages/core/src/render-report/report.test.ts, packages/core/src/render-report/format.test.ts | gpt-6.1-sol | pending | | renderReport and formatReport cases pass; core boundary test passes |
 
 #### Lane a brief
 
@@ -253,30 +242,6 @@ The report cases asserted through the tools (`check_chart` and write results on 
 
 #### Lane b brief
 
-- Goal: the tools that list, read and create charts. Spec tool table; Assumptions (Writes, Rows); Error model.
-- Interface: the `list_chart_types`, `list_charts`, `read_chart` and `create_chart` handlers in `chart-tools.ts`, using the scaffold's `resolveChartId`, `readLiveChart`, `saveChart`, `writeResult` and `thrownFailure`. Calls `CHART_TYPE_METADATA`, `GALLERY_GROUPS`, `buildAssistantContext` (`sendRows: true`), `renderContext`, `newChartFromText`, `applyOperation` with `chartType.applyFirstSuggestion`, `chartType.choose` and the title operation, `isChartId` and the library's id rule for new ids.
-- Behavior: the `list_chart_types`, `list_charts`, `read_chart` and `create_chart` cases. `create_chart` calls `context.requestOpen(id)` and, when it returns false, adds "Open it in the editor: <url>"; in phase 1 it always returns false.
-- Entry points: every read goes through `readLiveChart`, every write through `saveChart`; `create_chart` is the only new-chart path and puts with no existing id.
-- Invalid inputs: an `id` failing `isChartId`; CSV text over `MAX_PROJECT_BYTES`; `rows` that is not an array of plain objects, or over 20,000 entries; `type` not a `GalleryTypeId`; `query` over 200 characters (cut).
-- Mutations: `chartType.choose` with the first suggestion in place of `applyFirstSuggestion`; writing before the import refusal is checked; listing trashed charts; dropping `sendRows` so the context has no rows.
-- Decisions already made: the assistant's context renderer unchanged; Clarity for new charts; text results.
-- Out of scope: change and inspect tools, presence, the open request itself, any `apps/web` change.
-- Done when: `bun test apps/api/tests/mcp/chart-tools.test.ts`, lint and typecheck pass; each case seen failing once.
-
-#### Lane c brief
-
-- Goal: the tools that change and inspect a chart, so an agent can iterate and analyse. Spec tool table and "What the agent sees"; Assumptions (Writes, Rows); Error model.
-- Interface: `change_chart`, `replace_data` and `applyAndSave(context, id, calls, { revision? })` in `change-tools.ts` (`readLiveChart`, `applyOperation` per call with an `OperationContext` from `context.now` and `context.newId`, `callRef` per applied call, `saveChart` with the read revision, one retry on `StaleWriteError`); `check_chart`, `compute_rows` and `list_operations` in `inspect-tools.ts` (`render_chart` stays stubbed). Results through `writeResult` and `operationFailure`. The exposure check is membership in `assistantTools()` and lives in `change_chart`, not in `applyAndSave`, because `replace_data` calls `data.replaceData`, which is in `WONT_EXPOSE`.
-- Behavior: the `change_chart`, race, `replace_data`, `list_operations`, `compute_rows` and file-store cases. `replace_data` builds `{ imported, mapping }` for `data.replaceData` with same-name defaults, as `ReplacementColumns.tsx` does.
-- Entry points: every tool write goes through `applyAndSave`; the chart's assistant record is untouched (`putAssistant` is never called).
-- Invalid inputs: `operations` not an array, or an item without a string `name`; `revision` not a positive safe integer; `compute_rows` input failing `compute-parse.ts`; `mapping` naming a column the import lacks.
-- Mutations: the batch applied through `applyOperations` (loses per-call labels and the failing index); the partial project written when a later call fails; the retry saving the first attempt's project over the newer file; the exposure check done against `WONT_EXPOSE` only.
-- Decisions already made: apply onto the current file with one retry; `WONT_EXPOSE` unchanged; a report on every write.
-- Out of scope: `render_chart`, the event payload (phase 4), any `apps/web` or `packages/core` change.
-- Done when: `bun test apps/api/tests/mcp/change-tools.test.ts apps/api/tests/mcp/inspect-tools.test.ts apps/api/tests/mcp/file-store-run.test.ts`, lint and typecheck pass; each case seen failing once.
-
-#### Lane d brief
-
 - Goal: `renderReport`, `reportSizes` and `formatReport`, the text an agent reads to see what it drew. Spec "What the agent sees"; Assumptions (Sizes, Text measurement).
 - Interface: as the contracts. Charts: `compileChart(structuredClone(chart), { width, height, measureText })` per size (omit `measureText` when none is passed), `diagnoseChart(chart, layout)` per size, `wrapText` for chrome line counts against each element's `maxWidth` and `maxLines`, `layout.a11y.altText` at the chart size, `unplacedAnnotationIds`; series names and colors from the marks and legend; labels drawn and hidden from the marks' resolved labels. Tables: `compileTable` and `overflowsPhone`. Maps: the geo map compile and `GeoMapLayout.warnings`. `paletteFlags` once from the chart's theme colors. Kind chosen with `spec-kind.ts`.
 - Behavior: the `renderReport` cases; `formatReport` writes the estimate line, the alt text, then per size: chrome, axes, series, legend, annotations, checks (with path and fix advice), then palette flags once, pixels rounded.
@@ -287,7 +252,58 @@ The report cases asserted through the tools (`check_chart` and write results on 
 - Out of scope: images, fonts, anything in `apps/`.
 - Done when: `bunx vitest run packages/core/src/render-report`, lint and typecheck pass; the core boundary test passes; each case seen failing once.
 
-### Phase 2: browser-free PNG and font measurement in OpenChart
+### Phase 2: an agent makes and changes charts, and reads what it drew (MVP)
+
+Demo: `bun run build && bun apps/api/src/main.ts local /tmp/os-mcp --no-open` prints an `MCP` line and the `claude mcp add` line; in Claude Code, "make a line chart from this CSV" creates a chart file, and the editor tab on that chart shows each later "change the title / make the line red / add a note at the peak" as it lands (labelled `change made outside the editor` until phase 5); every result carries the render report; `bun run test:server` passes.
+Depends on: phase 1
+Checkpoint: none
+
+Test cases (server cases under `bun test` through the MCP test client against `createApp` with the memory store unless the file store is named; each seen failing once):
+- `list_chart_types` lists every `GalleryTypeId` once, in gallery order, with its label and the question it answers.
+- `list_charts` returns each live chart's id, title, type label, revision and link, newest first; `query` matches titles case-insensitively; a damaged chart is listed with its reason; a trashed chart is left out.
+- `read_chart`: the text equals `renderContext(buildAssistantContext(project, { sendRows: true, … }))` plus the revision and link; an identity column's values do not appear; an unknown or trashed id is `ChartNotFoundError`'s message with `isError`; a version 3 file is `NewerProjectError`'s; no `id` in phase 2 is "No chart is open in the editor. Name one with id."
+- `create_chart` with CSV text stores a project equal to `newChartFromText(text)` with `chartType.applyFirstSuggestion` and the title operation applied, and returns the id, link, the Clarity line and the report; with `rows` the same through CSV serialization; with `type` it uses `chartType.choose` and a type that cannot build is that operation's refusal; text with no suggestion stays a table; unreadable text is `CellReadError`'s or `ImportRefusedError`'s message and nothing is written; bad JSON is the `SyntaxError` message; over 20,000 rows is the import refusal.
+- `change_chart` applies three calls and the stored project equals applying them through `applyOperation` in order; the result lists the three labels in order, any notice and revision + 1; a batch whose second call is refused writes nothing and says "Call 2 (<operation>): <message>"; an operation not in `assistantTools()` (unknown, `WONT_EXPOSE`, or registered without a tool spec) is refused by name; an empty batch is an input error; an `unexpected` result gives the fixed sentence and one log line with the cause.
+- `change_chart` race: a write injected between the tool's read and put makes it reapply onto the newer project once and succeed with both changes present; a second race refuses with `StaleWriteError`'s message; `revision` given and passed refuses without applying; a trashed chart is `ChartNotFoundError`.
+- `replace_data` with same-named columns replaces the rows and returns the operation's notice when a column was dropped; with an explicit `mapping` it maps as given; a field with no mapped column is refused listing the unmapped fields; `csv` and `rows` together, or neither, is an input error.
+- `list_operations` returns exactly `assistantTools()`'s operation names, descriptions and inputs, filtered by `area`.
+- `compute_rows` equals `computeRows` on the chart's prepared rows with `sendRows: true`; an invalid transform is an input error naming the field.
+- `check_chart` and every write's report, on the revenue sample: the text starts with "Text widths are estimated.", gives the alt text, names the title and its line count at both sizes, both axes with their tick labels, each series with its color and mark count; an annotation whose anchor is off the scale is "not placed" with the reason; a spec that fails to compile still saves on a write and the report says "Could not draw this chart:" with the problems; a table reports its columns, row counts and phone overflow; a map reports its warnings.
+- File store run: `create_chart` then `change_chart` on `createFileStore` in a temp folder leave a pretty-printed `charts/<id>.studio.json` whose parsed project equals the memory-store run, and the store emits one event per write.
+- Budgets (tools): on every chart in the fixture set, every write result's text is under 8,000 characters and every refusal under 2,000.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/api/src/mcp/chart-tools.ts, apps/api/tests/mcp/chart-tools-regressions.test.ts | contracts, packages/core/src/assistant/context.ts | apps/api/tests/mcp/chart-tools.test.ts | gpt-6.1-sol | pending | | list, read and create cases pass |
+| b | M | apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/change-regressions.test.ts | contracts, packages/core/src/operations/apply.ts | apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/file-store-run.test.ts | gpt-6.1-sol | pending | | change, race, replace, list_operations, compute and file-store cases pass |
+
+The report cases asserted through the tools (`check_chart` and write results on the revenue sample) live in `apps/api/tests/mcp/report-through-tools.test.ts`, which no lane owns and which passes against phase 1's report; the phase gate runs it.
+
+#### Lane a brief
+
+- Goal: the tools that list, read and create charts. Spec tool table; Assumptions (Writes, Rows); Error model.
+- Interface: the `list_chart_types`, `list_charts`, `read_chart` and `create_chart` handlers in `chart-tools.ts`, using the scaffold's `resolveChartId`, `readLiveChart`, `saveChart`, `writeResult` and `thrownFailure`. Calls `CHART_TYPE_METADATA`, `GALLERY_GROUPS`, `buildAssistantContext` (`sendRows: true`), `renderContext`, `newChartFromText`, `applyOperation` with `chartType.applyFirstSuggestion`, `chartType.choose` and the title operation, `isChartId` and the library's id rule for new ids.
+- Behavior: the `list_chart_types`, `list_charts`, `read_chart` and `create_chart` cases. `create_chart` calls `context.requestOpen(id)` and, when it returns false, adds "Open it in the editor: <url>"; in phase 2 it always returns false.
+- Entry points: every read goes through `readLiveChart`, every write through `saveChart`; `create_chart` is the only new-chart path and puts with no existing id.
+- Invalid inputs: an `id` failing `isChartId`; CSV text over `MAX_PROJECT_BYTES`; `rows` that is not an array of plain objects, or over 20,000 entries; `type` not a `GalleryTypeId`; `query` over 200 characters (cut).
+- Mutations: `chartType.choose` with the first suggestion in place of `applyFirstSuggestion`; writing before the import refusal is checked; listing trashed charts; dropping `sendRows` so the context has no rows.
+- Decisions already made: the assistant's context renderer unchanged; Clarity for new charts; text results.
+- Out of scope: change and inspect tools, presence, the open request itself, any `apps/web` change.
+- Done when: `bun test apps/api/tests/mcp/chart-tools.test.ts`, lint and typecheck pass; each case seen failing once.
+
+#### Lane b brief
+
+- Goal: the tools that change and inspect a chart, so an agent can iterate and analyse. Spec tool table and "What the agent sees"; Assumptions (Writes, Rows); Error model.
+- Interface: `change_chart`, `replace_data` and `applyAndSave(context, id, calls, { revision? })` in `change-tools.ts` (`readLiveChart`, `applyOperation` per call with an `OperationContext` from `context.now` and `context.newId`, `callRef` per applied call, `saveChart` with the read revision, one retry on `StaleWriteError`); `check_chart`, `compute_rows` and `list_operations` in `inspect-tools.ts` (`render_chart` stays stubbed). Results through `writeResult` and `operationFailure`. The exposure check is membership in `assistantTools()` and lives in `change_chart`, not in `applyAndSave`, because `replace_data` calls `data.replaceData`, which is in `WONT_EXPOSE`.
+- Behavior: the `change_chart`, race, `replace_data`, `list_operations`, `compute_rows` and file-store cases. `replace_data` builds `{ imported, mapping }` for `data.replaceData` with same-name defaults, as `ReplacementColumns.tsx` does.
+- Entry points: every tool write goes through `applyAndSave`; the chart's assistant record is untouched (`putAssistant` is never called).
+- Invalid inputs: `operations` not an array, or an item without a string `name`; `revision` not a positive safe integer; `compute_rows` input failing `compute-parse.ts`; `mapping` naming a column the import lacks.
+- Mutations: the batch applied through `applyOperations` (loses per-call labels and the failing index); the partial project written when a later call fails; the retry saving the first attempt's project over the newer file; the exposure check done against `WONT_EXPOSE` only.
+- Decisions already made: apply onto the current file with one retry; `WONT_EXPOSE` unchanged; a report on every write.
+- Out of scope: `render_chart`, the event payload (phase 5), any `apps/web` or `packages/core` change.
+- Done when: `bun test apps/api/tests/mcp/change-tools.test.ts apps/api/tests/mcp/inspect-tools.test.ts apps/api/tests/mcp/file-store-run.test.ts`, lint and typecheck pass; each case seen failing once.
+
+### Phase 3: browser-free PNG and font measurement in OpenChart
 
 Demo: in `~/Projects/openchart`, a script renders the theme fixtures to PNG under Bun with no DOM, from WOFF2 font bytes including a variable font, and the comparison against the browser's PNG export of the same specs passes its threshold; the release is on npm.
 Depends on: phase 1
@@ -297,41 +313,41 @@ Checkpoint: none
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | ~/Projects/openchart/packages/vanilla/src/static-png.ts, ~/Projects/openchart/packages/vanilla/src/static-measure.ts, ~/Projects/openchart/packages/vanilla/src/static.ts, ~/Projects/openchart/packages/vanilla/src/__tests__/static-png.test.ts | RFC 21 Browser-free PNG rendering; packages/vanilla/src/static-render.ts | | gpt-6.1-sol | pending | | PNG parity test passes; released |
 
-Intent, briefed while phase 1 runs: `renderStaticPNG(spec, { width, height, scale, darkMode, fonts })` and `createFontMeasure(fonts)` (returning core's `MeasureTextFn`, `fontFamily` honored) exported from `@opendata-ai/openchart-vanilla/static`, with fonts as bytes, so any host gets the picture the browser exports. The brief decides the rasterizer against OpenChart's dependency rules, and covers WOFF2 decoding (SVG rasterizers in the resvg family take TTF and OTF) and variable fonts. It covers charts, tables (checking off RFC 21's table item if 9.3.0's `static-table.ts` already covers it) and maps. Released before phase 3's scaffold bumps the catalog.
+Intent, briefed while phase 1 runs; runs alongside phase 2, in another repo: `renderStaticPNG(spec, { width, height, scale, darkMode, fonts })` and `createFontMeasure(fonts)` (returning core's `MeasureTextFn`, `fontFamily` honored) exported from `@opendata-ai/openchart-vanilla/static`, with fonts as bytes, so any host gets the picture the browser exports. The brief decides the rasterizer against OpenChart's dependency rules, and covers WOFF2 decoding (SVG rasterizers in the resvg family take TTF and OTF) and variable fonts. It covers charts, tables (checking off RFC 21's table item if 9.3.0's `static-table.ts` already covers it) and maps. Released before phase 4's scaffold bumps the catalog.
 
-### Phase 3: Claude sees the picture
+### Phase 4: Claude sees the picture
 
 Demo: `render_chart` returns a PNG that matches Download image for the same chart and size; `change_chart` and `create_chart` results carry the PNG at the chart size after the report; the report no longer says "Text widths are estimated."
-Depends on: phase 2
+Depends on: phase 2, phase 3
 
-Scaffold (committed to the landing branch together with phase 4's, before either phase starts, since both add deps to `McpDeps`, `app.ts` and `main.ts`): the OpenChart catalog bump; `packages/fonts` from `apps/web/src/assets/fonts` by `git mv`, the editor's font imports rewritten; `main.ts` reading the font bytes and passing `render` deps; the release build embedding the fonts.
+Scaffold (committed to the landing branch together with phase 5's, before either phase starts, since both add deps to `McpDeps`, `app.ts` and `main.ts`): the OpenChart catalog bump; `packages/fonts` from `apps/web/src/assets/fonts` by `git mv`, the editor's font imports rewritten; `main.ts` reading the font bytes and passing `render` deps; the release build embedding the fonts.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/mcp/render.ts, apps/api/src/mcp/results.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/render.test.ts, apps/api/tests/mcp/render-regressions.test.ts, apps/api/tests/release/fonts.test.ts | contracts, packages/core/src/export-options.ts | | gpt-6.1-sol | pending | | render cases pass; report uses font metrics; the packed binary renders with fonts |
 
-Intent: `render.ts` builds `RenderDeps` from the font bytes; `render_chart` takes a size preset or width and height, `format` (`png` default, `svg`) and `dark`; `writeResult` attaches one PNG at the chart size unless `image: false`, so `create_chart` (phase 4's file) gets it without an edit; pictures derive from `imageSpec` (the published-output invariant); a font fallback is stated once.
+Intent: `render.ts` builds `RenderDeps` from the font bytes; `render_chart` takes a size preset or width and height, `format` (`png` default, `svg`) and `dark`; `writeResult` attaches one PNG at the chart size unless `image: false`, so `create_chart` (phase 5's file) gets it without an edit; pictures derive from `imageSpec` (the published-output invariant); a font fallback is stated once.
 
-### Phase 4: the editor follows the agent
+### Phase 5: the editor follows the agent
 
 Demo: with Claude on the right and the editor on the left, "make the y axis start at zero" moves the canvas, opens and flashes the Axes section on the Refine tab, and the Undo tooltip names the change and "(Claude Code)"; "this chart" means the chart in the tab, with no id; `create_chart` opens the new chart in the tab; two quick changes are two Undo steps, each with its own label.
-Depends on: phase 1
+Depends on: phase 2
 
-Scaffold (committed with phase 3's): `PutOptions.origin?: { by: string; changes: ReplyChange[] }` (stores that do not emit ignore it); `ChartEvent` gains `change?` and the `{ type: 'open', id, tab }` kind, both parsed by `readChartEvents`; `routes/events.ts` subscribes to a merged source (store events and presence's open events) wired in `app.ts`; `McpDeps.openChart` and `requestOpen` wired to `presence.ts` stubs; the `LibraryMessage` kinds for `change` and `open` declared.
+Scaffold (committed with phase 4's): `PutOptions.origin?: { by: string; changes: ReplyChange[] }` (stores that do not emit ignore it); `ChartEvent` gains `change?` and the `{ type: 'open', id, tab }` kind, both parsed by `readChartEvents`; `routes/events.ts` subscribes to a merged source (store events and presence's open events) wired in `app.ts`; `McpDeps.openChart` and `requestOpen` wired to `presence.ts` stubs; the `LibraryMessage` kinds for `change` and `open` declared.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | apps/api/src/file-store/file-store.ts, apps/api/src/routes/presence.ts, apps/api/src/presence.ts, apps/api/src/mcp/chart-target.ts, apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/chart-tools.ts, apps/api/tests/presence.test.ts, apps/api/tests/file-store/origin.test.ts, apps/api/tests/mcp/open-chart.test.ts | contracts, packages/library/src/events.ts | | gpt-6.1-sol | pending | | events carry the change; presence, open chart and open requests pass under bun test |
 | b | M | apps/web/src/charts/library-events.ts, apps/web/src/charts/events-stream.ts, apps/web/src/charts/chart-session.ts, apps/web/src/charts/presence.ts, apps/web/src/charts/store-words.ts, apps/web/src/app/StoreProvider.tsx, apps/web/src/app/App.tsx, apps/web/src/editor/autosave.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/Shell.tsx, apps/web/src/editor/outside-change.browser.test.tsx, apps/web/src/editor/outside-change-regressions.browser.test.tsx | contracts, apps/web/src/assistant/useRevealChanges.ts | apps/web/src/assistant/change-reveal.browser.test.tsx | gpt-6.1-sol | pending | | outside-change browser cases pass; change-reveal tests green and unedited |
 
-Intent, briefed while phase 1 runs. Lane a: the file store passes `origin` to its emit; `applyAndSave` passes `{ by: clientName, changes }` (so phase 3's `results.ts` and `inspect-tools.ts` are untouched); `resolveChartId` falls back to the open chart; `list_charts` marks it; presence records `{ tab, chart, visible }` from `PUT /_studio/v1/presence`, answers the open chart as the most recently visible tab's, expires an entry 60 s after its last report, and `requestOpen` emits an open event for that tab (false when none). Lane b: `events-stream.ts` and `library-events.ts` carry `change` and `open`; `chart-session.ts`'s `refreshOutside` labels a reload with the agent's changes only when the reloaded revision is exactly the next one and matches an event with change info, joins contiguous agent batches into one label when several arrived during a held save, and otherwise uses `OUTSIDE_EDIT_UNDO` (so a git or text-editor edit after an agent write is never labelled as the agent's); `reload` takes the change info, and once `outsideChartChanged` commits (it clears `changeReveal`), the editor dispatches `changeRevealed` for the batch's last change that `changeSection` places, under `useRevealChanges`' rules (one tab switch, nothing while focus is in the inspector, nothing off the Visualize tabs), run from `Shell.tsx` so it works with the assistant panel closed; `useRevealChanges.ts` is not edited. No new `EditorState` field: the label goes into history and the reveal uses the existing `changeReveal`, so `chartOpened`, `imported`, undo and redo keep their current handling. The tab reports presence on route change, `visibilitychange` and every 20 s while visible, and `pagehide` sends `chart: null` with `keepalive`; an open event naming this tab navigates to the chart as the library's open does (the leave-save runs first).
+Intent, briefed while phase 2 runs. Lane a: the file store passes `origin` to its emit; `applyAndSave` passes `{ by: clientName, changes }` (so phase 4's `results.ts` and `inspect-tools.ts` are untouched); `resolveChartId` falls back to the open chart; `list_charts` marks it; presence records `{ tab, chart, visible }` from `PUT /_studio/v1/presence`, answers the open chart as the most recently visible tab's, expires an entry 60 s after its last report, and `requestOpen` emits an open event for that tab (false when none). Lane b: `events-stream.ts` and `library-events.ts` carry `change` and `open`; `chart-session.ts`'s `refreshOutside` labels a reload with the agent's changes only when the reloaded revision is exactly the next one and matches an event with change info, joins contiguous agent batches into one label when several arrived during a held save, and otherwise uses `OUTSIDE_EDIT_UNDO` (so a git or text-editor edit after an agent write is never labelled as the agent's); `reload` takes the change info, and once `outsideChartChanged` commits (it clears `changeReveal`), the editor dispatches `changeRevealed` for the batch's last change that `changeSection` places, under `useRevealChanges`' rules (one tab switch, nothing while focus is in the inspector, nothing off the Visualize tabs), run from `Shell.tsx` so it works with the assistant panel closed; `useRevealChanges.ts` is not edited. No new `EditorState` field: the label goes into history and the reveal uses the existing `changeReveal`, so `chartOpened`, `imported`, undo and redo keep their current handling. The tab reports presence on route change, `visibilitychange` and every 20 s while visible, and `pagehide` sends `chart: null` with `keepalive`; an open event naming this tab navigates to the chart as the library's open does (the leave-save runs first).
 
 Test cases to write in the briefs, at least: an agent change while saved moves the canvas, flashes the placed section and labels Undo with the client name, and Undo restores the earlier title (correct before the write); two quick agent writes are two Undo steps with their own labels; an agent write followed by a file edit reloads under `OUTSIDE_EDIT_UNDO`; focus inside the inspector reveals nothing; an edit with no change info keeps today's label; a second tab on another chart ignores an open event for the first; the more recently visible of two tabs is the open chart; an expired entry answers no open chart.
 
-### Phase 5: documented, shipped and tested end to end
+### Phase 6: documented, shipped and tested end to end
 
 Demo: `docs/local-mode.md` has an "Agents" section a newcomer can follow to connect Claude Code; the release tests list the MCP tools from the packed binary; the Playwright `local-desktop` project's `mcp.spec.ts` passes.
-Depends on: phase 3, phase 4
+Depends on: phase 4, phase 5
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
