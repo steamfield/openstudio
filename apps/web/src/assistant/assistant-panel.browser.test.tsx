@@ -3,7 +3,7 @@
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import suggestions from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
 import { holdChartLock } from '../test/chart-lock';
 import { renderStudio } from '../test/studio';
@@ -20,6 +20,7 @@ async function panel(
   responses: (() => Response)[] = [],
   models: () => Response | Promise<Response> = () =>
     Response.json({ data: [{ id: 'test-model' }] }),
+  remember = false,
 ) {
   const original = globalThis.fetch;
   const bodies: unknown[] = [];
@@ -39,6 +40,7 @@ async function panel(
     .getByRole('textbox', { name: 'Base URL', exact: true })
     .fill('http://localhost:11434/v1');
   await studio.getByRole('textbox', { name: 'Model', exact: true }).fill('test-model');
+  if (remember) await studio.getByText('Remember on this device', { exact: true }).click();
   await studio.getByRole('button', { name: 'Connect', exact: true }).click();
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeEnabled();
@@ -305,4 +307,58 @@ it('restoring shows Connecting until the saved connection is ready, without firs
   release.resolve(Response.json({ data: [{ id: 'test-model' }] }));
   await expect.element(studio.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
   await expect.element(studio.getByText('Connecting', { exact: true })).not.toBeInTheDocument();
+});
+
+it.each([
+  false,
+  true,
+])('disconnects and shows setup when storage denies forgetting (remembered: %s)', async (remember) => {
+  const studio = await panel([], undefined, remember);
+  const denied = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+    throw new DOMException('Storage denied', 'SecurityError');
+  });
+  onTestFinished(() => denied.mockRestore());
+  await studio.getByRole('button', { name: 'Forget key', exact: true }).click();
+  await expect
+    .element(studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }))
+    .toBeVisible();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Request', exact: true }))
+    .not.toBeInTheDocument();
+  const error = studio.getByRole('alert');
+  if (remember)
+    await expect
+      .element(error)
+      .toHaveTextContent('This browser can’t remember keys here. Keep the key for this tab only.');
+  else await expect.element(error).not.toBeInTheDocument();
+  denied.mockRestore();
+});
+
+it('renders duplicate text suggestions as separate usable rows without React key errors', async () => {
+  const errors = vi.spyOn(console, 'error');
+  const studio = await panel(
+    suggestions.exchanges.map(
+      (exchange) => () =>
+        sseResponse(
+          exchange.events.map(({ frame }) =>
+            frame.replaceAll('Big Tech revenue', 'Revenue by company'),
+          ),
+          exchange.status,
+        ),
+    ),
+  );
+  await studio.request.fill('Suggest titles');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  expect(
+    studio
+      .getByText('Revenue by company', { exact: true })
+      .elements()
+      .map((row) => row.textContent),
+  ).toEqual(['Revenue by company', 'Revenue by company']);
+  await studio.getByRole('button', { name: 'Use this', exact: true }).nth(1).click();
+  await expect
+    .element(studio.getByRole('button', { name: 'Revenue by company, document menu', exact: true }))
+    .toBeVisible();
+  expect(errors.mock.calls).toEqual([]);
 });

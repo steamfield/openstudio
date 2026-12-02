@@ -136,7 +136,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
         </div>
       )}
       {!connecting &&
-        keyPresent &&
+        (keyPresent || Boolean(view.candidates)) &&
         !view.readOnly &&
         editor.route.name === 'data' &&
         editor.hasData && (
@@ -158,8 +158,8 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
       )}
       {!connecting && view.suggestions && (
         <div className="flex flex-col gap-2 px-3 py-2">
-          {view.suggestions.options.map((option) => (
-            <div key={option} className="flex items-start gap-2">
+          {view.suggestions.options.map((option, index) => (
+            <div key={`${index}:${option}`} className="flex items-start gap-2">
               <p className="type-body flex-1 text-ink">{option}</p>
               <Button
                 isDisabled={view.readOnly || view.running}

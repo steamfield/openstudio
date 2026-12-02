@@ -1,7 +1,7 @@
 /** Exercises the shell entry and key-gated shortcuts with the real editor and key storage. */
 
 import { deleteDB, openDB } from 'idb';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
 import { announceKeyChange, useKeyPresent } from '../assistant/key-present';
 import { forgetKey, keepKey } from '../assistant/keys/vault';
@@ -131,5 +131,23 @@ test('a fresh subscription starts absent while its remembered-key read is pendin
   } finally {
     database.close();
     await removing;
+  }
+});
+
+test('opens the editor and assistant when access to sessionStorage is denied', async () => {
+  const denied = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+    throw new DOMException('Storage denied', 'SecurityError');
+  });
+  try {
+    const studio = await renderStudio();
+    await expect.element(studio.getByRole('main', { name: 'Canvas', exact: true })).toBeVisible();
+    await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+    await expect
+      .element(
+        studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }),
+      )
+      .toBeVisible();
+  } finally {
+    denied.mockRestore();
   }
 });

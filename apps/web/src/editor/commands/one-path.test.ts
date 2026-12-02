@@ -54,7 +54,7 @@ it('finds the editor, steps and operation tests it checks', () => {
 });
 
 it('constructs operationApplied only in run-operation', () => {
-  const offenders = [...sourceFiles('apps/web/src/steps'), ...sourceFiles('apps/web/src/editor')]
+  const offenders = sourceFiles('apps/web/src')
     .sort()
     .filter((file) => file !== RUN_OPERATION)
     .map(readSource)

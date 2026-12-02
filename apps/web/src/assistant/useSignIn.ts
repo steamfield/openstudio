@@ -1,5 +1,6 @@
 /** Owns cancellable OpenRouter sign-in and completes callbacks at panel level. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readSessionItem } from '../shared/session-storage';
 import type { AssistantSession } from './assistant-session';
 import { announceKeyChange } from './key-present';
 import { OPENROUTER_CALLBACK_KEY } from './keys/openrouter-names';
@@ -59,7 +60,7 @@ export function useFinishSignIn(session: AssistantSession, connected: boolean) {
   const { error, setError, showError } = useSignInError();
   const [rememberError, setRememberError] = useState<string>();
   const [finishing, setFinishing] = useState(
-    () => sessionStorage.getItem(OPENROUTER_CALLBACK_KEY) !== null,
+    () => readSessionItem(OPENROUTER_CALLBACK_KEY) !== null,
   );
   const completion = useRef<Promise<void> | null>(null);
   useEffect(() => {
@@ -71,7 +72,7 @@ export function useFinishSignIn(session: AssistantSession, connected: boolean) {
   };
   useEffect(() => {
     async function finish() {
-      const remember = sessionStorage.getItem(REMEMBER_SIGN_IN) === 'true';
+      const remember = readSessionItem(REMEMBER_SIGN_IN) === 'true';
       sessionStorage.removeItem(REMEMBER_SIGN_IN);
       const key = await finishSignInInThisTab();
       if (key) setRememberError(await acceptKey(session, key, remember));

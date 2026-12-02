@@ -126,3 +126,33 @@ it('checks the note text in annotation.update', () => {
     '9999',
   );
 });
+
+it.each([
+  [0, '42%'],
+  [1, '73%'],
+])('refuses invented percentage %s: %s', (value, figure) => {
+  expectRefusal(
+    checkFigures(`Revenue rose ${figure}`, {
+      project: withRows([{ Month: 'January', Visits: value }]),
+      computed: [],
+    }),
+    figure,
+  );
+});
+
+it('rejects a neighboring computed percentage at integer percentage precision', () => {
+  const source = {
+    project: withRows([{ Month: 'January', Visits: 0.1 }]),
+    computed: [
+      {
+        columns: ['ratio'],
+        rows: [{ ratio: 0.1 / 3 }],
+        totalRows: 1,
+        truncated: false,
+        sources: { ratio: 'Visits' },
+      },
+    ],
+  };
+  expect(checkFigures('Rate was 3%', source)).toEqual({ ok: true });
+  expectRefusal(checkFigures('Rate was 4%', source), '4%');
+});

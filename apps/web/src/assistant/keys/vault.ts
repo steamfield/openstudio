@@ -146,10 +146,15 @@ async function deleteFailedRecord(
     const transaction = db.transaction(KEYS_STORE, 'readwrite');
     const deleteUnchanged = async () => {
       const current = await transaction.store.get(failed.provider);
+      if (!current) return false;
+      const currentValid = current.iv instanceof Uint8Array;
+      const failedValid = failed.iv instanceof Uint8Array;
+      if (currentValid !== failedValid) return false;
       if (
-        !current ||
-        current.iv.length !== failed.iv.length ||
-        !current.iv.every((byte, index) => byte === failed.iv[index])
+        currentValid &&
+        failedValid &&
+        (current.iv.length !== failed.iv.length ||
+          !current.iv.every((byte, index) => byte === failed.iv[index]))
       )
         return false;
       await transaction.store.delete(failed.provider);

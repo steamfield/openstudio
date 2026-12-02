@@ -1,8 +1,8 @@
 /** The note list, typed placement form and selected note settings. */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
-import { parseRef } from '@openstudio/core/chart-ref';
 import type { JSX } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
+import { optionalChartRef } from '../../../shared/optional-chart-ref';
 import { Section } from '../../../ui';
 import { AddWithValues } from './AddWithValues';
 import { AnnotationList } from './AnnotationList';
@@ -21,7 +21,9 @@ export function AnnotationsSection({ chart }: AnnotationsSectionProps): JSX.Elem
   const change = state.markedChange;
   const part =
     state.selectedPart ??
-    (change?.operation.startsWith('annotation.') && change.ref ? parseRef(change.ref) : null);
+    (change?.operation.startsWith('annotation.') && change.ref
+      ? optionalChartRef(change.ref)
+      : null);
   const selectedId = part?.kind === 'annotation' ? part.id : null;
   return (
     <Section

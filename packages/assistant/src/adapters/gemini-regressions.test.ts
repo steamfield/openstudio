@@ -395,3 +395,22 @@ it('keeps text before an invalid JSON frame in the same network chunk', async ()
   await expect(turn).rejects.toMatchObject({ kind: 'network', provider: 'gemini' });
   expect(events).toEqual([{ type: 'text', delta: 'Partial answer' }]);
 });
+
+it.each([
+  ['', ''],
+  [': keepalive\nevent: message\n', '\n\n'],
+  [': keepalive\r\nevent: message\r\n', ''],
+])('retains finish diagnostics with SSE prefix %j and terminator %j', async (prefix, suffix) => {
+  vi.stubGlobal('fetch', async () =>
+    sseResponse([
+      `${prefix}data: ${JSON.stringify({ candidates: [{ finishReason: 'MALFORMED_FUNCTION_CALL', finishMessage: 'Invalid function arguments.' }] })}${suffix}`,
+    ]),
+  );
+  await expect(
+    collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' })),
+  ).rejects.toMatchObject({
+    kind: 'overloaded',
+    provider: 'gemini',
+    message: 'Gemini stopped with MALFORMED_FUNCTION_CALL. Invalid function arguments.',
+  });
+});

@@ -191,7 +191,9 @@ function smallestGroup(rows: DataRow[], groupby: readonly string[]): number {
     const key = JSON.stringify(groupby.map((field) => row[field]));
     sizes.set(key, (sizes.get(key) ?? 0) + 1);
   }
-  return Math.min(...sizes.values());
+  let smallest = Number.POSITIVE_INFINITY;
+  for (const size of sizes.values()) if (size < smallest) smallest = size;
+  return smallest;
 }
 
 function checkOutputs(step: ComputeTransform, path: string, withheld: Set<string>): void {
@@ -273,6 +275,10 @@ export function computeRows(
   for (const [index, step] of parsed.transforms.entries()) {
     checkReferences(references(step, `transforms[${index}]`), available, withheld);
     checkOutputs(step, `transforms[${index}]`, withheld);
+    if (!combined && 'fold' in step)
+      throw new OperationInputError(
+        'Rows are not sent for this chart, so fold must follow the first aggregate step.',
+      );
     if (!combined && 'aggregate' in step) {
       // The first aggregate sees source rows; a group of one would return that row as is.
       if (smallestGroup(rows, step.groupby) < 2)

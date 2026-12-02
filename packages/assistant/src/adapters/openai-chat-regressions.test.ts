@@ -589,3 +589,67 @@ it('maps a mid-body TypeError to network while preserving the transport cause', 
     }),
   );
 });
+
+it('keeps call identity when continuations send empty id, name, type and role', async () => {
+  await expect(
+    collect([
+      frame({
+        role: 'assistant',
+        tool_calls: [
+          {
+            index: 0,
+            id: 'one',
+            type: 'function',
+            function: { name: 'first', arguments: '{"key":' },
+          },
+        ],
+      }),
+      frame(
+        {
+          role: '',
+          tool_calls: [
+            { index: 0, id: '', type: '', function: { name: '', arguments: '"title"}' } },
+          ],
+        },
+        'tool_calls',
+      ),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [{ id: 'one', type: 'function', function: { name: 'first', arguments: '{"key":"title"}' } }],
+      [{ id: 'one', name: 'first', input: { key: 'title' } }],
+    ),
+  );
+});
+
+it.each([
+  undefined,
+  '',
+  '   ',
+])('keeps idless parallel calls separate with unique fallback ids (%j)', async (id) => {
+  const first = {
+    ...(id === undefined ? {} : { id }),
+    type: 'function',
+    function: { name: 'first', arguments: '{}' },
+  };
+  const second = {
+    ...(id === undefined ? {} : { id }),
+    type: 'function',
+    function: { name: 'second', arguments: '{}' },
+  };
+  await expect(
+    collect([frame({ tool_calls: [first, second] }, 'tool_calls'), terminal]),
+  ).resolves.toEqual(
+    completedCalls(
+      [
+        { ...first, id: 'call_0' },
+        { ...second, id: 'call_1' },
+      ],
+      [
+        { id: 'call_0', name: 'first', input: {} },
+        { id: 'call_1', name: 'second', input: {} },
+      ],
+    ),
+  );
+});
