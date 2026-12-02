@@ -26,7 +26,9 @@ export function processHarness() {
 
   function start(argv: string[], cwd: string, env = process.env): Running {
     const [executable, ...args] = argv;
-    const child = spawn(executable, args, { cwd, env, stdio: 'pipe' });
+    // Its own process group, so cleanup also stops what the command starts (bunx runs the
+    // package's bin as a child that holds the port and the output pipes).
+    const child = spawn(executable, args, { cwd, env, stdio: 'pipe', detached: true });
     let stdout = '';
     let stderr = '';
     const ready = Promise.withResolvers<void>();
@@ -96,8 +98,7 @@ export function processHarness() {
 async function stopChildren(pending: Running[], failures: unknown[]) {
   for (const running of pending) {
     try {
-      if (running.child.exitCode === null && running.child.signalCode === null)
-        running.child.kill('SIGKILL');
+      if (running.child.pid !== undefined) killGroup(running.child.pid);
     } catch (error) {
       failures.push(error);
     }
@@ -108,6 +109,15 @@ async function stopChildren(pending: Running[], failures: unknown[]) {
     } catch (error) {
       failures.push(error);
     }
+  }
+}
+
+/** Kills a child's process group; a group that already exited is not a failure. */
+function killGroup(pid: number) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
   }
 }
 

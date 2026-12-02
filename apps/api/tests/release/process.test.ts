@@ -38,7 +38,29 @@ test('cleanup reports a failed child after stopping every later child and removi
     message: 'Release test cleanup failed.',
     errors: [failed],
   });
-  expect(live.map((running) => running.child.killed)).toEqual([true, true]);
+  expect(live.map((running) => running.child.signalCode)).toEqual(['SIGKILL', 'SIGKILL']);
   expect(await Promise.all(live.map((running) => running.exited))).toEqual([null, null]);
   await expect(readdir(folder)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+test('cleanup stops a server that the command started as its own child and frees its port', async () => {
+  const folder = await harness.temp();
+  const port = await harness.freePort();
+  const server = `Bun.serve({ hostname: '127.0.0.1', port: ${port}, fetch: () => new Response('Ready') });
+    console.log('Only this computer can connect. Press Ctrl+C to stop.');`;
+  // Like bunx running a package bin: the server is a child that shares the output pipes.
+  const parent = harness.start(
+    [
+      process.execPath,
+      '-e',
+      `Bun.spawn([process.execPath, '-e', ${JSON.stringify(server)}], { stdout: 'inherit', stderr: 'inherit' });
+       setInterval(() => {}, 1000);`,
+    ],
+    folder,
+  );
+  await parent.ready;
+  expect(await (await fetch(`http://127.0.0.1:${port}`)).text()).toBe('Ready');
+  await harness.cleanup();
+  expect(parent.child.signalCode).toBe('SIGKILL');
+  await expect(fetch(`http://127.0.0.1:${port}`)).rejects.toThrow();
 });

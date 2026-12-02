@@ -111,6 +111,7 @@ function expectUpdated(actual: ChartRecord | undefined, before: ChartRecord, the
   expect(actual.meta.thumbnail).toMatch(/^<svg[\s>]/);
 }
 
+// Makes three charts through the UI, which takes CI's runner past the 15 s default.
 test('saves a theme update to three user-created Herald charts and reopens the new drawing', async () => {
   const studio = await renderStudio({
     project: newProject(chart.spec),
@@ -238,7 +239,7 @@ test('saves a theme update to three user-created Herald charts and reopens the n
     const host = await preview(studio).findElement();
     await expect.poll(() => chartBackground(host)).toBe('#f0e0d0');
   }
-});
+}, 45_000);
 
 test('skips owners in another tab and this tab, and leaves current and unrelated charts untouched', async () => {
   const studio = await renderStudio({
