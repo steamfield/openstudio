@@ -10,7 +10,12 @@ export const MCP_TOOL_EVENT = 'mcp.tool';
 
 export interface RenderDeps {
   measure: MeasureText;
-  png(spec: SupportedSpec, size: { width: number; height: number }, dark: boolean): Uint8Array;
+  fallbackFonts(spec: SupportedSpec): { wanted: string; drawn: string }[];
+  png(
+    spec: SupportedSpec,
+    size: { width: number; height: number },
+    dark: boolean,
+  ): Promise<Uint8Array>;
   svg(spec: SupportedSpec, size: { width: number; height: number }, dark: boolean): string;
 }
 

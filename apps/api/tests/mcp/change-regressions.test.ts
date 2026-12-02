@@ -104,12 +104,12 @@ test('sparse replacement rows leave inherited property names empty', async () =>
       },
     });
     expect({ content: result.content, isError: result.isError }).toEqual({
-      ...writeResult(context, {
+      ...(await writeResult(context, {
         id: 'chart-1',
         revision: 2,
         labels: ['Replace data'],
         project: expected.project,
-      }),
+      })),
       isError: undefined,
     });
     const computed = await client.callTool({
@@ -187,12 +187,12 @@ test.each([
       arguments: { id: 'chart-1', rows, image: false },
     });
     expect({ content: result.content, isError: result.isError }).toEqual({
-      ...writeResult(context, {
+      ...(await writeResult(context, {
         id: 'chart-1',
         revision: 2,
         labels: ['Replace data'],
         project: expected.project,
-      }),
+      })),
       isError: undefined,
     });
     const computed = await client.callTool({

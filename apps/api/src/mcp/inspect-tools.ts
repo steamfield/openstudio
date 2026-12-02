@@ -1,19 +1,23 @@
+import { z } from '@hono/zod-openapi';
 import type { CallToolResult } from '@modelcontextprotocol/server';
+import { StaticPNGError } from '@opendata-ai/openchart-vanilla/static-png';
 import { computeRows, parseComputeInput } from '@openstudio/core/assistant/compute';
 import { assistantTools } from '@openstudio/core/assistant/tools';
+import { DEFAULT_IMAGE_OPTIONS, imageSpec, SIZE_PRESETS } from '@openstudio/core/export-options';
 import { readOptional, readString } from '@openstudio/core/operations/define';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import { formatReport } from '@openstudio/core/render-report/format';
-import { renderReport } from '@openstudio/core/render-report/report';
 import { reportSizes } from '@openstudio/core/render-report/sizes';
+import type { SupportedSpec } from '@openstudio/core/spec-kind';
 import { readLiveChart, resolveChartId } from './chart-target';
+import { measuredReport, pngResult } from './render';
 import { operationFailure, textResult } from './results';
 import type { ToolContext } from './run';
 
 export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
   const { project } = await readLiveChart(context, id);
-  return textResult(formatReport(renderReport(project, reportSizes(project))));
+  return textResult(formatReport(measuredReport(project, context.render)));
 }
 
 export async function computeChartRows(
@@ -56,4 +60,73 @@ export async function listOperations(
       })),
     ),
   );
+}
+
+/** Render the published image spec at the requested viewport. */
+export async function renderChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
+  if (!context.render)
+    return {
+      ...textResult('Chart rendering is not available on this server.'),
+      isError: true,
+    };
+  const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
+  const { project } = await readLiveChart(context, id);
+  const { size, format, dark = false } = renderInput.parse(input);
+  const chartSize = reportSizes(project)[0];
+  const preset = typeof size === 'string' ? SIZE_PRESETS.find(({ id }) => id === size) : undefined;
+  const dimensions =
+    typeof size === 'object'
+      ? size
+      : {
+          width: preset && 'width' in preset ? preset.width : chartSize.width,
+          height: preset && 'height' in preset ? preset.height : chartSize.height,
+        };
+  const options = {
+    ...DEFAULT_IMAGE_OPTIONS,
+    size: typeof size === 'string' ? { preset: size } : DEFAULT_IMAGE_OPTIONS.size,
+  };
+  const source = typeof size === 'object' ? fixedSizeSpec(project.spec, size) : project.spec;
+  const spec = imageSpec(source, options);
+  try {
+    if (format === 'svg') return textResult(context.render.svg(spec, dimensions, dark));
+    return { content: [await pngResult(context.render, spec, dimensions, dark)] };
+  } catch (error) {
+    return renderFailure(error, project, context);
+  }
+}
+
+const renderInput = z.object({
+  id: z.string().optional(),
+  size: z
+    .union([
+      z.enum(SIZE_PRESETS.map(({ id }) => id)),
+      z.strictObject({ width: z.number().positive(), height: z.number().positive() }),
+    ])
+    .optional(),
+  format: z.enum(['png', 'svg']).optional(),
+  dark: z.boolean().optional(),
+});
+
+function fixedSizeSpec(
+  spec: SupportedSpec,
+  size: { width: number; height: number },
+): SupportedSpec {
+  if ('type' in spec && spec.type === 'table') return spec;
+  return { ...spec, ...size, chromeLayout: 'subtract' };
+}
+
+function renderFailure(
+  error: unknown,
+  project: Parameters<typeof measuredReport>[0],
+  context: ToolContext,
+): CallToolResult {
+  if (error instanceof StaticPNGError)
+    return operationFailure({ ok: false, reason: 'input', message: error.message }, context.logger);
+  const report = measuredReport(project, context.render);
+  if (report.failure)
+    return operationFailure(
+      { ok: false, reason: 'invalid', message: report.failure.message },
+      context.logger,
+    );
+  throw error;
 }

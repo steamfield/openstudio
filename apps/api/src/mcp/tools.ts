@@ -1,5 +1,4 @@
 import { z } from '@hono/zod-openapi';
-import type { CallToolResult } from '@modelcontextprotocol/server';
 import {
   AGGREGATES,
   ANALYTICS,
@@ -10,7 +9,7 @@ import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { SIZE_PRESETS } from '@openstudio/core/export-options';
 import { changeChart, replaceData } from './change-tools';
 import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
-import { checkChart, computeChartRows, listOperations } from './inspect-tools';
+import { checkChart, computeChartRows, listOperations, renderChart } from './inspect-tools';
 import type { McpTool } from './run';
 
 const target = {
@@ -87,10 +86,6 @@ const transform = z.union([
   }),
   z.strictObject({ fold: names, as: z.array(z.string()).length(2).optional() }),
 ]);
-
-async function notImplemented(): Promise<CallToolResult> {
-  throw new Error('not implemented');
-}
 
 export const MCP_TOOLS: readonly McpTool[] = [
   {
@@ -197,6 +192,6 @@ export const MCP_TOOLS: readonly McpTool[] = [
         .optional(),
       dark: z.boolean().optional(),
     }),
-    handler: notImplemented,
+    handler: renderChart,
   },
 ];

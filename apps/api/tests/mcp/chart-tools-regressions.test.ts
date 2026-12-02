@@ -77,7 +77,7 @@ test('new charts request an editor open only when enabled and report the result'
       if (index === 0)
         notes.push('No editor tab is open to show it; the Editor link below opens it.');
       expect(result).toEqual(
-        writeResult(context, {
+        await writeResult(context, {
           id,
           revision: 1,
           labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
@@ -128,7 +128,7 @@ test('row column names and sparse cells survive CSV serialization', async () => 
       buildAssistantContext(expected, { sendRows: true }),
     );
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 1,
         labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
@@ -156,7 +156,7 @@ test('a row heading with whitespace before a brace remains tabular data', async 
         }),
       ),
     ).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 1,
         labels: ['Created Table "What does your data show?"'],
@@ -237,7 +237,7 @@ test.each([
         await client.callTool({ name: 'create_chart', arguments: { csv, type, image: false } }),
       ),
     ).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],

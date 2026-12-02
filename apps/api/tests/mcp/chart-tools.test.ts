@@ -18,12 +18,12 @@ function clean(result: { content: unknown; isError?: boolean }) {
   };
 }
 
-function createdResult(
+async function createdResult(
   context: Parameters<typeof writeResult>[0],
   project: Parameters<typeof writeResult>[1]['project'],
 ) {
   const meta = deriveMeta('chart-1', serializeProject(project), null, 100);
-  return writeResult(context, {
+  return await writeResult(context, {
     id: 'chart-1',
     revision: 1,
     labels: [`Created ${meta.typeLabel} "${meta.title}"`],
@@ -139,7 +139,7 @@ test.each([
     });
     const meta = deriveMeta('chart-1', serializeProject(project), null, 100);
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
@@ -285,7 +285,7 @@ test('rows create the same suggested project as equivalent CSV', async () => {
         image: false,
       },
     });
-    expect(clean(result)).toEqual(createdResult(context, project));
+    expect(clean(result)).toEqual(await createdResult(context, project));
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
     expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(project));
@@ -308,7 +308,7 @@ test('a named chart type is chosen by the chart type operation', async () => {
       name: 'create_chart',
       arguments: { csv: input, type: 'bar', image: false },
     });
-    expect(clean(result)).toEqual(createdResult(context, expected.project));
+    expect(clean(result)).toEqual(await createdResult(context, expected.project));
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
     expect(normalizeIdentities(parseProject(saved.body))).toEqual(
@@ -392,7 +392,7 @@ test('data with no suggestion stays a table', async () => {
     });
     const meta = deriveMeta('chart-1', serializeProject(expected), null, 100);
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
@@ -524,7 +524,7 @@ test('unbuildable first suggestions leave repeated categories as a table', async
     });
     const meta = deriveMeta('chart-1', serializeProject(project), null, 100);
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],

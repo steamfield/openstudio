@@ -22,6 +22,7 @@
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@types/bun": "catalog:",
     "@opendata-ai/openchart-vanilla": "catalog:",
+    "@opendata-ai/openchart-core": "catalog:",
     "hono": "catalog:",
     "@hono/zod-openapi": "catalog:",
     "zod": "catalog:",
@@ -42,5 +43,12 @@
   "license": "Apache-2.0",
   "engines": {
     "bun": ">=1.4.2"
+  },
+  "dependencies": {
+    "@cf-wasm/resvg": "0.4.0",
+    "fontkit": "3.0.0",
+    "bidi-js": "^1.1.0",
+    "unicode-properties": "^2.0.2",
+    "buffer": "^6.0.3"
   }
 }
