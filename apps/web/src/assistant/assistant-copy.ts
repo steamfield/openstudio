@@ -99,6 +99,8 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
       return limitCopy(ending.which);
     case 'providerError':
       return providerErrorCopy(ending.error, label);
+    case 'hostEnded':
+      return ending.message;
   }
 }
 

@@ -1,0 +1,223 @@
+# Plan: Find public data with the assistant (OpenData)
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.0.12/shared/scripts/plan_graph.py
+Started: 2026-12-02. Timebox: none. Landing branch: deliver/opendata-discovery (worktree /Users/riley/Projects/openstudio-opendata-discovery).
+Gate: `bun run lint && bun run typecheck && bun run test && bun run test:server && bun run test:e2e` (~240s locally). Filtered tests: `bun run test -- <path>` (add `--project <name>` for one project). Typecheck: `bun run typecheck`.
+Runner: plain commands.
+Worktree setup: `bun install --frozen-lockfile`.
+
+Product spec: the approved plan at /Users/riley/.claude/plans/use-the-opendata-mcp-jolly-hennessy-of-d57a9fbc-623a-4955-b05f-0f7ab74243b2.md. It becomes `plans/24-opendata-data-discovery.md` in phase 3.
+
+## Spec
+
+An author on `#/new` searches OpenData's public datasets without an account (strictly capped, then pointed to a free OpenData account). Picking a dataset opens a new chart whose assistant finds and shapes the data with SQL against OpenData, shows a data plan, and on acceptance fills the chart and suggests three charts. Rows go from OpenData to the app directly; the model sees at most 50 preview rows.
+
+In scope:
+- Anonymous dataset search on `#/new` with result cards, a last-free-search caption, and a sign-up prompt when OpenData answers 429 `signup_required`.
+- A card's "Build a chart with the assistant" creates an empty table chart named for the dataset and opens it on Data with the find-data request queued.
+- An OpenData key kept in its own vault slot (paste in phase 2, connect handoff in phase 3).
+- A `find-data` reply mode with four host tools (`find_datasets`, `describe_dataset`, `preview_query`, `propose_data`), async, executed by the web app against OpenData's REST API.
+- A data plan card (title, description, source, query outline from the app, limitations, first 8 rows, row and column counts), "Use this data", then three candidates.
+- `dataOrigin` provenance on the project and an agency credit.
+
+Out of scope: any non-AI import of OpenData data; OpenData as a model provider; MCP; joining uploads with OpenData; scheduled refresh; a self-hosted admin toggle (RFC 12's server mode doesn't exist yet; local mode and the static build have OpenData on).
+
+Assumptions:
+- Picking a card creates the chart immediately (as Datawrapper does). An author who abandons setup leaves an empty "Untitled" table chart in the library, deletable like any chart.
+- OpenData API base is `import.meta.env.VITE_OPENDATA_API_URL`, default `https://api.tryopendata.ai`; site base `https://tryopendata.ai`; dataset page `https://tryopendata.ai/datasets/<provider>/<slug>`.
+- Requests use `Authorization: Bearer <od_live_ key>`. SQL goes to `POST /v1/query` with `{sql, params, row_limit, response_format: 'columnar'}`.
+- The OpenData-side contract (anonymous capped discover, CORS, connect handoff, read-only expiring keys) is built in `~/Projects/opendata` on branch `feat/openstudio-connect` in parallel; OpenStudio tests fake OpenData's network.
+
+Error model:
+- `apps/web/src/opendata/client.ts` throws `OpenDataError` with `kind`: `signupRequired` (429 with `reason: 'signup_required'`, carries `signupUrl`), `rateLimit` (other 429, carries `retryAfterSeconds`), `auth` (401/403), `refused` (400/422; message is OpenData's `detail` so the model can fix SQL), `unavailable` (5xx or unparseable JSON), `network` (fetch rejected, not an abort). Message is OpenData's `detail` string when present, else a fixed sentence per kind. Aborts rethrow the abort error untouched.
+- Host tools turn `OpenDataError` into `{ ok: false, message }` for the model, except `auth` and `signupRequired`, which the session shows to the author (phase 2). Unexpected errors propagate.
+- Tool input parsers throw `OperationInputError` naming the field; the loop returns it to the model.
+- `checkDataOrigin` throws `ProjectFormatError` naming the field; `parseProject` refuses the project as it does other bad fields.
+- Vault OpenData functions throw `KeyStorageError` with the setup card's sentence.
+- UI shows `OpenDataError.message` for `refused`/`auth`/`rateLimit`, the fixed copies below for the rest, and logs nothing for expected kinds.
+
+## Contracts (scaffold commit)
+
+Layout:
+
+    packages/core/src/
+      assistant/find-data.ts        find-data tool descriptors, input types and parsers; pure
+      opendata/query-outline.ts     outlines a DuckDB SELECT (sources, filters, grouping, order, limit) for display; pure
+      project-format/data-origin.ts DataOrigin shape check for parseProject
+      project-format/types.ts       + DataOrigin, StudioProjectV2.dataOrigin
+    packages/assistant/src/
+      loop.ts                       + 'find-data' mode, HostTool, FIND_DATA_PROMPT, FIND_DATA_LIMITS
+    apps/web/src/opendata/
+      client.ts                     OpenData REST client and OpenDataError; the only module that calls OpenData (implemented in scaffold)
+      copy.ts                       user-facing sentences for the OpenData UI (implemented in scaffold)
+      tools.ts                      binds the client and a key into find-data HostTools
+      rows.ts                       turns a columnar query result into ImportedData
+      FindDataSection.tsx           #/new search field, examples, results, cap and error states
+      DatasetCard.tsx               one search result card
+      pending-chart.ts              the empty chart and the queued find-data request a card starts
+    apps/web/src/assistant/keys/vault.ts  + keepOpenDataKey, getOpenDataKey, forgetOpenDataKey
+
+Shared signatures (exact, stubbed in the scaffold unless marked implemented):
+
+```ts
+// packages/core/src/assistant/find-data.ts
+export interface FindDatasetsInput { queries: string[] }            // 1..5, each 1..200 chars after trim
+export interface DescribeDatasetInput { dataset: string }           // "provider/slug", optional ":view" not allowed
+export type QueryParam = string | number | boolean | null;
+export interface PreviewQueryInput { sql: string; params: QueryParam[]; description: string } // sql 1..20000, description 1..300
+export interface DataProposal { sql: string; params: QueryParam[]; title: string; description: string; dataset: string } // title 1..120, dataset "provider/slug" = main source
+export const FIND_DATASETS_TOOL, DESCRIBE_DATASET_TOOL, PREVIEW_QUERY_TOOL, PROPOSE_DATA_TOOL: { name; description; input: JsonSchema }  // implemented
+export function parseFindDatasetsInput(input: unknown): FindDatasetsInput
+export function parseDescribeDatasetInput(input: unknown): DescribeDatasetInput
+export function parsePreviewQueryInput(input: unknown): PreviewQueryInput
+export function parseProposeDataInput(input: unknown): DataProposal
+export function isDatasetRef(text: string): boolean   // /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-_.]*$/i
+
+// packages/core/src/opendata/query-outline.ts
+export interface QueryOutline { sources: string[]; filters: string[]; grouping: string[]; ordering: string[]; limit?: number }
+export function outlineQuery(sql: string): QueryOutline
+
+// packages/core/src/project-format/types.ts
+export interface DataOrigin { kind: 'opendata'; title: string; datasets: string[]; sql: string; params: QueryParam[]; retrievedAt: string; url: string }
+// StudioProjectV2.dataOrigin?: DataOrigin
+// packages/core/src/project-format/data-origin.ts
+export function checkDataOrigin(value: unknown): void   // @throws ProjectFormatError
+
+// packages/assistant/src/loop.ts
+export type HostToolOutcome = { ok: true; content: string } | { ok: false; message: string };
+export interface HostTool { definition: ToolDefinition; run(input: unknown, signal: AbortSignal): Promise<HostToolOutcome> }
+// ReplyOptions.mode?: 'edit' | 'candidates' | 'find-data'; ReplyOptions.hostTools?: readonly HostTool[]
+export const FIND_DATA_LIMITS: { toolCalls: 16; turns: 12; maxTokens: 4096 };
+export const FIND_DATA_PROMPT: string;  // implemented
+
+// apps/web/src/opendata/client.ts  (implemented)
+export class OpenDataError extends Error { kind; status?; retryAfterSeconds?; signupUrl? }
+export interface DatasetSummary { ref; provider; slug; name; description?; descriptionLayman?; rows?; limitations: string[]; temporalGranularity?; geographicScope?; agency?; period?; lastUpdated?; columns: {name; type; description?; sampleValues: unknown[]}[]; views: string[]; pageUrl }
+export interface DiscoverResult { datasets: DatasetSummary[]; joinHints: {datasets: string[]; joinKey: string; joinSql?: string}[]; remaining?: number }
+export interface QueryResult { columns: string[]; types: string[]; rows: unknown[][]; rowCount: number; truncated: boolean; warnings: string[] }
+export interface OpenDataClient { discover(queries, {key?, limitPerQuery?, signal?}); datasetMeta(ref, {key, signal?}): Promise<Record<string, unknown>>; query(sql, params, {key, rowLimit, signal?}): Promise<QueryResult> }
+export function createOpenDataClient(options?: { baseUrl?: string; fetch?: typeof fetch }): OpenDataClient
+
+// apps/web/src/opendata/tools.ts
+export interface ProposedData { proposal: DataProposal; result: QueryResult }
+export interface OpenDataToolHooks { onStep?(text: string): void; onProposal(proposed: ProposedData): void }
+export function openDataTools(client: OpenDataClient, key: string, hooks: OpenDataToolHooks): HostTool[]
+export const PREVIEW_ROW_LIMIT = 50; export const IMPORT_ROW_LIMIT = 10_000;
+
+// apps/web/src/opendata/rows.ts
+export function importedFromResult(result: QueryResult): ImportedData   // @throws ImportRefusedError
+
+// apps/web/src/opendata/pending-chart.ts
+export interface FindDataRequest { question: string; dataset: string }
+export function pendingChartProject(dataset: DatasetSummary, theme?: ThemeInput): StudioProject
+export const FIND_DATA_STATE_KEY = 'findData';   // history.state key carrying a FindDataRequest
+
+// apps/web/src/assistant/keys/vault.ts
+export interface OpenDataKeyLine { label: string; remembered: boolean }
+export function keepOpenDataKey(key: string, options: { remember: boolean; hostname?: string }): Promise<OpenDataKeyLine>
+export function getOpenDataKey(): Promise<(OpenDataKeyLine & { key: string }) | null>
+export function forgetOpenDataKey(): Promise<void>
+```
+
+## Phases
+
+### Phase 1: search on #/new, the find-data engine (MVP)
+
+Demo: `bun run dev`, open `#/new`, search "rent by state" with `VITE_OPENDATA_API_URL` pointed at a local OpenData backend (or watch `bun run test -- apps/web/src/opendata`): cards appear, the cap caption and sign-up prompt show on the faked 429, and a card opens an empty chart on Data. The loop and tools are exercised by their tests.
+
+Test cases:
+- find-data parsers (scaffold-implemented, tests in the scaffold): each field's min/max boundary accepted and one past it refused with the field named; whitespace-only refused; queries trimmed; params accept string/number/boolean/null and refuse objects; dataset ref `hud/fair-market-rents` accepted, `hud`, `hud/`, `../x`, `hud/a:latest` refused.
+- outlineQuery: single SELECT with WHERE a AND b → two filters; GROUP BY list; ORDER BY and LIMIT read from the outermost query; WITH cte → sources from inside the CTE and the main query, deduped in order; `FROM "bls/cpi-u:enriched"` and unquoted `FROM fred/gdp` both sources; JOIN sources; strings and `--`/`/* */` comments containing keywords ignored; nested parentheses in WHERE kept whole; lowercase keywords; no WHERE → empty filters; non-SELECT text → all empty.
+- checkDataOrigin through `checkProjectExtensions` (so both v2 parsing and the v1 migration check it): a project with a valid dataOrigin round-trips unchanged; each wrong field (kind, empty datasets, non-string sql, bad params item, non-ISO retrievedAt, non-http(s) url, missing title) refused naming `dataOrigin.<field>`; a project without dataOrigin unchanged.
+- loop find-data mode: request tools are exactly the host tools' definitions (no operation, compute, suggest or candidate tools); system is exactly FIND_DATA_PROMPT (options.system ignored); FIND_DATA_LIMITS applied (17th tool call ends with limit); a host tool's `{ok:true}` content goes back to the model; `{ok:false}` goes back as an error and the third failure in a row ends `failed`; host `run` receives the reply's signal; abort during a host tool's await ends `stopped` with input history unchanged; a host tool that throws a non-abort error rejects runReply; unknown tool name refused; an ending outcome `{ok:false, end:true}` ends the reply `hostEnded` with the tool name, message and cause, keeping the history up to that call; edit and candidates modes ignore `hostTools`.
+- client (scaffold-implemented, its own tests in scaffold): discover sends one POST to `/v1/discover/batch` with `{queries, limit_per_query}` and the bearer header only when a key is given; maps results to DatasetSummary (pageUrl, limitations from known_limitations, views from available_views); `remaining` from `X-RateLimit-Remaining`; 429 signup_required → signupRequired with signupUrl; 429 other → rateLimit with Retry-After; 401 → auth with detail; 400 → refused with detail; 500 → unavailable; fetch TypeError → network; abort rethrown; query posts columnar body with row_limit and maps the response.
+- tools: find_datasets result content is JSON listing ref, name, descriptionLayman, rows, limitations, columns (≤5 sample values), views and join hints, and calls onStep; describe_dataset returns meta JSON capped at 8,000 characters; preview_query runs with row_limit 50 and returns columns, types, rows, truncated and warnings; a `refused` error comes back `{ok:false}` with OpenData's message; propose_data runs with row_limit 10,000, refuses a truncated result telling the model to aggregate further, otherwise calls onProposal with the parsed proposal and the full result and returns a sentence without rows; propose_data whose result the importer refuses (e.g. a duplicate column name) comes back `{ok:false}` with the importer's message; invalid input refused naming the field; `auth` and `signupRequired` errors come back as ending outcomes (`end: true`, cause = the OpenDataError).
+- rows: columns and rows become ImportedData through `tableFromCells`: numeric columns stay numbers, DATE/TIMESTAMP columns become dates, a VARCHAR column of digit strings (FIPS codes like "01") stays text with its leading zero, nulls are empty cells, column order kept; zero rows refused with ImportRefusedError "OpenData returned no rows."; over 20,000 rows refused.
+- vault OpenData slot: keep then get returns the key; `keyLines()` never lists it; forget removes it; remember refused on `*.github.io`; a key not matching `od_live_` + 32 alphanumerics refused with "That doesn't look like an OpenData key. It starts with od_live_."; session-only by default when remember is false.
+- key-present: an OpenData key alone does not count as a model key (the setup card still shows); a provider key still does.
+- #/new (browser): searching shows up to three cards with name, source line, rows ("203,795 rows · too large to chart directly"), layman description, first limitation, and "View on OpenData" link; the search caption "Your search is sent to OpenData." is visible before searching; `X-RateLimit-Remaining: 1` without a key shows "1 free search left this hour. A free OpenData account removes the limit."; a 429 signup_required shows the sign-up prompt with a "Sign up free" link to signupUrl and keeps the earlier cards; no datasets shows "OpenData has nothing on this yet." with a "Request this dataset" link; a network failure shows the unreachable copy and paste/drop still work; an example prompt fills the field and searches; a stored OpenData key is sent as bearer; the search field is not focused on load and a page paste of a TSV table still creates a chart; a TSV paste into the search field creates a chart instead of filling the field; "Build a chart with the assistant" creates an empty table chart whose title (and so its library name) is the dataset name, opens it on Data, and history.state carries `{findData: {question, dataset}}`.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/assistant/src/loop.ts, packages/assistant/src/loop-find-data-regressions.test.ts | contracts, packages/assistant/src/loop-candidates.test.ts | packages/assistant/src/loop-find-data.test.ts | opus | pending | | loop tests pass |
+| b | M | packages/core/src/opendata/query-outline.ts, packages/core/src/project-format/data-origin.ts, packages/core/src/project-format/fields.ts, packages/core/src/opendata/core-opendata-regressions.test.ts | contracts, packages/core/src/project-format/column-meta.ts | packages/core/src/opendata/query-outline.test.ts, packages/core/src/project-format/data-origin.test.ts | sonnet | pending | | core tests pass |
+| c | M | apps/web/src/opendata/FindDataSection.tsx, apps/web/src/opendata/DatasetCard.tsx, apps/web/src/opendata/pending-chart.ts, apps/web/src/library/NewChartScreen.tsx, apps/web/src/opendata/find-data-section-regressions.browser.test.tsx | contracts, apps/web/src/library/NewChartScreen.tsx, DESIGN.md | apps/web/src/opendata/find-data-section.browser.test.tsx | opus | pending | | #/new tests pass |
+| d | M | apps/web/src/opendata/tools.ts, apps/web/src/opendata/rows.ts, apps/web/src/assistant/keys/vault.ts, apps/web/src/assistant/key-present.ts, apps/web/src/opendata/tools-regressions.test.ts | contracts, apps/web/src/opendata/client.ts, packages/core/src/import/table.ts | apps/web/src/opendata/tools.test.ts, apps/web/src/opendata/rows.test.ts, apps/web/src/assistant/keys/opendata-key.browser.test.tsx | opus | pending | | tools, rows and key tests pass |
+
+#### Lane a brief
+
+- Goal: add the `find-data` reply mode to `runReply`, with async host tools executed by the caller.
+- Interface: `HostTool`, `HostToolOutcome`, `ReplyOptions.mode: 'find-data'`, `ReplyOptions.hostTools`, `FIND_DATA_LIMITS`, `FIND_DATA_PROMPT` in `packages/assistant/src/loop.ts` (types and the prompt are in the scaffold; you implement behavior).
+- Behavior: in find-data mode the turn's tools are exactly `hostTools.map(t => t.definition)`; `options.tools` and the compute, suggest and candidate tools are not offered or dispatched (a call to them is "Unknown tool"). System is `FIND_DATA_PROMPT` alone; `options.system`, `options.tools`, `apply` and `sendRows` are unused in this mode. Limits are FIND_DATA_LIMITS. Tool execution becomes async for every mode (operation tools stay synchronous inside); host tools are awaited in call order, one at a time. A host outcome feeds the same success/failure path as other tools, including MAX_FAILURES_PER_TOOL, except `{ok:false, end:true}`, which ends the reply at once as `{kind:'hostEnded', tool, message, cause}` with the history up to and including that call's assistant message and an error tool result. `run` gets `options.signal`. If the signal aborts while awaiting, the reply ends `stopped` and returns the input history. A rejection that is the abort error is treated as stopped; any other rejection propagates out of `runReply` (it is unexpected). `onToolSettled` fires for host tools too. Edit and candidates behave exactly as before and ignore `hostTools`.
+- Entry points: `buildToolDefinitions`, `buildTurnRequest`, `replyLimits`, `executeToolCall`, `runTurnToolCalls`, `runReply`, `createLoopState`. `buildTurnRequest` is also used by the eval runner and adapters' tests; keep its signature.
+- Invalid inputs: `hostTools` missing in find-data mode means no tools offered (a model tool call is "Unknown tool"); a host tool whose input arrived as a raw string gets the invalid-JSON failure without calling `run`.
+- Mutations: find-data still offers `compute_rows`; abort during an awaited host tool returns `done`; a failed host call doesn't count toward the failure limit; edit mode starts offering host tools.
+- Decisions already made: no new ReplyEvent; the `hostEnded` ending and the ending outcome are in the scaffold; the session observes steps through the host tools' own hooks.
+- Out of scope: any OpenData knowledge in this package; prompt wording changes; adapters.
+- Done when: `bun run test -- packages/assistant` passes, typecheck passes, check-lane clean.
+
+#### Lane b brief
+
+- Goal: implement the SQL outline and `dataOrigin` checking for saved projects. (The find-data parsers are implemented and tested in the scaffold.)
+- Interface: the `query-outline.ts` and `data-origin.ts` signatures in Contracts.
+- Behavior: `outlineQuery` tokenizes respecting single-quoted strings (with `''` escapes), double-quoted identifiers, `--` and `/* */` comments, and parentheses depth; finds clause keywords (SELECT, FROM, JOIN variants, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, WITH) at depth 0 of each SELECT, and recurses into parenthesized subqueries and CTE bodies for sources only. `sources`: every table reference after FROM/JOIN anywhere that looks like `provider/dataset` or `"provider/dataset:view"`, unquoted, deduped in order. `filters`: the outermost query's WHERE and HAVING, split on depth-0 AND, each trimmed with whitespace collapsed. `grouping`, `ordering`: the outermost query's lists split on depth-0 commas. `limit`: the outermost numeric LIMIT. Input that isn't a SELECT or WITH returns empty lists. `checkDataOrigin` is called from `checkProjectExtensions` in `fields.ts` (which both `parseProject` and the v1 migration run) when `dataOrigin` is present, the way `checkSourceReading` is used, and refuses with `ProjectFormatError` naming `dataOrigin.<field>`; `retrievedAt` must parse with `Date.parse` and be ISO-shaped (`YYYY-MM-DDTHH:MM`...); `url` must be http(s).
+- Entry points: `checkProjectExtensions` in `fields.ts`; reached from `parse.ts` and `migrate-v1.ts`, which you don't edit.
+- Invalid inputs: `dataOrigin` as array or null; `params` with nested arrays or objects; `datasets` with a non-string item.
+- Mutations: AND inside parentheses split into two filters; a keyword inside a string literal starts a clause; dataOrigin with a bad `url` accepted; dataOrigin unchecked on a v1 file.
+- Decisions already made: outline is display-only; it never validates SQL.
+- Out of scope: SQL validation, executing SQL, any UI.
+- Done when: `bun run test -- packages/core/src/opendata packages/core/src/project-format` passes, typecheck, check-lane.
+
+#### Lane c brief
+
+- Goal: the "Find public data" section on `#/new`, result cards, and the card action that starts a chart for the assistant.
+- Interface: `FindDataSection` (props: `client: OpenDataClient`, `onBuild(request: FindDataRequest, dataset: DatasetSummary): void`, `onTablePaste(text: string): void`, `disabled: boolean`), `DatasetCard`, `pendingChartProject`, `FIND_DATA_STATE_KEY`; copy constants from `apps/web/src/opendata/copy.ts`; `getOpenDataKey` from the vault, loaded with a dynamic `import('../assistant/keys/vault')` so the vault stays out of the `#/new` bundle (the scaffold stub returns null; the one test that seeds a key passes once lane d merges, and you report it if it can't before).
+- Behavior: section sits above the dropzone with heading "Find public data", a `TextField` labelled "Search public data" (placeholder "How has rent changed in each state since 2015?"), a secondary "Search" button, the caption `SEARCH_SENT_COPY`, and three example buttons (`EXAMPLE_SEARCHES`) that fill the field and search. Search calls `client.discover([text], { key, limitPerQuery: 3 })`; results render as a list labelled "Search results" of up to three `DatasetCard`s. Card: name as heading, source line (`agency ?? provider` uppercased provider fallback), rows with `toLocaleString('en-US')` and `TOO_LARGE_COPY` when rows > 20,000, period and last-updated when present, layman description (else description), first limitation prefixed "Limitation: ", a "View on OpenData" link (new tab, rel noopener), and a "Build a chart with the assistant" button. States: pending ("Searching", aria-busy on the results region), `remaining === 1` and no key → `LAST_FREE_SEARCH_COPY`; `signupRequired` → `Notice` with `SIGNUP_REQUIRED_TITLE`/`SIGNUP_REQUIRED_BODY` and a "Sign up free" link to `signupUrl ?? SIGN_UP_URL`, earlier cards stay; zero datasets → `NO_MATCH_COPY` and a "Request this dataset" link to `REQUEST_DATASET_URL`; `network`/`unavailable` → `UNREACHABLE_COPY`; other kinds → the error message. The field is never auto-focused. A paste into the field whose text contains both a tab and a newline is prevented and passed to `onTablePaste`. `NewChartScreen`: h1 becomes "New chart"; renders the section above the Dropzone with `createOpenDataClient()`; `onTablePaste` uses the existing page-paste start path; `onBuild` calls `start(() => pendingChartProject(dataset, theme), { firstSuggestion: false })` and, once the chart is created, sets `history.state[FIND_DATA_STATE_KEY] = { question, dataset: dataset.ref }` the way `firstSuggestion` is set (extend `useStartChart`'s options with `historyState?: Record<string, unknown>`). `pendingChartProject` is `tableProject({ rows: [], fields: {}, key: '_rowId' }, theme)` with `spec.chrome.title` set to the dataset name; the library title comes from `chartTitle(spec.chrome.title)`, so the chart is listed under the dataset name.
+- Entry points: `NewChartScreen` page paste, Dropzone, "Or paste data", samples all keep working; `useStartChart.start`'s `isCurrent` guard applies to the new history state.
+- Invalid inputs: empty or whitespace search does nothing (button disabled); a search fired while one is pending aborts the earlier one (AbortController) and only the latest result renders.
+- Mutations: cards from a failed search cleared on signupRequired; caption shown when a key is present; the search field auto-focused; history state set before the hash change (lost).
+- Decisions already made: one primary action on the page stays "Create chart"; no agent runs on `#/new`.
+- Out of scope: running the assistant, setup cards, the connect handoff.
+- Done when: `bun run test -- apps/web/src/opendata/find-data-section.browser.test.tsx apps/web/src/library` passes, typecheck, check-lane.
+
+#### Lane d brief
+
+- Goal: the OpenData host tools, the result-to-rows conversion, and the OpenData key slot in the vault.
+- Interface: `openDataTools`, `ProposedData`, `OpenDataToolHooks`, `PREVIEW_ROW_LIMIT`, `IMPORT_ROW_LIMIT` in `tools.ts`; `importedFromResult` in `rows.ts`; `keepOpenDataKey`, `getOpenDataKey`, `forgetOpenDataKey`, `OpenDataKeyLine` in `vault.ts`. Uses `OpenDataClient` and the core find-data descriptors and parsers, all implemented in the scaffold.
+- Behavior: `openDataTools` returns four HostTools whose definitions are the core descriptors. `find_datasets`: parse input, `onStep('Searching OpenData for “<queries joined by ", ">”')`, discover with the key and limitPerQuery 5, content = JSON `{ datasets: [{ ref, name, description: descriptionLayman ?? description, rows, limitations, granularity, geography, columns: [{name, type, description, sample_values (≤5)}], views }], join_hints }`. `describe_dataset`: parse, `datasetMeta`, content = JSON string truncated to 8,000 characters with `…(truncated)` appended when cut. `preview_query`: parse, `onStep(description)`, query with `PREVIEW_ROW_LIMIT`, content = JSON `{columns, types, rows, truncated, warnings}`. `propose_data`: parse, `onStep(description)`, query with `IMPORT_ROW_LIMIT`; when `truncated` return `{ok:false, message: 'This query returns more than 10,000 rows. Aggregate it further (fewer categories, a coarser time grain) and propose again.'}`; when zero rows return `{ok:false, message: 'This query returns no rows. Check the filters against the data and propose again.'}`; otherwise `onProposal({ proposal, result })` and return `{ok:true, content: 'Shown to the author as a data plan with N rows and M columns. Reply with one short sentence.'}`. `OperationInputError` → `{ok:false, message}`. `propose_data` runs `importedFromResult` on the result before `onProposal`; an `ImportRefusedError` or `ProjectFormatError` comes back `{ok:false, message}` so the model can fix the query. `OpenDataError` kinds `refused`, `rateLimit`, `unavailable`, `network` → `{ok:false, message}`; `auth` and `signupRequired` → `{ok:false, message, end: true, cause: error}`. Aborts rethrown. `importedFromResult`: build typed cells for core's `tableFromCells` with the header row from `columns`: DATE/TIMESTAMP-typed columns → `Date` (null stays null), numbers stay numbers, booleans stay booleans, strings stay strings (so a VARCHAR "01" keeps its zero only if `tableFromCells` keeps text typed; check `import/table.ts` and report if it re-reads text as numbers), objects as JSON text, null/undefined → null, a short row padded with null; zero rows → `ImportRefusedError('OpenData returned no rows.')`; the importer's own limits apply. `key-present.ts`: count only `PROVIDER_IDS` records so an OpenData key never satisfies the model-key check; add a test case for it in `opendata-key.browser.test.tsx`. Vault: store under the record id `'opendata'` in the existing store (it's excluded from `keyLines()` because that filters by `PROVIDER_IDS`; keep it that way and widen internal types to `ProviderId | 'opendata'`), same encryption, same `rememberAllowed` refusal, a separate session-memory entry; format check `/^od_live_[A-Za-z0-9]{32}$/` after trim, refusal message `'That doesn't look like an OpenData key. It starts with od_live_.'`; `label` via `keyLabel`.
+- Entry points: every existing vault function keeps its behavior for providers (`getKey('opendata' as never)` still refused by `validateProvider`).
+- Invalid inputs: tool inputs as raw strings never reach `run` (loop handles); malformed JSON from `datasetMeta` is the client's problem; `importedFromResult` with a column list longer than a row's values → missing cells empty.
+- Mutations: propose_data passes rows back to the model; truncated result proposed anyway; OpenData key appears in `keyLines()`; auth error returned without `end`; a DATE column imported as text; an OpenData key alone counts as a model key.
+- Decisions already made: the model never sees more than 50 rows from any tool.
+- Out of scope: UI, the session, the connect handoff.
+- Done when: `bun run test -- apps/web/src/opendata/tools.test.ts apps/web/src/opendata/rows.test.ts apps/web/src/assistant/keys` passes, typecheck, check-lane.
+
+### Phase 2: the assistant finds and imports the data
+
+Demo: create a chart from a card (phase 1), paste an OpenData key and a model key in the panel, watch the steps, accept the data plan, land on three candidates.
+Depends on: phase 1
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/assistant/assistant-session.ts, apps/web/src/editor/state/state.ts, apps/web/src/editor/commands/importing.ts | | | opus | pending | | |
+| b | M | apps/web/src/assistant/DataPlanCard.tsx, apps/web/src/assistant/AssistantPanel.tsx, apps/web/src/assistant/SetupCard.tsx, apps/web/src/assistant/SetupForms.tsx, apps/web/src/assistant/assistant-copy.ts | | | opus | pending | | |
+
+(Briefs and test cases written during phase 1.) Phase 2 also owns a core operation that imports OpenData rows and sets `dataOrigin` and the agency credit as one undo step (added to `WONT_EXPOSE` and covered by `one-path.test.ts`), and `data.replaceData` clearing `dataOrigin`. The candidates request after import starts a fresh conversation, so no preview rows travel with it.
+
+### Phase 3: connect handoff, setup order, docs
+
+Demo: from a card with nothing set up, sign up for OpenData through the connect popup, connect a model, and the request resumes.
+Depends on: phase 2
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | apps/web/src/opendata/connect.ts, apps/web/src/opendata/useConnectOpenData.ts | | | opus | pending | | |
+| b | S | plans/24-opendata-data-discovery.md, plans/19-ai-assistant.md, plans/README.md, README.md | | | sonnet | pending | | |
+
+(Briefs and test cases written during phase 2.)
+
+## Log
+
+- OpenData side (`~/Projects/opendata`, branch `feat/openstudio-connect`) dispatched to a background opus agent at plan time; reviewed and deployed separately; the user approved pushing OpenData main to deploy once production-ready.
+- Plan critique (opus devils-advocate), accepted: rows via `tableFromCells` with typed cells instead of TSV re-reading; `propose_data` validates the import and returns refusals to the model; `dataOrigin` checked in `checkProjectExtensions` (covers v1) and set by a phase 2 core operation, `replaceData` clears it; chart named through `spec.chrome.title`; `key-present.ts` counts provider keys only; `opendata/` folder rule added to `docs/architecture.md`, vault loaded dynamically from `#/new`; find-data uses `FIND_DATA_PROMPT` as the whole system prompt and auth/sign-up failures end the reply as `hostEnded` instead of throwing; parsers implemented in the scaffold so lanes c and d don't wait on b.

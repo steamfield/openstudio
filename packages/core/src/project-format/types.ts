@@ -1,4 +1,5 @@
 import type { DataRow, FieldMetadata, TableSpec } from '@opendata-ai/openchart-core';
+import type { QueryParam } from '../assistant/find-data';
 import type { ChartTypeId } from '../chart-type';
 import type { ColumnFormat } from '../reading/types';
 import type { RecipeStep } from '../recipe/types';
@@ -54,6 +55,24 @@ export interface PublishedDataPolicy {
   getTheData?: string[];
 }
 
+/**
+ * Where a project's source rows came from: the OpenData query the assistant proposed and the
+ * author accepted. Never holds a key.
+ */
+export interface DataOrigin {
+  kind: 'opendata';
+  /** The data plan's title. */
+  title: string;
+  /** Every `provider/dataset` the query reads, the credited one first. */
+  datasets: string[];
+  sql: string;
+  params: QueryParam[];
+  /** When the rows were fetched, as an ISO 8601 timestamp. */
+  retrievedAt: string;
+  /** The credited dataset's page on OpenData. */
+  url: string;
+}
+
 /** A Studio project at format version 2. */
 export interface StudioProjectV2 {
   format: 'openchart-studio';
@@ -86,6 +105,8 @@ export interface StudioProjectV2 {
   geography?: Reserved;
   /** RFC 14 linked source. */
   linkedSource?: Reserved;
+  /** Where the source rows came from, when the assistant fetched them from OpenData. */
+  dataOrigin?: DataOrigin;
   /** RFC 17 story steps. */
   story?: readonly Reserved[];
   /** RFC 18 named tables. */

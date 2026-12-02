@@ -275,3 +275,34 @@ export async function keyLines(): Promise<KeyLine[]> {
     return line ? [line] : [];
   });
 }
+
+/** Describes the kept OpenData key without exposing it. */
+export interface OpenDataKeyLine {
+  label: string;
+  remembered: boolean;
+}
+
+/**
+ * Keeps the author's OpenData key for this tab, or remembers it encrypted on this device.
+ * It's stored apart from provider keys and never listed by `keyLines()`.
+ * @throws KeyStorageError When the key isn't an OpenData key, the origin is shared, or remembering is unavailable.
+ */
+export async function keepOpenDataKey(
+  key: string,
+  options: { remember: boolean; hostname?: string },
+): Promise<OpenDataKeyLine> {
+  throw new Error(`not implemented: keepOpenDataKey(${key.length}, ${options.remember})`);
+}
+
+/** Returns the tab's or the remembered OpenData key, or null when there is none. */
+export async function getOpenDataKey(): Promise<(OpenDataKeyLine & { key: string }) | null> {
+  return null;
+}
+
+/**
+ * Removes the tab's and the remembered OpenData key.
+ * @throws KeyStorageError When IndexedDB cannot remove the record.
+ */
+export async function forgetOpenDataKey(): Promise<void> {
+  throw new Error('not implemented: forgetOpenDataKey');
+}

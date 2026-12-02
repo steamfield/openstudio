@@ -272,6 +272,8 @@ function endingReason(ending: Exclude<ReplyEnding, { kind: 'done' }>): string {
       return 'the model declined it';
     case 'providerError':
       return `the provider returned an error (${ending.error.kind})`;
+    case 'hostEnded':
+      return `${ending.tool} needs the author: ${ending.message}`;
   }
 }
 

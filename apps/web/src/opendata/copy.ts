@@ -1,0 +1,39 @@
+/** Sentences the OpenData search and data plan show the author. */
+
+import { OPENDATA_SITE } from './client';
+
+/** Under the search field, before anything is searched. */
+export const SEARCH_SENT_COPY =
+  'Searches tables from agencies like the Census Bureau, BLS and the Fed, via OpenData. Your search is sent to OpenData.';
+
+/** Searches that show the kind of question that works, checked against OpenData's catalog. */
+export const EXAMPLE_SEARCHES: readonly string[] = [
+  'Unemployment rate since 2000',
+  'Median household income by state',
+  'US electricity generation by source',
+];
+
+/** Beside a dataset's row count when it's more than a chart takes directly. */
+export const TOO_LARGE_COPY = 'too large to chart directly';
+
+/** When an anonymous author has one search left in the window. */
+export const LAST_FREE_SEARCH_COPY =
+  '1 free search left this hour. A free OpenData account removes the limit.';
+
+/** Title and body of the prompt shown when anonymous searches run out. */
+export const SIGNUP_REQUIRED_TITLE = 'You’ve used this hour’s free searches';
+export const SIGNUP_REQUIRED_BODY =
+  'Create a free OpenData account to keep searching and to use this data in a chart.';
+
+/** Where to sign up when OpenData's refusal names no page. */
+export const SIGN_UP_URL = `${OPENDATA_SITE}/sign-up`;
+
+/** When no dataset matches. */
+export const NO_MATCH_COPY = 'OpenData has nothing on this yet.';
+
+/** Where to ask OpenData for a dataset it doesn't have. */
+export const REQUEST_DATASET_URL = `${OPENDATA_SITE}/request`;
+
+/** When OpenData can't be reached or failed. */
+export const UNREACHABLE_COPY =
+  'Couldn’t reach OpenData. Paste or drop your own data below, or try again.';
