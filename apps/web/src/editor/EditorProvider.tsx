@@ -73,7 +73,8 @@ export interface EditorApi extends EditorCommands {
   /** The current route. */
   route: EditorRoute;
   /** Moves to `route`, pushing a history entry. */
-  navigate(route: EditorRoute): void;
+  /** Goes to `route`; `replace` swaps the current history entry instead of adding one. */
+  navigate(route: EditorRoute, options?: { replace?: boolean }): void;
   /** The current document's visualization. */
   spec: SupportedSpec;
   /** The spec the canvas shows; the same object as `spec` when nothing is filtered. */
@@ -199,9 +200,11 @@ export function EditorProvider({ chartId, route, children }: EditorProviderProps
   const { themes } = useThemeStore();
   const themeFonts = useThemeFonts(themes, state.history.present);
   const navigate = useCallback(
-    (next: EditorRoute) => {
+    (next: EditorRoute, { replace = false }: { replace?: boolean } = {}) => {
       const hash = chartHash(chartId, next);
-      if (location.hash !== hash) location.hash = hash;
+      if (location.hash === hash) return;
+      if (replace) location.replace(hash);
+      else location.hash = hash;
     },
     [chartId],
   );

@@ -142,6 +142,12 @@ export interface EditorState {
     changeIndex: number;
     ref?: string;
   } | null;
+  /**
+   * The assistant change the visible inspector is showing on its own, without a click: its
+   * section opens, scrolls into view and flashes once, and nothing stays marked. Each change has a
+   * fresh key.
+   */
+  changeReveal: { operation: OperationName; key: string } | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
   /** Numeric ticks drawn in the canonical layout. */
@@ -198,6 +204,7 @@ export function initialEditorState(): EditorState {
     selectedPart: null,
     assistantSetupVisible: false,
     markedChange: null,
+    changeReveal: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -232,6 +239,7 @@ export type EditorAction =
   | { type: 'redone' }
   | { type: 'imported' }
   | { type: 'assistantSetupVisibilityChanged'; visible: boolean }
+  | { type: 'changeRevealed'; reveal: { operation: OperationName; key: string } }
   | {
       type: 'changeMarked';
       change: {
@@ -310,6 +318,7 @@ function restoreHistory(state: EditorState, history: NamedHistory): EditorState 
   return {
     ...next,
     markedChange: null,
+    changeReveal: null,
     tableColumn: selectionAfterHistory(next.tableColumn, history.present.spec),
     selectedPart: partAfterHistory(next.selectedPart, history.present.spec),
   };
@@ -338,6 +347,7 @@ function openedProject(
     tableColumn: null,
     selectedPart: null,
     markedChange: null,
+    changeReveal: null,
     assistantSetupVisible: false,
     unplaced: [],
     drawnTicks: {},
@@ -372,6 +382,7 @@ const documentReducers = {
       patch: null,
       assistantRequest: null,
       markedChange: null,
+      changeReveal: null,
       dialog: state.dialog === 'fix' ? null : state.dialog,
       saveStatus: 'saved',
       saveFailureKind: null,
@@ -409,6 +420,7 @@ const documentReducers = {
     tableColumn: null,
     selectedPart: null,
     markedChange: null,
+    changeReveal: null,
     unplaced: [],
     drawnTicks: {},
     placementTool: null,
@@ -425,8 +437,9 @@ const inspectorReducers = {
   }),
   assistantSetupVisibilityChanged: (state, { visible }) =>
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
+  changeRevealed: (state, { reveal }) => ({ ...state, changeReveal: reveal }),
   changeMarked: (state, { change }) => {
-    const next = { ...state, markedChange: change, selectedPart: null };
+    const next = { ...state, markedChange: change, changeReveal: null, selectedPart: null };
     if (!change?.operation.startsWith('tableColumn.') || !change.ref) return next;
     const part = optionalChartRef(change.ref);
     const table = tableOf(state.history.present.spec);

@@ -98,10 +98,12 @@ function AssistantDock({
   place,
   loaded,
   onClose,
+  inspectorShown,
 }: {
   place: PanelPlace | undefined;
   loaded: boolean;
   onClose(): void;
+  inspectorShown: boolean;
 }): JSX.Element {
   const open = place !== undefined;
   return (
@@ -111,7 +113,7 @@ function AssistantDock({
       style={place ? { gridColumn: place.column } : undefined}
       className={classes('min-h-0 min-w-0 row-start-3 overflow-auto bg-canvas', edgeRule(place))}
     >
-      {loaded && <LazySurface load={loadPanel} props={{ onClose, isOpen: open }} />}
+      {loaded && <LazySurface load={loadPanel} props={{ onClose, isOpen: open, inspectorShown }} />}
     </div>
   );
 }
@@ -255,7 +257,12 @@ export function Shell(): JSX.Element {
         <Canvas isHidden={isData} column={layout.canvasColumn} />
       </div>
       <StepBody isViewer={isViewer} layout={layout} />
-      <AssistantDock place={layout.assistant} loaded={assistantLoaded} onClose={onClose} />
+      <AssistantDock
+        place={layout.assistant}
+        loaded={assistantLoaded}
+        onClose={onClose}
+        inspectorShown={layout.aside !== undefined && route.name === 'visualize'}
+      />
       {layout.assistant && (
         <PanelSplitter
           label="Resize assistant"

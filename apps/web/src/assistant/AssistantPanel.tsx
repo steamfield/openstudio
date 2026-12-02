@@ -19,6 +19,7 @@ import { ModelPicker } from './ModelPicker';
 import { SentDialog } from './SentDialog';
 import { SetupCard } from './SetupCard';
 import { useAssistant } from './useAssistant';
+import { useRevealChanges } from './useRevealChanges';
 import { useFinishSignIn } from './useSignIn';
 
 const loadNewChartSuggest = () => import('./NewChartSuggest');
@@ -28,11 +29,18 @@ export interface AssistantPanelProps {
   onClose(): void;
   /** Whether the shell is showing the mounted panel. Defaults to true. */
   isOpen?: boolean;
+  /** Whether the Visualize inspector is showing beside the panel, so changes can be revealed in it. */
+  inspectorShown?: boolean;
 }
 
 /** Renders the assistant panel region using the open chart's session. */
-export default function AssistantPanel({ onClose, isOpen = true }: AssistantPanelProps) {
+export default function AssistantPanel({
+  onClose,
+  isOpen = true,
+  inspectorShown = false,
+}: AssistantPanelProps) {
   const { view, session } = useAssistant();
+  useRevealChanges(view.transcript.entries, isOpen && inspectorShown);
   const keyPresent = useKeyPresent();
   const editor = useEditor();
   const [draft, setDraft] = useState('');

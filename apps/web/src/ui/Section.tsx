@@ -4,12 +4,14 @@ import { Button } from './Button';
 import { classes } from './classes';
 import { Icon } from './Icon';
 
-/** A canvas selection marking this disclosure. @throws Never. */
-export interface SectionMark {
-  clearLabel: string;
-  onClear(): void;
-  revealKey: string;
-}
+/**
+ * What marks this disclosure: a canvas selection or a pressed change, which stays until cleared, or
+ * with `flash`, an assistant change that opens it, scrolls it into view and flashes its head once.
+ * @throws Never.
+ */
+export type SectionMark =
+  | { revealKey: string; clearLabel: string; onClear(): void; flash?: never }
+  | { revealKey: string; flash: true };
 
 /** The mark for the immediate section, never its nested disclosures. @throws Never. */
 export const SectionMarkContext = createContext<SectionMark | null>(null);
@@ -46,8 +48,17 @@ function SectionHead({
   isExpanded: boolean;
   mark: SectionMark | null;
 }) {
+  const held = mark && !mark.flash ? mark : null;
   return (
-    <Heading className={classes('flex items-center', mark && 'bg-panel inset-shadow-section-mark')}>
+    <Heading
+      // A new key remounts the head so the flash plays again.
+      key={mark?.flash ? mark.revealKey : undefined}
+      className={classes(
+        'flex items-center',
+        held && 'bg-panel inset-shadow-section-mark',
+        mark?.flash && 'change-flash',
+      )}
+    >
       <AriaButton slot="trigger" className={HEAD_CLASSES}>
         <span
           className={classes(
@@ -58,10 +69,10 @@ function SectionHead({
           <Icon name="caret-right" />
         </span>
         {title}
-        {!mark && meta && <span className="type-caption ml-auto text-muted">{meta}</span>}
+        {!held && meta && <span className="type-caption ml-auto text-muted">{meta}</span>}
       </AriaButton>
-      {mark && (
-        <Button variant="ghost" icon="close" aria-label={mark.clearLabel} onPress={mark.onClear} />
+      {held && (
+        <Button variant="ghost" icon="close" aria-label={held.clearLabel} onPress={held.onClear} />
       )}
     </Heading>
   );
