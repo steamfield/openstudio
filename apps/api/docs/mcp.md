@@ -16,7 +16,8 @@ client names and log files.
 | File | Responsibility |
 | --- | --- |
 | `src/mcp/server.ts` | HTTP classification, per-request server and registration |
-| `src/mcp/tools.ts` | `MCP_TOOLS`, zod schemas, model-facing descriptions and `runTool` |
+| `src/mcp/tools.ts` | `MCP_TOOLS`, zod schemas and model-facing descriptions |
+| `src/mcp/run.ts` | `ToolContext`, `RenderDeps`, `McpTool`, `runTool` and `MCP_TOOL_EVENT` |
 | `src/mcp/results.ts` | Text, failures, editor links and write feedback |
 | `src/mcp/chart-target.ts` | Chart resolution, live reads and conditional saves |
 | `src/mcp/client-name.ts` | Calling client's display name from the envelope or User-Agent |
@@ -39,8 +40,8 @@ OpenStudio could not finish that. The server log has the details.
 ```
 
 `runTool` writes one `event: mcp.tool` record with request id, tool, client, era,
-chart id, outcome, optional error, duration, result characters and image bytes.
-Arguments are absent by default. `logArgs` enables a UTF-8 argument preview cut
+chart id, revisions before and after (null when unset), outcome, optional error, duration, result characters and image bytes.
+Calls rejected by the SDK before a handler runs record `outcome: rejected` through the same record builder. Arguments are absent by default. `logArgs` enables a UTF-8 argument preview cut
 to 4 KiB; the CLI exposes it as `--log-mcp-args`.
 
 ## Dev loop

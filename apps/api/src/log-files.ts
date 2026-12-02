@@ -3,6 +3,7 @@ import * as nodeFs from 'node:fs';
 import { join } from 'node:path';
 import type { DestinationStream, StreamEntry } from 'pino';
 import { createLogger, type LogLevel } from './logging';
+import { MCP_TOOL_EVENT } from './mcp/run';
 
 type LogFs = Pick<
   typeof nodeFs,
@@ -93,7 +94,7 @@ export async function openLogFiles(
     return {
       write(line: string) {
         if (failed || closed) return;
-        if (toolOnly && JSON.parse(line).event !== 'mcp.tool') return;
+        if (toolOnly && JSON.parse(line).event !== MCP_TOOL_EVENT) return;
         try {
           write(line);
         } catch (error) {

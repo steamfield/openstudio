@@ -204,3 +204,71 @@ it('reports phone notes demoted to footnotes without their stale callout boxes',
     'Annotation 1: "Second"; Shown as footnote 2.',
   ]);
 });
+
+it.each([
+  'line',
+  'area',
+  'line with points',
+  'area with points',
+] as const)('counts revenue %s data points and drawn endpoint labels without counting area outlines twice', (mark) => {
+  const spec = structuredClone(revenueSpec);
+  const type = mark.startsWith('line') ? 'line' : 'area';
+  spec.mark = mark.endsWith('points') ? { type, point: true } : type;
+  const chartSize: ReportSize = { id: 'chart', width: 768, height: 480 };
+  const report = renderReport(newProject(spec), [chartSize]);
+  const series = [
+    { name: 'Amazon', color: '#0f766e', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+    { name: 'Apple', color: '#52525b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+    { name: 'Alphabet', color: '#78716c', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+    { name: 'Microsoft', color: '#64748b', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+    { name: 'Meta', color: '#71717a', marks: 6, labelsDrawn: 1, labelsHidden: 0 },
+  ];
+  expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
+    series,
+    legend:
+      type === 'line'
+        ? { entries: [], directLabels: true }
+        : { entries: series.map(({ name }) => name) },
+  });
+  expect(
+    formatReport(report)
+      .split('\n')
+      .filter((line) => /^(Series |Legend:)/.test(line)),
+  ).toEqual([
+    ...series.map(
+      (item) => `Series "${item.name}" ${item.color}: 6 marks; labels 1 drawn, 0 hidden`,
+    ),
+    type === 'line'
+      ? 'Legend: none (series labelled at line ends)'
+      : 'Legend: "Amazon", "Apple", "Alphabet", "Microsoft", "Meta"',
+  ]);
+});
+
+it.each([
+  'legend',
+  'both',
+  'facet',
+] as const)('reports the actual revenue identification surfaces with %s', (variant) => {
+  const spec: ChartSpec = { ...structuredClone(revenueSpec) };
+  if (variant === 'legend') spec.endpointLabels = false;
+  if (variant === 'both') spec.legend = { show: true };
+  if (variant === 'facet') spec.encoding.facet = { field: 'company', type: 'nominal' };
+  const report = renderReport(newProject(spec), [size]);
+  const names = ['Amazon', 'Apple', 'Alphabet', 'Microsoft', 'Meta'];
+  const colors = ['#0f766e', '#52525b', '#78716c', '#64748b', '#71717a'];
+  expect({ series: report.sizes[0].series, legend: report.sizes[0].legend }).toEqual({
+    series: (variant === 'facet' ? [...names].sort() : names).map((name) => ({
+      name,
+      color: colors[names.indexOf(name)],
+      marks: 6,
+      labelsDrawn: variant === 'both' ? 1 : 0,
+      labelsHidden: 0,
+    })),
+    legend: { entries: names },
+  });
+  expect(
+    formatReport(report)
+      .split('\n')
+      .filter((line) => line.startsWith('Legend:')),
+  ).toEqual(['Legend: "Amazon", "Apple", "Alphabet", "Microsoft", "Meta"']);
+});

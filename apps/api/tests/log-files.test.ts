@@ -142,6 +142,8 @@ test('server writes request, failure and tool records without token or arguments
     client: 'An agent',
     era: 'legacy',
     chartId: null,
+    revisionBefore: null,
+    revisionAfter: null,
     outcome: 'error',
     error: 'OpenStudio could not finish that. The server log has the details.',
     durationMs: '<durationMs>',
@@ -166,6 +168,59 @@ test('server writes request, failure and tool records without token or arguments
     [failure, tool, request],
     [failure],
     [tool],
+  ]);
+  const rejected = await fetch(`http://127.0.0.1:${running.port}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'MCP-Protocol-Version': '2025-11-25',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'change_chart', arguments: { operations: 'nope' } },
+    }),
+  });
+  expect(await rejected.json()).toEqual({
+    jsonrpc: '2.0',
+    id: 2,
+    result: {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: 'Input validation error: Invalid arguments for tool change_chart: operations: Invalid input: expected array, received string',
+        },
+      ],
+    },
+  });
+  expect(
+    (await readFile(join(dir, 'mcp.log'), 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => normalizeRecord(JSON.parse(line))),
+  ).toEqual([
+    tool,
+    {
+      level: 'info',
+      time: '<time>',
+      requestId: '<requestId>',
+      event: 'mcp.tool',
+      tool: 'change_chart',
+      client: 'An agent',
+      era: 'legacy',
+      chartId: null,
+      revisionBefore: null,
+      revisionAfter: null,
+      outcome: 'rejected',
+      durationMs: '<durationMs>',
+      resultChars: 0,
+      imageBytes: 0,
+      msg: 'mcp.tool',
+    },
   ]);
 });
 

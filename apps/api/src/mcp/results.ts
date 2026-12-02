@@ -9,7 +9,7 @@ import { chartPath } from '@openstudio/library/chart-link';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import { stdSerializers } from 'pino';
 import type { Logger } from '../logging';
-import type { ToolContext } from './tools';
+import type { ToolContext } from './run';
 
 const UNEXPECTED = 'OpenStudio could not finish that. The server log has the details.';
 
@@ -64,14 +64,15 @@ export function writeResult(
     id: string;
     revision: number;
     labels: string[];
-    notice?: string;
+    notes?: string[];
     project: StudioProject;
     image?: boolean;
   },
 ): CallToolResult {
   return textResult(
     ...written.labels,
-    written.notice ?? '',
+    ...(written.notes ?? []),
+    `Chart: ${written.id}`,
     `Revision: ${written.revision}`,
     chartLinkLine(context.origin, written.id),
     formatReport(renderReport(written.project, reportSizes(written.project))),

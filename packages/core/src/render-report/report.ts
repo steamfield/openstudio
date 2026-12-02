@@ -40,7 +40,7 @@ export interface SizeReport {
     labelsDrawn: number;
     labelsHidden: number;
   }[];
-  legend: { entries: string[] } | null;
+  legend: { entries: string[]; directLabels?: true } | null;
   annotations: {
     index: number;
     text: string;

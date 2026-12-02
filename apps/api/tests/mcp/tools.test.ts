@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { z } from '@hono/zod-openapi';
 import { parseComputeInput } from '@openstudio/core/assistant/compute';
 import { textResult } from '../../src/mcp/results';
-import { MCP_TOOLS, type McpTool, runTool } from '../../src/mcp/tools';
+import { type McpTool, runTool } from '../../src/mcp/run';
+import { MCP_TOOLS } from '../../src/mcp/tools';
 import { mcpClient, mcpTestApp } from '../helpers/mcp-client';
 
 function booleanItemPaths(value: unknown, path: string): string[] {
@@ -127,7 +128,9 @@ test('successful tool calls log outcome and text/image sizes without arguments',
       tool: 'example',
       client: 'An agent',
       era: 'modern',
-      chartId: 'chart-1',
+      chartId: null,
+      revisionBefore: null,
+      revisionAfter: null,
       outcome: 'ok',
       durationMs: expect.any(Number),
       resultChars: 5,
@@ -156,6 +159,8 @@ test.each(['x', '界'])('argument logging is opt-in and cut to 4 KiB (%s)', asyn
       client: 'An agent',
       era: 'legacy',
       chartId: null,
+      revisionBefore: null,
+      revisionAfter: null,
       outcome: 'ok',
       durationMs: expect.any(Number),
       resultChars: 2,
@@ -172,6 +177,54 @@ test('app option enables argument logging on the registered tool path', async ()
     expect(
       records.filter((record) => record.event === 'mcp.tool').map((record) => record.arguments),
     ).toEqual(['{"query":"Revenue"}']);
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s schema rejection logs exactly one complete record without arguments', async (era) => {
+  const { client, records } = await mcpClient({ era });
+  try {
+    expect(
+      await client.callTool({ name: 'change_chart', arguments: { operations: 'nope' } }),
+    ).toEqual({
+      ...(era === 'modern'
+        ? {
+            _meta: {
+              'io.modelcontextprotocol/serverInfo': { name: 'openstudio', version: '0.1.0' },
+            },
+          }
+        : {}),
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: 'Input validation error: Invalid arguments for tool change_chart: operations: Invalid input: expected array, received string',
+        },
+      ],
+    });
+    expect(records.filter((record) => record.event === 'mcp.tool')).toEqual([
+      {
+        time: expect.any(String),
+        level: 'info',
+        msg: 'mcp.tool',
+        event: 'mcp.tool',
+        requestId: expect.any(String),
+        tool: 'change_chart',
+        client: era === 'modern' ? 'test' : 'An agent',
+        era,
+        chartId: null,
+        revisionBefore: null,
+        revisionAfter: null,
+        outcome: 'rejected',
+        durationMs: expect.any(Number),
+        resultChars: 0,
+        imageBytes: 0,
+      },
+    ]);
   } finally {
     await client.close();
   }

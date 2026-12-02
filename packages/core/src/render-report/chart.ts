@@ -68,7 +68,13 @@ function seriesReport(chart: ChartSpec, layout: ChartLayout): SizeReport['series
       ? color.field
       : undefined;
   const marks = layout.facet ? layout.facet.panels.flatMap((panel) => panel.marks) : layout.marks;
-  for (const mark of marks) {
+  // Point overlays and area outlines depict data already counted by their paths.
+  const pathRows = new Set(
+    marks.flatMap((mark) => (mark.type === 'line' || mark.type === 'area' ? mark.data : [])),
+  );
+  const dataMarks = marks.filter((mark) => !(mark.type === 'point' && pathRows.has(mark.data)));
+  for (const mark of dataMarks) {
+    if (mark.type === 'line' && mark.markType === 'area') continue;
     const category = colorField && !Array.isArray(mark.data) ? mark.data[colorField] : undefined;
     const name =
       ('seriesKey' in mark ? mark.seriesKey : undefined) ??
@@ -87,11 +93,15 @@ function seriesReport(chart: ChartSpec, layout: ChartLayout): SizeReport['series
       };
       series.set(name, item);
     }
-    item.marks++;
+    item.marks += mark.type === 'line' || mark.type === 'area' ? mark.data.length : 1;
     if ('label' in mark && mark.label) {
       if (mark.label.visible) item.labelsDrawn++;
       else item.labelsHidden++;
     }
+  }
+  for (const label of layout.endpointLabels?.entries ?? []) {
+    const item = series.get(label.seriesKey);
+    if (item) item.labelsDrawn++;
   }
   return [...series.values()];
 }
@@ -189,7 +199,9 @@ export function chartReport(chart: ChartSpec, size: ReportSize, measure?: Measur
     chrome: chromeReport(layout.chrome, measure),
     axes: axesReport(layout),
     series: seriesReport(chart, layout),
-    legend: legendReport(layout.legends),
+    legend:
+      legendReport(layout.legends) ??
+      (layout.endpointLabels?.entries.length ? { entries: [], directLabels: true } : null),
     annotations: annotationReport(chart, layout),
     checks: diagnoseChart(chart, layout).map(({ code, severity, message, path, fix }) => ({
       code,

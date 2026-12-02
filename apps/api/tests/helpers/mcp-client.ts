@@ -3,7 +3,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
-import type { ToolContext } from '../../src/mcp/tools';
+import type { ToolContext } from '../../src/mcp/run';
+import type { McpDeps } from '../../src/mcp/server';
 import type { RouteStore } from '../../src/routes/charts';
 import type { LogRecord } from './app';
 
@@ -30,26 +31,33 @@ export const TOOL_NAMES = [
   'render_chart',
 ];
 
+interface McpTestOptions {
+  store?: RouteStore;
+  logArgs?: boolean;
+  now?(): number;
+  newId?(): string;
+}
+
 /** A fresh createApp and real memory store; no sockets or network stubs. */
-export function mcpTestApp(options: { store?: RouteStore; logArgs?: boolean } = {}) {
+export function mcpTestApp(options: McpTestOptions = {}) {
   const records: LogRecord[] = [];
   const logger = createLogger('debug', {
     write: (line: string) => {
       records.push(JSON.parse(line));
     },
   });
-  const context: ToolContext = {
-    store: options.store ?? createMemoryStore(),
-    clientName: 'An agent',
+  let nextId = 0;
+  const store = options.store ?? createMemoryStore();
+  const mcp: Omit<McpDeps, 'store' | 'logger' | 'token'> = {
     origin: 'http://127.0.0.1',
-    now: () => 100,
-    newId: () => 'new-chart',
-    logger,
+    now: options.now ?? (() => 100),
+    newId: options.newId ?? (() => `chart-${++nextId}`),
     openChart: () => null,
     requestOpen: () => false,
     render: null,
     logArgs: options.logArgs,
   };
+  const context: ToolContext = { ...mcp, store, logger, clientName: 'An agent', call: {} };
   const app = createApp({
     mode: 'local',
     folder: '/tmp/example',
@@ -58,7 +66,8 @@ export function mcpTestApp(options: { store?: RouteStore; logArgs?: boolean } = 
     assets: { dir: resolve(import.meta.dirname, '../fixtures/assets') },
     store: context.store,
     logger,
-    mcp: context,
+    now: mcp.now,
+    mcp,
   });
   const post = (body: unknown, headers: HeadersInit = {}) => {
     const merged = new Headers(MCP_HEADERS);
@@ -71,7 +80,7 @@ export function mcpTestApp(options: { store?: RouteStore; logArgs?: boolean } = 
 }
 
 /** SDK client on Streamable HTTP, pinned to either protocol era. */
-export async function mcpClient(options: { era: 'modern' | 'legacy'; logArgs?: boolean }) {
+export async function mcpClient(options: McpTestOptions & { era: 'modern' | 'legacy' }) {
   const fixture = mcpTestApp(options);
   const fetchApp = (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
