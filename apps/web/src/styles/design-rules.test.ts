@@ -125,6 +125,8 @@ const rules: Rule[] = [
       // Panel widths the author drags and the grid columns they produce (DESIGN.md, Layout).
       'apps/web/src/editor/Shell.tsx',
       'apps/web/src/ui/Splitter.tsx',
+      // The Splitter specimen's panel takes the width its splitter sets.
+      'apps/web/src/specimen/ActionSpecimens.tsx',
     ],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },

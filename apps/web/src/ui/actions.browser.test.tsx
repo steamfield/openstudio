@@ -157,3 +157,33 @@ test('Field announces an error until the textbox is corrected', async () => {
   await expect.element(format).not.toHaveAttribute('aria-invalid', 'true');
   await expect.element(alert).not.toBeInTheDocument();
 });
+
+test('Disclosure shows its detail only while expanded', async () => {
+  const { block } = await renderSpecimen('Disclosure');
+  const details = block.getByRole('button', { name: 'Details', exact: true });
+  const detail = block.getByText('“transforms[0].filter” has 2 tests (gt, lt).');
+
+  await expect.element(details).toHaveAttribute('aria-expanded', 'false');
+  await expect.element(detail).not.toBeVisible();
+  await details.click();
+  await expect.element(details).toHaveAttribute('aria-expanded', 'true');
+  await expect.element(detail).toBeVisible();
+});
+
+test('Splitter steps with the arrow keys, stops at its limits and resets on double-click', async () => {
+  const { studio, block } = await renderSpecimen('Splitter');
+  const splitter = block.getByRole('separator', { name: 'Resize panel', exact: true });
+  const width = echo(block, 'Panel width');
+
+  // A press starts a drag and keeps focus where it was, so keyboard use starts from Tab focus.
+  await splitter.element().focus();
+  await studio.userEvent.keyboard('{ArrowRight}');
+  await expect.element(width).toMatchTextContent(/^176$/);
+  await studio.userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+  await expect.element(width).toMatchTextContent(/^120$/);
+  await studio.userEvent.keyboard('{End}');
+  await expect.element(width).toMatchTextContent(/^240$/);
+  await expect.element(splitter).toHaveAttribute('aria-valuenow', '240');
+  await splitter.dblClick();
+  await expect.element(width).toMatchTextContent(/^160$/);
+});

@@ -77,7 +77,12 @@ export function sectionModels(
     if (rows.length > 1 && vendor) vendors.push({ title: vendor, rows });
     else other.push(...rows);
   }
-  suggested.sort((a, b) => suggestedOrder.indexOf(a.model.id) - suggestedOrder.indexOf(b.model.id));
+  // A suggested model missing from the order goes last instead of first.
+  const rank = (id: string) => {
+    const index = suggestedOrder.indexOf(id);
+    return index === -1 ? Number.POSITIVE_INFINITY : index;
+  };
+  suggested.sort((a, b) => rank(a.model.id) - rank(b.model.id));
   return [
     ...(suggested.length ? [{ title: SUGGESTED_SECTION, rows: suggested }] : []),
     ...(tested.length ? [{ title: TESTED_SECTION, rows: tested }] : []),

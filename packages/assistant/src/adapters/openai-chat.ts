@@ -274,7 +274,13 @@ function perMillion(value: unknown): ModelInfo['pricing'] {
   const pricing = fields(value);
   const input = Number(pricing.prompt);
   const output = Number(pricing.completion);
-  if (typeof pricing.prompt !== 'string' || typeof pricing.completion !== 'string')
+  // Number('') is 0, so a blank price would read as free.
+  if (
+    typeof pricing.prompt !== 'string' ||
+    typeof pricing.completion !== 'string' ||
+    !pricing.prompt.trim() ||
+    !pricing.completion.trim()
+  )
     return undefined;
   if (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0)
     return undefined;

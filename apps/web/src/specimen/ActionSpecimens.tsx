@@ -1,5 +1,17 @@
 import { useState } from 'react';
-import { Button, Field, Section, Segmented, Tab, TabList, TabPanel, Tabs, TextField } from '../ui';
+import {
+  Button,
+  Disclosure,
+  Field,
+  Section,
+  Segmented,
+  Splitter,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
+  TextField,
+} from '../ui';
 import { Echo, SpecimenSection } from './SpecimenSection';
 
 const widths = [
@@ -15,7 +27,7 @@ const tabs = [
   { id: 'layout', label: 'Layout' },
 ] as const;
 
-/** Button, Segmented, Tabs, Section and Field in their states. @throws Never. */
+/** Button, Segmented, Tabs, Section, Field, Disclosure and Splitter in their states. @throws Never. */
 export function ActionSpecimens() {
   const [press, setPress] = useState({ name: 'none', count: 0 });
   const pressed = (name: string) => () =>
@@ -24,6 +36,7 @@ export function ActionSpecimens() {
   const [tab, setTab] = useState<(typeof tabs)[number]['id']>('refine');
   const [headline, setHeadline] = useState('Unemployment fell to 3.6%');
   const [format, setFormat] = useState('0.0%%');
+  const [panelWidth, setPanelWidth] = useState(160);
 
   return (
     <>
@@ -126,6 +139,36 @@ export function ActionSpecimens() {
         >
           <TextField label="Number format" value={format} onChange={setFormat} isMono />
         </Field>
+      </SpecimenSection>
+
+      <SpecimenSection title="Disclosure">
+        <Disclosure label="Details">“transforms[0].filter” has 2 tests (gt, lt).</Disclosure>
+      </SpecimenSection>
+
+      <SpecimenSection title="Splitter">
+        <div
+          className="grid h-24 border border-line"
+          style={{ gridTemplateColumns: `${panelWidth}px 1fr` }}
+        >
+          <div
+            className="border-r border-line-strong bg-panel"
+            style={{ gridColumn: 1, gridRow: 1 }}
+          />
+          <Splitter
+            label="Resize panel"
+            value={panelWidth}
+            min={120}
+            max={240}
+            direction={1}
+            edge="right"
+            column={1}
+            row={1}
+            onChange={setPanelWidth}
+            onCommit={setPanelWidth}
+            onReset={() => setPanelWidth(160)}
+          />
+        </div>
+        <Echo name="Panel width" value={String(panelWidth)} />
       </SpecimenSection>
     </>
   );

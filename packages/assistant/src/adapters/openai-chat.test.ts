@@ -679,6 +679,41 @@ it('drops OpenRouter models that do not fit an interactive editor and flags sugg
   ]);
 });
 
+it('leaves out an OpenRouter price given as a blank string instead of calling it free', async () => {
+  const model = (id: string, pricing: Record<string, unknown>) => ({
+    id,
+    name: id,
+    supported_parameters: ['tools'],
+    context_length: 200000,
+    pricing,
+  });
+  const payload = {
+    data: [
+      model('vendor/blank', { prompt: '', completion: '' }),
+      model('vendor/blank-output', { prompt: '0.000001', completion: ' ' }),
+      model('vendor/free', { prompt: '0', completion: '0' }),
+    ],
+  };
+  vi.stubGlobal('fetch', async () => Response.json(payload));
+  const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
+  await expect(client.listModels(signal())).resolves.toEqual([
+    { id: 'vendor/blank', label: 'vendor/blank', tested: false, contextLength: 200000 },
+    {
+      id: 'vendor/blank-output',
+      label: 'vendor/blank-output',
+      tested: false,
+      contextLength: 200000,
+    },
+    {
+      id: 'vendor/free',
+      label: 'vendor/free',
+      tested: false,
+      contextLength: 200000,
+      pricing: { input: 0, output: 0 },
+    },
+  ]);
+});
+
 it.each([
   401, 403,
 ])('OpenRouter key check uses its key endpoint and maps HTTP %i to auth', async (status) => {

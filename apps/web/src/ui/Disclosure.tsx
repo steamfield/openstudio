@@ -20,7 +20,7 @@ export interface DisclosureProps {
 }
 
 const TRIGGER_CLASSES =
-  'type-label inline-flex cursor-pointer items-center gap-1 text-muted transition-chrome ' +
+  'type-label inline-flex h-control self-start cursor-pointer items-center gap-1 text-muted transition-chrome ' +
   'data-hovered:text-ink data-focus-visible:focus-ring';
 
 /** A collapsed section opened by its text button. */

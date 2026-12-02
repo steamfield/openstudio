@@ -100,10 +100,19 @@ async function connectOpenRouter() {
 }
 
 function optionNames(listbox: ReturnType<Awaited<ReturnType<typeof renderStudio>>['getByRole']>) {
-  return listbox
-    .getByRole('option')
-    .elements()
-    .map((option) => option.querySelector('[slot="label"]')?.textContent);
+  return (
+    listbox
+      .getByRole('option')
+      .elements()
+      // The accessible name: the row's label, which leaves out the context and price description.
+      .map((option) =>
+        (option.getAttribute('aria-labelledby') ?? '')
+          .split(' ')
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' ')
+          .trim(),
+      )
+  );
 }
 
 it('groups models by vendor with tested models first and shows context and price', async () => {
