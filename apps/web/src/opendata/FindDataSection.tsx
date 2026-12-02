@@ -26,8 +26,11 @@ import type { FindDataRequest } from './pending-chart';
 export interface FindDataSectionProps {
   client: OpenDataClient;
   disabled: boolean;
-  /** Starts a chart for the assistant from a result. */
-  onBuild(request: FindDataRequest, dataset: DatasetSummary): void;
+  /**
+   * Starts a chart for the assistant from a result. Resolves with the sentence to show when the
+   * chart couldn't be created, else undefined.
+   */
+  onBuild(request: FindDataRequest, dataset: DatasetSummary): Promise<string | undefined>;
   /** A table pasted into the search field, for the page's paste path. */
   onTablePaste(text: string): void;
 }
@@ -82,27 +85,65 @@ function isPastedTable(text: string): boolean {
 }
 
 /**
- * Whether an OpenData key is stored, or undefined while the vault is read. A vault that can't be
- * read counts as no key, so the privacy caption still shows.
+ * The stored OpenData key, or undefined when there is none or the vault can't be read. A search
+ * works without a key, so a vault failure (such as its chunk missing after a redeploy) is logged
+ * and the search goes out anonymously.
  */
+async function keyForSearch(): Promise<string | undefined> {
+  try {
+    return await readOpenDataKey();
+  } catch (cause) {
+    console.error('Could not read the stored OpenData key; searching without it.', cause);
+    return undefined;
+  }
+}
+
+/** "1 dataset found", "3 datasets found". */
+function foundLine(count: number): string {
+  return `${count} ${count === 1 ? 'dataset' : 'datasets'} found`;
+}
+
+/** Whether an OpenData key is stored, or undefined while the vault is read. */
 function useHasOpenDataKey(): boolean | undefined {
   const [hasKey, setHasKey] = useState<boolean>();
   useEffect(() => {
     let mounted = true;
-    readOpenDataKey().then(
-      (key) => {
-        if (mounted) setHasKey(key !== undefined);
-      },
-      (cause: unknown) => {
-        console.error('Could not read the stored OpenData key.', cause);
-        if (mounted) setHasKey(false);
-      },
-    );
+    void keyForSearch().then((key) => {
+      if (mounted) setHasKey(key !== undefined);
+    });
     return () => {
       mounted = false;
     };
   }, []);
   return hasKey;
+}
+
+/**
+ * Starts charts from cards through `onBuild`, tracking which card is creating its chart and the
+ * last failure, which a new build or search clears.
+ */
+function useCardBuild(onBuild: FindDataSectionProps['onBuild']) {
+  const [building, setBuilding] = useState<string>();
+  const [failure, setFailure] = useState('');
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function build(request: FindDataRequest, dataset: DatasetSummary) {
+    setBuilding(dataset.ref);
+    setFailure('');
+    const message = await onBuild(request, dataset);
+    // A chart that opened has left this page, so there is nothing left to update.
+    if (!mounted.current) return;
+    setBuilding(undefined);
+    if (message) setFailure(message);
+  }
+
+  return { building, failure, build, clearFailure: () => setFailure('') };
 }
 
 /**
@@ -123,7 +164,7 @@ function useDatasetSearch(client: OpenDataClient) {
     inFlight.current = controller;
     setStatus({ kind: 'searching' });
     try {
-      const key = await readOpenDataKey();
+      const key = await keyForSearch();
       const found = await client.discover([question], {
         ...(key ? { key } : {}),
         limitPerQuery: RESULT_LIMIT,
@@ -144,14 +185,19 @@ function useDatasetSearch(client: OpenDataClient) {
 }
 
 /** The line or notice the latest search ended with, if any. */
-function SearchOutcome({ status }: { status: SearchStatus }) {
+function SearchOutcome({ status, shownCount }: { status: SearchStatus; shownCount: number }) {
   switch (status.kind) {
     case 'searching':
       return <p className="type-body text-muted">Searching</p>;
     case 'found':
-      return status.lastFreeSearch ? (
-        <p className="type-caption text-muted">{LAST_FREE_SEARCH_COPY}</p>
-      ) : null;
+      return (
+        <>
+          <p className="type-body text-ink-2">{foundLine(shownCount)}</p>
+          {status.lastFreeSearch && (
+            <p className="type-caption text-muted">{LAST_FREE_SEARCH_COPY}</p>
+          )}
+        </>
+      );
     case 'noMatch':
       return (
         <div className="grid justify-items-start gap-1">
@@ -193,10 +239,15 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
   const [text, setText] = useState('');
   const hasKey = useHasOpenDataKey();
   const { status, shown, search } = useDatasetSearch(client);
+  const { building, failure, build, clearFailure } = useCardBuild(onBuild);
+  const startSearch = (query: string) => {
+    clearFailure();
+    void search(query);
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void search(text);
+    startSearch(text);
   };
   const pasteTable = (event: ClipboardEvent) => {
     const pasted = event.clipboardData.getData('text/plain');
@@ -206,7 +257,7 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
   };
   const searchExample = (example: string) => {
     setText(example);
-    void search(example);
+    startSearch(example);
   };
 
   return (
@@ -239,21 +290,35 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
           </Button>
         ))}
       </div>
-      <div aria-live="polite" aria-busy={status.kind === 'searching'} className="grid gap-3">
-        <SearchOutcome status={status} />
-        {shown.datasets.length > 0 && (
-          <ul aria-label="Search results">
-            {shown.datasets.map((dataset) => (
-              <DatasetCard
-                key={dataset.ref}
-                dataset={dataset}
-                disabled={disabled}
-                onBuild={() => onBuild({ question: shown.question, dataset: dataset.ref }, dataset)}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
+      {/* The live region holds only the outcome, so a screen reader doesn't read every card. */}
+      <output
+        aria-live="polite"
+        aria-label="Search status"
+        aria-busy={status.kind === 'searching'}
+        className="grid gap-3"
+      >
+        <SearchOutcome status={status} shownCount={shown.datasets.length} />
+      </output>
+      {shown.datasets.length > 0 && (
+        <ul aria-label="Search results">
+          {shown.datasets.map((dataset) => (
+            <DatasetCard
+              key={dataset.ref}
+              dataset={dataset}
+              disabled={disabled}
+              pending={building === dataset.ref}
+              onBuild={() =>
+                void build({ question: shown.question, dataset: dataset.ref }, dataset)
+              }
+            />
+          ))}
+        </ul>
+      )}
+      {failure && (
+        <Notice tone="danger" title="Could not create the chart">
+          {failure}
+        </Notice>
+      )}
     </section>
   );
 }

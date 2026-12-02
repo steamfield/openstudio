@@ -1,10 +1,11 @@
 /**
  * Regressions for the "Find public data" section on `#/new`: what a card shows field by field,
- * the failure kinds, the pending state, which question a card carries, and leaving mid-search.
- * Only OpenData's network is faked.
+ * the failure kinds, the pending state, which question a card carries, a card whose chart can't be
+ * saved, and leaving mid-search. Only OpenData's network (and, for one case, IndexedDB's quota)
+ * is faked.
  */
 
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   CONSUMER_PRICE_INDEX,
   type DatasetJson,
@@ -14,6 +15,7 @@ import {
   stubOpenData,
   untilAborted,
 } from '../test/opendata';
+import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { TOO_LARGE_COPY, UNREACHABLE_COPY } from './copy';
 
@@ -36,6 +38,11 @@ function answerSearches(responder: OpenDataResponder) {
 async function search(studio: Studio, text: string) {
   await studio.getByRole('textbox', SEARCH_BOX).fill(text);
   await studio.getByRole('button', { name: 'Search', exact: true }).click();
+}
+
+/** The short live line that announces how the latest search went. */
+function searchStatus(studio: Studio) {
+  return studio.getByRole('status', { name: 'Search status', exact: true });
 }
 
 function card(studio: Studio, index: number) {
@@ -112,12 +119,42 @@ test('a pending search says it is searching until the answer arrives', async () 
   await search(studio, 'inflation');
   const searching = studio.getByText('Searching', { exact: true });
   await expect.element(searching).toBeVisible();
+  await expect.element(searchStatus(studio)).toHaveAttribute('aria-busy', 'true');
 
   answer.resolve();
   await expect
     .element(card(studio, 0).getByRole('heading'))
     .toHaveTextContent('BLS Consumer Price Index');
   await expect.element(searching).not.toBeInTheDocument();
+  await expect.element(searchStatus(studio)).toHaveAttribute('aria-busy', 'false');
+});
+
+test('the live status announces how many datasets were found, not the cards themselves', async () => {
+  answerSearches(() => discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX]));
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'rent by state');
+  await expect.element(card(studio, 1)).toBeVisible();
+  await expect.element(searchStatus(studio)).toHaveTextContent('2 datasets found');
+});
+
+test('a card whose chart cannot be saved says why beside the results and can be pressed again', async () => {
+  answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX]));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'inflation');
+  failChartWrites();
+
+  await card(studio, 0).getByRole('button', BUILD).click();
+  const section = studio.getByRole('region', { name: 'Find public data', exact: true });
+  await expect
+    .element(section.getByRole('alert'))
+    .toHaveTextContent(
+      'Could not create the chartThis browser is out of space; download a project or delete charts.',
+    );
+  await expect.element(card(studio, 0).getByRole('button', BUILD)).toBeEnabled();
+  expect(location.hash).toBe('#/new');
+  expect(log.mock.calls.map(([message]) => message)).toEqual(['Could not create the chart.']);
 });
 
 test('a card carries the question that found it, not text typed into the field afterwards', async () => {
