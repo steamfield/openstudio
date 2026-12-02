@@ -29,7 +29,7 @@ function createdResult(
     labels: [`Created ${meta.typeLabel} "${meta.title}"`],
     notes: [
       'Theme: Clarity, as new charts start. Change it with the theme operations.',
-      'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+      'No editor tab is open to show it; the Editor link below opens it.',
     ],
     project,
   });
@@ -145,7 +145,7 @@ test.each([
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
         notes: [
           'Theme: Clarity, as new charts start. Change it with the theme operations.',
-          'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+          'No editor tab is open to show it; the Editor link below opens it.',
         ],
         project,
       }),
@@ -399,7 +399,7 @@ test('data with no suggestion stays a table', async () => {
         notes: [
           'Theme: Clarity, as new charts start. Change it with the theme operations.',
           'No chart type fits these columns, so it stays a table.',
-          'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+          'No editor tab is open to show it; the Editor link below opens it.',
         ],
         project: expected,
       }),
@@ -531,7 +531,7 @@ test('unbuildable first suggestions leave repeated categories as a table', async
         notes: [
           'Theme: Clarity, as new charts start. Change it with the theme operations.',
           'No chart type fits these columns, so it stays a table.',
-          'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+          'No editor tab is open to show it; the Editor link below opens it.',
         ],
         project,
       }),

@@ -115,6 +115,23 @@ test.each([
   }
 });
 
+test('list_operations refuses an unknown area and names the areas', async () => {
+  const { assistantTools } = await import('@openstudio/core/assistant/tools');
+  const { client } = await mcpClient({ era: 'modern' });
+  try {
+    const areas = [...new Set(assistantTools().map((tool) => tool.operation.split('.')[0]))];
+    const result = await client.callTool({ name: 'list_operations', arguments: { area: 'axes' } });
+    expect(clean(result)).toEqual({
+      content: [
+        { type: 'text', text: `No operations in area “axes”. Areas: ${areas.join(', ')}.` },
+      ],
+      isError: true,
+    });
+  } finally {
+    await client.close();
+  }
+});
+
 test('compute_rows names the invalid transform operand', async () => {
   const { parseComputeInput } = await import('@openstudio/core/assistant/compute');
   const { client, context } = await mcpClient({ era: 'modern' });

@@ -144,8 +144,14 @@ it('reports diagnostics and fix advice for both layouts and the theme palette', 
     },
   };
   const report = renderReport(newProject(spec), sizes);
-  expect(report.paletteFlags).toEqual(paletteFlags(spec.theme?.colors));
-  expect(report.paletteFlags.length).toBeGreaterThan(0);
+  // The spec's own color range replaces the palette, so palette flags cannot apply.
+  expect(report.paletteFlags).toEqual([]);
+  const paletteSpec: ChartSpec = structuredClone(spec);
+  if (paletteSpec.encoding.color && 'scale' in paletteSpec.encoding.color)
+    delete paletteSpec.encoding.color.scale;
+  expect(renderReport(newProject(paletteSpec), sizes).paletteFlags).toEqual(
+    paletteFlags(spec.theme?.colors),
+  );
   for (const [index, size] of sizes.entries()) {
     const diagnostics = diagnoseChart(spec, compileChart(structuredClone(spec), size));
     const checks = report.sizes[index]?.checks ?? [];

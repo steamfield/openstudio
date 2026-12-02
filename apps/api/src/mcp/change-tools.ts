@@ -136,7 +136,7 @@ export async function changeChart(input: unknown, context: ToolContext): Promise
           {
             ok: false,
             reason: 'refused',
-            message: `Operation “${name}” is not available to the assistant.`,
+            message: `“${name}” is not an operation agents can use. list_operations lists them.`,
           },
           context.logger,
         );

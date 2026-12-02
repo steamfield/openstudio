@@ -8,7 +8,6 @@ import type { OperationResult } from '@openstudio/core/operations/types';
 import { MAX_PROJECT_BYTES, type StudioProject } from '@openstudio/core/project';
 import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { isChartId } from '@openstudio/library/chart-id';
-import { chartPath } from '@openstudio/library/chart-link';
 import { readLiveChart, resolveChartId, saveChart } from './chart-target';
 import { chartLinkLine, operationFailure, textResult, thrownFailure, writeResult } from './results';
 import { rowsText } from './rows-csv';
@@ -134,7 +133,7 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
       : ['Theme: Clarity, as new charts start. Change it with the theme operations.'];
     if (noSuggestion) notes.push('No chart type fits these columns, so it stays a table.');
     if (input.open !== false && !context.requestOpen(id))
-      notes.push(`Open it in the editor: ${context.origin.replace(/\/$/, '')}/${chartPath(id)}`);
+      notes.push('No editor tab is open to show it; the Editor link below opens it.');
     return writeResult(context, {
       id,
       revision: meta.revision,

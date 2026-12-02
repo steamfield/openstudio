@@ -74,7 +74,8 @@ test('new charts request an editor open only when enabled and report the result'
         'Theme: Clarity, as new charts start. Change it with the theme operations.',
         'No chart type fits these columns, so it stays a table.',
       ];
-      if (index === 0) notes.push('Open it in the editor: http://127.0.0.1/#/chart/chart-1');
+      if (index === 0)
+        notes.push('No editor tab is open to show it; the Editor link below opens it.');
       expect(result).toEqual(
         writeResult(context, {
           id,
@@ -133,7 +134,7 @@ test('row column names and sparse cells survive CSV serialization', async () => 
         labels: [`Created ${saved.meta.typeLabel} "${saved.meta.title}"`],
         notes: [
           'Theme: Clarity, as new charts start. Change it with the theme operations.',
-          'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+          'No editor tab is open to show it; the Editor link below opens it.',
         ],
         project: expected,
       }),
@@ -162,7 +163,7 @@ test('a row heading with whitespace before a brace remains tabular data', async 
         notes: [
           'Theme: Clarity, as new charts start. Change it with the theme operations.',
           'No chart type fits these columns, so it stays a table.',
-          'Open it in the editor: http://127.0.0.1/#/chart/chart-1',
+          'No editor tab is open to show it; the Editor link below opens it.',
         ],
         project: expected,
       }),
@@ -240,7 +241,7 @@ test.each([
         id: 'chart-1',
         revision: 1,
         labels: [`Created ${meta.typeLabel} "${meta.title}"`],
-        notes: ['Open it in the editor: http://127.0.0.1/#/chart/chart-1'],
+        notes: ['No editor tab is open to show it; the Editor link below opens it.'],
         project: expected,
       }),
     );

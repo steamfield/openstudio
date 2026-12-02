@@ -33,18 +33,27 @@ export async function computeChartRows(
 
 export async function listOperations(
   input: unknown,
-  _context: ToolContext,
+  context: ToolContext,
 ): Promise<CallToolResult> {
   const area = readOptional(input, 'area', readString);
+  const tools = assistantTools();
+  const listed = tools.filter(
+    (tool) => area === undefined || tool.operation.startsWith(`${area}.`),
+  );
+  if (!listed.length) {
+    const areas = [...new Set(tools.map((tool) => tool.operation.split('.')[0]))].join(', ');
+    return operationFailure(
+      { ok: false, reason: 'input', message: `No operations in area “${area}”. Areas: ${areas}.` },
+      context.logger,
+    );
+  }
   return textResult(
     JSON.stringify(
-      assistantTools()
-        .filter((tool) => area === undefined || tool.operation.startsWith(`${area}.`))
-        .map(({ operation, description, input: inputSchema }) => ({
-          name: operation,
-          description,
-          inputSchema,
-        })),
+      listed.map(({ operation, description, input: inputSchema }) => ({
+        name: operation,
+        description,
+        inputSchema,
+      })),
     ),
   );
 }

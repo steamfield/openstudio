@@ -1,4 +1,5 @@
 import type { CompileOptions } from '@opendata-ai/openchart-core';
+import { resolveTheme } from '@opendata-ai/openchart-core';
 import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { StudioProject } from '../project';
 import { chartOf, mapOf, tableOf } from '../spec-kind';
@@ -95,6 +96,7 @@ export function renderReport(
     });
     report.sizes = compiled.map(({ report }) => report);
     report.altText = compiled.find(({ report }) => report.size.id === 'chart')?.altText;
+    if (chart) report.paletteFlags = flagsInUse(report.paletteFlags, chart.theme?.colors, report);
   } catch (error) {
     report.failure = {
       message: error instanceof Error ? error.message : String(error),
@@ -102,4 +104,20 @@ export function renderReport(
     };
   }
   return report;
+}
+
+/** Keep only flags about palette colors some series draws; the rest cannot affect this chart. */
+function flagsInUse(
+  flags: PaletteFlag[],
+  colors: Parameters<typeof paletteFlags>[0],
+  report: RenderReport,
+): PaletteFlag[] {
+  const drawn = new Set(
+    report.sizes.flatMap((size) => size.series.map(({ color }) => color.toLowerCase())),
+  );
+  const palette = resolveTheme({ colors }).colors.categorical;
+  const used = (index: number) => drawn.has(palette[index]?.toLowerCase() ?? '');
+  return flags.filter(
+    (flag) => used(flag.index) && (flag.kind !== 'similar' || used(flag.partner)),
+  );
 }

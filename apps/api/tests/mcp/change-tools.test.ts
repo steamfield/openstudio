@@ -114,7 +114,7 @@ test.each([
       arguments: { id: 'chart-1', operations: [{ name, input }] },
     });
     expect(clean(result)).toEqual({
-      ...textResult(`Operation “${name}” is not available to the assistant.`),
+      ...textResult(`“${name}” is not an operation agents can use. list_operations lists them.`),
       isError: true,
     });
     expect(await store.get('chart-1')).toEqual(before);
