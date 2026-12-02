@@ -80,6 +80,9 @@ test('two agent writes create independently labelled Undo steps', async () => {
   await expect.element(saveStatus(studio)).toHaveTextContent('Saved');
   const original = chartTitle(newProject(structuredClone(revenueSpec)).spec);
   await change(studio, [titleChange('First agent title')]);
+  // An agent's next call follows the editor's reload of the last one; a reload that lags
+  // behind both writes is the coalesced case in outside-change-regressions.
+  await expect.element(title(studio, 'First agent title')).toBeVisible();
   await change(studio, [axisChange('Second agent axis')]);
   await expect
     .element(undo(studio))

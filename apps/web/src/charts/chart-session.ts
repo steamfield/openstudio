@@ -158,7 +158,6 @@ export function createChartSession(
   let pending: PendingSave | undefined;
   let outsideRevision: number | null | undefined;
   const outsideChanges = new Map<number, AgentChange>();
-  const heldOutsideChanges = new Set<number>();
   let observer: Parameters<ChartSession['followChanges']>[0] | undefined;
   let refreshing = false;
   // Whether this editor last saw an assistant record in the store. A null record clears one,
@@ -173,7 +172,6 @@ export function createChartSession(
     if (eventRevision !== null && eventRevision <= revision) return;
     if (currentObserver.hasUnsavedEdits()) {
       outsideChanges.clear();
-      heldOutsideChanges.clear();
       return;
     }
     const previousRevision = revision;
@@ -188,16 +186,13 @@ export function createChartSession(
         chart.status === 'ready' &&
         chart.revision > revision
       ) {
-        // Every revision since our snapshot must be accounted for. A file edit or missed
-        // event breaks attribution even when the last event came from an agent.
+        // Every revision since our snapshot must carry one client's agent batch. A file edit,
+        // a missed event or a second client breaks attribution. The store serves only the
+        // latest revision, so batches the reload skipped past become one labelled step.
         let change: AgentChange | undefined;
         for (let next = revision + 1; next <= chart.revision; next++) {
           const batch = outsideChanges.get(next);
-          if (
-            !batch?.changes.length ||
-            (chart.revision !== revision + 1 && !heldOutsideChanges.has(next)) ||
-            (change && change.by !== batch.by)
-          ) {
+          if (!batch?.changes.length || (change && change.by !== batch.by)) {
             change = undefined;
             break;
           }
@@ -206,10 +201,7 @@ export function createChartSession(
         if (await currentObserver.reload(chart.project, change)) {
           revision = chart.revision;
           for (const seen of outsideChanges.keys()) {
-            if (seen <= revision) {
-              outsideChanges.delete(seen);
-              heldOutsideChanges.delete(seen);
-            }
+            if (seen <= revision) outsideChanges.delete(seen);
           }
         }
       }
@@ -323,10 +315,7 @@ export function createChartSession(
       observer = nextObserver;
       const unsubscribe = onLibraryChange((changedId, changedRevision, change) => {
         if (changedId !== id || (changedRevision !== null && changedRevision <= revision)) return;
-        if (changedRevision !== null && change) {
-          outsideChanges.set(changedRevision, change);
-          if (inFlight) heldOutsideChanges.add(changedRevision);
-        }
+        if (changedRevision !== null && change) outsideChanges.set(changedRevision, change);
         // Announcements and the stream can arrive in different orders. Retain the newest
         // held revision; null means a reconnect or a write whose revision is unknown.
         outsideRevision =
@@ -337,7 +326,6 @@ export function createChartSession(
       });
       const stopReconnect = onStoreReconnect(() => {
         outsideChanges.clear();
-        heldOutsideChanges.clear();
         outsideRevision = null;
         void refreshOutside();
       });

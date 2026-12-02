@@ -190,7 +190,10 @@ test('presence follows routes, visibility and the visible heartbeat', async () =
   await expect.element(studio.getByRole('heading', { name: 'Charts', exact: true })).toBeVisible();
 });
 
-test('an ordinary reload that skips two attributed events keeps the outside-edit label', async () => {
+test.each([
+  { name: 'one agent labels both as one step', second: batch.by, expected: batch },
+  { name: 'two clients keeps the outside-edit label', second: 'Other client', expected: undefined },
+])('a reload that skips past two batches from $name', async ({ second, expected }) => {
   const project = newProject(structuredClone(revenueSpec));
   const store = createMemoryStore();
   const meta = recordFor(project, null, 100);
@@ -236,9 +239,9 @@ test('an ordinary reload that skips two attributed events keeps the outside-edit
     },
   };
   const last = await store.put({ meta, body: serializeProject(next) });
-  announceLibraryChange(meta.id, last.revision, { by: batch.by, changes: [axisChange] });
+  announceLibraryChange(meta.id, last.revision, { by: second, changes: [axisChange] });
   release.resolve();
-  await expect.poll(() => reloads).toEqual([{ project: next, change: undefined }]);
+  await expect.poll(() => reloads).toEqual([{ project: next, change: expected }]);
 });
 
 test('an open request commits a focused grid draft before leaving the chart', async () => {
