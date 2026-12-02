@@ -7,6 +7,7 @@ import { openStore } from '../store/open-store';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
+import { paste } from '../test/clipboard';
 import {
   buildFindDataChart,
   DATASET,
@@ -911,4 +912,27 @@ it('a pasted key clears an earlier denied handoff outcome', async () => {
   await expect
     .element(panel.getByText('OpenData wasn’t connected.', { exact: true }))
     .not.toBeInTheDocument();
+});
+
+it('the Data step says the assistant is finding the data until the author pastes their own', async () => {
+  openDataNetwork();
+  const studio = await buildFindDataChart();
+  const finding = studio.getByRole('heading', {
+    name: 'The assistant is finding this data',
+    exact: true,
+  });
+  await expect.element(finding).toBeVisible();
+  await paste(document.body, 'City,Population\nChicago,2700000\nDes Moines,210000');
+  await studio
+    .getByRole('dialog', { name: 'Start with your data' })
+    .getByRole('button', { name: 'Preview your data' })
+    .click();
+  await expect.element(finding).not.toBeInTheDocument();
+  await expect
+    .element(
+      studio
+        .getByRole('grid', { name: 'Data editor', exact: true })
+        .getByText('Des Moines', { exact: true }),
+    )
+    .toBeVisible();
 });

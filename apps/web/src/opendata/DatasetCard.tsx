@@ -58,7 +58,7 @@ export function DatasetCard({ dataset, disabled, pending, onBuild }: DatasetCard
         <p className="type-caption text-muted">{sourceLine(dataset)}</p>
         {facts.length > 0 && <p className="type-caption text-muted">{facts.join(' · ')}</p>}
       </div>
-      {description && <p className="type-body text-ink-2">{description}</p>}
+      {description && <p className="type-body line-clamp-2 text-ink-2">{description}</p>}
       {limitation && <p className="type-caption text-muted">Limitation: {limitation}</p>}
       <div className="flex flex-wrap items-center gap-4">
         <Button isDisabled={disabled} onPress={onBuild}>

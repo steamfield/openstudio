@@ -1,7 +1,7 @@
 /** Import resets and candidate handoff against the real editor and assistant session. */
 import { importDelimited } from '@openstudio/core/document';
 import { pendingTableProject } from '@openstudio/core/new-chart';
-import { replaceSource } from '@openstudio/core/project';
+import { replacedData } from '@openstudio/core/operations/import-open-data';
 import { expect, it } from 'vitest';
 import { paste } from '../test/clipboard';
 import {
@@ -44,18 +44,23 @@ it('a regular data import retires the earlier public-data plan', async () => {
     .getByRole('button', { name: 'Preview your data' })
     .click();
   await expect.poll(() => studio.read().view.findData).toBeUndefined();
-  expect(studio.read().editor.commandDeps.getState().history).toEqual({
+  const history = studio.read().editor.commandDeps.getState().history;
+  expect(history).toEqual({
     past: [{ project: studio.project, label: 'Replace data' }],
-    present: replaceSource(
+    present: replacedData(
       studio.project,
       {
         ...imported,
         rows: imported.rows.map((row) => ({ ...row, [imported.key]: expect.any(String) })),
       },
       {},
-    ),
+    ).project,
     future: [],
   });
+  expect(history.present.source.map(({ City, Population }) => ({ City, Population }))).toEqual([
+    { City: 'Chicago', Population: 2700000 },
+    { City: 'Des Moines', Population: 210000 },
+  ]);
   expect(await studio.read().session.useProposal()).toBe(false);
   expect(studio.read().view.candidates).toBeUndefined();
   const requests = structuredClone(model.bodies);
@@ -123,17 +128,22 @@ it('importing other data aborts a held public-data query and leaves only the rep
   await expect.poll(() => studio.read().view.running).toBe(false);
   expect(studio.read().view.findData).toBeUndefined();
   const imported = importDelimited('City,Population\nChicago,2700000\nDes Moines,210000');
-  expect(studio.read().editor.commandDeps.getState().history).toEqual({
+  const history = studio.read().editor.commandDeps.getState().history;
+  expect(history).toEqual({
     past: [{ project: studio.project, label: 'Replace data' }],
-    present: replaceSource(
+    present: replacedData(
       studio.project,
       {
         ...imported,
         rows: imported.rows.map((row) => ({ ...row, [imported.key]: expect.any(String) })),
       },
       {},
-    ),
+    ).project,
     future: [],
   });
+  expect(history.present.source.map(({ City, Population }) => ({ City, Population }))).toEqual([
+    { City: 'Chicago', Population: 2700000 },
+    { City: 'Des Moines', Population: 210000 },
+  ]);
   expect(await studio.read().session.useProposal()).toBe(false);
 });

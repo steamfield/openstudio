@@ -4,11 +4,12 @@ import { expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { assistantTools, WONT_EXPOSE } from '../assistant/tools';
 import { importDelimited } from '../document';
 import { pendingTableProject, tableProject } from '../new-chart';
-import { replaceSource, type StudioProject } from '../project';
+import type { StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
 import { tableOf } from '../spec-kind';
 import { builtInTheme } from '../theme/built-in';
+import { replacedData } from './import-open-data';
 import { operations } from './registry';
 
 const imported = importDelimited(
@@ -144,7 +145,7 @@ it('data.replaceData clears earlier provenance while preserving the rest of the 
   expectEdit(
     { ...before, dataOrigin: origin },
     { name: 'data.replaceData', input: { imported, mapping } },
-    replaceSource(before, imported, mapping),
+    replacedData(before, imported, mapping).project,
     'Replace data',
   );
 });

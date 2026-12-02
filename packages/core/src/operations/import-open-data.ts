@@ -1,7 +1,7 @@
 /** Imports an accepted OpenData plan as one edit, including provenance and source credit. */
 import type { ImportedData } from '../document';
 import { tableProject } from '../new-chart';
-import { replacedSource, type StudioProject } from '../project';
+import { type ReplacedSource, replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
 import { callInput, defineOperation, readObject, readString } from './define';
@@ -43,14 +43,7 @@ export function defineImportOpenData(
     parse,
     label: () => 'Use OpenData data',
     run: (project, { imported, mapping, origin, credit }) => {
-      const hasColumns = project.source.some((row) =>
-        Object.keys(row).some(
-          (key) => key !== project.sourceKey && project.sourceFields?.[key]?.role !== 'identity',
-        ),
-      );
-      const replacement = hasColumns
-        ? replacedSource(project, imported, mapping)
-        : { project: importedTable(project, imported) };
+      const replacement = replacedData(project, imported, mapping);
       const next = replacement.project;
       const accepted = {
         ...next,
@@ -62,6 +55,27 @@ export function defineImportOpenData(
         : { project: accepted, notice: replacement.notice };
     },
   });
+}
+
+/**
+ * The project with `imported` as its data. A project with data columns replaces them through
+ * {@link replacedSource}; a pending table, which has none, takes every imported column through
+ * {@link importedTable}.
+ * @throws ProjectFormatError and TypeError as {@link replacedSource} does.
+ */
+export function replacedData(
+  project: StudioProject,
+  imported: ImportedData,
+  mapping: Record<string, string>,
+): ReplacedSource {
+  const hasColumns = project.source.some((row) =>
+    Object.keys(row).some(
+      (key) => key !== project.sourceKey && project.sourceFields?.[key]?.role !== 'identity',
+    ),
+  );
+  return hasColumns
+    ? replacedSource(project, imported, mapping)
+    : { project: importedTable(project, imported) };
 }
 
 /** A pending table takes the imported data while keeping the author's content and layout. */
