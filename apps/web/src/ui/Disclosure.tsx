@@ -17,6 +17,9 @@ export interface DisclosureProps {
   label: string;
   /** What the button shows and hides. */
   children: ReactNode;
+  /** Controls expansion when the caller also places content outside the panel. */
+  isExpanded?: boolean;
+  onExpandedChange?(expanded: boolean): void;
 }
 
 const TRIGGER_CLASSES =
@@ -24,9 +27,13 @@ const TRIGGER_CLASSES =
   'data-hovered:text-ink data-focus-visible:focus-ring';
 
 /** A collapsed section opened by its text button. */
-export function Disclosure({ label, children }: DisclosureProps) {
+export function Disclosure({ label, children, isExpanded, onExpandedChange }: DisclosureProps) {
   return (
-    <AriaDisclosure className="flex flex-col gap-1">
+    <AriaDisclosure
+      className="flex flex-col gap-1"
+      isExpanded={isExpanded}
+      onExpandedChange={onExpandedChange}
+    >
       {({ isExpanded }) => (
         <>
           <AriaButton slot="trigger" className={TRIGGER_CLASSES}>

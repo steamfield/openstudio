@@ -221,3 +221,58 @@ describe('zoneless timestamps west of UTC', () => {
     expect(imported.rows).toEqual([{ _rowId: ROW_ID, logged_at: '2024-01-05T18:00:00.000Z' }]);
   });
 });
+
+describe('proposal response boundaries', () => {
+  it('refuses excess rows even when OpenData does not mark the result truncated', async () => {
+    const { tools, proposals } = setup(async () =>
+      json({
+        columns: ['state', 'rent'],
+        types: ['VARCHAR', 'DOUBLE'],
+        rows: Array.from({ length: 10_001 }, (_, index) => [`State ${index}`, index]),
+        row_count: 10_001,
+        truncated: false,
+        warnings: [],
+      }),
+    );
+
+    expect(await toolNamed(tools, 'propose_data').run(PROPOSAL, live)).toEqual({
+      ok: false,
+      message:
+        'This query returns more than 10,000 rows. Aggregate it further (fewer categories, a coarser time grain) and propose again.',
+    });
+    expect(proposals).toEqual([]);
+  });
+
+  it('does not publish a proposal after the query response aborts the reply', async () => {
+    const controller = new AbortController();
+    const reason = new DOMException('Stopped', 'AbortError');
+    const { tools, proposals } = setup(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(stream) {
+              stream.enqueue(
+                new TextEncoder().encode(
+                  JSON.stringify({
+                    columns: ['state', 'rent'],
+                    types: ['VARCHAR', 'DOUBLE'],
+                    rows: [['Iowa', 900]],
+                    row_count: 1,
+                    truncated: false,
+                    warnings: [],
+                  }),
+                ),
+              );
+              controller.abort(reason);
+              stream.close();
+            },
+          }),
+        ),
+    );
+
+    await expect(toolNamed(tools, 'propose_data').run(PROPOSAL, controller.signal)).rejects.toBe(
+      reason,
+    );
+    expect(proposals).toEqual([]);
+  });
+});

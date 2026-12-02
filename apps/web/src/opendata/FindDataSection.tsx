@@ -116,6 +116,7 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
   const { building, failure, build, clearFailure } = useCardBuild(onBuild);
   const startSearch = (query: string) => {
     clearFailure();
+    connect.clearStatus();
     void search(query);
   };
 
@@ -188,7 +189,7 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
           <Button onPress={() => void connect.sameTab()}>Connect in this tab</Button>
         )}
         {connect.notice && <p className="type-body text-muted">{connect.notice}</p>}
-        {connect.error && <Notice tone="danger" title={connect.error} />}
+        {connect.error && <Notice tone="danger" title={connect.error} isLive={false} />}
       </output>
       {shown.datasets.length > 0 && (
         <ul aria-label="Search results">

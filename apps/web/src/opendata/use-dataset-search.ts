@@ -49,7 +49,9 @@ async function forgetRejectedKey(): Promise<void> {
     const { forgetOpenDataKey } = await import('../assistant/keys/vault');
     await forgetOpenDataKey();
   } catch (cause) {
-    console.error('Could not forget the rejected OpenData key.', cause);
+    console.error('Could not forget the rejected OpenData key.', {
+      errorClass: cause instanceof Error ? cause.name : typeof cause,
+    });
   }
 }
 
@@ -82,7 +84,9 @@ async function keyForSearch(): Promise<string | undefined> {
   try {
     return await readOpenDataKey();
   } catch (cause) {
-    console.error('Could not read the stored OpenData key; searching without it.', cause);
+    console.error('Could not read the stored OpenData key; searching without it.', {
+      errorClass: cause instanceof Error ? cause.name : typeof cause,
+    });
     return undefined;
   }
 }
@@ -147,7 +151,10 @@ export function useDatasetSearch(client: OpenDataClient) {
           setStatus({ kind: 'failed', message: OPENDATA_EXPIRED_COPY });
         return;
       }
-      if (!(cause instanceof OpenDataError)) console.error('OpenData search failed.', cause);
+      if (!(cause instanceof OpenDataError))
+        console.error('OpenData search failed.', {
+          errorClass: cause instanceof Error ? cause.name : typeof cause,
+        });
       setStatus(failureStatus(cause));
     }
   }

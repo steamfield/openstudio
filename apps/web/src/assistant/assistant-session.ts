@@ -107,6 +107,9 @@ export interface FindDataView {
   steps: FindDataStep[];
   running: boolean;
   proposal?: ProposedData;
+  reply?: string;
+  /** A successful reply ended without a data plan, so the author can ask again. */
+  completed?: boolean;
   error?: string;
   needs?: 'opendata' | 'model';
 }
@@ -655,8 +658,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       findDataRun = undefined;
     }
     if (requested && requested !== openingRequest) {
-      openingRequest = requested;
-      findData(requested);
+      if (running) stop();
+      else findData(requested);
     }
     checkInterruption?.();
     if (findDataWaitingForOwner && deps.commands.getState().access !== 'viewer') resumeFindData();
@@ -810,6 +813,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     resetConversation();
     connectError = undefined;
     connection = NONE_CONNECTION;
+    if (findDataView && findDataView.needs !== 'opendata') updateFindData({ needs: 'model' });
     lastChoice = null;
     conversationModel = null;
     try {
@@ -1085,6 +1089,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         activeAbort = null;
         activeReplyId = null;
         running = false;
+        startRequestedFindData();
         // Key deletion may have yielded to disposal or an external record replacement.
         if (disposed || recordVersion !== replyRecordVersion) {
           if (!disposed) notify();
@@ -1252,6 +1257,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         checkInterruption = null;
         activeAbort = null;
         running = false;
+        startRequestedFindData();
         if (!disposed) notify();
       });
   }
@@ -1288,6 +1294,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     notify();
   }
 
+  function startRequestedFindData(): void {
+    if (disposed || running) return;
+    const requested = deps.commands.getState().findDataRequest;
+    if (requested && requested !== openingRequest) findData(requested);
+  }
+
   function findData(request: FindDataRequest): void {
     if (disposed || running) return;
     findDataWaitingForOwner = false;
@@ -1313,6 +1325,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   async function runFindData(revision?: string): Promise<void> {
     if (disposed || running || !findDataView) return;
     const pending = findDataView;
+    updateFindData({ completed: undefined });
     const epoch = ++findingEpoch;
     const current = () => !disposed && findingEpoch === epoch;
     try {
@@ -1323,12 +1336,12 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         return;
       }
       if (connection.state !== 'connected' || !activeClient) {
-        updateFindData({ needs: 'model', running: false });
+        updateFindData({ needs: 'model', error: undefined, running: false });
         return;
       }
       if (deps.commands.getState().access === 'viewer') {
         findDataWaitingForOwner = true;
-        notify();
+        updateFindData({ needs: undefined, error: undefined });
         return;
       }
       findDataWaitingForOwner = false;
@@ -1347,16 +1360,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       };
       if (!findDataRun) {
         updateFindData({ steps: [] });
-        findDataRun = createFindDataRun(pending.request, kept.key, {
-          onStep(step) {
-            if (activeAbort?.signal.aborted || disposed) return;
-            updateFindData({ steps: [...(findDataView?.steps ?? []), step] });
-          },
-          onProposal(proposal) {
-            if (activeAbort?.signal.aborted || disposed) return;
-            updateFindData({ proposal });
-          },
-        });
+        findDataRun = createFindDataRun(pending.request);
       }
       running = true;
       findDataView = {
@@ -1366,6 +1370,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         running: true,
       };
       notify();
+      let proposedThisRun = false;
       try {
         const result = await findDataRun.reply(
           {
@@ -1373,11 +1378,27 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
             model,
             project: () => deps.commands.getState().history.present,
             signal: controller.signal,
+            key: kept.key,
+            onStep(step) {
+              if (live()) updateFindData({ steps: [...(findDataView?.steps ?? []), step] });
+            },
+            onProposal(proposal) {
+              if (live()) {
+                proposedThisRun = true;
+                updateFindData({ proposal });
+                if (findDataView?.reply !== undefined) updateFindData({ reply: undefined });
+              }
+            },
+            onText(delta) {
+              if (live() && !proposedThisRun)
+                updateFindData({ reply: (findDataView?.reply ?? '') + delta });
+            },
           },
           revision,
         );
         if (!current()) return;
         const { ending } = result;
+        if (ending.kind === 'done' && !findDataView?.proposal) updateFindData({ completed: true });
         if (ending.kind === 'hostEnded' && ending.cause instanceof OpenDataError) {
           if (ending.cause.kind === 'auth') {
             try {
@@ -1413,6 +1434,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         }
         if (current()) updateFindData({ running: false });
         else notify();
+        startRequestedFindData();
         if (current() && findDataWaitingForOwner && deps.commands.getState().access !== 'viewer')
           resumeFindData();
       }
@@ -1435,6 +1457,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     try {
       await keepOpenDataKey(key, { remember, hostname: deps.hostname });
       if (disposed) return;
+      updateFindData({ error: undefined });
       resumeFindData();
     } catch (error) {
       if (!(error instanceof KeyStorageError))

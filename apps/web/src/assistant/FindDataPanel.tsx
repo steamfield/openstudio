@@ -34,8 +34,10 @@ function OpenDataKeyForm({
   const [key, setKey] = useState('');
   const [remember, setRemember] = useState(true);
   const [connecting, setConnecting] = useState(false);
+  // The session validates submissions; an earlier refusal must allow a corrected key.
   return (
     <form
+      noValidate
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
@@ -120,6 +122,8 @@ export function FindDataPanel({
   onUsed(): void;
 }) {
   const [importing, setImporting] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [rephrase, setRephrase] = useState('');
   const [disconnected, setDisconnected] = useState(false);
   const stepsRef = useRef<HTMLElement>(null);
   const focusAfterConnect = useRef(false);
@@ -136,12 +140,19 @@ export function FindDataPanel({
       session.findData(data.request);
     }
   }, [disconnected, view.running, data, session]);
+  const refreshOpenData = openData.refresh;
+  useEffect(() => {
+    if (data?.needs === 'opendata') void refreshOpenData();
+  }, [data?.needs, refreshOpenData]);
   const sql = data?.proposal?.proposal.sql;
   const params = data?.proposal?.proposal.params;
   const outline = useMemo(() => outlineQuery(sql ?? '', params), [sql, params]);
   if (!data) return null;
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
-  const done = data.running || Boolean(data.proposal) || data.needs === 'model';
+  const done = Boolean(openData.line);
+  const modelSetup = data.needs === 'model' || changing;
+  const setup = Boolean(data.needs) || changing;
+  const keyFormVisible = pasting && !view.readOnly && !openData.finishing && !openData.waiting;
   const focusSteps = () => stepsRef.current?.focus();
   return (
     <div className="min-h-0 overflow-auto border-b border-line">
@@ -161,6 +172,31 @@ export function FindDataPanel({
                   {OPENDATA_SETUP_COPY}
                 </a>
               )}
+              {done && !openData.finishing && (
+                <>
+                  <p className="type-caption break-words text-muted">
+                    {openData.line?.email
+                      ? `Connected to OpenData as ${openData.line.email}`
+                      : 'Connected to OpenData'}
+                  </p>
+                  <div>
+                    <Button
+                      variant="text"
+                      isDisabled={view.readOnly}
+                      onPress={() => {
+                        void openData.disconnect().then((forgot) => {
+                          if (forgot) {
+                            session.stop();
+                            setDisconnected(true);
+                          }
+                        });
+                      }}
+                    >
+                      Disconnect
+                    </Button>
+                  </div>
+                </>
+              )}
               {openData.finishing ? (
                 <p className="type-body text-muted">Finishing OpenData connection</p>
               ) : view.readOnly ? (
@@ -175,7 +211,7 @@ export function FindDataPanel({
                   ) : (
                     <div>
                       <Button
-                        variant="primary"
+                        variant={modelSetup ? 'secondary' : 'primary'}
                         onPress={() => {
                           focusAfterConnect.current = true;
                           void openData.start();
@@ -189,7 +225,11 @@ export function FindDataPanel({
                     <Button onPress={() => void openData.sameTab()}>Connect in this tab</Button>
                   )}
                   {!openData.waiting && (
-                    <Disclosure label="Paste a key instead">
+                    <Disclosure
+                      label="Paste a key instead"
+                      isExpanded={pasting}
+                      onExpandedChange={setPasting}
+                    >
                       <OpenDataKeyForm
                         view={view}
                         session={session}
@@ -201,30 +241,10 @@ export function FindDataPanel({
                     </Disclosure>
                   )}
                 </>
-              ) : done ? (
-                <>
-                  <p className="type-caption break-words text-muted">
-                    {openData.line?.email
-                      ? `Connected to OpenData as ${openData.line.email}`
-                      : 'Connected to OpenData'}
-                  </p>
-                  <div>
-                    <Button
-                      variant="text"
-                      onPress={() => {
-                        void openData.disconnect().then((forgot) => {
-                          if (forgot) {
-                            session.stop();
-                            setDisconnected(true);
-                          }
-                        });
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  </div>
-                </>
               ) : null}
+              {data.needs === 'opendata' && data.error && !keyFormVisible && (
+                <Notice tone="danger" title={data.error} />
+              )}
               {openData.notice && <p className="type-body text-muted">{openData.notice}</p>}
               {openData.error && <Notice tone="danger" title={openData.error} />}
             </div>
@@ -236,7 +256,7 @@ export function FindDataPanel({
               {connected && !changing && (
                 <p className="type-caption text-muted">{FIND_DATA_DONE_COPY}</p>
               )}
-              {(data.needs === 'model' || changing) && (
+              {modelSetup && (
                 <SetupCard
                   intro="findData"
                   onCancel={changing ? onCancel : undefined}
@@ -257,6 +277,52 @@ export function FindDataPanel({
         )}
       </p>
       <FindDataSteps steps={data.steps} running={data.running} />
+      {data.running && (
+        <div className="px-3 pb-3">
+          <Button onPress={session.stop} isDisabled={view.readOnly}>
+            Stop
+          </Button>
+        </div>
+      )}
+      {data.reply && (
+        <p className="type-body whitespace-pre-wrap px-3 pb-3 text-ink">{data.reply}</p>
+      )}
+      {data.completed && !data.running && !data.proposal && !data.error && !data.needs && (
+        <form
+          className="flex flex-col gap-2 px-3 pb-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!rephrase.trim() || view.readOnly || data.running || setup) return;
+            session.reviseProposal(rephrase.trim());
+            setRephrase('');
+            focusSteps();
+          }}
+        >
+          {data.reply && (
+            <Field label="Ask differently" layout="stack">
+              <TextField
+                label="Ask differently"
+                value={rephrase}
+                onChange={setRephrase}
+                isDisabled={view.readOnly || setup}
+              />
+            </Field>
+          )}
+          <div className="flex gap-2">
+            {data.reply && (
+              <Button type="submit" isDisabled={!rephrase.trim() || view.readOnly || setup}>
+                Send
+              </Button>
+            )}
+            <Button
+              isDisabled={view.readOnly || setup}
+              onPress={() => session.findData(data.request)}
+            >
+              Retry
+            </Button>
+          </div>
+        </form>
+      )}
       {data.error && data.needs !== 'opendata' && (
         <div className="px-3">
           <Notice
@@ -264,7 +330,12 @@ export function FindDataPanel({
             title={data.error}
             actions={
               !data.needs ? (
-                <Button onPress={() => session.findData(data.request)}>Retry</Button>
+                <Button
+                  isDisabled={view.readOnly || data.running}
+                  onPress={() => session.findData(data.request)}
+                >
+                  Retry
+                </Button>
               ) : undefined
             }
           />
@@ -274,7 +345,8 @@ export function FindDataPanel({
         <DataPlanCard
           proposed={data.proposal}
           outline={outline}
-          busy={importing || data.running || view.readOnly}
+          busy={importing || data.running || view.readOnly || setup}
+          primary={!setup}
           onUse={() => {
             setImporting(true);
             onUsed();

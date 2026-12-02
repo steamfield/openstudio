@@ -92,10 +92,14 @@ export function outlineQuery(sql: string, params?: readonly QueryParam[]): Query
     if ((clause === 'where' || clause === 'having') && !isSetOperation)
       outline.filters.push(...conditionsOf(body, bindings));
     if (clause === 'groupBy' && !isSetOperation)
-      outline.grouping.push(...splitOutside(body, isComma).map((tokens) => render(tokens)));
+      outline.grouping.push(
+        ...splitOutside(body, isComma).map((tokens) => render(tokens, bindings)),
+      );
     if (clause === 'orderBy')
-      outline.ordering.push(...splitOutside(body, isComma).map((tokens) => render(tokens)));
-    if (clause === 'limit') outline.limit = limitOf(body) ?? outline.limit;
+      outline.ordering.push(
+        ...splitOutside(body, isComma).map((tokens) => render(tokens, bindings)),
+      );
+    if (clause === 'limit') outline.limit = limitOf(body, bindings) ?? outline.limit;
   }
   return outline;
 }
@@ -179,9 +183,15 @@ function splitIntoSections(tokens: Token[]): Section[] {
   return sections;
 }
 
-function limitOf(body: Token[]): number | undefined {
-  if (body.length !== 1 || !/^\d+$/.test(body[0].text)) return undefined;
-  return Number(body[0].text);
+function limitOf(body: Token[], bindings: ReadonlyMap<Token, QueryParam>): number | undefined {
+  if (body.length !== 1) return undefined;
+  const token = body[0];
+  const value = bindings.has(token)
+    ? bindings.get(token)
+    : /^\d+$/.test(token.text)
+      ? Number(token.text)
+      : undefined;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
 }
 
 // Conditions

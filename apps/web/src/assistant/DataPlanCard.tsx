@@ -1,6 +1,7 @@
 /** The public-data plan an author reviews before importing. */
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
 import { useState } from 'react';
+import { datasetPageUrl } from '../opendata/client';
 import { updatedLine } from '../opendata/DatasetCard';
 import type { ProposedData } from '../opendata/tools';
 import { Button, DataTable, Field, TextField } from '../ui';
@@ -18,9 +19,17 @@ export interface DataPlanCardProps {
   onUse(): void;
   onRevise(text: string): void;
   busy: boolean;
+  primary?: boolean;
 }
 
-export function DataPlanCard({ proposed, outline, onUse, onRevise, busy }: DataPlanCardProps) {
+export function DataPlanCard({
+  proposed,
+  outline,
+  onUse,
+  onRevise,
+  busy,
+  primary = true,
+}: DataPlanCardProps) {
   const [revision, setRevision] = useState('');
   const { proposal, result, dataset } = proposed;
   const shaped = [
@@ -38,7 +47,7 @@ export function DataPlanCard({ proposed, outline, onUse, onRevise, busy }: DataP
       <h3 className="type-heading text-ink">{proposal.title}</h3>
       <p className="type-body text-ink-2">{proposal.description}</p>
       <p className="type-caption text-muted">
-        {result.rowCount.toLocaleString('en-US')} {result.rowCount === 1 ? 'row' : 'rows'} ·{' '}
+        {result.rows.length.toLocaleString('en-US')} {result.rows.length === 1 ? 'row' : 'rows'} ·{' '}
         {result.columns.length} {result.columns.length === 1 ? 'column' : 'columns'}
       </p>
       <DataTable
@@ -46,10 +55,7 @@ export function DataPlanCard({ proposed, outline, onUse, onRevise, busy }: DataP
         columns={result.columns.map((label, index) => ({
           id: String(index),
           label,
-          numeric:
-            /^(?:U?TINYINT|U?SMALLINT|U?INTEGER|U?BIGINT|HUGEINT|FLOAT|DOUBLE|DECIMAL|NUMERIC|REAL)/i.test(
-              result.types[index] ?? '',
-            ),
+          numeric: proposed.imported.fields[label] === 'number',
         }))}
         rows={result.rows.slice(0, 8)}
         rowId={(_, index) => `row-${index}`}
@@ -75,7 +81,7 @@ export function DataPlanCard({ proposed, outline, onUse, onRevise, busy }: DataP
         <div>
           <Button
             variant="text"
-            href={dataset?.pageUrl ?? `https://tryopendata.ai/datasets/${proposal.dataset}`}
+            href={dataset?.pageUrl ?? datasetPageUrl(proposal.dataset)}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -102,7 +108,7 @@ export function DataPlanCard({ proposed, outline, onUse, onRevise, busy }: DataP
         </div>
       )}
       <div>
-        <Button variant="primary" onPress={onUse} isDisabled={busy}>
+        <Button variant={primary ? 'primary' : 'secondary'} onPress={onUse} isDisabled={busy}>
           {USE_DATA_COPY}
         </Button>
       </div>

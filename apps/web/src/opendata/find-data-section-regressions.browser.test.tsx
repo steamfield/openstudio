@@ -6,15 +6,18 @@
  */
 
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { findDataKeys, modelText, stubFindDataModel } from '../test/find-data';
 import {
   CONSUMER_PRICE_INDEX,
   type DatasetJson,
   discoverResponse,
   FAIR_MARKET_RENTS,
   type OpenDataResponder,
+  signupRequiredResponse,
   stubOpenData,
   untilAborted,
 } from '../test/opendata';
+import { fakeOpenDataPopup } from '../test/opendata-connect';
 import { failChartWrites } from '../test/storage';
 import { renderStudio } from '../test/studio';
 import { TOO_LARGE_COPY, UNREACHABLE_COPY } from './copy';
@@ -158,6 +161,8 @@ test('a card whose chart cannot be saved says why beside the results and can be 
 });
 
 test('a card carries the question that found it, not text typed into the field afterwards', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([() => modelText()]);
   answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX]));
   const studio = await renderStudio({ hash: '#/new' });
   await search(studio, 'inflation since 2000');
@@ -169,8 +174,13 @@ test('a card carries the question that found it, not text typed into the field a
   const assistant = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(assistant).toBeVisible();
   await expect
-    .element(assistant.getByText('Sign up for OpenData (free) to use this data', { exact: true }))
-    .toBeVisible();
+    .poll(() => model.bodies[0]?.messages.filter(({ role }) => role === 'user'))
+    .toEqual([
+      {
+        role: 'user',
+        content: 'inflation since 2000\n\nChosen dataset: bls/cpi-u\nBLS Consumer Price Index',
+      },
+    ]);
   expect(history.state?.findData).toBeUndefined();
 });
 
@@ -188,4 +198,57 @@ test('leaving the page during a search cancels the request', async () => {
   location.hash = '#/';
   await expect.element(studio.getByRole('heading', { level: 1, name: 'Charts' })).toBeVisible();
   await expect.poll(() => pendingSignal?.aborted).toBe(true);
+});
+
+test.each([
+  'blocked',
+  'denied',
+] as const)('a new search clears a %s connection outcome without nesting alerts', async (outcome) => {
+  const popup = fakeOpenDataPopup();
+  if (outcome === 'blocked') vi.stubGlobal('open', () => null);
+  answerSearches((request) =>
+    request.body &&
+    typeof request.body === 'object' &&
+    'queries' in request.body &&
+    Array.isArray(request.body.queries) &&
+    request.body.queries[0] === 'rent'
+      ? signupRequiredResponse('https://tryopendata.ai/sign-up')
+      : discoverResponse([CONSUMER_PRICE_INDEX]),
+  );
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'rent');
+  await studio.getByRole('button', { name: 'Sign up free', exact: true }).click();
+  if (outcome === 'denied') await popup.reply({ error: 'access_denied' });
+  const message =
+    outcome === 'blocked'
+      ? 'Allow popups or connect OpenData in this tab.'
+      : 'OpenData wasn’t connected.';
+  await expect.element(searchStatus(studio).getByText(message, { exact: true })).toBeVisible();
+  await expect.element(searchStatus(studio).getByRole('alert')).not.toBeInTheDocument();
+  if (outcome === 'blocked')
+    await expect
+      .element(searchStatus(studio).getByRole('button', { name: 'Connect in this tab' }))
+      .toBeVisible();
+  await search(studio, 'inflation');
+  await expect.element(searchStatus(studio)).toHaveTextContent('1 dataset found');
+  await expect
+    .element(card(studio, 0).getByRole('heading'))
+    .toHaveTextContent(CONSUMER_PRICE_INDEX.name);
+});
+
+test('an unexpected authenticated search failure logs only its error class', async () => {
+  await findDataKeys({ model: false });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  answerSearches(() => {
+    const response = discoverResponse([CONSUMER_PRICE_INDEX]);
+    response.headers.get = () => {
+      throw new RangeError('private response diagnostic');
+    };
+    return response;
+  });
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'inflation');
+  await expect.element(searchStatus(studio)).toHaveTextContent(UNREACHABLE_COPY);
+  expect(log.mock.calls).toEqual([['OpenData search failed.', { errorClass: 'RangeError' }]]);
 });

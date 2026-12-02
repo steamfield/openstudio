@@ -59,6 +59,13 @@ export default function AssistantPanel({
         session.findData(resume.request);
     },
   });
+  const findingData = Boolean(view.findData);
+  const wasFindingData = useRef(findingData);
+  const clearOpenDataStatus = openData.clearStatus;
+  useEffect(() => {
+    if (wasFindingData.current && !findingData) clearOpenDataStatus();
+    wasFindingData.current = findingData;
+  }, [findingData, clearOpenDataStatus]);
   const [draft, setDraft] = useState('');
   const [requestFocusKey, setRequestFocusKey] = useState<string>();
   const [checks, setChecks] = useState<string[]>();
@@ -136,7 +143,7 @@ export default function AssistantPanel({
     setChangeFrom(undefined);
   }
   const showingSetup = !connecting && !view.findData && (!connected || changing);
-  const showingChat = !connecting && !changing && (connected || hasTranscript);
+  const showingChat = !connecting && !changing && !view.findData && (connected || hasTranscript);
   useEffect(() => {
     if (connected) markConnected();
   }, [connected]);
@@ -299,6 +306,7 @@ export default function AssistantPanel({
       )}
       {!connecting &&
         !changing &&
+        !view.findData &&
         (keyPresent || Boolean(view.candidates)) &&
         !view.readOnly &&
         editor.route.name === 'data' &&
@@ -330,7 +338,7 @@ export default function AssistantPanel({
           progress={view.progress}
         />
       )}
-      {!connecting && !changing && view.suggestions && (
+      {!connecting && !changing && !view.findData && view.suggestions && (
         <div className="flex flex-col gap-2 px-3 py-2">
           {view.suggestions.options.map((option, index) => (
             <div key={`${index}:${option}`} className="flex items-start gap-2">

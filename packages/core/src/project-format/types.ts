@@ -63,7 +63,7 @@ export interface DataOrigin {
   kind: 'opendata';
   /** The data plan's title. */
   title: string;
-  /** Every `provider/dataset` the query reads, the credited one first. */
+  /** Every `provider/dataset` the query reads, in first appearance order in the SQL. */
   datasets: string[];
   sql: string;
   params: QueryParam[];

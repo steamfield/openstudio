@@ -93,3 +93,25 @@ describe('opening a version 2 file with a data origin', () => {
     expect(parseEnvelope(file).dataOrigin).toEqual(validOrigin);
   });
 });
+
+it.each([
+  [
+    'a whitespace-only title',
+    { ...validOrigin, title: ' \n\t' },
+    '"dataOrigin.title" field must be non-empty text.',
+  ],
+  [
+    'an empty dataset name',
+    { ...validOrigin, datasets: [''] },
+    '"dataOrigin.datasets" field must be a non-empty list of dataset names.',
+  ],
+  [
+    'a whitespace-only dataset name',
+    { ...validOrigin, datasets: ['fred/gdp', ' \t'] },
+    '"dataOrigin.datasets" field must be a non-empty list of dataset names.',
+  ],
+])('refuses %s with its exact provenance message', (_name, dataOrigin, message) => {
+  expect(() => parseEnvelope({ ...savedFile(), dataOrigin })).toThrow(
+    new ProjectFormatError(`The project's ${message}`),
+  );
+});

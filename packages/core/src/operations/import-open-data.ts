@@ -1,9 +1,11 @@
 /** Imports an accepted OpenData plan as one edit, including provenance and source credit. */
+import { isSafeLink } from '@opendata-ai/openchart-core';
 import type { ImportedData } from '../document';
 import { tableProject } from '../new-chart';
 import { type ReplacedSource, replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
+import { tableOf } from '../spec-kind';
 import { callInput, defineOperation, readObject, readString } from './define';
 import { OperationInputError } from './types';
 
@@ -34,6 +36,17 @@ export function defineImportOpenData(
     ]) {
       if (!value.trim()) throw new OperationInputError(`“credit.${name}” must be non-empty text.`);
     }
+    let validHref = false;
+    try {
+      const { protocol } = new URL(href);
+      validHref = (protocol === 'http:' || protocol === 'https:') && isSafeLink(href);
+    } catch {
+      // An invalid URL is reported as an operation input refusal below.
+    }
+    if (!validHref)
+      throw new OperationInputError(
+        '“credit.href” must be a link that starts with http:// or https://.',
+      );
     return { ...replacement, origin, credit: { text, href } };
   }
 
@@ -73,7 +86,7 @@ export function replacedData(
       (key) => key !== project.sourceKey && project.sourceFields?.[key]?.role !== 'identity',
     ),
   );
-  return hasColumns
+  return hasColumns || !tableOf(project.spec)
     ? replacedSource(project, imported, mapping)
     : { project: importedTable(project, imported) };
 }

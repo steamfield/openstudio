@@ -197,3 +197,41 @@ describe('binding query parameters in filters', () => {
     });
   });
 });
+
+it('binds parameters across filters, grouping, ordering and the row limit', () => {
+  expect(
+    outlineQuery(
+      'SELECT ? FROM fred/gdp WHERE year >= ? GROUP BY CASE WHEN state = ? THEN state ELSE ? END ORDER BY CASE WHEN state = ? THEN 0 ELSE 1 END LIMIT ?',
+      [1, 2000, 'Iowa', 'Other', 'Illinois', 10],
+    ),
+  ).toEqual({
+    sources: ['fred/gdp'],
+    filters: ['year >= 2000'],
+    grouping: ["CASE WHEN state = 'Iowa' THEN state ELSE 'Other' END"],
+    ordering: ["CASE WHEN state = 'Illinois' THEN 0 ELSE 1 END"],
+    limit: 10,
+  });
+});
+
+it('reports a bound zero limit as zero rows', () => {
+  expect(outlineQuery('SELECT * FROM fred/gdp LIMIT ?', [0])).toEqual({
+    ...EMPTY,
+    sources: ['fred/gdp'],
+    limit: 0,
+  });
+});
+
+it.each([
+  -1,
+  1.5,
+  '10',
+  null,
+  true,
+  Number.POSITIVE_INFINITY,
+  Number.NaN,
+])('omits a bound limit that is not a finite non-negative integer: %s', (value) => {
+  expect(outlineQuery('SELECT * FROM fred/gdp LIMIT ?', [value])).toEqual({
+    ...EMPTY,
+    sources: ['fred/gdp'],
+  });
+});

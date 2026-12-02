@@ -4,7 +4,7 @@ import { expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { assistantTools, WONT_EXPOSE } from '../assistant/tools';
 import { importDelimited } from '../document';
 import { pendingTableProject, tableProject } from '../new-chart';
-import type { StudioProject } from '../project';
+import { newProject, replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
 import { tableOf } from '../spec-kind';
@@ -203,4 +203,71 @@ it('keeps authored content, publishing and layout when filling a pending table',
     'Use OpenData data',
   );
   expect(before).toEqual(snapshot);
+});
+
+it.each([
+  [
+    'a chart',
+    newProject({
+      mark: 'point',
+      data: [{ id: 'old' }],
+      fields: { id: { type: 'text', role: 'identity' } },
+      encoding: {
+        key: { field: 'id', type: 'nominal' },
+        x: { field: 'id', type: 'nominal' },
+        y: { field: 'id', type: 'nominal' },
+      },
+    }),
+  ],
+  [
+    'a map',
+    newProject({
+      type: 'map',
+      data: [{ id: 'old' }],
+      fields: { id: { type: 'text', role: 'identity' } },
+      geo: { features: { type: 'FeatureCollection', features: [] } },
+      encoding: {
+        key: { field: 'id', type: 'nominal' },
+        color: { field: 'id', type: 'nominal' },
+      },
+    }),
+  ],
+] as const)('keeps %s with only an identity column in both replacement operations', (_name, before) => {
+  const snapshot = structuredClone(before);
+  const replaced = replacedSource(before, imported, mapping).project;
+  expectEdit(
+    before,
+    { name: 'data.replaceData', input: { imported, mapping } },
+    replaced,
+    'Replace data',
+  );
+  expectEdit(
+    before,
+    { name: 'data.importOpenData', input },
+    {
+      ...replaced,
+      dataOrigin: origin,
+      spec: { ...replaced.spec, chrome: { ...replaced.spec.chrome, source: credit } },
+    },
+    'Use OpenData data',
+  );
+  expect(before).toEqual(snapshot);
+});
+
+it.each([
+  'javascript:alert(1)',
+  'ftp://example.com/data',
+  'mailto:author@example.com',
+  'not a URL',
+])('refuses the unsafe credit link %s before importing', (href) => {
+  expect(
+    run(pendingTableProject('Rent'), 'data.importOpenData', {
+      ...input,
+      credit: { ...credit, href },
+    }),
+  ).toEqual({
+    ok: false,
+    reason: 'input',
+    message: '“credit.href” must be a link that starts with http:// or https://.',
+  });
 });

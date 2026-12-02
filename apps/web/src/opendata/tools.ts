@@ -74,15 +74,17 @@ export interface OpenDataToolHooks {
  * an ending outcome (`end: true`, the error as `cause`), other OpenData errors and invalid input
  * into failures the model can act on, and rethrows aborts and anything unexpected. The tools
  * remember every summary `find_datasets` returns by ref, starting from `options.known` (such as
- * the dataset the author picked on `#/new`).
+ * the dataset the author picked on `#/new`). A caller can share `options.summaries` across
+ * replies to retain discoveries while refreshing the key and hooks.
  */
 export function openDataTools(
   client: OpenDataClient,
   key: string,
   hooks: OpenDataToolHooks,
-  options: { known?: readonly DatasetSummary[] } = {},
+  options: { known?: readonly DatasetSummary[]; summaries?: Map<string, DatasetSummary> } = {},
 ): HostTool[] {
-  const summaries = new Map((options.known ?? []).map((summary) => [summary.ref, summary]));
+  const summaries =
+    options.summaries ?? new Map((options.known ?? []).map((summary) => [summary.ref, summary]));
   return [
     {
       definition: FIND_DATASETS_TOOL,
@@ -140,6 +142,7 @@ export function openDataTools(
         const checked = checkedProposalResult(result);
         if ('refusal' in checked) return { ok: false, message: checked.refusal };
         const dataset = summaries.get(proposal.dataset);
+        signal.throwIfAborted();
         hooks.onProposal({
           proposal,
           result,
@@ -190,7 +193,7 @@ function failureOutcome(error: unknown): HostToolOutcome {
 function checkedProposalResult(
   result: QueryResult,
 ): { imported: ImportedData } | { refusal: string } {
-  if (result.truncated) return { refusal: TOO_MANY_ROWS };
+  if (result.truncated || result.rows.length > IMPORT_ROW_LIMIT) return { refusal: TOO_MANY_ROWS };
   if (result.rows.length === 0) return { refusal: NO_ROWS };
   try {
     return { imported: importedFromResult(result) };

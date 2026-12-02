@@ -138,6 +138,37 @@ describe('discover', () => {
     });
   });
 
+  it('skips dataset references that cannot be selected or linked safely', async () => {
+    const { fetch } = fakeFetch(() =>
+      json({
+        datasets: [
+          { provider: '../fred', slug: 'gdp' },
+          { provider: 'fred', slug: '../gdp' },
+          { provider: 'Federal Reserve', slug: 'gdp' },
+          { provider: 'fred', slug: 'gdp?other=1' },
+          { provider: 'fred', slug: 'gdp' },
+        ],
+      }),
+    );
+    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+
+    expect(await client.discover(['gdp'], {})).toEqual({
+      datasets: [
+        {
+          ref: 'fred/gdp',
+          provider: 'fred',
+          slug: 'gdp',
+          name: 'fred/gdp',
+          limitations: [],
+          columns: [],
+          views: [],
+          pageUrl: 'https://tryopendata.ai/datasets/fred/gdp',
+        },
+      ],
+      joinHints: [],
+    });
+  });
+
   it('sends the key as a bearer token and leaves remaining out when the header is absent', async () => {
     const { fetch, sent } = fakeFetch(() => json({ datasets: [] }));
     const client = createOpenDataClient({ baseUrl: BASE, fetch });
@@ -301,6 +332,80 @@ describe('failures', () => {
     });
   }
 
+  it.each([
+    'javascript:alert(1)',
+    '/sign-up',
+    'not a URL',
+  ])('uses the sign-up page instead of an unsafe URL: %s', async (signup_url) => {
+    const { fetch } = fakeFetch(() =>
+      json({ reason: 'signup_required', signup_url }, { status: 429 }),
+    );
+    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+
+    const error = await rejection(client.discover(['x'], {}));
+
+    expect(error).toBeInstanceOf(OpenDataError);
+    expect({ ...(error as OpenDataError), message: (error as Error).message }).toEqual({
+      name: 'OpenDataError',
+      kind: 'signupRequired',
+      status: 429,
+      message: 'OpenData asks for a free account to keep searching.',
+      signupUrl: 'https://tryopendata.ai/sign-up',
+    });
+  });
+
+  it('reports a broken response body as unreachable, keeping the cause', async () => {
+    const cause = new TypeError('Connection closed while reading the body');
+    const { fetch } = fakeFetch(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(cause);
+            },
+          }),
+        ),
+    );
+    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+
+    const error = await rejection(
+      client.query('SELECT 1', [], { key: 'od_live_abc', rowLimit: 50 }),
+    );
+
+    expect(error).toBeInstanceOf(OpenDataError);
+    expect({ ...(error as OpenDataError), message: (error as Error).message }).toEqual({
+      name: 'OpenDataError',
+      kind: 'network',
+      message: 'Couldn’t reach OpenData.',
+    });
+    expect((error as Error).cause).toBe(cause);
+  });
+
+  it('preserves aborts that happen while reading a response body', async () => {
+    const controller = new AbortController();
+    const reason = new DOMException('Stopped while reading', 'AbortError');
+    const { fetch } = fakeFetch(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(stream) {
+              controller.abort(reason);
+              stream.error(reason);
+            },
+          }),
+        ),
+    );
+    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+
+    await expect(
+      client.query('SELECT 1', [], {
+        key: 'od_live_abc',
+        rowLimit: 50,
+        signal: controller.signal,
+      }),
+    ).rejects.toBe(reason);
+  });
+
   it('reports a rejected fetch as unreachable, keeping the cause', async () => {
     const cause = new TypeError('Failed to fetch');
     const client = createOpenDataClient({
@@ -380,6 +485,34 @@ describe('query and metadata', () => {
       rowCount: 2,
       truncated: true,
       warnings: ['Result truncated'],
+    });
+  });
+
+  it.each([
+    '-1',
+    '1.5',
+    '1e999',
+  ])('uses the returned rows when row_count is not a non-negative integer: %s', async (rowCount) => {
+    const { fetch } = fakeFetch(
+      () =>
+        new Response(
+          `{"columns":["value"],"types":["INT"],"rows":[[1],[2]],"row_count":${rowCount}}`,
+        ),
+    );
+    const client = createOpenDataClient({ baseUrl: BASE, fetch });
+
+    expect(
+      await client.query('SELECT value FROM fred/gdp', [], {
+        key: 'od_live_abc',
+        rowLimit: 50,
+      }),
+    ).toEqual({
+      columns: ['value'],
+      types: ['INT'],
+      rows: [[1], [2]],
+      rowCount: 2,
+      truncated: false,
+      warnings: [],
     });
   });
 

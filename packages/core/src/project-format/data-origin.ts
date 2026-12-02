@@ -27,7 +27,7 @@ function isWebUrl(value: unknown): boolean {
 }
 
 function isNonEmptyText(value: unknown): boolean {
-  return typeof value === 'string' && value !== '';
+  return typeof value === 'string' && value.trim() !== '';
 }
 
 function isQueryText(value: unknown): boolean {
@@ -40,7 +40,7 @@ const FIELD_CHECKS: [field: string, isValid: (value: unknown) => boolean, expect
   ['title', isNonEmptyText, 'non-empty text'],
   [
     'datasets',
-    (value) => isStringList(value) && value.length > 0,
+    (value) => isStringList(value) && value.length > 0 && value.every((item) => item.trim() !== ''),
     'a non-empty list of dataset names',
   ],
   ['sql', isQueryText, 'the query text'],

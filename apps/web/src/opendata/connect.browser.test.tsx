@@ -1,5 +1,5 @@
 /** Public handshake contract with real browser crypto and only the external window/network faked. */
-import { afterEach, expect, onTestFinished, test } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { OD_KEY } from '../test/find-data';
 import { stubOpenData } from '../test/opendata';
@@ -168,18 +168,67 @@ test('the popup callback broadcasts only its query', async () => {
   expect(Object.entries(sessionStorage)).toEqual([]);
 });
 
-test('a missing callback state clears the handshake and links to its validated saved return address', async () => {
+test('a same-tab denial without state returns to the originating surface for its refusal', async () => {
   const returnTo = new URL('/opendata-return.html', location.href).href;
   sessionStorage.setItem(
     CONNECT_SESSION,
     JSON.stringify({ verifier: 'v'.repeat(43), state: 'expected', returnTo }),
   );
-  const callback = callbackFrame('code=returned-code');
+  callbackFrame('error=access_denied');
+  await expect
+    .poll(() => sessionStorage.getItem(CONNECT_CALLBACK))
+    .toBe(JSON.stringify({ code: null, state: null, error: 'access_denied' }));
+  await expect(finishConnectInThisTab()).rejects.toThrow(
+    new ConnectError('OpenData connection did not match this tab. Connect again.'),
+  );
+  expect(sessionStorage.getItem(CONNECT_SESSION)).toBeNull();
+  expect(sessionStorage.getItem(CONNECT_CALLBACK)).toBeNull();
+  await expect
+    .poll(() => {
+      const frame = page.getByTitle('OpenData callback').element() as HTMLIFrameElement;
+      return frame.contentWindow?.location.href;
+    })
+    .toBe(returnTo);
+});
+
+test('a callback with browser storage blocked shows the return link', async () => {
+  const frame = document.createElement('iframe');
+  frame.title = 'Storage-blocked OpenData callback';
+  frame.srcdoc = `<p role="status">Finishing OpenData connection.</p>
+    <a hidden>Return to OpenStudio</a>
+    <script>Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('Storage blocked', 'SecurityError'); } });</script>
+    <script type="module" src="${new URL('/src/opendata/opendata-callback.ts', location.href).href}"></script>`;
+  document.body.append(frame);
+  onTestFinished(() => frame.remove());
+  const callback = page.frameLocator(page.getByTitle('Storage-blocked OpenData callback'));
   await expect
     .element(callback.getByRole('status'))
     .toHaveTextContent('OpenData could not return to OpenStudio. Return and connect again.');
-  await expect
-    .element(callback.getByRole('link', { name: 'Return to OpenStudio' }))
-    .toHaveAttribute('href', returnTo);
-  expect(sessionStorage.getItem(CONNECT_SESSION)).toBeNull();
+  await expect.element(callback.getByRole('link', { name: 'Return to OpenStudio' })).toBeVisible();
+});
+
+test('popup connect works when browser storage cleanup is blocked', async () => {
+  stubOpenData({ '/v1/auth/app-keys': connectedResponse });
+  const popup = fakeOpenDataPopup();
+  const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+    throw new DOMException('Storage blocked', 'SecurityError');
+  });
+  onTestFinished(() => remove.mockRestore());
+  const result = connectInPopup(new AbortController().signal);
+  const reply = popup.reply();
+  expect(await result).toEqual({ key: OD_KEY, email: 'author@example.com' });
+  await reply;
+});
+
+test('blocked same-tab storage tells the author to allow popups before connecting again', async () => {
+  const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('Storage blocked', 'SecurityError');
+  });
+  onTestFinished(() => blocked.mockRestore());
+  await expect(connectInThisTab(location.href)).rejects.toThrow(
+    new ConnectError(
+      'This browser could not save the connection. Allow popups for this site and connect again.',
+    ),
+  );
+  expect(Object.fromEntries(Object.entries(sessionStorage))).toEqual({});
 });

@@ -1,4 +1,5 @@
 /** Returns only the authorization query to the originating OpenStudio surface. */
+import { removeSessionItem } from '../shared/session-storage';
 import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect-names';
 
 const status = document.querySelector<HTMLElement>('[role="status"]')!;
@@ -25,13 +26,13 @@ try {
       throw new Error('Invalid return address');
     returnTo = destination.href;
   }
-  if (!result.state?.trim()) throw new Error('Missing connection state');
   if (saved) {
     if (!destination) throw new Error('Invalid return address');
     // State and denial are checked by the originating surface so failures appear there too.
     sessionStorage.setItem(CONNECT_CALLBACK, JSON.stringify(result));
     location.replace(destination.href);
   } else {
+    if (!result.state?.trim()) throw new Error('Missing connection state');
     const channel = new BroadcastChannel(CONNECT_CHANNEL + result.state);
     channel.postMessage(result);
     channel.close();
@@ -42,8 +43,8 @@ try {
   console.error('OpenData callback could not finish.', {
     errorClass: cause instanceof Error ? cause.name : typeof cause,
   });
-  sessionStorage.removeItem(CONNECT_SESSION);
-  sessionStorage.removeItem(CONNECT_CALLBACK);
+  removeSessionItem(CONNECT_SESSION);
+  removeSessionItem(CONNECT_CALLBACK);
   status.textContent = 'OpenData could not return to OpenStudio. Return and connect again.';
   returnLink.href = returnTo;
   returnLink.hidden = false;

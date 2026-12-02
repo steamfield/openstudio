@@ -359,7 +359,13 @@ it('a viewer never starts a pending reply, including after connecting both servi
     model: 'test-model',
     remember: false,
   });
-  studio.read().session.findData(FIND_REQUEST);
+  await expect
+    .poll(() => studio.read().view.findData)
+    .toEqual({
+      request: FIND_REQUEST,
+      steps: [],
+      running: false,
+    });
   expect(model.bodies).toEqual([]);
   expect(studio.read().session.view().running).toBe(false);
   expect(studio.read().session.view().findData?.running).toBe(false);
@@ -684,18 +690,17 @@ it('refuses an isolated revision after the previous find-data conversation ended
   ]);
 });
 
-it('reports a broken query response without logging its private error contents', async () => {
+it('reports an unexpected import failure without logging its private error contents', async () => {
   await findDataKeys();
-  stubFindDataModel(proposalAnswers());
+  stubFindDataModel([() => modelTools([{ name: 'propose_data', input: proposedData().proposal }])]);
   stubOpenData({
-    '/v1/query': () =>
-      new Response(
-        new ReadableStream({
-          start(controller) {
-            controller.error(new TypeError('Private response contents'));
-          },
-        }),
-      ),
+    '/v1/query': () => {
+      const random = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+        throw new TypeError('Private response contents');
+      });
+      onTestFinished(() => random.mockRestore());
+      return Response.json({ ...RESULT, row_count: RESULT.rowCount });
+    },
   });
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());

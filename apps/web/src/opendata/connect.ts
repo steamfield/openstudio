@@ -1,4 +1,5 @@
 /** OpenData's PKCE handoff. Only the verifier and single-use code enter session storage. */
+import { readSessionItem, removeSessionItem } from '../shared/session-storage';
 import { openDataApiUrl } from './client';
 import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect-names';
 import { CONNECT_DENIED_COPY } from './copy';
@@ -149,8 +150,8 @@ async function exchange(
  */
 export async function connectInPopup(signal: AbortSignal): Promise<ConnectedOpenData> {
   signal.throwIfAborted();
-  sessionStorage.removeItem(CONNECT_SESSION);
-  sessionStorage.removeItem(CONNECT_CALLBACK);
+  removeSessionItem(CONNECT_SESSION);
+  removeSessionItem(CONNECT_CALLBACK);
   const popup = window.open('about:blank', '_blank', 'popup,width=600,height=760');
   if (!popup) throw new ConnectPopupBlockedError('Allow popups or connect OpenData in this tab.');
   const pending = { verifier: token(), state: token(), returnTo: location.href };
@@ -195,17 +196,27 @@ export async function connectInThisTab(returnTo: string): Promise<void> {
     throw new ConnectError('Return to OpenStudio on this address after connecting.');
   const pending = { verifier: token(), state: token(), returnTo: destination.href };
   const url = await authorizationUrl(pending);
-  sessionStorage.removeItem(CONNECT_CALLBACK);
-  sessionStorage.setItem(CONNECT_SESSION, JSON.stringify(pending));
+  removeSessionItem(CONNECT_CALLBACK);
+  try {
+    sessionStorage.setItem(CONNECT_SESSION, JSON.stringify(pending));
+  } catch (cause) {
+    if (!(cause instanceof DOMException)) throw cause;
+    throw new ConnectError(
+      'This browser could not save the connection. Allow popups for this site and connect again.',
+      {
+        cause,
+      },
+    );
+  }
   location.assign(url.href);
 }
 
 /** Consumes the callback exactly once, including refused and malformed handshakes. */
 export async function finishConnectInThisTab(): Promise<ConnectedOpenData | null> {
-  const saved = sessionStorage.getItem(CONNECT_SESSION);
-  const callback = sessionStorage.getItem(CONNECT_CALLBACK);
-  sessionStorage.removeItem(CONNECT_SESSION);
-  sessionStorage.removeItem(CONNECT_CALLBACK);
+  const saved = readSessionItem(CONNECT_SESSION);
+  const callback = readSessionItem(CONNECT_CALLBACK);
+  removeSessionItem(CONNECT_SESSION);
+  removeSessionItem(CONNECT_CALLBACK);
   if (!saved && !callback) return null;
   if (!saved || !callback)
     throw new ConnectError('OpenData connection was incomplete. Connect again.');

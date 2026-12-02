@@ -1,8 +1,10 @@
 /**
- * The OpenData REST client: dataset search, dataset metadata and SQL queries. The only module
- * that calls OpenData; every expected failure becomes an `OpenDataError` with a kind the UI and
- * the assistant's tools can act on.
+ * The OpenData REST client: dataset search, dataset metadata and SQL queries.
+ * Key exchange lives in connect.ts. Every expected REST failure becomes an `OpenDataError`
+ * with a kind the UI and the assistant's tools can act on.
  */
+
+import { isDatasetRef } from '@openstudio/core/assistant/find-data';
 
 /** OpenData's website, for dataset pages, sign-up and dataset requests. */
 export const OPENDATA_SITE = 'https://tryopendata.ai';
@@ -199,6 +201,14 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+function signupUrl(value: unknown): string {
+  if (typeof value === 'string' && URL.canParse(value)) {
+    const url = new URL(value);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+  }
+  return `${OPENDATA_SITE}/sign-up`;
+}
+
 function failure(response: Response, body: unknown): OpenDataError {
   const status = response.status;
   const detail = detailOf(body);
@@ -209,7 +219,7 @@ function failure(response: Response, body: unknown): OpenDataError {
     if (fields.reason === 'signup_required') {
       return new OpenDataError('signupRequired', message('signupRequired'), {
         status,
-        signupUrl: text(fields.signup_url) ?? `${OPENDATA_SITE}/sign-up`,
+        signupUrl: signupUrl(fields.signup_url),
         ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
       });
     }
@@ -274,6 +284,7 @@ function summaryOf(value: unknown): DatasetSummary | null {
   const slug = text(dataset.slug);
   if (!provider || !slug) return null;
   const ref = `${provider}/${slug}`;
+  if (!isDatasetRef(ref)) return null;
   const optional = {
     description: text(dataset.description),
     descriptionLayman: text(dataset.description_layman),
@@ -318,7 +329,10 @@ function queryResultOf(value: unknown): QueryResult {
     columns,
     types: stringList(body.types),
     rows,
-    rowCount: typeof body.row_count === 'number' ? body.row_count : rows.length,
+    rowCount:
+      typeof body.row_count === 'number' && Number.isInteger(body.row_count) && body.row_count >= 0
+        ? body.row_count
+        : rows.length,
     truncated: body.truncated === true,
     warnings: stringList(body.warnings),
   };
@@ -341,21 +355,20 @@ export function createOpenDataClient(
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (init.key) headers.Authorization = `Bearer ${init.key}`;
     if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-    let response: Response;
     try {
-      response = await send(`${baseUrl}${path}`, {
+      const response = await send(`${baseUrl}${path}`, {
         method: init.method,
         headers,
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
         ...(init.signal ? { signal: init.signal } : {}),
       });
+      const body = await readJson(response);
+      if (!response.ok) throw failure(response, body);
+      return { response, body };
     } catch (cause) {
-      if (isAbort(cause, init.signal)) throw cause;
+      if (cause instanceof OpenDataError || isAbort(cause, init.signal)) throw cause;
       throw new OpenDataError('network', FALLBACK_MESSAGES.network, { cause });
     }
-    const body = await readJson(response);
-    if (!response.ok) throw failure(response, body);
-    return { response, body };
   }
 
   return {

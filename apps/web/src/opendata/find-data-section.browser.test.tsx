@@ -3,7 +3,13 @@
 import { expect, onTestFinished, test } from 'vitest';
 import { forgetOpenDataKey, getOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
 import { paste } from '../test/clipboard';
-import { FIND_REQUEST, OD_KEY } from '../test/find-data';
+import {
+  FIND_REQUEST,
+  findDataKeys,
+  modelText,
+  OD_KEY,
+  stubFindDataModel,
+} from '../test/find-data';
 import { expectCell } from '../test/grid';
 import {
   CONSUMER_PRICE_INDEX,
@@ -299,6 +305,8 @@ test('a second search replaces a slower first one, whose late answer is ignored'
 });
 
 test('building a chart from a card opens an empty table named for the dataset and carries the question to the editor', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([() => modelText()]);
   answerSearches(() => discoverResponse([FAIR_MARKET_RENTS, CONSUMER_PRICE_INDEX]));
   const studio = await renderStudio({ hash: '#/new' });
   await search(studio, 'rent by state');
@@ -321,8 +329,13 @@ test('building a chart from a card opens an empty table named for the dataset an
   const assistant = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(assistant).toBeVisible();
   await expect
-    .element(assistant.getByText('Sign up for OpenData (free) to use this data', { exact: true }))
-    .toBeVisible();
+    .poll(() => model.bodies[0]?.messages.filter(({ role }) => role === 'user'))
+    .toEqual([
+      {
+        role: 'user',
+        content: 'rent by state\n\nChosen dataset: hud/fair-market-rents\nHUD Fair Market Rents',
+      },
+    ]);
   expect(history.state?.findData).toBeUndefined();
 });
 
@@ -450,7 +463,9 @@ test.each([
   savedOpenDataReturn();
   sessionStorage.setItem(CONNECT_RESUME, saved);
   const studio = await renderStudio({ hash: '#/new' });
-  await expect.element(studio.getByRole('alert')).toHaveTextContent(message);
+  await expect
+    .element(studio.getByRole('status', { name: 'Search status' }))
+    .toHaveTextContent(message);
   expect(network.requests.map(({ path, body }) => ({ path, body }))).toEqual([
     { path: '/v1/auth/app-keys', body: { code: 'returned-code', code_verifier: 'a'.repeat(43) } },
   ]);

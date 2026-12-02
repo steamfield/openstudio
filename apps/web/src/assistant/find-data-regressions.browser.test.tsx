@@ -1,13 +1,17 @@
 /** Import resets and candidate handoff against the real editor and assistant session. */
+
+import { FIND_DATA_PROMPT } from '@openstudio/assistant/loop';
 import { importDelimited } from '@openstudio/core/document';
 import { pendingTableProject } from '@openstudio/core/new-chart';
 import { replacedData } from '@openstudio/core/operations/import-open-data';
 import { expect, it } from 'vitest';
 import { paste } from '../test/clipboard';
 import {
+  FIND_REQUEST,
   findDataKeys,
   modelText,
   modelTools,
+  OD_KEY,
   proposalAnswers,
   proposedData,
   QUESTION,
@@ -17,6 +21,7 @@ import {
 } from '../test/find-data';
 import { renderFindDataImportSession } from '../test/find-data-import';
 import { stubOpenData, untilAborted } from '../test/opendata';
+import { keepOpenDataKey } from './keys/vault';
 
 async function readyPlan() {
   stubOpenData({ '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }) });
@@ -146,4 +151,102 @@ it('importing other data aborts a held public-data query and leaves only the rep
     { City: 'Des Moines', Population: 210000 },
   ]);
   expect(await studio.read().session.useProposal()).toBe(false);
+});
+
+it('a revised plan uses the current OpenData key and retains its conversation and dataset', async () => {
+  await findDataKeys();
+  const model = stubFindDataModel([...proposalAnswers(), ...proposalAnswers()]);
+  const network = stubOpenData({
+    '/v1/query': () => Response.json({ ...RESULT, row_count: RESULT.rowCount }),
+  });
+  const studio = await renderFindDataSession();
+  await expect.poll(() => studio.read().view.findData?.running).toBe(false);
+  await expect
+    .poll(() => studio.read().view.findData?.proposal?.proposal)
+    .toEqual(proposedData().proposal);
+  const previous = structuredClone(model.bodies[2].messages);
+  const key = `od_live_${'Z'.repeat(32)}`;
+  await keepOpenDataKey(key, { remember: false });
+  studio.read().session.reviseProposal('Only use 2025');
+  await expect.poll(() => model.bodies.length).toBe(6);
+  await expect.poll(() => studio.read().view.findData?.running).toBe(false);
+  expect(network.requests.map(({ headers }) => headers.authorization)).toEqual([
+    `Bearer ${OD_KEY}`,
+    `Bearer ${OD_KEY}`,
+    `Bearer ${key}`,
+    `Bearer ${key}`,
+  ]);
+  expect(model.bodies[3].messages.slice(0, previous.length)).toEqual(previous);
+  expect(model.bodies[3].messages.at(-1)).toEqual({ role: 'user', content: 'Only use 2025' });
+  const expected = proposedData();
+  expect(studio.read().view.findData?.proposal).toEqual({
+    ...expected,
+    imported: {
+      ...expected.imported,
+      rows: expected.imported.rows.map((row) => ({
+        ...row,
+        [expected.imported.key]: expect.any(String),
+      })),
+    },
+  });
+});
+
+it.each([
+  'reply',
+  'suggestions',
+  'data',
+] as const)('a dataset request arriving during %s starts after that run stops', async (kind) => {
+  await findDataKeys();
+  let signal: AbortSignal | undefined;
+  const model = stubFindDataModel([
+    (_body, next) => {
+      signal = next;
+      return untilAborted(next);
+    },
+    () => modelText('Try a state-level question.'),
+  ]);
+  const studio = await renderFindDataSession({ flagged: false });
+  if (kind === 'reply') studio.read().session.send('Change the chart title');
+  else if (kind === 'suggestions') studio.read().session.suggestCharts('Compare rents');
+  else studio.read().session.findData({ ...FIND_REQUEST, question: 'Earlier question' });
+  await expect.poll(() => signal !== undefined).toBe(true);
+  studio.read().editor.dispatch({ type: 'findDataRequested', request: FIND_REQUEST });
+  await expect
+    .poll(() => studio.read().view.findData)
+    .toEqual({
+      request: FIND_REQUEST,
+      steps: [],
+      running: false,
+      reply: 'Try a state-level question.',
+      completed: true,
+    });
+  expect(signal?.aborted).toBe(true);
+  expect(model.bodies[1].messages).toEqual([
+    { role: 'system', content: FIND_DATA_PROMPT },
+    {
+      role: 'user',
+      content: `${QUESTION}\n\nChosen dataset: ${FIND_REQUEST.dataset}\n${FIND_REQUEST.summary.name}`,
+    },
+  ]);
+  expect(studio.read().editor.commandDeps.getState().history).toEqual({
+    past: [],
+    present: studio.project,
+    future: [],
+  });
+});
+
+it('shows an explanatory revision reply while preserving the earlier usable plan', async () => {
+  await findDataKeys();
+  stubFindDataModel([
+    ...proposalAnswers(),
+    () => modelText('City-level data is unavailable. Try another state.'),
+  ]);
+  const studio = await readyPlan();
+  const earlier = structuredClone(studio.read().view.findData?.proposal);
+  studio.read().session.reviseProposal('Use city-level data');
+  await expect
+    .poll(() => studio.read().view.findData?.reply)
+    .toBe('City-level data is unavailable. Try another state.');
+  await expect.poll(() => studio.read().view.findData?.running).toBe(false);
+  expect(studio.read().view.findData?.proposal).toEqual(earlier);
 });
