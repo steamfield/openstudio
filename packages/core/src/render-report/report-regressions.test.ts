@@ -25,8 +25,8 @@ it('formats a small chart as complete text in drawing order', () => {
 Bar chart showing One region across 1 categories (1 data points)
 
 chart (640 × 360 px)
-title: "One region"; 1 lines
-source: "Test data"; 1 lines
+title: "One region"; 1 line
+source: "Test data"; 1 line
 x axis: "North"
 y axis: "0", "2", "4", "6", "8", "10", "12"
 Series "Series" #123456: 1 marks; labels 1 drawn, 0 hidden

@@ -38,7 +38,7 @@ export function formatReport(report: RenderReport): string {
       ...list(
         size.chrome,
         (item) =>
-          `${item.part}: ${quote(item.text)}; ${item.lines} lines${item.truncated ? ', truncated' : ''}`,
+          `${item.part}: ${quote(item.text)}; ${item.lines} ${item.lines === 1 ? 'line' : 'lines'}${item.truncated ? ', truncated' : ''}`,
       ),
     );
     lines.push(
