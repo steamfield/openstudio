@@ -10,7 +10,6 @@ import { parseArgs } from 'node:util';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
-import { FONT_FILES } from '@openstudio/fonts';
 import { recordFor } from '@openstudio/library/chart-record';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type DestinationStream, multistream } from 'pino';
@@ -19,6 +18,7 @@ import type { AssetSource } from './assets';
 import { createFileStore, type FileStore } from './file-store/file-store';
 import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
+import { FONT_FACES } from './fonts';
 import { openLogFiles } from './log-files';
 import { createLogger, LOG_LEVELS, type Logger, type LogLevel } from './logging';
 import { createRenderDeps } from './mcp/render';
@@ -221,10 +221,7 @@ function openEditor(url: string): void {
   child.unref();
 }
 
-async function main(
-  embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
-  fonts?: Uint8Array[],
-): Promise<void> {
+async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
 
   const lock = await takeFolderLock(args.folder, {
@@ -297,13 +294,9 @@ async function main(
               requestOpen: () => false,
               render: createRenderDeps(
                 await Promise.all(
-                  FONT_FILES.map(async (face, index) => ({
+                  FONT_FACES.map(async (face) => ({
                     ...face,
-                    data:
-                      fonts?.[index] ??
-                      (await readFile(
-                        new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`)),
-                      )),
+                    data: await readFile(resolve(import.meta.dirname, face.path)),
                   })),
                 ),
               ),
@@ -453,15 +446,12 @@ function localAssets(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): A
   };
 }
 
-export async function run(
-  embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
-  fonts?: Uint8Array[],
-): Promise<void> {
+export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
   if (process.argv.length === 3 && ['--version', '-v'].includes(process.argv[2])) {
     process.stdout.write(`${APP_VERSION}\n`);
     return;
   }
-  await main(embedded, fonts)
+  await main(embedded)
     .catch((error: unknown) => {
       if (error instanceof UsageError || error instanceof FolderLockedError)
         process.stderr.write(`${error.message}\n`);
