@@ -1,9 +1,11 @@
 /** Places the canvas, step controls and optional assistant in the editor frame. */
 
+import type { TranscriptEntry } from '@openstudio/core/assistant/transcript';
 import { type JSX, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LazySurface } from '../app/LazySurface';
 import { useKeyPresent } from '../assistant/key-present';
 import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
+import { useRevealChanges } from '../assistant/useRevealChanges';
 import { CONNECT_CALLBACK } from '../opendata/connect-names';
 import { readSessionItem } from '../shared/session-storage';
 import { DataStep, ImportDialog } from '../steps/data';
@@ -11,6 +13,7 @@ import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
 import { changeSection } from '../steps/visualize/change-section';
 import { classes, Splitter } from '../ui';
+import { onOutsideReload } from './autosave';
 import { Canvas } from './Canvas';
 import { EditorNotice } from './EditorNotice';
 import { useEditor } from './EditorProvider';
@@ -28,6 +31,33 @@ import {
 import { TopBar } from './TopBar';
 
 const loadPanel = () => import('../assistant/AssistantPanel');
+
+/** Adapts each committed agent batch to the existing reveal rules without storing a transcript. */
+function useOutsideReveal(inspectorShown: boolean): void {
+  const { chartId } = useEditor();
+  const [entries, setEntries] = useState<TranscriptEntry[]>([]);
+  useEffect(
+    () =>
+      onOutsideReload((id, batch, project) => {
+        if (id !== chartId) return;
+        const change = batch.changes.findLast(
+          (item) => changeSection(item.operation, project.spec)?.route,
+        );
+        if (!change) return;
+        setEntries([
+          {
+            role: 'assistant',
+            id: crypto.randomUUID(),
+            text: '',
+            changes: [change],
+            status: 'running',
+          },
+        ]);
+      }),
+    [chartId],
+  );
+  useRevealChanges(entries, inspectorShown);
+}
 
 /**
  * The editor frame is a full-height grid: the top bar and notice row across,
@@ -242,6 +272,7 @@ export function Shell(): JSX.Element {
   const prefs = { ...stored, ...withoutUnset(live) };
   const frameWidth = useFrameWidth();
   const layout = frameLayout({ prefs, frameWidth, assistantOpen, step: route.name });
+  useOutsideReveal(layout.aside !== undefined && route.name === 'visualize');
   const onLive = (change: Partial<LayoutPrefs>) =>
     setLive((current) => ({ ...current, ...change }));
   const isData = route.name === 'data';

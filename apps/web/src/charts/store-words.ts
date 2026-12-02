@@ -1,4 +1,5 @@
 import type { StoreLocation } from '@openstudio/library/location';
+import type { AgentChange } from './library-events';
 
 /** Copy shared by the library and editor, keyed on where charts live. */
 export function storeWords(location: StoreLocation) {
@@ -61,3 +62,10 @@ export function storeWords(location: StoreLocation) {
 
 /** The history label shared by outside chart reloads. */
 export const OUTSIDE_EDIT_UNDO = 'change made outside the editor';
+
+export function outsideEditLabel(change?: AgentChange): string {
+  if (!change?.changes.length) return OUTSIDE_EDIT_UNDO;
+  const label =
+    change.changes.length === 1 ? change.changes[0].label : `${change.changes.length} changes`;
+  return `${label} (${change.by})`;
+}

@@ -16,10 +16,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import { installLeaveGuard } from '../app/leave-guard';
 import { type AppDownload, type AppNotice, readAppNotice, showAppNotice } from '../app/notices';
 import { parseAppRoute } from '../app/routes';
 import type { ChartSession, SaveResult } from '../charts/chart-session';
-import { onStoreReconnect } from '../charts/library-events';
+import { type AgentChange, onStoreReconnect } from '../charts/library-events';
 import { openLibrary } from './open-chart';
 import type { ChartAccess, EditorAction, EditorState } from './state/state';
 
@@ -90,6 +91,18 @@ interface OutsideReload {
   session: ChartSession;
   project: StudioProject;
   completion: PromiseWithResolvers<boolean>;
+  change?: AgentChange;
+}
+
+type OutsideReloadListener = (id: string, change: AgentChange, project: StudioProject) => void;
+const outsideReloadListeners = new Set<OutsideReloadListener>();
+
+/** Follows only outside changes the editor has committed, never an uncommitted file read. */
+export function onOutsideReload(listener: OutsideReloadListener): () => void {
+  outsideReloadListeners.add(listener);
+  return () => {
+    outsideReloadListeners.delete(listener);
+  };
 }
 
 function useChartSave(
@@ -121,7 +134,13 @@ function useChartSave(
     const applied =
       currentSession.current === reloadAttempt.session &&
       latestState.current.history.present === reloadAttempt.project;
-    if (applied) savedProject.current = reloadAttempt.project;
+    if (applied) {
+      savedProject.current = reloadAttempt.project;
+      if (reloadAttempt.change) {
+        for (const listener of outsideReloadListeners)
+          listener(reloadAttempt.session.id, reloadAttempt.change, reloadAttempt.project);
+      }
+    }
     pendingReload.current = null;
     reloadAttempt.completion.resolve(applied);
   }, [reloadAttempt, latestState]);
@@ -183,13 +202,13 @@ function useChartSave(
     if (!session) return;
     return session.followChanges({
       hasUnsavedEdits,
-      reload(project) {
+      reload(project, change) {
         const base = latestState.current.history.present;
-        const attempt = { session, project, completion: Promise.withResolvers<boolean>() };
+        const attempt = { session, project, change, completion: Promise.withResolvers<boolean>() };
         pendingReload.current = attempt;
         // A local update guarantees a commit even when the reducer rejects the action unchanged.
         setReloadAttempt(attempt);
-        dispatch({ type: 'outsideChartChanged', project, base });
+        dispatch({ type: 'outsideChartChanged', project, base, change });
         return attempt.completion.promise;
       },
     });
@@ -221,6 +240,23 @@ function useLeaveSave(
   write: () => Promise<boolean>,
   hasUnsavedEdits: () => boolean,
 ): void {
+  useEffect(() => {
+    if (!session) return;
+    return installLeaveGuard((proceed) => {
+      const next = parseAppRoute(location.hash);
+      if (
+        (next.name === 'chart' && next.id === session.id) ||
+        latestState.current.access !== 'owner' ||
+        !hasUnsavedEdits()
+      ) {
+        proceed();
+        return;
+      }
+      // Keep the editor mounted until the leave write settles. A failed leave still gets
+      // the existing recovery notice from the unmount path below.
+      void write().then(proceed);
+    });
+  }, [session, latestState, write, hasUnsavedEdits]);
   useEffect(() => {
     if (!session) return;
     return () => {
