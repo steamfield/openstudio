@@ -295,6 +295,7 @@ export default function AssistantPanel({
               value={connected.model}
               onChange={session.chooseModel}
               isDisabled={view.readOnly || view.running}
+              suggestedOrder={PROVIDERS[connected.key.provider].suggestedModels}
             />
           )}
           {view.costUsd !== undefined && (

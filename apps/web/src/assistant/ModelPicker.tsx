@@ -4,7 +4,6 @@
  */
 
 import type { ModelInfo } from '@openstudio/assistant/model-client';
-import { PROVIDERS } from '@openstudio/assistant/providers';
 import { useMemo, useState } from 'react';
 import {
   Button as AriaButton,
@@ -58,6 +57,8 @@ export interface ModelPickerProps {
   value: string;
   onChange(model: string): void;
   isDisabled?: boolean;
+  /** The provider's suggested model ids, in the order the Suggested section lists them. */
+  suggestedOrder?: readonly string[];
 }
 
 function countLabel(count: number): string {
@@ -82,7 +83,13 @@ function Row({ row, showVendor }: { row: ModelRow; showVendor: boolean }) {
 }
 
 /** A select over the provider's models with search, a free filter and vendor sections. */
-export function ModelPicker({ models, value, onChange, isDisabled }: ModelPickerProps) {
+export function ModelPicker({
+  models,
+  value,
+  onChange,
+  isDisabled,
+  suggestedOrder = [],
+}: ModelPickerProps) {
   const [query, setQuery] = useState('');
   const [show, setShow] = useState<Show>('all');
   const hasPrices = models.some((model) => model.pricing);
@@ -90,10 +97,7 @@ export function ModelPicker({ models, value, onChange, isDisabled }: ModelPicker
     () => models.filter((model) => (show === 'all' || isFree(model)) && matchesQuery(model, query)),
     [models, show, query],
   );
-  const sections = useMemo(
-    () => sectionModels(visible, PROVIDERS.openrouter.suggestedModels),
-    [visible],
-  );
+  const sections = useMemo(() => sectionModels(visible, suggestedOrder), [visible, suggestedOrder]);
   const current = models.find((model) => model.id === value);
   const choose = (key: Key | null) => {
     if (typeof key === 'string') onChange(key);
