@@ -24,14 +24,14 @@ it('formats a small chart as complete text in drawing order', () => {
   expect(formatReport(renderReport(newProject(spec), [size]))).toBe(`Text widths are estimated.
 Bar chart showing One region across 1 categories (1 data points)
 
-chart (640 × 360 px)
+chart (640 x 360 px)
 title: "One region"; 1 line
 source: "Test data"; 1 line
 x axis: "North"
 y axis: "0", "2", "4", "6", "8", "10", "12"
 Series "Series" #123456: 1 marks; labels 1 drawn, 0 hidden
 Legend: none
-Annotation 0: "Target"; x 580, y 155, 35 × 16 px
+Annotation 0: "Target"; x 580, y 155, 35 x 16 px
 Checks: none
 
 Palette flags:
@@ -175,7 +175,7 @@ it('reports each facet panel axis and annotation with its panel context', () => 
   ).toEqual(
     expectedAnnotations.map(
       ({ index, text, drawn, reason }) =>
-        `Annotation ${index}: ${JSON.stringify(text)}; x ${Math.round(drawn.x)}, y ${Math.round(drawn.y)}, ${Math.round(drawn.width)} × ${Math.round(drawn.height)} px; ${reason}`,
+        `Annotation ${index}: ${JSON.stringify(text)}; x ${Math.round(drawn.x)}, y ${Math.round(drawn.y)}, ${Math.round(drawn.width)} x ${Math.round(drawn.height)} px; ${reason}`,
     ),
   );
 });

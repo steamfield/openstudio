@@ -208,7 +208,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'check_chart',
     description:
-      'Check a chart and return its text render report at chart size and Phone (320 × 400). Use this to inspect layout and warnings; chart size defaults to 768 × 480 and may differ from the live preview.',
+      'Check a chart and return its text render report at chart size and Phone (320 x 400). Use this to inspect layout and warnings; chart size defaults to 768 x 480 and may differ from the live preview.',
     inputSchema: z.strictObject(target),
     handler: notImplemented,
   },

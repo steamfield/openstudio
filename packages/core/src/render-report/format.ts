@@ -32,7 +32,7 @@ export function formatReport(report: RenderReport): string {
   for (const size of report.sizes) {
     lines.push(
       '',
-      `${size.size.id} (${Math.round(size.size.width)} × ${Math.round(size.size.height)} px)`,
+      `${size.size.id} (${Math.round(size.size.width)} x ${Math.round(size.size.height)} px)`,
     );
     lines.push(
       ...list(
@@ -60,7 +60,7 @@ export function formatReport(report: RenderReport): string {
       ...list(size.annotations, (item) => {
         const box = item.drawn;
         const position = box
-          ? `x ${Math.round(box.x)}, y ${Math.round(box.y)}, ${Math.round(box.width)} × ${Math.round(box.height)} px${item.reason ? `; ${item.reason}` : ''}`
+          ? `x ${Math.round(box.x)}, y ${Math.round(box.y)}, ${Math.round(box.width)} x ${Math.round(box.height)} px${item.reason ? `; ${item.reason}` : ''}`
           : (item.reason ?? 'not drawn');
         return `Annotation ${item.index}: ${quote(item.text)}; ${position}`;
       }),

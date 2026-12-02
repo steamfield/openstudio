@@ -210,6 +210,8 @@ How it ran (2026-12-02): opendata's `mcp/src/app.ts` and the five transport test
 
 Split out on 2026-12-02 so the agent-facing tooling is solid, reviewed and tagged before any tool handler is built (the user's ask): phase 2's lanes develop against `bun run dev:mcp`, `bun run mcp`, the log files and the report.
 
+Scaffold: c44238d (lane b started from 4f4c79a, before the apps/api tests landed; lane b owns no apps/api file)
+
 Demo: `bun run dev:mcp` starts on port 6171 with the seeded `.openstudio-dev/` folder and prints the `MCP`, `claude mcp add` and `Logs` lines; `bun run mcp tools` and the Inspector CLI list the ten tools on both protocol eras; calling a tool gives its "not implemented" refusal (exit 1) and an `mcp.log` record; a restart rotates the logs; `bun run test:mcp-conformance` runs against both requirement sets with the baseline recorded; `renderReport` and `formatReport` describe every sample (core tests).
 Checkpoint: none
 
@@ -225,8 +227,8 @@ Test cases (server cases under `bun test` through the MCP test client against `c
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/mcp/server.ts, apps/api/src/mcp/client-name.ts, apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/logging.ts, apps/api/src/log-files.ts, apps/api/scripts/mcp.ts, apps/api/scripts/dev-mcp.ts, apps/api/scripts/mcp-conformance.ts, apps/api/tests/mcp/transport-regressions.test.ts | contracts, ~/Projects/opendata/mcp/src/app.ts | apps/api/tests/mcp/transport.test.ts, apps/api/tests/mcp/guards.test.ts, apps/api/tests/cli.test.ts, apps/api/tests/log-files.test.ts, apps/api/tests/mcp/dev-client.test.ts | gpt-6.1-sol | pending | | transport, client name, guard, CLI, log file and dev client cases pass; `bun run test:mcp-conformance` runs and its baseline is recorded |
-| b | M | packages/core/src/render-report/report.ts, packages/core/src/render-report/chart.ts, packages/core/src/render-report/table-map.ts, packages/core/src/render-report/format.ts, packages/core/src/render-report/sizes.ts, packages/core/src/render-report/report-regressions.test.ts | contracts, apps/web/src/editor/canvas/design-review.ts | packages/core/src/render-report/report.test.ts, packages/core/src/render-report/format.test.ts | gpt-6.1-sol | pending | | renderReport and formatReport cases pass; core boundary test passes |
+| a | M | apps/api/src/mcp/server.ts, apps/api/src/mcp/client-name.ts, apps/api/src/guards.ts, apps/api/src/main.ts, apps/api/src/logging.ts, apps/api/src/log-files.ts, apps/api/scripts/mcp.ts, apps/api/scripts/dev-mcp.ts, apps/api/scripts/mcp-conformance.ts, apps/api/tests/mcp/transport-regressions.test.ts, apps/api/biome-plugins/boundaries.grit, apps/api/docs/mcp.md, apps/api/package.json, apps/api/tests/boundaries.test.ts, apps/api/tests/mcp/conformance-baseline.yml, apps/api/tests/mcp/stateless-transport.test.ts, bun.lock | contracts, ~/Projects/opendata/mcp/src/app.ts | apps/api/tests/mcp/transport.test.ts, apps/api/tests/mcp/guards.test.ts, apps/api/tests/cli.test.ts, apps/api/tests/log-files.test.ts, apps/api/tests/mcp/dev-client.test.ts | gpt-6.1-sol | merged | foreman/mcp-p1a | transport, client name, guard, CLI, log file and dev client cases pass; `bun run test:mcp-conformance` runs and its baseline is recorded |
+| b | M | packages/core/src/render-report/report.ts, packages/core/src/render-report/chart.ts, packages/core/src/render-report/table-map.ts, packages/core/src/render-report/format.ts, packages/core/src/render-report/sizes.ts, packages/core/src/render-report/report-regressions.test.ts | contracts, apps/web/src/editor/canvas/design-review.ts | packages/core/src/render-report/report.test.ts, packages/core/src/render-report/format.test.ts | gpt-6.1-sol | merged | foreman/mcp-p1b | renderReport and formatReport cases pass; core boundary test passes |
 
 #### Lane a brief
 
