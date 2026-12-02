@@ -217,6 +217,8 @@ Test cases:
 Demo: create a chart from a card (phase 1), paste an OpenData key and connect a model in the panel, watch the steps, accept the data plan, land on three candidates with the agency credit set.
 Depends on: phase 1
 
+Scaffold: 39d8ae1
+
 Scaffold (committed when phase 1 tags): `ProposedData` already carries `dataset?: DatasetSummary` (the summary `find_datasets` returned for `proposal.dataset`, or one passed in `openDataTools`' `known` option, such as `FindDataRequest.summary`) and `imported: ImportedData` (the importer's result for the proposal), both from the phase 1 boundary pass; `OPENDATA_EXPIRED_COPY` lives in `opendata/copy.ts`; the core `data.importOpenData` test starts from `pendingTableProject`; `AssistantView.findData?: FindDataView` with `FindDataView { request: FindDataRequest; steps: string[]; running: boolean; proposal?: ProposedData; error?: string; needs?: 'opendata' | 'model' }`; session methods `findData(request: FindDataRequest): void`, `useProposal(): Promise<boolean>`, `reviseProposal(text: string): void`, `connectOpenData(key: string, remember: boolean): Promise<void>`; a core operation `data.importOpenData` stub (input `{ imported, mapping, origin: DataOrigin, credit: { text: string; href: string } }`), registered, added to `WONT_EXPOSE`; `DataPlanCard` props `{ proposed: ProposedData; outline: QueryOutline; onUse(): void; onRevise(text: string): void; busy: boolean }`; copy constants in `assistant-copy.ts` for the setup steps and the plan card.
 
 Test cases:
