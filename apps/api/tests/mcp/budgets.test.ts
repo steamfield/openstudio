@@ -9,7 +9,11 @@ const cases = referencePatterns.flatMap(({ id, spec }) =>
 );
 
 test.each(cases)('$id $name write and refusal fit the text budgets', async ({ spec, name }) => {
-  const { client, context } = await mcpClient({ era: 'modern' });
+  let nextId = 0;
+  const { client, context } = await mcpClient({
+    era: 'modern',
+    newId: () => `created-${++nextId}`,
+  });
   try {
     const project = newProject(structuredClone(spec));
     await saveChart(context, 'chart-1', project, { expectedRevision: null });

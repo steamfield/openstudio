@@ -8,8 +8,9 @@ import {
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { SIZE_PRESETS } from '@openstudio/core/export-options';
-import { change_chart, replace_data } from './change-tools';
-import { check_chart, compute_rows, list_operations } from './inspect-tools';
+import { changeChart, replaceData } from './change-tools';
+import { createChart, listCharts, listChartTypes, readChart } from './chart-tools';
+import { checkChart, computeChartRows, listOperations } from './inspect-tools';
 import type { McpTool } from './run';
 
 const target = {
@@ -97,21 +98,21 @@ export const MCP_TOOLS: readonly McpTool[] = [
     description:
       'List the available chart types in gallery order, with what each is for. Use this before choosing a type for a new chart or changing an existing chart.',
     inputSchema: z.strictObject({}),
-    handler: notImplemented,
+    handler: listChartTypes,
   },
   {
     name: 'list_charts',
     description:
       'List live charts in the folder, optionally matching their titles. Returns chart ids and metadata so you can choose a chart to read or edit.',
     inputSchema: z.strictObject({ query: z.string().optional() }),
-    handler: notImplemented,
+    handler: listCharts,
   },
   {
     name: 'read_chart',
     description:
       'Read a chart’s columns, settings, prepared rows and recipe, plus its revision and editor link. Use this before editing; identity and hidden columns are withheld and row output is bounded.',
     inputSchema: z.strictObject(target),
-    handler: notImplemented,
+    handler: readChart,
   },
   {
     name: 'create_chart',
@@ -126,7 +127,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
         open: z.boolean().optional().describe('Open the chart in the editor (default true).'),
       })
       .refine(oneDataSource, dataMessage),
-    handler: notImplemented,
+    handler: createChart,
   },
   {
     name: 'change_chart',
@@ -138,7 +139,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
         .array(z.strictObject({ name: z.string(), input: z.record(z.string(), z.unknown()) }))
         .min(1),
     }),
-    handler: change_chart,
+    handler: changeChart,
   },
   {
     name: 'replace_data',
@@ -151,14 +152,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
         mapping: z.record(z.string(), z.string()).optional(),
       })
       .refine(oneDataSource, dataMessage),
-    handler: replace_data,
+    handler: replaceData,
   },
   {
     name: 'list_operations',
     description:
       'List the operations an agent may apply, with descriptions and input schemas, optionally filtered by area. Use these operation names and schemas to build change_chart calls.',
     inputSchema: z.strictObject({ area: z.string().optional() }),
-    handler: list_operations,
+    handler: listOperations,
   },
   {
     name: 'compute_rows',
@@ -172,14 +173,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
       columns: z.array(z.string()).optional(),
       limit: z.number().int().positive().optional(),
     }),
-    handler: compute_rows,
+    handler: computeChartRows,
   },
   {
     name: 'check_chart',
     description:
       'Check a chart and return its text render report at chart size and Phone (320 x 400). Use this to inspect layout and warnings; chart size defaults to 768 x 480 and may differ from the live preview.',
     inputSchema: z.strictObject(target),
-    handler: check_chart,
+    handler: checkChart,
   },
   {
     name: 'render_chart',

@@ -117,7 +117,7 @@ function savedResult(
 }
 
 /** Only the opt-in assistant operation set can be called through change_chart. */
-export async function change_chart(input: unknown, context: ToolContext): Promise<CallToolResult> {
+export async function changeChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const value = readObject(input, []);
     const options = writeOptions(value);
@@ -195,7 +195,7 @@ function rowsText(input: unknown): string {
 }
 
 /** Source replacement is intentionally separate from the assistant's exposed calls. */
-export async function replace_data(input: unknown, context: ToolContext): Promise<CallToolResult> {
+export async function replaceData(input: unknown, context: ToolContext): Promise<CallToolResult> {
   try {
     const value = readObject(input, []);
     const options = writeOptions(value);

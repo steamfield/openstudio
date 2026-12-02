@@ -10,13 +10,16 @@ import { readLiveChart, resolveChartId } from './chart-target';
 import { operationFailure, textResult } from './results';
 import type { ToolContext } from './run';
 
-export async function check_chart(input: unknown, context: ToolContext): Promise<CallToolResult> {
+export async function checkChart(input: unknown, context: ToolContext): Promise<CallToolResult> {
   const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
   const { project } = await readLiveChart(context, id);
   return textResult(formatReport(renderReport(project, reportSizes(project))));
 }
 
-export async function compute_rows(input: unknown, context: ToolContext): Promise<CallToolResult> {
+export async function computeChartRows(
+  input: unknown,
+  context: ToolContext,
+): Promise<CallToolResult> {
   try {
     const parsed = parseComputeInput(input);
     const id = resolveChartId({ id: readOptional(input, 'id', readString) }, context);
@@ -28,7 +31,7 @@ export async function compute_rows(input: unknown, context: ToolContext): Promis
   }
 }
 
-export async function list_operations(
+export async function listOperations(
   input: unknown,
   _context: ToolContext,
 ): Promise<CallToolResult> {

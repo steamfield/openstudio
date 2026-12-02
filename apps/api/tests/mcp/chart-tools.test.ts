@@ -1,8 +1,10 @@
-import { expect, spyOn, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { buildAssistantContext, renderContext } from '@openstudio/core/assistant/context';
+import { identityColumns } from '@openstudio/core/assistant/withheld';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { parseProject, serializeProject } from '@openstudio/core/project';
+import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
+import { isPlainObject } from '@openstudio/core/project-format/fields';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -34,6 +36,25 @@ function createdResult(
 }
 
 const csv = 'year,value\n2022,10\n2023,20\n2024,30';
+
+/** Request ids also consume UUIDs; compare generated row identities by their source position. */
+function normalizeIdentities(project: StudioProject): unknown {
+  const identities = new Map<unknown, string>();
+  const { rows } = identityColumns(project);
+  project.source.forEach((row, index) => {
+    for (const key of rows) {
+      if (row[key] !== undefined) identities.set(row[key], `row-${index + 1}`);
+    }
+  });
+  const rewrite = (value: unknown): unknown => {
+    if (identities.has(value)) return identities.get(value);
+    if (Array.isArray(value)) return value.map(rewrite);
+    if (isPlainObject(value))
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, rewrite(item)]));
+    return value;
+  };
+  return rewrite(project);
+}
 
 test.each([
   'modern',
@@ -102,10 +123,6 @@ test.each([
   'legacy',
 ] as const)('%s creates a suggested chart and applies its title', async (era) => {
   const { client, context, store } = await mcpClient({ era, newId: () => 'chart-1' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
   try {
     let project = newChartFromText(csv);
     for (const call of [
@@ -116,7 +133,6 @@ test.each([
       if (!result.ok) throw new Error(result.message);
       project = result.project;
     }
-    nextRow = 0;
     const result = await client.callTool({
       name: 'create_chart',
       arguments: { csv, title: 'Annual value', image: false },
@@ -137,9 +153,8 @@ test.each([
     const saved = await store.get('chart-1');
     expect(saved).not.toBeNull();
     if (!saved) throw new Error('Chart not saved');
-    expect(parseProject(saved.body)).toEqual(project);
+    expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(project));
   } finally {
-    random.mockRestore();
     await client.close();
   }
 });
@@ -250,10 +265,6 @@ test.each([
 
 test('rows create the same suggested project as equivalent CSV', async () => {
   const { client, context, store } = await mcpClient({ era: 'modern', newId: () => 'chart-1' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
   try {
     const csv = 'place,value\n"North, ""A""",10\n"South\nEast",20';
     let project = newChartFromText(csv);
@@ -264,7 +275,6 @@ test('rows create the same suggested project as equivalent CSV', async () => {
     );
     if (!suggestion.ok) throw new Error(suggestion.message);
     project = suggestion.project;
-    nextRow = 0;
     const result = await client.callTool({
       name: 'create_chart',
       arguments: {
@@ -278,19 +288,14 @@ test('rows create the same suggested project as equivalent CSV', async () => {
     expect(clean(result)).toEqual(createdResult(context, project));
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(project);
+    expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(project));
   } finally {
-    random.mockRestore();
     await client.close();
   }
 });
 
 test('a named chart type is chosen by the chart type operation', async () => {
   const { client, context, store } = await mcpClient({ era: 'modern', newId: () => 'chart-1' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
   try {
     const input = 'place,value\nNorth,10\nSouth,20';
     const expected = applyOperation(
@@ -299,7 +304,6 @@ test('a named chart type is chosen by the chart type operation', async () => {
       context,
     );
     if (!expected.ok) throw new Error(expected.message);
-    nextRow = 0;
     const result = await client.callTool({
       name: 'create_chart',
       arguments: { csv: input, type: 'bar', image: false },
@@ -307,9 +311,10 @@ test('a named chart type is chosen by the chart type operation', async () => {
     expect(clean(result)).toEqual(createdResult(context, expected.project));
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(expected.project);
+    expect(normalizeIdentities(parseProject(saved.body))).toEqual(
+      normalizeIdentities(expected.project),
+    );
   } finally {
-    random.mockRestore();
     await client.close();
   }
 });
@@ -378,14 +383,9 @@ test('an unbuildable named type returns the operation refusal without writing', 
 
 test('data with no suggestion stays a table', async () => {
   const { client, context, store } = await mcpClient({ era: 'modern', newId: () => 'chart-1' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
   try {
     const csv = 'name\nAlice\nBob';
     const expected = newChartFromText(csv);
-    nextRow = 0;
     const result = await client.callTool({
       name: 'create_chart',
       arguments: { csv, image: false },
@@ -406,9 +406,8 @@ test('data with no suggestion stays a table', async () => {
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(expected);
+    expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(expected));
   } finally {
-    random.mockRestore();
     await client.close();
   }
 });
@@ -509,10 +508,6 @@ test('read_chart withholds identity values while exposing prepared rows', async 
 
 test('unbuildable first suggestions leave repeated categories as a table', async () => {
   const { client, context, store } = await mcpClient({ era: 'modern', newId: () => 'chart-1' });
-  let nextRow = 0;
-  const random = spyOn(crypto, 'randomUUID').mockImplementation(
-    () => `00000000-0000-4000-8000-${String(++nextRow).padStart(12, '0')}`,
-  );
   try {
     const csv = 'region,product,sales\nWest,A,2\nWest,B,3';
     const project = newChartFromText(csv);
@@ -523,7 +518,6 @@ test('unbuildable first suggestions leave repeated categories as a table', async
     );
     if (suggestion.ok || suggestion.message !== 'Choose a chart type.')
       throw new Error('Expected no buildable suggestion');
-    nextRow = 0;
     const result = await client.callTool({
       name: 'create_chart',
       arguments: { csv, image: false },
@@ -544,9 +538,8 @@ test('unbuildable first suggestions leave repeated categories as a table', async
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(project);
+    expect(normalizeIdentities(parseProject(saved.body))).toEqual(normalizeIdentities(project));
   } finally {
-    random.mockRestore();
     await client.close();
   }
 });

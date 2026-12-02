@@ -282,8 +282,8 @@ Scaffold: bb92708 (104 handler cases, red against the stubs).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | apps/api/src/mcp/chart-tools.ts, apps/api/tests/mcp/chart-tools-regressions.test.ts | contracts, packages/core/src/assistant/context.ts | apps/api/tests/mcp/chart-tools.test.ts | gpt-6.1-sol | pending | | list, read and create cases pass |
-| b | M | apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/change-regressions.test.ts | contracts, packages/core/src/operations/apply.ts | apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/file-store-run.test.ts | gpt-6.1-sol | pending | | change, race, replace, list_operations, compute and file-store cases pass |
+| a | M | apps/api/src/mcp/chart-tools.ts, apps/api/tests/mcp/chart-tools-regressions.test.ts | contracts, packages/core/src/assistant/context.ts | apps/api/tests/mcp/chart-tools.test.ts | gpt-6.1-sol | running | foreman/mcp-p2a | list, read and create cases pass |
+| b | M | apps/api/src/mcp/change-tools.ts, apps/api/src/mcp/inspect-tools.ts, apps/api/tests/mcp/change-regressions.test.ts, apps/api/src/mcp/tools.ts (wiring only, authorized 2026-12-02) | contracts, packages/core/src/operations/apply.ts | apps/api/tests/mcp/change-tools.test.ts, apps/api/tests/mcp/inspect-tools.test.ts, apps/api/tests/mcp/file-store-run.test.ts | gpt-6.1-sol | merged | foreman/mcp-p2b | change, race, replace, list_operations, compute and file-store cases pass |
 
 The report cases asserted through the tools (`check_chart` and write results on the revenue sample) live in `apps/api/tests/mcp/report-through-tools.test.ts`, which no lane owns and which passes against phase 1's report; the phase gate runs it.
 
