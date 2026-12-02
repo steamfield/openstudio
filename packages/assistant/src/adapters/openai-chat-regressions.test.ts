@@ -653,3 +653,58 @@ it.each([
     ),
   );
 });
+
+it.each([
+  'x',
+  undefined,
+])('joins repeated-name continuations when the first fragment has id %j', async (id) => {
+  const resolved = id ?? 'call_0';
+  await expect(
+    collect([
+      frame({
+        tool_calls: [
+          {
+            ...(id ? { id } : {}),
+            type: 'function',
+            function: { name: 'first', arguments: '{"a":' },
+          },
+        ],
+      }),
+      frame({ tool_calls: [{ function: { name: 'first', arguments: '1}' } }] }, 'tool_calls'),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [{ id: resolved, type: 'function', function: { name: 'first', arguments: '{"a":1}' } }],
+      [{ id: resolved, name: 'first', input: { a: 1 } }],
+    ),
+  );
+});
+
+it('keeps complete idless calls to the same tool separate', async () => {
+  await expect(
+    collect([
+      frame(
+        {
+          tool_calls: [
+            { function: { name: 'first', arguments: '{"a":1}' } },
+            { function: { name: 'first', arguments: '{"a":2}' } },
+          ],
+        },
+        'tool_calls',
+      ),
+      terminal,
+    ]),
+  ).resolves.toEqual(
+    completedCalls(
+      [
+        { id: 'call_0', function: { name: 'first', arguments: '{"a":1}' } },
+        { id: 'call_1', function: { name: 'first', arguments: '{"a":2}' } },
+      ],
+      [
+        { id: 'call_0', name: 'first', input: { a: 1 } },
+        { id: 'call_1', name: 'first', input: { a: 2 } },
+      ],
+    ),
+  );
+});

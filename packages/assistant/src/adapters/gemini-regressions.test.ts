@@ -397,13 +397,19 @@ it('keeps text before an invalid JSON frame in the same network chunk', async ()
 });
 
 it.each([
-  ['', ''],
-  [': keepalive\nevent: message\n', '\n\n'],
-  [': keepalive\r\nevent: message\r\n', ''],
-])('retains finish diagnostics with SSE prefix %j and terminator %j', async (prefix, suffix) => {
+  ['', '', false],
+  ['', '\n\n', true],
+  [': keepalive\nevent: message\n', '\n\n', false],
+  [': keepalive\r\nevent: message\r\n', '', false],
+])('retains finish diagnostics with SSE prefix %j and terminator %j', async (prefix, suffix, multiline) => {
+  const payload = JSON.stringify({
+    candidates: [
+      { finishReason: 'MALFORMED_FUNCTION_CALL', finishMessage: 'Invalid function arguments.' },
+    ],
+  });
   vi.stubGlobal('fetch', async () =>
     sseResponse([
-      `${prefix}data: ${JSON.stringify({ candidates: [{ finishReason: 'MALFORMED_FUNCTION_CALL', finishMessage: 'Invalid function arguments.' }] })}${suffix}`,
+      `${prefix}data: ${multiline ? payload.replace(',"finishMessage"', ',\ndata: "finishMessage"') : payload}${suffix}`,
     ]),
   );
   await expect(
@@ -413,4 +419,49 @@ it.each([
     provider: 'gemini',
     message: 'Gemini stopped with MALFORMED_FUNCTION_CALL. Invalid function arguments.',
   });
+});
+
+it.each([
+  [429, 'RESOURCE_EXHAUSTED', 'rateLimit'],
+  [503, 'UNAVAILABLE', 'overloaded'],
+])('preserves text and maps a bare HTTP-200 stream error %s (%s) to %s', async (code, status, kind) => {
+  vi.stubGlobal('fetch', async () =>
+    sseResponse([
+      frame({ candidates: [{ content: { role: 'model', parts: [{ text: 'Partial answer' }] } }] }),
+      JSON.stringify({ error: { code, status, message: 'Stream refused.' } }),
+    ]),
+  );
+  const events: TurnEvent[] = [];
+  const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
+  const turn = (async () => {
+    for await (const event of client.streamTurn(request, signal())) events.push(event);
+  })();
+  await expect(turn).rejects.toMatchObject({
+    kind,
+    provider: 'gemini',
+    status: code,
+    message: 'Stream refused.',
+  });
+  expect(events).toEqual([{ type: 'text', delta: 'Partial answer' }]);
+});
+
+it('ignores comment-only and event-only frames between valid Gemini events', async () => {
+  vi.stubGlobal('fetch', async () =>
+    sseResponse([
+      ': keepalive\n\n',
+      'event: message\n\n',
+      frame({ candidates: [{ content: { role: 'model', parts: [{ text: 'Ready.' }] } }] }),
+      ': keepalive\r\n\r\n',
+      frame({ candidates: [{ finishReason: 'STOP' }] }),
+    ]),
+  );
+  expect(await collect(createGeminiClient(PROVIDERS.gemini, { key: 'test-key' }))).toEqual([
+    { type: 'text', delta: 'Ready.' },
+    { type: 'usage', inputTokens: 0, outputTokens: 0 },
+    {
+      type: 'done',
+      stop: 'end',
+      native: { provider: 'gemini', message: { role: 'model', parts: [{ text: 'Ready.' }] } },
+    },
+  ]);
 });

@@ -13,6 +13,17 @@ export function fields(value: unknown): Fields {
     : {};
 }
 
+function completeArguments(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  try {
+    JSON.parse(value);
+    return true;
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+    return false;
+  }
+}
+
 function mergeArray(previous: unknown, fragments: unknown[]): unknown[] {
   const entries = new Map<number, unknown>();
   if (Array.isArray(previous)) {
@@ -27,9 +38,16 @@ function mergeArray(previous: unknown, fragments: unknown[]): unknown[] {
     const previous = fields(entries.get(lastSlot));
     const hasId = typeof id === 'string' && Boolean(id.trim());
     const name = fields(fields(fragment).function).name;
+    const previousFunction = fields(previous.function);
+    const previousHasId = typeof previous.id === 'string' && Boolean(previous.id.trim());
     const newEntry = hasId
       ? id !== previous.id
-      : typeof name === 'string' && Boolean(name.trim()) && Boolean(fields(previous.function).name);
+      : !previousHasId &&
+        typeof name === 'string' &&
+        Boolean(name.trim()) &&
+        typeof previousFunction.name === 'string' &&
+        Boolean(previousFunction.name.trim()) &&
+        (name !== previousFunction.name || completeArguments(previousFunction.arguments));
     const slot =
       typeof index === 'number'
         ? index

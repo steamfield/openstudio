@@ -147,6 +147,9 @@ test('opens the editor and assistant when access to sessionStorage is denied', a
         studio.getByRole('heading', { name: 'Ask for a change in plain words', exact: true }),
       )
       .toBeVisible();
+    await expect
+      .element(studio.getByRole('region', { name: 'Assistant', exact: true }).getByRole('alert'))
+      .not.toBeInTheDocument();
   } finally {
     denied.mockRestore();
   }

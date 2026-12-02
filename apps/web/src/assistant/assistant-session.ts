@@ -396,13 +396,21 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (disposed) return;
     stop();
     if (activeReplyId !== null) {
-      // The stopped copy names no provider, so any id gives the same sentence.
-      transcript = endReply(
-        transcript,
-        activeReplyId,
-        'stopped',
-        endingCopy({ kind: 'stopped' }, 'openrouter'),
-      );
+      // A settled reply may still be removing a rejected key. Preserve its final ending.
+      if (
+        transcript.entries.some(
+          (entry) =>
+            entry.role === 'assistant' && entry.id === activeReplyId && entry.status === 'running',
+        )
+      ) {
+        // The stopped copy names no provider, so any id gives the same sentence.
+        transcript = endReply(
+          transcript,
+          activeReplyId,
+          'stopped',
+          endingCopy({ kind: 'stopped' }, 'openrouter'),
+        );
+      }
       running = false;
       persistRecord();
     }
@@ -682,10 +690,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
     }
     if (conversation === replyConversation) nativeMessages = result.messages;
+    transcript = endReply(transcript, reply.id, ending.kind, endingCopy(ending, provider));
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await discardRejectedKey(provider);
     }
-    transcript = endReply(transcript, reply.id, ending.kind, endingCopy(ending, provider));
   }
 
   function failReplyUnexpectedly(
@@ -793,8 +801,13 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
         activeAbort = null;
         activeReplyId = null;
         running = false;
-        if (!disposed && recordVersion === replyRecordVersion) persistRecord();
-        if (!disposed) notify();
+        // Key deletion may have yielded to disposal or an external record replacement.
+        if (disposed || recordVersion !== replyRecordVersion) {
+          if (!disposed) notify();
+          return;
+        }
+        persistRecord();
+        notify();
       });
   }
 

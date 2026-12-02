@@ -133,22 +133,18 @@ async function* sdkValues<T>(
   }
 }
 
-function readFinishMessage(frame: string, turn: StreamedTurn): void {
-  for (const line of frame.split(/\r\n|\n|\r/)) {
-    const event = line.trim();
-    if (!event.startsWith('data:')) continue;
-    let payload: unknown;
-    try {
-      payload = JSON.parse(event.slice('data:'.length).trim());
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-      // The SDK reports invalid JSON after yielding earlier frames in the same chunk.
-      continue;
-    }
-    const candidates = object(payload).candidates;
-    const candidate = Array.isArray(candidates) ? object(candidates[0]) : {};
-    if (typeof candidate.finishMessage === 'string') turn.finishMessage = candidate.finishMessage;
+function readFinishMessage(payloadText: string, turn: StreamedTurn): void {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(payloadText);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    // The SDK reports invalid JSON after yielding earlier frames in the same chunk.
+    return;
   }
+  const candidates = object(payload).candidates;
+  const candidate = Array.isArray(candidates) ? object(candidates[0]) : {};
+  if (typeof candidate.finishMessage === 'string') turn.finishMessage = candidate.finishMessage;
 }
 
 function streamTransport(turn: StreamedTurn): typeof fetch {
@@ -159,14 +155,20 @@ function streamTransport(turn: StreamedTurn): typeof fetch {
     let pending = '';
     const encoder = new TextEncoder();
     const emitFrame = (frame: string, controller: TransformStreamDefaultController<Uint8Array>) => {
-      const data = frame
-        .split(/\r\n|\n|\r/)
-        .map((line) => line.trim())
+      const lines = frame.split(/\r\n|\n|\r/).map((line) => line.trim());
+      const data = lines
         .filter((line) => line.startsWith('data:'))
         .map((line) => line.slice(5).trimStart());
-      if (!data.length) return;
-      const normalized = `data: ${data.join('\n')}\n\n`;
-      readFinishMessage(normalized, turn);
+      if (!data.length) {
+        const metadataOnly = lines.every(
+          (line) => !line || line.startsWith(':') || line === 'event' || line.startsWith('event:'),
+        );
+        if (!metadataOnly) controller.enqueue(encoder.encode(frame));
+        return;
+      }
+      const payload = data.join('\n');
+      readFinishMessage(payload, turn);
+      const normalized = `data: ${payload}\n\n`;
       // The SDK requires terminated data-only frames; SSE comments and event fields are optional.
       controller.enqueue(encoder.encode(normalized));
     };

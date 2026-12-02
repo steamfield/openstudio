@@ -23,7 +23,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { chartOf } from '@openstudio/core/spec-kind';
 import type { AssistantRecord } from '@openstudio/library/assistant-record';
 import { recordFor } from '@openstudio/library/chart-record';
-import { deleteDB } from 'idb';
+import { deleteDB, openDB } from 'idb';
 import { useEffect, useRef } from 'react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react/pure';
@@ -2216,4 +2216,83 @@ it('restores named-provider credentials at its own endpoint despite stale stored
     model: TEST_MODEL,
   });
   expect(requests.map(({ url }) => url)).toEqual(['https://api.openai.com/v1/models']);
+});
+
+it.each([
+  'dispose',
+  'replaceRecord',
+] as const)('keeps an auth ending intact when %s interrupts vault cleanup', async (lifecycle) => {
+  stubProviderFetch((request, signal) =>
+    replayExchange(
+      request.url.endsWith('/models') ? modelsRecording.exchanges[0] : key401Recording.exchanges[0],
+      signal,
+    ),
+  );
+  const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
+  const session = await connectedSession(harness);
+  const database = await openDB(KEYS_DATABASE, 1);
+  const transaction = database.transaction('keys', 'readwrite');
+  let held = true;
+  const blocking = (async () => {
+    while (held) await transaction.store.get('custom');
+    await transaction.done;
+  })();
+  try {
+    session.send('Expired key');
+    await expect.poll(() => session.view().connection.state).toBe('none');
+    expect(session.view().running).toBe(true);
+    const entries = session.view().transcript.entries;
+    const ended = {
+      sendRows: false,
+      transcript: {
+        entries: [
+          { role: 'you', id: entries[0].id, text: 'Expired key' },
+          {
+            role: 'assistant',
+            id: entries[1].id,
+            text: '',
+            changes: [],
+            status: 'providerError',
+            error: 'Custom endpoint no longer accepts this key. Sign in again or paste a new key.',
+          },
+        ],
+      },
+    };
+    const replacement: AssistantRecord = {
+      sendRows: true,
+      transcript: {
+        entries: [
+          { role: 'you', id: entries[0].id, text: 'Stored replacement request' },
+          {
+            role: 'assistant',
+            id: entries[1].id,
+            text: 'Stored replacement answer',
+            changes: [],
+            status: 'done',
+          },
+        ],
+      },
+    };
+    const savedBefore = structuredClone(harness.savedRecords);
+    if (lifecycle === 'dispose') {
+      session.dispose();
+      expect(harness.savedRecords).toEqual([...savedBefore, ended]);
+    } else session.replaceRecord(replacement);
+    held = false;
+    await blocking;
+    await expect
+      .poll(() => harness.actions.filter(({ type }) => type === 'editGroupClosed'))
+      .toEqual([{ type: 'editGroupClosed', group: `assistant:${entries[1].id}` }]);
+    await expect.poll(() => session.view().running).toBe(false);
+    expect(session.view().transcript).toEqual(
+      lifecycle === 'dispose' ? ended.transcript : replacement.transcript,
+    );
+    expect(harness.savedRecords).toEqual(
+      lifecycle === 'dispose' ? [...savedBefore, ended] : savedBefore,
+    );
+  } finally {
+    held = false;
+    await blocking;
+    database.close();
+  }
 });

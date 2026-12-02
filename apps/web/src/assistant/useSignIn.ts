@@ -72,6 +72,7 @@ export function useFinishSignIn(session: AssistantSession, connected: boolean) {
   };
   useEffect(() => {
     async function finish() {
+      if (readSessionItem(OPENROUTER_CALLBACK_KEY) === null) return;
       const remember = readSessionItem(REMEMBER_SIGN_IN) === 'true';
       sessionStorage.removeItem(REMEMBER_SIGN_IN);
       const key = await finishSignInInThisTab();
