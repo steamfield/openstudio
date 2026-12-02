@@ -15,9 +15,10 @@ import { columnSummary } from '@openstudio/core/reading/column-summary';
 import { readColumn } from '@openstudio/core/reading/detect';
 import { formatLabel } from '@openstudio/core/reading/format-label';
 import type { ColumnFormat, ColumnReading } from '@openstudio/core/reading/types';
-import { type JSX, useState } from 'react';
+import { type JSX, useMemo, useState } from 'react';
 import { Badge, Button, HoverCard, Icon, type IconName } from '../../ui';
 import { ColumnMenu } from './ColumnMenu';
+import type { GridColumn } from './grid/types';
 import { RenameColumnDialog } from './RenameColumnDialog';
 
 /** What a column's header shows, read once from the column's current values by {@link readHeader}. */
@@ -37,8 +38,10 @@ export interface ColumnHeaderProps {
   column: string;
   /** The column's field type. */
   type: FieldType;
-  /** The column read from every source row, from {@link readHeader}. */
-  header: HeaderReading;
+  /** The column's saved format, if any. */
+  format: ColumnFormat | undefined;
+  /** The source rows the header reads the column from. */
+  rows: readonly DataRow[];
   /** Whether the project hides the column from the chart and readers; the grid sizes its header row from the same value. */
   hidden: boolean;
   /**
@@ -100,9 +103,12 @@ function headerLabel(type: FieldType, format: ColumnFormat, reading: ColumnReadi
   return formatLabel(format, type, nearMiss && { ...nearMiss, total: reading.total });
 }
 
+/** Readings by rows, then by column, type and format, so the grid's row-height check and the visible headers read a column once. */
+const readings = new WeakMap<readonly DataRow[], Map<string, HeaderReading>>();
+
 /**
  * Reads `column` from every row for its header: the format, the values as written, the reading,
- * the first values, the summary and the format label.
+ * the first values, the summary and the format label. Cached for the same rows.
  * @throws Never.
  */
 export function readHeader(
@@ -111,6 +117,14 @@ export function readHeader(
   type: FieldType,
   format: ColumnFormat | undefined,
 ): HeaderReading {
+  let byColumn = readings.get(rows);
+  if (!byColumn) {
+    byColumn = new Map();
+    readings.set(rows, byColumn);
+  }
+  const key = JSON.stringify([column, type, format]);
+  const cached = byColumn.get(key);
+  if (cached) return cached;
   const current = columnFormat(type, format);
   const texts = rows.map((row) => cellText(row[column], current));
   const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
@@ -120,15 +134,34 @@ export function readHeader(
     texts,
   );
   const reading = readColumn(column, texts);
-  return { current, texts, reading, samples, summary, label: headerLabel(type, current, reading) };
+  const header = {
+    current,
+    texts,
+    reading,
+    samples,
+    summary,
+    label: headerLabel(type, current, reading),
+  };
+  byColumn.set(key, header);
+  return header;
 }
 
 /**
  * Whether a header shows a line under its button: a format label beyond the plain type, or the
- * Hidden marker. The grid makes its header row taller when any column does.
+ * Hidden marker. The grid makes its header row taller when any column does. Only a text column
+ * can name a near miss, so only a text column is read from its rows; a wide grid of numbers
+ * decides without reading any.
  */
-export function hasSubline(header: HeaderReading, type: FieldType, hidden: boolean): boolean {
-  return hidden || header.label !== PLAIN_LABELS[type];
+export function hasSubline(
+  rows: readonly DataRow[],
+  { key, type, format, hidden }: Pick<GridColumn, 'key' | 'type' | 'format' | 'hidden'>,
+): boolean {
+  if (hidden) return true;
+  const label =
+    type === 'text'
+      ? readHeader(rows, key, type, format).label
+      : formatLabel(columnFormat(type, format), type, undefined);
+  return label !== PLAIN_LABELS[type];
 }
 
 /**
@@ -138,11 +171,15 @@ export function hasSubline(header: HeaderReading, type: FieldType, hidden: boole
 export function ColumnHeader({
   column,
   type,
-  header,
+  format,
+  rows,
   hidden,
   onApply,
 }: ColumnHeaderProps): JSX.Element {
-  const { current, texts, reading, samples, summary, label } = header;
+  const { current, texts, reading, samples, summary, label } = useMemo(
+    () => readHeader(rows, column, type, format),
+    [rows, column, type, format],
+  );
   const [renaming, setRenaming] = useState(false);
   const trigger = (
     <HoverCard
@@ -170,7 +207,7 @@ export function ColumnHeader({
         />
       </div>
       <RenameColumnDialog column={column} isOpen={renaming} onClose={() => setRenaming(false)} />
-      {hasSubline(header, type, hidden) && (
+      {hasSubline(rows, { key: column, type, format, hidden }) && (
         <div
           className={
             type === 'number'

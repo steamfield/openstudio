@@ -26,7 +26,7 @@ import {
   TABLE_HEADER_CLASS,
   WindowedTableLayout,
 } from '../../ui';
-import { ColumnHeader, hasSubline, readHeader } from './ColumnHeader';
+import { ColumnHeader, hasSubline } from './ColumnHeader';
 import { cellName, isEditable, shownText } from './grid';
 import {
   COLUMN_WIDTH,
@@ -146,11 +146,7 @@ export function DataGrid(props: DataGridProps): JSX.Element {
   const { range: selected, handlers } = useGridSelection(grid, props, open);
   const clipboard = useGridClipboard(props, selected);
   const apply = useCallback((call: TypedOperationCall) => latest.current.onApply(call), [latest]);
-  const headers = useMemo(
-    () => columns.map(({ key, type, format }) => readHeader(rows, key, type, format)),
-    [rows, columns],
-  );
-  const tall = columns.some(({ type, hidden }, index) => hasSubline(headers[index], type, hidden));
+  const tall = useMemo(() => columns.some((column) => hasSubline(rows, column)), [rows, columns]);
   const rowIds = useCallback(
     (top: number, bottom: number) =>
       latestItems.current.slice(top, bottom + 1).flatMap(({ rowId }) => rowId ?? []),
@@ -210,7 +206,7 @@ export function DataGrid(props: DataGridProps): JSX.Element {
                   >
                     <span className="sr-only">Row</span>
                   </Column>
-                  {columns.map((column, index) => (
+                  {columns.map((column) => (
                     <Column
                       key={column.key}
                       id={column.key}
@@ -222,7 +218,8 @@ export function DataGrid(props: DataGridProps): JSX.Element {
                       <ColumnHeader
                         column={column.key}
                         type={column.type}
-                        header={headers[index]}
+                        format={column.format}
+                        rows={rows}
                         hidden={column.hidden}
                         onApply={onApply}
                       />
