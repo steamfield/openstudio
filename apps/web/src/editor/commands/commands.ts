@@ -31,7 +31,6 @@ import {
   applyWithNotice,
   runOperation,
   runOperations,
-  undoAssistantReply,
 } from './run-operation';
 import {
   chooseSample,
@@ -88,11 +87,6 @@ export interface EditorCommands {
   closeEditGroup(group?: string): void;
   /** Applies one assistant tool call under the reply's edit group. @throws Never. */
   applyAssistantCall(call: OperationCall, reply: AssistantReply): ApplyOutcome;
-  /**
-   * Undoes the assistant reply's edit group when it is still the newest open group.
-   * @throws Never.
-   */
-  undoAssistantReply(replyId: string): boolean;
   /** Applies the operation `call` to the document; false, with a notice saying why, when it is refused. */
   apply(call: TypedOperationCall): boolean;
   /**
@@ -266,7 +260,6 @@ export function createCommands(deps: CommandDeps): EditorCommands {
         group === undefined ? { type: 'editGroupClosed' } : { type: 'editGroupClosed', group },
       ),
     applyAssistantCall: (call, reply) => applyAssistantCall(deps, call, reply),
-    undoAssistantReply: (replyId) => undoAssistantReply(deps, replyId),
     apply: (call) => applyWithNotice(deps, call),
     applyAll: (calls, label, onRefused) =>
       runOperations(deps, calls, onRefused ?? ((message) => showNotice(deps, message)), label),

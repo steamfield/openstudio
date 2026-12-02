@@ -55,15 +55,58 @@ it('first run shows only setup, prefills limits and keeps every connection path 
     .toBeVisible();
 });
 
-/** Answers model lists from the two local endpoints these cases connect to. */
-function localEndpoints() {
+const MODEL_LIST = () => Response.json({ data: [{ id: 'test-model' }, { id: 'other-model' }] });
+
+/**
+ * Answers model lists from the two local endpoints these cases connect to, with `second`
+ * answering the 11435 one, and answers each request to 11434 with a short text reply.
+ */
+function localEndpoints({
+  second = MODEL_LIST,
+}: {
+  second?: () => Response | Promise<Response>;
+} = {}) {
   const original = globalThis.fetch;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
-    const host = /^http:\/\/localhost:1143[45]\//.exec(request.url);
-    if (!host || request.method !== 'GET') return original(input, init);
-    return Response.json({ data: [{ id: 'test-model' }, { id: 'other-model' }] });
+    const host = /^http:\/\/localhost:1143([45])\//.exec(request.url);
+    if (!host) return original(input, init);
+    if (request.method !== 'GET')
+      return sseResponse([
+        `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'Hello.' }, finish_reason: null }] })}\n\n`,
+        'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+      ]);
+    return host[1] === '5' ? second() : MODEL_LIST();
   });
+}
+
+/** Sends one request so the panel has a conversation that setup could swap out. */
+async function converse(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+  await expect.element(request).toBeEnabled();
+  await request.fill('Say hello');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(panel.getByRole('log')).toHaveTextContent('Say helloHello.');
+  await expect.element(panel.getByRole('log')).toHaveAttribute('aria-busy', 'false');
+}
+
+/** Opens Change provider from the Assistant options menu. */
+async function changeProvider(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Assistant options', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Change provider', exact: true }).click();
+}
+
+/** Fills the endpoint form for the second local endpoint and connects. */
+async function connectSecondEndpoint(studio: Awaited<ReturnType<typeof renderStudio>>) {
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await panel.getByRole('button', { name: 'Use an endpoint', exact: true }).click();
+  await panel
+    .getByRole('textbox', { name: 'Base URL', exact: true })
+    .fill('http://localhost:11435/v1');
+  await panel.getByRole('textbox', { name: 'Model', exact: true }).fill('other-model');
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
 }
 
 it('once connected in this browser, setup asks to connect again without the introduction', async () => {
@@ -132,6 +175,60 @@ it('Change provider swaps the conversation for setup until a new key connects, a
   await expect
     .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
     .not.toBeInTheDocument();
+});
+
+it('Change provider keeps the conversation hidden while the new endpoint is checked', async () => {
+  const release = Promise.withResolvers<void>();
+  localEndpoints({ second: () => release.promise.then(MODEL_LIST) });
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  await converse(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  const request = panel.getByRole('textbox', { name: 'Request', exact: true });
+
+  await changeProvider(studio);
+  await connectSecondEndpoint(studio);
+  await expect
+    .element(panel.getByRole('button', { name: 'Connecting', exact: true }))
+    .toBeDisabled();
+  await expect.element(request).not.toBeInTheDocument();
+  await expect.element(panel.getByRole('log')).not.toBeInTheDocument();
+
+  release.resolve();
+  await expect.element(request).toBeEnabled();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Model', exact: true }))
+    .toHaveValue('other-model');
+  await expect
+    .element(panel.getByRole('log'))
+    .toHaveTextContent('Say helloHello.Custom endpoint · other-model');
+});
+
+it('a failed Change provider connect shows its error, which is gone after Cancel and reopening', async () => {
+  localEndpoints({ second: () => Promise.reject(new TypeError('Failed to fetch')) });
+  const studio = await renderStudio();
+  await connectEndpoint(studio);
+  const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
+  await expect.element(panel.getByRole('textbox', { name: 'Request', exact: true })).toBeEnabled();
+
+  await changeProvider(studio);
+  await connectSecondEndpoint(studio);
+  await expect
+    .element(panel.getByRole('alert'))
+    .toHaveTextContent(
+      'localhost:11435 did not answer this page. It may not be running, or it turns away requests from web pages. For Ollama, add this site to OLLAMA_ORIGINS. In LM Studio, turn on CORS in the server settings.',
+    );
+  await panel.getByRole('button', { name: 'Back to all providers', exact: true }).click();
+  await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect
+    .element(panel.getByRole('textbox', { name: 'Model', exact: true }))
+    .toHaveValue('test-model');
+
+  await changeProvider(studio);
+  await expect
+    .element(panel.getByRole('heading', { name: 'Change provider', exact: true }))
+    .toBeVisible();
+  await expect.element(panel.getByRole('alert')).not.toBeInTheDocument();
 });
 
 it('a blocked popup offers same-tab sign-in with its refusal', async () => {

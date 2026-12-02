@@ -142,20 +142,6 @@ export function applyAssistantCall(
 }
 
 /**
- * Undoes the assistant reply's edit group when it is still the newest open group.
- * Returns false without changing history when a manual edit followed, the group was closed,
- * or this tab is a viewer.
- * @throws Never.
- */
-export function undoAssistantReply(deps: CommandDeps, replyId: string): boolean {
-  const { access, history } = deps.getState();
-  if (access === 'viewer') return false;
-  if (history.group !== assistantGroup(replyId) || history.past.length === 0) return false;
-  deps.dispatch({ type: 'undone' });
-  return true;
-}
-
-/**
  * Applies `call` and sends a refusal's message to `report`. Returns true on
  * success, or false after `report` receives the message.
  * @throws From the supplied report callback.
