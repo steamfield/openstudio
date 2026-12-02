@@ -46,8 +46,10 @@ Layout:
       opendata/query-outline.ts     outlines a DuckDB SELECT (sources, filters, grouping, order, limit) for display; pure
       project-format/data-origin.ts DataOrigin shape check for parseProject
       project-format/types.ts       + DataOrigin, StudioProjectV2.dataOrigin
+      new-chart.ts                  + pendingTableProject
     packages/assistant/src/
       loop.ts                       + 'find-data' mode, HostTool, FIND_DATA_PROMPT, FIND_DATA_LIMITS
+      tool-execution.ts             per-call executors split out of loop.ts (phase 1 boundary pass)
     apps/web/src/opendata/
       client.ts                     OpenData REST client and OpenDataError; the only module that calls OpenData (implemented in scaffold)
       copy.ts                       user-facing sentences for the OpenData UI (implemented in scaffold)
@@ -55,7 +57,10 @@ Layout:
       rows.ts                       turns a columnar query result into ImportedData
       FindDataSection.tsx           #/new search field, examples, results, cap and error states
       DatasetCard.tsx               one search result card
-      pending-chart.ts              the empty chart and the queued find-data request a card starts
+      pending-chart.ts              the empty chart a card starts
+      request.ts                    FindDataRequest and FIND_DATA_STATE_KEY, the handoff to the editor
+      use-dataset-search.ts         the #/new search and the vault reads (phase 1 boundary pass)
+      use-card-build.ts             the card's chart build state (phase 1 boundary pass)
     apps/web/src/assistant/keys/vault.ts  + keepOpenDataKey, getOpenDataKey, forgetOpenDataKey
 
 Shared signatures (exact, stubbed in the scaffold unless marked implemented):
@@ -81,11 +86,17 @@ export function outlineQuery(sql: string): QueryOutline
 // packages/core/src/project-format/types.ts
 export interface DataOrigin { kind: 'opendata'; title: string; datasets: string[]; sql: string; params: QueryParam[]; retrievedAt: string; url: string }
 // StudioProjectV2.dataOrigin?: DataOrigin
+// packages/core/src/new-chart.ts
+export function pendingTableProject(title: string, theme?: ThemeInput): StudioProject  // table, one row holding only IDENTITY_KEY (import/table.ts), spec.chrome.title = title
+
 // packages/core/src/project-format/data-origin.ts
 export function checkDataOrigin(value: unknown): void   // @throws ProjectFormatError
 
 // packages/assistant/src/loop.ts
-export type HostToolOutcome = { ok: true; content: string } | { ok: false; message: string };
+export type HostToolOutcome =
+  | { ok: true; content: string }
+  | { ok: false; message: string }
+  | { ok: false; message: string; end: true; cause: unknown };   // ends the reply as hostEnded
 export interface HostTool { definition: ToolDefinition; run(input: unknown, signal: AbortSignal): Promise<HostToolOutcome> }
 // ReplyOptions.mode?: 'edit' | 'candidates' | 'find-data'; ReplyOptions.hostTools?: readonly HostTool[]
 export const FIND_DATA_LIMITS: { toolCalls: 16; turns: 12; maxTokens: 4096 };
@@ -100,18 +111,23 @@ export interface OpenDataClient { discover(queries, {key?, limitPerQuery?, signa
 export function createOpenDataClient(options?: { baseUrl?: string; fetch?: typeof fetch }): OpenDataClient
 
 // apps/web/src/opendata/tools.ts
-export interface ProposedData { proposal: DataProposal; result: QueryResult }
+export interface ProposedData { proposal: DataProposal; result: QueryResult; imported: ImportedData; dataset?: DatasetSummary }  // dataset: the summary for proposal.dataset when known
 export interface OpenDataToolHooks { onStep?(text: string): void; onProposal(proposed: ProposedData): void }
-export function openDataTools(client: OpenDataClient, key: string, hooks: OpenDataToolHooks): HostTool[]
+export function openDataTools(client: OpenDataClient, key: string, hooks: OpenDataToolHooks, options?: { known?: readonly DatasetSummary[] }): HostTool[]  // remembers every find_datasets summary by ref, seeded from known
 export const PREVIEW_ROW_LIMIT = 50; export const IMPORT_ROW_LIMIT = 10_000;
 
 // apps/web/src/opendata/rows.ts
 export function importedFromResult(result: QueryResult): ImportedData   // @throws ImportRefusedError
 
-// apps/web/src/opendata/pending-chart.ts
-export interface FindDataRequest { question: string; dataset: string }
-export function pendingChartProject(dataset: DatasetSummary, theme?: ThemeInput): StudioProject
+// apps/web/src/opendata/request.ts
+export interface FindDataRequest { question: string; dataset: string; summary: DatasetSummary }   // plain JSON, structured-cloneable
 export const FIND_DATA_STATE_KEY = 'findData';   // history.state key carrying a FindDataRequest
+
+// apps/web/src/opendata/pending-chart.ts
+export function pendingChartProject(dataset: DatasetSummary, theme?: ThemeInput): StudioProject   // pendingTableProject(dataset.name, theme)
+
+// apps/web/src/opendata/copy.ts
+export const OPENDATA_EXPIRED_COPY = 'Your OpenData connection expired.';
 
 // apps/web/src/assistant/keys/vault.ts
 export interface OpenDataKeyLine { label: string; remembered: boolean }
@@ -200,7 +216,7 @@ Test cases:
 Demo: create a chart from a card (phase 1), paste an OpenData key and connect a model in the panel, watch the steps, accept the data plan, land on three candidates with the agency credit set.
 Depends on: phase 1
 
-Scaffold (committed when phase 1 tags): `ProposedData` gains `dataset?: DatasetSummary` (the summary `find_datasets` returned for `proposal.dataset`, remembered by the tools; lane a fills it); `AssistantView.findData?: FindDataView` with `FindDataView { request: FindDataRequest; steps: string[]; running: boolean; proposal?: ProposedData; error?: string; needs?: 'opendata' | 'model' }`; session methods `findData(request: FindDataRequest): void`, `useProposal(): Promise<boolean>`, `reviseProposal(text: string): void`, `connectOpenData(key: string, remember: boolean): Promise<void>`; a core operation `data.importOpenData` stub (input `{ imported, mapping, origin: DataOrigin, credit: { text: string; href: string } }`), registered, added to `WONT_EXPOSE`; `DataPlanCard` props `{ proposed: ProposedData; outline: QueryOutline; onUse(): void; onRevise(text: string): void; busy: boolean }`; copy constants in `assistant-copy.ts` for the setup steps and the plan card.
+Scaffold (committed when phase 1 tags): `ProposedData` already carries `dataset?: DatasetSummary` (the summary `find_datasets` returned for `proposal.dataset`, or one passed in `openDataTools`' `known` option, such as `FindDataRequest.summary`) and `imported: ImportedData` (the importer's result for the proposal), both from the phase 1 boundary pass; `OPENDATA_EXPIRED_COPY` lives in `opendata/copy.ts`; the core `data.importOpenData` test starts from `pendingTableProject`; `AssistantView.findData?: FindDataView` with `FindDataView { request: FindDataRequest; steps: string[]; running: boolean; proposal?: ProposedData; error?: string; needs?: 'opendata' | 'model' }`; session methods `findData(request: FindDataRequest): void`, `useProposal(): Promise<boolean>`, `reviseProposal(text: string): void`, `connectOpenData(key: string, remember: boolean): Promise<void>`; a core operation `data.importOpenData` stub (input `{ imported, mapping, origin: DataOrigin, credit: { text: string; href: string } }`), registered, added to `WONT_EXPOSE`; `DataPlanCard` props `{ proposed: ProposedData; outline: QueryOutline; onUse(): void; onRevise(text: string): void; busy: boolean }`; copy constants in `assistant-copy.ts` for the setup steps and the plan card.
 
 Test cases:
 - data.importOpenData (core): replaces the rows exactly as `data.replaceData` does with the same input, sets `dataOrigin` to the input origin and `spec.chrome.source` to the credit text and link, as one result with undo label "Use OpenData data"; refuses an origin that fails `checkDataOrigin` with its message; `data.replaceData` on a project with `dataOrigin` clears it; `WONT_EXPOSE` includes it and the one-path test lists its test.
@@ -257,3 +273,5 @@ Depends on: phase 2
 - 1/d merged after review fixes; scaffold `rows.test.ts` now pins exact UTC timestamps.
 - 1/c merged before its lane review (an ordering slip; the review runs on its diff and fixes land on the landing branch). Brief mismatch accepted: an empty table project is refused by OpenChart ("data must be a non-empty array"), so `pendingChartProject` holds one placeholder row with no columns. Accepted choices: a failed search keeps earlier cards and a successful one replaces them; a card carries the question that found it; non-OpenData errors log and show the unreachable copy; an unreadable vault counts as no key; the caption hides while the key loads; last updated reads "Updated Oct 1, 2025" in UTC; the sr-only "Paste a table or drop a file" h2 stays. Scaffold test fix: the card test used `toHaveTextContent` as a substring check, which Vitest 5 treats as whole text; it now pins each card line exactly.
 - 1/c review: accepted all five (card build failure hidden below the fold, live region reading every card, vault import failure shown as unreachable, a redeclared row limit, no aria-busy test); fixed in f69f4ea. Deferred to the boundary pass: `FindDataSection.tsx` (324 lines) splits its search and card-build hooks out. Full gate green at ab74c72 (7526 Vitest, server, 82 Playwright).
+- Phase 1 boundary review (opus): accepted all five, with one change: on a rejected stored key `#/new` forgets the key and shows `OPENDATA_EXPIRED_COPY` but doesn't retry without it, since a silent retry spends the anonymous budget. Fixes: `FindDataRequest` in `opendata/request.ts` carries the `DatasetSummary`; `openDataTools` keeps a ref-to-summary map seeded from `known`; folder rules for `assistant/`, `editor/` and `opendata/`; `pendingTableProject` in core; `ProposedData` carries `imported` and `dataset`; Contracts and the phase 2 scaffold paragraph updated. Deferred splits done: `tool-execution.ts` out of `loop.ts`; `use-dataset-search.ts` and `use-card-build.ts` out of `FindDataSection.tsx`. Phase 2 lane a's brief still lists the `dataset`/`imported` work, now done; trim before dispatch.
+- OpenData shipped `provider_name`, `temporal_coverage_start`/`_end` and `last_synced_at`; the client now reads those (period shown as a year range) instead of the guessed names (2a66c99). Full gate green after the boundary fixes (7532 Vitest, 372 server, 82 Playwright, 1 existing skip). From phase 2 on, the user moved execution to Codex through foreman (gpt-6.1-sol and gpt-6.1-terra); reviews stay opus.
