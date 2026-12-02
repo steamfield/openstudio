@@ -1,0 +1,140 @@
+import { expect, test } from 'bun:test';
+import { computeRows } from '@openstudio/core/assistant/compute';
+import { applyOperation } from '@openstudio/core/operations/apply';
+import { formatReport } from '@openstudio/core/render-report/format';
+import { renderReport } from '@openstudio/core/render-report/report';
+import { reportSizes } from '@openstudio/core/render-report/sizes';
+import { fixture } from '@openstudio/core/test/assistant-fixtures';
+import { saveChart } from '../../src/mcp/chart-target';
+import { textResult } from '../../src/mcp/results';
+import { mcpClient } from '../helpers/mcp-client';
+
+function clean(result: { content: unknown; isError?: boolean }) {
+  return {
+    content: result.content,
+    ...(result.isError === undefined ? {} : { isError: result.isError }),
+  };
+}
+
+test.each(['modern', 'legacy'] as const)('%s checks the complete revenue report', async (era) => {
+  const { client, context } = await mcpClient({ era });
+  try {
+    const project = fixture('revenue');
+    await saveChart(context, 'revenue', project, { expectedRevision: null });
+    const report = formatReport(renderReport(project, reportSizes(project)));
+    expect(
+      clean(await client.callTool({ name: 'check_chart', arguments: { id: 'revenue' } })),
+    ).toEqual(textResult(report));
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s computes prepared rows without changing the chart', async (era) => {
+  const { client, context, store } = await mcpClient({ era });
+  try {
+    const filtered = applyOperation(
+      fixture('revenue'),
+      {
+        name: 'recipe.setFilter',
+        input: { match: 'all', conditions: [{ column: 'revenue', op: 'gte', value: '300' }] },
+      },
+      context,
+    );
+    if (!filtered.ok) throw new Error(filtered.message);
+    const project = filtered.project;
+    await saveChart(context, 'revenue', project, { expectedRevision: null });
+    const before = await store.get('revenue');
+    const input = {
+      transforms: [{ filter: { field: 'company', equal: 'Amazon' } }],
+      columns: ['year', 'revenue'],
+    };
+    const expected = computeRows(project, input, { sendRows: true });
+    const result = await client.callTool({
+      name: 'compute_rows',
+      arguments: { id: 'revenue', ...input },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
+    expect(await store.get('revenue')).toEqual(before);
+  } finally {
+    await client.close();
+  }
+});
+
+test('compute_rows refuses an invalid field', async () => {
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    const project = fixture('revenue');
+    await saveChart(context, 'revenue', project, { expectedRevision: null });
+    let message = '';
+    try {
+      computeRows(project, { transforms: [], columns: ['missing'] }, { sendRows: true });
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      message = error.message;
+    }
+    if (!message) throw new Error('Expected missing field refusal');
+    const result = await client.callTool({
+      name: 'compute_rows',
+      arguments: { id: 'revenue', transforms: [], columns: ['missing'] },
+    });
+    expect(clean(result)).toEqual({ ...textResult(message), isError: true });
+  } finally {
+    await client.close();
+  }
+});
+
+test.each([
+  'modern',
+  'legacy',
+] as const)('%s lists the complete exposed operation set and filters by area', async (era) => {
+  const { assistantTools } = await import('@openstudio/core/assistant/tools');
+  const { client } = await mcpClient({ era });
+  try {
+    for (const area of [undefined, 'axis']) {
+      const expected = assistantTools()
+        .filter((item) => area === undefined || item.operation.startsWith(`${area}.`))
+        .map(({ operation, description, input }) => ({
+          name: operation,
+          description,
+          inputSchema: input,
+        }));
+      const result = await client.callTool({
+        name: 'list_operations',
+        arguments: area ? { area } : {},
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(expected) }]);
+    }
+  } finally {
+    await client.close();
+  }
+});
+
+test('compute_rows names the invalid transform operand', async () => {
+  const { parseComputeInput } = await import('@openstudio/core/assistant/compute');
+  const { client, context } = await mcpClient({ era: 'modern' });
+  try {
+    await saveChart(context, 'revenue', fixture('revenue'), { expectedRevision: null });
+    const input = { transforms: [{ calculate: { op: '+', field: 'revenue' }, as: 'extra' }] };
+    let message = '';
+    try {
+      parseComputeInput(input);
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      message = error.message;
+    }
+    if (!message) throw new Error('Expected invalid transform');
+    const result = await client.callTool({
+      name: 'compute_rows',
+      arguments: { id: 'revenue', ...input },
+    });
+    expect(clean(result)).toEqual({ ...textResult(message), isError: true });
+  } finally {
+    await client.close();
+  }
+});
