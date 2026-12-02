@@ -271,6 +271,9 @@ test.each([0, 1, 2])('startup lines describe %i charts with the correct noun', (
     'OpenStudio 1.2.3, local mode',
     `Charts   /author/charts/charts (${charts} ${charts === 1 ? 'chart' : 'charts'})`,
     'Editor   http://127.0.0.1:43210/',
+    'MCP      http://127.0.0.1:43210/mcp',
+    'claude mcp add --transport http openstudio http://127.0.0.1:43210/mcp',
+    'Logs     /author/charts/.openstudio/logs',
     'Only this computer can connect. Press Ctrl+C to stop.',
   ]);
 });
@@ -293,7 +296,7 @@ test('the token flag prints and opens the folder token link', async () => {
   const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
   const url = `http://127.0.0.1:${port}/?token=${token}`;
   expect(running.output()).toEqual({
-    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/charts (1 chart)\nEditor   ${url}\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/charts (1 chart)\nEditor   ${url}\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"\nLogs     ${await realpath(folder)}/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
     stderr: '',
   });
   const deadline = Date.now() + 5000;
@@ -334,7 +337,7 @@ test('a spawned local command prints the folder label and counts valid chart nam
   await running.ready;
   const { port } = running;
   expect(running.output()).toEqual({
-    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   My charts/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   My charts/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp\nLogs     ${await realpath(folder)}/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
     stderr: '',
   });
   expect(await readFile(join(folder, '.openstudio/.gitignore'), 'utf8')).toBe('*');
@@ -349,7 +352,7 @@ test('a spawned local command prints the folder label and counts valid chart nam
   running.child.kill('SIGINT');
   expect(await running.exited).toBe(0);
   expect(running.output().stdout).toBe(
-    `OpenStudio ${APP_VERSION}, local mode\nCharts   My charts/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+    `OpenStudio ${APP_VERSION}, local mode\nCharts   My charts/charts (2 charts)\nEditor   http://127.0.0.1:${port}/\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp\nLogs     ${await realpath(folder)}/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
   );
   expect(
     running
@@ -497,13 +500,14 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     expect(await response).toEqual([200, 'Completed before shutdown']);
     expect(await running.exited).toBe(0);
     expect(running.output()).toEqual({
-      stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/fresh/charts (1 chart)\nEditor   http://127.0.0.1:${port}/\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
+      stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   ${await realpath(folder)}/fresh/charts (1 chart)\nEditor   http://127.0.0.1:${port}/\nMCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp\nLogs     ${await realpath(folder)}/fresh/.openstudio/logs\nOnly this computer can connect. Press Ctrl+C to stop.\n`,
       stderr: '',
     });
     expect((await listen(port)).port).toBe(port);
     expect((await readdir(join(folder, 'fresh/.openstudio'))).sort()).toEqual([
       '.gitignore',
       'library.json',
+      'logs',
       'thumbs',
       'tmp',
       'token',
@@ -655,7 +659,7 @@ test.each([
   const { port } = running;
   const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
   expect(running.output()).toEqual({
-    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (1 chart)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
+    stdout: `OpenStudio ${APP_VERSION}, local mode\nCharts   /host/Charts/charts (1 chart)\nEditor   http://127.0.0.1:${port}/${tokenFlag ? `?token=${token} (container port; use the host port you mapped)` : ''}\n${tokenFlag ? `MCP      http://127.0.0.1:${port}/mcp\nclaude mcp add --transport http openstudio http://127.0.0.1:${port}/mcp --header "Authorization: Bearer ${token}"` : 'MCP needs --token in Docker.'}\nLogs     /host/Charts/.openstudio/logs\nThe container listens on all its interfaces. A -p 127.0.0.1:<host-port>:${port} mapping keeps it on this computer. Press Ctrl+C to stop.\n`,
     stderr: '',
   });
 });
@@ -689,4 +693,62 @@ test('a probed port taken before spawn retries on another port and serves the in
       stderr: '',
     },
   ]);
+});
+
+test.each([undefined, 'secret-token'])('startup advertises MCP and logs (token=%s)', (token) => {
+  expect(
+    startLines({ version: '1.2.3', folder: '/author', charts: 1, port: 43210, token }),
+  ).toEqual([
+    'OpenStudio 1.2.3, local mode',
+    'Charts   /author/charts (1 chart)',
+    `Editor   http://127.0.0.1:43210/${token ? '?token=secret-token' : ''}`,
+    'MCP      http://127.0.0.1:43210/mcp',
+    `claude mcp add --transport http openstudio http://127.0.0.1:43210/mcp${token ? ' --header "Authorization: Bearer secret-token"' : ''}`,
+    'Logs     /author/.openstudio/logs',
+    'Only this computer can connect. Press Ctrl+C to stop.',
+  ]);
+});
+
+test.each([false, true])('Docker exposes MCP only with token (token=%s)', async (tokenFlag) => {
+  const folder = await temp();
+  const running = await launchAvailable(folder, await assetsIn(folder), {
+    token: tokenFlag,
+    env: { OPENSTUDIO_DOCKER: '1' },
+  });
+  const token = await readFile(join(folder, '.openstudio/token'), 'utf8');
+  const response = await fetch(`http://127.0.0.1:${running.port}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  expect(response.status).toBe(tokenFlag ? 200 : 404);
+  if (tokenFlag)
+    expect((await response.json()).result.tools.map((tool: { name: string }) => tool.name)).toEqual(
+      [
+        'list_chart_types',
+        'list_charts',
+        'read_chart',
+        'create_chart',
+        'change_chart',
+        'replace_data',
+        'list_operations',
+        'compute_rows',
+        'check_chart',
+        'render_chart',
+      ],
+    );
+  const origin = `http://127.0.0.1:${running.port}`;
+  const exchange = tokenFlag
+    ? await fetch(`${origin}/?token=${token}`, { redirect: 'manual' })
+    : undefined;
+  if (exchange) expect(exchange.status).toBe(303);
+  const editor = await fetch(`${origin}/`, {
+    headers: exchange ? { cookie: exchange.headers.get('set-cookie') ?? '' } : {},
+  });
+  expect([editor.status, (await editor.text()).includes('Editor')]).toEqual([200, true]);
+  expect(running.output().stdout.includes('MCP needs --token in Docker.')).toBe(!tokenFlag);
 });
