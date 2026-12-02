@@ -39,6 +39,7 @@ export const WONT_EXPOSE: readonly OperationName[] = [
   'published.turnOffGetTheData',
   'data.editSource',
   'data.replaceData',
+  'data.importOpenData',
   'data.setCells',
   'data.insertRows',
   'data.deleteRows',

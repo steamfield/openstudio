@@ -35,6 +35,7 @@ import {
   readRows,
   readString,
 } from './define';
+import { defineImportOpenData } from './import-open-data';
 import { type AnyOperationDef, OperationInputError, OperationRefusedError } from './types';
 
 const FIELD_TYPES = ['text', 'number', 'date'] as const;
@@ -177,6 +178,7 @@ function setColumnType(project: StudioProject, change: ColumnTypeChange): Studio
 
 /** Every operation in this area, in the order the registry lists them. */
 export const dataOperations = [
+  defineImportOpenData(readReplacement),
   defineOperation({
     name: 'data.editSource',
     callInput: callInput<{ source: DataRow[]; sourceFields?: StudioProject['sourceFields'] }>(),
