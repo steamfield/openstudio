@@ -1,7 +1,10 @@
 import type { CompileOptions } from '@opendata-ai/openchart-core';
+import { validateSpec } from '@opendata-ai/openchart-engine';
 import type { StudioProject } from '../project';
-import { chartOf, mapOf } from '../spec-kind';
-import type { PaletteFlag } from '../theme/checks';
+import { chartOf, mapOf, tableOf } from '../spec-kind';
+import { type PaletteFlag, paletteFlags } from '../theme/checks';
+import { chartReport } from './chart';
+import { mapReport, tableReport } from './table-map';
 
 export type MeasureText = NonNullable<CompileOptions['measureText']>;
 
@@ -60,14 +63,43 @@ export interface SizeReport {
   map?: { regions: number; warnings: string[] };
 }
 
-/** Phase 1 placeholder; the report lane supplies layout facts. */
+/** Compile independent layouts without changing the project. Refusals become report failures. */
 export function renderReport(
   project: StudioProject,
-  _sizes: readonly ReportSize[],
-  _measure?: MeasureText,
+  sizes: readonly ReportSize[],
+  measure?: MeasureText,
 ): RenderReport {
-  let kind: RenderReport['kind'] = 'table';
-  if (chartOf(project.spec)) kind = 'chart';
-  if (mapOf(project.spec)) kind = 'map';
-  return { kind, estimated: true, sizes: [], paletteFlags: [], fallbackFonts: [] };
+  const chart = chartOf(project.spec);
+  const table = tableOf(project.spec);
+  const map = mapOf(project.spec);
+  const report: RenderReport = {
+    kind: chart ? 'chart' : map ? 'map' : 'table',
+    estimated: measure === undefined,
+    sizes: [],
+    paletteFlags: [],
+    fallbackFonts: [],
+  };
+  let problems: string[] = [];
+  try {
+    problems = validateSpec(project.spec).errors.map(({ message }) => message);
+    if (problems.length) {
+      report.failure = { message: problems[0], problems };
+      return report;
+    }
+    if (chart) report.paletteFlags = paletteFlags(chart.theme?.colors);
+    const compiled = sizes.map((size) => {
+      if (chart) return chartReport(chart, size, measure);
+      if (table) return tableReport(table, size, measure);
+      if (map) return mapReport(map, size, measure);
+      throw new Error('Unsupported visualization kind.');
+    });
+    report.sizes = compiled.map(({ report }) => report);
+    report.altText = compiled.find(({ report }) => report.size.id === 'chart')?.altText;
+  } catch (error) {
+    report.failure = {
+      message: error instanceof Error ? error.message : String(error),
+      problems,
+    };
+  }
+  return report;
 }
