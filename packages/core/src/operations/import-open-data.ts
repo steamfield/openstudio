@@ -1,5 +1,7 @@
 /** Imports an accepted OpenData plan as one edit, including provenance and source credit. */
 import type { ImportedData } from '../document';
+import { tableProject } from '../new-chart';
+import { replacedSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
 import { callInput, defineOperation, readObject, readString } from './define';
@@ -40,8 +42,39 @@ export function defineImportOpenData(
     callInput: callInput<ImportOpenDataInput>(),
     parse,
     label: () => 'Use OpenData data',
-    run: () => {
-      throw new Error('Not implemented: data.importOpenData');
+    run: (project, { imported, mapping, origin, credit }) => {
+      const hasColumns = project.source.some((row) =>
+        Object.keys(row).some(
+          (key) => key !== project.sourceKey && project.sourceFields?.[key]?.role !== 'identity',
+        ),
+      );
+      const replacement = hasColumns
+        ? replacedSource(project, imported, mapping)
+        : { project: importedTable(project, imported) };
+      const next = replacement.project;
+      const accepted = {
+        ...next,
+        dataOrigin: origin,
+        spec: { ...next.spec, chrome: { ...next.spec.chrome, source: credit } },
+      };
+      return replacement.notice === undefined
+        ? accepted
+        : { project: accepted, notice: replacement.notice };
     },
   });
+}
+
+/** A pending table takes every imported column, keeping its title and theme snapshot. */
+function importedTable(project: StudioProject, imported: ImportedData): StudioProject {
+  const table = tableProject(imported);
+  return {
+    ...table,
+    ...(project.theme && { theme: project.theme }),
+    spec: {
+      ...table.spec,
+      theme: project.spec.theme,
+      watermark: project.spec.watermark,
+      chrome: { ...table.spec.chrome, title: project.spec.chrome?.title },
+    },
+  };
 }

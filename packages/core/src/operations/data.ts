@@ -239,7 +239,8 @@ export const dataOperations = [
     parse: readReplacement,
     label: () => 'Replace data',
     run: (project, { imported, mapping }) => {
-      const { project: replaced, notice } = replacedSource(project, imported, mapping);
+      const { dataOrigin: _origin, ...withoutOrigin } = project;
+      const { project: replaced, notice } = replacedSource(withoutOrigin, imported, mapping);
       return notice === undefined ? replaced : { project: replaced, notice };
     },
   }),
