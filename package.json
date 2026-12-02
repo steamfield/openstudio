@@ -23,6 +23,7 @@
   "devDependencies": {
     "@openstudio/core": "workspace:*",
     "@biomejs/biome": "catalog:",
+    "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/d3-dsv": "catalog:",
