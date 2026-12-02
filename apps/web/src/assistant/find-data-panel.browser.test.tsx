@@ -2,7 +2,7 @@
 import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../app/App';
 import { parseAppRoute } from '../app/routes';
-import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from '../opendata/connect';
+import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from '../opendata/connect-names';
 import { openStore } from '../store/open-store';
 import { WARM_ASSISTANT_TIMEOUT, warmAssistantPanel } from '../test/assistant';
 import { holdAutosave } from '../test/autosave';

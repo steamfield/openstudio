@@ -1,11 +1,7 @@
 /** OpenData's PKCE handoff. Only the verifier and single-use code enter session storage. */
 import { openDataApiUrl } from './client';
+import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect-names';
 import { CONNECT_DENIED_COPY } from './copy';
-
-export const CONNECT_SESSION = 'openstudio-opendata-connect';
-export const CONNECT_CALLBACK = 'openstudio-opendata-callback';
-export const CONNECT_CHANNEL = 'openstudio-opendata-';
-export const CONNECT_RESUME = 'openstudio-opendata-resume';
 
 export class ConnectError extends Error {
   name = 'ConnectError';

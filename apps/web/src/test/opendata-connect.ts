@@ -5,7 +5,7 @@ import {
   CONNECT_CHANNEL,
   CONNECT_RESUME,
   CONNECT_SESSION,
-} from '../opendata/connect';
+} from '../opendata/connect-names';
 import { FIND_REQUEST, OD_KEY } from './find-data';
 
 export const CONNECT_EMAIL = 'author@example.com';

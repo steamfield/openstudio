@@ -1,5 +1,5 @@
 /** Returns only the authorization query to the originating OpenStudio surface. */
-import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect';
+import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect-names';
 
 const status = document.querySelector<HTMLElement>('[role="status"]')!;
 const returnLink = document.querySelector<HTMLAnchorElement>('a')!;

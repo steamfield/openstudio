@@ -4,9 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OpenDataKeyLine } from '../assistant/keys/vault';
 import { readSessionItem } from '../shared/session-storage';
 import {
-  CONNECT_CALLBACK,
-  CONNECT_RESUME,
-  CONNECT_SESSION,
   ConnectDeniedError,
   ConnectError,
   type ConnectedOpenData,
@@ -15,6 +12,7 @@ import {
   connectInThisTab,
   finishConnectInThisTab,
 } from './connect';
+import { CONNECT_CALLBACK, CONNECT_RESUME, CONNECT_SESSION } from './connect-names';
 import type { FindDataRequest } from './request';
 
 export type ConnectResume =
@@ -127,11 +125,11 @@ export function useConnectOpenData(options: ConnectOptions) {
       setError(undefined);
       return;
     }
-    const { KeyStorageError } = await import('../assistant/keys/vault');
+    const refusal = (await import('./connect-keys')).storageRefusal(cause);
     if (
       !(
         cause instanceof ConnectError ||
-        cause instanceof KeyStorageError ||
+        refusal !== undefined ||
         cause instanceof TypeError ||
         cause instanceof DOMException
       )
@@ -141,25 +139,16 @@ export function useConnectOpenData(options: ConnectOptions) {
       });
     }
     setError(
-      cause instanceof ConnectError || cause instanceof KeyStorageError
+      cause instanceof ConnectError
         ? cause.message
-        : 'OpenData could not connect. Try again.',
+        : (refusal ?? 'OpenData could not connect. Try again.'),
     );
   }, []);
   const accept = useCallback(
     async (result: ConnectedOpenData, resume?: ConnectResume) => {
-      const { keepOpenDataKey, rememberAllowed, KeyStorageError } = await import(
-        '../assistant/keys/vault'
-      );
-      const remember = rememberAllowed(location.hostname);
-      let kept: OpenDataKeyLine;
-      try {
-        kept = await keepOpenDataKey(result.key, { remember, email: result.email });
-      } catch (cause) {
-        if (!(cause instanceof KeyStorageError)) throw cause;
-        kept = await keepOpenDataKey(result.key, { remember: false, email: result.email });
-        await showError(cause);
-      }
+      const { keepConnectedKey } = await import('./connect-keys');
+      const { kept, refusal } = await keepConnectedKey(result.key, result.email);
+      if (refusal) await showError(refusal);
       setLine(metadataFor(kept));
       setSuccess(`Connected to OpenData as ${result.email}`);
       await latest.current.onConnected(resume);
@@ -169,7 +158,7 @@ export function useConnectOpenData(options: ConnectOptions) {
   useEffect(() => {
     async function finish() {
       if (readSessionItem(CONNECT_CALLBACK) === null) {
-        setLine(metadataFor(await (await import('../assistant/keys/vault')).getOpenDataKey()));
+        setLine(metadataFor(await (await import('./connect-keys')).readConnectedKey()));
         return;
       }
       const saved = sessionStorage.getItem(CONNECT_RESUME);
@@ -247,14 +236,14 @@ export function useConnectOpenData(options: ConnectOptions) {
   }
   async function disconnect() {
     setError(undefined);
-    const { forgetOpenDataKey, KeyStorageError } = await import('../assistant/keys/vault');
+    const { forgetConnectedKey, storageRefusal } = await import('./connect-keys');
     try {
-      await forgetOpenDataKey();
+      await forgetConnectedKey();
       setLine(null);
       setSuccess(undefined);
       return true;
     } catch (cause) {
-      if (!(cause instanceof KeyStorageError))
+      if (storageRefusal(cause) === undefined)
         console.error('OpenData disconnect failed unexpectedly.', {
           errorClass: cause instanceof Error ? cause.name : typeof cause,
         });
@@ -275,7 +264,7 @@ export function useConnectOpenData(options: ConnectOptions) {
     sameTab,
     disconnect,
     refresh: async () => {
-      const kept = await (await import('../assistant/keys/vault')).getOpenDataKey();
+      const kept = await (await import('./connect-keys')).readConnectedKey();
       setLine(metadataFor(kept));
       if (kept) {
         setError(undefined);

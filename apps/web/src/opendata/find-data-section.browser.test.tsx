@@ -24,7 +24,7 @@ import {
   savedOpenDataReturn,
 } from '../test/opendata-connect';
 import { renderStudio } from '../test/studio';
-import { CONNECT_RESUME } from './connect';
+import { CONNECT_RESUME } from './connect-names';
 import {
   EXAMPLE_SEARCHES,
   LAST_FREE_SEARCH_COPY,

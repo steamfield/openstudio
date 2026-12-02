@@ -4,7 +4,7 @@ import { type JSX, useEffect, useRef, useState, useSyncExternalStore } from 'rea
 import { LazySurface } from '../app/LazySurface';
 import { useKeyPresent } from '../assistant/key-present';
 import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
-import { CONNECT_CALLBACK } from '../opendata/connect';
+import { CONNECT_CALLBACK } from '../opendata/connect-names';
 import { readSessionItem } from '../shared/session-storage';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';

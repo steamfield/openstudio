@@ -9,15 +9,8 @@ import {
   savedOpenDataReturn,
   watchConnectConsole,
 } from '../test/opendata-connect';
-import {
-  CONNECT_CALLBACK,
-  CONNECT_CHANNEL,
-  CONNECT_SESSION,
-  ConnectError,
-  connectInPopup,
-  connectInThisTab,
-  finishConnectInThisTab,
-} from './connect';
+import { ConnectError, connectInPopup, connectInThisTab, finishConnectInThisTab } from './connect';
+import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect-names';
 
 afterEach(() => sessionStorage.clear());
 
