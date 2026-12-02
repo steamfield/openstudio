@@ -6,7 +6,7 @@ import type { OperationName } from '@openstudio/core/operations/types';
 import { lineStyleOf, lineWidthOf } from '@openstudio/core/refine/readers';
 import { seriesNames } from '@openstudio/core/series-style';
 import { useEditor } from '../../../editor/EditorProvider';
-import { Field, NumberField, Section, Segmented } from '../../../ui';
+import { Field, NumberField, Section, Segmented, Select } from '../../../ui';
 import { LINE_STYLE_OPTIONS } from './chart-options';
 
 /** Shows per-series settings, or one width for an ungrouped line. @throws Error When chart observations cannot be resolved. */
@@ -100,7 +100,7 @@ function SeriesLine({ chart, name }: { chart: ChartSpec; name: string }) {
   const ref = formatRef({ kind: 'series', name });
   return (
     <Field label={name}>
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <div className="w-16 shrink-0">
           <NumberField
             label={`${name} line width`}
@@ -116,15 +116,16 @@ function SeriesLine({ chart, name }: { chart: ChartSpec; name: string }) {
             }}
           />
         </div>
-        <Segmented
-          compact
-          label={`${name} line style`}
-          options={LINE_STYLE_OPTIONS}
-          value={lineStyleOf(chart, name)}
-          onChange={(lineStyle) =>
-            apply({ name: 'lines.setSeriesStyle', input: { ref, lineStyle } })
-          }
-        />
+        <div className="min-w-0 flex-1">
+          <Select
+            label={`${name} line style`}
+            options={LINE_STYLE_OPTIONS}
+            value={lineStyleOf(chart, name)}
+            onChange={(lineStyle) =>
+              apply({ name: 'lines.setSeriesStyle', input: { ref, lineStyle } })
+            }
+          />
+        </div>
       </div>
     </Field>
   );

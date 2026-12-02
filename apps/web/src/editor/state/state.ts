@@ -189,6 +189,9 @@ export interface EditorState {
   notice: EditorNotice | null;
 }
 
+/** The narrowest and widest preview width, in pixels, that the canvas toolbar accepts. */
+export const PREVIEW_WIDTH_RANGE = { min: 280, max: 1600 } as const;
+
 /** The editor before a chart is read: the revenue sample on Visualize, Refine, at 768px. */
 export function initialEditorState(): EditorState {
   return {

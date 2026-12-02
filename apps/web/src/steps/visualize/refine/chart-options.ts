@@ -41,7 +41,7 @@ export const PLACEMENT_OPTIONS: readonly SegmentedOption<'adaptive' | 'inside' |
   { value: 'outside', label: 'Outside' },
 ];
 /** Series stroke patterns, including authored dotted lines. @throws Never. */
-export const LINE_STYLE_OPTIONS: readonly SegmentedOption<'solid' | 'dashed' | 'dotted'>[] = [
+export const LINE_STYLE_OPTIONS: readonly SelectOption<'solid' | 'dashed' | 'dotted'>[] = [
   { value: 'solid', label: 'Solid' },
   { value: 'dashed', label: 'Dashed' },
   { value: 'dotted', label: 'Dotted' },

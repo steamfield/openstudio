@@ -22,7 +22,7 @@ Choose one of eight sample documents, paste CSV/TSV, open a local file, or impor
 
 Plain document and delimited imports accept at most 5 MB, including normalized row expansion, and 20,000 rows. Studio project backups accept 20 MB to accommodate the source plus prepared document. Headers must be unique and nonempty, and row lengths must match. Quoted delimiters, escaped quotes and newlines work; malformed quoting is rejected before parsing. Leading-zero identifiers remain text. Dates require valid ISO calendar dates or timezone-qualified timestamps.
 
-CSV/TSV rows receive unique persistent keys. Explicit type corrections are saved in field metadata; internal identity fields remain out of ordinary data controls. Blank cells remain missing observations. Edit source values or field types in the grid with **Data view** set to **Source data**. Preparation and the visualization are recomputed from those source rows. **Download source CSV** saves the source rows, and **Download plotted CSV** saves the rows the visualization plots, after any preparation.
+CSV/TSV rows receive unique persistent keys. Explicit type corrections are saved in field metadata; internal identity fields remain out of ordinary data controls. Blank cells remain missing observations. Edit source values or field types in the grid with **Data view** set to **Source data**. Preparation and the visualization are recomputed from those source rows. **Download** saves either the source rows or the rows the visualization plots after any preparation (**Prepared data**), as CSV or JSON.
 
 ## Prepare and replace
 
@@ -74,12 +74,12 @@ Suggestions on the Chart type tab use chosen field roles and deterministic rules
 | --- | --- |
 | Document menu → **Download project** | A version 2 `.studio.json` with the source rows and metadata, recipe, chart type, OpenChart spec and published-data policy |
 | Document menu → **View JSON** → **Download JSON** | The OpenChart spec and the data it uses |
-| Data step → **Download source CSV** | Complete source rows |
+| Data step → **Download** → **Source data as CSV** or **as JSON** | Complete source rows |
 | Publish step → **Download data** | The published columns from all prepared rows, independent of the year preview and table pagination |
-| Publish step → **Image**, then **Export image** with SVG, PNG or JPG | The previewed chart or map, drawn off-screen at the chosen size, scale and background, optionally without title and footer |
+| Publish step → **Image**, then **Export image** with SVG, PNG, JPG or WebP | The previewed chart or map, drawn off-screen at the chosen size, scale and background, optionally without title and footer |
 | Publish step → **Image**, then **Export image** with PNG or SVG, for a table | The table's first page in the spec's sort, with no reader search or sort, at the preview width at 2x; below 400 px only the priority 1 columns, because OpenStudio composes tables with `mobileLayout` `priority` |
 
-Tables export PNG or SVG; Download data exports CSV. The image holds the table's first page, sorted as the spec sorts it and without any search. Image defaults to Chart size at the preview width and 2x PNG. SVG is vector, so scale applies only to PNG and JPG. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
+Tables export PNG or SVG; Download data exports CSV. The image holds the table's first page, sorted as the spec sorts it and without any search. Image defaults to Chart size at the preview width and 2x PNG. SVG is vector, so scale applies only to PNG, JPG and WebP. WebP keeps a transparent background; browsers that can't encode it (Safari) show it disabled. Choosing a size with its own width also sets the preview to that width. All supported documents can be downloaded as JSON. The JSON dialog is optional; it reads and writes the same `VizSpec` used by OpenChart library consumers.
 
 By default, the CSV from Publish includes the columns the chart reads. Publish lists the columns and row count, along with any columns held back from the download.
 

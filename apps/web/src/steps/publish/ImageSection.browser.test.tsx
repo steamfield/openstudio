@@ -6,6 +6,7 @@ import { revenueSpec } from '@openstudio/core/samples/patterns';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { downloadImageFile, measureImage } from '../../editor/commands/image-export';
 import { openThemeStore } from '../../store/open-theme-store';
+import { choose, select as sizeSelect } from '../../test/data-step';
 import { captureProjectDownload, RENDERED_DOWNLOAD } from '../../test/document-menu';
 import { pressChoice, typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -16,6 +17,11 @@ function imageButton(studio: Studio) {
   return studio
     .getByRole('group', { name: 'Image', exact: true })
     .getByRole('button', { name: 'Export image', exact: true });
+}
+/** Checks the caption under Export image: the exported pixels, then the file name. */
+async function expectCaption(scope: Pick<Studio, 'getByText'>, name: string, size: string) {
+  await expect.element(scope.getByText(size, { exact: true })).toBeVisible();
+  await expect.element(scope.getByText(name, { exact: true })).toBeVisible();
 }
 function captureImages() {
   const files: { name: string; blob: Promise<Blob> }[] = [];
@@ -50,12 +56,8 @@ const notes: ChartSpec = {
 test('Social card PNG at 2x includes notes and downloads at the captioned size', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(notes) });
   const files = captureImages();
-  await pressChoice(studio, 'Size', 'Social card');
-  await expect
-    .element(
-      studio.getByText('amazon-pulls-away-from-its-peers.png · 2400 by 1260 px', { exact: true }),
-    )
-    .toBeVisible();
+  await choose(studio, 'Size', 'Social card');
+  await expectCaption(studio, 'amazon-pulls-away-from-its-peers.png', '2400 by 1260 px');
   await imageButton(studio).click();
   await expect
     .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
@@ -76,13 +78,7 @@ test('Social card PNG at 2x includes notes and downloads at the captioned size',
     .split(' ')
     .map(Number);
   expect([width, height]).toEqual([1200, 630]);
-  await expect
-    .element(
-      studio.getByText(`amazon-pulls-away-from-its-peers.svg · ${width} by ${height} px`, {
-        exact: true,
-      }),
-    )
-    .toBeVisible();
+  await expectCaption(studio, 'amazon-pulls-away-from-its-peers.svg', `${width} by ${height} px`);
   for (const name of ['1x', '2x', '3x'])
     await expect
       .element(
@@ -165,14 +161,14 @@ const table: TableSpec = {
 test('Table SVG contains every first-page cell and unavailable formats and heights explain why', async () => {
   const studio = await renderStudio({ hash: '#/publish', project: newProject(table) });
   await expect.element(studio.getByRole('radio', { name: 'JPG', exact: true })).toBeDisabled();
+  await sizeSelect(studio, 'Size').click();
+  const sizes = studio.getByRole('listbox');
+  for (const name of ['Chart size', 'Phone', 'Tablet', 'Desktop', 'Custom width'])
+    await expect.element(sizes.getByRole('option', { name, exact: true })).toBeEnabled();
   for (const name of ['Social card', 'Square'])
-    await expect
-      .element(
-        studio
-          .getByRole('radiogroup', { name: 'Size', exact: true })
-          .getByRole('radio', { name, exact: true }),
-      )
-      .toBeDisabled();
+    await expect.element(sizes.getByRole('option', { name, exact: true })).toBeDisabled();
+  await studio.userEvent.keyboard('{Escape}');
+  await expect.element(sizes).not.toBeInTheDocument();
   await expect
     .element(studio.getByText('Tables export as PNG or SVG.', { exact: true }))
     .toBeVisible();
@@ -196,9 +192,7 @@ test('Table SVG contains every first-page cell and unavailable formats and heigh
   const [, , width, height] = (svg.documentElement.getAttribute('viewBox') ?? '')
     .split(' ')
     .map(Number);
-  await expect
-    .element(studio.getByText(`first-page.svg · ${width} by ${height} px`, { exact: true }))
-    .toBeVisible();
+  await expectCaption(studio, 'first-page.svg', `${width} by ${height} px`);
   await pressChoice(studio, 'Format', 'PNG');
   const files = captureImages();
   await imageButton(studio).click();
@@ -210,7 +204,7 @@ test('Table SVG contains every first-page cell and unavailable formats and heigh
 
 test('An image uses the preview year changed after selecting its size', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
-  await pressChoice(studio, 'Size', 'Phone');
+  await choose(studio, 'Size', 'Phone');
   await pressChoice(studio, 'Format', 'SVG');
   const before = await exportedSvg(studio);
   const subtitle = (svg: Document) =>
@@ -229,7 +223,7 @@ test('An image uses the preview year changed after selecting its size', async ()
 
 test('Custom width measures its scale limit and JPG requires the theme background', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
-  await pressChoice(studio, 'Size', 'Custom width');
+  await choose(studio, 'Size', 'Custom width');
   await typeNumber(studio, 'Width', '4000');
   await expect
     .element(studio.getByText('Too large at 3x. Largest available: 2x', { exact: true }))
@@ -272,7 +266,7 @@ test('An off-screen measurement failure logs once and Export image retries the s
     ready.mockRestore();
     log.mockRestore();
   });
-  await pressChoice(studio, 'Size', 'Phone');
+  await choose(studio, 'Size', 'Phone');
   await expect
     .element(studio.getByRole('alert'))
     .toHaveTextContent('The image could not be made. Try again.');
@@ -300,7 +294,7 @@ test('A pending measurement keeps the previous caption and a new option cancels 
   const studio = await renderStudio({ hash: '#/publish' });
   await expect.element(imageButton(studio)).toBeEnabled();
   const section = studio.getByRole('group', { name: 'Image', exact: true });
-  const caption = section.getByText(/^amazon-pulls-away-from-its-peers.png ·/);
+  const caption = section.getByText(/^\d+ by \d+ px$/);
   const previous = (await caption.findElement()).textContent;
   const hosts: Node[] = [];
   const append = document.body.append.bind(document.body);
@@ -317,16 +311,12 @@ test('A pending measurement keeps the previous caption and a new option cancels 
     log.mockRestore();
     appendSpy.mockRestore();
   });
-  await pressChoice(studio, 'Size', 'Phone');
+  await choose(studio, 'Size', 'Phone');
   await expect.element(caption).toHaveTextContent(previous ?? 'missing caption');
   await expect.element(imageButton(studio)).toBeDisabled();
   ready.mockRestore();
-  await pressChoice(studio, 'Size', 'Social card');
-  await expect
-    .element(
-      section.getByText('amazon-pulls-away-from-its-peers.png · 2400 by 1260 px', { exact: true }),
-    )
-    .toBeVisible();
+  await choose(studio, 'Size', 'Social card');
+  await expectCaption(section, 'amazon-pulls-away-from-its-peers.png', '2400 by 1260 px');
   expect(log.mock.calls).toEqual([]);
   expect(hosts.map((host) => host.isConnected)).toEqual([false, false]);
 });
@@ -378,7 +368,7 @@ test('Cancelling or timing out a draw releases its off-screen host', async () =>
 test('A render error disables image export and replaces its caption with the reason', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
   const section = studio.getByRole('group', { name: 'Image', exact: true });
-  const caption = section.getByText(/^amazon-pulls-away-from-its-peers.png ·/);
+  const caption = section.getByText(/^\d+ by \d+ px$/);
   await expect.element(caption).toBeVisible();
   const bounds = SVGSVGElement.prototype.getBoundingClientRect;
   const broken = vi
@@ -406,7 +396,7 @@ test('Custom width is capped at 16384 and an oversized raster can still export S
     pagination: false,
   });
   const studio = await renderStudio({ hash: '#/publish', project });
-  await pressChoice(studio, 'Size', 'Custom width');
+  await choose(studio, 'Size', 'Custom width');
   await typeNumber(studio, 'Width', '20000');
   await expect
     .element(studio.getByRole('textbox', { name: 'Width', exact: true }))
@@ -421,9 +411,7 @@ test('Custom width is capped at 16384 and an oversized raster can still export S
     .split(' ')
     .map(Number);
   expect(width).toBe(16384);
-  await expect
-    .element(studio.getByText(`first-page.svg · ${width} by ${height} px`, { exact: true }))
-    .toBeVisible();
+  await expectCaption(studio, 'first-page.svg', `${width} by ${height} px`);
   await expect(
     downloadImageFile(
       project,
@@ -480,7 +468,7 @@ test('Leaving a chart with image fonts pending downloads nothing and shows no no
 
 test('Changing to an oversized width keeps Export disabled until the current measurement finishes', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
-  await pressChoice(studio, 'Size', 'Custom width');
+  await choose(studio, 'Size', 'Custom width');
   await pressChoice(studio, 'Scale', '3x');
   await expect.element(imageButton(studio)).toBeEnabled();
   let release = () => {};
@@ -504,7 +492,7 @@ test('Changing to an oversized width keeps Export disabled until the current mea
 
 test('An oversized retry reports the scale limit instead of a generic image failure', async () => {
   const studio = await renderStudio({ hash: '#/publish' });
-  await pressChoice(studio, 'Size', 'Custom width');
+  await choose(studio, 'Size', 'Custom width');
   await pressChoice(studio, 'Scale', '3x');
   await expect.element(imageButton(studio)).toBeEnabled();
   const failure = new Error('Font readiness failed');
@@ -527,4 +515,93 @@ test('An oversized retry reports the scale limit instead of a generic image fail
     .toHaveTextContent('Too large at 3x. Largest available: 2x');
   expect(files).toEqual([]);
   expect(log.mock.calls).toEqual([['Image measurement failed.', failure]]);
+});
+
+test('Choosing an image size shows that width in the preview, and other image options leave it', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const width = studio.getByRole('textbox', { name: 'Width in pixels' });
+  const paper = await studio
+    .getByRole('region', { name: 'Chart preview', exact: true })
+    .findElement();
+  await expect.element(width).toHaveValue('768');
+
+  await choose(studio, 'Size', 'Phone');
+  await expect.element(width).toHaveValue('320');
+  await expect.poll(() => paper.getBoundingClientRect().width).toBe(320);
+  await width.fill('600');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(width).toHaveValue('600');
+  await pressChoice(studio, 'Format', 'SVG');
+  await pressChoice(studio, 'Background', 'Transparent');
+  await expect.element(width).toHaveValue('600');
+
+  await choose(studio, 'Size', 'Desktop');
+  await expect.element(width).toHaveValue('1280');
+  await choose(studio, 'Size', 'Custom width');
+  await typeNumber(studio, 'Width', '500');
+  await expect.element(width).toHaveValue('500');
+  await expect.poll(() => paper.getBoundingClientRect().width).toBe(500);
+  await typeNumber(studio, 'Width', '4000');
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Width', exact: true }))
+    .toHaveValue('4000');
+  await expect.element(width).toHaveValue('500');
+});
+
+test('WebP downloads a transparent image at the captioned size', async () => {
+  const studio = await renderStudio({ hash: '#/publish' });
+  const files = captureImages();
+  await pressChoice(studio, 'Format', 'WebP');
+  await pressChoice(studio, 'Background', 'Transparent');
+  await choose(studio, 'Size', 'Social card');
+  await expectCaption(studio, 'amazon-pulls-away-from-its-peers.webp', '2400 by 1260 px');
+  await imageButton(studio).click();
+  await expect
+    .poll(() => files.map(({ name }) => name), RENDERED_DOWNLOAD)
+    .toEqual(['amazon-pulls-away-from-its-peers.webp']);
+  await expect
+    .element(
+      studio
+        .getByRole('region', { name: 'Notification', exact: true })
+        .getByText('Your WebP export is ready.', { exact: true }),
+    )
+    .toBeVisible();
+  const blob = await files[0].blob;
+  const image = await createImageBitmap(blob);
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  const context = canvas.getContext('2d');
+  context?.drawImage(image, 0, 0);
+  expect({
+    type: blob.type,
+    width: image.width,
+    height: image.height,
+    cornerAlpha: context?.getImageData(0, 0, 1, 1).data[3],
+  }).toEqual({ type: 'image/webp', width: 2400, height: 1260, cornerAlpha: 0 });
+  image.close();
+});
+
+test('a browser that cannot encode WebP disables it and says why', async () => {
+  const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+  // Safari's canvas answers a WebP request with a PNG.
+  const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (
+    this: HTMLCanvasElement,
+    type,
+    quality,
+  ) {
+    return toDataURL.call(this, type === 'image/webp' ? 'image/png' : type, quality);
+  });
+  onTestFinished(() => encode.mockRestore());
+  const studio = await renderStudio({ hash: '#/publish' });
+  const formats = studio.getByRole('radiogroup', { name: 'Format', exact: true });
+  for (const name of ['PNG', 'SVG', 'JPG'])
+    await expect.element(formats.getByRole('radio', { name, exact: true })).toBeEnabled();
+  await expect.element(formats.getByRole('radio', { name: 'WebP', exact: true })).toBeDisabled();
+  await expect
+    .element(
+      studio.getByText(
+        'This browser can’t save WebP. Use PNG, or open OpenStudio in Chrome, Edge or Firefox.',
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
 });

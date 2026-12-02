@@ -119,14 +119,7 @@ export const refineChecks: Partial<Record<OperationName, Check[]>> = {
   'lines.setInterpolation': [{ role: 'radio', name: 'Steps', value: true }],
   'lines.setPoints': [{ role: 'radio', name: 'None', value: true }],
   'lines.setWidth': [{ role: 'textbox', name: 'Line width', value: '0.5' }],
-  'lines.setSeriesStyle': [
-    {
-      role: 'radio',
-      name: 'Dashed',
-      scope: { role: 'radiogroup', name: /^Acme line style(?: |$)/ },
-      value: true,
-    },
-  ],
+  'lines.setSeriesStyle': [{ role: 'button', name: 'Dashed Acme line style', value: 'Dashed' }],
   'bars.setSpacing': [{ role: 'slider', name: 'Bar spacing', value: '0' }],
   'mark.setStack': [{ role: 'radio', name: 'Stacked', value: true }],
   'colors.setByValue': [

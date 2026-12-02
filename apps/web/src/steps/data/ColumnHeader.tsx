@@ -15,11 +15,21 @@ import { columnSummary } from '@openstudio/core/reading/column-summary';
 import { readColumn } from '@openstudio/core/reading/detect';
 import { formatLabel } from '@openstudio/core/reading/format-label';
 import type { ColumnFormat, ColumnReading } from '@openstudio/core/reading/types';
-import { type JSX, useMemo, useState } from 'react';
-import { useEditor } from '../../editor/EditorProvider';
+import { type JSX, useState } from 'react';
 import { Badge, Button, HoverCard, Icon, type IconName } from '../../ui';
 import { ColumnMenu } from './ColumnMenu';
 import { RenameColumnDialog } from './RenameColumnDialog';
+
+/** What a column's header shows, read once from the column's current values by {@link readHeader}. */
+export interface HeaderReading {
+  current: ColumnFormat;
+  texts: string[];
+  reading: ColumnReading;
+  samples: string[];
+  summary: string[];
+  /** The format label: the plain type, a format, or what a text column nearly reads as. */
+  label: string;
+}
 
 /** Props for {@link ColumnHeader}. */
 export interface ColumnHeaderProps {
@@ -27,10 +37,10 @@ export interface ColumnHeaderProps {
   column: string;
   /** The column's field type. */
   type: FieldType;
-  /** The column's stored reading format (`project.columns[column].format`); absent for today's strict reading. */
-  format?: ColumnFormat;
-  /** Every source row, in source order, so the header can find sample values and what a text column nearly reads as. */
-  rows: readonly DataRow[];
+  /** The column read from every source row, from {@link readHeader}. */
+  header: HeaderReading;
+  /** Whether the project hides the column from the chart and readers; the grid sizes its header row from the same value. */
+  hidden: boolean;
   /**
    * Applies one operation, such as `data.setColumnType`, as one undo step; false when it is
    * refused, and the notice row says why.
@@ -90,10 +100,35 @@ function headerLabel(type: FieldType, format: ColumnFormat, reading: ColumnReadi
   return formatLabel(format, type, nearMiss && { ...nearMiss, total: reading.total });
 }
 
-/** Whether the open project marks `column` hidden, read from the editor's current project. */
-function useColumnHidden(column: string): boolean {
-  const { state } = useEditor();
-  return state.history.present.columns?.[column]?.hidden === true;
+/**
+ * Reads `column` from every row for its header: the format, the values as written, the reading,
+ * the first values, the summary and the format label.
+ * @throws Never.
+ */
+export function readHeader(
+  rows: readonly DataRow[],
+  column: string,
+  type: FieldType,
+  format: ColumnFormat | undefined,
+): HeaderReading {
+  const current = columnFormat(type, format);
+  const texts = rows.map((row) => cellText(row[column], current));
+  const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
+  const summary = columnSummary(
+    type,
+    rows.map((row) => row[column]),
+    texts,
+  );
+  const reading = readColumn(column, texts);
+  return { current, texts, reading, samples, summary, label: headerLabel(type, current, reading) };
+}
+
+/**
+ * Whether a header shows a line under its button: a format label beyond the plain type, or the
+ * Hidden marker. The grid makes its header row taller when any column does.
+ */
+export function hasSubline(header: HeaderReading, type: FieldType, hidden: boolean): boolean {
+  return hidden || header.label !== PLAIN_LABELS[type];
 }
 
 /**
@@ -103,24 +138,12 @@ function useColumnHidden(column: string): boolean {
 export function ColumnHeader({
   column,
   type,
-  format,
-  rows,
+  header,
+  hidden,
   onApply,
 }: ColumnHeaderProps): JSX.Element {
-  const { current, texts, reading, samples, summary } = useMemo(() => {
-    const current = columnFormat(type, format);
-    const texts = rows.map((row) => cellText(row[column], current));
-    const samples = texts.filter((text) => text !== '').slice(0, SAMPLE_COUNT);
-    const summary = columnSummary(
-      type,
-      rows.map((row) => row[column]),
-      texts,
-    );
-    return { current, texts, reading: readColumn(column, texts), samples, summary };
-  }, [rows, column, type, format]);
-  const hidden = useColumnHidden(column);
+  const { current, texts, reading, samples, summary, label } = header;
   const [renaming, setRenaming] = useState(false);
-  const label = headerLabel(type, current, reading);
   const trigger = (
     <HoverCard
       content={<HeaderCard label={label} summary={summary} samples={samples} type={type} />}
@@ -147,17 +170,18 @@ export function ColumnHeader({
         />
       </div>
       <RenameColumnDialog column={column} isOpen={renaming} onClose={() => setRenaming(false)} />
-      {/* Always drawn, so every header has the same height and the rule under them lines up. */}
-      <div
-        className={
-          type === 'number'
-            ? 'flex min-h-4 items-center justify-end gap-2 px-3'
-            : 'flex min-h-4 items-center gap-2 px-3'
-        }
-      >
-        {label !== PLAIN_LABELS[type] && <span className="type-caption text-muted">{label}</span>}
-        {hidden && <Badge>Hidden</Badge>}
-      </div>
+      {hasSubline(header, type, hidden) && (
+        <div
+          className={
+            type === 'number'
+              ? 'flex min-h-4 items-center justify-end gap-2 px-3'
+              : 'flex min-h-4 items-center gap-2 px-3'
+          }
+        >
+          {label !== PLAIN_LABELS[type] && <span className="type-caption text-muted">{label}</span>}
+          {hidden && <Badge>Hidden</Badge>}
+        </div>
+      )}
     </div>
   );
 }

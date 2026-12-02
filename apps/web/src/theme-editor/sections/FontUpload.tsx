@@ -1,12 +1,12 @@
 import type { ThemeConfig } from '@opendata-ai/openchart-core';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { MAX_THEME_FONTS, themeFamilies } from '@openstudio/core/theme/files';
-import type { ThemeFont } from '@openstudio/core/theme/types';
+import type { StudioTheme, ThemeFont } from '@openstudio/core/theme/types';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { ThemeStore } from '../../store/theme-types';
-import { BUNDLED_CHART_FAMILIES } from '../../themes/fonts';
+import { CHART_FONT_CHOICES, RESERVED_UPLOAD_FAMILIES } from '../../themes/fonts';
 import { prepareFont } from '../../themes/theme-library';
-import { Button, Checkbox, Dropzone, Field, Select, TextField } from '../../ui';
+import { Button, Checkbox, Dropzone, Field, Select, type SelectOption, TextField } from '../../ui';
 import { themeFailure } from '../theme-failure';
 import type { ThemeSectionProps } from './types';
 
@@ -37,11 +37,19 @@ function fileFace(name: string) {
   return { family, weight, style };
 }
 export function fontFamilyError(family: string): string | undefined {
-  if (BUNDLED_CHART_FAMILIES.some((bundled) => bundled.toLowerCase() === family.toLowerCase()))
+  if (RESERVED_UPLOAD_FAMILIES.some((bundled) => bundled.toLowerCase() === family.toLowerCase()))
     return `“${family}” is a font OpenStudio already includes. Name the uploaded font differently.`;
   if (!/^[A-Za-z0-9_-](?:[A-Za-z0-9 _-]{0,62}[A-Za-z0-9_-])?$/.test(family))
     return 'Use 1 to 64 letters, numbers, spaces, underscores or hyphens, without leading or trailing spaces.';
   return undefined;
+}
+
+/** The bundled Font and Title font options, without any family the theme uploads its own faces for: that upload's option replaces it. */
+export function bundledFontOptions(theme: StudioTheme): SelectOption<string>[] {
+  const own = new Set(theme.fonts.map((font) => font.family.toLowerCase()));
+  return CHART_FONT_CHOICES.filter(({ label }) => !own.has(label.toLowerCase())).map(
+    ({ label, stack, kind }) => ({ value: stack, label, meta: kind }),
+  );
 }
 
 export function uploadedStack(family: string): string {

@@ -555,3 +555,50 @@ it('redoing an undone failed reply tells the next request its changes were kept'
     { role: 'assistant', content: KEPT_NOTE },
   ]);
 });
+
+it('New conversation clears the transcript and the model history but keeps the chart edits', async () => {
+  const second = title.exchanges.map(
+    (exchange) => () =>
+      sseResponse(
+        exchange.events.map(({ frame }) =>
+          frame
+            .replaceAll('Assistant title', 'Second title')
+            .replaceAll('Updated the title.', 'Updated again.'),
+        ),
+        exchange.status,
+      ),
+  );
+  const studio = await panel([...title.exchanges.map(replay), ...second], undefined, true);
+  const options = studio.getByRole('button', { name: 'Assistant options', exact: true });
+  await options.click();
+  await expect
+    .element(studio.getByRole('menuitem', { name: 'New conversation', exact: true }))
+    .not.toBeInTheDocument();
+  await studio.userEvent.keyboard('{Escape}');
+  await studio.request.fill('First');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('FirstUpdated the title.Set the title to “Assistant title”Undo');
+  const firstReplyRequests = studio.bodies.length;
+
+  await options.click();
+  await studio.getByRole('menuitem', { name: 'New conversation', exact: true }).click();
+  await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
+  await expect.element(studio.request).toHaveFocus();
+  await expect
+    .element(studio.getByRole('button', { name: 'Assistant title, document menu', exact: true }))
+    .toBeVisible();
+  await studio.getByRole('link', { name: 'OpenStudio', exact: true }).click();
+  await studio.getByRole('link', { name: 'Assistant title', exact: true }).click();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(studio.request).toBeEnabled();
+  await expect.element(studio.log.getByRole('article')).not.toBeInTheDocument();
+
+  await studio.request.fill('Second');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect
+    .element(studio.log)
+    .toHaveTextContent('SecondUpdated again.Set the title to “Second title”Undo');
+  expect(historyOf(studio.bodies[firstReplyRequests])).toEqual(historyOf(studio.bodies[0]));
+});

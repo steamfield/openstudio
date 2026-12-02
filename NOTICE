@@ -27,6 +27,13 @@ The bundled src/assets/fonts/IBMPlexMono-Regular.woff2 and
 IBMPlexMono-Medium.woff2 are distributed under the SIL Open Font License,
 Version 1.1. See public/IBMPlexMono-LICENSE.txt.
 
+Chart fonts
+Source Serif 4, Roboto, Open Sans, Source Sans 3, Libre Franklin, IBM Plex Sans,
+Montserrat, Roboto Condensed, Merriweather, Lora and Playfair Display are bundled
+in apps/web/src/assets/fonts/ as Latin subsets from @fontsource-variable 5.3. Each
+is distributed under the SIL Open Font License, Version 1.1, with its copyright
+notice in apps/web/public/<Name>-LICENSE.txt (for example Roboto-LICENSE.txt).
+
 Vite copies each font license to the deployed static artifact under the same
 file name.
 

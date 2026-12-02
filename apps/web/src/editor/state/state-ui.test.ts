@@ -175,7 +175,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
         type: 'imageOptionsChanged',
         options: {
           format: 'svg',
-          size: { preset: 'phone' },
+          size: { preset: 'chart' },
           scale: 1,
           background: 'transparent',
           chartOnly: true,
@@ -183,7 +183,7 @@ describe('editor state: canvas, dialogs, saving and notices', () => {
       },
       {
         format: 'svg',
-        size: { preset: 'phone' },
+        size: { preset: 'chart' },
         scale: 1,
         background: 'transparent',
         chartOnly: true,

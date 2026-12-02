@@ -6,23 +6,34 @@
 
 import { type RefObject, useEffect } from 'react';
 import { useEditor } from '../../../editor/EditorProvider';
+import { TABLE_COLUMN_MIN_WIDTH, TABLE_ROW_HEIGHT } from '../../../ui';
 import type { CellAddress, DataGridProps } from './types';
 
 /** Fixed sizes, which the windowed layout needs up front: a control's height plus the cell's padding. */
-export const ROW_HEIGHT = 32;
-/** Room for `ColumnHeader`: the menu button and the format label line, plus the cell's padding. */
-export const HEADING_HEIGHT = 72;
-/** Every data column's width. */
-export const COLUMN_WIDTH = 168;
+export const ROW_HEIGHT = TABLE_ROW_HEIGHT;
+/** The header row with only the column menu buttons: a control's height plus the cell's padding. */
+export const HEADING_HEIGHT = 40;
+/** The header row when any column shows a format label or Hidden marker under its button. */
+export const TALL_HEADING_HEIGHT = 60;
+/**
+ * Every data column's width once the columns overflow the grid; when they fit, they share its
+ * width and nothing scrolls sideways.
+ */
+export const COLUMN_WIDTH = TABLE_COLUMN_MIN_WIDTH;
 /** The row number column's width. */
 export const ROW_NUMBER_WIDTH = 56;
 /** Frames to wait for a cell to render after scrolling to it. */
 const REVEAL_FRAMES = 30;
 
+/** The header row's height; every header cell fills its row, so any one of them measures it. */
+function headingHeight(grid: HTMLElement): number {
+  return grid.querySelector<HTMLElement>('[role="columnheader"]')?.offsetHeight ?? 0;
+}
+
 /** Scrolls `grid` the least distance that brings the view cell inside its viewport. */
 function scrollToCell(grid: HTMLElement, { row, column }: CellAddress): void {
   const top = row * ROW_HEIGHT;
-  const rowsHeight = grid.clientHeight - HEADING_HEIGHT;
+  const rowsHeight = grid.clientHeight - headingHeight(grid);
   if (top < grid.scrollTop) grid.scrollTop = top;
   else if (top + ROW_HEIGHT > grid.scrollTop + rowsHeight)
     grid.scrollTop = top + ROW_HEIGHT - rowsHeight;
@@ -88,5 +99,5 @@ export function useRevealedCell(
  * @throws Never.
  */
 export function pageRows(grid: HTMLElement): number {
-  return Math.max(1, Math.floor((grid.clientHeight - HEADING_HEIGHT) / ROW_HEIGHT));
+  return Math.max(1, Math.floor((grid.clientHeight - headingHeight(grid)) / ROW_HEIGHT));
 }

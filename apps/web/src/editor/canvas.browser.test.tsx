@@ -1,6 +1,14 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { choose2021, details, pinObservation, yearSelect } from '../test/canvas-step';
-import { applyButton, choose, goToStep, goToTab, recipe, showData } from '../test/data-step';
+import {
+  applyButton,
+  choose,
+  goToStep,
+  goToTab,
+  preparedRows,
+  recipe,
+  showData,
+} from '../test/data-step';
 import { documentTrigger, SAMPLE_TITLE, typeDocumentName } from '../test/document-menu';
 import { renderStudio } from '../test/studio';
 
@@ -75,16 +83,23 @@ test('filtering out a pinned observation in Data removes its details', async () 
   await expect.element(revenue).toBeVisible();
 
   await showData(studio, 'Prepared data');
-  const prepared = studio.getByRole('region', { name: 'Data', exact: true }).getByRole('table');
-  const pinnedRow = prepared.getByRole('row', { name: '2019-01-01 280 Amazon', exact: true });
-  await expect.element(pinnedRow).toBeVisible();
+  await expect.poll(() => preparedRows(studio)).toContain('2019-01-01 280 Amazon');
   await choose(studio, 'Filter field', 'company', recipe(studio));
   await choose(studio, 'Keep value', 'Apple', recipe(studio));
   await applyButton(studio).click();
   await expect
     .element(studio.getByText('6 prepared rows. Edit Source data to change values.'))
     .toBeVisible();
-  await expect.element(pinnedRow).not.toBeInTheDocument();
+  await expect
+    .poll(() => preparedRows(studio))
+    .toEqual([
+      '2019-01-01 268 Apple',
+      '2020-01-01 296 Apple',
+      '2021-01-01 378 Apple',
+      '2022-01-01 387 Apple',
+      '2023-01-01 387 Apple',
+      '2024-01-01 396 Apple',
+    ]);
   await goToStep(studio, 'Publish');
 
   await expect
@@ -126,6 +141,11 @@ test('Preview through 2021 filters the chart and labels the preview', async () =
   const chart = preview(studio);
   const lastValue = chart.getByText('$638', { exact: true });
   await expect.element(lastValue).toBeVisible();
+  await expect
+    .element(yearSelect(studio))
+    .toHaveAccessibleDescription(
+      'Preview and image exports follow this year. Your complete dataset stays in the document.',
+    );
 
   await choose2021(studio);
   await expect.element(chart.getByText(/Preview through 2021/)).toBeVisible();

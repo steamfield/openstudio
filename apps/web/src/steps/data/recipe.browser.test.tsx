@@ -10,6 +10,8 @@ import {
   groupBy,
   importData,
   importTable,
+  preparedColumns,
+  preparedRows,
   preview,
   recipe,
   type Studio,
@@ -33,19 +35,11 @@ const SPARSE_TABLE = JSON.stringify({
   pagination: true,
 });
 
-function preparedTable(studio: Studio) {
-  return studio.getByRole('region', { name: 'Data', exact: true }).getByRole('table');
-}
-
 async function expectPrepared(studio: Studio, ...rows: string[]) {
-  const renderedRows = preparedTable(studio).getByRole('row');
   await expect
     .element(studio.getByText(`${rows.length} prepared rows. Edit Source data to change values.`))
     .toBeVisible();
-  await expect.poll(() => renderedRows.elements().length).toBe(rows.length + 1);
-  for (const [index, text] of rows.entries()) {
-    await expect.element(renderedRows.nth(index + 1)).toHaveAccessibleName(text);
-  }
+  await expect.poll(() => preparedRows(studio)).toEqual(rows);
 }
 
 async function filterTo(studio: Studio, value: string) {
@@ -85,22 +79,19 @@ test('Apply preparation waits for a grouping field', async () => {
   await expect.element(applyButton(studio)).toBeEnabled();
 });
 
-test('the CSV buttons download all source rows and only the plotted rows, respectively', async () => {
+test('Download saves all source rows and only the plotted rows, as CSV or JSON', async () => {
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, REGIONS);
   await filterTo(studio, 'South');
   await showData(studio, 'Source data');
   const [north2024, north2025, south2024] = (await downloadProject(studio)).source;
+  const download = (item: string, file: string) =>
+    downloadText(async () => {
+      await studio.getByRole('button', { name: 'Download', exact: true }).click();
+      await studio.getByRole('menuitem', { name: item }).click();
+    }, file);
 
-  const source = await downloadText(
-    () => studio.getByRole('button', { name: 'Download source CSV' }).click(),
-    'source.csv',
-  );
-  const plotted = await downloadText(
-    () => studio.getByRole('button', { name: 'Download plotted CSV' }).click(),
-    'plotted.csv',
-  );
-  expect(source).toBe(
+  expect(await download('Source data as CSV', 'source.csv')).toBe(
     [
       '_rowId,region,year,value',
       `${north2024._rowId},North,2024,10`,
@@ -108,7 +99,15 @@ test('the CSV buttons download all source rows and only the plotted rows, respec
       `${south2024._rowId},South,2024,20`,
     ].join('\n'),
   );
-  expect(plotted).toBe(`_rowId,region,year,value\n${south2024._rowId},South,2024,20`);
+  expect(await download('Prepared data as CSV', 'prepared.csv')).toBe(
+    `_rowId,region,year,value\n${south2024._rowId},South,2024,20`,
+  );
+  expect(JSON.parse(await download('Source data as JSON', 'source.json'))).toEqual([
+    north2024,
+    north2025,
+    south2024,
+  ]);
+  expect(JSON.parse(await download('Prepared data as JSON', 'prepared.json'))).toEqual([south2024]);
 });
 
 async function openColumnsSummary(studio: Studio) {
@@ -189,9 +188,7 @@ test('the prepared table aligns sparse rows under the matching columns', async (
   const studio = await renderStudio({ hash: '#/data' });
   await importData(studio, SPARSE_TABLE);
   await showData(studio, 'Prepared data');
-  await expect
-    .element(preparedTable(studio).getByRole('row').first())
-    .toHaveAccessibleName('name value note');
+  await expect.poll(() => preparedColumns(studio)).toEqual(['name', 'value', 'note']);
   await expectPrepared(studio, 'A 0.2 —', 'A 0.3 estimate', 'B — missing');
 });
 

@@ -110,6 +110,32 @@ export async function showData(studio: Studio, name: 'Source data' | 'Prepared d
   await expect.element(group.getByRole('radio', { name })).toBeChecked();
 }
 
+/** The Prepared data grid. */
+export function preparedGrid(studio: Studio) {
+  return studio.getByRole('grid', { name: 'Prepared data', exact: true });
+}
+
+/** The Prepared data grid's column headers, in order. */
+export function preparedColumns(studio: Studio): string[] {
+  return preparedGrid(studio)
+    .getByRole('columnheader')
+    .elements()
+    .map((header) => header.textContent ?? '');
+}
+
+/** The Prepared data grid's rendered body rows, each as its cells' text joined by spaces. */
+export function preparedRows(studio: Studio): string[] {
+  return preparedGrid(studio)
+    .getByRole('row')
+    .elements()
+    .slice(1)
+    .map((row) =>
+      Array.from(row.querySelectorAll('[role="rowheader"], [role="gridcell"]'), (cell) =>
+        (cell.textContent ?? '').trim(),
+      ).join(' '),
+    );
+}
+
 /** Finds the chart surface when the preview is visible. */
 export function preview(studio: Studio) {
   return studio.getByRole('region', { name: 'Chart preview' });

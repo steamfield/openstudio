@@ -1293,10 +1293,13 @@ describe('session review regressions', () => {
       'Custom endpoint declined this connection request.',
     );
     expect(endingCopy({ kind: 'limit', which: 'toolCalls' }, 'custom')).toBe(
-      'Stopped after 12 edits. The changes made before that are kept as one step you can undo.',
+      'Stopped at 12 edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.',
     );
     expect(endingCopy({ kind: 'limit', which: 'turns' }, 'custom')).toBe(
-      'Stopped after 6 steps. The changes made before that are kept as one step you can undo.',
+      'Stopped at 10 rounds with the model, the most one reply can take, so a single request can’t run on indefinitely. The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.',
+    );
+    expect(endingCopy({ kind: 'limit', which: 'maxTokens' }, 'custom')).toBe(
+      'Stopped because the model’s answer reached the longest one reply allows. The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.',
     );
   });
 

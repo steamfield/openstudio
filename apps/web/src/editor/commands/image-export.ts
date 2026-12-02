@@ -16,6 +16,17 @@ import { registerFonts } from '../../themes/fonts';
 import { type ThemeAssetFont, themeAssets } from '../../themes/theme-library';
 
 /**
+ * Whether this browser's canvas can encode WebP. Safari cannot: it hands back a PNG, which
+ * OpenChart refuses, so the editor offers WebP only where it works.
+ */
+export function canEncodeWebp(): boolean {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  return canvas.toDataURL('image/webp').startsWith('data:image/webp');
+}
+
+/**
  * Owns an abortable off-screen mount; even a draw that never signals ends after ten seconds.
  * @throws {DOMException} On cancellation or the ten-second rendering deadline.
  * @throws {Error} When mounting, drawing or the supplied reader fails.

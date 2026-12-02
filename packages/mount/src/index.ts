@@ -47,7 +47,7 @@ export interface MountOptions {
 
 /** A request to export the drawn visualization. */
 export interface ExportRequest {
-  format: 'svg' | 'png' | 'jpg';
+  format: 'svg' | 'png' | 'jpg' | 'webp';
   scale: 1 | 2 | 3;
   fonts?: ExportFont[];
 }

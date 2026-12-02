@@ -8,6 +8,16 @@ export { ColorChips } from './ColorChips';
 export { ColorField, type ColorFieldProps } from './ColorField';
 export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox';
 export { type ClassValue, classes } from './classes';
+export {
+  DataTable,
+  type DataTableColumn,
+  type DataTableProps,
+  TABLE_CELL_CLASS,
+  TABLE_COLUMN_MIN_WIDTH,
+  TABLE_FRAME_CLASS,
+  TABLE_HEADER_CLASS,
+  TABLE_ROW_HEIGHT,
+} from './DataTable';
 export { Dialog, type DialogProps } from './Dialog';
 export { Disclosure, type DisclosureProps } from './Disclosure';
 export { Dropzone, type DropzoneProps } from './Dropzone';
@@ -49,3 +59,4 @@ export { TileGrid, type TileGridProps } from './TileGrid';
 /** Empty-selectable placement tools. @throws Never. */
 export { ToolButtons, type ToolButtonsProps } from './ToolButtons';
 export { Tooltip, type TooltipProps } from './Tooltip';
+export { WindowedTableLayout } from './WindowedTableLayout';

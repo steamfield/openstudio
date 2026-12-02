@@ -19,13 +19,21 @@ import {
   TableHeader,
   Virtualizer,
 } from 'react-aria-components';
-import { ColumnHeader } from './ColumnHeader';
+import {
+  classes,
+  TABLE_CELL_CLASS,
+  TABLE_FRAME_CLASS,
+  TABLE_HEADER_CLASS,
+  WindowedTableLayout,
+} from '../../ui';
+import { ColumnHeader, hasSubline, readHeader } from './ColumnHeader';
 import { cellName, isEditable, shownText } from './grid';
 import {
   COLUMN_WIDTH,
   HEADING_HEIGHT,
   ROW_HEIGHT,
   ROW_NUMBER_WIDTH,
+  TALL_HEADING_HEIGHT,
   useRevealedCell,
 } from './grid/focusCell';
 import {
@@ -38,15 +46,18 @@ import { RowHeader } from './grid/RowMenu';
 import type { DataGridProps, GridColumn } from './grid/types';
 import { useGridClipboard } from './grid/useGridClipboard';
 import { useGridSelection, useLatest } from './grid/useGridSelection';
-import { WindowedTableLayout } from './grid/WindowedTableLayout';
 
 const LAYOUT = { rowHeight: ROW_HEIGHT, headingHeight: HEADING_HEIGHT, gap: 0 };
+const TALL_LAYOUT = { ...LAYOUT, headingHeight: TALL_HEADING_HEIGHT };
 /** A number, so the row number column's id never equals a source column name. */
 const ROW_NUMBER_COLUMN = -1;
 
-const HEADER_CLASS = 'border-r border-b border-line border-b-line-strong bg-panel p-2 text-left';
-const CELL_CLASS =
-  'flex h-full items-center border-r border-b border-line px-2 outline-none data-in-range:bg-accent-wash data-active:focus-ring-inset data-focused:focus-ring-inset';
+/** Top-aligned, so the menu buttons line up whether or not a column has a line under its button. */
+const HEADER_CLASS = classes(TABLE_HEADER_CLASS, 'pt-1.5');
+const CELL_CLASS = classes(
+  TABLE_CELL_CLASS,
+  'outline-none data-in-range:bg-accent-wash data-active:focus-ring-inset data-focused:focus-ring-inset',
+);
 
 /** One body row as React Aria caches it: kept while its row object and index stay the same. */
 interface GridItem {
@@ -135,6 +146,11 @@ export function DataGrid(props: DataGridProps): JSX.Element {
   const { range: selected, handlers } = useGridSelection(grid, props, open);
   const clipboard = useGridClipboard(props, selected);
   const apply = useCallback((call: TypedOperationCall) => latest.current.onApply(call), [latest]);
+  const headers = useMemo(
+    () => columns.map(({ key, type, format }) => readHeader(rows, key, type, format)),
+    [rows, columns],
+  );
+  const tall = columns.some(({ type, hidden }, index) => hasSubline(headers[index], type, hidden));
   const rowIds = useCallback(
     (top: number, bottom: number) =>
       latestItems.current.slice(top, bottom + 1).flatMap(({ rowId }) => rowId ?? []),
@@ -173,7 +189,7 @@ export function DataGrid(props: DataGridProps): JSX.Element {
   return (
     <section
       aria-label="Data editor"
-      className="grid min-w-0 gap-2 p-4"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-4"
       {...handlers}
       {...clipboard}
     >
@@ -183,14 +199,8 @@ export function DataGrid(props: DataGridProps): JSX.Element {
       {rows.length > 0 ? (
         <GridEditContext value={context}>
           <GridSelectionContext value={selected.range}>
-            <Virtualizer layout={WindowedTableLayout} layoutOptions={LAYOUT}>
-              {/* `isolate`: the Virtualizer gives the sticky header row a z-index, which would
-                  otherwise paint it over a dialog's backdrop. */}
-              <Table
-                ref={grid}
-                aria-label="Data editor"
-                className="isolate h-120 w-full overflow-auto border-t border-l border-line bg-canvas"
-              >
+            <Virtualizer layout={WindowedTableLayout} layoutOptions={tall ? TALL_LAYOUT : LAYOUT}>
+              <Table ref={grid} aria-label="Data editor" className={TABLE_FRAME_CLASS}>
                 <TableHeader>
                   <Column
                     id={ROW_NUMBER_COLUMN}
@@ -200,19 +210,20 @@ export function DataGrid(props: DataGridProps): JSX.Element {
                   >
                     <span className="sr-only">Row</span>
                   </Column>
-                  {columns.map((column) => (
+                  {columns.map((column, index) => (
                     <Column
                       key={column.key}
                       id={column.key}
-                      width={COLUMN_WIDTH}
+                      width="1fr"
+                      minWidth={COLUMN_WIDTH}
                       textValue={column.label}
                       className={HEADER_CLASS}
                     >
                       <ColumnHeader
                         column={column.key}
                         type={column.type}
-                        format={column.format}
-                        rows={rows}
+                        header={headers[index]}
+                        hidden={column.hidden}
                         onApply={onApply}
                       />
                     </Column>

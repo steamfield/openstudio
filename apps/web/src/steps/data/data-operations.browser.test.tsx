@@ -13,6 +13,7 @@ import {
   goToStep,
   groupBy,
   importData,
+  preparedRows,
   readAs,
   recipe,
   select,
@@ -110,18 +111,14 @@ test('applying a filter and summary together can be undone in one step', async (
   await groupBy(studio, 'region');
   await applyButton(studio).click();
   await showData(studio, 'Prepared data');
-  const rows = studio.getByRole('table').getByRole('row');
-  await expect.element(rows.last()).toHaveAccessibleName('North 10');
-  await expect.poll(() => rows.elements().length).toBe(2);
+  await expect.poll(() => preparedRows(studio)).toEqual(['North 10']);
 
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Apply preparation');
   await undo.click();
   await expect.element(select(panel, 'Filter field')).toHaveTextContent('All rows');
   await expect.element(select(panel, 'Summary')).toHaveTextContent('Keep individual observations');
-  await expect.poll(() => rows.elements().length).toBe(3);
-  await expect.element(rows.nth(1)).toHaveAccessibleName('North 10');
-  await expect.element(rows.nth(2)).toHaveAccessibleName('South 20');
+  await expect.poll(() => preparedRows(studio)).toEqual(['North 10', 'South 20']);
 });
 
 test('changing one preparation step names that step in Undo', async () => {
@@ -171,22 +168,17 @@ test('a summary and then its downstream filter can change', async () => {
   const studio = await renderStudio({ hash: '#/data', project });
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await showData(studio, 'Prepared data');
-  const rows = studio.getByRole('table').getByRole('row');
-  await expect.element(rows.last()).toHaveAccessibleName('North 30');
+  await expect.poll(() => preparedRows(studio)).toEqual(['North 30']);
 
   await groupBy(studio, 'year');
   await applyButton(studio).click();
   await expect.element(undo).toHaveAccessibleDescription('Summarize: sum of value by region, year');
-  await expect.poll(() => rows.elements().length).toBe(3);
-  await expect.element(rows.nth(1)).toHaveAccessibleName('North 2024 10');
-  await expect.element(rows.nth(2)).toHaveAccessibleName('North 2025 20');
+  await expect.poll(() => preparedRows(studio)).toEqual(['North 2024 10', 'North 2025 20']);
 
   await filterRows(studio, [{ column: 'year', op: 'equals', value: '2024' }]);
   await expect.element(undo).toHaveAccessibleDescription('Filter rows: year = 2024');
   await showData(studio, 'Prepared data');
-  await expect.element(rows.nth(1)).toHaveAccessibleName('North 2024 10');
-  await expect.element(rows.nth(2)).toHaveAccessibleName('South 2024 30');
-  await expect.poll(() => rows.elements().length).toBe(3);
+  await expect.poll(() => preparedRows(studio)).toEqual(['North 2024 10', 'South 2024 30']);
   const saved = await downloadProject(studio);
   expect(saved.recipe.map(({ id }: RecipeStep) => id)).toEqual(['total', 'north']);
 });

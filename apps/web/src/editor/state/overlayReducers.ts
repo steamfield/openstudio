@@ -1,8 +1,15 @@
 /** Reducer cases for export progress, dialogs, the cell the Data grid reveals, notices and save status. */
 
+import { imageSize } from '@openstudio/core/export-options';
 import { storeWords } from '../../charts/store-words';
 import { selectSaveIsFailing } from './selectors';
-import type { ActionReducers, EditorNotice, EditorState, SaveFailureKind } from './state';
+import {
+  type ActionReducers,
+  type EditorNotice,
+  type EditorState,
+  PREVIEW_WIDTH_RANGE,
+  type SaveFailureKind,
+} from './state';
 
 /**
  * The notice a failed save shows: the one already showing when it is the same
@@ -36,7 +43,15 @@ function exportOutcome(
 
 /** Export progress, dialogs, the revealed Data cell, notices and the save status. */
 export const overlayReducers = {
-  imageOptionsChanged: (state, { options }) => ({ ...state, imageOptions: options }),
+  // A newly chosen image width also sizes the preview, so the author sees what will export,
+  // when the preview can take that width.
+  imageOptionsChanged: (state, { options }) => {
+    const { width } = imageSize(options);
+    const resized = JSON.stringify(options.size) !== JSON.stringify(state.imageOptions.size);
+    const fits =
+      width !== undefined && width >= PREVIEW_WIDTH_RANGE.min && width <= PREVIEW_WIDTH_RANGE.max;
+    return { ...state, imageOptions: options, width: resized && fits ? width : state.width };
+  },
   exportStarted: (state) => ({ ...state, exporting: true }),
   exportStopped: (state) => ({ ...state, exporting: false }),
   exportEnded: (state, { message }) => exportOutcome(state, message, 'info'),

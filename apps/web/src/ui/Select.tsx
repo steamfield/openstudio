@@ -46,6 +46,8 @@ export interface SelectProps<T extends string> {
   placeholder?: string;
   /** Disables the trigger. */
   isDisabled?: boolean;
+  /** The id of a note outside any Field that describes the select, read with the Field's help. */
+  'aria-describedby'?: string;
 }
 
 /**
@@ -133,6 +135,7 @@ export function Select<T extends string>({
   onChange,
   placeholder,
   isDisabled,
+  'aria-describedby': note,
 }: SelectProps<T>) {
   const field = useFieldContext();
   // React Aria reports a generic Key; mapping it back through the options keeps `T`.
@@ -144,7 +147,7 @@ export function Select<T extends string>({
   return (
     <AriaSelect
       aria-label={label}
-      aria-describedby={describedBy([field?.descriptionId, field?.errorId])}
+      aria-describedby={describedBy([note, field?.descriptionId, field?.errorId])}
       isInvalid={field?.isInvalid}
       value={value}
       onChange={choose}

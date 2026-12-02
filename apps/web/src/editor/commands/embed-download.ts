@@ -17,7 +17,7 @@ import { themeFamilies } from '@openstudio/core/theme/files';
 import { strToU8, type Zippable, zip } from 'fflate';
 import { downloadBlob } from '../../shared/download';
 import type { ThemeStore } from '../../store/theme-types';
-import { BUNDLED_CHART_FONTS } from '../../themes/fonts';
+import { BUNDLED_CHART_FONTS, INTER_FONT } from '../../themes/fonts';
 import { themeAssets } from '../../themes/theme-library';
 import { imageDimensions, withImage } from './image-export';
 
@@ -66,8 +66,11 @@ export async function makeEmbedFolder(
   const loader = assets.find(({ path }) => path === manifest.loader);
   if (!loader) throw new Error(`Missing ${manifest.loader} in ${manifestURL}.`);
   const uploaded = await themeAssets(themes, project);
-  const bundled = new Set([BUNDLED_CHART_FONTS.Inter]);
+  const bundled = new Set([INTER_FONT]);
+  const own = new Set(uploaded.fonts.map((font) => font.family.toLowerCase()));
   for (const family of themeFamilies(chart.spec.theme)) {
+    // A theme's own faces of a bundled family replace the bundled face.
+    if (own.has(family.toLowerCase())) continue;
     const font = Object.entries(BUNDLED_CHART_FONTS).find(
       ([name]) => name.toLowerCase() === family.toLowerCase(),
     )?.[1];

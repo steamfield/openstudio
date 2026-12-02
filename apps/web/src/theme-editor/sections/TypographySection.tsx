@@ -1,8 +1,7 @@
 import { resolveTheme } from '@opendata-ai/openchart-core';
-import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { themeFamilies } from '@openstudio/core/theme/files';
 import { Field, NumberField, Section, Select, type SelectOption } from '../../ui';
-import { fontFamilyError, uploadedStack } from './FontUpload';
+import { bundledFontOptions, fontFamilyError, uploadedStack } from './FontUpload';
 import { TypographyTitle } from './TypographyTitle';
 import type { ThemeSectionProps } from './types';
 
@@ -14,8 +13,7 @@ export function TypographySection({
 }: ThemeSectionProps & { children: React.ReactNode }) {
   const resolved = resolveTheme(theme.config);
   const options: SelectOption<string>[] = [
-    { value: BUILT_IN_THEMES[0].config.fonts?.family ?? '', label: 'Inter' },
-    { value: BUILT_IN_THEMES[1].config.fonts?.family ?? '', label: 'Source Serif 4' },
+    ...bundledFontOptions(theme),
     ...Array.from(
       new Set(theme.fonts.map((font) => font.family).filter((family) => !fontFamilyError(family))),
     ).map((family) => ({

@@ -76,7 +76,7 @@ function StepBody({ isViewer, layout }: { isViewer: boolean; layout: FrameLayout
   if (route.name === 'data')
     return (
       <main className={DATA_CLASSES} style={{ gridColumn: layout.canvasColumn }}>
-        <section aria-label="Data" inert={isViewer}>
+        <section aria-label="Data" className="h-full" inert={isViewer}>
           <DataStep />
         </section>
       </main>

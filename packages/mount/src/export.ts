@@ -3,7 +3,7 @@ import type { ExportRequest } from './index';
 import type { DrawnRenderer } from './renderer';
 
 /** Exports the drawn figure and warns once per missing font family for this mount.
- * @throws {Error} When a table requests JPG or OpenChart cannot export the figure.
+ * @throws {Error} When a table requests JPG or WebP, or OpenChart cannot export the figure.
  */
 export async function exportVisualization(
   renderer: DrawnRenderer,
@@ -20,7 +20,8 @@ export async function exportVisualization(
     },
   };
   if (renderer.kind === 'table') {
-    if (request.format === 'jpg') throw new Error('Tables do not support jpg export.');
+    if (request.format === 'jpg' || request.format === 'webp')
+      throw new Error(`Tables do not support ${request.format} export.`);
     const tableOptions = { ...options, state: 'initial' as const };
     return request.format === 'svg'
       ? renderer.instance.export('svg', tableOptions)
@@ -28,5 +29,6 @@ export async function exportVisualization(
   }
   if (request.format === 'svg') return renderer.instance.export('svg-with-fonts', options);
   if (request.format === 'png') return renderer.instance.export('png', options);
+  if (request.format === 'webp') return renderer.instance.export('webp', options);
   return renderer.instance.export('jpg', options);
 }

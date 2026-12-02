@@ -110,7 +110,7 @@ function toolContent(message: NativeMessage): string {
 
 describe('assistant reply loop', () => {
   it('streams text and usage in order and keeps the complete conversation', async () => {
-    expect(REPLY_LIMITS).toEqual({ toolCalls: 12, turns: 6, maxTokens: 4096 });
+    expect(REPLY_LIMITS).toEqual({ toolCalls: 12, turns: 10, maxTokens: 4096 });
     expect(SYSTEM_PROMPT).toMatch(/<data>.*untrusted/s);
     const s = setup([
       [
@@ -716,8 +716,8 @@ describe('assistant reply loop', () => {
     ]);
   });
 
-  it('does not request a seventh turn', async () => {
-    const turns = Array.from({ length: 6 }, (_, i) => [
+  it('does not request an eleventh turn', async () => {
+    const turns = Array.from({ length: 10 }, (_, i) => [
       call(String(i), 'suggest_text', { field: 'title', options: ['Annual revenue'] }),
       done(i + 1, 'toolCalls'),
     ]);
@@ -725,10 +725,10 @@ describe('assistant reply loop', () => {
     const result = await runReply(s.options);
     const messages: NativeMessage[] = [...history, user];
     const requests = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       requests.push(request([...messages]));
       messages.push(native(i + 1));
-      if (i < 5) {
+      if (i < 9) {
         const toolMessage = s.client.requests[i + 1].messages.at(-1);
         expect(toolMessage).toEqual({
           provider: 'openai',
@@ -749,7 +749,7 @@ describe('assistant reply loop', () => {
       changes: [],
     });
     expect(s.events).toEqual(
-      Array.from({ length: 6 }, () => ({
+      Array.from({ length: 10 }, () => ({
         type: 'suggestions',
         field: 'title',
         options: ['Annual revenue'],
@@ -832,16 +832,16 @@ describe('assistant reply loop', () => {
     ]);
   });
 
-  it('finishes on the sixth turn after five tool turns', async () => {
-    const turns = Array.from({ length: 5 }, (_, i) => [
+  it('finishes on the tenth turn after nine tool turns', async () => {
+    const turns = Array.from({ length: 9 }, (_, i) => [
       call(String(i), 'suggest_text', { field: 'title', options: ['Annual revenue'] }),
       done(i + 1, 'toolCalls'),
     ]);
-    const s = setup([...turns, [done(6)]]);
+    const s = setup([...turns, [done(10)]]);
     const result = await runReply(s.options);
     const messages: NativeMessage[] = [...history, user];
     const requests = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 9; i++) {
       requests.push(request([...messages]));
       const reply = s.client.requests[i + 1].messages.at(-1);
       expect(reply).toEqual({
@@ -859,11 +859,11 @@ describe('assistant reply loop', () => {
     requests.push(request([...messages]));
     expect(result).toEqual({
       ending: { kind: 'done' },
-      messages: [...messages, native(6)],
+      messages: [...messages, native(10)],
       changes: [],
     });
     expect(s.events).toEqual(
-      Array.from({ length: 5 }, () => ({
+      Array.from({ length: 9 }, () => ({
         type: 'suggestions',
         field: 'title',
         options: ['Annual revenue'],

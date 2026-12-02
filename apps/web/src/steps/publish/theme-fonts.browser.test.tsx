@@ -10,6 +10,7 @@ import mediumURL from '../../assets/fonts/IBMPlexMono-Medium.woff2?url';
 import regularURL from '../../assets/fonts/IBMPlexMono-Regular.woff2?url';
 // IBM Plex Mono SemiBold: IBM/plex packages/plex-mono/fonts/complete/woff2 (SIL OFL; public/IBMPlexMono-LICENSE.txt).
 import semiboldURL from '../../assets/fonts/IBMPlexMono-SemiBold.woff2?url';
+import playfairURL from '../../assets/fonts/PlayfairDisplay-Variable.woff2?url';
 import serifURL from '../../assets/fonts/SourceSerif4-Variable.woff2?url';
 import interURL from '../../assets/InterVariable.woff2?url';
 import { openThemeStore } from '../../store/open-theme-store';
@@ -170,13 +171,52 @@ test.each([
     files: { 'font-1.woff2': interURL, 'font-2.woff2': serifURL },
   },
   {
+    id: 'a Playfair Display theme',
+    theme: {
+      ...requiredTheme('broadsheet'),
+      id: 'playfair',
+      name: 'Playfair',
+      config: {
+        ...requiredTheme('broadsheet').config,
+        fonts: {
+          ...requiredTheme('broadsheet').config.fonts,
+          family: '"Playfair Display", Georgia, serif',
+        },
+      },
+    },
+    faces: [
+      face('Inter', '100 900', 'font-1.woff2'),
+      face('Playfair Display', '400 900', 'font-2.woff2'),
+    ],
+    files: { 'font-1.woff2': interURL, 'font-2.woff2': playfairURL },
+  },
+  {
+    id: 'a theme with its own Roboto faces, which replace the bundled Roboto',
+    family: 'Roboto',
+    theme: null,
+    faces: [
+      face('Inter', '100 900', 'font-1.woff2'),
+      face('Roboto', '400', 'font-2.woff2'),
+      face('Roboto', '500', 'font-3.woff2'),
+      face('Roboto', '600', 'font-4.woff2'),
+    ],
+    files: {
+      'font-1.woff2': interURL,
+      'font-2.woff2': regularURL,
+      'font-3.woff2': mediumURL,
+      'font-4.woff2': semiboldURL,
+    },
+  },
+  {
     id: 'clarity',
     theme: requiredTheme('clarity'),
     faces: [face('Inter', '100 900', 'font-1.woff2')],
     files: { 'font-1.woff2': interURL },
   },
 ])('Download embed includes exactly the required bundled and uploaded faces for $id', async (row) => {
-  const { bytes, medium, semibold, theme, project } = await fixture();
+  const { bytes, medium, semibold, theme, project } = await fixture(
+    'family' in row ? row.family : undefined,
+  );
   const studio = await renderStudio({
     hash: '#/publish',
     project: withTheme(project, row.theme ?? theme),

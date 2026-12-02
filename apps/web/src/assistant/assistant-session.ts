@@ -173,6 +173,11 @@ export interface AssistantSession {
    */
   pickCandidate(index: number): boolean;
   clearCandidates(): void;
+  /**
+   * Clears the transcript and the model's history so the next request starts a new conversation.
+   * The chart's edits and their undo steps stay. Ignored while running or read-only.
+   */
+  newConversation(): void;
   dispose(): void;
 }
 
@@ -576,6 +581,16 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     const replacement = readInitialRecord(record);
     sendRows = replacement.sendRows;
     transcript = replacement.transcript;
+    notify();
+  }
+
+  function newConversation(): void {
+    if (disposed || running || deps.commands.getState().access === 'viewer') return;
+    resetConversation();
+    sentContexts.clear();
+    transcript = emptyTranscript();
+    recordVersion += 1;
+    persistRecord();
     notify();
   }
 
@@ -1227,6 +1242,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     suggestCharts,
     pickCandidate,
     clearCandidates,
+    newConversation,
     dispose,
   };
 

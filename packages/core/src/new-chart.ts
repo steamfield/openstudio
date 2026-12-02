@@ -45,7 +45,7 @@ export function tableProject(imported: ImportedData, theme?: ThemeInput): Studio
   const born = newProject({
     type: 'table',
     theme: clarity,
-    watermark: false,
+    watermark: true,
     mobileLayout: 'priority',
     rowKey: imported.key,
     fields: {

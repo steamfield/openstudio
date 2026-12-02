@@ -34,7 +34,7 @@ describe('themes at chart creation', () => {
   it('keeps Clarity when no default is supplied', () => {
     for (const project of [tableProject(importDelimited(csv)), newChartFromText(csv)]) {
       expect(project.spec.theme).toEqual(CLARITY_SNAPSHOT);
-      expect(project.spec.watermark).toBe(false);
+      expect(project.spec.watermark).toBe(true);
       expect(chartTheme(project)).toEqual({ ref: { id: 'clarity', name: 'Clarity' } });
     }
   });

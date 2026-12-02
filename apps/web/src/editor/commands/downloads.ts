@@ -2,7 +2,7 @@
 
 import { exportCSV } from '@opendata-ai/openchart-vanilla';
 import { EmbedRefusedError, embedDocument } from '@openstudio/core/embed-document';
-import { imageFileName } from '@openstudio/core/export-options';
+import { IMAGE_FORMAT_LABELS, imageFileName } from '@openstudio/core/export-options';
 import { shippedData } from '@openstudio/core/shipped-data';
 import { downloadBlob } from '../../shared/download';
 import type { ThemeStore } from '../../store/theme-types';
@@ -58,7 +58,7 @@ export async function exportImage(deps: CommandDeps): Promise<void> {
         deps.chartExports.signal,
         exportThemes(deps),
       ),
-    `Your ${options.format.toUpperCase()} export is ready.`,
+    `Your ${IMAGE_FORMAT_LABELS[options.format]} export is ready.`,
     'image',
   );
 }

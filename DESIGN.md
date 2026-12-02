@@ -175,7 +175,7 @@ Every component shows default, hover, focus and disabled states, and inputs also
 | Status badge | A 7px square marker and a word |
 | Chart-type tile | A `line` edge, a monochrome thumbnail and a name; the selected tile has an `accent` edge |
 | Tile grid | One grid per group; arrow keys move within a group and Tab moves between groups. A dimmed tile keeps focus and its reason; the selected tile has an `accent` edge |
-| Data grid | Cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned |
+| Data grid | Cell hairlines in `line`, a `line-strong` rule under the header, numbers in mono and right-aligned. The editable grid and the read-only `DataTable` share one frame and cell classes; each is as tall as its rows up to the room its parent gives it, and scrolls its rows under a sticky header |
 | Palette picker | Select whose trigger and options show a strip of up to 7 swatches and the palette name (Pickers board) |
 | Color field swatches | Theme colors as a “Palette colors” group of pressed-state swatch buttons below the hue slider |
 | Reorder list | Rows are hairline-separated `option-row`s with a drag handle icon `dots-six-vertical`; the dragged row takes the `panel` fill; the drop target is a 2px `accent` rule |

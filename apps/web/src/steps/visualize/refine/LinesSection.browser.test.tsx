@@ -2,6 +2,7 @@
 
 import { singleLineProject } from '@openstudio/core/test/fixtures/refine-projects';
 import { expect, test } from 'vitest';
+import { choose, select } from '../../../test/data-step';
 import {
   expectUndo,
   pressChoice,
@@ -19,7 +20,7 @@ test('Each series has a width and a style row', async () => {
   const widths = [3, 2, 2, 2, 2];
   const styles = ['Solid', 'Dashed', 'Dotted', 'Solid', 'Solid'];
   await expect.element(lines.getByRole('textbox')).toHaveLength(5);
-  const groupNames = ['Line shape', 'Points', ...names.map((name) => `${name} line style`)];
+  const groupNames = ['Line shape', 'Points'];
   await expect.element(lines.getByRole('radiogroup')).toHaveLength(groupNames.length);
   for (const [index, name] of groupNames.entries())
     await expect.element(lines.getByRole('radiogroup').nth(index)).toHaveAccessibleName(name);
@@ -28,11 +29,7 @@ test('Each series has a width and a style row', async () => {
       .element(lines.getByRole('textbox').nth(index))
       .toHaveAccessibleName(`${name} line width`);
     await expect.element(lines.getByRole('textbox').nth(index)).toHaveValue(String(widths[index]));
-    const group = lines.getByRole('radiogroup', { name: `${name} line style`, exact: true });
-    await expect.element(group).toHaveAccessibleName(`${name} line style`);
-    await expect
-      .element(group.getByRole('radio', { name: styles[index], exact: true }))
-      .toBeChecked();
+    await expect.element(select(lines, `${name} line style`)).toHaveTextContent(styles[index]);
   }
 });
 test('Typing a width writes that series only', async () => {
@@ -48,7 +45,7 @@ test('Typing a width writes that series only', async () => {
 });
 test('Dashed on Meta then Solid on Apple', async () => {
   const studio = await renderStudio();
-  await pressChoice(studio, 'Meta line style', 'Dashed');
+  await choose(studio, 'Meta line style', 'Dashed');
   expect((await readChartDocument(studio)).seriesStyles).toEqual({
     Amazon: { strokeWidth: 3 },
     Apple: { lineStyle: 'dashed' },
@@ -56,7 +53,7 @@ test('Dashed on Meta then Solid on Apple', async () => {
     Meta: { lineStyle: 'dashed' },
   });
   await expectUndo(studio, 'Dash the Meta line');
-  await pressChoice(studio, 'Apple line style', 'Solid');
+  await choose(studio, 'Apple line style', 'Solid');
   expect((await readChartDocument(studio)).seriesStyles).toEqual({
     Amazon: { strokeWidth: 3 },
     Apple: { lineStyle: 'solid' },

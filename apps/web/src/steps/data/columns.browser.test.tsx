@@ -3,7 +3,14 @@
 import { prepareProject, type StudioProject } from '@openstudio/core/project';
 import { filteredPublication } from '@openstudio/core/test/fixtures/phase-3-projects';
 import { expect, test } from 'vitest';
-import { columnButton, goToStep, importData, type Studio, showData } from '../../test/data-step';
+import {
+  columnButton,
+  goToStep,
+  importData,
+  preparedRows,
+  type Studio,
+  showData,
+} from '../../test/data-step';
 import { cell, expectCell } from '../../test/grid';
 import { renderStudio } from '../../test/studio';
 
@@ -126,7 +133,7 @@ test('Hide keeps the column in the grid marked Hidden, out of Prepared data and 
   await expectCell(studio, 'Note', 1, 'Estimate');
   await expectCell(studio, 'Note', 3, 'Final');
   await showData(studio, 'Prepared data');
-  const prepared = studio.getByRole('region', { name: 'Data', exact: true }).getByRole('table');
+  const prepared = studio.getByRole('grid', { name: 'Prepared data', exact: true });
   await expect.element(prepared.getByRole('columnheader', { name: 'Region' })).toBeVisible();
   await expect
     .element(prepared.getByRole('columnheader', { name: 'Note' }))
@@ -147,16 +154,14 @@ test('a filter on a hidden column still filters the prepared rows', async () => 
   await chooseColumnAction(studio, 'Region', /^Hide/);
 
   await showData(studio, 'Prepared data');
-  const prepared = studio.getByRole('region', { name: 'Data', exact: true }).getByRole('table');
+  const prepared = studio.getByRole('grid', { name: 'Prepared data', exact: true });
   await expect
     .element(studio.getByText('2 prepared rows. Edit Source data to change values.'))
     .toBeVisible();
   await expect
     .element(prepared.getByRole('columnheader', { name: 'Region' }))
     .not.toBeInTheDocument();
-  await expect.element(prepared.getByRole('cell', { name: 'Estimate' })).toBeVisible();
-  await expect.element(prepared.getByRole('cell', { name: 'Final' })).toBeVisible();
-  await expect.element(prepared.getByRole('cell', { name: 'Private' })).not.toBeInTheDocument();
+  await expect.poll(() => preparedRows(studio)).toEqual(['2023 0.2 Estimate', '2025 0.3 Final']);
 });
 
 test('Hide is refused for a column the chart uses, and the column stays as it was', async () => {

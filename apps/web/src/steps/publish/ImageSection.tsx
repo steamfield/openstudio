@@ -1,15 +1,19 @@
 /** Image controls for a separate, sized render of the current preview. */
 import {
+  IMAGE_FORMAT_LABELS,
   type ImageOptions,
   imageFileName,
+  imageSize,
   largestScale,
   SIZE_PRESETS,
+  type SizePreset,
 } from '@openstudio/core/export-options';
 import { darkModeOf, exportDarkMode } from '@openstudio/core/theme/dark-mode';
-import { type JSX, useMemo } from 'react';
+import { type JSX, useMemo, useState } from 'react';
+import { canEncodeWebp } from '../../editor/commands/image-export';
 import { useEditor } from '../../editor/EditorProvider';
 import { effectiveImageOptions } from '../../editor/state/selectors';
-import { Button, Checkbox, Field, NumberField, Section, Segmented } from '../../ui';
+import { Button, Checkbox, Field, NumberField, Section, Segmented, Select } from '../../ui';
 import { useImageMeasurement } from './useImageMeasurement';
 
 /** Explains a measured raster limit, including a figure that exceeds the limit at 1x. */
@@ -20,10 +24,17 @@ function scaleLimitText(maximum: number): string | undefined {
     : `Too large at ${maximum + 1}x. Largest available: ${maximum}x`;
 }
 
+/** A preset's fixed pixels, shown beside its name in the Size list. */
+function presetMeta(preset: SizePreset): string | undefined {
+  if ('height' in preset) return `${preset.width} by ${preset.height} px`;
+  return 'width' in preset ? `${preset.width} px` : undefined;
+}
+
 /** The image section; settings belong to the editor session, rather than the chart. */
 export function ImageSection(): JSX.Element {
   const { state, dispatch, isTable, previewSpec, hasData, exportImage } = useEditor();
   const stored = state.imageOptions;
+  const [webp] = useState(canEncodeWebp);
   const options = useMemo(() => effectiveImageOptions(stored, isTable), [stored, isTable]);
   const name = imageFileName(state.history.present, options.format);
   const change = (patch: Partial<ImageOptions>) =>
@@ -31,7 +42,8 @@ export function ImageSection(): JSX.Element {
   const { measurement, finished, current } = useImageMeasurement(
     previewSpec,
     options,
-    state.previewWidth,
+    // A preset with its own width measures the same at any preview width.
+    imageSize(options).width ?? state.previewWidth,
     exportDarkMode(darkModeOf(state.history.present)),
     hasData && state.renderError === null,
     dispatch,
@@ -52,14 +64,24 @@ export function ImageSection(): JSX.Element {
   const scale = vector ? 1 : options.scale;
   return (
     <Section title="Image">
-      <Field label="Format" help={isTable ? 'Tables export as PNG or SVG.' : undefined}>
+      <Field
+        label="Format"
+        help={
+          isTable
+            ? 'Tables export as PNG or SVG.'
+            : webp
+              ? undefined
+              : 'This browser can’t save WebP. Use PNG, or open OpenStudio in Chrome, Edge or Firefox.'
+        }
+      >
         <Segmented
           label="Format"
           value={options.format}
           options={[
-            { value: 'png', label: 'PNG' },
-            { value: 'svg', label: 'SVG' },
-            { value: 'jpg', label: 'JPG', isDisabled: isTable },
+            { value: 'png', label: IMAGE_FORMAT_LABELS.png },
+            { value: 'svg', label: IMAGE_FORMAT_LABELS.svg },
+            { value: 'jpg', label: IMAGE_FORMAT_LABELS.jpg, isDisabled: isTable },
+            { value: 'webp', label: IMAGE_FORMAT_LABELS.webp, isDisabled: isTable || !webp },
           ]}
           onChange={(format) =>
             change({ format, background: format === 'jpg' ? 'theme' : options.background })
@@ -68,17 +90,16 @@ export function ImageSection(): JSX.Element {
       </Field>
       <Field
         label="Size"
-        layout="stack"
         help={isTable ? "A table's height follows its rows. Choose a width." : undefined}
       >
-        <Segmented
+        <Select
           label="Size"
-          wrap
           value={options.size.preset}
           options={[
             ...SIZE_PRESETS.map((preset) => ({
               value: preset.id,
               label: preset.label,
+              meta: presetMeta(preset),
               isDisabled: isTable && 'height' in preset,
             })),
             { value: 'custom', label: 'Custom width' },
@@ -141,21 +162,26 @@ export function ImageSection(): JSX.Element {
         value={options.chartOnly}
         onChange={(chartOnly) => change({ chartOnly })}
       />
-      <div className="flex">
+      <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+        <p className="type-caption grid min-w-0 text-muted">
+          {state.renderError !== null ? (
+            'Fix the chart in Visualize to export it.'
+          ) : measurement ? (
+            <>
+              <span className="type-data text-ink-2">
+                {vector ? measurement.width : Math.floor(measurement.width * scale)} by{' '}
+                {vector ? measurement.height : Math.floor(measurement.height * scale)} px
+              </span>
+              <span className="truncate" title={name}>
+                {name}
+              </span>
+            </>
+          ) : null}
+        </p>
         <Button variant="secondary" isDisabled={disabled} onPress={() => void exportImage()}>
           {state.exporting ? 'Exporting…' : 'Export image'}
         </Button>
       </div>
-      {state.renderError !== null ? (
-        <p className="type-caption text-muted">Fix the chart in Visualize to export it.</p>
-      ) : (
-        measurement && (
-          <p className="type-caption text-muted">
-            {name} · {vector ? measurement.width : Math.floor(measurement.width * scale)} by{' '}
-            {vector ? measurement.height : Math.floor(measurement.height * scale)} px
-          </p>
-        )
-      )}
     </Section>
   );
 }

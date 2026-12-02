@@ -171,6 +171,23 @@ export default function AssistantPanel({
                 },
               ],
             },
+            ...(connected && hasTranscript && !changing && !view.readOnly && !view.running
+              ? [
+                  {
+                    id: 'conversation',
+                    items: [
+                      {
+                        id: 'new-conversation',
+                        label: 'New conversation',
+                        onAction: () => {
+                          session.newConversation();
+                          setRequestFocusKey(crypto.randomUUID());
+                        },
+                      },
+                    ],
+                  },
+                ]
+              : []),
             ...(connected && !changing && !view.readOnly && !view.running
               ? [
                   {

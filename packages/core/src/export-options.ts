@@ -26,12 +26,20 @@ export const SIZE_PRESETS: readonly SizePreset[] = [
 
 /** Options for one image export; not saved with the chart. */
 export interface ImageOptions {
-  format: 'png' | 'svg' | 'jpg';
+  format: 'png' | 'svg' | 'jpg' | 'webp';
   size: { preset: SizePreset['id'] } | { preset: 'custom'; width: number };
   scale: 1 | 2 | 3;
   background: 'theme' | 'transparent';
   chartOnly: boolean;
 }
+
+/** Each image format's name as the editor writes it, in the Format control's order. */
+export const IMAGE_FORMAT_LABELS: Readonly<Record<ImageOptions['format'], string>> = {
+  png: 'PNG',
+  svg: 'SVG',
+  jpg: 'JPG',
+  webp: 'WebP',
+};
 
 /** Chart size, 2x, Theme background, PNG, with title and footer. */
 export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {

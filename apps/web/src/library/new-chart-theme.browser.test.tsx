@@ -32,6 +32,8 @@ async function expectTheme(
   studio: Studio,
   theme?: StudioTheme,
   title = 'What does your data show?',
+  /** A new table shows the attribution; a pasted document keeps its own. */
+  watermark = theme?.footer.attribution ?? true,
 ) {
   await goToStep(studio, 'Visualize');
   const heading = studio
@@ -67,7 +69,7 @@ async function expectTheme(
       },
       rawTheme: theme ? { ref: { id: theme.id, name: theme.name } } : undefined,
       config: theme?.config ?? CLARITY_SNAPSHOT,
-      watermark: theme?.footer.attribution ?? false,
+      watermark,
     });
 }
 
@@ -188,10 +190,10 @@ test.each([
     await studio.getByRole('textbox', { name: 'Or paste data' }).fill(JSON.stringify(project.spec));
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   }
-  await expectTheme(studio, undefined, SAMPLE_TITLE);
+  await expectTheme(studio, undefined, SAMPLE_TITLE, false);
 });
 
-test('without a default pasted CSV keeps the existing Clarity project and watermark', async () => {
+test('without a default pasted CSV starts in Clarity with the OpenChart attribution on', async () => {
   const studio = await renderStudio({ hash: '#/new' });
   await paste(document.body, csv);
   await expectTheme(studio);
@@ -229,6 +231,6 @@ test.each([
     await studio.getByRole('textbox', { name: 'Or paste data' }).fill(text);
     await studio.getByRole('button', { name: 'Create chart', exact: true }).click();
   }
-  await expectTheme(studio, undefined, SAMPLE_TITLE);
+  await expectTheme(studio, undefined, SAMPLE_TITLE, false);
   expect(warn.mock.calls).toEqual([]);
 });

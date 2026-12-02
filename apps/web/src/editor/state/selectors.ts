@@ -116,13 +116,14 @@ export function effectiveImageOptions(options: ImageOptions, isTable: boolean): 
   if (
     !isTable ||
     (options.format !== 'jpg' &&
+      options.format !== 'webp' &&
       options.size.preset !== 'social' &&
       options.size.preset !== 'square')
   )
     return options;
   return {
     ...options,
-    format: options.format === 'jpg' ? 'png' : options.format,
+    format: options.format === 'jpg' || options.format === 'webp' ? 'png' : options.format,
     size:
       options.size.preset === 'social' || options.size.preset === 'square'
         ? { preset: 'chart' }

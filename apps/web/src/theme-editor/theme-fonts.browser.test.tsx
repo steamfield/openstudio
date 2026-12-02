@@ -19,11 +19,26 @@ import {
   holdThemeTime,
   store,
 } from '../test/theme-editor';
-import { exportThemeFile } from '../themes/theme-library';
+import { exportThemeFile, openTheme } from '../themes/theme-library';
 
 const invalidFamily =
   'Use 1 to 64 letters, numbers, spaces, underscores or hyphens, without leading or trailing spaces.';
 const familyStack = '"Herald Mono", "Inter Variable", Inter, sans-serif';
+/** Every bundled font option's text: its name, then its kind. */
+const BUNDLED_OPTIONS = [
+  'InterSans',
+  'RobotoSans',
+  'Open SansSans',
+  'Source Sans 3Sans',
+  'Libre FranklinSans',
+  'IBM Plex SansSans',
+  'MontserratSans',
+  'Roboto CondensedCondensed',
+  'Source Serif 4Serif',
+  'MerriweatherSerif',
+  'LoraSerif',
+  'Playfair DisplaySerif',
+];
 function row(studio: Awaited<ReturnType<typeof editor>>, index = 1) {
   return studio.getByRole('group', { name: `Uploaded font ${index}`, exact: true });
 }
@@ -89,6 +104,64 @@ test('upload registers the face and choosing it draws the sheet in that font', a
     .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
     .toBe(familyStack);
   await expectNotices(studio, ['Unsaved changes']);
+});
+
+test('choosing a bundled font loads its face, draws the sheet in it and saves its stack', async () => {
+  const studio = await editor();
+  const stack = '"Libre Franklin", Arial, sans-serif';
+  const title = studio
+    .getByRole('region', { name: 'Line preview', exact: true })
+    .getByText(/^Amazon pulls away/);
+  await expect
+    .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
+    .not.toBe(stack);
+  await chooseFont(studio, 'Libre Franklin');
+  await expect.element(select(studio, 'Font')).toHaveTextContent('Libre Franklin');
+  await expect
+    .poll(async () => getComputedStyle(await title.findElement()).fontFamily, RENDERED_DOWNLOAD)
+    .toBe(stack);
+  await expect
+    .poll(() => faces('Libre Franklin').map(({ status }) => status), RENDERED_DOWNLOAD)
+    .toEqual(['loaded']);
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, []);
+  await expectStoredTheme(
+    await store(),
+    { ...herald, config: { ...herald.config, fonts: { ...herald.config.fonts, family: stack } } },
+    2,
+  );
+});
+
+test('an upload named like a bundled font replaces it in the menus and saves, while Inter stays reserved', async () => {
+  const { studio } = await upload();
+  const family = row(studio).getByRole('textbox', { name: 'Family for font 1', exact: true });
+  await family.fill('Inter');
+  await expect
+    .element(row(studio).getByText(/^“Inter” is a font OpenStudio already includes\./))
+    .toBeVisible();
+  await family.fill('Roboto');
+  await expect.element(row(studio).getByText(/already includes/)).not.toBeInTheDocument();
+  await select(studio, 'Font').click();
+  await expect
+    .poll(() =>
+      studio
+        .getByRole('option')
+        .elements()
+        .map((option) => option.textContent),
+    )
+    .toEqual([...BUNDLED_OPTIONS.filter((option) => option !== 'RobotoSans'), 'Roboto']);
+  await studio.getByRole('option', { name: 'Roboto', exact: true }).click();
+  await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
+  await expectNotices(studio, []);
+  const opened = await openTheme(await store(), 'herald');
+  if (opened.kind !== 'stored') throw new Error('Expected the saved Herald theme.');
+  expect({
+    family: opened.theme.config.fonts?.family,
+    fonts: opened.theme.fonts.map(({ family, weight, style }) => ({ family, weight, style })),
+  }).toEqual({
+    family: '"Roboto", "Inter Variable", Inter, sans-serif',
+    fonts: [{ family: 'Roboto', weight: '400', style: 'normal' }],
+  });
 });
 
 test('saving an uploaded face persists its entire body', async () => {
@@ -534,9 +607,7 @@ test('invalid uploaded family names never become selectable font options', async
         .getByRole('option')
         .elements()
         .map((option) => option.textContent),
-    ).toEqual(
-      label === 'Font' ? ['Inter', 'Source Serif 4'] : ['Same as body', 'Inter', 'Source Serif 4'],
-    );
+    ).toEqual(label === 'Font' ? BUNDLED_OPTIONS : ['Same as body', ...BUNDLED_OPTIONS]);
     await studio.userEvent.keyboard('{Escape}');
   }
 });

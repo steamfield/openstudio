@@ -1,7 +1,7 @@
 import { stockPerformance } from '@openstudio/core/samples/data/index';
 import { csvParseRows } from 'd3-dsv';
 import { expect, onTestFinished, test, vi } from 'vitest';
-import { goToTab, importData } from '../../test/data-step';
+import { choose, goToTab, importData, select } from '../../test/data-step';
 import { editCell } from '../../test/grid';
 import { typeNumber } from '../../test/refine-controls';
 import { renderStudio } from '../../test/studio';
@@ -92,46 +92,36 @@ test('table checks explain the review scope and count zero open checks', async (
   await expect.element(item.getByText(/^Needs context · default · At \d+ px$/)).toBeVisible();
 });
 
-test('charts offer PNG, SVG and JPG while tables disable JPG', async () => {
+test.each([
+  'JPG',
+  'WebP',
+])('charts offer every format, and a table falls back from %s to PNG with JPG and WebP disabled', async (format) => {
   const studio = await renderStudio({ hash: '#/publish' });
   const radios = formats(studio).getByRole('radio');
-  await expect.element(radios).toHaveLength(3);
-  for (const name of ['PNG', 'SVG', 'JPG'])
-    await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeVisible();
+  await expect.element(radios).toHaveLength(4);
+  for (const name of ['PNG', 'SVG', 'JPG', 'WebP'])
+    await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeEnabled();
 
-  await formats(studio).getByText('JPG', { exact: true }).click();
-  await studio
-    .getByRole('radiogroup', { name: 'Size', exact: true })
-    .getByText('Social card', { exact: true })
-    .click();
+  await formats(studio).getByText(format, { exact: true }).click();
+  await choose(studio, 'Size', 'Social card');
   await expect
-    .element(formats(studio).getByRole('radio', { name: 'JPG', exact: true }))
+    .element(formats(studio).getByRole('radio', { name: format, exact: true }))
     .toBeChecked();
-  await expect
-    .element(
-      studio
-        .getByRole('radiogroup', { name: 'Size', exact: true })
-        .getByRole('radio', { name: 'Social card', exact: true }),
-    )
-    .toBeChecked();
+  await expect.element(select(studio, 'Size')).toHaveTextContent('Social card');
   await goToTab(studio, 'Chart type');
   await studio
     .getByRole('grid', { name: 'Tables and maps', exact: true })
     .getByRole('row', { name: 'Table', exact: true })
     .click();
   await step(studio, /^Publish(, \d+ checks?)?$/).click();
-  await expect
-    .element(
-      studio
-        .getByRole('radiogroup', { name: 'Size', exact: true })
-        .getByRole('radio', { name: 'Chart size', exact: true }),
-    )
-    .toBeChecked();
-  await expect.element(radios).toHaveLength(3);
-  await expect.element(radios.nth(0)).toHaveAccessibleName('PNG');
-  await expect.element(radios.nth(1)).toHaveAccessibleName('SVG');
-  await expect.element(radios.nth(2)).toHaveAccessibleName('JPG');
-  await expect.element(radios.nth(2)).toBeDisabled();
+  await expect.element(select(studio, 'Size')).toHaveTextContent('Chart size');
+  await expect.element(radios).toHaveLength(4);
+  for (const [index, name] of ['PNG', 'SVG', 'JPG', 'WebP'].entries())
+    await expect.element(radios.nth(index)).toHaveAccessibleName(name);
+  for (const name of ['PNG', 'SVG'])
+    await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeEnabled();
+  for (const name of ['JPG', 'WebP'])
+    await expect.element(formats(studio).getByRole('radio', { name, exact: true })).toBeDisabled();
   await expect
     .element(formats(studio).getByRole('radio', { name: 'PNG', exact: true }))
     .toBeChecked();

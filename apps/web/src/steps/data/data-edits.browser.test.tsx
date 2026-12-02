@@ -11,6 +11,7 @@ import {
   goToStep,
   importData,
   importTable,
+  preparedRows,
   recipe,
   type Studio,
   showData,
@@ -113,23 +114,19 @@ test('applying All rows removes only the visible filter until the author restore
   ]);
   const studio = await renderStudio({ hash: '#/data', project });
   await showData(studio, 'Prepared data');
-  const rows = studio.getByRole('table').getByRole('row');
-  await expect.element(rows.last()).toHaveAccessibleName('North 10 verified');
+  await expect.poll(() => preparedRows(studio)).toEqual(['North 10 verified']);
   const panel = recipe(studio);
   await choose(studio, 'Filter field', 'All rows', panel);
   await applyButton(studio).click();
   const undo = studio.getByRole('button', { name: 'Undo', exact: true });
   await expect.element(undo).toHaveAccessibleDescription('Remove the filter');
-  await expect.poll(() => rows.elements().length).toBe(3);
-  await expect.element(rows.nth(1)).toHaveAccessibleName('North 10 verified');
-  await expect.element(rows.nth(2)).toHaveAccessibleName('South 10 verified');
+  await expect.poll(() => preparedRows(studio)).toEqual(['North 10 verified', 'South 10 verified']);
 
   await panel.getByRole('button', { name: 'Restore all source rows', exact: true }).click();
   await expect.element(undo).toHaveAccessibleDescription('Restore all source rows');
-  await expect.poll(() => rows.elements().length).toBe(4);
-  await expect.element(rows.nth(1)).toHaveAccessibleName('North 10 verified');
-  await expect.element(rows.nth(2)).toHaveAccessibleName('North 20 verified');
-  await expect.element(rows.nth(3)).toHaveAccessibleName('South 10 verified');
+  await expect
+    .poll(() => preparedRows(studio))
+    .toEqual(['North 10 verified', 'North 20 verified', 'South 10 verified']);
 });
 
 async function sourceValues(studio: Studio, column: string): Promise<unknown[]> {

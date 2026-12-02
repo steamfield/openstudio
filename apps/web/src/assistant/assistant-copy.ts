@@ -66,14 +66,18 @@ function providerErrorCopy(error: ProviderError, label: string): string {
   }
 }
 
+const LIMIT_NEXT_STEP =
+  'The changes so far are kept as one step you can undo. Send “Continue” to finish the rest.';
+
+/** Says which per-reply limit stopped it and why the limit exists, then the way forward. */
 function limitCopy(which: 'toolCalls' | 'turns' | 'maxTokens'): string {
   if (which === 'toolCalls') {
-    return `Stopped after ${REPLY_LIMITS.toolCalls} edits. The changes made before that are kept as one step you can undo.`;
+    return `Stopped at ${REPLY_LIMITS.toolCalls} edits and data checks, the most one reply can make, so a single request can’t run on indefinitely. ${LIMIT_NEXT_STEP}`;
   }
   if (which === 'turns') {
-    return `Stopped after ${REPLY_LIMITS.turns} steps. The changes made before that are kept as one step you can undo.`;
+    return `Stopped at ${REPLY_LIMITS.turns} rounds with the model, the most one reply can take, so a single request can’t run on indefinitely. ${LIMIT_NEXT_STEP}`;
   }
-  return 'The reply reached its length limit. Ask the assistant to continue, or undo the changes made so far.';
+  return `Stopped because the model’s answer reached the longest one reply allows. ${LIMIT_NEXT_STEP}`;
 }
 
 /**

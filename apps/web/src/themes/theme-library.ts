@@ -24,7 +24,7 @@ import {
   ThemeNotAllowedError,
 } from '../store/theme-errors';
 import type { ThemeMeta, ThemeStore } from '../store/theme-types';
-import { BUNDLED_CHART_FAMILIES } from './fonts';
+import { BUNDLED_CHART_FAMILIES, RESERVED_UPLOAD_FAMILIES } from './fonts';
 import { announceThemeChange } from './theme-events';
 
 /** The themes this browser can offer. */
@@ -390,12 +390,14 @@ export interface ThemeAssets {
   fonts: ThemeAssetFont[];
   missingFamilies: string[];
 }
-/** Finding 18: for each themeFamilies(spec.theme) not in BUNDLED_CHART_FAMILIES, every face of that family from one stored ok theme
- * (the ref'd theme first, then the latest updatedAt). Unresolved families go to missingFamilies. Never rejects: on a store failure, one console.error and no fonts. */
+/** Finding 18: for each themeFamilies(spec.theme) not in RESERVED_UPLOAD_FAMILIES, every face of that family from one stored ok theme
+ * (the ref'd theme first, then the latest updatedAt), so a theme's own faces replace a bundled family of the same name.
+ * Unresolved families go to missingFamilies, except bundled ones, which fall back to the bundled face. Never rejects: on a store failure, one console.error and no fonts. */
 export async function themeAssets(store: ThemeStore, project: StudioProject): Promise<ThemeAssets> {
+  const reserved = new Set(RESERVED_UPLOAD_FAMILIES.map((family) => family.toLowerCase()));
   const bundled = new Set(BUNDLED_CHART_FAMILIES.map((family) => family.toLowerCase()));
   const families = themeFamilies(project.spec.theme).filter(
-    (family) => !bundled.has(family.toLowerCase()),
+    (family) => !reserved.has(family.toLowerCase()),
   );
   if (!families.length) return { fonts: [], missingFamilies: [] };
   try {
@@ -444,7 +446,7 @@ export async function themeAssets(store: ThemeStore, project: StudioProject): Pr
         resolved = true;
         break;
       }
-      if (!resolved) missingFamilies.push(family);
+      if (!resolved && !bundled.has(family.toLowerCase())) missingFamilies.push(family);
     }
     return { fonts, missingFamilies };
   } catch (cause) {
