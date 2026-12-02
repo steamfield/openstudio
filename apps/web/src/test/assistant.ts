@@ -26,18 +26,34 @@ export async function connectEndpoint(
 
 /** Builds one tool-call exchange and its final reply using the registered tool name. */
 export function recordedReply(call: OperationCall): (() => Response)[] {
-  return title.exchanges.map(
-    (exchange) => () =>
+  return recordedCalls([call]);
+}
+
+/**
+ * Builds one reply that makes each call in its own tool-call exchange, in order, then gives the
+ * recording's final text, so each change lands separately while the reply runs.
+ */
+export function recordedCalls(calls: readonly OperationCall[]): (() => Response)[] {
+  const [toolExchange, finalExchange] = title.exchanges;
+  const exchange =
+    ({ events, status }: typeof toolExchange, edit: (frame: string) => string) =>
+    () =>
       sseResponse(
-        exchange.events.map(({ frame }) =>
-          frame
-            .replace('text_set', toolName(call.name))
-            .replace(
-              JSON.stringify(JSON.stringify({ key: 'title', text: 'Assistant title' })),
-              JSON.stringify(JSON.stringify(call.input)),
-            ),
-        ),
-        exchange.status,
+        events.map(({ frame }) => edit(frame)),
+        status,
+      );
+  return [
+    ...calls.map((call, index) =>
+      exchange(toolExchange, (frame) =>
+        frame
+          .replace('call_set_title', `call_set_title_${index}`)
+          .replace('text_set', toolName(call.name))
+          .replace(
+            JSON.stringify(JSON.stringify({ key: 'title', text: 'Assistant title' })),
+            JSON.stringify(JSON.stringify(call.input)),
+          ),
       ),
-  );
+    ),
+    exchange(finalExchange, (frame) => frame),
+  ];
 }

@@ -394,3 +394,92 @@ describe('assistant change marks', () => {
       });
     });
 });
+
+describe('assistant change reveals', () => {
+  const reveal = {
+    operation: 'axis.setTitle',
+    key: 'reveal-1',
+    tab: 'refine',
+    ref: 'axis:x',
+  } as const;
+  const marked = {
+    operation: 'axis.setTitle',
+    key: 'press-1',
+    replyId: 'reply-1',
+    changeIndex: 0,
+  } as const;
+  it('replaces an earlier pressed mark without touching the chart', () => {
+    const state = { ...initialEditorState(), markedChange: marked };
+    expect(editorReducer(state, { type: 'changeRevealed', reveal })).toEqual({
+      ...state,
+      markedChange: null,
+      changeReveal: reveal,
+    });
+  });
+  it('opens the table column a column change targeted', () => {
+    const state = {
+      ...initialEditorState(),
+      history: {
+        past: [],
+        future: [],
+        present: newProject({
+          type: 'table',
+          data: [{ Year: '2024', Rate: 10 }],
+          columns: [{ key: 'Year' }, { key: 'Rate' }],
+        }),
+      },
+      tableColumn: { field: 'Year', index: 0 },
+    };
+    const column = { ...reveal, operation: 'tableColumn.setWidth' as const, ref: 'column:Rate' };
+    expect(editorReducer(state, { type: 'changeRevealed', reveal: column })).toEqual({
+      ...state,
+      changeReveal: column,
+      tableColumn: { field: 'Rate', index: 1 },
+    });
+  });
+  it('clears once its own flash has played, not an older one', () => {
+    const state = { ...initialEditorState(), changeReveal: reveal };
+    expect(editorReducer(state, { type: 'changeRevealEnded', key: 'reveal-0' })).toBe(state);
+    expect(editorReducer(state, { type: 'changeRevealEnded', key: 'reveal-1' })).toEqual({
+      ...state,
+      changeReveal: null,
+    });
+  });
+  it('stays while the route is its tab and clears when the route leaves it', () => {
+    const state = { ...initialEditorState(), changeReveal: reveal };
+    expect(
+      editorReducer(state, { type: 'routeChanged', route: { name: 'visualize', tab: 'refine' } })
+        .changeReveal,
+    ).toBe(reveal);
+    for (const route of [{ name: 'visualize', tab: 'annotate' }, { name: 'data' }] as const)
+      expect(editorReducer(state, { type: 'routeChanged', route })).toEqual({
+        ...editorReducer(initialEditorState(), { type: 'routeChanged', route }),
+        changeReveal: null,
+      });
+  });
+  const before = titled('Before');
+  const after = titled('After');
+  const actions: EditorAction[] = [
+    { type: 'chartOpened', project: after, revision: 1 },
+    { type: 'imported' },
+    { type: 'outsideChartChanged', project: after, base: before },
+    { type: 'undone' },
+    { type: 'redone' },
+    { type: 'changeMarked', change: marked },
+    { type: 'partSelected', part: { kind: 'axis', axis: 'y' } },
+    { type: 'tableColumnSelected', selection: { field: 'Year', index: 0 } },
+  ];
+  for (const action of actions)
+    it(`${action.type} clears the reveal`, () => {
+      const state = { ...withHistory(before, after), unsavedSince: null };
+      if (action.type === 'outsideChartChanged')
+        state.history = { past: [], present: before, future: [] };
+      if (action.type === 'redone')
+        state.history = { past: [], present: before, future: [{ project: after, label: 'Edit' }] };
+      const baseline = editorReducer(state, action);
+      expect(editorReducer({ ...state, changeReveal: reveal }, action)).toEqual({
+        ...baseline,
+        changeReveal: null,
+      });
+    });
+});

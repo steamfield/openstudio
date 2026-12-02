@@ -21,10 +21,9 @@ export interface TableRefineProps {
 export function TableRefine({ spec }: TableRefineProps): JSX.Element {
   const { state } = useEditor();
   const index = selectedColumnIndex(spec, state.tableColumn);
-  const { section, mark } = useChangeMark();
+  const { section, ref, mark } = useChangeMark();
   const markedColumn =
-    index !== null &&
-    state.markedChange?.ref === formatRef({ kind: 'column', field: spec.columns[index].key });
+    index !== null && ref === formatRef({ kind: 'column', field: spec.columns[index].key });
   return (
     <div>
       <SectionMarkContext.Provider value={section === 'table' ? mark : null}>

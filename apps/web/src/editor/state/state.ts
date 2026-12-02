@@ -34,6 +34,15 @@ import { overlayReducers } from './overlayReducers';
 import { partAfterHistory, partReducers } from './selection';
 import { selectionAfterHistory } from './table-column-selection';
 
+/** An assistant change the inspector reveals on its own, on the Visualize tab that holds it. */
+export interface ChangeReveal {
+  operation: OperationName;
+  key: string;
+  tab: VisualizeTab;
+  /** The formatted `ChartRef` the change targeted, if any. */
+  ref?: string;
+}
+
 /** Which rows the Data step shows: the source as imported, or the prepared rows the chart plots. */
 export type DataView = 'source' | 'prepared';
 
@@ -145,9 +154,10 @@ export interface EditorState {
   /**
    * The assistant change the visible inspector is showing on its own, without a click: its
    * section opens, scrolls into view and flashes once, and nothing stays marked. Each change has a
-   * fresh key.
+   * fresh key. Cleared once the flash has played, on a canvas or column selection, and when the
+   * route leaves its Visualize tab, so returning never replays it.
    */
-  changeReveal: { operation: OperationName; key: string } | null;
+  changeReveal: ChangeReveal | null;
   /** Stable ids of notes the canonical layout could not place. */
   unplaced: string[];
   /** Numeric ticks drawn in the canonical layout. */
@@ -239,7 +249,8 @@ export type EditorAction =
   | { type: 'redone' }
   | { type: 'imported' }
   | { type: 'assistantSetupVisibilityChanged'; visible: boolean }
-  | { type: 'changeRevealed'; reveal: { operation: OperationName; key: string } }
+  | { type: 'changeRevealed'; reveal: ChangeReveal }
+  | { type: 'changeRevealEnded'; key: string }
   | {
       type: 'changeMarked';
       change: {
@@ -429,6 +440,19 @@ const documentReducers = {
   }),
 } satisfies Partial<ActionReducers>;
 
+/** Opens the table column a column change targeted, when the table still shows it. */
+function withChangedColumn(
+  state: EditorState,
+  change: { operation: OperationName; ref?: string } | null,
+): EditorState {
+  if (!change?.operation.startsWith('tableColumn.') || !change.ref) return state;
+  const part = optionalChartRef(change.ref);
+  const table = tableOf(state.history.present.spec);
+  if (part?.kind !== 'column' || !table) return state;
+  const index = table.columns.findIndex((column) => column.key === part.field);
+  return index < 0 ? state : { ...state, tableColumn: { field: part.field, index } };
+}
+
 /** Which part of the chart the inspector is set to. Not an edit, so it never arms autosave. */
 const inspectorReducers = {
   assistantRequested: (state, { text, checks }) => ({
@@ -437,20 +461,21 @@ const inspectorReducers = {
   }),
   assistantSetupVisibilityChanged: (state, { visible }) =>
     state.assistantSetupVisible === visible ? state : { ...state, assistantSetupVisible: visible },
-  changeRevealed: (state, { reveal }) => ({ ...state, changeReveal: reveal }),
-  changeMarked: (state, { change }) => {
-    const next = { ...state, markedChange: change, changeReveal: null, selectedPart: null };
-    if (!change?.operation.startsWith('tableColumn.') || !change.ref) return next;
-    const part = optionalChartRef(change.ref);
-    const table = tableOf(state.history.present.spec);
-    if (part?.kind !== 'column' || !table) return next;
-    const index = table.columns.findIndex((column) => column.key === part.field);
-    return index < 0 ? next : { ...next, tableColumn: { field: part.field, index } };
-  },
+  // A reveal replaces an earlier pressed mark, which would otherwise shadow it.
+  changeRevealed: (state, { reveal }) =>
+    withChangedColumn({ ...state, changeReveal: reveal, markedChange: null }, reveal),
+  changeRevealEnded: (state, { key }) =>
+    state.changeReveal?.key === key ? { ...state, changeReveal: null } : state,
+  changeMarked: (state, { change }) =>
+    withChangedColumn(
+      { ...state, markedChange: change, changeReveal: null, selectedPart: null },
+      change,
+    ),
   tableColumnSelected: (state, { selection }) => ({
     ...state,
     tableColumn: selection,
     markedChange: null,
+    changeReveal: null,
   }),
 } satisfies Partial<ActionReducers>;
 
@@ -463,7 +488,15 @@ const reducers: ActionReducers = {
   ...partReducers,
   partSelected: (state, action) => {
     const next = partReducers.partSelected(state, action);
-    return next === state && state.markedChange === null ? state : { ...next, markedChange: null };
+    return next === state && state.markedChange === null && state.changeReveal === null
+      ? state
+      : { ...next, markedChange: null, changeReveal: null };
+  },
+  routeChanged: (state, action) => {
+    const next = canvasReducers.routeChanged(state, action);
+    const { route } = action;
+    const stays = route.name === 'visualize' && route.tab === state.changeReveal?.tab;
+    return state.changeReveal === null || stays ? next : { ...next, changeReveal: null };
   },
   ...overlayReducers,
 };
