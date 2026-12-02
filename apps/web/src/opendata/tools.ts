@@ -16,8 +16,8 @@ import {
   parsePreviewQueryInput,
   parseProposeDataInput,
 } from '@openstudio/core/assistant/find-data';
-import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import type { ImportedData } from '@openstudio/core/document';
+import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import {
   type DatasetSummary,
