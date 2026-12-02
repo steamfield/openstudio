@@ -1,0 +1,158 @@
+/** The docked panels' sides, widths and visibility in the real editor frame. */
+
+import { expect, test } from 'vitest';
+import { renderStudio } from '../test/studio';
+
+type Studio = Awaited<ReturnType<typeof renderStudio>>;
+
+function regions(studio: Studio) {
+  return {
+    assistant: studio.getByRole('region', { name: 'Assistant', exact: true, includeHidden: true }),
+    inspector: studio.getByRole('complementary', { name: 'Inspector', includeHidden: true }),
+    canvas: studio.getByRole('main', { name: 'Canvas' }),
+  };
+}
+
+/**
+ * Left and right edges, rounded, of each named region. The assistant's region sits inside its
+ * dock's 1px desk-facing rule, so its box stops a pixel short of the dock's edge on that side.
+ */
+function edges(studio: Studio, names: ('assistant' | 'inspector' | 'canvas')[]) {
+  const all = regions(studio);
+  return names.map((name) => {
+    const box = all[name].element().getBoundingClientRect();
+    return [name, Math.round(box.left), Math.round(box.right)];
+  });
+}
+
+async function moveWith(studio: Studio, item: string) {
+  await studio.getByRole('button', { name: 'Layout', exact: true }).click();
+  await studio.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
+test('both panels fit at 1280, and the Layout menu docks each to either edge with the assistant outermost', async () => {
+  const studio = await renderStudio();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect.element(regions(studio).assistant).toBeVisible();
+  await expect.element(regions(studio).inspector).toBeVisible();
+  expect(edges(studio, ['assistant', 'canvas', 'inspector'])).toEqual([
+    ['assistant', 0, 319],
+    ['canvas', 320, 960],
+    ['inspector', 960, 1280],
+  ]);
+
+  await moveWith(studio, 'Move inspector to the left');
+  await expect
+    .poll(() => edges(studio, ['assistant', 'inspector', 'canvas']))
+    .toEqual([
+      ['assistant', 0, 319],
+      ['inspector', 320, 640],
+      ['canvas', 640, 1280],
+    ]);
+
+  await moveWith(studio, 'Move assistant to the right');
+  await expect
+    .poll(() => edges(studio, ['inspector', 'canvas', 'assistant']))
+    .toEqual([
+      ['inspector', 0, 320],
+      ['canvas', 320, 960],
+      ['assistant', 961, 1280],
+    ]);
+
+  await moveWith(studio, 'Move inspector to the right');
+  await expect
+    .poll(() => edges(studio, ['canvas', 'inspector', 'assistant']))
+    .toEqual([
+      ['canvas', 0, 640],
+      ['inspector', 640, 960],
+      ['assistant', 961, 1280],
+    ]);
+});
+
+test('the Data step fills the room beside the assistant on either side', async () => {
+  const studio = await renderStudio();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  const data = studio.getByRole('main');
+  await expect.element(studio.getByRole('region', { name: 'Data', exact: true })).toBeVisible();
+  const box = () => {
+    const rect = data.element().getBoundingClientRect();
+    return [Math.round(rect.left), Math.round(rect.right)];
+  };
+  expect(box()).toEqual([320, 1280]);
+  await studio.getByRole('button', { name: 'Assistant options', exact: true }).click();
+  await studio.getByRole('menuitem', { name: 'Move to the right', exact: true }).click();
+  await expect.poll(box).toEqual([0, 960]);
+  await expect
+    .element(studio.getByRole('button', { name: 'Inspector', exact: true }))
+    .toBeDisabled();
+});
+
+test('below the fit width the assistant takes the inspector’s room, and Inspector gives it back', async () => {
+  const studio = await renderStudio({ viewport: { width: 1100, height: 900 } });
+  const { assistant, inspector } = regions(studio);
+  const assistantToggle = studio.getByRole('button', { name: 'Assistant', exact: true });
+  const inspectorToggle = studio.getByRole('button', { name: 'Inspector', exact: true });
+  await expect.element(inspectorToggle).toHaveAttribute('aria-pressed', 'true');
+  await assistantToggle.click();
+  await expect.element(assistant).toBeVisible();
+  await expect.element(inspector).not.toBeVisible();
+  await expect.element(inspectorToggle).toHaveAttribute('aria-pressed', 'false');
+
+  await inspectorToggle.click();
+  await expect.element(inspector).toBeVisible();
+  await expect.element(assistant).not.toBeVisible();
+  await expect.element(assistantToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect.element(inspectorToggle).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Inspector hides and shows the inspector and the desk takes its room', async () => {
+  const studio = await renderStudio();
+  const { inspector } = regions(studio);
+  const toggle = studio.getByRole('button', { name: 'Inspector', exact: true });
+  await expect.element(inspector).toBeVisible();
+  await toggle.click();
+  await expect.element(inspector).not.toBeVisible();
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect.element(toggle).toHaveFocus();
+  expect(edges(studio, ['canvas'])).toEqual([['canvas', 0, 1280]]);
+  await toggle.click();
+  await expect.element(inspector).toBeVisible();
+  expect(edges(studio, ['canvas', 'inspector'])).toEqual([
+    ['canvas', 0, 960],
+    ['inspector', 960, 1280],
+  ]);
+});
+
+test('the splitters resize each panel by keyboard within the desk’s minimum, and double-click resets', async () => {
+  const studio = await renderStudio();
+  await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
+  const assistantEdge = studio.getByRole('separator', { name: 'Resize assistant' });
+  const inspectorEdge = studio.getByRole('separator', { name: 'Resize inspector' });
+  await expect.element(assistantEdge).toHaveAttribute('aria-valuenow', '320');
+  // 1280 less the 560px desk and the 320px inspector.
+  await expect.element(assistantEdge).toHaveAttribute('aria-valuemax', '400');
+  await expect.element(assistantEdge).toHaveAttribute('aria-valuemin', '280');
+
+  await assistantEdge.element().focus();
+  await studio.userEvent.keyboard('{ArrowRight}');
+  await expect.element(assistantEdge).toHaveAttribute('aria-valuenow', '336');
+  expect(edges(studio, ['assistant'])).toEqual([['assistant', 0, 335]]);
+  await studio.userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+  await expect.element(assistantEdge).toHaveAttribute('aria-valuenow', '400');
+  await expect.element(inspectorEdge).toHaveAttribute('aria-valuemax', '320');
+  await studio.userEvent.keyboard('{Home}');
+  await expect.element(assistantEdge).toHaveAttribute('aria-valuenow', '280');
+
+  // A right-docked panel grows leftward.
+  await inspectorEdge.element().focus();
+  await studio.userEvent.keyboard('{ArrowLeft}');
+  await expect.element(inspectorEdge).toHaveAttribute('aria-valuenow', '336');
+  expect(edges(studio, ['assistant', 'canvas', 'inspector'])).toEqual([
+    ['assistant', 0, 279],
+    ['canvas', 280, 944],
+    ['inspector', 944, 1280],
+  ]);
+  await studio.userEvent.dblClick(inspectorEdge);
+  await expect.element(inspectorEdge).toHaveAttribute('aria-valuenow', '320');
+});

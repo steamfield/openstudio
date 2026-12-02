@@ -30,6 +30,7 @@ export { Select, type SelectOption, type SelectProps } from './Select';
 /** Single-selection inspector rows. @throws Never. */
 export { SelectList, type SelectListProps } from './SelectList';
 export { Slider, type SliderProps } from './Slider';
+export { Splitter, type SplitterProps } from './Splitter';
 export { Switch, type SwitchProps } from './Switch';
 export {
   Tab,

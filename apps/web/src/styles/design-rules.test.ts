@@ -123,6 +123,9 @@ const rules: Rule[] = [
       'apps/web/src/ui/PalettePicker.tsx',
       // theme swatch chips read theme colors at runtime
       'apps/web/src/ui/ColorChips.tsx',
+      // Panel widths the author drags and the grid columns they produce (DESIGN.md, Layout).
+      'apps/web/src/editor/Shell.tsx',
+      'apps/web/src/ui/Splitter.tsx',
     ],
   },
   { name: 'a data-legacy attribute or selector', pattern: /data-legacy/ },

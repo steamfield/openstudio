@@ -81,15 +81,14 @@ test('Try again refetches a real failed panel chunk without reloading the chart'
   );
 });
 
-for (const width of [1440, 1439]) {
+// 1200 is the narrowest frame that keeps the 560px desk beside two 320px panels.
+for (const width of [1200, 1199]) {
   test(`at ${width} px the panel occupies its dock without overlapping the canvas`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await openEditor(page);
     const canvas = page.getByRole('main', { name: 'Canvas' });
-    const before = await canvas.boundingBox();
-    if (!before) throw new Error('The canvas is missing.');
     await page.getByRole('button', { name: 'Assistant', exact: true }).click();
     const panel = page.getByRole('region', { name: 'Assistant', exact: true });
     await expect(panel).toBeVisible();
@@ -97,29 +96,54 @@ for (const width of [1440, 1439]) {
     const after = await canvas.boundingBox();
     if (!dock || !after) throw new Error('The assistant or canvas is missing.');
     const inspector = page.getByRole('complementary', { name: 'Inspector' });
-    if (width === 1440) {
+    // The panel's region sits inside its dock's 1px desk-facing rule.
+    expect({ panelLeft: dock.x, panelWidth: dock.width, canvasLeft: after.x }).toEqual({
+      panelLeft: 0,
+      panelWidth: 319,
+      canvasLeft: 320,
+    });
+    if (width === 1200) {
       await expect(inspector).toBeVisible();
       const controls = await inspector.boundingBox();
-      expect(dock.x + dock.width).toBeLessThanOrEqual(after.x);
+      expect(after.width).toBe(560);
       expect(controls).toEqual({ x: width - 320, y: after.y, width: 320, height: after.height });
-      expect({
-        panelLeft: dock.x,
-        panelWidth: dock.width,
-        canvasLeft: after.x,
-        canvasWidth: after.width,
-      }).toEqual({
-        panelLeft: 0,
-        panelWidth: 319,
-        canvasLeft: 320,
-        canvasWidth: 800,
-      });
     } else {
       await expect(inspector).toBeHidden();
-      expect(after).toEqual(before);
-      expect({ panelLeft: dock.x, panelWidth: dock.width }).toEqual({
-        panelLeft: width - 319,
-        panelWidth: 319,
-      });
+      expect(after.width).toBe(width - 320);
     }
   });
 }
+
+test('panel sides and widths survive a reload', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await page.getByRole('button', { name: 'Assistant options', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move to the right', exact: true }).click();
+  await page.getByRole('button', { name: 'Layout', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move inspector to the left', exact: true }).click();
+  const inspectorEdge = page.getByRole('separator', { name: 'Resize inspector' });
+  await inspectorEdge.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(inspectorEdge).toHaveAttribute('aria-valuenow', '336');
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Assistant', exact: true })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Inspector', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  const canvas = await page.getByRole('main', { name: 'Canvas' }).boundingBox();
+  expect({ left: canvas?.x, width: canvas?.width }).toEqual({ left: 0, width: 960 });
+
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click();
+  await expect(page.getByRole('separator', { name: 'Resize inspector' })).toHaveAttribute(
+    'aria-valuenow',
+    '336',
+  );
+  const inspector = await page.getByRole('complementary', { name: 'Inspector' }).boundingBox();
+  expect({ left: inspector?.x, width: inspector?.width }).toEqual({ left: 0, width: 336 });
+});

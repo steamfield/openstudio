@@ -5,9 +5,10 @@
 import type { JSX, RefObject } from 'react';
 import { chartHash, STEP_LABELS, STEPS, type Step, stepRoute } from '../app/routes';
 import { Brand } from '../shared/Brand';
-import { Badge, Button } from '../ui';
+import { Badge, Button, Menu } from '../ui';
 import { DocumentMenu } from './DocumentMenu';
 import { useEditor } from './EditorProvider';
+import { type LayoutPrefs, type PanelSide, writeLayout } from './state/browser-settings';
 import { selectCheckCount, selectPublishLabel } from './state/selectors';
 
 const BAR_CLASSES =
@@ -49,15 +50,58 @@ function StepLink({ step }: { step: Step }): JSX.Element {
   );
 }
 
-/** Renders the document controls, step links and Assistant toggle. @throws Never. */
+function otherSide(side: PanelSide): PanelSide {
+  return side === 'left' ? 'right' : 'left';
+}
+
+/** Moves either panel to the other edge. */
+function LayoutMenu({ prefs }: { prefs: LayoutPrefs }): JSX.Element {
+  const assistantTo = otherSide(prefs.assistantSide);
+  const inspectorTo = otherSide(prefs.inspectorSide);
+  return (
+    <Menu
+      label="Layout"
+      trigger={<Button variant="ghost">Layout</Button>}
+      sections={[
+        {
+          id: 'sides',
+          items: [
+            {
+              id: 'assistant-side',
+              label: `Move assistant to the ${assistantTo}`,
+              onAction: () => writeLayout({ assistantSide: assistantTo }),
+            },
+            {
+              id: 'inspector-side',
+              label: `Move inspector to the ${inspectorTo}`,
+              onAction: () => writeLayout({ inspectorSide: inspectorTo }),
+            },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
+/** Renders the document controls, step links, panel toggles and Layout menu. @throws Never. */
 export function TopBar({
   assistantOpen,
   onToggleAssistant,
   assistantToggleRef,
+  inspectorShown,
+  inspectorAvailable,
+  onToggleInspector,
+  prefs,
 }: {
   assistantOpen: boolean;
   onToggleAssistant(): void;
   assistantToggleRef: RefObject<HTMLButtonElement | null>;
+  /** The inspector is on screen (Visualize only). */
+  inspectorShown: boolean;
+  /** Data has no inspector and Publish's aside is that step's content, so only Visualize toggles it. */
+  inspectorAvailable: boolean;
+  onToggleInspector(): void;
+  prefs: LayoutPrefs;
 }): JSX.Element {
   return (
     <header className={BAR_CLASSES}>
@@ -80,6 +124,16 @@ export function TopBar({
       >
         Assistant
       </Button>
+      <Button
+        variant="ghost"
+        isSelected={inspectorShown}
+        isDisabled={!inspectorAvailable}
+        onPress={onToggleInspector}
+        aria-controls="inspector"
+      >
+        Inspector
+      </Button>
+      <LayoutMenu prefs={prefs} />
     </header>
   );
 }

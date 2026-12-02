@@ -14,7 +14,6 @@
 @source not "../../*.md";
 
 @theme {
-  --breakpoint-dock: 1440px;
   --color-*: initial;
   --text-*: initial;
   --font-*: initial;

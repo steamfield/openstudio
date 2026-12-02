@@ -7,8 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStickToBottom } from 'use-stick-to-bottom';
 import { LazySurface } from '../app/LazySurface';
 import { useEditor } from '../editor/EditorProvider';
+import { useLayoutPrefs, writeLayout } from '../editor/state/browser-settings';
 import { changeSection } from '../steps/visualize/change-section';
-import { Button, Field, Notice, TextField } from '../ui';
+import { Button, Field, Menu, Notice, TextField } from '../ui';
 import { Composer } from './Composer';
 import { Conversation } from './Conversation';
 import { useKeyPresent } from './key-present';
@@ -58,6 +59,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
     lastRun.current.kind = view.candidates?.running ? 'suggestion' : 'reply';
   lastRun.current.running = view.running;
   const panelRef = useRef<HTMLElement>(null);
+  const otherSide = useLayoutPrefs().assistantSide === 'left' ? 'right' : 'left';
   const bottom = useStickToBottom({ initial: 'instant', resize: 'instant' });
   const connected = view.connection.state === 'connected' ? view.connection : undefined;
   const signIn = useFinishSignIn(session, Boolean(connected));
@@ -121,6 +123,22 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
     >
       <header className="flex min-h-10 items-center gap-2 border-b border-line pr-1 pl-3">
         <h2 className="type-body-strong flex-1 text-ink">Assistant</h2>
+        <Menu
+          label="Assistant options"
+          trigger={<Button variant="ghost" icon="overflow" aria-label="Assistant options" />}
+          sections={[
+            {
+              id: 'dock',
+              items: [
+                {
+                  id: 'side',
+                  label: `Move to the ${otherSide}`,
+                  onAction: () => writeLayout({ assistantSide: otherSide }),
+                },
+              ],
+            },
+          ]}
+        />
         <Button variant="ghost" icon="close" aria-label="Close the assistant" onPress={onClose} />
       </header>
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}

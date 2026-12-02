@@ -1,6 +1,6 @@
 /** Places the canvas, step controls and optional assistant in the editor frame. */
 
-import { type JSX, useEffect, useRef, useState } from 'react';
+import { type JSX, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LazySurface } from '../app/LazySurface';
 import { useKeyPresent } from '../assistant/key-present';
 import { OPENROUTER_CALLBACK_KEY } from '../assistant/keys/openrouter-names';
@@ -8,51 +8,73 @@ import { readSessionItem } from '../shared/session-storage';
 import { DataStep, ImportDialog } from '../steps/data';
 import { FixPreviewDialog, PublishStep } from '../steps/publish';
 import { VisualizeStep } from '../steps/visualize';
+import { classes, Splitter } from '../ui';
 import { Canvas } from './Canvas';
 import { EditorNotice } from './EditorNotice';
 import { useEditor } from './EditorProvider';
 import { JsonDialog } from './JsonDialog';
+import { type FrameLayout, frameLayout, type PanelPlace } from './layout';
 import { ReadOnlyNotice } from './ReadOnlyNotice';
+import {
+  DEFAULT_PANEL_WIDTH,
+  type LayoutPrefs,
+  MIN_PANEL_WIDTH,
+  readLayout,
+  useLayoutPrefs,
+  writeLayout,
+} from './state/browser-settings';
 import { TopBar } from './TopBar';
 
 const loadPanel = () => import('../assistant/AssistantPanel');
 
 /**
  * The editor frame is a full-height grid: the top bar and notice row across,
- * then the canvas beside a 320px aside. Below 1024px the window scrolls sideways.
+ * then the canvas between the docked panels, whose sides and widths the author
+ * chooses (see `layout.ts`). Below 1024px the window scrolls sideways.
  * The canvas stays mounted across step and dock changes. The Data step lays
  * its body over the hidden canvas, leaving room for an open assistant. Each step has one
  * `main`: the canvas on Visualize and Publish, the Data body on Data.
  */
 
 /** Row 3 holds the canvas, the aside and the Data step. */
+const PANEL_ROW = 3;
 const FRAME_CLASSES =
   'min-h-0 min-w-desk bg-canvas type-body text-ink ' +
-  'grid h-full grid-cols-desk grid-rows-[auto_auto_minmax(0,1fr)]';
-const DATA_CLASSES = 'min-w-0 col-start-1 row-start-3 overflow-auto';
-const ASIDE_CLASSES = 'min-w-0 col-start-2 row-start-3 overflow-auto border-l border-line-strong';
+  'grid h-full grid-rows-[auto_auto_minmax(0,1fr)]';
+const DATA_CLASSES = 'min-w-0 row-start-3 overflow-auto';
+const ASIDE_CLASSES = 'min-w-0 row-start-3 overflow-auto';
+
+/** A docked panel's rule sits on its desk-facing edge. */
+function edgeRule(place: PanelPlace | undefined): string | undefined {
+  if (!place) return undefined;
+  return place.side === 'left' ? 'border-r border-line-strong' : 'border-l border-line-strong';
+}
+
+/** The frame's width, which the panels and the desk share. */
+function useFrameWidth(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      window.addEventListener('resize', listener);
+      return () => window.removeEventListener('resize', listener);
+    },
+    () => document.documentElement.clientWidth,
+  );
+}
 
 /** The current step's body: the Data section, or the Visualize or Publish aside. */
-function StepBody({
-  isViewer,
-  assistantOpen,
-}: {
-  isViewer: boolean;
-  assistantOpen: boolean;
-}): JSX.Element {
+function StepBody({ isViewer, layout }: { isViewer: boolean; layout: FrameLayout }): JSX.Element {
   const { route, navigate } = useEditor();
-  const asideClasses = assistantOpen
-    ? `${ASIDE_CLASSES} hidden dock:block dock:col-start-3 dock:w-inspector`
-    : ASIDE_CLASSES;
+  const place = layout.aside;
+  // A hidden or displaced aside stays mounted so its tab and scroll survive.
+  const asideProps = {
+    hidden: !place,
+    className: classes(ASIDE_CLASSES, edgeRule(place)),
+    style: place ? { gridColumn: place.column } : undefined,
+    inert: isViewer,
+  };
   if (route.name === 'data')
     return (
-      <main
-        className={
-          assistantOpen
-            ? `${DATA_CLASSES} col-span-1 dock:col-start-2 dock:col-span-2`
-            : `${DATA_CLASSES} col-span-2`
-        }
-      >
+      <main className={DATA_CLASSES} style={{ gridColumn: layout.canvasColumn }}>
         <section aria-label="Data" inert={isViewer}>
           <DataStep />
         </section>
@@ -60,12 +82,12 @@ function StepBody({
     );
   if (route.name === 'publish')
     return (
-      <aside aria-label="Publish" className={asideClasses} inert={isViewer}>
+      <aside aria-label="Publish" {...asideProps}>
         <PublishStep />
       </aside>
     );
   return (
-    <aside aria-label="Inspector" className={asideClasses} inert={isViewer}>
+    <aside id="inspector" aria-label="Inspector" {...asideProps}>
       <VisualizeStep tab={route.tab} onTabChange={(tab) => navigate({ name: 'visualize', tab })} />
     </aside>
   );
@@ -73,19 +95,21 @@ function StepBody({
 
 /** Keeps the loaded panel mounted while its dock is closed. */
 function AssistantDock({
-  open,
+  place,
   loaded,
   onClose,
 }: {
-  open: boolean;
+  place: PanelPlace | undefined;
   loaded: boolean;
   onClose(): void;
 }): JSX.Element {
+  const open = place !== undefined;
   return (
     <div
       id="assistant"
       hidden={!open}
-      className="min-h-0 min-w-0 col-start-2 row-start-3 overflow-auto border-l border-line-strong bg-canvas dock:col-start-1 dock:w-inspector dock:border-l-0 dock:border-r"
+      style={place ? { gridColumn: place.column } : undefined}
+      className={classes('min-h-0 min-w-0 row-start-3 overflow-auto bg-canvas', edgeRule(place))}
     >
       {loaded && <LazySurface load={loadPanel} props={{ onClose, isOpen: open }} />}
     </div>
@@ -114,6 +138,7 @@ function useAssistantDisclosure() {
     assistantLoaded,
     toggleRef,
     toggleAssistant,
+    closeAssistant: () => setAssistantOpen(false),
     onClose: () => {
       setAssistantOpen(false);
       toggleRef.current?.focus();
@@ -121,35 +146,132 @@ function useAssistantDisclosure() {
   };
 }
 
+/** Resizes one docked panel; the width is kept for the page while dragging and saved on release. */
+function PanelSplitter({
+  label,
+  place,
+  field,
+  onLive,
+}: {
+  label: string;
+  place: PanelPlace;
+  field: 'assistantWidth' | 'inspectorWidth';
+  onLive(change: Partial<LayoutPrefs>): void;
+}): JSX.Element {
+  return (
+    <Splitter
+      label={label}
+      value={place.width}
+      min={MIN_PANEL_WIDTH}
+      max={place.maxWidth}
+      direction={place.side === 'left' ? 1 : -1}
+      edge={place.side === 'left' ? 'right' : 'left'}
+      column={place.column}
+      row={PANEL_ROW}
+      onChange={(width) => onLive({ [field]: width })}
+      onCommit={(width) => {
+        writeLayout({ [field]: width });
+        onLive({ [field]: undefined });
+      }}
+      onReset={() => {
+        writeLayout({ [field]: DEFAULT_PANEL_WIDTH });
+        onLive({ [field]: undefined });
+      }}
+    />
+  );
+}
+
+/** Reopens a hidden inspector when the author asks for a part of it: a change row or a chart part. */
+function useRevealOnRequest(): void {
+  const { state } = useEditor();
+  const markedKey = state.markedChange?.key;
+  const selectedPart = state.selectedPart;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if ((markedKey !== undefined || selectedPart) && readLayout().inspectorHidden)
+      writeLayout({ inspectorHidden: false });
+  }, [markedKey, selectedPart]);
+}
+
+/** Drops the fields a settled drag cleared, so the stored width shows again. */
+function withoutUnset(change: Partial<LayoutPrefs>): Partial<LayoutPrefs> {
+  return Object.fromEntries(
+    Object.entries(change).filter(([, value]) => value !== undefined),
+  ) as Partial<LayoutPrefs>;
+}
+
 /** The editor frame: top bar, notice row, the canvas and the current step, and the dialogs. @throws Never. */
 export function Shell(): JSX.Element {
   const { route, state } = useEditor();
-  const { assistantOpen, assistantLoaded, toggleAssistant, onClose, toggleRef } =
+  const { assistantOpen, assistantLoaded, toggleAssistant, onClose, closeAssistant, toggleRef } =
     useAssistantDisclosure();
   // Start the shared presence read before contextual actions mount.
   useKeyPresent();
+  useRevealOnRequest();
+  const stored = useLayoutPrefs();
+  const [live, setLive] = useState<Partial<LayoutPrefs>>({});
+  const prefs = { ...stored, ...withoutUnset(live) };
+  const frameWidth = useFrameWidth();
+  const layout = frameLayout({ prefs, frameWidth, assistantOpen, step: route.name });
+  const onLive = (change: Partial<LayoutPrefs>) =>
+    setLive((current) => ({ ...current, ...change }));
   const isData = route.name === 'data';
   const isViewer = state.access === 'viewer';
+  const toggleInspector = () => {
+    if (layout.aside) {
+      writeLayout({ inspectorHidden: true });
+      return;
+    }
+    writeLayout({ inspectorHidden: false });
+    // The assistant gives up its room when both panels don't fit.
+    const shown = frameLayout({
+      prefs: { ...prefs, inspectorHidden: false },
+      frameWidth,
+      assistantOpen,
+      step: route.name,
+    });
+    if (shown.displaced) closeAssistant();
+  };
   return (
-    <div
-      className={
-        assistantOpen ? `${FRAME_CLASSES} dock:grid-cols-[auto_minmax(0,1fr)_auto]` : FRAME_CLASSES
-      }
-    >
+    <div className={FRAME_CLASSES} style={{ gridTemplateColumns: layout.template }}>
       <TopBar
         assistantOpen={assistantOpen}
         onToggleAssistant={toggleAssistant}
         assistantToggleRef={toggleRef}
+        inspectorShown={layout.aside !== undefined && route.name === 'visualize'}
+        inspectorAvailable={route.name === 'visualize'}
+        onToggleInspector={toggleInspector}
+        prefs={prefs}
       />
       <div className="min-w-0 col-span-full row-start-2">
         <ReadOnlyNotice />
         <EditorNotice />
       </div>
       <div className="contents" inert={isViewer}>
-        <Canvas isHidden={isData} className={assistantOpen ? 'dock:col-start-2' : undefined} />
+        <Canvas isHidden={isData} column={layout.canvasColumn} />
       </div>
-      <StepBody isViewer={isViewer} assistantOpen={assistantOpen} />
-      <AssistantDock open={assistantOpen} loaded={assistantLoaded} onClose={onClose} />
+      <StepBody isViewer={isViewer} layout={layout} />
+      <AssistantDock place={layout.assistant} loaded={assistantLoaded} onClose={onClose} />
+      {layout.assistant && (
+        <PanelSplitter
+          label="Resize assistant"
+          place={layout.assistant}
+          field="assistantWidth"
+          onLive={onLive}
+        />
+      )}
+      {layout.aside && (
+        <PanelSplitter
+          label={route.name === 'publish' ? 'Resize publish panel' : 'Resize inspector'}
+          place={layout.aside}
+          field="inspectorWidth"
+          onLive={onLive}
+        />
+      )}
       <JsonDialog />
       <ImportDialog />
       <FixPreviewDialog />

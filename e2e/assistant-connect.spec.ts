@@ -131,7 +131,7 @@ test('a shared github.io origin disables Remember and explains why', async ({ ba
   }
 });
 
-for (const width of [1280, 1440])
+for (const width of [1100, 1280])
   test(`first-run setup fits at ${width} and owns the docked primary action`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openEditor(page);
@@ -155,11 +155,11 @@ for (const width of [1280, 1440])
     expect(await signIn.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
       primaryFill,
     );
-    if (width === 1440)
+    if (width === 1280)
       expect(
         await proceed.evaluate((element) => getComputedStyle(element).backgroundColor),
       ).not.toBe(primaryFill);
-    if (width === 1440) {
+    if (width === 1280) {
       await page.getByRole('link', { name: /^Publish(, \d+ checks?)?$/, exact: true }).click();
       const embed = page.getByRole('button', { name: 'Download embed', exact: true });
       await expect(signIn).toBeInViewport();

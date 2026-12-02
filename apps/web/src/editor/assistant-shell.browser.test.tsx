@@ -24,7 +24,8 @@ function ContextualEntry() {
 }
 
 test('Assistant toggles the panel and its Close button restores the inspector', async () => {
-  const studio = await renderStudio();
+  // Below the width where both panels fit, the open assistant takes the inspector's room.
+  const studio = await renderStudio({ viewport: { width: 1100, height: 900 } });
   const toggle = studio.getByRole('button', {
     name: 'Assistant',
     exact: true,
@@ -61,12 +62,14 @@ test('the open panel follows Data and Publish and closing restores the current s
   await expect.element(studio.getByRole('region', { name: 'Data', exact: true })).toBeVisible();
   await expect.element(panel).toBeVisible();
   const data = studio.getByRole('region', { name: 'Data', exact: true });
-  expect(data.element().getBoundingClientRect().right).toBeLessThanOrEqual(
-    panel.element().getBoundingClientRect().left,
+  expect(data.element().getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    panel.element().getBoundingClientRect().right,
   );
   await studio.getByRole('link', { name: /^Publish/ }).click();
   const publish = studio.getByRole('complementary', { name: 'Publish', includeHidden: true });
-  await expect.element(publish).not.toBeVisible();
+  // At 1280 the desk keeps 640px between the two 320px panels, so both show.
+  await expect.element(publish).toBeVisible();
+  await expect.element(panel).toBeVisible();
   await panel.getByRole('button', { name: /Close/ }).click();
   await expect.element(publish).toBeVisible();
   await expect.element(studio.getByRole('main', { name: 'Canvas' })).toBeVisible();
