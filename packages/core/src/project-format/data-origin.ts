@@ -7,12 +7,8 @@ import { isPlainObject, isStringList } from './fields';
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 function isQueryParam(value: unknown): boolean {
-  return (
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  );
+  if (typeof value === 'number') return Number.isFinite(value);
+  return value === null || typeof value === 'string' || typeof value === 'boolean';
 }
 
 function isIsoDateTime(value: unknown): boolean {
@@ -34,28 +30,40 @@ function isNonEmptyText(value: unknown): boolean {
   return typeof value === 'string' && value !== '';
 }
 
-/** Each field of a data origin with the test it must pass, in the order they are reported. */
-const FIELD_CHECKS: [field: string, isValid: (value: unknown) => boolean][] = [
-  ['kind', (value) => value === 'opendata'],
-  ['title', isNonEmptyText],
-  ['datasets', (value) => isStringList(value) && value.length > 0],
-  ['sql', (value) => typeof value === 'string'],
-  ['params', (value) => Array.isArray(value) && value.every(isQueryParam)],
-  ['retrievedAt', isIsoDateTime],
-  ['url', isWebUrl],
+function isQueryText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/** Each field of a data origin, the test it must pass and what the refusal says it must be, in report order. */
+const FIELD_CHECKS: [field: string, isValid: (value: unknown) => boolean, expectation: string][] = [
+  ['kind', (value) => value === 'opendata', `'opendata'`],
+  ['title', isNonEmptyText, 'non-empty text'],
+  [
+    'datasets',
+    (value) => isStringList(value) && value.length > 0,
+    'a non-empty list of dataset names',
+  ],
+  ['sql', isQueryText, 'the query text'],
+  [
+    'params',
+    (value) => Array.isArray(value) && value.every(isQueryParam),
+    'a list of text, numbers, true, false or null',
+  ],
+  ['retrievedAt', isIsoDateTime, 'a date and time such as 2026-12-02T09:30:00Z'],
+  ['url', isWebUrl, 'an http or https address'],
 ];
 
 /**
  * Checks a project's `dataOrigin` field.
- * @throws {ProjectFormatError} Naming `dataOrigin.<field>` when a field is missing or has the wrong shape.
+ * @throws {ProjectFormatError} Naming `dataOrigin.<field>` and what it must be when a field is missing or has the wrong shape.
  */
 export function checkDataOrigin(value: unknown): void {
   if (!isPlainObject(value))
     throw new ProjectFormatError(`The project's "dataOrigin" field must be an object.`);
-  for (const [field, isValid] of FIELD_CHECKS) {
+  for (const [field, isValid, expectation] of FIELD_CHECKS) {
     if (!isValid(value[field]))
       throw new ProjectFormatError(
-        `The project's "dataOrigin.${field}" field is missing or invalid.`,
+        `The project's "dataOrigin.${field}" field must be ${expectation}.`,
       );
   }
 }

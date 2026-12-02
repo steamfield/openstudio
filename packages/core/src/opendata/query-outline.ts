@@ -2,18 +2,22 @@
  * Outlines a DuckDB SELECT for display on a data plan: the datasets it reads, its filters,
  * grouping, ordering and row limit, as written in the query. Display only; it never validates SQL.
  *
- * The query is cut into tokens (strings, quoted names and comments can't be mistaken for
- * keywords), the tokens are grouped into clauses at parenthesis depth 0, and each clause is read
- * for the part the outline reports.
+ * The first statement is cut into tokens (see `sql-tokens.ts`), the tokens are grouped into
+ * clauses at parenthesis depth 0, and each clause is read for the part the outline reports.
  */
+
+import { isWord, type Token, tokenizeFirstStatement } from './sql-tokens';
 
 /** The parts of a query an author checks before accepting its result, each as written in the SQL. */
 export interface QueryOutline {
   /** Every `provider/dataset` (or `provider/dataset:view`) the query reads, in order, without quotes. */
   sources: string[];
-  /** The outermost query's WHERE and HAVING conditions, split on top-level AND. */
+  /**
+   * The outermost query's WHERE and HAVING conditions, split on top-level AND. A clause with a
+   * top-level OR is one condition; a UNION, INTERSECT or EXCEPT query has none.
+   */
   filters: string[];
-  /** The outermost query's GROUP BY items. */
+  /** The outermost query's GROUP BY items; none for a UNION, INTERSECT or EXCEPT query. */
   grouping: string[];
   /** The outermost query's ORDER BY items. */
   ordering: string[];
@@ -21,18 +25,16 @@ export interface QueryOutline {
   limit?: number;
 }
 
-type TokenKind = 'word' | 'string' | 'quoted' | 'open' | 'close' | 'comma' | 'operator';
-
-interface Token {
-  kind: TokenKind;
-  text: string;
-  /** Parenthesis depth: 0 for the outermost query. An opening or closing parenthesis has the depth outside it. */
-  depth: number;
-  /** Whether whitespace or a comment came before this token in the SQL. */
-  spaceBefore: boolean;
-}
-
-type Clause = 'select' | 'from' | 'where' | 'having' | 'groupBy' | 'orderBy' | 'limit' | 'other';
+type Clause =
+  | 'select'
+  | 'from'
+  | 'where'
+  | 'having'
+  | 'groupBy'
+  | 'orderBy'
+  | 'limit'
+  | 'setOperation'
+  | 'other';
 
 /** A clause keyword and the tokens up to the next clause keyword at depth 0. */
 interface Section {
@@ -40,8 +42,6 @@ interface Section {
   tokens: Token[];
 }
 
-const WORD_CHARACTER = /[\w$./:-]/;
-const OPERATOR_CHARACTER = /[^\s\w$./:'"(),-]/;
 const DATASET_REF = /^[\w-]+\/[\w.-]+(:[\w-]+)?$/;
 
 /** Words that start a clause. Those mapped to `other` only end the clause before them. */
@@ -51,30 +51,39 @@ const CLAUSE_WORDS: Record<string, Clause> = {
   where: 'where',
   having: 'having',
   limit: 'limit',
+  union: 'setOperation',
+  intersect: 'setOperation',
+  except: 'setOperation',
   with: 'other',
-  union: 'other',
-  intersect: 'other',
-  except: 'other',
   offset: 'other',
   qualify: 'other',
   window: 'other',
 };
 
+/** Words that end a FROM list at their depth: every clause word but FROM, plus GROUP and ORDER. */
+const FROM_LIST_ENDERS = new Set(
+  [...Object.keys(CLAUSE_WORDS), 'group', 'order'].filter((word) => word !== 'from'),
+);
+
 /**
- * Outlines `sql`, ignoring string literals and comments. Text that isn't a SELECT or WITH query
- * outlines to empty lists.
+ * Outlines `sql`, ignoring string literals, comments and anything after the first statement's
+ * semicolon. Text that isn't a SELECT or WITH query outlines to empty lists.
  */
 export function outlineQuery(sql: string): QueryOutline {
-  const tokens = tokenize(sql);
+  const tokens = tokenizeFirstStatement(sql);
   const outline: QueryOutline = { sources: [], filters: [], grouping: [], ordering: [] };
   if (!startsLikeQuery(tokens)) return outline;
 
   outline.sources = sourcesOf(tokens);
   const sections = splitIntoSections(tokens);
-  for (const { clause, tokens: body } of sections) {
-    if (clause === 'where' || clause === 'having')
-      outline.filters.push(...splitOutside(body, andSeparator()).map(render));
-    if (clause === 'groupBy') outline.grouping.push(...splitOutside(body, isComma).map(render));
+  // In a set operation only the clauses after the last branch's keyword apply to the whole result.
+  const lastSetOperation = sections.findLastIndex(({ clause }) => clause === 'setOperation');
+  const isSetOperation = lastSetOperation !== -1;
+  for (const { clause, tokens: body } of sections.slice(lastSetOperation + 1)) {
+    if ((clause === 'where' || clause === 'having') && !isSetOperation)
+      outline.filters.push(...conditionsOf(body));
+    if (clause === 'groupBy' && !isSetOperation)
+      outline.grouping.push(...splitOutside(body, isComma).map(render));
     if (clause === 'orderBy') outline.ordering.push(...splitOutside(body, isComma).map(render));
     if (clause === 'limit') outline.limit = limitOf(body) ?? outline.limit;
   }
@@ -88,86 +97,36 @@ function startsLikeQuery(tokens: Token[]): boolean {
   return word === 'select' || word === 'with';
 }
 
-// Tokenizing
-
-function tokenize(sql: string): Token[] {
-  const tokens: Token[] = [];
-  let depth = 0;
-  let spaceBefore = false;
-  let index = 0;
-  while (index < sql.length) {
-    if (/\s/.test(sql[index])) {
-      spaceBefore = true;
-      index += 1;
-    } else if (sql.startsWith('--', index) || sql.startsWith('/*', index)) {
-      spaceBefore = true;
-      index = endOfComment(sql, index);
-    } else {
-      const { kind, end } = readToken(sql, index);
-      if (kind === 'close') depth = Math.max(0, depth - 1);
-      tokens.push({ kind, text: sql.slice(index, end), depth, spaceBefore });
-      if (kind === 'open') depth += 1;
-      spaceBefore = false;
-      index = end;
-    }
-  }
-  return tokens;
-}
-
-function atComment(sql: string, index: number): boolean {
-  return sql.startsWith('--', index) || sql.startsWith('/*', index);
-}
-
-/** The index after the comment starting at `start`; an unterminated comment runs to the end. */
-function endOfComment(sql: string, start: number): number {
-  const closer = sql.startsWith('--', start) ? '\n' : '*/';
-  const found = sql.indexOf(closer, start + 2);
-  if (found === -1) return sql.length;
-  return found + closer.length;
-}
-
-/** The index after the quoted text starting at `start`, where a doubled quote is an escaped quote. */
-function endOfQuoted(sql: string, start: number): number {
-  const quote = sql[start];
-  let index = start + 1;
-  while (index < sql.length) {
-    if (sql[index] !== quote) index += 1;
-    else if (sql[index + 1] === quote) index += 2;
-    else return index + 1;
-  }
-  return sql.length;
-}
-
-function endOfRun(sql: string, start: number, belongs: RegExp): number {
-  let index = start;
-  while (index < sql.length && belongs.test(sql[index]) && !atComment(sql, index)) index += 1;
-  return index;
-}
-
-function readToken(sql: string, start: number): { kind: TokenKind; end: number } {
-  const character = sql[start];
-  if (character === "'") return { kind: 'string', end: endOfQuoted(sql, start) };
-  if (character === '"') return { kind: 'quoted', end: endOfQuoted(sql, start) };
-  if (character === '(') return { kind: 'open', end: start + 1 };
-  if (character === ')') return { kind: 'close', end: start + 1 };
-  if (character === ',') return { kind: 'comma', end: start + 1 };
-  if (WORD_CHARACTER.test(character))
-    return { kind: 'word', end: endOfRun(sql, start, WORD_CHARACTER) };
-  return { kind: 'operator', end: endOfRun(sql, start, OPERATOR_CHARACTER) };
-}
-
 // Sources
 
-/** Every dataset named right after FROM or JOIN, at any depth, once each in first-seen order. */
+/**
+ * Every dataset named right after FROM or JOIN, or after a comma in a FROM list, at any depth,
+ * once each in first-seen order.
+ */
 function sourcesOf(tokens: Token[]): string[] {
   const sources = new Set<string>();
+  const fromListDepths = new Set<number>();
   tokens.forEach((token, index) => {
-    if (!isWord(token, 'from') && !isWord(token, 'join')) return;
+    trackFromList(fromListDepths, token);
+    if (!startsTableReference(token, fromListDepths)) return;
     const next = tokens[index + 1];
     const ref = next && datasetRefOf(next);
     if (ref) sources.add(ref);
   });
   return [...sources];
+}
+
+/** Records which parenthesis depths are inside a FROM list after `token`. */
+function trackFromList(fromListDepths: Set<number>, token: Token): void {
+  if (token.kind === 'open') fromListDepths.delete(token.depth + 1);
+  if (isWord(token, 'from')) fromListDepths.add(token.depth);
+  else if (token.kind === 'word' && FROM_LIST_ENDERS.has(token.text.toLowerCase()))
+    fromListDepths.delete(token.depth);
+}
+
+function startsTableReference(token: Token, fromListDepths: Set<number>): boolean {
+  if (isWord(token, 'from') || isWord(token, 'join')) return true;
+  return token.kind === 'comma' && fromListDepths.has(token.depth);
 }
 
 function datasetRefOf(token: Token): string | null {
@@ -178,10 +137,6 @@ function datasetRefOf(token: Token): string | null {
 }
 
 // Clauses
-
-function isWord(token: Token, word: string): boolean {
-  return token.kind === 'word' && token.text.toLowerCase() === word;
-}
 
 /** The clause a depth-0 keyword at `index` starts and how many tokens the keyword takes. */
 function clauseStartingAt(
@@ -219,23 +174,46 @@ function limitOf(body: Token[]): number | undefined {
   return Number(body[0].text);
 }
 
-// Splitting and rendering
+// Conditions
 
-function isComma(token: Token): boolean {
-  return token.depth === 0 && token.kind === 'comma';
+/** A WHERE or HAVING body as conditions: split on top-level AND, or whole when it has a top-level OR. */
+function conditionsOf(body: Token[]): string[] {
+  const topLevel = topLevelTokens(body);
+  const hasTopLevelOr = body.some((token) => topLevel.has(token) && isWord(token, 'or'));
+  if (hasTopLevelOr) return [render(body)];
+  return splitOutside(body, andSeparator(topLevel)).map(render);
 }
 
-/** A separator test for depth-0 AND that skips the AND belonging to a BETWEEN. */
-function andSeparator(): (token: Token) => boolean {
+/** The tokens outside every parenthesis and every CASE ... END, where AND and OR join conditions. */
+function topLevelTokens(body: Token[]): Set<Token> {
+  const topLevel = new Set<Token>();
+  let caseDepth = 0;
+  for (const token of body) {
+    if (token.depth !== 0) continue;
+    if (isWord(token, 'case')) caseDepth += 1;
+    if (caseDepth === 0) topLevel.add(token);
+    if (isWord(token, 'end')) caseDepth = Math.max(0, caseDepth - 1);
+  }
+  return topLevel;
+}
+
+/** A separator test for top-level AND that skips the AND belonging to a BETWEEN. */
+function andSeparator(topLevel: Set<Token>): (token: Token) => boolean {
   let betweenOpen = false;
   return (token) => {
-    if (token.depth !== 0) return false;
+    if (!topLevel.has(token)) return false;
     if (isWord(token, 'between')) betweenOpen = true;
     if (!isWord(token, 'and')) return false;
     if (!betweenOpen) return true;
     betweenOpen = false;
     return false;
   };
+}
+
+// Splitting and rendering
+
+function isComma(token: Token): boolean {
+  return token.depth === 0 && token.kind === 'comma';
 }
 
 /** Splits at each separator token, dropping the separators and any empty parts. */
