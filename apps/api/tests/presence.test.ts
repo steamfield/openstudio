@@ -1,0 +1,83 @@
+import { expect, test } from 'bun:test';
+import { fixture } from '@openstudio/core/test/assistant-fixtures';
+import { saveChart } from '../src/mcp/chart-target';
+import { createPresence } from '../src/presence';
+import { mcpClient } from './helpers/mcp-client';
+
+test('the presence route selects the most recently visible chart, clears and expires reports', async () => {
+  let now = 1_000;
+  const { app, client, context } = await mcpClient({ era: 'modern', now: () => now });
+  await saveChart(context, 'chart-1', fixture('revenue'), { expectedRevision: null });
+  await saveChart(context, 'chart-2', fixture('revenue'), { expectedRevision: null });
+  async function report(tab: string, chart: string | null, visible: boolean) {
+    const response = await app.request('/_studio/v1/presence', {
+      method: 'PUT',
+      headers: {
+        host: '127.0.0.1',
+        origin: 'http://127.0.0.1',
+        'x-openstudio-token': 'test-token',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ tab, chart, visible }),
+    });
+    expect([response.status, await response.text()]).toEqual([204, '']);
+  }
+  async function selected(id: string | null) {
+    const actual = await client.callTool({ name: 'read_chart', arguments: {} });
+    if (id === null)
+      expect({ content: actual.content, isError: actual.isError }).toEqual({
+        content: [{ type: 'text', text: 'No chart is open in the editor. Name one with id.' }],
+        isError: true,
+      });
+    else {
+      const explicit = await client.callTool({ name: 'read_chart', arguments: { id } });
+      expect(actual.content).toEqual(explicit.content);
+    }
+  }
+  try {
+    await report('one', 'chart-1', true);
+    await selected('chart-1');
+    now++;
+    await report('two', 'chart-2', true);
+    await selected('chart-2');
+    now++;
+    await report('two', 'chart-2', false);
+    await selected('chart-1');
+    await report('one', null, true);
+    await selected(null);
+    await report('two', 'chart-2', true);
+    now += 59_999;
+    await selected('chart-2');
+    now++;
+    await selected(null);
+  } finally {
+    await client.close();
+  }
+});
+
+test('an open request targets the visible tab and emits exactly one event', () => {
+  let now = 100;
+  const presence = createPresence(() => now);
+  const events: unknown[] = [];
+  const off = presence.events((event) => events.push(event));
+  expect(presence.requestOpen('chart-2')).toBe(false);
+  expect(events).toEqual([]);
+  presence.report('tab-1', 'chart-1', true);
+  now++;
+  presence.report('tab-2', 'chart-2', true);
+  expect(presence.requestOpen('chart-2')).toBe(true);
+  expect(events).toEqual([{ type: 'open', id: 'chart-2', tab: 'tab-2' }]);
+  presence.report('tab-2', 'chart-2', false);
+  expect(presence.requestOpen('chart-3')).toBe(true);
+  expect(events).toEqual([
+    { type: 'open', id: 'chart-2', tab: 'tab-2' },
+    { type: 'open', id: 'chart-3', tab: 'tab-1' },
+  ]);
+  now += 60_000;
+  expect(presence.requestOpen('chart-4')).toBe(false);
+  expect(events).toEqual([
+    { type: 'open', id: 'chart-2', tab: 'tab-2' },
+    { type: 'open', id: 'chart-3', tab: 'tab-1' },
+  ]);
+  off();
+});
