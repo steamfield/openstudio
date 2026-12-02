@@ -49,7 +49,7 @@
   /* The flat ink a modal dialog lays over the page. */
   --scrim: color-mix(in oklab, var(--ink) 40%, transparent);
 
-  /* The OpenChart mark only. Not for chrome. */
+  /* The OpenStudio mark only (OpenChart's mark colors). Not for chrome. */
   --brand-bar: #3d6fe0;
   --brand-point: #e8a23a;
   --brand-arc: #d1458f;

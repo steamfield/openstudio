@@ -41,6 +41,10 @@
   --color-warning: var(--warning);
   --color-swatch-edge: var(--swatch-edge);
   --color-scrim: var(--scrim);
+  --color-brand-bar: var(--brand-bar);
+  --color-brand-point: var(--brand-point);
+  --color-brand-arc: var(--brand-arc);
+  --color-brand-area: var(--brand-area);
   --color-transparent: transparent;
   --color-current: currentcolor;
 

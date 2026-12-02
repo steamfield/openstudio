@@ -76,7 +76,7 @@ Two colors are derived from `ink` rather than set: `swatch-edge` (ink at 28%, th
 
 There is no success color. "Published" and "Saved" are `ink` with a check or a filled marker.
 
-The four `brand-*` tokens belong to the OpenChart mark and appear nowhere else. Chart palettes appear only inside the color swatch, color picker and palette picker, and on the chart.
+The four `brand-*` tokens belong to the OpenStudio mark (the OpenChart mark's colors, on the front page of a stack; see `brand/README.md`) and appear nowhere else. Chart palettes appear only inside the color swatch, color picker and palette picker, and on the chart.
 
 Dark chrome is the same tokens with their dark values, switched by `data-theme="dark"` on the root element. It does not follow the system setting until dark chrome ships, so no author sees half-themed panels. Text on an accent fill is always `accent-ink`, never a literal white.
 
