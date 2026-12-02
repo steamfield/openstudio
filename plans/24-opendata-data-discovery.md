@@ -1,7 +1,7 @@
 # 24. Find public data with the assistant
 
 > **Status:** BUILT, in final review
-> **Progress:** Search, the data-plan flow and the one-click connection handoff are built (phases 1 to 3 of the delivery plan); manual QA and the final review are next.
+> **Progress:** Done, merged to main 2026-12-02. Search, the data-plan flow and the one-click connection handoff are built (phases 1 to 3 of the delivery plan), with manual QA fixes and the final review's findings. Still to check live: the connect handoff and a model-driven data plan with a signed-in OpenData account.
 > **Author:** Riley Hilliard
 > **Date:** 2026-12-02
 > **Phase:** 2 (a desk can run on it)
