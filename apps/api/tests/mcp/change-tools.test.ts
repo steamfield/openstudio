@@ -2,7 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { importDelimited } from '@openstudio/core/document';
 import { newChartFromText } from '@openstudio/core/new-chart';
 import { applyOperation } from '@openstudio/core/operations/apply';
-import { parseProject } from '@openstudio/core/project';
+import { parseProject, type StudioProject, serializeProject } from '@openstudio/core/project';
 import { fixture } from '@openstudio/core/test/assistant-fixtures';
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { saveChart } from '../../src/mcp/chart-target';
@@ -14,6 +14,24 @@ const calls = [
   { name: 'axis.setTitle', input: { axis: 'y', title: 'Revenue' } },
   { name: 'document.rename', input: { title: 'Final' } },
 ] as const;
+
+/** Compare persisted projects independently of ids consumed by the HTTP envelope. */
+function normalize(project: StudioProject): StudioProject {
+  const persisted = parseProject(serializeProject(project));
+  const key = persisted.sourceKey;
+  if (!key) return persisted;
+  const ids = new Map(persisted.source.map((row, index) => [row[key], `row-${index + 1}`]));
+  const references = (value: unknown) =>
+    JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
+      typeof item === 'string' && ids.has(item) ? ids.get(item) : item,
+    );
+  return {
+    ...persisted,
+    source: persisted.source.map((row) => ({ ...row, [key]: ids.get(row[key]) })),
+    spec: references(persisted.spec),
+    ...(persisted.recipe ? { recipe: references(persisted.recipe) } : {}),
+  };
+}
 
 function clean(result: { content: unknown; isError?: boolean }) {
   return {
@@ -198,7 +216,7 @@ test.each([
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(expected.project);
+    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
   } finally {
     random.mockRestore();
     await client.close();
@@ -239,7 +257,7 @@ test('replace_data honors an explicit column mapping', async () => {
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(expected.project);
+    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
   } finally {
     random.mockRestore();
     await client.close();
@@ -447,7 +465,7 @@ test('replace_data reports dropped unused columns in its complete result', async
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(expected.project);
+    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
   } finally {
     random.mockRestore();
     await client.close();
@@ -558,7 +576,7 @@ test.each([
         }),
       );
       expect(saved.meta.revision).toBe(3);
-      expect(parseProject(saved.body)).toEqual(expected.project);
+      expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
     }
   } finally {
     random.mockRestore();
@@ -653,7 +671,7 @@ test('rows replacement uses CSV escaping and retains the complete operation resu
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
-    expect(parseProject(saved.body)).toEqual(expected.project);
+    expect(normalize(parseProject(saved.body))).toEqual(normalize(expected.project));
   } finally {
     random.mockRestore();
     await client.close();

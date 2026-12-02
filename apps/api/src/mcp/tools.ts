@@ -8,6 +8,8 @@ import {
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { SIZE_PRESETS } from '@openstudio/core/export-options';
+import { change_chart, replace_data } from './change-tools';
+import { check_chart, compute_rows, list_operations } from './inspect-tools';
 import type { McpTool } from './run';
 
 const target = {
@@ -136,7 +138,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
         .array(z.strictObject({ name: z.string(), input: z.record(z.string(), z.unknown()) }))
         .min(1),
     }),
-    handler: notImplemented,
+    handler: change_chart,
   },
   {
     name: 'replace_data',
@@ -149,14 +151,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
         mapping: z.record(z.string(), z.string()).optional(),
       })
       .refine(oneDataSource, dataMessage),
-    handler: notImplemented,
+    handler: replace_data,
   },
   {
     name: 'list_operations',
     description:
       'List the operations an agent may apply, with descriptions and input schemas, optionally filtered by area. Use these operation names and schemas to build change_chart calls.',
     inputSchema: z.strictObject({ area: z.string().optional() }),
-    handler: notImplemented,
+    handler: list_operations,
   },
   {
     name: 'compute_rows',
@@ -170,14 +172,14 @@ export const MCP_TOOLS: readonly McpTool[] = [
       columns: z.array(z.string()).optional(),
       limit: z.number().int().positive().optional(),
     }),
-    handler: notImplemented,
+    handler: compute_rows,
   },
   {
     name: 'check_chart',
     description:
       'Check a chart and return its text render report at chart size and Phone (320 x 400). Use this to inspect layout and warnings; chart size defaults to 768 x 480 and may differ from the live preview.',
     inputSchema: z.strictObject(target),
-    handler: notImplemented,
+    handler: check_chart,
   },
   {
     name: 'render_chart',
