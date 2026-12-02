@@ -19,7 +19,7 @@
     "@modelcontextprotocol/server": "catalog:",
     "@modelcontextprotocol/client": "catalog:",
     "@modelcontextprotocol/inspector": "catalog:",
-    "@modelcontextprotocol/conformance": "catalog:",
+    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@types/bun": "catalog:",
     "@opendata-ai/openchart-vanilla": "catalog:",
     "hono": "catalog:",

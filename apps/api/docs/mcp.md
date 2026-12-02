@@ -8,9 +8,8 @@ limited to 4 MiB and parsed once. Malformed JSON returns a JSON-RPC parse error 
 
 This scaffold lists ten tools. Their handlers throw `not implemented`, which
 `runTool` converts to the fixed tool-error sentence. Reports contain only the
-estimated-width line. The CLI scripts below currently print `not implemented`
-and exit 1; the transport and tooling lane implements the documented commands,
-guard branches, client names and log files. `main.ts` does not enable MCP yet.
+estimated-width line. The commands below enable the endpoint and its guards,
+client names and log files.
 
 ## Modules and adding a tool
 
@@ -20,7 +19,7 @@ guard branches, client names and log files. `main.ts` does not enable MCP yet.
 | `src/mcp/tools.ts` | `MCP_TOOLS`, zod schemas, model-facing descriptions and `runTool` |
 | `src/mcp/results.ts` | Text, failures, editor links and write feedback |
 | `src/mcp/chart-target.ts` | Chart resolution, live reads and conditional saves |
-| `src/mcp/client-name.ts` | Calling client's display name; scaffold returns `An agent` |
+| `src/mcp/client-name.ts` | Calling client's display name from the envelope or User-Agent |
 | `packages/core/src/render-report/` | Pure report types, report stub, formatting and sizes |
 
 Add a descriptor to `MCP_TOOLS` with `z` from `@hono/zod-openapi`. Use a strict
@@ -42,11 +41,11 @@ OpenStudio could not finish that. The server log has the details.
 `runTool` writes one `event: mcp.tool` record with request id, tool, client, era,
 chart id, outcome, optional error, duration, result characters and image bytes.
 Arguments are absent by default. `logArgs` enables a UTF-8 argument preview cut
-to 4 KiB; the CLI will expose it as `--log-mcp-args`.
+to 4 KiB; the CLI exposes it as `--log-mcp-args`.
 
 ## Dev loop
 
-Run from the worktree root once the tooling lane is implemented:
+Run from the worktree root:
 
 ```sh
 bun run dev:mcp
@@ -59,9 +58,14 @@ bun run mcp render <id> --size phone
 ```
 
 The dev instance watches source, seeds `.openstudio-dev/` with samples and uses
-port 6171, leaving port 6170 for an author's local server. The client accepts
+port 6171, leaving port 6170 for an author's local server. The editor proxies
+to Vite at `http://127.0.0.1:6007`; run `bun run dev` for the editor, or pass
+`--dev-proxy <origin>` to choose another Vite port. MCP works without Vite.
+
+The client accepts
 `--json`, `--era modern|legacy` (default auto), and `--folder` to read the token
-from `.openstudio/token`. Text prints to stdout; images go to
+from `.openstudio/token`. The default dev token is used only for the default
+endpoint; pass `--folder` to authenticate a different `--url`. Text prints to stdout; images go to
 `<folder>/.openstudio/logs/renders/<time>-<tool>.png`. Exit codes are 0 for a
 result, 1 for a tool error and 2 for a connection or protocol error.
 
@@ -77,7 +81,7 @@ bunx mcp-inspector --cli --transport http --server-url http://127.0.0.1:6171/mcp
 The Inspector CLI defaults to legacy. For client-side connection details, run
 `claude --debug=mcp`; its log is `~/.claude/debug/<session>.txt`.
 
-The tooling lane writes JSON lines to `<folder>/.openstudio/logs/server.log`
+The server writes JSON lines to `<folder>/.openstudio/logs/server.log`
 (info and above), `errors.log` (warn and above, with stacks), and `mcp.log`
 (one tool-call record). Logs also go to stderr, at warn by default. `--log-level`
 sets the file level. Files rotate on start and over 20 MB, retaining five
@@ -101,10 +105,14 @@ bun run test:server
 bun run test:mcp-conformance
 ```
 
-Conformance is outside the gate. Once implemented, the script starts a temporary
-server on a free port, runs `conformance server --url <url> --requirements 2026-07-28`
+Conformance (`@modelcontextprotocol/conformance` 0.2.0-alpha.12) is outside the
+gate. The script starts a temporary server on a free port, runs `conformance server --url <url> --requirements 2026-07-28`
 and then `--requirements 2025-11-25`, and checks failures against
-`tests/mcp/conformance-baseline.yml` (initially empty).
+`tests/mcp/conformance-baseline.yml`. On the first run it records every failed
+check by requirement revision in JSON syntax (valid YAML); subsequent runs refuse
+new failures and resolved entries. The suite includes fixture tools and optional
+capabilities this application does not implement, so a matched baseline means no
+change from the recorded failures. It does not mean full protocol conformance.
 
 Keep formatted reports under 6,000 characters, writes under 8,000 characters
 plus at most one image, and errors under 2,000 characters on the fixture set.

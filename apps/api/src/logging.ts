@@ -60,6 +60,13 @@ export function requestLogger(logger: Logger): MiddlewareHandler<{
       route: route === '/*' ? '(unmatched)' : route,
       status: c.res.status,
       durationMs: Math.round((performance.now() - started) * 10) / 10,
+      ...(c.req.path === '/mcp' || c.req.path.startsWith('/mcp/')
+        ? {
+            mcpProtocolVersion: c.req.header('MCP-Protocol-Version'),
+            mcpMethod: c.req.header('Mcp-Method'),
+            mcpName: c.req.header('Mcp-Name'),
+          }
+        : {}),
     };
     const level = route === '/_studio/v1/health' ? 'debug' : 'info';
     logger[level](record, 'request');
