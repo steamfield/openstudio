@@ -30,7 +30,8 @@ export interface OpenDataToolHooks {
 
 /**
  * The four find-data host tools against `client`, authenticated with `key`.
- * Their `run` rethrows `OpenDataError` of kind `auth` or `signupRequired`, and aborts.
+ * Their `run` turns an `OpenDataError` of kind `auth` or `signupRequired` into an ending outcome
+ * (`end: true`, the error as `cause`), and rethrows aborts.
  */
 export function openDataTools(
   client: OpenDataClient,

@@ -13,7 +13,7 @@ const openDataKey = `od_live_${'a'.repeat(31)}7`;
 const openDataLine = { label: '••••aaa7', remembered: true };
 const openrouterKey = 'sk-or-v1-abc3f9a';
 const providerLine = { provider: 'openrouter', label: '••••3f9a', remembered: true };
-const notAnOpenDataKey = "That doesn't look like an OpenData key. It starts with od_live_.";
+const notAnOpenDataKey = "That doesn’t look like an OpenData key. It starts with od_live_.";
 
 beforeEach(async () => {
   vi.resetModules();

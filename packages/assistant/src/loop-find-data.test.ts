@@ -254,12 +254,20 @@ describe('find-data reply loop', () => {
       ],
       [search.tool, never.tool],
     );
-    const result = await runReply(s.options);
-    expect(result.ending).toEqual({
-      kind: 'hostEnded',
-      tool: 'find_datasets',
-      message: 'Your OpenData key was rejected. Add a new one in settings.',
-      cause,
+    const history: NativeMessage[] = [
+      { provider: 'openai', message: { role: 'user', content: 'Earlier request' } },
+      native(0),
+    ];
+    const result = await runReply({ ...s.options, messages: history });
+    expect(result).toEqual({
+      ending: {
+        kind: 'hostEnded',
+        tool: 'find_datasets',
+        message: 'Your OpenData key was rejected. Add a new one in settings.',
+        cause,
+      },
+      messages: history,
+      changes: [],
     });
     expect(result.ending.kind === 'hostEnded' && result.ending.cause).toBe(cause);
     expect(s.client.requests).toHaveLength(1);
