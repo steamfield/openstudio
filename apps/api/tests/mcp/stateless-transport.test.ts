@@ -153,6 +153,8 @@ test.each([
         client: era === 'modern' ? 'test' : 'An agent',
         era,
         chartId: null,
+        revisionBefore: null,
+        revisionAfter: null,
         outcome: 'error',
         error: 'OpenStudio could not finish that. The server log has the details.',
         durationMs: expect.any(Number),

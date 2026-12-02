@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { CellReadError, ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { NewerProjectError } from '@openstudio/core/project-format/version';
+import { formatReport } from '@openstudio/core/render-report/format';
+import { renderReport } from '@openstudio/core/render-report/report';
+import { reportSizes } from '@openstudio/core/render-report/sizes';
 import { ChartNotFoundError, StaleWriteError } from '@openstudio/library/errors';
 import { titledChart } from '@openstudio/library/test/chart-fixtures';
 import {
@@ -96,8 +99,10 @@ test('unexpected operation failure logs its cause once and hides the message', (
   ]);
 });
 
-test('write result preserves labels, notice, revision, encoded editor link and report', () => {
+test('write result preserves labels, notes, chart id, revision, encoded editor link and report', () => {
   const { context } = mcpTestApp();
+  const project = titledChart('Revenue');
+  const report = formatReport(renderReport(project, reportSizes(project)));
   expect(textResult('First', '', 'Second')).toEqual({
     content: [{ type: 'text', text: 'First\n\nSecond' }],
   });
@@ -109,14 +114,14 @@ test('write result preserves labels, notice, revision, encoded editor link and r
       id: 'chart-1',
       revision: 3,
       labels: ['Title changed', 'Legend hidden'],
-      notice: 'Clarity theme',
-      project: titledChart('Revenue'),
+      notes: ['Clarity theme', 'Editor opened'],
+      project,
     }),
   ).toEqual({
     content: [
       {
         type: 'text',
-        text: 'Title changed\n\nLegend hidden\n\nClarity theme\n\nRevision: 3\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nText widths are estimated.',
+        text: `Title changed\n\nLegend hidden\n\nClarity theme\n\nEditor opened\n\nChart: chart-1\n\nRevision: 3\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
       },
     ],
   });
@@ -125,14 +130,14 @@ test('write result preserves labels, notice, revision, encoded editor link and r
       id: 'chart-1',
       revision: 1,
       labels: [],
-      project: titledChart('Revenue'),
+      project,
       image: false,
     }),
   ).toEqual({
     content: [
       {
         type: 'text',
-        text: 'Revision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\nText widths are estimated.',
+        text: `Chart: chart-1\n\nRevision: 1\n\nEditor: http://127.0.0.1/#/chart/chart-1\n\n${report}`,
       },
     ],
   });

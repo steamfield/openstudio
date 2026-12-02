@@ -8,40 +8,7 @@ import {
 } from '@openstudio/core/assistant/compute-schema';
 import { CHART_TYPE_METADATA } from '@openstudio/core/chart-types/metadata';
 import { SIZE_PRESETS } from '@openstudio/core/export-options';
-import type { MeasureText } from '@openstudio/core/render-report/report';
-import type { SupportedSpec } from '@openstudio/core/spec-kind';
-import type { Logger } from '../logging';
-import type { RouteStore } from '../routes/charts';
-import { thrownFailure } from './results';
-
-export interface RenderDeps {
-  measure: MeasureText;
-  png(spec: SupportedSpec, size: { width: number; height: number }, dark: boolean): Uint8Array;
-  svg(spec: SupportedSpec, size: { width: number; height: number }, dark: boolean): string;
-}
-
-export interface ToolContext {
-  store: RouteStore;
-  clientName: string;
-  origin: string;
-  now(): number;
-  newId(): string;
-  logger: Logger;
-  openChart(): string | null;
-  requestOpen(id: string): boolean;
-  render: RenderDeps | null;
-  era?: 'modern' | 'legacy';
-  requestId?: string;
-  signal?: AbortSignal;
-  logArgs?: boolean;
-}
-
-export interface McpTool {
-  name: string;
-  description: string;
-  inputSchema: z.ZodObject;
-  handler(input: unknown, context: ToolContext): Promise<CallToolResult>;
-}
+import type { McpTool } from './run';
 
 const target = {
   id: z.string().optional().describe('Chart id; omit to use the open editor chart.'),
@@ -230,65 +197,3 @@ export const MCP_TOOLS: readonly McpTool[] = [
     handler: notImplemented,
   },
 ];
-
-function argumentId(input: unknown): string | null {
-  return input && typeof input === 'object' && 'id' in input && typeof input.id === 'string'
-    ? input.id
-    : null;
-}
-
-function resultSize(result: CallToolResult): { resultChars: number; imageBytes: number } {
-  let resultChars = 0;
-  let imageBytes = 0;
-  for (const block of result.content) {
-    if (block.type === 'text') resultChars += block.text.length;
-    if (block.type === 'image') {
-      const padding = block.data.endsWith('==') ? 2 : Number(block.data.endsWith('='));
-      imageBytes += Math.floor((block.data.length * 3) / 4) - padding;
-    }
-  }
-  return { resultChars, imageBytes };
-}
-
-/** Every registered handler runs through this error and logging boundary. */
-export async function runTool(
-  tool: McpTool,
-  input: unknown,
-  context: ToolContext,
-): Promise<CallToolResult> {
-  const started = performance.now();
-  let result: CallToolResult;
-  try {
-    result = await tool.handler(input, context);
-  } catch (error) {
-    result = thrownFailure(error, context.logger);
-  }
-  const error = result.isError
-    ? result.content
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text)
-        .join('\n')
-    : undefined;
-  const record = {
-    event: 'mcp.tool',
-    requestId: context.requestId,
-    tool: tool.name,
-    client: context.clientName,
-    era: context.era,
-    chartId: argumentId(input),
-    outcome: result.isError ? 'error' : 'ok',
-    error,
-    durationMs: performance.now() - started,
-    ...resultSize(result),
-    ...(context.logArgs
-      ? {
-          arguments: new TextDecoder().decode(
-            new TextEncoder().encode(JSON.stringify(input)).slice(0, 4096),
-            { stream: true },
-          ),
-        }
-      : {}),
-  };
-  context.logger.info(record, 'mcp.tool');
-  return result;
-}

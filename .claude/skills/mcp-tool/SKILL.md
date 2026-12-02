@@ -15,14 +15,14 @@ model and `apps/api/tests/helpers/mcp-client.ts` as the client.
    where the editor's open chart can supply it.
 2. Add the strict zod schema and descriptor to `MCP_TOOLS`, importing `z` from
    `@hono/zod-openapi`. Keep the handler in the appropriate chart, change or
-   inspect module. Register through `runTool` on both protocol eras.
+   inspect module. Register through `runTool` in `apps/api/src/mcp/run.ts` on both protocol eras.
 3. Read through `readLiveChart` and save through `saveChart`. Use core operations
    for edits. Keep a batch all or nothing, retain operation labels and notices,
    and use the read revision for a conditional put. Follow the one-retry rule
    for stale writes; an explicit revision mismatch is a refusal.
 4. Build results through `results.ts`. Return typed refusal messages unchanged;
    log unexpected causes once and use the fixed sentence. Writes include
-   labels, notice, revision, editor link and render report. A report failure
+   labels, each note, chart id, revision, editor link and render report. A report failure
    must not undo a successful write. Applying publish fixes is unexposed.
 5. Write behavior tests through the SDK HTTP client and real store, covering both
    eras, complete results, invalid input, refusals, unchanged data after refusal

@@ -55,7 +55,12 @@ export function formatReport(report: RenderReport): string {
           `Series ${quote(item.name)} ${item.color}: ${item.marks} marks; labels ${item.labelsDrawn} drawn, ${item.labelsHidden} hidden`,
       ),
     );
-    lines.push(`Legend: ${size.legend ? list(size.legend.entries, quote).join(', ') : 'none'}`);
+    const legend = size.legend?.directLabels
+      ? 'none (series labelled at line ends)'
+      : size.legend
+        ? list(size.legend.entries, quote).join(', ')
+        : 'none';
+    lines.push(`Legend: ${legend}`);
     lines.push(
       ...list(size.annotations, (item) => {
         const box = item.drawn;

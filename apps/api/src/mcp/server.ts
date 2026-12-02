@@ -11,7 +11,8 @@ import type { Logger } from '../logging';
 import type { AppEnv } from '../router';
 import type { RouteStore } from '../routes/charts';
 import { clientName } from './client-name';
-import { MCP_TOOLS, type RenderDeps, runTool, type ToolContext } from './tools';
+import { type RenderDeps, recordToolCall, runTool, type ToolContext } from './run';
+import { MCP_TOOLS } from './tools';
 
 export interface McpDeps {
   store: RouteStore;
@@ -26,21 +27,8 @@ export interface McpDeps {
   logArgs?: boolean;
 }
 
-function createMcpServer(
-  deps: McpDeps,
-  request: Request,
-  call: { era: 'modern' | 'legacy'; requestId: string; body?: unknown },
-) {
-  const { era, requestId, body } = call;
+function createMcpServer(context: ToolContext, request: Request) {
   const server = new McpServer({ name: 'openstudio', version: '0.1.0' });
-  const context: ToolContext = {
-    ...deps,
-    clientName: clientName(request, era === 'modern' ? body : undefined),
-    era,
-    signal: request.signal,
-    requestId,
-    logger: deps.logger.child({ requestId }),
-  };
   for (const tool of MCP_TOOLS) {
     server.registerTool(
       tool.name,
@@ -49,12 +37,38 @@ function createMcpServer(
     );
   }
   server.server.onerror = (err) => {
-    deps.logger.warn(
+    context.logger.warn(
       { err, method: request.method, path: new URL(request.url).pathname },
       'MCP protocol error',
     );
   };
   return server;
+}
+
+/** A tools/call can be rejected by the SDK before its registered handler runs. */
+function recordRejectedCall(body: unknown, context: ToolContext, started: number): void {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    !('method' in body) ||
+    body.method !== 'tools/call' ||
+    context.toolRan
+  )
+    return;
+  const params = 'params' in body ? body.params : undefined;
+  if (
+    !params ||
+    typeof params !== 'object' ||
+    !('name' in params) ||
+    typeof params.name !== 'string'
+  )
+    return;
+  recordToolCall(context, {
+    tool: params.name,
+    input: 'arguments' in params ? params.arguments : undefined,
+    outcome: 'rejected',
+    started,
+  });
 }
 
 const methodMessage =
@@ -98,16 +112,25 @@ export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
     }
 
     // Parse once, then pass the same body to classification and the chosen transport.
-    if (!(await isLegacyRequest(c.req.raw, body))) {
+    const started = performance.now();
+    const era = (await isLegacyRequest(c.req.raw, body)) ? 'legacy' : 'modern';
+    const context: ToolContext = {
+      ...deps,
+      clientName: clientName(c.req.raw, era === 'modern' ? body : undefined),
+      era,
+      signal: c.req.raw.signal,
+      requestId: c.get('requestId'),
+      logger: deps.logger.child({ requestId: c.get('requestId') }),
+      call: {},
+      toolRan: false,
+    };
+    let response: Response;
+    if (era === 'modern') {
       // The built-in legacy fallback uses SSE. Keep JSON for the handshake era.
       const modernHandler = createMcpHandler(
         (ctx) => {
           if (!ctx.requestInfo) throw new Error('MCP request context is missing.');
-          return createMcpServer(deps, ctx.requestInfo, {
-            era: 'modern',
-            requestId: c.get('requestId'),
-            body,
-          });
+          return createMcpServer(context, ctx.requestInfo);
         },
         {
           legacy: 'reject',
@@ -115,19 +138,18 @@ export function mcpRoutes(deps: McpDeps): Hono<AppEnv> {
             deps.logger.warn({ err, requestId: c.get('requestId') }, 'MCP protocol error'),
         },
       );
-      return modernHandler.fetch(c.req.raw, { parsedBody: body });
+      response = await modernHandler.fetch(c.req.raw, { parsedBody: body });
+    } else {
+      const server = createMcpServer(context, c.req.raw);
+      const transport = new WebStandardStreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+        enableJsonResponse: true,
+      });
+      await server.connect(transport);
+      response = await transport.handleRequest(c.req.raw, { parsedBody: body });
     }
-
-    const server = createMcpServer(deps, c.req.raw, {
-      era: 'legacy',
-      requestId: c.get('requestId'),
-    });
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-    });
-    await server.connect(transport);
-    return transport.handleRequest(c.req.raw, { parsedBody: body });
+    recordRejectedCall(body, context, started);
+    return response;
   });
 
   app.on(['GET', 'DELETE', 'PUT', 'PATCH'], '/', (c) =>

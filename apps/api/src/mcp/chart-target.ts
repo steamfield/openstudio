@@ -3,7 +3,7 @@ import { isChartId } from '@openstudio/library/chart-id';
 import { deriveMeta } from '@openstudio/library/derive-meta';
 import { ChartNotFoundError } from '@openstudio/library/errors';
 import type { ChartMeta, ChartRecord } from '@openstudio/library/types';
-import type { ToolContext } from './tools';
+import type { ToolContext } from './run';
 
 /** Phase 1 requires an explicit chart id; editor presence follows in phase 5. */
 export function resolveChartId(input: { id?: string }, _context: ToolContext): string {
@@ -20,6 +20,8 @@ export async function readLiveChart(
   resolveChartId({ id }, context);
   const record = await context.store.get(id);
   if (!record || record.meta.deletedAt !== undefined) throw new ChartNotFoundError(id);
+  context.call.chartId = id;
+  context.call.revisionBefore = record.meta.revision;
   return { project: parseProject(record.body), revision: record.meta.revision, record };
 }
 
@@ -33,8 +35,15 @@ export async function saveChart(
   resolveChartId({ id }, context);
   const body = serializeProject(project);
   const putOptions = { expectedRevision: options.expectedRevision };
-  if (context.store.derivesMeta) return context.store.put({ meta: { id }, body }, putOptions);
-  const previous = await context.store.getMeta(id);
-  const meta = deriveMeta(id, body, previous, context.now());
-  return context.store.put({ meta, body }, putOptions);
+  let saved: ChartMeta;
+  if (context.store.derivesMeta) {
+    saved = await context.store.put({ meta: { id }, body }, putOptions);
+  } else {
+    const previous = await context.store.getMeta(id);
+    const meta = deriveMeta(id, body, previous, context.now());
+    saved = await context.store.put({ meta, body }, putOptions);
+  }
+  context.call.chartId = saved.id;
+  context.call.revisionAfter = saved.revision;
+  return saved;
 }

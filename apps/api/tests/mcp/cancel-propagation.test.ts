@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { z } from '@hono/zod-openapi';
 import { textResult } from '../../src/mcp/results';
-import { type McpTool, runTool } from '../../src/mcp/tools';
+import { type McpTool, runTool } from '../../src/mcp/run';
 import { ENVELOPE, MCP_HEADERS, mcpTestApp } from '../helpers/mcp-client';
 
 // Scaffold handlers have no backend yet. Exercise the public tool boundary with
@@ -111,5 +111,5 @@ test.each([
     records
       .filter((record) => record.event === 'mcp.tool')
       .map(({ tool, outcome }) => ({ tool, outcome })),
-  ).toEqual(era === 'modern' ? [] : [{ tool: 'list_charts', outcome: 'error' }]);
+  ).toEqual([{ tool: 'list_charts', outcome: era === 'modern' ? 'rejected' : 'error' }]);
 });
