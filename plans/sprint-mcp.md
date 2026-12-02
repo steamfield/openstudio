@@ -214,6 +214,7 @@ How it ran (2026-12-02): opendata's `mcp/src/app.ts` and the five transport test
 Split out on 2026-12-02 so the agent-facing tooling is solid, reviewed and tagged before any tool handler is built (the user's ask): phase 2's lanes develop against `bun run dev:mcp`, `bun run mcp`, the log files and the report.
 
 Scaffold: c44238d (lane b started from 4f4c79a, before the apps/api tests landed; lane b owns no apps/api file)
+Tag: mcp-phase-1
 
 Demo: `bun run dev:mcp` starts on port 6171 with the seeded `.openstudio-dev/` folder and prints the `MCP`, `claude mcp add` and `Logs` lines; `bun run mcp tools` and the Inspector CLI list the ten tools on both protocol eras; calling a tool gives its "not implemented" refusal (exit 1) and an `mcp.log` record; a restart rotates the logs; `bun run test:mcp-conformance` runs against both requirement sets with the baseline recorded; `renderReport` and `formatReport` describe every sample (core tests).
 Checkpoint: none
