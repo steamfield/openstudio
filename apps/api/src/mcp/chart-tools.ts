@@ -133,7 +133,7 @@ export async function createChart(raw: unknown, context: ToolContext): Promise<C
     if (noSuggestion) notes.push('No chart type fits these columns, so it stays a table.');
     if (input.open !== false && !context.requestOpen(id))
       notes.push('No editor tab is open to show it; the Editor link below opens it.');
-    return writeResult(context, {
+    return await writeResult(context, {
       id,
       revision: meta.revision,
       labels: [`Created ${meta.typeLabel} "${meta.title}"`],

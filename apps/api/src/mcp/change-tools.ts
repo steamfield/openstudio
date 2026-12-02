@@ -111,13 +111,13 @@ function writeOptions(input: unknown) {
   return { revision, image: readOptional(input, 'image', readBoolean) };
 }
 
-function savedResult(
+async function savedResult(
   context: ToolContext,
   id: string,
   saved: Extract<SavedBatch, { ok: true }>,
   image?: boolean,
-): CallToolResult {
-  return writeResult(context, {
+): Promise<CallToolResult> {
+  return await writeResult(context, {
     id,
     revision: saved.revision,
     project: saved.project,

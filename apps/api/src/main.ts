@@ -3,13 +3,14 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { constants, existsSync } from 'node:fs';
-import { access, realpath } from 'node:fs/promises';
+import { access, readFile, realpath } from 'node:fs/promises';
 import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { newProject, serializeProject } from '@openstudio/core/project';
 import { APP_VERSION } from '@openstudio/core/project-format/version';
 import { revenueSpec } from '@openstudio/core/samples/patterns';
+import { FONT_FILES } from '@openstudio/fonts';
 import { recordFor } from '@openstudio/library/chart-record';
 import { StoreFullError } from '@openstudio/library/errors';
 import { type DestinationStream, multistream } from 'pino';
@@ -20,6 +21,7 @@ import { FolderLockedError, takeFolderLock } from './file-store/folder-lock';
 import { watchCharts } from './file-store/watch';
 import { openLogFiles } from './log-files';
 import { createLogger, LOG_LEVELS, type Logger, type LogLevel } from './logging';
+import { createRenderDeps } from './mcp/render';
 import { startServer } from './server';
 import { readOrCreateToken } from './token';
 
@@ -219,7 +221,10 @@ function openEditor(url: string): void {
   child.unref();
 }
 
-async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
+async function main(
+  embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+  fonts?: Uint8Array[],
+): Promise<void> {
   const args = parseLocalArgs(process.argv.slice(2), process.env);
 
   const lock = await takeFolderLock(args.folder, {
@@ -290,7 +295,18 @@ async function main(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Pr
               origin: `http://127.0.0.1:${args.port}`,
               openChart: () => null,
               requestOpen: () => false,
-              render: null,
+              render: createRenderDeps(
+                await Promise.all(
+                  FONT_FILES.map(async (face, index) => ({
+                    ...face,
+                    data:
+                      fonts?.[index] ??
+                      (await readFile(
+                        new URL(import.meta.resolve(`@openstudio/fonts/files/${face.file}`)),
+                      )),
+                  })),
+                ),
+              ),
               logArgs: args.logMcpArgs,
             },
           }),
@@ -437,12 +453,15 @@ function localAssets(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): A
   };
 }
 
-export async function run(embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>): Promise<void> {
+export async function run(
+  embedded?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+  fonts?: Uint8Array[],
+): Promise<void> {
   if (process.argv.length === 3 && ['--version', '-v'].includes(process.argv[2])) {
     process.stdout.write(`${APP_VERSION}\n`);
     return;
   }
-  await main(embedded)
+  await main(embedded, fonts)
     .catch((error: unknown) => {
       if (error instanceof UsageError || error instanceof FolderLockedError)
         process.stderr.write(`${error.message}\n`);

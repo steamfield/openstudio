@@ -115,12 +115,14 @@ test('a chart that cannot compile is still saved and returns its failure report'
       },
     });
     expect(result.content).toEqual(
-      writeResult(context, {
-        id: 'chart-1',
-        revision: 2,
-        labels: [operation.label],
-        project: operation.project,
-      }).content,
+      (
+        await writeResult(context, {
+          id: 'chart-1',
+          revision: 2,
+          labels: [operation.label],
+          project: operation.project,
+        })
+      ).content,
     );
     expect(result.isError).not.toBe(true);
     const saved = await store.get('chart-1');

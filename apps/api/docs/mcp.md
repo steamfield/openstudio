@@ -6,9 +6,9 @@ Each request gets a new server and tool context. The modern leg serves revision
 responses and no session id. GET, DELETE, PUT and PATCH return 405. POST bodies are
 limited to 4 MiB and parsed once. Malformed JSON returns a JSON-RPC parse error at 400.
 
-Ten tools are listed. Nine work; `render_chart` still returns the fixed tool-error
-sentence until pictures land. Reports estimate text widths until the server has
-font metrics. The commands below enable the endpoint and its guards, client names
+All ten tools work. `render_chart` returns PNG or SVG without a browser. Writes
+include a PNG after a report measured with the bundled fonts; `image: false` omits
+the picture. Font substitutions appear once in the report. The commands below enable the endpoint and its guards, client names
 and log files.
 
 ## Modules and adding a tool
@@ -23,7 +23,8 @@ and log files.
 | `src/mcp/client-name.ts` | Calling client's display name from the envelope or User-Agent |
 | `src/mcp/chart-tools.ts` | `list_chart_types`, `list_charts`, `read_chart`, `create_chart` |
 | `src/mcp/change-tools.ts` | `change_chart`, `replace_data`, and `applyAndSave` (apply, save, one retry) |
-| `src/mcp/inspect-tools.ts` | `list_operations`, `compute_rows`, `check_chart` |
+| `src/mcp/inspect-tools.ts` | `list_operations`, `compute_rows`, `check_chart`, `render_chart` |
+| `src/mcp/render.ts` | Font measurement, fallback reporting, PNG and SVG rendering |
 | `src/mcp/rows-csv.ts` | Rows input to bounded CSV for the importer |
 | `packages/core/src/render-report/` | Pure report types, the report, formatting and sizes |
 

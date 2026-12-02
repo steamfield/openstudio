@@ -99,7 +99,7 @@ test('unexpected operation failure logs its cause once and hides the message', (
   ]);
 });
 
-test('write result preserves labels, notes, chart id, revision, encoded editor link and report', () => {
+test('write result preserves labels, notes, chart id, revision, encoded editor link and report', async () => {
   const { context } = mcpTestApp();
   const project = titledChart('Revenue');
   const report = formatReport(renderReport(project, reportSizes(project)));
@@ -110,7 +110,7 @@ test('write result preserves labels, notes, chart id, revision, encoded editor l
     'Editor: http://127.0.0.1:6170/#/chart/a%2Fb%20%23',
   );
   expect(
-    writeResult(context, {
+    await writeResult(context, {
       id: 'chart-1',
       revision: 3,
       labels: ['Title changed', 'Legend hidden'],
@@ -126,7 +126,7 @@ test('write result preserves labels, notes, chart id, revision, encoded editor l
     ],
   });
   expect(
-    writeResult(context, {
+    await writeResult(context, {
       id: 'chart-1',
       revision: 1,
       labels: [],

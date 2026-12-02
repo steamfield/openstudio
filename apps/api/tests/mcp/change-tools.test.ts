@@ -60,7 +60,7 @@ test.each([
       arguments: { id: 'chart-1', operations: calls, image: false },
     });
     expect(clean(result)).toEqual(
-      writeResult(context, { id: 'chart-1', revision: 2, labels, project }),
+      await writeResult(context, { id: 'chart-1', revision: 2, labels, project }),
     );
     const saved = await store.get('chart-1');
     if (!saved) throw new Error('Missing chart');
@@ -206,7 +206,7 @@ test.each([
       arguments: { id: 'chart-1', csv, image: false },
     });
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 2,
         labels: [expected.label],
@@ -247,7 +247,7 @@ test('replace_data honors an explicit column mapping', async () => {
       arguments: { id: 'chart-1', csv, mapping, image: false },
     });
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 2,
         labels: [expected.label],
@@ -457,7 +457,7 @@ test('replace_data reports dropped unused columns in its complete result', async
       arguments: { id: 'chart-1', csv, image: false },
     });
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 2,
         labels: [expected.label],
@@ -573,7 +573,7 @@ test.each([
       nextRow = 0;
       const expected = replacementAfterRace(competingProject(project, context), context);
       expect(clean(result)).toEqual(
-        writeResult(context, {
+        await writeResult(context, {
           id: 'chart-1',
           revision: 3,
           labels: [expected.label],
@@ -667,7 +667,7 @@ test('rows replacement uses CSV escaping and retains the complete operation resu
       },
     });
     expect(clean(result)).toEqual(
-      writeResult(context, {
+      await writeResult(context, {
         id: 'chart-1',
         revision: 2,
         labels: [expected.label],

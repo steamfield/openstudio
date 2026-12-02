@@ -3,7 +3,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { createMemoryStore } from '@openstudio/library/memory-store';
 import { createApp } from '../../src/app';
 import { createLogger } from '../../src/logging';
-import type { ToolContext } from '../../src/mcp/run';
+import type { RenderDeps, ToolContext } from '../../src/mcp/run';
 import type { McpDeps } from '../../src/mcp/server';
 import type { RouteStore } from '../../src/routes/charts';
 import type { LogRecord } from './app';
@@ -33,6 +33,7 @@ export const TOOL_NAMES = [
 
 interface McpTestOptions {
   store?: RouteStore;
+  render?: RenderDeps | null;
   logArgs?: boolean;
   now?(): number;
   newId?(): string;
@@ -54,7 +55,7 @@ export function mcpTestApp(options: McpTestOptions = {}) {
     newId: options.newId ?? (() => `chart-${++nextId}`),
     openChart: () => null,
     requestOpen: () => false,
-    render: null,
+    render: options.render ?? null,
     logArgs: options.logArgs,
   };
   const context: ToolContext = { ...mcp, store, logger, clientName: 'An agent', call: {} };
