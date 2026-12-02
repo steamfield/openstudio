@@ -7,6 +7,9 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 const web = path.resolve(import.meta.dirname, '../..');
 const configFile = path.join(web, 'vite.config.ts');
 
+// Each case runs a real production build: 2 to 3.4 s apiece on a CI shard, more for the first.
+vi.setConfig({ testTimeout: 30_000 });
+
 beforeEach(() => vi.stubEnv('STUDIO_CSP_SCRIPT_SRC', undefined));
 afterEach(() => vi.unstubAllEnvs());
 

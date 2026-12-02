@@ -72,9 +72,10 @@ export function watchCharts(
     const rearmingParent = !parent && started;
     try {
       ensureParent();
-      const stat = lstatSync(directory);
+      const stat = lstatSync(directory, { bigint: true });
       missingSince = undefined;
-      const current = `${stat.dev}:${stat.ino}`;
+      // ext4 gives a recreated directory its old inode number; its birth time still differs.
+      const current = `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`;
       if (watcher && identity === current) {
         if (rearmingParent || outage) options.onRearm();
         outage = false;
@@ -82,7 +83,11 @@ export function watchCharts(
         return;
       }
       watcher?.close();
-      watcher = watch(directory, (_event, name) => changed(name ?? ''));
+      watcher = watch(directory, (_event, name) => {
+        // Bun on Linux can drop the parent's event; the directory still reports its own removal.
+        if (name === 'charts') schedule();
+        changed(name ?? '');
+      });
       identity = current;
       watcher.on('error', (error) => {
         watcher?.close();
