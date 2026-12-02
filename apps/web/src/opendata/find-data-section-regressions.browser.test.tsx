@@ -1,0 +1,151 @@
+/**
+ * Regressions for the "Find public data" section on `#/new`: what a card shows field by field,
+ * the failure kinds, the pending state, which question a card carries, and leaving mid-search.
+ * Only OpenData's network is faked.
+ */
+
+import { expect, test } from 'vitest';
+import {
+  CONSUMER_PRICE_INDEX,
+  type DatasetJson,
+  discoverResponse,
+  FAIR_MARKET_RENTS,
+  type OpenDataResponder,
+  stubOpenData,
+  untilAborted,
+} from '../test/opendata';
+import { renderStudio } from '../test/studio';
+import { TOO_LARGE_COPY, UNREACHABLE_COPY } from './copy';
+
+type Studio = Awaited<ReturnType<typeof renderStudio>>;
+
+const SEARCH_BOX = { name: 'Search public data', exact: true } as const;
+const BUILD = { name: 'Build a chart with the assistant', exact: true } as const;
+
+/** A dataset with only the fields OpenData always sends. */
+const BARE_DATASET: DatasetJson = {
+  provider: 'fred',
+  slug: 'gdp',
+  name: 'Gross Domestic Product',
+};
+
+function answerSearches(responder: OpenDataResponder) {
+  return stubOpenData({ '/v1/discover/batch': responder });
+}
+
+async function search(studio: Studio, text: string) {
+  await studio.getByRole('textbox', SEARCH_BOX).fill(text);
+  await studio.getByRole('button', { name: 'Search', exact: true }).click();
+}
+
+function card(studio: Studio, index: number) {
+  return studio
+    .getByRole('list', { name: 'Search results', exact: true })
+    .getByRole('listitem')
+    .nth(index);
+}
+
+test('a card shows each fact about the dataset on its own, and only the first limitation', async () => {
+  answerSearches(() => discoverResponse([FAIR_MARKET_RENTS]));
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'rent by state');
+
+  const rents = card(studio, 0);
+  const lines = [
+    'U.S. Department of Housing and Urban Development',
+    `203,795 rows · ${TOO_LARGE_COPY} · 2005 to 2025 · Updated Oct 1, 2025`,
+    'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
+    'Limitation: Estimates for small counties are based on the nearest metro area.',
+  ];
+  await expect
+    .element(rents.getByRole('heading', { name: 'HUD Fair Market Rents', exact: true }))
+    .toBeVisible();
+  for (const line of lines)
+    await expect.element(rents.getByText(line, { exact: true })).toBeVisible();
+  await expect.element(rents.getByText('Rents are set once a year.')).not.toBeInTheDocument();
+});
+
+test('a card for a dataset with few details names the provider and leaves out what is unknown', async () => {
+  answerSearches(() =>
+    discoverResponse([
+      { ...BARE_DATASET, description: 'Quarterly output of the US economy.' } as DatasetJson,
+    ]),
+  );
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'gdp');
+
+  const gdp = card(studio, 0);
+  await expect.element(gdp.getByRole('heading', { name: 'Gross Domestic Product' })).toBeVisible();
+  await expect
+    .element(gdp)
+    .toHaveTextContent(
+      'Gross Domestic ProductFREDQuarterly output of the US economy.Build a chart with the assistantView on OpenData',
+    );
+});
+
+test('a refused search shows OpenData’s reason, and a server failure the unreachable sentence', async () => {
+  let calls = 0;
+  answerSearches(() => {
+    calls += 1;
+    return calls === 1
+      ? Response.json({ detail: 'Slow down: try again in 30 seconds.' }, { status: 429 })
+      : new Response('upstream failed', { status: 502 });
+  });
+  const studio = await renderStudio({ hash: '#/new' });
+
+  await search(studio, 'inflation');
+  const reason = studio.getByText('Slow down: try again in 30 seconds.', { exact: true });
+  await expect.element(reason).toBeVisible();
+
+  await search(studio, 'inflation again');
+  await expect.element(studio.getByText(UNREACHABLE_COPY, { exact: true })).toBeVisible();
+  await expect.element(reason).not.toBeInTheDocument();
+});
+
+test('a pending search says it is searching until the answer arrives', async () => {
+  const answer = Promise.withResolvers<void>();
+  answerSearches(async () => {
+    await answer.promise;
+    return discoverResponse([CONSUMER_PRICE_INDEX]);
+  });
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'inflation');
+  const searching = studio.getByText('Searching', { exact: true });
+  await expect.element(searching).toBeVisible();
+
+  answer.resolve();
+  await expect
+    .element(card(studio, 0).getByRole('heading'))
+    .toHaveTextContent('BLS Consumer Price Index');
+  await expect.element(searching).not.toBeInTheDocument();
+});
+
+test('a card carries the question that found it, not text typed into the field afterwards', async () => {
+  answerSearches(() => discoverResponse([CONSUMER_PRICE_INDEX]));
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'inflation since 2000');
+  await expect.element(card(studio, 0)).toBeVisible();
+  await studio.getByRole('textbox', SEARCH_BOX).fill('something else');
+
+  await card(studio, 0).getByRole('button', BUILD).click();
+  await expect.poll(() => location.hash).toMatch(/\/data$/);
+  await expect
+    .poll(() => history.state?.findData)
+    .toEqual({ question: 'inflation since 2000', dataset: 'bls/cpi-u' });
+});
+
+test('leaving the page during a search cancels the request', async () => {
+  let pendingSignal: AbortSignal | undefined;
+  answerSearches(async (_request, signal) => {
+    pendingSignal = signal;
+    await untilAborted(signal);
+    return discoverResponse([]);
+  });
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'rent by state');
+  await expect.poll(() => pendingSignal?.aborted).toBe(false);
+
+  location.hash = '#/';
+  await expect.element(studio.getByRole('heading', { level: 1, name: 'Charts' })).toBeVisible();
+  await expect.poll(() => pendingSignal?.aborted).toBe(true);
+});
