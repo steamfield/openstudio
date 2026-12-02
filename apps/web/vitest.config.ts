@@ -22,9 +22,9 @@ export const projects = [
       test: {
         name: 'web-browser',
         include: ['src/**/*.browser.test.tsx'],
-        // expect.poll and expect.element give up after 1 s by default. CI's single Linux job
-        // runs the whole suite on a small runner, where an autosave or a render behind a wait
-        // passes that while the sharded rr hosts never do. 5 s stays well inside the 15 s test
+        // expect.poll and expect.element give up after 1 s by default. CI runs the suite in
+        // four shards on small Linux runners, where an autosave or a render behind a wait
+        // passes that while the rr hosts never do. 5 s stays well inside the 15 s test
         // timeout; only a failing wait is slower.
         expect: { poll: { timeout: 5_000 } },
         browser: {
