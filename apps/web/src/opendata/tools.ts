@@ -19,6 +19,7 @@ import {
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import {
+  type DatasetSummary,
   type DiscoverResult,
   type OpenDataClient,
   OpenDataError,
@@ -65,13 +66,17 @@ export interface OpenDataToolHooks {
  * The four find-data host tools against `client`, authenticated with `key`, in the order of the
  * core descriptors. Their `run` turns an `OpenDataError` of kind `auth` or `signupRequired` into
  * an ending outcome (`end: true`, the error as `cause`), other OpenData errors and invalid input
- * into failures the model can act on, and rethrows aborts and anything unexpected.
+ * into failures the model can act on, and rethrows aborts and anything unexpected. The tools
+ * remember every summary `find_datasets` returns by ref, starting from `options.known` (such as
+ * the dataset the author picked on `#/new`).
  */
 export function openDataTools(
   client: OpenDataClient,
   key: string,
   hooks: OpenDataToolHooks,
+  options: { known?: readonly DatasetSummary[] } = {},
 ): HostTool[] {
+  const summaries = new Map((options.known ?? []).map((summary) => [summary.ref, summary]));
   return [
     {
       definition: FIND_DATASETS_TOOL,
@@ -83,6 +88,7 @@ export function openDataTools(
           limitPerQuery: DATASETS_PER_QUERY,
           signal,
         });
+        for (const summary of found.datasets) summaries.set(summary.ref, summary);
         return { ok: true, content: JSON.stringify(searchForModel(found)) };
       }),
     },

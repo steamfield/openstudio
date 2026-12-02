@@ -1,20 +1,9 @@
-/** The empty chart a search result starts, and the find-data request it carries to the editor. */
+/** The empty chart a search result starts. */
 
 import { tableProject } from '@openstudio/core/new-chart';
 import type { StudioProject } from '@openstudio/core/project';
 import type { ThemeInput } from '@openstudio/core/theme/types';
 import type { DatasetSummary } from './client';
-
-/** What the assistant is asked to find when the chart opens. */
-export interface FindDataRequest {
-  /** The author's search text. */
-  question: string;
-  /** The dataset the author picked, `provider/slug`. */
-  dataset: string;
-}
-
-/** The `history.state` key that carries a `FindDataRequest` to the opened chart. */
-export const FIND_DATA_STATE_KEY = 'findData';
 
 /** The identity field of a table with no columns yet, as an import would name it. */
 const ROW_KEY = '_rowId';

@@ -20,7 +20,7 @@ import {
   UNREACHABLE_COPY,
 } from './copy';
 import { DatasetCard } from './DatasetCard';
-import type { FindDataRequest } from './pending-chart';
+import type { FindDataRequest } from './request';
 
 /** Props for {@link FindDataSection}. */
 export interface FindDataSectionProps {
@@ -308,7 +308,10 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
               disabled={disabled}
               pending={building === dataset.ref}
               onBuild={() =>
-                void build({ question: shown.question, dataset: dataset.ref }, dataset)
+                void build(
+                  { question: shown.question, dataset: dataset.ref, summary: dataset },
+                  dataset,
+                )
               }
             />
           ))}

@@ -284,7 +284,27 @@ test('building a chart from a card opens an empty table named for the dataset an
     )
     .toBeVisible();
   expect(location.hash).toMatch(/\/data$/);
-  await expect
-    .poll(() => history.state?.findData)
-    .toEqual({ question: 'rent by state', dataset: 'hud/fair-market-rents' });
+  await expect.poll(() => history.state?.findData).toEqual({
+    question: 'rent by state',
+    dataset: 'hud/fair-market-rents',
+    summary: {
+      ref: 'hud/fair-market-rents',
+      provider: 'hud',
+      slug: 'fair-market-rents',
+      name: 'HUD Fair Market Rents',
+      descriptionLayman:
+        'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
+      rows: 203_795,
+      agency: 'U.S. Department of Housing and Urban Development',
+      period: '2005 to 2025',
+      lastUpdated: '2025-10-01',
+      limitations: [
+        'Estimates for small counties are based on the nearest metro area.',
+        'Rents are set once a year.',
+      ],
+      columns: [],
+      views: [],
+      pageUrl: 'https://tryopendata.ai/datasets/hud/fair-market-rents',
+    },
+  });
 });
