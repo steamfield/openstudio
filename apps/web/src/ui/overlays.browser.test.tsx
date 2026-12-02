@@ -1,5 +1,9 @@
-import { expect, test } from 'vitest';
+import { useState } from 'react';
+import { expect, onTestFinished, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { cleanup, render } from 'vitest-browser-react/pure';
 import { echo, renderSpecimen } from '../test/specimen';
+import { Select } from './index';
 
 test('Select chooses by keyboard type-ahead and returns focus', async () => {
   const { studio, block } = await renderSpecimen('Select');
@@ -199,4 +203,44 @@ test('Dialog closes and restores opener focus on Escape', async () => {
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(opener).toHaveFocus();
   await expect.element(readout).toMatchTextContent(/^closed$/);
+});
+
+test('A long Select at the foot of the window stays open on click and scrolls to a far option', async () => {
+  onTestFinished(cleanup);
+  const options = Array.from({ length: 300 }, (_, i) => ({
+    value: `model-${i}`,
+    label: `Model ${i}`,
+  }));
+  const chosen: string[] = [];
+  function LongSelect() {
+    const [value, setValue] = useState('model-0');
+    return (
+      <div className="fixed inset-x-0 bottom-0 p-2">
+        <Select
+          label="Model"
+          value={value}
+          options={options}
+          onChange={(next) => {
+            chosen.push(next);
+            setValue(next);
+          }}
+        />
+      </div>
+    );
+  }
+  const view = await render(<LongSelect />);
+  const trigger = view.getByRole('button', { name: /Model/ });
+
+  // A real click: pointer down opens the list, pointer up lands on the same spot.
+  await userEvent.click(trigger);
+  const listbox = page.getByRole('listbox');
+  await expect.element(listbox).toBeVisible();
+  expect(chosen).toEqual([]);
+
+  const far = listbox.getByRole('option', { name: 'Model 250', exact: true });
+  (await far.findElement()).scrollIntoView({ block: 'center' });
+  await userEvent.click(far);
+  await expect.element(listbox).not.toBeInTheDocument();
+  await expect.element(trigger).toHaveTextContent('Model 250');
+  expect(chosen).toEqual(['model-250']);
 });

@@ -58,7 +58,7 @@ export function PalettePicker({ label, options, value, onChange, isDisabled }: P
         </SelectValue>
         <Icon name="caret-down" />
       </Button>
-      <Popover className="overlay-frame min-w-(--trigger-width)">
+      <Popover className="overlay-frame min-w-(--trigger-width) overflow-y-auto">
         <ListBox className="grid py-1 outline-none">
           {options.map((option) => (
             <ListBoxItem

@@ -70,7 +70,7 @@ function MultiSelectControl({ label, options, selected, onChange }: MultiSelectP
       className="group min-w-0 w-full"
     >
       <MultiSelectTrigger names={names} />
-      <Popover className="min-w-(--trigger-width) overlay-frame">
+      <Popover className="min-w-(--trigger-width) overflow-y-auto overlay-frame">
         <ListBox className="grid py-1 outline-none">
           {options.map((option) => (
             <MultiSelectOption key={option.id} option={option} />

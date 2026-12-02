@@ -65,8 +65,8 @@ const TRIGGER_CLASSES =
 const VALUE_CLASSES = 'min-w-0 truncate data-placeholder:text-muted';
 const CARET_CLASSES = 'flex text-muted';
 
-/** Overlays are `canvas` with a `line-strong` edge, no entrance animation. */
-const POPOVER_CLASSES = 'min-w-(--trigger-width) overlay-frame';
+/** Overlays are `canvas` with a `line-strong` edge, no entrance animation. React Aria caps the height; the popover scrolls so a long list never spills over its trigger. */
+const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto overlay-frame';
 const LIST_CLASSES = 'grid py-1 outline-none';
 
 /**

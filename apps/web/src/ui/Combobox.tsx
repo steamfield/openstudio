@@ -60,7 +60,7 @@ const CARET_CLASSES =
   'data-disabled:cursor-not-allowed';
 
 /** Overlays are `canvas` with a `line-strong` edge, no entrance animation. */
-const POPOVER_CLASSES = 'min-w-(--trigger-width) overlay-frame';
+const POPOVER_CLASSES = 'min-w-(--trigger-width) overflow-y-auto overlay-frame';
 const LIST_CLASSES = 'grid py-1 outline-none';
 const EMPTY_CLASSES = 'type-body px-3 py-2 text-muted';
 
