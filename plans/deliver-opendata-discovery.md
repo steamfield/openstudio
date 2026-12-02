@@ -141,6 +141,7 @@ export function forgetOpenDataKey(): Promise<void>
 ### Phase 1: search on #/new, the find-data engine (MVP)
 
 Scaffold: 88d60b5
+Tag: opendata-discovery-phase-1
 
 Demo: `bun run dev`, open `#/new`, search "rent by state" with `VITE_OPENDATA_API_URL` pointed at a local OpenData backend (or watch `bun run test -- apps/web/src/opendata`): cards appear, the cap caption and sign-up prompt show on the faked 429, and a card opens an empty chart on Data. The loop and tools are exercised by their tests.
 
