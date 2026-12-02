@@ -326,8 +326,8 @@ test('building a chart from a card opens an empty table named for the dataset an
           'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
         rows: 203_795,
         agency: 'U.S. Department of Housing and Urban Development',
-        period: '2005 to 2025',
-        lastUpdated: '2025-10-01',
+        period: '2005–2025',
+        lastUpdated: '2025-10-01T14:30:00Z',
         limitations: [
           'Estimates for small counties are based on the nearest metro area.',
           'Rents are set once a year.',
