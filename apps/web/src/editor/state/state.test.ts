@@ -384,7 +384,9 @@ describe('assistant change marks', () => {
     it(`${action.type} clears the change mark`, () => {
       // Undo and redo stamp unsavedSince with the clock; both reducer calls must see one time.
       vi.useFakeTimers({ now: 1_000 });
-      onTestFinished(() => vi.useRealTimers());
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       const state = { ...withHistory(before, after), unsavedSince: null };
       if (action.type === 'outsideChartChanged')
         state.history = { past: [], present: before, future: [] };
@@ -489,7 +491,9 @@ describe('assistant change reveals', () => {
     it(`${action.type} clears the reveal`, () => {
       // Undo and redo stamp unsavedSince with the clock; both reducer calls must see one time.
       vi.useFakeTimers({ now: 1_000 });
-      onTestFinished(() => vi.useRealTimers());
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       const state = { ...withHistory(before, after), unsavedSince: null };
       if (action.type === 'outsideChartChanged')
         state.history = { past: [], present: before, future: [] };
