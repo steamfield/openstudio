@@ -1,14 +1,17 @@
 /** Public handshake contract with real browser crypto and only the external window/network faked. */
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, onTestFinished, test } from 'vitest';
+import { page } from 'vitest/browser';
 import { OD_KEY } from '../test/find-data';
 import { stubOpenData } from '../test/opendata';
 import {
   connectedResponse,
   fakeOpenDataPopup,
   savedOpenDataReturn,
+  watchConnectConsole,
 } from '../test/opendata-connect';
 import {
   CONNECT_CALLBACK,
+  CONNECT_CHANNEL,
   CONNECT_SESSION,
   ConnectError,
   connectInPopup,
@@ -63,6 +66,7 @@ test('builds the connect URL with S256, a 43-character challenge, callback and r
 test.each([
   400, 409, 429,
 ])('HTTP %s preserves OpenData detail and consumes the callback once', async (status) => {
+  const consoleWatch = watchConnectConsole();
   savedOpenDataReturn();
   stubOpenData({
     '/v1/auth/app-keys': () => Response.json({ detail: `OpenData refusal ${status}` }, { status }),
@@ -73,9 +77,11 @@ test.each([
   expect(sessionStorage.getItem(CONNECT_SESSION)).toBeNull();
   expect(sessionStorage.getItem(CONNECT_CALLBACK)).toBeNull();
   expect(await finishConnectInThisTab()).toBeNull();
+  consoleWatch.expectPrivate('a'.repeat(43));
 });
 
 test('network failure is typed and consumes the handshake', async () => {
+  const consoleWatch = watchConnectConsole();
   savedOpenDataReturn();
   stubOpenData({
     '/v1/auth/app-keys': () => {
@@ -86,6 +92,7 @@ test('network failure is typed and consumes the handshake', async () => {
     new ConnectError('Couldn’t reach OpenData. Connect again.'),
   );
   expect(await finishConnectInThisTab()).toBeNull();
+  consoleWatch.expectPrivate('a'.repeat(43));
 });
 
 test.each([
@@ -130,4 +137,56 @@ test.each([
 test('foreign return URLs are refused before storing a handshake', async () => {
   await expect(connectInThisTab('https://example.com/')).rejects.toBeInstanceOf(ConnectError);
   expect(Object.entries(sessionStorage)).toEqual([]);
+});
+
+test('a 502 HTML refusal preserves the HTTP status without logging credentials', async () => {
+  const consoleWatch = watchConnectConsole();
+  savedOpenDataReturn();
+  stubOpenData({
+    '/v1/auth/app-keys': () => new Response('<html>Bad gateway</html>', { status: 502 }),
+  });
+  await expect(finishConnectInThisTab()).rejects.toThrow(
+    new ConnectError('OpenData refused the connection (HTTP 502). Connect again.'),
+  );
+  consoleWatch.expectPrivate('a'.repeat(43));
+});
+
+function callbackFrame(query: string) {
+  const frame = document.createElement('iframe');
+  frame.title = 'OpenData callback';
+  frame.src = new URL(`/opendata-callback.html?${query}`, location.href).href;
+  document.body.append(frame);
+  onTestFinished(() => frame.remove());
+  return page.frameLocator(page.getByTitle('OpenData callback'));
+}
+
+test('the popup callback broadcasts only its query', async () => {
+  const messages: unknown[] = [];
+  const channel = new BroadcastChannel(`${CONNECT_CHANNEL}popup-state`);
+  channel.onmessage = ({ data }: MessageEvent<unknown>) => messages.push(data);
+  onTestFinished(() => channel.close());
+  const callback = callbackFrame('code=returned-code&state=popup-state');
+  await expect
+    .element(callback.getByRole('status'))
+    .toHaveTextContent('OpenData returned. You can close this window.');
+  await expect
+    .poll(() => messages)
+    .toEqual([{ code: 'returned-code', state: 'popup-state', error: null }]);
+  expect(Object.entries(sessionStorage)).toEqual([]);
+});
+
+test('a missing callback state clears the handshake and links to its validated saved return address', async () => {
+  const returnTo = new URL('/opendata-return.html', location.href).href;
+  sessionStorage.setItem(
+    CONNECT_SESSION,
+    JSON.stringify({ verifier: 'v'.repeat(43), state: 'expected', returnTo }),
+  );
+  const callback = callbackFrame('code=returned-code');
+  await expect
+    .element(callback.getByRole('status'))
+    .toHaveTextContent('OpenData could not return to OpenStudio. Return and connect again.');
+  await expect
+    .element(callback.getByRole('link', { name: 'Return to OpenStudio' }))
+    .toHaveAttribute('href', returnTo);
+  expect(sessionStorage.getItem(CONNECT_SESSION)).toBeNull();
 });

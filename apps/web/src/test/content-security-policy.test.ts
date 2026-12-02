@@ -71,12 +71,13 @@ it.each([
   );
 });
 
-it.each([
-  "'self'",
-  'https://example.test/studio/',
-])('The callback build receives the script source %s', async (source) => {
+it.each(
+  ['openrouter-callback.html', 'opendata-callback.html'].flatMap((entry) =>
+    ["'self'", 'https://example.test/studio/'].map((source) => ({ entry, source })),
+  ),
+)('The $entry callback build receives the script source $source', async ({ entry, source }) => {
   vi.stubEnv('STUDIO_CSP_SCRIPT_SRC', source);
-  expect(policies(await builtHTML('openrouter-callback.html'))).toEqual([
+  expect(policies(await builtHTML(entry))).toEqual([
     `script-src ${source}; worker-src ${source} blob:; object-src 'none'; base-uri 'self'; form-action 'none'`,
   ]);
 });

@@ -54,7 +54,7 @@ const MINIMUM_LABEL_LENGTH = 12;
 const STORAGE_UNAVAILABLE =
   'This browser can’t remember keys here. Keep the key for this tab only.';
 const SHARED_ORIGIN = 'This address is shared with other sites, so keys can’t be remembered here.';
-const OPENDATA_KEY_FORMAT = /^od_live_[A-Za-z0-9]{32}$/;
+export const OPENDATA_KEY_FORMAT = /^od_live_[A-Za-z0-9]{32}$/;
 const NOT_AN_OPENDATA_KEY = 'That doesn’t look like an OpenData key. It starts with od_live_.';
 const sessionKeys = new Map<ProviderId, KeptKey>();
 let sessionOpenDataKey: KeptOpenDataKey | null = null;

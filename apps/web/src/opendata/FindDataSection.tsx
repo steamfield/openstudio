@@ -42,10 +42,12 @@ function SearchOutcome({
   status,
   shownCount,
   connect,
+  finishing,
 }: {
   status: SearchStatus;
   shownCount: number;
   connect(): void;
+  finishing: boolean;
 }) {
   switch (status.kind) {
     case 'searching':
@@ -78,7 +80,11 @@ function SearchOutcome({
         <Notice
           title={SIGNUP_REQUIRED_TITLE}
           isLive={false}
-          actions={<Button onPress={connect}>Sign up free</Button>}
+          actions={
+            <Button isDisabled={finishing} onPress={connect}>
+              Sign up free
+            </Button>
+          }
         >
           {SIGNUP_REQUIRED_BODY}
         </Notice>
@@ -166,10 +172,12 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
         className="grid gap-3"
       >
         <SearchOutcome
+          finishing={connect.finishing}
           status={status}
           shownCount={shown.datasets.length}
           connect={() => void connect.start()}
         />
+        {connect.finishing && <p className="type-body text-muted">Finishing OpenData connection</p>}
         {connect.waiting && (
           <div className="flex flex-wrap items-center gap-2">
             <p className="type-body text-muted">Waiting for OpenData</p>
@@ -179,6 +187,7 @@ export function FindDataSection({ client, disabled, onBuild, onTablePaste }: Fin
         {connect.blocked && (
           <Button onPress={() => void connect.sameTab()}>Connect in this tab</Button>
         )}
+        {connect.notice && <p className="type-body text-muted">{connect.notice}</p>}
         {connect.error && <Notice tone="danger" title={connect.error} />}
       </output>
       {shown.datasets.length > 0 && (

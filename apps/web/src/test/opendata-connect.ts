@@ -1,5 +1,5 @@
 /** The external connect window, without navigating a Vitest test page away. */
-import { onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import {
   CONNECT_CALLBACK,
   CONNECT_CHANNEL,
@@ -18,10 +18,8 @@ export function connectedResponse() {
 export function fakeOpenDataPopup() {
   const opened = Promise.withResolvers<URL>();
   let closed = false;
-  const checkedClosed = Promise.withResolvers<void>();
   const popup = {
     get closed() {
-      if (closed) checkedClosed.resolve();
       return closed;
     },
     location: {
@@ -40,7 +38,6 @@ export function fakeOpenDataPopup() {
   });
   return {
     address: opened.promise,
-    checkedClosed: checkedClosed.promise,
     close: () => popup.close(),
     isClosed: () => popup.closed,
     async reply(
@@ -73,4 +70,26 @@ export function savedOpenDataReturn(
     ),
   );
   onTestFinished(() => sessionStorage.clear());
+}
+
+/** Observes every console level without letting credentials hide in a diagnostic. */
+export function watchConnectConsole() {
+  const spies = [
+    vi.spyOn(console, 'error'),
+    vi.spyOn(console, 'warn'),
+    vi.spyOn(console, 'log'),
+    vi.spyOn(console, 'info'),
+  ];
+  onTestFinished(() => {
+    for (const spy of spies) spy.mockRestore();
+  });
+  return {
+    expectPrivate(verifier: string) {
+      for (const spy of spies)
+        for (const args of spy.mock.calls) {
+          expect(JSON.stringify(args)).not.toContain(OD_KEY);
+          expect(JSON.stringify(args)).not.toContain(verifier);
+        }
+    },
+  };
 }

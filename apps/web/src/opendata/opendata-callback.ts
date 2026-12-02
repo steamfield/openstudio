@@ -3,6 +3,7 @@ import { CONNECT_CALLBACK, CONNECT_CHANNEL, CONNECT_SESSION } from './connect';
 
 const status = document.querySelector<HTMLElement>('[role="status"]')!;
 const returnLink = document.querySelector<HTMLAnchorElement>('a')!;
+let returnTo = './';
 try {
   const parameters = new URLSearchParams(location.search);
   const result = {
@@ -12,27 +13,38 @@ try {
   };
   const saved = sessionStorage.getItem(CONNECT_SESSION);
   const pending: unknown = saved ? JSON.parse(saved) : null;
+  let destination: URL | undefined;
   if (
-    saved &&
     pending &&
     typeof pending === 'object' &&
     'returnTo' in pending &&
     typeof pending.returnTo === 'string'
   ) {
-    const destination = new URL(pending.returnTo, location.href);
-    if (destination.origin !== location.origin) throw new Error('Invalid return address');
+    destination = new URL(pending.returnTo, location.href);
+    if (destination.origin !== location.origin || destination.username || destination.password)
+      throw new Error('Invalid return address');
+    returnTo = destination.href;
+  }
+  if (!result.state?.trim()) throw new Error('Missing connection state');
+  if (saved) {
+    if (!destination) throw new Error('Invalid return address');
     // State and denial are checked by the originating surface so failures appear there too.
     sessionStorage.setItem(CONNECT_CALLBACK, JSON.stringify(result));
     location.replace(destination.href);
-  } else if (result.state) {
-    window.opener?.postMessage(result, location.origin);
+  } else {
     const channel = new BroadcastChannel(CONNECT_CHANNEL + result.state);
     channel.postMessage(result);
     channel.close();
     status.textContent = 'OpenData returned. You can close this window.';
     window.close();
-  } else throw new Error('Missing connection state');
-} catch {
+  }
+} catch (cause) {
+  console.error('OpenData callback could not finish.', {
+    errorClass: cause instanceof Error ? cause.name : typeof cause,
+  });
+  sessionStorage.removeItem(CONNECT_SESSION);
+  sessionStorage.removeItem(CONNECT_CALLBACK);
   status.textContent = 'OpenData could not return to OpenStudio. Return and connect again.';
+  returnLink.href = returnTo;
   returnLink.hidden = false;
 }

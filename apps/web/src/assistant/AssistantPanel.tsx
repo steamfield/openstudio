@@ -244,6 +244,17 @@ export default function AssistantPanel({
       </header>
       {connecting && <p className="type-caption p-3 text-muted">Connecting</p>}
       {signIn.error && <Notice tone="danger" title={signIn.error} />}
+      {(connecting || !view.findData) && (
+        <>
+          {openData.error && <Notice tone="danger" title={openData.error} />}
+          {openData.notice && <p className="type-body p-3 text-muted">{openData.notice}</p>}
+          {openData.finishing ? (
+            <p className="type-body p-3 text-muted">Finishing OpenData connection</p>
+          ) : (
+            openData.success && <p className="type-body p-3 text-muted">{openData.success}</p>
+          )}
+        </>
+      )}
       {!connecting && view.findData && (
         <FindDataPanel
           openData={openData}

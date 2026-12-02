@@ -161,7 +161,9 @@ export function FindDataPanel({
                   {OPENDATA_SETUP_COPY}
                 </a>
               )}
-              {view.readOnly ? (
+              {openData.finishing ? (
+                <p className="type-body text-muted">Finishing OpenData connection</p>
+              ) : view.readOnly ? (
                 <p className="type-caption text-muted">This chart is read-only in this tab.</p>
               ) : data.needs === 'opendata' ? (
                 <>
@@ -210,8 +212,12 @@ export function FindDataPanel({
                     <Button
                       variant="text"
                       onPress={() => {
-                        session.stop();
-                        void openData.disconnect().then(() => setDisconnected(true));
+                        void openData.disconnect().then((forgot) => {
+                          if (forgot) {
+                            session.stop();
+                            setDisconnected(true);
+                          }
+                        });
                       }}
                     >
                       Disconnect
@@ -219,6 +225,7 @@ export function FindDataPanel({
                   </div>
                 </>
               ) : null}
+              {openData.notice && <p className="type-body text-muted">{openData.notice}</p>}
               {openData.error && <Notice tone="danger" title={openData.error} />}
             </div>
           </li>

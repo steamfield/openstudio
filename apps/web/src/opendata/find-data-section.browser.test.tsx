@@ -1,7 +1,7 @@
 /** The "Find public data" section on the new-chart screen, driven through the real app with only OpenData's network faked. */
 
 import { expect, onTestFinished, test } from 'vitest';
-import { forgetOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
+import { forgetOpenDataKey, getOpenDataKey, keepOpenDataKey } from '../assistant/keys/vault';
 import { paste } from '../test/clipboard';
 import { FIND_REQUEST, OD_KEY } from '../test/find-data';
 import { expectCell } from '../test/grid';
@@ -145,13 +145,12 @@ test('two free searches left is not announced', async () => {
 });
 
 test('running out of free searches asks for sign-up and keeps the earlier results', async () => {
-  const signupUrl = 'https://tryopendata.ai/sign-up?from=openstudio';
   let calls = 0;
   answerSearches(() => {
     calls += 1;
     return calls === 1
       ? discoverResponse([CONSUMER_PRICE_INDEX], { remaining: 3 })
-      : signupRequiredResponse(signupUrl);
+      : signupRequiredResponse('https://tryopendata.ai/sign-up');
   });
   const studio = await renderStudio({ hash: '#/new' });
   await search(studio, 'inflation');
@@ -403,10 +402,12 @@ test.each([
   const studio = await renderStudio({ hash: '#/new' });
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).toHaveValue('rent by state');
   if (approved) expect(await cardNames(studio)).toEqual([FAIR_MARKET_RENTS.name]);
-  else
+  else {
     await expect
-      .element(studio.getByRole('alert'))
-      .toHaveTextContent("You didn't connect OpenData.");
+      .element(studio.getByText('OpenData wasn’t connected.', { exact: true }))
+      .toBeVisible();
+    await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+  }
   expect(Object.fromEntries(Object.entries(sessionStorage))).toEqual({});
   expect(network.requests.map(({ path, headers }) => ({ path, headers }))).toEqual(
     approved
@@ -426,8 +427,9 @@ test.each([
 });
 
 test.each([
-  ['{', 'The saved OpenData request could not be read. Start again.'],
+  ['malformed JSON', '{', 'The saved OpenData request could not be read. Start again.'],
   [
+    'invalid summary',
     JSON.stringify({
       surface: 'chart',
       chartId: 'saved-chart',
@@ -441,7 +443,7 @@ test.each([
     }),
     'The saved OpenData request could not be read. Start again.',
   ],
-])('refuses an unreadable saved request %s and clears it before exchange', async (saved, message) => {
+])('keeps the exchanged key despite an unreadable saved request %s', async (_name, saved, message) => {
   await forgetOpenDataKey();
   onTestFinished(forgetOpenDataKey);
   const network = stubOpenData({ '/v1/auth/app-keys': connectedResponse });
@@ -449,6 +451,45 @@ test.each([
   sessionStorage.setItem(CONNECT_RESUME, saved);
   const studio = await renderStudio({ hash: '#/new' });
   await expect.element(studio.getByRole('alert')).toHaveTextContent(message);
-  expect(network.requests).toEqual([]);
+  expect(network.requests.map(({ path, body }) => ({ path, body }))).toEqual([
+    { path: '/v1/auth/app-keys', body: { code: 'returned-code', code_verifier: 'a'.repeat(43) } },
+  ]);
+  expect(await getOpenDataKey()).toEqual({
+    key: OD_KEY,
+    label: `••••${OD_KEY.slice(-4)}`,
+    remembered: true,
+    email: 'author@example.com',
+  });
   expect(Object.entries(sessionStorage)).toEqual([]);
 });
+
+test('denial from Sign up free is a muted outcome and keeps the cards', async () => {
+  await forgetOpenDataKey();
+  onTestFinished(forgetOpenDataKey);
+  const popup = fakeOpenDataPopup();
+  stubOpenData({
+    [DISCOVER]: (request) =>
+      searchedQuery(request) === 'inflation'
+        ? discoverResponse([CONSUMER_PRICE_INDEX])
+        : signupRequiredResponse('https://tryopendata.ai/sign-up'),
+  });
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'inflation');
+  expect(await cardNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
+  await search(studio, 'rent');
+  await studio.getByRole('button', { name: 'Sign up free', exact: true }).click();
+  await popup.reply({ error: 'access_denied' });
+  const outcome = studio.getByText('OpenData wasn’t connected.', { exact: true });
+  await expect.element(outcome).toBeVisible();
+  await expect.element(studio.getByRole('alert')).not.toBeInTheDocument();
+  expect(getComputedStyle(outcome.element()).color).toBe(hexMuted());
+  expect(await cardNames(studio)).toEqual([CONSUMER_PRICE_INDEX.name]);
+});
+function hexMuted() {
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--muted)';
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}

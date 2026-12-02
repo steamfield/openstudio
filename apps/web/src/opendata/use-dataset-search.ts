@@ -10,7 +10,7 @@ import {
   type OpenDataClient,
   OpenDataError,
 } from './client';
-import { OPENDATA_EXPIRED_COPY, SIGN_UP_URL, UNREACHABLE_COPY } from './copy';
+import { OPENDATA_EXPIRED_COPY, UNREACHABLE_COPY } from './copy';
 
 /** How many datasets a search asks for and shows. */
 const RESULT_LIMIT = 3;
@@ -21,7 +21,7 @@ export type SearchStatus =
   | { kind: 'searching' }
   | { kind: 'found'; lastFreeSearch: boolean }
   | { kind: 'noMatch' }
-  | { kind: 'signupRequired'; signupUrl: string }
+  | { kind: 'signupRequired' }
   | { kind: 'failed'; message: string };
 
 /** The cards on show and the search text that found them. */
@@ -67,8 +67,7 @@ function foundStatus(found: DiscoverResult, searchedWithKey: boolean): SearchSta
 /** The status a failed search shows: OpenData's own words where they help the author. */
 function failureStatus(cause: unknown): SearchStatus {
   if (!(cause instanceof OpenDataError)) return { kind: 'failed', message: UNREACHABLE_COPY };
-  if (cause.kind === 'signupRequired')
-    return { kind: 'signupRequired', signupUrl: cause.signupUrl ?? SIGN_UP_URL };
+  if (cause.kind === 'signupRequired') return { kind: 'signupRequired' };
   if (cause.kind === 'network' || cause.kind === 'unavailable')
     return { kind: 'failed', message: UNREACHABLE_COPY };
   return { kind: 'failed', message: cause.message };

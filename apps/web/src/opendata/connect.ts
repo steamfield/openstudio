@@ -1,5 +1,6 @@
 /** OpenData's PKCE handoff. Only the verifier and single-use code enter session storage. */
 import { openDataApiUrl } from './client';
+import { CONNECT_DENIED_COPY } from './copy';
 
 export const CONNECT_SESSION = 'openstudio-opendata-connect';
 export const CONNECT_CALLBACK = 'openstudio-opendata-callback';
@@ -10,6 +11,7 @@ export class ConnectError extends Error {
   name = 'ConnectError';
 }
 export class ConnectPopupBlockedError extends ConnectError {}
+export class ConnectDeniedError extends ConnectError {}
 
 export interface ConnectedOpenData {
   key: string;
@@ -83,12 +85,10 @@ function pendingConnect(value: unknown): PendingConnect {
 function returnedCode(value: unknown, state: string): string {
   if (!value || typeof value !== 'object' || !('state' in value) || value.state !== state)
     throw new ConnectError(INVALID);
-  if ('error' in value && value.error)
-    throw new ConnectError(
-      value.error === 'access_denied'
-        ? "You didn't connect OpenData."
-        : 'OpenData refused the connection. Connect again.',
-    );
+  if ('error' in value && value.error) {
+    if (value.error === 'access_denied') throw new ConnectDeniedError(CONNECT_DENIED_COPY);
+    throw new ConnectError('OpenData refused the connection. Connect again.');
+  }
   if (!('code' in value) || typeof value.code !== 'string' || !value.code.trim())
     throw new ConnectError('OpenData returned no code. Connect again.');
   return value.code;
@@ -105,14 +105,16 @@ async function exchange(
       body: JSON.stringify({ code, code_verifier: verifier }),
       signal,
     });
+    const text = await response.text();
     let body: unknown;
     try {
-      body = await response.json();
+      body = JSON.parse(text);
     } catch (cause) {
-      throw new ConnectError(
-        'OpenData returned an unreadable connection response. Connect again.',
-        { cause },
-      );
+      if (response.ok)
+        throw new ConnectError(
+          'OpenData returned an unreadable connection response. Connect again.',
+          { cause },
+        );
     }
     if (!response.ok)
       throw new ConnectError(
@@ -124,12 +126,13 @@ async function exchange(
           ? body.detail
           : `OpenData refused the connection (HTTP ${response.status}). Connect again.`,
       );
+    const { OPENDATA_KEY_FORMAT } = await import('../assistant/keys/vault');
     if (
       !body ||
       typeof body !== 'object' ||
       !('key' in body) ||
       typeof body.key !== 'string' ||
-      !/^od_live_[A-Za-z0-9]{32}$/.test(body.key) ||
+      !OPENDATA_KEY_FORMAT.test(body.key) ||
       !('email' in body) ||
       typeof body.email !== 'string' ||
       !body.email.trim()
@@ -143,7 +146,11 @@ async function exchange(
   }
 }
 
-/** Opens synchronously so the click's activation permits a popup. Cancel and window close abort. */
+/**
+ * Opens synchronously so the click's activation permits a popup.
+ * @remarks COOP can sever the opener and report a closed window while consent is open.
+ * Only Cancel aborts the wait, as in the OpenRouter handoff.
+ */
 export async function connectInPopup(signal: AbortSignal): Promise<ConnectedOpenData> {
   signal.throwIfAborted();
   sessionStorage.removeItem(CONNECT_SESSION);
@@ -164,22 +171,10 @@ export async function connectInPopup(signal: AbortSignal): Promise<ConnectedOpen
           reject(cause);
         }
       };
-      const receive = (event: MessageEvent<unknown>) => {
-        if (event.origin === location.origin && event.source === popup) finish(event.data);
-      };
       const abort = () => reject(signal.reason);
-      window.addEventListener('message', receive);
       signal.addEventListener('abort', abort, { once: true });
       channel.onmessage = ({ data }: MessageEvent<unknown>) => finish(data);
-      const closed = window.setInterval(() => {
-        // Auth pages can sever the opener with COOP while their window is still open.
-        // Treat a closed proxy as cancellation only once focus returns to OpenStudio.
-        if (popup.closed && document.hasFocus())
-          reject(new DOMException('OpenData connection cancelled.', 'AbortError'));
-      }, 500);
       cleanup = () => {
-        clearInterval(closed);
-        window.removeEventListener('message', receive);
         signal.removeEventListener('abort', abort);
       };
     });

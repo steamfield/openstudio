@@ -5,6 +5,7 @@ import {
   CONNECT_CALLBACK,
   CONNECT_RESUME,
   CONNECT_SESSION,
+  ConnectDeniedError,
   ConnectError,
   type ConnectedOpenData,
   ConnectPopupBlockedError,
@@ -92,6 +93,12 @@ function isSummary(value: unknown): value is FindDataRequest['summary'] {
   );
 }
 
+function metadataFor(kept: OpenDataKeyLine | null): OpenDataKeyLine | null {
+  if (!kept) return null;
+  const { label, remembered, email } = kept;
+  return { label, remembered, ...(email === undefined ? {} : { email }) };
+}
+
 interface ConnectOptions {
   resume?: ConnectResume;
   save?(): Promise<boolean>;
@@ -104,12 +111,22 @@ export function useConnectOpenData(options: ConnectOptions) {
   latest.current = options;
   const [line, setLine] = useState<OpenDataKeyLine | null>(null);
   const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+  const [success, setSuccess] = useState<string>();
+  const [finishing, setFinishing] = useState(
+    () => sessionStorage.getItem(CONNECT_CALLBACK) !== null,
+  );
   const [blocked, setBlocked] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const completion = useRef<Promise<void> | null>(null);
   const showError = useCallback(async (cause: unknown) => {
     if (cause instanceof DOMException && cause.name === 'AbortError') return;
+    if (cause instanceof ConnectDeniedError) {
+      setNotice(cause.message);
+      setError(undefined);
+      return;
+    }
     const { KeyStorageError } = await import('../assistant/keys/vault');
     if (
       !(
@@ -143,7 +160,8 @@ export function useConnectOpenData(options: ConnectOptions) {
         kept = await keepOpenDataKey(result.key, { remember: false, email: result.email });
         await showError(cause);
       }
-      setLine(kept);
+      setLine(metadataFor(kept));
+      setSuccess(`Connected to OpenData as ${result.email}`);
       await latest.current.onConnected(resume);
     },
     [showError],
@@ -151,19 +169,28 @@ export function useConnectOpenData(options: ConnectOptions) {
   useEffect(() => {
     async function finish() {
       if (sessionStorage.getItem(CONNECT_CALLBACK) === null) {
-        setLine(await (await import('../assistant/keys/vault')).getOpenDataKey());
+        setLine(metadataFor(await (await import('../assistant/keys/vault')).getOpenDataKey()));
         return;
       }
       const saved = sessionStorage.getItem(CONNECT_RESUME);
       sessionStorage.removeItem(CONNECT_RESUME);
       try {
-        const resume = saved ? readResume(saved) : undefined;
-        if (resume) latest.current.onReturn?.(resume);
+        let resume: ConnectResume | undefined;
+        let resumeError: unknown;
+        try {
+          resume = saved ? readResume(saved) : undefined;
+          if (resume) latest.current.onReturn?.(resume);
+        } catch (cause) {
+          resumeError = cause;
+        }
+        // The code is single use. Retain its key even if the request can't be restored.
         const result = await finishConnectInThisTab();
         if (result) await accept(result, resume);
+        if (resumeError) await showError(resumeError);
       } finally {
         sessionStorage.removeItem(CONNECT_SESSION);
         sessionStorage.removeItem(CONNECT_CALLBACK);
+        setFinishing(false);
       }
     }
     completion.current ??= finish().catch(showError);
@@ -176,7 +203,10 @@ export function useConnectOpenData(options: ConnectOptions) {
     setWaiting(false);
   };
   async function start() {
+    if (finishing) return;
     cancel();
+    setNotice(undefined);
+    setSuccess(undefined);
     const pending = new AbortController();
     controller.current = pending;
     setError(undefined);
@@ -198,7 +228,10 @@ export function useConnectOpenData(options: ConnectOptions) {
     }
   }
   async function sameTab() {
+    if (finishing) return;
     cancel();
+    setNotice(undefined);
+    setSuccess(undefined);
     setError(undefined);
     try {
       if (latest.current.save && !(await latest.current.save()))
@@ -214,22 +247,41 @@ export function useConnectOpenData(options: ConnectOptions) {
   }
   async function disconnect() {
     setError(undefined);
+    const { forgetOpenDataKey, KeyStorageError } = await import('../assistant/keys/vault');
     try {
-      await (await import('../assistant/keys/vault')).forgetOpenDataKey();
+      await forgetOpenDataKey();
       setLine(null);
+      setSuccess(undefined);
+      return true;
     } catch (cause) {
-      await showError(cause);
+      if (!(cause instanceof KeyStorageError))
+        console.error('OpenData disconnect failed unexpectedly.', {
+          errorClass: cause instanceof Error ? cause.name : typeof cause,
+        });
+      setError('OpenStudio couldn’t forget the OpenData key. Try again or clear this site’s data.');
+      return false;
     }
   }
   return {
     line,
     error,
+    notice,
+    success,
+    finishing,
     waiting,
     blocked,
     start,
     cancel,
     sameTab,
     disconnect,
-    refresh: async () => setLine(await (await import('../assistant/keys/vault')).getOpenDataKey()),
+    refresh: async () => {
+      const kept = await (await import('../assistant/keys/vault')).getOpenDataKey();
+      setLine(metadataFor(kept));
+      if (kept) {
+        setError(undefined);
+        setNotice(undefined);
+        setSuccess(undefined);
+      }
+    },
   };
 }
