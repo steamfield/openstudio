@@ -188,10 +188,12 @@ function PanelSplitter({
 }
 
 /**
- * Reopens a hidden inspector when the author asks for a part of it: a chart part, or a change row
- * whose control is on a Visualize tab. A change to the data or recipe opens the Data step instead.
+ * Brings the inspector back when the author asks for a part of it. A change row whose control is on
+ * a Visualize tab shows it, closing the assistant when both don't fit, since the row asked to see
+ * that setting. A selected chart part only unhides it: the selection is often context for the
+ * assistant, so it never closes the assistant. A change to the data or recipe opens the Data step.
  */
-function useRevealOnRequest(showInspector: () => void): void {
+function useRevealOnRequest(showInspector: (makeRoom: boolean) => void): void {
   const { state, spec } = useEditor();
   const marked = state.markedChange;
   const markedOnVisualize =
@@ -200,15 +202,22 @@ function useRevealOnRequest(showInspector: () => void): void {
   const selectedPart = state.selectedPart;
   const latestShow = useRef(showInspector);
   latestShow.current = showInspector;
-  const first = useRef(true);
+  const firstMark = useRef(true);
+  const firstPart = useRef(true);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
+    if (firstMark.current) {
+      firstMark.current = false;
       return;
     }
-    if ((revealKey !== undefined || selectedPart) && readLayout().inspectorHidden)
-      latestShow.current();
-  }, [revealKey, selectedPart]);
+    if (revealKey !== undefined) latestShow.current(true);
+  }, [revealKey]);
+  useEffect(() => {
+    if (firstPart.current) {
+      firstPart.current = false;
+      return;
+    }
+    if (selectedPart) latestShow.current(false);
+  }, [selectedPart]);
 }
 
 /** Drops the fields a settled drag cleared, so the stored width shows again. */
@@ -234,21 +243,23 @@ export function Shell(): JSX.Element {
     setLive((current) => ({ ...current, ...change }));
   const isData = route.name === 'data';
   const isViewer = state.access === 'viewer';
-  const showInspector = () => {
-    writeLayout({ inspectorHidden: false });
-    // The assistant gives up its room when both panels don't fit.
+  const showInspector = (makeRoom: boolean) => {
+    if (readLayout().inspectorHidden) writeLayout({ inspectorHidden: false });
+    if (!makeRoom) return;
+    // The assistant gives up its room when both panels don't fit. Measured on Visualize, where the
+    // inspector shows, since a change row pressed on the Data step navigates there after this runs.
     const shown = frameLayout({
       prefs: { ...prefs, inspectorHidden: false },
       frameWidth,
       assistantOpen,
-      step: route.name,
+      step: 'visualize',
     });
     if (shown.displaced) closeAssistant();
   };
   useRevealOnRequest(showInspector);
   const toggleInspector = () => {
     if (layout.aside) writeLayout({ inspectorHidden: true });
-    else showInspector();
+    else showInspector(true);
   };
   return (
     <div className={FRAME_CLASSES} style={{ gridTemplateColumns: layout.template }}>

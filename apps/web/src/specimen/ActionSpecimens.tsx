@@ -150,10 +150,7 @@ export function ActionSpecimens() {
           className="grid h-24 border border-line"
           style={{ gridTemplateColumns: `${panelWidth}px 1fr` }}
         >
-          <div
-            className="border-r border-line-strong bg-panel"
-            style={{ gridColumn: 1, gridRow: 1 }}
-          />
+          <div className="col-start-1 row-start-1 border-r border-line-strong bg-panel" />
           <Splitter
             label="Resize panel"
             value={panelWidth}

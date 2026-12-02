@@ -28,15 +28,17 @@ function provider(call: OperationCall) {
 }
 
 /** Hides the inspector, connects the assistant, and returns the studio with the change row to click. */
-async function withHiddenInspector(call: OperationCall) {
+async function withHiddenInspector(call: OperationCall, { width = 1440, hide = true } = {}) {
   provider(call);
   const studio = await renderStudio({
     project: newProject(rates),
-    viewport: { width: 1440, height: 900 },
+    viewport: { width, height: 900 },
   });
   const toggle = studio.getByRole('button', { name: 'Inspector', exact: true });
-  await toggle.click();
-  await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+  if (hide) {
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+  }
   await connectEndpoint(studio);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
   await expect.element(request).toBeEnabled();
@@ -70,5 +72,39 @@ test('a data change opens the Data step and leaves a hidden inspector hidden', a
   await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect
     .element(studio.getByRole('complementary', { name: 'Inspector', includeHidden: true }))
+    .not.toBeVisible();
+});
+
+const TOOLTIP_CHANGE: OperationCall = {
+  name: 'tooltip.set',
+  input: { fields: [{ field: 'Rate', title: 'Rate (%)', format: '.1f' }] },
+};
+
+test('below the fit width a Visualize change row closes the assistant to show the displaced inspector', async () => {
+  const { studio, toggle, change } = await withHiddenInspector(TOOLTIP_CHANGE, {
+    width: 1100,
+    hide: false,
+  });
+  const assistant = studio.getByRole('region', {
+    name: 'Assistant',
+    exact: true,
+    includeHidden: true,
+  });
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+  await change.click();
+  await expect.element(studio.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(assistant).not.toBeVisible();
+});
+
+test('a Visualize change row pressed on the Data step below the fit width shows the inspector on Visualize', async () => {
+  const { studio, toggle, change } = await withHiddenInspector(TOOLTIP_CHANGE, { width: 1100 });
+  await studio.getByRole('link', { name: 'Data', exact: true }).click();
+  await expect.element(studio.getByRole('region', { name: 'Data', exact: true })).toBeVisible();
+  await change.click();
+  await expect.element(studio.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
+  await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .element(studio.getByRole('region', { name: 'Assistant', exact: true, includeHidden: true }))
     .not.toBeVisible();
 });

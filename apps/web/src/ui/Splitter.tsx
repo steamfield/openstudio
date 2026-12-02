@@ -56,7 +56,8 @@ export function Splitter({
   const clamp = (width: number) => Math.round(Math.max(min, Math.min(max, width)));
 
   const onPointerDown = (event: PointerEvent<HTMLHRElement>) => {
-    if (event.button !== 0) return;
+    // A second pointer neither restarts nor steals a drag already under way.
+    if (event.button !== 0 || drag.current) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
@@ -74,10 +75,11 @@ export function Splitter({
     current.width = width;
     onChange(width);
   };
-  const endDrag = () => {
+  const endDrag = (event: PointerEvent<HTMLHRElement>) => {
     const current = drag.current;
+    if (!current || event.pointerId !== current.pointerId) return;
     drag.current = null;
-    if (current && current.width !== current.startWidth) onCommit(current.width);
+    if (current.width !== current.startWidth) onCommit(current.width);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLHRElement>) => {
     const step = event.shiftKey ? LARGE_STEP : STEP;

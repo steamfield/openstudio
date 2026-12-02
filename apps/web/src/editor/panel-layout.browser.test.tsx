@@ -170,7 +170,7 @@ test('selecting a chart part reopens a hidden inspector', async () => {
   await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('selecting a chart part with the assistant open below the fit width closes the assistant for the inspector', async () => {
+test('selecting a chart part below the fit width keeps the assistant open and unhides the inspector behind it', async () => {
   const studio = await renderStudio({ viewport: { width: 1100, height: 900 } });
   const { assistant, inspector } = regions(studio);
   const assistantToggle = studio.getByRole('button', { name: 'Assistant', exact: true });
@@ -181,9 +181,13 @@ test('selecting a chart part with the assistant open below the fit width closes 
   await expect.element(inspector).not.toBeVisible();
 
   await preview(studio).getByText('2020', { exact: true }).first().click();
+  // The selection is context for the request, so the assistant stays; the inspector is unhidden
+  // and shows once the assistant closes.
+  await expect.element(assistant).toBeVisible();
+  await expect.element(inspector).not.toBeVisible();
+  await expect.element(assistantToggle).toHaveAttribute('aria-pressed', 'true');
+  await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
   await expect.element(inspector).toBeVisible();
-  await expect.element(assistant).not.toBeVisible();
-  await expect.element(assistantToggle).toHaveAttribute('aria-pressed', 'false');
   await expect.element(inspectorToggle).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -220,14 +224,24 @@ test('a drag ignores another pointer and stops resizing once capture is lost', a
   const move = (pointerId: number, clientX: number) =>
     handle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId, clientX }));
 
+  const send = (type: string, pointerId: number, clientX: number) =>
+    handle.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, clientX }));
+
   handle.dispatchEvent(new PointerEvent('pointerdown', down));
-  move(2, 100);
   move(1, 360);
+  // A second pointer moving, pressing or lifting changes nothing about the first one's drag.
+  move(2, 100);
+  send('pointerdown', 2, 500);
+  move(2, 600);
+  send('pointerup', 2, 600);
+  send('lostpointercapture', 2, 600);
+  // The first pointer's drag is still live after the second one lifted.
+  move(1, 380);
   handle.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 }));
   move(1, 300);
 
-  // A key step starts from the width the drag left: 360 kept, not 280 or 300.
+  // A key step starts from the width the drag left: 380 kept, not 360, 280 or 300.
   await handle.focus();
   await studio.userEvent.keyboard('{ArrowRight}');
-  await expect.element(edge).toHaveAttribute('aria-valuenow', '376');
+  await expect.element(edge).toHaveAttribute('aria-valuenow', '396');
 });
