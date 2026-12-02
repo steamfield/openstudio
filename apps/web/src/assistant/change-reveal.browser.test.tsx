@@ -1,10 +1,10 @@
 /** A running reply's changes show in the visible inspector without taking focus or history. */
 
 import type { OperationCall } from '@openstudio/core/operations/types';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { connectEndpoint, recordedCalls, recordedReply } from '../test/assistant';
 import { renderStudio } from '../test/studio';
-import { goToStep } from '../test/visualize-step';
+import { goToStep, preview } from '../test/visualize-step';
 import { forgetKey } from './keys/vault';
 
 afterEach(async () => {
@@ -19,17 +19,30 @@ const SET_TITLE: OperationCall = {
 const X_TITLE: OperationCall = { name: 'axis.setTitle', input: { axis: 'x', title: 'Quarter' } };
 const WATERMARK: OperationCall = { name: 'layout.setWatermark', input: { watermark: true } };
 const LEGEND_TOP: OperationCall = { name: 'legend.setPosition', input: { position: 'top' } };
+const SET_SUBTITLE: OperationCall = {
+  name: 'text.set',
+  input: { key: 'subtitle', text: 'Assistant subtitle' },
+};
+const LINE_CHART: OperationCall = { name: 'chartType.choose', input: { type: 'line' } };
 
-/** Serves the recorded responses in order; the first one waits for `gate` when given. */
-function provider(responses: (() => Response)[], gate?: Promise<void>) {
+/** A promise the test resolves when it is ready to let a held response through. */
+function deferred() {
+  let release = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+/** Serves the recorded responses in order; the one at `gateAt` (default the first) waits for `gate`. */
+function provider(responses: (() => Response)[], gate?: Promise<void>, gateAt = 0) {
   const original = globalThis.fetch;
-  let first = true;
+  let served = 0;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (!request.url.startsWith('http://localhost:11434/')) return original(input, init);
     if (request.method === 'GET') return Response.json({ data: [{ id: 'test-model' }] });
-    if (first && gate) await gate;
-    first = false;
+    if (served++ === gateAt && gate) await gate;
     const next = responses.shift();
     if (!next) throw new Error('Missing recorded response.');
     return next();
@@ -42,12 +55,14 @@ async function connected({
   viewport,
   responses = recordedReply(SET_TITLE),
   gate,
+  gateAt,
 }: {
   viewport?: { width: number; height: number };
   responses?: (() => Response)[];
   gate?: Promise<void>;
+  gateAt?: number;
 } = {}) {
-  provider(responses, gate);
+  provider(responses, gate, gateAt);
   const studio = await renderStudio(viewport ? { viewport } : {});
   await connectEndpoint(studio);
   const request = studio.getByRole('textbox', { name: 'Request', exact: true });
@@ -262,4 +277,147 @@ test('leaving the tab mid-flash drops the reveal, so returning never replays it'
   await annotate.click();
   await expect.element(annotate).toHaveAttribute('aria-selected', 'true');
   expect(animationOf(studio, /^Text/)).toBe('none');
+});
+
+test('with a chart part selected, a change still flashes its own section and the selection stays', async () => {
+  const { studio, request } = await connected({ responses: recordedReply(X_TITLE) });
+  const horizontal = head(studio, /^Horizontal axis/).getByRole('button', {
+    name: /^Horizontal axis/,
+  });
+  await horizontal.click();
+  await expect.element(horizontal).toHaveAttribute('aria-expanded', 'false');
+  await preview(studio).getByText('Revenue · $ billions', { exact: true }).first().click();
+  const clearSelection = head(studio, /^Vertical axis/).getByRole('button', {
+    name: 'Clear the selection',
+    exact: true,
+  });
+  await expect.element(clearSelection).toBeVisible();
+
+  await request.fill('Name the quarters');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.poll(() => animationOf(studio, /^Horizontal axis/)).toBe('change-flash');
+  await expect.element(horizontal).toHaveAttribute('aria-expanded', 'true');
+  await expect.element(clearSelection).toBeVisible();
+  await expect
+    .element(studio.getByRole('button', { name: 'Clear the selection', exact: true }))
+    .toHaveLength(1);
+  await expect.poll(() => animationOf(studio, /^Horizontal axis/)).toBe('none');
+
+  await horizontal.click();
+  await expect.element(horizontal).toHaveAttribute('aria-expanded', 'false');
+  await clearSelection.click();
+  await expect.element(clearSelection).not.toBeInTheDocument();
+  await expect.element(horizontal).toHaveAttribute('aria-expanded', 'false');
+  expect(animationOf(studio, /^Horizontal axis/)).toBe('none');
+});
+
+test('after the author leaves the tab a reply switched to, its later changes there never replay', async () => {
+  const second = deferred();
+  const { studio, request } = await connected({
+    responses: recordedCalls([SET_TITLE, SET_SUBTITLE]),
+    gate: second.promise,
+    gateAt: 1,
+  });
+  const annotate = studio.getByRole('tab', { name: 'Annotate', exact: true });
+  const refine = studio.getByRole('tab', { name: 'Refine', exact: true });
+  await request.fill('Retitle it');
+  await studio.userEvent.keyboard('{Enter}');
+  await expect.element(annotate).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => animationOf(studio, /^Text/)).toBe('change-flash');
+  await refine.click();
+  await expect.element(refine).toHaveAttribute('aria-selected', 'true');
+  // Focus back in the composer, so the held change is not skipped for focus in the inspector.
+  await request.click();
+  await expect.element(request).toHaveFocus();
+
+  second.release();
+  await settled(studio);
+  await expect
+    .element(studio.getByRole('list', { name: 'What changed', exact: true }).getByRole('button'))
+    .toHaveLength(2);
+  await expect.element(refine).toHaveAttribute('aria-selected', 'true');
+  await annotate.click();
+  await expect.element(annotate).toHaveAttribute('aria-selected', 'true');
+  await expect.element(head(studio, /^Text/)).toBeVisible();
+  expect(animationOf(studio, /^Text/)).toBe('none');
+});
+
+test('hiding the inspector mid-flash ends the flash, so showing it again never replays it', async () => {
+  const { studio, request } = await connected();
+  await request.fill('Retitle it');
+  await studio.userEvent.keyboard('{Enter}');
+  const annotate = studio.getByRole('tab', { name: 'Annotate', exact: true });
+  await expect.element(annotate).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => animationOf(studio, /^Text/)).toBe('change-flash');
+  const toggle = studio.getByRole('button', { name: 'Inspector', exact: true });
+  await toggle.click();
+  await expect
+    .element(studio.getByRole('complementary', { name: 'Inspector', includeHidden: true }))
+    .not.toBeVisible();
+
+  await toggle.click();
+  await expect.element(head(studio, /^Text/)).toBeVisible();
+  await expect.element(annotate).toHaveAttribute('aria-selected', 'true');
+  expect(animationOf(studio, /^Text/)).toBe('none');
+});
+
+test('under reduced motion a change still opens its section and the reveal ends at once', async () => {
+  const original = window.matchMedia.bind(window);
+  const reduced = vi
+    .spyOn(window, 'matchMedia')
+    .mockImplementation((query) =>
+      original(query === '(prefers-reduced-motion: reduce)' ? 'all' : query),
+    );
+  onTestFinished(() => reduced.mockRestore());
+  // The stylesheet only animates under no-preference, which Vitest cannot emulate for CSS. A paused
+  // animation stands in for that: it never sends animationend, so only the reduced-motion path can
+  // end the reveal and take the flash off the head.
+  const still = document.createElement('style');
+  still.textContent = '* { animation-play-state: paused !important; }';
+  document.head.append(still);
+  onTestFinished(() => still.remove());
+  const { studio, request } = await connected();
+  await studio.getByRole('tab', { name: 'Annotate', exact: true }).click();
+  const text = head(studio, /^Text/).getByRole('button');
+  await text.click();
+  await expect.element(text).toHaveAttribute('aria-expanded', 'false');
+  await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
+  await request.click();
+
+  await send(studio, request);
+  await expect
+    .element(studio.getByRole('tab', { name: 'Annotate', exact: true }))
+    .toHaveAttribute('aria-selected', 'true');
+  await expect.element(text).toHaveAttribute('aria-expanded', 'true');
+  await expect.element(text).toBeInViewport();
+  await expect.poll(() => animationOf(studio, /^Text/)).toBe('none');
+});
+
+test('a chart type change switches to Chart type and reveals nothing, keeping a pressed mark', async () => {
+  const { studio, request } = await connected({
+    responses: [...recordedReply(X_TITLE), ...recordedReply(LINE_CHART)],
+  });
+  await request.fill('Name the quarters');
+  await studio.userEvent.keyboard('{Enter}');
+  await settled(studio);
+  await expect.poll(() => animationOf(studio, /^Horizontal axis/)).toBe('none');
+  await studio.getByRole('list', { name: 'What changed', exact: true }).getByRole('button').click();
+  const clearMark = head(studio, /^Horizontal axis/).getByRole('button', {
+    name: 'Clear the mark',
+    exact: true,
+  });
+  await expect.element(clearMark).toBeVisible();
+
+  await request.fill('Make it a line chart');
+  await studio.userEvent.keyboard('{Enter}');
+  const chartType = studio.getByRole('tab', { name: 'Chart type', exact: true });
+  await expect.element(chartType).toHaveAttribute('aria-selected', 'true');
+  await settled(studio);
+  const heads = studio.getByRole('complementary', { name: 'Inspector' }).getByRole('heading');
+  expect(heads.elements().length).toBeGreaterThan(0);
+  expect(heads.elements().map((element) => getComputedStyle(element).animationName)).toEqual(
+    heads.elements().map(() => 'none'),
+  );
+  await studio.getByRole('tab', { name: 'Refine', exact: true }).click();
+  await expect.element(clearMark).toBeVisible();
 });
