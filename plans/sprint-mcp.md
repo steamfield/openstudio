@@ -265,8 +265,8 @@ Depends on: phase 1
 Checkpoint: none
 
 Test cases (server cases under `bun test` through the MCP test client against `createApp` with the memory store unless the file store is named; each seen failing once):
-- `list_chart_types` lists every `GalleryTypeId` once, in gallery order, with its label and the question it answers.
-- `list_charts` returns each live chart's id, title, type label, revision and link, newest first; `query` matches titles case-insensitively; a damaged chart is listed with its reason; a trashed chart is left out.
+- `list_chart_types` lists every `GalleryTypeId` once, in gallery order, with its name and roles (no metadata field says what a type answers; formats settled 2026-12-02 in the lane briefs).
+- `list_charts` returns each live chart's id, title, type label and revision, newest first (no per-chart link: `read_chart` gives it); `query` matches titles case-insensitively; a damaged chart is listed with its reason; a trashed chart is left out.
 - `read_chart`: the text equals `renderContext(buildAssistantContext(project, { sendRows: true, … }))` plus the revision and link; an identity column's values do not appear; an unknown or trashed id is `ChartNotFoundError`'s message with `isError`; a version 3 file is `NewerProjectError`'s; no `id` in phase 2 is "No chart is open in the editor. Name one with id."
 - `create_chart` with CSV text stores a project equal to `newChartFromText(text)` with `chartType.applyFirstSuggestion` and the title operation applied, and returns the id, link, the Clarity line and the report; with `rows` the same through CSV serialization; with `type` it uses `chartType.choose` and a type that cannot build is that operation's refusal; text with no suggestion stays a table; unreadable text is `CellReadError`'s or `ImportRefusedError`'s message and nothing is written; bad JSON is the `SyntaxError` message; over 20,000 rows is the import refusal.
 - `change_chart` applies three calls and the stored project equals applying them through `applyOperation` in order; the result lists the three labels in order, any notice and revision + 1; a batch whose second call is refused writes nothing and says "Call 2 (<operation>): <message>"; an operation not in `assistantTools()` (unknown, `WONT_EXPOSE`, or registered without a tool spec) is refused by name; an empty batch is an input error; an `unexpected` result gives the fixed sentence and one log line with the cause.
@@ -277,6 +277,8 @@ Test cases (server cases under `bun test` through the MCP test client against `c
 - `check_chart` and every write's report, on the revenue sample: the text starts with "Text widths are estimated.", gives the alt text, names the title and its line count at both sizes, both axes with their tick labels, each series with its color and mark count; an annotation whose anchor is off the scale is "not placed" with the reason; a spec that fails to compile still saves on a write and the report says "Could not draw this chart:" with the problems; a table reports its columns, row counts and phone overflow; a map reports its warnings.
 - File store run: `create_chart` then `change_chart` on `createFileStore` in a temp folder leave a pretty-printed `charts/<id>.studio.json` whose parsed project equals the memory-store run, and the store emits one event per write.
 - Budgets (tools): on every chart in the fixture set, every write result's text is under 8,000 characters and every refusal under 2,000.
+
+Scaffold: bb92708 (104 handler cases, red against the stubs).
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -317,7 +319,7 @@ Checkpoint: none
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | ~/Projects/openchart/packages/vanilla/src/static-png.ts, ~/Projects/openchart/packages/vanilla/src/static-measure.ts, ~/Projects/openchart/packages/vanilla/src/static.ts, ~/Projects/openchart/packages/vanilla/src/__tests__/static-png.test.ts | RFC 21 Browser-free PNG rendering; packages/vanilla/src/static-render.ts | | gpt-6.1-sol | pending | | PNG parity test passes; released |
+| a | M | ~/Projects/openchart/packages/vanilla/src/static-png.ts, ~/Projects/openchart/packages/vanilla/src/static-measure.ts, ~/Projects/openchart/packages/vanilla/src/static.ts, ~/Projects/openchart/packages/vanilla/src/__tests__/static-png.test.ts | RFC 21 Browser-free PNG rendering; packages/vanilla/src/static-render.ts | | gpt-6.1-sol | running | foreman/oc-static-png | PNG parity test passes; released |
 
 Intent, briefed while phase 1 runs; runs alongside phase 2, in another repo: `renderStaticPNG(spec, { width, height, scale, darkMode, fonts })` and `createFontMeasure(fonts)` (returning core's `MeasureTextFn`, `fontFamily` honored) exported from `@opendata-ai/openchart-vanilla/static`, with fonts as bytes, so any host gets the picture the browser exports. The brief decides the rasterizer against OpenChart's dependency rules, and covers WOFF2 decoding (SVG rasterizers in the resvg family take TTF and OTF) and variable fonts. It covers charts, tables (checking off RFC 21's table item if 9.3.0's `static-table.ts` already covers it) and maps. Released before phase 4's scaffold bumps the catalog.
 
