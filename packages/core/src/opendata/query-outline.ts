@@ -6,6 +6,7 @@
  * clauses at parenthesis depth 0, and each clause is read for the part the outline reports.
  */
 
+import type { QueryParam } from '../assistant/find-data';
 import { isWord, type Token, tokenizeFirstStatement } from './sql-tokens';
 
 /** The parts of a query an author checks before accepting its result, each as written in the SQL. */
@@ -67,10 +68,18 @@ const FROM_LIST_ENDERS = new Set(
 
 /**
  * Outlines `sql`, ignoring string literals, comments and anything after the first statement's
- * semicolon. Text that isn't a SELECT or WITH query outlines to empty lists.
+ * semicolon. Text that isn't a SELECT or WITH query outlines to empty lists. Filter placeholders
+ * use their position in the whole statement to display any supplied parameter values.
  */
-export function outlineQuery(sql: string): QueryOutline {
+export function outlineQuery(sql: string, params?: readonly QueryParam[]): QueryOutline {
   const tokens = tokenizeFirstStatement(sql);
+  const bindings = new Map<Token, QueryParam>();
+  let index = 0;
+  for (const token of tokens) {
+    if (token.kind !== 'operator' || token.text !== '?') continue;
+    const value = params?.[index++];
+    if (value !== undefined) bindings.set(token, value);
+  }
   const outline: QueryOutline = { sources: [], filters: [], grouping: [], ordering: [] };
   if (!startsLikeQuery(tokens)) return outline;
 
@@ -81,10 +90,11 @@ export function outlineQuery(sql: string): QueryOutline {
   const isSetOperation = lastSetOperation !== -1;
   for (const { clause, tokens: body } of sections.slice(lastSetOperation + 1)) {
     if ((clause === 'where' || clause === 'having') && !isSetOperation)
-      outline.filters.push(...conditionsOf(body));
+      outline.filters.push(...conditionsOf(body, bindings));
     if (clause === 'groupBy' && !isSetOperation)
-      outline.grouping.push(...splitOutside(body, isComma).map(render));
-    if (clause === 'orderBy') outline.ordering.push(...splitOutside(body, isComma).map(render));
+      outline.grouping.push(...splitOutside(body, isComma).map((tokens) => render(tokens)));
+    if (clause === 'orderBy')
+      outline.ordering.push(...splitOutside(body, isComma).map((tokens) => render(tokens)));
     if (clause === 'limit') outline.limit = limitOf(body) ?? outline.limit;
   }
   return outline;
@@ -177,11 +187,11 @@ function limitOf(body: Token[]): number | undefined {
 // Conditions
 
 /** A WHERE or HAVING body as conditions: split on top-level AND, or whole when it has a top-level OR. */
-function conditionsOf(body: Token[]): string[] {
+function conditionsOf(body: Token[], bindings: ReadonlyMap<Token, QueryParam>): string[] {
   const topLevel = topLevelTokens(body);
   const hasTopLevelOr = body.some((token) => topLevel.has(token) && isWord(token, 'or'));
-  if (hasTopLevelOr) return [render(body)];
-  return splitOutside(body, andSeparator(topLevel)).map(render);
+  if (hasTopLevelOr) return [render(body, bindings)];
+  return splitOutside(body, andSeparator(topLevel)).map((tokens) => render(tokens, bindings));
 }
 
 /** The tokens outside every parenthesis and every CASE ... END, where AND and OR join conditions. */
@@ -227,8 +237,19 @@ function splitOutside(tokens: Token[], isSeparator: (token: Token) => boolean): 
 }
 
 /** The tokens as one line: a single space wherever the SQL had whitespace or a comment. */
-function render(tokens: Token[]): string {
+function render(tokens: Token[], bindings?: ReadonlyMap<Token, QueryParam>): string {
   return tokens
-    .map((token, index) => (index > 0 && token.spaceBefore ? ` ${token.text}` : token.text))
+    .map((token, index) => {
+      const value = bindings?.get(token);
+      const text = value === undefined ? token.text : renderParam(value);
+      return index > 0 && token.spaceBefore ? ` ${text}` : text;
+    })
     .join('');
+}
+
+function renderParam(value: QueryParam): string {
+  if (value === null) return 'NULL';
+  if (typeof value === 'string') return `'${value.replaceAll("'", "''")}'`;
+  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  return String(value);
 }

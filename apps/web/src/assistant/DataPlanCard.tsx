@@ -1,8 +1,9 @@
 /** The public-data plan an author reviews before importing. */
 import type { QueryOutline } from '@openstudio/core/opendata/query-outline';
 import { useState } from 'react';
+import { updatedLine } from '../opendata/DatasetCard';
 import type { ProposedData } from '../opendata/tools';
-import { Button, Field, TextField } from '../ui';
+import { Button, DataTable, Field, TextField } from '../ui';
 import {
   DATA_LIMITATION_COPY,
   DATA_SHAPING_COPY,
@@ -22,7 +23,6 @@ export interface DataPlanCardProps {
 export function DataPlanCard({ proposed, outline, onUse, onRevise, busy }: DataPlanCardProps) {
   const [revision, setRevision] = useState('');
   const { proposal, result, dataset } = proposed;
-  const updated = dataset?.lastUpdated && new Date(dataset.lastUpdated);
   const shaped = [
     ...outline.filters,
     ...outline.grouping.map((item) => `Grouped by ${item}`),
@@ -38,68 +38,62 @@ export function DataPlanCard({ proposed, outline, onUse, onRevise, busy }: DataP
       <h3 className="type-heading text-ink">{proposal.title}</h3>
       <p className="type-body text-ink-2">{proposal.description}</p>
       <p className="type-caption text-muted">
-        {result.rowCount.toLocaleString('en-US')} rows · {result.columns.length} columns
+        {result.rowCount.toLocaleString('en-US')} {result.rowCount === 1 ? 'row' : 'rows'} ·{' '}
+        {result.columns.length} {result.columns.length === 1 ? 'column' : 'columns'}
       </p>
-      <div className="overflow-auto">
-        <table className="w-full border-collapse text-left type-body">
-          <thead>
-            <tr className="border-b border-line-strong">
-              {result.columns.map((column, index) => (
-                <th scope="col" className="type-body-strong px-2 py-1" key={`${index}:${column}`}>
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {result.rows.slice(0, 8).map((row, index) => (
-              <tr className="border-b border-line" key={index}>
-                {result.columns.map((column, col) => (
-                  <td
-                    className={
-                      typeof row[col] === 'number' ? 'type-data px-2 py-1 text-right' : 'px-2 py-1'
-                    }
-                    key={`${col}:${column}`}
-                  >
-                    {row[col] == null
-                      ? ''
-                      : typeof row[col] === 'object'
-                        ? JSON.stringify(row[col])
-                        : String(row[col])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {dataset && (
-        <div className="flex flex-col gap-1 border-t border-line pt-3 type-caption text-muted">
-          <p>{dataset.agency ?? dataset.provider.toUpperCase()}</p>
-          <p>{dataset.name}</p>
-          {dataset.period && <p>{dataset.period}</p>}
-          {dataset.lastUpdated && (
-            <p>
-              Updated{' '}
-              {updated && !Number.isNaN(updated.getTime())
-                ? updated.toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
-                : dataset.lastUpdated}
-            </p>
-          )}
-          <div>
-            <Button variant="text" href={dataset.pageUrl} target="_blank" rel="noopener noreferrer">
-              {VIEW_OPENDATA_COPY}
-            </Button>
-          </div>
+      <DataTable
+        aria-label="First 8 rows"
+        columns={result.columns.map((label, index) => ({
+          id: String(index),
+          label,
+          numeric:
+            /^(?:U?TINYINT|U?SMALLINT|U?INTEGER|U?BIGINT|HUGEINT|FLOAT|DOUBLE|DECIMAL|NUMERIC|REAL)/i.test(
+              result.types[index] ?? '',
+            ),
+        }))}
+        rows={result.rows.slice(0, 8)}
+        rowId={(_, index) => `row-${index}`}
+        cell={(row, column) => {
+          const value = row[Number(column.id)];
+          return value == null
+            ? ''
+            : typeof value === 'object'
+              ? JSON.stringify(value)
+              : String(value);
+        }}
+      />
+      <div className="flex flex-col gap-1 border-t border-line pt-3 type-caption text-muted">
+        <p>
+          Source:{' '}
+          {dataset?.agency ??
+            dataset?.provider.toUpperCase() ??
+            proposal.dataset.split('/')[0].toUpperCase()}
+        </p>
+        <p>{dataset?.name ?? proposal.dataset}</p>
+        {dataset?.period && <p>{dataset.period}</p>}
+        {dataset?.lastUpdated && <p>{updatedLine(dataset.lastUpdated)}</p>}
+        <div>
+          <Button
+            variant="text"
+            href={dataset?.pageUrl ?? `https://tryopendata.ai/datasets/${proposal.dataset}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {VIEW_OPENDATA_COPY}
+          </Button>
         </div>
-      )}
+      </div>
       <div className="flex flex-col gap-1 border-t border-line pt-3">
         <h4 className="type-body-strong">{DATA_SHAPING_COPY}</h4>
-        <ul className="type-body text-ink-2">
-          {shaped.map((item, index) => (
-            <li key={`${index}:${item}`}>{item}</li>
-          ))}
-        </ul>
+        {shaped.length === 0 ? (
+          <p className="type-body text-ink-2">Taken as is</p>
+        ) : (
+          <ul className="type-body text-ink-2">
+            {shaped.map((item, index) => (
+              <li key={`${index}:${item}`}>{item}</li>
+            ))}
+          </ul>
+        )}
       </div>
       {dataset?.limitations[0] && (
         <div className="flex flex-col gap-1">

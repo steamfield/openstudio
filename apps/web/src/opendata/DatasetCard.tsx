@@ -27,7 +27,7 @@ function rowsLine(rows: number | undefined): string | undefined {
 }
 
 /** "Updated Oct 1, 2025" from an ISO date, or the text as OpenData gave it when it isn't one. */
-function updatedLine(lastUpdated: string): string {
+export function updatedLine(lastUpdated: string): string {
   const date = new Date(lastUpdated);
   // A date-only ISO string is midnight UTC; formatting in UTC keeps it on the same day everywhere.
   const shown = Number.isNaN(date.getTime())

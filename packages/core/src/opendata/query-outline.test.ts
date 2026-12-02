@@ -143,3 +143,57 @@ describe('outlining a query', () => {
     expect(outlineQuery(sql)).toEqual(EMPTY);
   });
 });
+
+describe('binding query parameters in filters', () => {
+  it('counts a SELECT placeholder before the filter placeholder', () => {
+    expect(outlineQuery('SELECT ? FROM fred/gdp WHERE year = ?', [17, 2020])).toEqual({
+      ...EMPTY,
+      sources: ['fred/gdp'],
+      filters: ['year = 2020'],
+    });
+  });
+
+  it('leaves question marks in literals and quoted identifiers unchanged', () => {
+    expect(outlineQuery(`SELECT "?" FROM fred/gdp WHERE note = '?' AND year = ?`, [2020])).toEqual({
+      ...EMPTY,
+      sources: ['fred/gdp'],
+      filters: ["note = '?'", 'year = 2020'],
+    });
+  });
+
+  it('quotes text values and escapes apostrophes', () => {
+    expect(outlineQuery('SELECT * FROM fred/gdp WHERE name = ?', ["O'Brien"])).toEqual({
+      ...EMPTY,
+      sources: ['fred/gdp'],
+      filters: ["name = 'O''Brien'"],
+    });
+  });
+
+  it('renders null and boolean values as SQL literals', () => {
+    expect(
+      outlineQuery('SELECT * FROM fred/gdp WHERE a = ? AND b = ? AND c = ?', [null, true, false]),
+    ).toEqual({
+      ...EMPTY,
+      sources: ['fred/gdp'],
+      filters: ['a = NULL', 'b = TRUE', 'c = FALSE'],
+    });
+  });
+
+  it('leaves a missing value as a placeholder', () => {
+    expect(outlineQuery('SELECT * FROM fred/gdp WHERE a = ? AND b = ?', [7])).toEqual({
+      ...EMPTY,
+      sources: ['fred/gdp'],
+      filters: ['a = 7', 'b = ?'],
+    });
+  });
+
+  it('counts placeholders in a CTE and JOIN before an unspaced filter', () => {
+    const sql =
+      'WITH q AS (SELECT ? FROM fred/gdp) SELECT * FROM q JOIN bls/cpi ON bls/cpi.x=? WHERE year>=?';
+    expect(outlineQuery(sql, [1, 2, 2020])).toEqual({
+      ...EMPTY,
+      sources: ['fred/gdp', 'bls/cpi'],
+      filters: ['year>=2020'],
+    });
+  });
+});
