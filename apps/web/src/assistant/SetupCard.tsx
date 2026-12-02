@@ -94,7 +94,7 @@ export function SetupCard({
             <>
               <h3 className="type-headline-small text-ink">Ask for a change in plain words</h3>
               <p className="type-body-large text-ink-2">
-                The assistant changes this chart with the same controls you see on the right, lists
+                The assistant changes this chart with the same controls the inspector shows, lists
                 each change under its reply, and Undo takes it back.
               </p>
               <p className="type-body-large text-ink-2">
