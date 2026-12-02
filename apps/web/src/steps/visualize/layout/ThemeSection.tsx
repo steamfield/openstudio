@@ -7,6 +7,7 @@ import { type JSX, useEffect, useState } from 'react';
 import { chartHash, themesHash } from '../../../app/routes';
 import { useThemeStore } from '../../../app/StoreProvider';
 import { useEditor } from '../../../editor/EditorProvider';
+import { ThemeNotAllowedError } from '../../../store/theme-errors';
 import type { ThemeStore } from '../../../store/theme-types';
 import { ImportThemeDialog } from '../../../theme-editor/ImportThemeDialog';
 import { onThemeChange } from '../../../themes/theme-events';
@@ -96,6 +97,8 @@ export function ThemeSection(): JSX.Element {
         setSaveError(
           'The theme was not saved. This browser is out of space; delete charts or themes.',
         );
+      } else if (cause instanceof ThemeNotAllowedError) {
+        setSaveError(cause.message);
       } else {
         console.error('The default theme could not be saved.', cause);
         setSaveError('The default theme could not be saved. Try again.');

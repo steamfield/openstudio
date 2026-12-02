@@ -16,9 +16,11 @@ import {
 import {
   drop,
   editor,
+  expectLeaveDialog,
   expectNotices,
   expectStoredTheme,
   herald,
+  holdFileReads,
   holdThemeTime,
   store,
 } from '../test/theme-editor';
@@ -386,5 +388,24 @@ test('whitespace prefix input stays raw and clearing it restores a clean draft w
   await prefix.fill('');
   await studio.getByRole('button', { name: 'Save theme', exact: true }).click();
   await expectStoredTheme(await store(), plain, 3);
+  await expectNotices(studio, []);
+});
+
+test('leaving during a held logo read keeps the newly selected theme clean', async () => {
+  const studio = await editor();
+  const release = holdFileReads('held.svg');
+  await drop(studio, [new File([svg], 'held.svg')], 'Drop a PNG or SVG logo here');
+  await expectNotices(studio, ['Unsaved changes']);
+  await studio.getByRole('row', { name: 'Herald Sport No charts', exact: true }).click();
+  const dialog = await expectLeaveDialog(studio, 'Herald');
+  await dialog.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Herald Sport');
+  await release();
+  await expectChartLogo(studio, null);
+  await expect
+    .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
+    .toHaveValue('Herald Sport');
   await expectNotices(studio, []);
 });

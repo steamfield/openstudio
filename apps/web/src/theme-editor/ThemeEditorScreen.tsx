@@ -1,13 +1,25 @@
-import { ThemeFormatError } from '@openstudio/core/theme/parse';
+import { themeIsCurrent } from '@openstudio/core/theme/chart-theme';
+import { parseTheme, ThemeFormatError } from '@openstudio/core/theme/parse';
 import type { StudioTheme } from '@openstudio/core/theme/types';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { requestLeave } from '../app/leave-guard';
 import { themesHash } from '../app/routes';
 import { useChartStore, useThemeStore } from '../app/StoreProvider';
+import { onLibraryChange } from '../charts/library-events';
 import { Brand } from '../shared/Brand';
 import { downloadBlob } from '../shared/download';
 import { StaleThemeError, ThemeNotFoundError } from '../store/theme-errors';
 import type { ThemeMeta } from '../store/theme-types';
+import {
+  type ApplyAllProgress,
+  type ApplyAllResult,
+  applyThemeToAll,
+  CHARTS_LOAD_FAILURE,
+  onThemeChartsChanged,
+  readThemeChart,
+  type ThemeChartTarget,
+  themeCharts,
+} from '../themes/apply-all';
 import { onThemeChange } from '../themes/theme-events';
 import {
   chartsByTheme,
@@ -23,6 +35,7 @@ import {
   type ThemeListing,
 } from '../themes/theme-library';
 import { Badge, Button, Checkbox, Dialog, Field, Menu, Notice, Segmented, TextField } from '../ui';
+import { ApplyAllDialog } from './ApplyAllDialog';
 import { DeleteThemeDialog } from './DeleteThemeDialog';
 import { ImportThemeDialog } from './ImportThemeDialog';
 import { BrandSection } from './sections/BrandSection';
@@ -39,7 +52,7 @@ import { useThemeDraft } from './useThemeDraft';
 const EMPTY_FONTS: ThemeAssetFont[] = [];
 export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) {
   const { themes: store, themesUnavailableReason } = useThemeStore();
-  const { store: charts } = useChartStore();
+  const { store: charts, location: chartLocation } = useChartStore();
   const [uploadingFonts, setUploadingFonts] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const uploading = uploadingFonts || uploadingLogo;
@@ -61,6 +74,27 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   const [dark, setDark] = useState('light');
   const [deleting, setDeleting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [applyTarget, setApplyTarget] = useState<{
+    theme: StudioTheme;
+    revision: number | null;
+    targets: ThemeChartTarget[];
+  } | null>(null);
+  const [applyProgress, setApplyProgress] = useState<ApplyAllProgress | null>(null);
+  const [applyResult, setApplyResult] = useState<ApplyAllResult | null>(null);
+  const [updates, setUpdates] = useState<{
+    theme: StudioTheme;
+    charts: (ThemeChartTarget & { current: boolean })[];
+  } | null>(null);
+  const targets = useMemo(
+    () => (updates?.theme === draft.saved ? updates.charts.filter((chart) => !chart.current) : []),
+    [updates, draft.saved],
+  );
+  const applyController = useRef<AbortController | null>(null);
+  const resultsRegion = useRef<HTMLElement>(null);
+  useEffect(() => () => applyController.current?.abort(), []);
+  useEffect(() => {
+    if (applyResult && !applyTarget) resultsRegion.current?.focus();
+  }, [applyResult, applyTarget]);
   const [attested, setAttested] = useState(false);
   const [loadedFonts, setLoadedFonts] = useState<{ key: string; fonts: ThemeAssetFont[] }>({
     key: '[]',
@@ -89,7 +123,11 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
       const sequence = ++loadSequence.current;
       const changing = selectedRef.current !== themeId;
       if (changing) {
+        applyController.current?.abort();
         setState('loading');
+        setApplyResult(null);
+        setApplyTarget(null);
+        setApplyProgress(null);
         setMessage(routeNotice.current);
         routeNotice.current = undefined;
         selectedRef.current = themeId;
@@ -122,20 +160,72 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
   }, [refresh]);
   useEffect(() => {
     let active = true;
-    void charts.list().then(
-      (records) => {
-        if (active) {
-          setCounts(chartsByTheme(records));
-          setCountsReady(true);
-        }
-      },
-      (cause) => {
-        console.error('Theme chart usage could not be loaded.', cause);
-        if (active) setMessage('Chart usage could not be loaded. Reload the page to try again.');
-      },
-    );
+    let unsubscribe: (() => void) | undefined;
+    const saved = draft.saved;
+    if (!saved) return;
+    const fail = (cause: unknown) => {
+      console.error('Charts needing a theme update could not be loaded.', cause);
+      if (active) setMessage(CHARTS_LOAD_FAILURE);
+    };
+    void themeCharts(saved.id, charts).then((initial) => {
+      if (!active) return;
+      setUpdates({
+        theme: saved,
+        charts: initial.map((chart) => ({
+          ...chart,
+          current: themeIsCurrent(chart.project, saved),
+        })),
+      });
+      const sequence = new Map<string, number>();
+      unsubscribe = onThemeChartsChanged(
+        saved.id,
+        charts,
+        initial.map(({ id }) => id),
+        (id, meta) => {
+          const request = (sequence.get(id) ?? 0) + 1;
+          sequence.set(id, request);
+          void readThemeChart(saved.id, meta, charts).then((chart) => {
+            if (!active || sequence.get(id) !== request) return;
+            setUpdates((previous) => {
+              if (previous?.theme !== saved) return previous;
+              const next = previous.charts.filter((item) => item.id !== id);
+              if (chart) next.push({ ...chart, current: themeIsCurrent(chart.project, saved) });
+              next.sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+              return { theme: saved, charts: next };
+            });
+          }, fail);
+        },
+        fail,
+      );
+    }, fail);
     return () => {
       active = false;
+      unsubscribe?.();
+    };
+  }, [charts, draft.saved]);
+  useEffect(() => {
+    let active = true;
+    let sequence = 0;
+    const refreshCounts = () => {
+      const request = ++sequence;
+      void charts.list().then(
+        (records) => {
+          if (active && request === sequence) {
+            setCounts(chartsByTheme(records));
+            setCountsReady(true);
+          }
+        },
+        (cause) => {
+          console.error('Theme chart usage could not be loaded.', cause);
+          if (active && request === sequence) setMessage(CHARTS_LOAD_FAILURE);
+        },
+      );
+    };
+    const unsubscribe = onLibraryChange(refreshCounts);
+    refreshCounts();
+    return () => {
+      active = false;
+      unsubscribe();
     };
   }, [charts]);
   useEffect(() => {
@@ -170,7 +260,9 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     const nextFonts = draftFonts ?? [];
     void Promise.all(
       nextFonts.map(async (font) => {
-        let bytes = assetCache.current.get(font.assetId);
+        let bytes = draft.pendingFonts.has(font.assetId)
+          ? Promise.resolve(draft.pendingFonts.get(font.assetId) ?? null)
+          : assetCache.current.get(font.assetId);
         if (bytes === undefined) {
           bytes = store
             .getAsset(font.assetId)
@@ -210,7 +302,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     return () => {
       active = false;
     };
-  }, [draftFonts, fontKey, store]);
+  }, [draftFonts, fontKey, draft.pendingFonts, store]);
   useLayoutEffect(() => {
     if (busy || !draft.draft?.id || state !== 'ready' || !focusAfterLoad.current) return;
     focusAfterLoad.current = false;
@@ -225,6 +317,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     if (busy) return;
     setBusy(true);
     setMessage(undefined);
+    setApplyResult(null);
     try {
       await work();
     } catch (cause) {
@@ -243,10 +336,19 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     setConflict(null);
     setState('ready');
   }
+  async function persistPendingFonts(theme: StudioTheme) {
+    // Validate the complete draft before the first asset write.
+    parseTheme(theme);
+    for (const id of new Set(theme.fonts.map((font) => font.assetId))) {
+      const bytes = draft.pendingFonts.get(id);
+      if (bytes) await store.putAsset(new Blob([new Uint8Array(bytes)]));
+    }
+  }
   function copy(source: StudioTheme) {
     void action(async () => {
       const invalidFamily = source.fonts.map((font) => fontFamilyError(font.family)).find(Boolean);
       if (invalidFamily) throw new ThemeFormatError(invalidFamily);
+      await persistPendingFonts(source);
       const copied = await duplicateTheme(store, source);
       focusAfterLoad.current = true;
       adoptSaved(copied.theme, copied.meta);
@@ -272,10 +374,48 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     if (!draft.draft || saveBlocked(draft.draft)) return;
     const theme = draft.draft;
     void action(async () => {
+      await persistPendingFonts(theme);
       const saved = await saveTheme(store, theme, meta?.revision ?? null);
       adoptSaved(theme, saved);
       await refresh();
     });
+  }
+  function applyAll() {
+    if (!applyTarget || busy || draft.dirty) return;
+    const target = applyTarget;
+    const controller = new AbortController();
+    applyController.current = controller;
+    setBusy(true);
+    setMessage(undefined);
+    setApplyProgress({ completed: 0, total: target.targets.length });
+    setApplyResult(null);
+    void applyThemeToAll(target.theme, {
+      store: charts,
+      themes: store,
+      revision: target.revision,
+      targets: target.targets,
+      location: chartLocation,
+      signal: controller.signal,
+      onProgress: setApplyProgress,
+    })
+      .then(
+        (result) => {
+          if (!controller.signal.aborted) setApplyResult(result);
+        },
+        (cause) => {
+          console.error('Charts could not be updated.', cause);
+          if (!controller.signal.aborted)
+            setMessage('Charts could not be updated. Reload the page and try again.');
+        },
+      )
+      .finally(() => {
+        if (applyController.current === controller) {
+          applyController.current = null;
+          setApplyTarget(null);
+          setApplyProgress(null);
+          setBusy(false);
+        }
+      });
   }
   async function remove() {
     if (!meta) return;
@@ -283,6 +423,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
     let notice: string | undefined;
     setBusy(true);
     setMessage(undefined);
+    setApplyResult(null);
     try {
       await deleteTheme(store, deletingMeta.id, deletingMeta.revision);
     } catch (cause) {
@@ -366,14 +507,59 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           </Button>
         </div>
       </header>
+      {applyResult && (
+        <section
+          ref={resultsRegion}
+          tabIndex={-1}
+          aria-label="Theme application results"
+          className="px-4 focus-visible:focus-ring"
+        >
+          <Notice
+            title={
+              applyResult.notice ??
+              `Updated ${applyResult.updated.length} ${applyResult.updated.length === 1 ? 'chart' : 'charts'}.`
+            }
+            tone={applyResult.failed.length ? 'warning' : 'info'}
+          >
+            {applyResult.skippedOpenElsewhere.length > 0 && (
+              <p>
+                Skipped {applyResult.skippedOpenElsewhere.length}{' '}
+                {applyResult.skippedOpenElsewhere.length === 1 ? 'chart' : 'charts'} open in another
+                tab: {applyResult.skippedOpenElsewhere.map(({ title }) => title).join(', ')}. Close
+                them and apply again.
+              </p>
+            )}
+            {applyResult.alreadyCurrent.length > 0 && (
+              <p>
+                Already up to date:{' '}
+                {applyResult.alreadyCurrent.map(({ title }) => title).join(', ')}.
+              </p>
+            )}
+            {applyResult.changed.length > 0 && (
+              <p>
+                Changed since confirmation:{' '}
+                {applyResult.changed.map(({ title }) => title).join(', ')}. Review them and apply
+                again.
+              </p>
+            )}
+            {applyResult.failed.length > 0 && (
+              <p>
+                Could not update {applyResult.failed.length}{' '}
+                {applyResult.failed.length === 1 ? 'chart' : 'charts'}:{' '}
+                {applyResult.failed.map(({ title }) => title).join(', ')}.
+              </p>
+            )}
+            {[...new Set(applyResult.failed.map(({ message }) => message))].map((message) => (
+              <p key={message}>{message}</p>
+            ))}
+          </Notice>
+        </section>
+      )}
       {(themesUnavailableReason || listing.failed || message) && (
         <section aria-label="Theme notices">
           {themesUnavailableReason && (
             <div className="px-4">
-              <Notice
-                isLive={false}
-                title="This browser is not keeping themes. Export themes to save them."
-              />
+              <Notice isLive={false} title={themesUnavailableReason} />
             </div>
           )}
           {(listing.failed || message) && (
@@ -472,6 +658,47 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
             <>
               <div className="min-h-0 flex-1 overflow-auto">
                 <div className="grid gap-2 p-3">
+                  {countsReady && (
+                    <section
+                      aria-label="Theme chart usage"
+                      aria-busy={updates?.theme !== draft.saved}
+                      className="grid gap-2"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="type-caption text-muted">
+                          {updates?.theme === draft.saved
+                            ? updates.charts.length
+                            : (counts.get(theme.id) ?? 0)}{' '}
+                          {(updates?.theme === draft.saved
+                            ? updates.charts.length
+                            : counts.get(theme.id)) === 1
+                            ? 'chart'
+                            : 'charts'}
+                        </span>
+                        {targets.length > 0 && (
+                          <Button
+                            isDisabled={draft.dirty || busy || uploading}
+                            aria-describedby={draft.dirty ? 'apply-theme-help' : undefined}
+                            onPress={() => {
+                              if (draft.saved)
+                                setApplyTarget({
+                                  theme: draft.saved,
+                                  revision: meta?.revision ?? null,
+                                  targets,
+                                });
+                            }}
+                          >
+                            Apply to all charts
+                          </Button>
+                        )}
+                      </div>
+                      {draft.dirty && targets.length > 0 && (
+                        <p id="apply-theme-help" className="type-caption text-muted">
+                          Save the theme first.
+                        </p>
+                      )}
+                    </section>
+                  )}
                   {readonly && (
                     <Notice
                       isLive={false}
@@ -526,6 +753,8 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                     disabled={readonly || busy}
                     onChange={draft.setDraft}
                     store={store}
+                    pendingFonts={draft.pendingFonts}
+                    onPendingFont={draft.addPendingFont}
                     attested={attested}
                     onAttestedChange={setAttested}
                     uploadEpoch={draft.uploadEpoch}
@@ -537,6 +766,7 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
                   theme={theme}
                   disabled={readonly || busy}
                   onChange={draft.setDraft}
+                  uploadEpoch={draft.uploadEpoch}
                   onUploadingChange={setUploadingLogo}
                 />
                 <ColorsSection
@@ -579,6 +809,15 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           )}
         </aside>
       </div>
+      {applyTarget && (
+        <ApplyAllDialog
+          name={applyTarget.theme.name}
+          count={applyTarget.targets.length}
+          progress={applyProgress}
+          onClose={() => setApplyTarget(null)}
+          onApply={applyAll}
+        />
+      )}
       <Dialog
         title={`Discard changes to “${draft.saved?.name ?? ''}”?`}
         isOpen={Boolean(draft.pending)}
@@ -612,7 +851,10 @@ export function ThemeEditorScreen({ id, back }: { id?: string; back?: string }) 
           onOpenChange={setImporting}
           onImported={(imported) => {
             setImporting(false);
-            requestLeave(() => navigate(imported.id));
+            requestLeave(() => {
+              if (imported.id === selectedRef.current) void load(imported.id);
+              else navigate(imported.id);
+            });
             void refresh();
           }}
         />

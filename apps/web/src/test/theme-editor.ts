@@ -3,6 +3,7 @@ import { newProject, type StudioProject } from '@openstudio/core/project';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { withTheme } from '@openstudio/core/theme/chart-theme';
 import type { StudioTheme } from '@openstudio/core/theme/types';
+import { act } from 'react';
 import { expect, onTestFinished, vi } from 'vitest';
 import { LIBRARY_DB, openStore } from '../store/open-store';
 import { openThemeStore } from '../store/open-theme-store';
@@ -54,6 +55,9 @@ export async function editor(charts: StudioProject[] = []) {
   await expect
     .element(studio.getByRole('textbox', { name: 'Name', exact: true }))
     .toHaveValue('Herald');
+  await expect
+    .element(studio.getByRole('button', { name: 'Back to the chart', exact: true }))
+    .toBeVisible();
   return { ...studio, back };
 }
 export async function store() {
@@ -179,4 +183,36 @@ export async function expectLeaveDialog(
       `${title}Your edits since the last save are lost. The saved theme stays as it was.Keep editingDiscard changes`,
     ]);
   return studio.getByRole('dialog', { name: title, exact: true });
+}
+
+/** Holds browser file reads, leaving validation, hashing and persistence real. */
+export function holdFileReads(name: string) {
+  const original = Blob.prototype.arrayBuffer;
+  let resume!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const reads: Promise<ArrayBuffer>[] = [];
+  const spy = vi.spyOn(Blob.prototype, 'arrayBuffer').mockImplementation(function (this: Blob) {
+    const read = (async () => {
+      if (this instanceof File && this.name === name) await gate;
+      return original.call(this);
+    })();
+    reads.push(read);
+    return read;
+  });
+  const release = async () => {
+    await act(async () => {
+      resume();
+      await Promise.all(reads);
+    });
+    spy.mockRestore();
+  };
+  onTestFinished(release);
+  return release;
+}
+
+/** Holds import persistence at the browser transaction boundary. */
+export function holdThemeWrites() {
+  return holdStore('openstudio-themes', 'themeBodies');
 }

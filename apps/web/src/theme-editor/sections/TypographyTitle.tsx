@@ -2,7 +2,7 @@ import type { ThemeConfig } from '@opendata-ai/openchart-core';
 import { BUILT_IN_THEMES } from '@openstudio/core/theme/built-in';
 import { themeFamilies } from '@openstudio/core/theme/files';
 import { Field, Select, type SelectOption } from '../../ui';
-import { uploadedStack } from './FontUpload';
+import { fontFamilyError, uploadedStack } from './FontUpload';
 import type { ThemeSectionProps } from './types';
 
 export function TypographyTitle({ theme, disabled, onChange }: ThemeSectionProps) {
@@ -10,7 +10,9 @@ export function TypographyTitle({ theme, disabled, onChange }: ThemeSectionProps
     { value: '', label: 'Same as body' },
     { value: BUILT_IN_THEMES[0].config.fonts?.family ?? '', label: 'Inter' },
     { value: BUILT_IN_THEMES[1].config.fonts?.family ?? '', label: 'Source Serif 4' },
-    ...Array.from(new Set(theme.fonts.map((font) => font.family))).map((family) => ({
+    ...Array.from(
+      new Set(theme.fonts.map((font) => font.family).filter((family) => !fontFamilyError(family))),
+    ).map((family) => ({
       value: uploadedStack(family),
       label: family,
     })),

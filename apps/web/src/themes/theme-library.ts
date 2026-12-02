@@ -253,16 +253,25 @@ export async function deleteTheme(
   announceThemeChange({ type: 'themeChanged', id });
   if (wasDefault) announceThemeChange({ type: 'defaultChanged' });
 }
-/** checkWoff2, then putAsset. @throws FontFileError, StoreFullError, StoreUnavailableError */
-export async function uploadFont(store: ThemeStore, file: Blob): Promise<string> {
+/** Validates and hashes a font without persisting its bytes. @throws FontFileError */
+export async function prepareFont(file: Blob): Promise<{ assetId: string; bytes: Uint8Array }> {
   if (file.size > MAX_FONT_BYTES)
     throw new FontFileError('too-large', 'This font is over 2 MB. Choose a file of 2 MB or less.');
-  checkWoff2(new Uint8Array(await file.arrayBuffer()));
-  return store.putAsset(file);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  checkWoff2(bytes);
+  return { assetId: await fontHash(bytes), bytes };
 }
+
+/** checkWoff2, then putAsset. @throws FontFileError, StoreFullError, StoreUnavailableError */
+export async function uploadFont(store: ThemeStore, file: Blob): Promise<string> {
+  const { bytes } = await prepareFont(file);
+  return store.putAsset(new Blob([new Uint8Array(bytes)]));
+}
+export const MAX_THEME_FILE_BYTES = 12 * 1024 * 1024;
+
 /** UTF-8 JSON, parseTheme, every font has data passing decodeFontData; assetId rewritten to sha256(data). @throws ThemeFormatError */
 export async function readThemeFile(bytes: Uint8Array): Promise<StudioTheme> {
-  if (bytes.byteLength > 12 * 1024 * 1024)
+  if (bytes.byteLength > MAX_THEME_FILE_BYTES)
     throw new ThemeFormatError('This file is too large to be a theme file.');
   let value: unknown;
   try {

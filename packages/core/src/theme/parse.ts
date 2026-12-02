@@ -45,7 +45,10 @@ export function checkThemeLogo(src: unknown): void {
       throw new ThemeFormatError(message, { cause });
     }
     const root = svg
-      .replace(/^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*/, '')
+      .replace(
+        /^\s*(?:<\?xml[\s\S]*?\?>\s*)?(?:<!--[\s\S]*?-->\s*)*(?:<!DOCTYPE\s+svg(?:\s+(?:PUBLIC\s+(?:"[^"]*"|'[^']*')\s+(?:"[^"]*"|'[^']*')|SYSTEM\s+(?:"[^"]*"|'[^']*')))?\s*>\s*)?(?:<!--[\s\S]*?-->\s*)*/,
+        '',
+      )
       .match(/^<svg(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>/);
     const namespace =
       root &&
