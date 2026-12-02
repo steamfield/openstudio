@@ -4,9 +4,10 @@ import { expectEdit, run } from '../../test/fixtures/operation-assertions';
 import { assistantTools, WONT_EXPOSE } from '../assistant/tools';
 import { importDelimited } from '../document';
 import { pendingTableProject, tableProject } from '../new-chart';
-import { replaceSource } from '../project';
+import { replaceSource, type StudioProject } from '../project';
 import { checkDataOrigin } from '../project-format/data-origin';
 import type { DataOrigin } from '../project-format/types';
+import { tableOf } from '../spec-kind';
 import { builtInTheme } from '../theme/built-in';
 import { operations } from './registry';
 
@@ -152,4 +153,53 @@ it('registers the import for editor commands and deliberately excludes it from m
   expect(operations['data.importOpenData'].name).toBe('data.importOpenData');
   expect(WONT_EXPOSE).toContain('data.importOpenData');
   expect(assistantTools().map((tool) => tool.operation)).not.toContain('data.importOpenData');
+});
+
+it('keeps authored content, publishing and layout when filling a pending table', () => {
+  const pending = pendingTableProject('An authored title');
+  const spec = tableOf(pending.spec);
+  if (!spec) throw new Error('Expected a pending table.');
+  const before = {
+    ...pending,
+    published: { columns: 'chart', getTheData: [] },
+    spec: {
+      ...spec,
+      chrome: {
+        ...pending.spec.chrome,
+        subtitle: 'An authored subtitle',
+        footer: 'An authored note',
+        byline: 'An author',
+        logo: false,
+      },
+      type: 'table',
+      pagination: { pageSize: 25 },
+      mobileLayout: 'scroll',
+    },
+  } satisfies StudioProject;
+  const snapshot = structuredClone(before);
+  const data = tableProject(imported);
+  expectEdit(
+    before,
+    { name: 'data.importOpenData', input },
+    {
+      ...before,
+      source: data.source,
+      sourceKey: data.sourceKey,
+      sourceFields: data.sourceFields,
+      sourceColumns: data.sourceColumns,
+      columns: data.columns,
+      dataOrigin: origin,
+      spec: {
+        ...before.spec,
+        type: 'table',
+        data: data.spec.data,
+        fields: data.spec.fields,
+        ...('columns' in data.spec && { columns: data.spec.columns }),
+        rowKey: imported.key,
+        chrome: { ...before.spec.chrome, source: credit },
+      },
+    },
+    'Use OpenData data',
+  );
+  expect(before).toEqual(snapshot);
 });

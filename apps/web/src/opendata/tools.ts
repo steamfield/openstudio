@@ -26,6 +26,7 @@ import {
   OpenDataError,
   type QueryResult,
 } from './client';
+import { READING_DATASET_COPY, searchingOpenDataCopy } from './copy';
 import { importedFromResult } from './rows';
 
 /** Rows `preview_query` returns to the model. */
@@ -62,7 +63,7 @@ export interface ProposedData {
 /** What the caller hears while the tools run. */
 export interface OpenDataToolHooks {
   /** A plain sentence for each step the model takes: a search, a preview, the proposal. */
-  onStep?(text: string): void;
+  onStep?(text: string, sql?: string): void;
   /** A proposal whose query ran and fits; the caller shows the data plan. */
   onProposal(proposed: ProposedData): void;
 }
@@ -87,7 +88,7 @@ export function openDataTools(
       definition: FIND_DATASETS_TOOL,
       run: guarded(async (input, signal) => {
         const { queries } = parseFindDatasetsInput(input);
-        hooks.onStep?.(`Searching OpenData for “${queries.join(', ')}”`);
+        hooks.onStep?.(searchingOpenDataCopy(queries));
         const found = await client.discover(queries, {
           key,
           limitPerQuery: DATASETS_PER_QUERY,
@@ -101,6 +102,7 @@ export function openDataTools(
       definition: DESCRIBE_DATASET_TOOL,
       run: guarded(async (input, signal) => {
         const { dataset } = parseDescribeDatasetInput(input);
+        hooks.onStep?.(READING_DATASET_COPY);
         const meta = await client.datasetMeta(dataset, { key, signal });
         return { ok: true, content: cappedText(JSON.stringify(meta), METADATA_CHARACTER_LIMIT) };
       }),
@@ -109,7 +111,7 @@ export function openDataTools(
       definition: PREVIEW_QUERY_TOOL,
       run: guarded(async (input, signal) => {
         const { sql, params, description } = parsePreviewQueryInput(input);
-        hooks.onStep?.(description);
+        hooks.onStep?.(description, sql);
         const preview = await client.query(sql, params, {
           key,
           rowLimit: PREVIEW_ROW_LIMIT,
@@ -129,7 +131,7 @@ export function openDataTools(
       definition: PROPOSE_DATA_TOOL,
       run: guarded(async (input, signal) => {
         const proposal = parseProposeDataInput(input);
-        hooks.onStep?.(proposal.description);
+        hooks.onStep?.(proposal.description, proposal.sql);
         const result = await client.query(proposal.sql, proposal.params, {
           key,
           rowLimit: IMPORT_ROW_LIMIT,

@@ -53,10 +53,10 @@ function json(body: unknown, init: ResponseInit = {}): Response {
 /** The tools over a fake OpenData answering with `respond`, plus what the hooks heard. */
 function setup(respond: (sent: Sent) => Response) {
   const { fetch, sent } = fakeFetch(respond);
-  const steps: string[] = [];
+  const steps: { sentence: string; sql?: string }[] = [];
   const proposals: ProposedData[] = [];
   const tools = openDataTools(createOpenDataClient({ baseUrl: BASE, fetch }), KEY, {
-    onStep: (text) => steps.push(text),
+    onStep: (sentence, sql) => steps.push({ sentence, ...(sql === undefined ? {} : { sql }) }),
     onProposal: (proposed) => proposals.push(proposed),
   });
   return { tools, sent, steps, proposals };
@@ -216,7 +216,9 @@ describe('find_datasets', () => {
         body: { queries: ['rent by state', 'household income'], limit_per_query: 5 },
       },
     ]);
-    expect(steps).toEqual(['Searching OpenData for “rent by state, household income”']);
+    expect(steps).toEqual([
+      { sentence: 'Searching OpenData for “rent by state, household income”' },
+    ]);
     expect(JSON.parse(contentOf(outcome))).toEqual({
       datasets: [
         {
@@ -276,7 +278,7 @@ describe('find_datasets', () => {
 describe('describe_dataset', () => {
   it('returns the dataset metadata as JSON when it fits the cap', async () => {
     const meta = { name: 'Fair Market Rents', columns: [{ name: 'state' }] };
-    const { tools, sent } = setup(() => json(meta));
+    const { tools, sent, steps } = setup(() => json(meta));
 
     const outcome = await toolNamed(tools, 'describe_dataset').run(
       { dataset: 'hud/fair-market-rents' },
@@ -287,6 +289,7 @@ describe('describe_dataset', () => {
       { url: `${BASE}/v1/datasets/hud/fair-market-rents/meta`, method: 'GET' },
     ]);
     expect(JSON.parse(contentOf(outcome))).toEqual(meta);
+    expect(steps).toEqual([{ sentence: 'Reading the dataset details' }]);
   });
 
   it('cuts metadata longer than 8,000 characters and marks the cut', async () => {
@@ -308,7 +311,10 @@ describe('preview_query', () => {
       json(queryBody({ truncated: true, warnings: ['Result truncated'] })),
     );
 
-    const outcome = await toolNamed(tools, 'preview_query').run(PREVIEW, live);
+    const outcome = await toolNamed(tools, 'preview_query').run(
+      { ...PREVIEW, sql: `  ${SQL}  ` },
+      live,
+    );
 
     expect(sent.map(({ url, body }) => ({ url, body }))).toEqual([
       {
@@ -316,7 +322,7 @@ describe('preview_query', () => {
         body: { sql: SQL, params: [2024], row_limit: 50, response_format: 'columnar' },
       },
     ]);
-    expect(steps).toEqual(['Looks at rent in each state.']);
+    expect(steps).toEqual([{ sentence: 'Looks at rent in each state.', sql: SQL }]);
     expect(JSON.parse(contentOf(outcome))).toEqual({
       columns: ['state', 'rent'],
       types: ['VARCHAR', 'DOUBLE'],
@@ -345,12 +351,15 @@ describe('propose_data', () => {
   it('fetches up to 10,000 rows, hands the author the full result and tells the model only the size', async () => {
     const { tools, sent, steps, proposals } = setup(() => json(queryBody()));
 
-    const outcome = await toolNamed(tools, 'propose_data').run(PROPOSAL, live);
+    const outcome = await toolNamed(tools, 'propose_data').run(
+      { ...PROPOSAL, sql: `  ${SQL}  ` },
+      live,
+    );
 
     expect(sent.map(({ body }) => body)).toEqual([
       { sql: SQL, params: [2024], row_limit: 10_000, response_format: 'columnar' },
     ]);
-    expect(steps).toEqual(['Average two-bedroom rent in each state.']);
+    expect(steps).toEqual([{ sentence: 'Average two-bedroom rent in each state.', sql: SQL }]);
     expect(proposals).toEqual([
       {
         proposal: PROPOSAL,
