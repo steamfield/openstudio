@@ -76,9 +76,7 @@ async function connected() {
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.getByRole('log', { name: 'Conversation', exact: true }))
-    .toHaveTextContent(
-      'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”Undo',
-    );
+    .toHaveTextContent('Set a titleUpdated the title.Set the title to “Assistant title”Undo');
   return { studio, requests };
 }
 

@@ -91,6 +91,11 @@ export interface ReplyOptions {
   signal: AbortSignal;
   onEvent(event: ReplyEvent): void;
   /**
+   * Called after each tool call runs; `ok` is false when its refusal went back to the model or
+   * ended the reply. For progress display only.
+   */
+  onToolSettled?(name: string, ok: boolean): void;
+  /**
    * `'candidates'` builds up to three chart candidates, each opened by `start_candidate`, under
    * `CANDIDATE_LIMITS` and with `CANDIDATES_PROMPT` appended to `system`. Defaults to `'edit'`.
    */
@@ -408,6 +413,7 @@ function runTurnToolCalls(
     }
     state.toolCallsExecuted += 1;
     const execution = executeToolCall(toolCall, options, state);
+    options.onToolSettled?.(toolCall.name, execution.ok);
     if (execution.ok) {
       state.failuresByTool.delete(toolCall.name);
       results.push({

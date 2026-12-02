@@ -149,6 +149,8 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
         )}
       {!connecting && (connected || hasTranscript) && (
         <Conversation
+          // A replaced transcript mounts fresh, so its entries show at once instead of fading in.
+          key={view.recordVersion}
           entries={view.transcript.entries}
           bottom={bottom}
           undoReplyId={view.readOnly ? undefined : view.undoReplyId}
@@ -163,6 +165,7 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
           }
           onChange={openChange}
           markedChange={editor.state.markedChange ?? undefined}
+          progress={view.progress}
         />
       )}
       {!connecting && view.suggestions && (

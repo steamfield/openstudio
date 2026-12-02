@@ -19,7 +19,8 @@ import {
   type ProviderId,
 } from '@openstudio/assistant/model-client';
 import { createModelClient, PROVIDERS } from '@openstudio/assistant/providers';
-import type { SuggestInput } from '@openstudio/core/assistant/suggest';
+import { COMPUTE_TOOL } from '@openstudio/core/assistant/compute-schema';
+import { SUGGEST_TOOL, type SuggestInput } from '@openstudio/core/assistant/suggest';
 import { assistantTools } from '@openstudio/core/assistant/tools';
 import {
   addDivider,
@@ -90,7 +91,11 @@ export interface AssistantView {
   connection: Connection;
   connectError?: string;
   transcript: Transcript;
+  /** Goes up each time another chart's record replaces the transcript. */
+  recordVersion: number;
   running: boolean;
+  /** While a reply runs, what it is doing, in the author's words: "Thinking", "Retrying"… */
+  progress?: ReplyProgress;
   sendRows: boolean;
   undoReplyId?: string;
   suggestions?: { replyId: string; field: SuggestInput['field']; options: string[] };
@@ -98,6 +103,17 @@ export interface AssistantView {
   readOnly: boolean;
   /** The latest suggestion run's finished candidates, kept until picked, cleared or the chart's record is replaced. */
   candidates?: { request: string; items: ChartCandidate[]; running: boolean; error?: string };
+}
+
+/** The running reply's status line. */
+export type ReplyProgress = 'Thinking' | 'Checking the data' | 'Working on the chart' | 'Retrying';
+
+/** The status after a tool call settles; the model is reading its result next. */
+function progressAfterTool(name: string, ok: boolean): ReplyProgress {
+  if (!ok) return 'Retrying';
+  if (name === COMPUTE_TOOL.name) return 'Checking the data';
+  if (name === SUGGEST_TOOL.name) return 'Thinking';
+  return 'Working on the chart';
 }
 
 /** What the setup card submits. */
@@ -354,6 +370,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let transcript: Transcript = initial.transcript;
   let sendRows = initial.sendRows;
   let running = false;
+  let progress: ReplyProgress = 'Thinking';
   let restoring = false;
   let suggestions: AssistantView['suggestions'];
   let candidates: AssistantView['candidates'];
@@ -388,7 +405,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       cachedView.connection === connection &&
       cachedView.connectError === connectError &&
       cachedView.transcript === transcript &&
+      cachedView.recordVersion === recordVersion &&
       cachedView.running === running &&
+      cachedView.progress === (running ? progress : undefined) &&
       cachedView.sendRows === sendRows &&
       cachedView.undoReplyId === undoReplyId &&
       cachedView.suggestions === suggestions &&
@@ -403,7 +422,9 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       connection,
       ...(connectError === undefined ? {} : { connectError }),
       transcript,
+      recordVersion,
       running,
+      ...(running ? { progress } : {}),
       sendRows,
       ...(undoReplyId === undefined ? {} : { undoReplyId }),
       ...(suggestions === undefined ? {} : { suggestions }),
@@ -821,6 +842,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     activeAbort = controller;
     activeReplyId = replyId;
     running = true;
+    progress = 'Thinking';
     suggestions = undefined;
     transcript = startReply(
       addRequest(transcript, crypto.randomUUID(), trimmed, context?.selected),
@@ -850,6 +872,11 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       signal: controller.signal,
       onEvent(event) {
         if (!interrupted()) handleReplyEvent(replyId, replyConversation, event);
+      },
+      onToolSettled(name, ok) {
+        if (disposed) return;
+        progress = progressAfterTool(name, ok);
+        notify();
       },
     })
       .then(

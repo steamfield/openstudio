@@ -96,23 +96,23 @@ it('Enter sends trimmed multiline text, clears and focuses the field, and blank 
   await studio.userEvent.keyboard('Second line  {Enter}');
   await expect
     .element(studio.log.getByRole('article', { name: 'Your request' }))
-    .toHaveTextContent('YouFirst line Second line');
+    .toHaveTextContent('First line Second line');
   await expect
     .poll(() => studio.log.getByRole('article', { name: 'Your request' }).element().textContent)
-    .toEqual('YouFirst line\nSecond line');
+    .toEqual('First line\nSecond line');
   await expect.element(studio.request).toHaveValue('');
   await expect.element(studio.request).toHaveFocus();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'true');
   await expect
-    .element(studio.getByRole('status', { name: 'Working' }))
-    .toHaveTextContent('Working');
+    .element(studio.getByRole('status', { name: 'Thinking' }))
+    .toHaveTextContent('Thinking');
   await studio.request.fill('Draft for later');
   await studio.userEvent.keyboard('{Enter}');
   await expect.element(studio.request).toHaveValue('Draft for later');
   await expect.element(studio.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   live.end();
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
-  await expect.element(studio.getByRole('status', { name: 'Working' })).not.toBeInTheDocument();
+  await expect.element(studio.getByRole('status', { name: 'Thinking' })).not.toBeInTheDocument();
   await expect
     .element(studio.getByRole('button', { name: 'Stop', exact: true }))
     .not.toBeInTheDocument();
@@ -126,9 +126,7 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
-    .toHaveTextContent(
-      'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”Undo',
-    );
+    .toHaveTextContent('Set a titleUpdated the title.Set the title to “Assistant title”Undo');
   await studio.request.fill('Explain');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
@@ -138,27 +136,27 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst.Working',
+      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst.Thinking',
     );
   live.push(delta(' Second.'));
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst. Second.Working',
+      'Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.Thinking',
     );
   await studio.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect.element(studio.request).toHaveFocus();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst. Second.${STOPPED}`,
+      `Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.${STOPPED}`,
     );
   await studio.request.fill('Again');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst. Second.${STOPPED}YouAgainAssistantWorking`,
+      `Set a titleUpdated the title.Set the title to “Assistant title”ExplainFirst. Second.${STOPPED}AgainThinking`,
     );
   next.end();
 });
@@ -192,7 +190,7 @@ it('only the latest settled reply with changes offers Undo, and undo restores it
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'YouFirstAssistantUpdated the title.Set the title to “Assistant title”YouSecondAssistantUpdated again.Set the title to “Second title”Undo',
+      'FirstUpdated the title.Set the title to “Assistant title”SecondUpdated again.Set the title to “Second title”Undo',
     );
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect
@@ -206,7 +204,7 @@ it('only the latest settled reply with changes offers Undo, and undo restores it
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'YouFirstAssistantUpdated the title.Set the title to “Assistant title”YouSecondAssistantUpdated again.Set the title to “Second title”YouNo editsAssistantNo changes.',
+      'FirstUpdated the title.Set the title to “Assistant title”SecondUpdated again.Set the title to “Second title”No editsNo changes.',
     );
 });
 
@@ -215,9 +213,7 @@ it('shows title options, applies Use this, previews the exact next body and forg
   const studio = await panel([...suggestions.exchanges.map(replay), live.response]);
   await studio.request.fill('Suggest a title');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect
-    .element(studio.log)
-    .toHaveTextContent('YouSuggest a titleAssistantHere are two options.');
+  await expect.element(studio.log).toHaveTextContent('Suggest a titleHere are two options.');
   await expect.element(studio.getByText('Revenue by company', { exact: true })).toBeVisible();
   await expect.element(studio.getByText('Big Tech revenue', { exact: true })).toBeVisible();
   await studio.getByRole('button', { name: 'Use this', exact: true }).nth(1).click();
@@ -255,9 +251,7 @@ it('shows title options, applies Use this, previews the exact next body and forg
     .toBeVisible();
   await expect
     .element(studio.log)
-    .toHaveTextContent(
-      'YouSuggest a titleAssistantHere are two options.YouExplain the dataAssistant',
-    );
+    .toHaveTextContent('Suggest a titleHere are two options.Explain the data');
   await studio.getByRole('button', { name: 'See what is sent', exact: true }).click();
   await expect
     .element(studio.getByRole('dialog', { name: 'What is sent', exact: true }))
@@ -396,7 +390,7 @@ it('a failed reply keeps its change and shows the plain sentence, what was kept,
   await expect
     .element(reply)
     .toHaveTextContent(
-      'AssistantSet the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept as one step you can undo.DetailsEnter text for the annotation.Try againUndo and try againUndo',
+      'Set the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept as one step you can undo.DetailsEnter text for the annotation.Try againUndo and try againUndo',
     );
   const details = reply.getByRole('button', { name: 'Details', exact: true });
   await expect.element(details).toHaveAttribute('aria-expanded', 'false');
@@ -417,7 +411,7 @@ it('Try again sends the same request on top of the kept change', async () => {
   await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
   await expect
     .element(studio.log.getByRole('article', { name: 'Your request' }).nth(1))
-    .toHaveTextContent('YouSet the title and add an empty note');
+    .toHaveTextContent('Set the title and add an empty note');
   await expect
     .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
     .toBeVisible();
@@ -451,7 +445,7 @@ it('an out-of-credit ending offers no retry and says nothing was changed', async
   await expect
     .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
     .toHaveTextContent(
-      'AssistantCustom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.',
+      'Custom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.',
     );
   await expect
     .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))

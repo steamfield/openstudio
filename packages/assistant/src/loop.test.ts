@@ -398,6 +398,31 @@ describe('assistant reply loop', () => {
     ).toEqual([true, true, false, true, true]);
   });
 
+  it('reports every tool call outcome to onToolSettled, including the one that ends the reply', async () => {
+    const invalid = { key: 'headline', text: 'x' };
+    const s = setup([
+      [
+        call('a', 'compute_rows', {
+          transforms: [{ aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: [] }],
+        }),
+        call('b', 'text_set', invalid),
+        done(1, 'toolCalls'),
+      ],
+      [call('c', 'text_set', invalid), done(2, 'toolCalls')],
+      [call('d', 'text_set', invalid), done(3, 'toolCalls')],
+    ]);
+    const settled: [string, boolean][] = [];
+    s.options.onToolSettled = (name, ok) => settled.push([name, ok]);
+    const result = await runReply(s.options);
+    expect(result.ending).toMatchObject({ kind: 'failed', operation: 'text_set' });
+    expect(settled).toEqual([
+      ['compute_rows', true],
+      ['text_set', false],
+      ['text_set', false],
+      ['text_set', false],
+    ]);
+  });
+
   it('returns the operation label and notice to the model', async () => {
     const s = setup([
       [call('a', 'text_set', { key: 'title', text: 'Annual revenue' }), done(1, 'toolCalls')],

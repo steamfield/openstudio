@@ -1,9 +1,9 @@
 /** Renders transcript entries in reading order and follows replies until the reader scrolls away. */
 
 import type { ReplyChange, TranscriptEntry } from '@openstudio/core/assistant/transcript';
-import { memo, useRef } from 'react';
+import { memo, useRef, useState } from 'react';
 import type { useStickToBottom } from 'use-stick-to-bottom';
-import { Button, Disclosure, Notice } from '../ui';
+import { Button, classes, Disclosure, Notice } from '../ui';
 import { ReplyChanges } from './ReplyChanges';
 
 /** Inputs to the transcript log, with undo availability decided by the session. */
@@ -15,7 +15,23 @@ export interface ConversationProps {
   onRetry?(id: string, undo: boolean): void;
   onChange(replyId: string, index: number, change: ReplyChange): void;
   markedChange?: { replyId: string; changeIndex: number };
+  /** The running reply's status line. */
+  progress?: string;
   bottom: ReturnType<typeof useStickToBottom>;
+}
+
+/** Three square dots that pulse in turn, then what the reply is doing. */
+function Progress({ label }: { label: string }) {
+  return (
+    <output aria-label={label} className="type-caption flex items-center gap-2 text-muted">
+      <span aria-hidden="true" className="flex gap-1">
+        <span className="pulse-dot size-1 bg-current" />
+        <span className="pulse-dot size-1 bg-current" />
+        <span className="pulse-dot size-1 bg-current" />
+      </span>
+      {label}
+    </output>
+  );
 }
 
 type AssistantEntry = Extract<TranscriptEntry, { role: 'assistant' }>;
@@ -68,6 +84,8 @@ function EndingNotice({
 // Pure transcript updates preserve settled entries, so only the live entry rerenders per delta.
 const Entry = memo(function Entry({
   entry,
+  fresh,
+  progress,
   onUndo,
   undoable,
   onRetry,
@@ -75,6 +93,9 @@ const Entry = memo(function Entry({
   markedChange,
 }: {
   entry: TranscriptEntry;
+  /** Added during this session, so it fades in; entries restored with the chart appear at once. */
+  fresh: boolean;
+  progress?: string;
   onUndo?: () => void;
   undoable: boolean;
   onRetry?: (undo: boolean) => void;
@@ -82,42 +103,46 @@ const Entry = memo(function Entry({
   markedChange?: { replyId: string; changeIndex: number };
 }) {
   if (entry.role === 'divider')
-    return <p className="type-caption border-t border-line pt-2 text-muted">{entry.text}</p>;
+    return (
+      <p
+        className={classes('type-caption border-t border-line pt-2 text-muted', fresh && 'fade-in')}
+      >
+        {entry.text}
+      </p>
+    );
+  if (entry.role === 'you')
+    return (
+      <article
+        aria-label="Your request"
+        className={classes('flex flex-col items-end gap-1', fresh && 'fade-in')}
+      >
+        {entry.context && <p className="type-caption text-muted">Selected: {entry.context}</p>}
+        <p className="type-body max-w-[85%] whitespace-pre-wrap rounded-xs bg-panel px-3 py-2 text-ink">
+          {entry.text}
+        </p>
+      </article>
+    );
   return (
     <article
-      aria-label={entry.role === 'you' ? 'Your request' : 'Assistant reply'}
-      className="flex flex-col gap-2"
+      aria-label="Assistant reply"
+      className={classes('flex flex-col gap-2', fresh && 'fade-in')}
     >
-      <span className="type-caption text-muted">{entry.role === 'you' ? 'You' : 'Assistant'}</span>
-      {entry.role === 'you' && entry.context && (
-        <p className="type-caption text-muted">Selected: {entry.context}</p>
-      )}
       {entry.text && <p className="type-body whitespace-pre-wrap text-ink">{entry.text}</p>}
-      {entry.role === 'assistant' && (
-        <>
-          {entry.changes.length > 0 && (
-            <ReplyChanges
-              changes={entry.changes}
-              currentIndex={
-                markedChange?.replyId === entry.id ? markedChange.changeIndex : undefined
-              }
-              onChange={(index, change) => onChange(entry.id, index, change)}
-            />
-          )}
-          {entry.status !== 'running' && (
-            <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
-          )}
-          {entry.status === 'running' && (
-            <output aria-label="Working" className="type-caption text-muted">
-              Working
-            </output>
-          )}
-          {onUndo && (
-            <div>
-              <Button onPress={onUndo}>Undo</Button>
-            </div>
-          )}
-        </>
+      {entry.changes.length > 0 && (
+        <ReplyChanges
+          changes={entry.changes}
+          currentIndex={markedChange?.replyId === entry.id ? markedChange.changeIndex : undefined}
+          onChange={(index, change) => onChange(entry.id, index, change)}
+        />
+      )}
+      {entry.status !== 'running' && (
+        <EndingNotice entry={entry} undoable={undoable} onRetry={onRetry} />
+      )}
+      {entry.status === 'running' && <Progress label={progress ?? 'Thinking'} />}
+      {onUndo && (
+        <div>
+          <Button onPress={onUndo}>Undo</Button>
+        </div>
       )}
     </article>
   );
@@ -131,9 +156,12 @@ export function Conversation({
   onRetry,
   onChange,
   markedChange,
+  progress,
   bottom,
 }: ConversationProps) {
   const previousScrollTop = useRef(0);
+  // Entries present on the first render were restored with the chart and don't animate.
+  const [restored] = useState(() => new Set(entries.map((entry) => entry.id)));
   const running = entries.some((entry) => entry.role === 'assistant' && entry.status === 'running');
   const latest = entries.findLast((entry) => entry.role === 'assistant');
   return (
@@ -167,6 +195,10 @@ export function Conversation({
               <Entry
                 key={entry.id}
                 entry={entry}
+                fresh={!restored.has(entry.id)}
+                progress={
+                  entry.role === 'assistant' && entry.status === 'running' ? progress : undefined
+                }
                 onChange={onChange}
                 markedChange={markedChange}
                 undoable={undoable}

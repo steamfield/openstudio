@@ -218,7 +218,7 @@ for (const [recording, copy] of [
       .element().textContent;
     await studio.request.fill('Change it');
     await studio.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect.element(studio.log).toHaveTextContent(`YouChange itAssistant${copy}`);
+    await expect.element(studio.log).toHaveTextContent(`Change it${copy}`);
     await expect.element(studio.log.getByRole('alert')).not.toBeInTheDocument();
     expect(
       studio.getByRole('region', { name: 'Chart preview', exact: true }).element().textContent,
