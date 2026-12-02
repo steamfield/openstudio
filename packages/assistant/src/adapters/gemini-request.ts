@@ -32,3 +32,8 @@ export function geminiRequestBody(request: TurnRequest): Record<string, unknown>
 export function geminiUserMessage(provider: ProviderId, text: string): NativeMessage {
   return { provider, message: { role: 'user', parts: [{ text }] } };
 }
+
+/** Builds a Gemini model message holding one text part. */
+export function geminiAssistantMessage(provider: ProviderId, text: string): NativeMessage {
+  return { provider, message: { role: 'model', parts: [{ text }] } };
+}

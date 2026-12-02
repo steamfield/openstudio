@@ -204,11 +204,11 @@ async function endpoint(exchange: RecordedExchange) {
 for (const [recording, copy] of [
   [
     rateLimit,
-    'Custom endpoint declined the request: rate limited. Try again in a minute, or choose another model.',
+    'Custom endpoint declined the request: rate limited. Try again in a minute, or choose another model.Nothing was changed.DetailsRate limit reached for requests-per-minute (RPM) on model gpt-6.1-sol: Limit 500, Used 501, Requested 1. Please try again in 120ms.Try again',
   ],
   [
     credit,
-    'Custom endpoint declined the request: out of credit. Add credit or choose another model.',
+    'Custom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.',
   ],
 ] as const)
   it(`shows the exact ${recording.exchanges[0].status} ending inside the log`, async () => {

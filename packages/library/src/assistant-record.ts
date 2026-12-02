@@ -85,6 +85,11 @@ function entry(value: unknown, index: number): TranscriptEntry {
     change(value, `${field}.changes.${index}`),
   );
   const error = optionalText(item.error, `${field}.error`);
+  const detail = optionalText(item.detail, `${field}.detail`);
+  if (item.retryable !== undefined && typeof item.retryable !== 'boolean')
+    throw new AssistantRecordError(
+      `The assistant "${field}.retryable" field must be true or false.`,
+    );
   return {
     role: item.role,
     id,
@@ -92,6 +97,8 @@ function entry(value: unknown, index: number): TranscriptEntry {
     status,
     changes,
     ...(error === undefined ? {} : { error }),
+    ...(detail === undefined ? {} : { detail }),
+    ...(item.retryable === true ? { retryable: true } : {}),
   };
 }
 

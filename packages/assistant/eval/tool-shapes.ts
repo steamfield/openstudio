@@ -64,6 +64,7 @@ export function shapeClient(
     checkKey: (signal) => client.checkKey(signal),
     listModels: (signal) => client.listModels(signal),
     userMessage: (text) => client.userMessage(text),
+    assistantMessage: (text) => client.assistantMessage(text),
     toolResults: (replies) =>
       client.toolResults(
         replies.map((reply) => ({

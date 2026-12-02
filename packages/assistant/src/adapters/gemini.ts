@@ -21,7 +21,7 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { geminiRequestBody, geminiUserMessage } from './gemini-request';
+import { geminiAssistantMessage, geminiRequestBody, geminiUserMessage } from './gemini-request';
 
 interface StreamedTurn {
   native: Content;
@@ -381,6 +381,7 @@ export function createGeminiClient(profile: ProviderProfile, options: ClientOpti
     listModels: (signal) => availableModels(sdk, profile, signal),
     streamTurn: (request, signal) => streamTurn(sdk, profile, request, signal),
     userMessage: (text) => geminiUserMessage(profile.id, text),
+    assistantMessage: (text) => geminiAssistantMessage(profile.id, text),
     toolResults: (results) => ({
       provider: profile.id,
       message: {

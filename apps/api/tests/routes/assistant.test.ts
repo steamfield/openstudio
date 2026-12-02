@@ -114,6 +114,16 @@ const malformedRecords: [unknown, string][] = [
       'error',
       'must be text.',
     ],
+    [
+      { role: 'assistant', id: 'a', text: '', status: 'failed', changes: [], detail: 1 },
+      'detail',
+      'must be text.',
+    ],
+    [
+      { role: 'assistant', id: 'a', text: '', status: 'failed', changes: [], retryable: 'yes' },
+      'retryable',
+      'must be true or false.',
+    ],
   ].map(([entry, field, requirement]): [unknown, string] => [
     { sendRows: true, transcript: { entries: [entry] } },
     `The assistant "transcript.entries.0.${field}" field ${requirement}`,
@@ -203,6 +213,26 @@ it.each(
 it.each([
   ...malformedRecords.map(([value]): [unknown, boolean] => [value, false]),
   [assistant, true],
+  [
+    {
+      sendRows: false,
+      transcript: {
+        entries: [
+          {
+            role: 'assistant',
+            id: 'a',
+            text: '',
+            status: 'failed',
+            changes: [],
+            error: 'It couldn’t finish.',
+            detail: '“limit” must be a positive integer.',
+            retryable: true,
+          },
+        ],
+      },
+    },
+    true,
+  ],
 ])('the HTTP assistant schema and parser agree on %j', (value, accepted) => {
   const schema = AssistantRecordSchema.safeParse(value);
   expect(schema.success).toBe(accepted);

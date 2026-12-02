@@ -43,7 +43,7 @@ import { THEMES_DB } from '../store/open-theme-store';
 import { holdAutosave } from '../test/autosave';
 import { holdChartLock } from '../test/chart-lock';
 import { commandDeps } from '../test/command-deps';
-import { connectCopy, endingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
+import { connectCopy, endingCopy, endingDetail, UNEXPECTED_STOP_COPY } from './assistant-copy';
 import { buildTurnMessage } from './assistant-preview';
 import {
   type AssistantSession,
@@ -275,6 +275,8 @@ type EntryWithoutId =
       changes: { operation: string; label: string; ref?: string }[];
       status: string;
       error?: string;
+      detail?: string;
+      retryable?: boolean;
     }
   | { role: 'divider'; text: string };
 
@@ -349,6 +351,42 @@ describe('assistant-copy', () => {
         'openrouter',
       ),
     ).toBe('OpenRouter no longer accepts this key. Sign in again or paste a new key.');
+  });
+
+  it('names the failing tool in plain words and keeps the exact refusal as detail', () => {
+    const message = '“transforms[0].filter” has 2 tests (gt, lt) and a filter holds one.';
+    expect(
+      ['compute_rows', 'suggest_text', 'text_set'].map((operation) => [
+        endingCopy({ kind: 'failed', operation, message }, 'openrouter'),
+        endingDetail({ kind: 'failed', operation, message }),
+      ]),
+    ).toEqual([
+      ['It couldn’t finish: its data query kept failing.', { detail: message, retryable: true }],
+      ['It couldn’t finish: its suggestions kept failing.', { detail: message, retryable: true }],
+      ['It couldn’t finish: a chart change kept failing.', { detail: message, retryable: true }],
+    ]);
+    expect(
+      (
+        [
+          'rateLimit',
+          'overloaded',
+          'network',
+          'badRequest',
+          'credit',
+          'auth',
+          'contextLength',
+        ] as const
+      ).map(
+        (kind) =>
+          endingDetail({
+            kind: 'providerError',
+            error: new ProviderError(kind, 'openrouter', 'Said no'),
+          }).retryable,
+      ),
+    ).toEqual([true, true, true, true, false, false, false]);
+    expect(endingDetail({ kind: 'stopped' })).toEqual({});
+    expect(endingDetail({ kind: 'refused' })).toEqual({});
+    expect(endingDetail({ kind: 'limit', which: 'turns' })).toEqual({});
   });
 
   it('maps connect failures to exact RFC and endpoint copy', () => {
@@ -659,16 +697,17 @@ describe('createAssistantSession', () => {
     expect(harness.state().history.present).toEqual(initial);
   });
 
-  it('undoes earlier changes when an operation fails twice', async () => {
+  it('keeps earlier changes, names the failing tool and tells the model when an operation fails three times', async () => {
     await deleteDB(KEYS_DATABASE);
     const initial = newProject(structuredClone(revenueSpec));
     const harness = liveEditorDeps(initial);
     let chatTurn = 0;
 
-    stubProviderFetch((request, signal) => {
+    const { requests } = stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
-      const exchange = twiceFailedRecording.exchanges[chatTurn];
+      // The recording's second turn holds only the refused note; replaying it again is the third failure.
+      const exchange = twiceFailedRecording.exchanges[Math.min(chatTurn, 1)];
       chatTurn += 1;
       return replayExchange(exchange, signal);
     });
@@ -691,12 +730,13 @@ describe('createAssistantSession', () => {
     session.send('Set the title and add an empty note');
 
     await expect.poll(() => session.view().running).toBe(false);
-    expect(harness.state().history.present).toEqual(initial);
-    expect(harness.state().history.past).toEqual([]);
-    expect(harness.state().history.future.map((entry) => entry.label)).toEqual([
+    expect(chatTurn).toBe(3);
+    expect(harness.state().history.present.spec.chrome?.title).toBe('Temporary change');
+    expect(harness.state().history.past.map((entry) => entry.label)).toEqual([
       'Assistant: Set the title to “Temporary change”',
     ]);
-    expect(session.view().undoReplyId).toBeUndefined();
+    const reply = session.view().transcript.entries[1];
+    expect(session.view().undoReplyId).toBe(reply.id);
     expectTranscript(session, [
       { role: 'you', text: 'Set the title and add an empty note' },
       {
@@ -710,12 +750,30 @@ describe('createAssistantSession', () => {
           },
         ],
         status: 'failed',
-        error: 'Enter text for the annotation.',
+        error: 'It couldn’t finish: a chart change kept failing.',
+        detail: ANNOTATION_TEXT_REFUSAL,
+        retryable: true,
       },
+    ]);
+
+    // The next request carries the failed one and a note naming the failure and the kept change.
+    const afterFailure = harness.state().history.present;
+    const sentBefore = requests.length;
+    session.send('Try again');
+    await expect.poll(() => session.view().running).toBe(false);
+    const body = requests[sentBefore]?.body as { messages: unknown[] };
+    expect(body.messages.slice(1)).toEqual([
+      { role: 'user', content: userText(initial, 'Set the title and add an empty note') },
+      {
+        role: 'assistant',
+        content:
+          '[This reply ended before it finished: annotation_add failed three times; its last error was: Enter text for the annotation.. These changes were applied and kept: Set the title to “Temporary change”.]',
+      },
+      { role: 'user', content: userText(afterFailure, 'Try again') },
     ]);
   });
 
-  it('undoes the reply, shows the fixed sentence, and logs once without key, body or rows on unexpected failure', async () => {
+  it('keeps the reply’s changes, shows the fixed sentence, and logs once without key, body or rows on unexpected failure', async () => {
     await deleteDB(KEYS_DATABASE);
     const initial = newProject(structuredClone(revenueSpec));
     const harness = liveEditorDeps(initial);
@@ -758,8 +816,9 @@ describe('createAssistantSession', () => {
     session.send('Rename the title');
 
     await expect.poll(() => session.view().running).toBe(false);
-    expect(harness.state().history.present).toEqual(initial);
-    expect(session.view().undoReplyId).toBeUndefined();
+    expect(harness.state().history.present.spec.chrome?.title).toBe('Assistant title');
+    const reply = session.view().transcript.entries[1];
+    expect(session.view().undoReplyId).toBe(reply.id);
     expectTranscript(session, [
       { role: 'you', text: 'Rename the title' },
       {
@@ -773,9 +832,12 @@ describe('createAssistantSession', () => {
           },
         ],
         status: 'failed',
-        error: UNEXPECTED_REPLY_COPY,
+        error: UNEXPECTED_STOP_COPY,
+        retryable: true,
       },
     ]);
+    expect(session.undo(reply.id)).toBe(true);
+    expect(harness.state().history.present).toEqual(initial);
     expect(errors.mock.calls).toEqual([
       [
         'Assistant reply failed unexpectedly.',
@@ -791,16 +853,23 @@ describe('createAssistantSession', () => {
         exchange: error402Recording.exchanges[0],
         expected:
           'Custom endpoint declined the request: out of credit. Add credit or choose another model.',
+        detail:
+          'Your account or API key has insufficient credits. Add more credits and retry the request.',
       },
       {
         exchange: error429Recording.exchanges[0],
         expected:
           'Custom endpoint declined the request: rate limited. Try again in a minute, or choose another model.',
+        detail:
+          'Rate limit reached for requests-per-minute (RPM) on model gpt-6.1-sol: Limit 500, Used 501, Requested 1. Please try again in 120ms.',
+        retryable: true,
       },
       {
         exchange: error500Recording.exchanges[0],
         expected:
           'Custom endpoint is not answering right now. Try again in a minute, or choose another model.',
+        detail: 'Provider refused this request',
+        retryable: true,
       },
     ];
     let errorIndex = 0;
@@ -842,6 +911,8 @@ describe('createAssistantSession', () => {
           changes: [],
           status: 'providerError',
           error: entry.expected,
+          detail: entry.detail,
+          ...(entry.retryable ? { retryable: true } : {}),
         },
       );
       expectTranscript(session, entries);
@@ -1290,6 +1361,7 @@ describe('session review regressions', () => {
         changes: [],
         status: 'providerError',
         error: 'Custom endpoint no longer accepts this key. Sign in again or paste a new key.',
+        detail: 'Provider refused this request',
       },
     ]);
   });
@@ -1321,6 +1393,8 @@ describe('session review regressions', () => {
         status: 'providerError',
         error:
           'Custom endpoint is not answering right now. Try again in a minute, or choose another model.',
+        detail: 'The provider response stream dropped.',
+        retryable: true,
       },
     ]);
   });
@@ -1490,7 +1564,7 @@ describe('session review regressions', () => {
   });
 
   for (const failure of ['failed', 'unexpected'] as const) {
-    it(`keeps changes with stopped copy when ${failure} cannot undo a closed group`, async () => {
+    it(`keeps changes with ${failure} copy and no whole-reply undo after the group closed`, async () => {
       const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
       let turn = 0;
       stubProviderFetch((request, signal) => {
@@ -1508,7 +1582,7 @@ describe('session review regressions', () => {
             }),
             { headers: { 'content-type': 'text/event-stream' } },
           );
-        return replayExchange(twiceFailedRecording.exchanges[turn - 1], signal);
+        return replayExchange(twiceFailedRecording.exchanges[1], signal);
       });
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
       onTestFinished(() => errors.mockRestore());
@@ -1519,6 +1593,7 @@ describe('session review regressions', () => {
       expect(harness.state().history.past.map(({ label }) => label)).toEqual([
         'Assistant: Set the title to “Temporary change”',
       ]);
+      expect(session.view().undoReplyId).toBeUndefined();
       expectTranscript(session, [
         { role: 'you', text: 'Change the title' },
         {
@@ -1531,8 +1606,14 @@ describe('session review regressions', () => {
               ref: 'chrome:title',
             },
           ],
-          status: 'stopped',
-          error: STOPPED_COPY,
+          status: 'failed',
+          ...(failure === 'failed'
+            ? {
+                error: 'It couldn’t finish: a chart change kept failing.',
+                detail: ANNOTATION_TEXT_REFUSAL,
+              }
+            : { error: UNEXPECTED_STOP_COPY }),
+          retryable: true,
         },
       ]);
     });
@@ -1583,13 +1664,13 @@ describe('session review regressions', () => {
 });
 
 describe('fix-review regressions', () => {
-  it('keeps the failed copy when an operation fails twice before any change', async () => {
+  it('keeps the failed copy when an operation fails three times before any change', async () => {
     const harness = liveEditorDeps(newProject(structuredClone(revenueSpec)));
     const initialHistory = harness.state().history;
     stubProviderFetch((request, signal) => {
       if (request.url.endsWith('/models'))
         return replayExchange(modelsRecording.exchanges[0], signal);
-      // The recording's second turn holds only the refused note, so two of them fail twice.
+      // The recording's second turn holds only the refused note, so three of them fail three times.
       return replayExchange(twiceFailedRecording.exchanges[1], signal);
     });
     const session = await connectedSession(harness);
@@ -1603,7 +1684,9 @@ describe('fix-review regressions', () => {
         text: '',
         changes: [],
         status: 'failed',
-        error: ANNOTATION_TEXT_REFUSAL,
+        error: 'It couldn’t finish: a chart change kept failing.',
+        detail: ANNOTATION_TEXT_REFUSAL,
+        retryable: true,
       },
     ]);
   });
@@ -1629,7 +1712,8 @@ describe('fix-review regressions', () => {
         text: '',
         changes: [],
         status: 'failed',
-        error: UNEXPECTED_REPLY_COPY,
+        error: UNEXPECTED_STOP_COPY,
+        retryable: true,
       },
     ]);
     expect(errors.mock.calls).toEqual([
@@ -1681,6 +1765,7 @@ describe('fix-review regressions', () => {
         changes: [],
         status: 'providerError',
         error: 'Custom endpoint no longer accepts this key. Sign in again or paste a new key.',
+        detail: 'Provider refused this request',
       },
       { role: 'divider', text: `OpenAI · ${TEST_MODEL}` },
     ]);
@@ -2254,6 +2339,7 @@ it.each([
             changes: [],
             status: 'providerError',
             error: 'Custom endpoint no longer accepts this key. Sign in again or paste a new key.',
+            detail: 'Provider refused this request',
           },
         ],
       },

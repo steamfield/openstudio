@@ -286,6 +286,17 @@ describe('Gemini streamed messages', () => {
     ]);
   });
 
+  it('builds a model text message shaped like a text-only turn', async () => {
+    const replay = fixture('gemini/max-tokens.json');
+    vi.stubGlobal('fetch', replay.fetch);
+    const client = createGeminiClient(PROVIDERS.gemini, { key: 'test-key' });
+    const done = (await collect(client, signal())).at(-1);
+    if (done?.type !== 'done') throw new Error('Missing done event');
+    expect(
+      client.assistantMessage('Revenue increased steadily across all four quarters, led by'),
+    ).toEqual(done.native);
+  });
+
   it('maps MAX_TOKENS', async () => {
     const replay = fixture('gemini/max-tokens.json');
     vi.stubGlobal('fetch', replay.fetch);

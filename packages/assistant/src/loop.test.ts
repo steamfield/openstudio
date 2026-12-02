@@ -343,22 +343,23 @@ describe('assistant reply loop', () => {
     expectRequests(s.client.requests, [request([...history, user])]);
   });
 
-  it('ends after a second invalid call to the same tool', async () => {
+  it('ends after a third invalid call to the same tool', async () => {
     const invalid = { key: 'headline', text: 'x' };
     const s = setup([
       [call('a', 'text_set', invalid), done(1, 'toolCalls')],
       [call('b', 'text_set', invalid), done(2, 'toolCalls')],
+      [call('c', 'text_set', invalid), done(3, 'toolCalls')],
     ]);
     const message = '“key” must be one of title, subtitle, source, byline, footer.';
-    const toolMessage: NativeMessage = {
+    const toolMessage = (id: string): NativeMessage => ({
       provider: 'openai',
       message: {
         role: 'tool',
         results: [
-          { id: 'a', name: 'text_set', content: expect.stringContaining(message), isError: true },
+          { id, name: 'text_set', content: expect.stringContaining(message), isError: true },
         ],
       },
-    };
+    });
     expect(await runReply(s.options)).toEqual({
       ending: { kind: 'failed', operation: 'text_set', message },
       messages: history,
@@ -367,18 +368,36 @@ describe('assistant reply loop', () => {
     expect(s.events).toEqual([]);
     expectRequests(s.client.requests, [
       request([...history, user]),
-      request([...history, user, native(1), toolMessage]),
+      request([...history, user, native(1), toolMessage('a')]),
+      request([...history, user, native(1), toolMessage('a'), native(2), toolMessage('b')]),
     ]);
-    const sent = s.client.requests[1].messages[3].message;
-    if (
-      typeof sent !== 'object' ||
-      sent === null ||
-      !('results' in sent) ||
-      !Array.isArray(sent.results)
-    )
-      throw new Error('Missing tool results');
-    expect(sent.results[0].content).toEqual(expect.stringContaining('text_set'));
+    expect(toolContent(s.client.requests[1].messages[3])).toEqual(
+      expect.stringContaining('text_set'),
+    );
   });
+
+  it('a success resets the failure count of its tool', async () => {
+    const invalid = { key: 'headline', text: 'x' };
+    const s = setup([
+      [call('a', 'text_set', invalid), done(1, 'toolCalls')],
+      [call('b', 'text_set', invalid), done(2, 'toolCalls')],
+      [call('c', 'text_set', { key: 'title', text: 'Annual revenue' }), done(3, 'toolCalls')],
+      [call('d', 'text_set', invalid), done(4, 'toolCalls')],
+      [call('e', 'text_set', invalid), done(5, 'toolCalls')],
+      [done(6)],
+    ]);
+    const change = { operation: 'text.set', label: 'Set the title to “Annual revenue”' };
+    const result = await runReply(s.options);
+    expect(result.ending).toEqual({ kind: 'done' });
+    expect(result.changes).toEqual([change]);
+    expect(
+      s.client.requests.slice(1).map((sent) => {
+        const last = sent.messages.at(-1);
+        return last ? toolContent(last).startsWith('text_set failed') : undefined;
+      }),
+    ).toEqual([true, true, false, true, true]);
+  });
+
   it('returns the operation label and notice to the model', async () => {
     const s = setup([
       [call('a', 'text_set', { key: 'title', text: 'Annual revenue' }), done(1, 'toolCalls')],
@@ -646,9 +665,11 @@ describe('assistant reply loop', () => {
     const s = setup([
       [call('a', name, input), done(1, 'toolCalls')],
       [call('b', name, input), done(2, 'toolCalls')],
+      [call('c', name, input), done(3, 'toolCalls')],
     ]);
     const result = await runReply(s.options);
     const first = s.client.requests[1].messages[3];
+    const second = s.client.requests[2].messages[5];
     expect(first).toEqual({
       provider: 'openai',
       message: {
@@ -666,6 +687,7 @@ describe('assistant reply loop', () => {
     expectRequests(s.client.requests, [
       request([...history, user]),
       request([...history, user, native(1), first]),
+      request([...history, user, native(1), first, native(2), second]),
     ]);
   });
 
@@ -714,9 +736,11 @@ describe('assistant reply loop', () => {
     const s = setup([
       [call('a', 'text_set', '{'), done(1, 'toolCalls')],
       [call('b', 'text_set', '{'), done(2, 'toolCalls')],
+      [call('c', 'text_set', '{'), done(3, 'toolCalls')],
     ]);
     const result = await runReply(s.options);
     const first = s.client.requests[1].messages[3];
+    const second = s.client.requests[2].messages[5];
     expect(first).toEqual({
       provider: 'openai',
       message: {
@@ -740,6 +764,7 @@ describe('assistant reply loop', () => {
     expectRequests(s.client.requests, [
       request([...history, user]),
       request([...history, user, native(1), first]),
+      request([...history, user, native(1), first, native(2), second]),
     ]);
   });
 

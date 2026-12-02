@@ -58,7 +58,7 @@ it.each([
   message,
 }) => {
   const call = patchCall([{ pointer, value }]);
-  const client = scriptedClient([[call, done], [call, done], [done]]);
+  const client = scriptedClient([[call, done], [call, done], [call, done], [done]]);
   expect(
     await runModelCase(evaluation, { client, model: 'eval-model' }, 'patch', () => fixture),
   ).toEqual({

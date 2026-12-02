@@ -80,6 +80,11 @@ export interface ModelClient {
   streamTurn(request: TurnRequest, signal: AbortSignal): AsyncIterable<TurnEvent>;
   /** Builds a provider-native user message carrying plain text. */
   userMessage(text: string): NativeMessage;
+  /**
+   * Builds a provider-native assistant message carrying plain text, shaped like the
+   * message a text-only turn returns, for recording a reply's outcome in history.
+   */
+  assistantMessage(text: string): NativeMessage;
   /** Builds one provider-native message answering every tool call of the previous turn in call order. */
   toolResults(results: readonly ToolResult[]): NativeMessage;
 }

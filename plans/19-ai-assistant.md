@@ -113,7 +113,7 @@ A footer shows the model in use and the running cost of the conversation, where 
 | A custom endpoint refuses browser requests (no CORS) | The setup card says the endpoint does not accept requests from a browser, and names the setting on common local model servers that allows it | Allow the editor's origin on the endpoint, or use a listed provider |
 | The organization's key is configured on the server and the requested model is not on the allowlist | The model is not offered in the picker; a stale request is refused with "This model is not available on this server" | Choose an allowed model |
 | Out of credit or rate limited | "OpenRouter declined the request: out of credit" (naming the provider), with a link to the account | Add credit, or switch model |
-| The assistant produces a change that fails validation | It retries once with the error; if that fails, the chart is left unchanged and the reply says what it could not do | Rephrase, or do it by hand |
+| The assistant produces a change that fails validation | It retries with the error; after a third failure the reply stops, keeps the changes that worked, and says in plain words what it could not do | Try again, Undo and try again, rephrase, or do it by hand |
 | The request is for something the editor cannot do (a treemap, a custom font size per label) | A direct answer that it is not available, with the nearest thing that is | Accept the alternative |
 | The request is ambiguous ("fix the colors") | One clarifying question, or a best guess with the change list making the guess obvious | Answer, or undo |
 | The chosen model does not support tool use | The model is not offered in the picker | Choose a listed model |

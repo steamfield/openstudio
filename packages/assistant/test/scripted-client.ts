@@ -72,6 +72,9 @@ export function scriptedClient(
     userMessage(text: string): NativeMessage {
       return { provider, message: { role: 'user', content: text } };
     },
+    assistantMessage(text: string): NativeMessage {
+      return { provider, message: { role: 'assistant', content: text } };
+    },
     toolResults(results: readonly ToolResult[]): NativeMessage {
       return {
         provider,

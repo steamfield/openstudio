@@ -113,7 +113,7 @@ The change list under the reply is the operation label of each successful call, 
 
 Limits and endings:
 
-- At most 12 tool calls and 6 model turns per reply. A failed operation goes back to the model with its error once; a second failure of the same operation ends the reply. As the product plan says, a reply that ends in failure leaves the chart unchanged: its group is undone, so Redo brings the partial changes back if the author wants them.
+- At most 12 tool calls and 6 model turns per reply. A failed operation goes back to the model with its error; a third failure of the same tool ends the reply, and a success resets that tool's count. A reply that ends early keeps the changes that applied as one step its Undo reverts, and the next request's history carries the request plus a note naming the failure and the kept changes, so a retry builds on them. (Amended 2026-12-01; the first version undid the reply's group on failure, which left the follow-up model guessing.)
 - The reply aborts when the present project is not the one it last produced (a manual edit, undo, redo, or another chart opened), when the tab loses the chart's lock, or when the author presses Stop. Changes already applied stay as one entry; the reply says it stopped.
 - Viewer tabs cannot send; the request field is disabled with the read-only notice already shown.
 
@@ -211,16 +211,16 @@ Each error appears on one surface, in the error brief's three kinds. Copy is pro
 | --- | --- | --- | --- |
 | Key rejected on connect (401, 403) | Expected refusal | Under the key field | "OpenAI refused this key: “<provider's message>”. Check that you copied all of it." |
 | Endpoint unreachable or no CORS (fetch `TypeError`) | Expected refusal | Notice in the endpoint form | "localhost:11434 did not answer this page", with the OLLAMA_ORIGINS and LM Studio help; a browser cannot tell a stopped server from a CORS refusal, so the copy covers both |
-| Out of credit, rate limited (402, 429) | Expected refusal | In place of the reply | "OpenRouter declined the request: out of credit. Add credit or choose another model." with a link to the account |
-| Provider overloaded or failing (5xx, 529), or the stream drops | Expected refusal | In place of the reply | "Anthropic is not answering right now. Try again in a minute, or choose another model." |
-| Request too large for the model (context length) | Expected refusal | In place of the reply | "This request is too large for the model. Turn off rows, or choose a larger model." |
-| Key expired or revoked mid-conversation (401) | Expected refusal | In place of the reply, then the setup card | "OpenRouter no longer accepts this key. Sign in again or paste a new key." |
-| Model refusal (`refusal` stop reason, safety block) | Expected refusal | In place of the reply | "The model declined this request. Rephrase it, or make the change by hand." |
-| An operation fails twice | Expected refusal | The reply's text | The model's account of what it could not do; the chart is left unchanged, Redo restores the partial changes |
+| Out of credit, rate limited (402, 429) | Expected refusal | Under the reply's text, with the provider's message under Details | "OpenRouter declined the request: out of credit. Add credit or choose another model." with a link to the account |
+| Provider overloaded or failing (5xx, 529), or the stream drops | Expected refusal | Under the reply's text, with the provider's message under Details | "Anthropic is not answering right now. Try again in a minute, or choose another model." Rate limits, overload and dropped streams also offer Try again |
+| Request too large for the model (context length) | Expected refusal | Under the reply's text, with the provider's message under Details | "This request is too large for the model. Turn off rows, or choose a larger model." |
+| Key expired or revoked mid-conversation (401) | Expected refusal | Under the reply's text, then the setup card | "OpenRouter no longer accepts this key. Sign in again or paste a new key." |
+| Model refusal (`refusal` stop reason, safety block) | Expected refusal | Under the reply's text | "The model declined this request. Rephrase it, or make the change by hand." |
+| A tool fails three times | Expected refusal | Under the reply's text | "It couldn’t finish: its data query kept failing." (or "its suggestions", "a chart change"), what was kept, the exact refusal under Details, and Try again; Undo and try again when the reply kept changes |
 | Stopped (Stop, a manual edit, another chart, lock lost) | Expected refusal | The reply's text | "Stopped. The changes made before that are kept as one step you can undo." |
 | Not connected | Standing condition | Request field disabled, banner | "The assistant needs a connection. Everything else works offline." |
 | Popup blocked | Expected refusal | Setup card help | "No window? Your browser may have blocked it." with the same-tab link |
-| Unexpected adapter or loop failure | Unexpected | In place of the reply | "The assistant stopped unexpectedly. Your chart is as it was before this reply." The reply is undone like a failure; the cause is logged once in `useAssistant.ts` with provider and model, never the key or the payload |
+| Unexpected adapter or loop failure | Unexpected | Under the reply's text | "The assistant stopped on an unexpected error." Its changes are kept like any early ending, with Try again; the cause is logged once with provider and model, never the key or the payload |
 
 Logs never include the key, the request body or rows.
 

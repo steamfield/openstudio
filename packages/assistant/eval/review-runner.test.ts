@@ -36,7 +36,7 @@ it.each([
   },
 ])('refuses area call $name with the correct failure', async ({ name, input, tool, message }) => {
   const call: TurnEvent = { type: 'toolCall', id: 'area', name, input };
-  const client = scriptedClient([[call, done], [call, done], [done]]);
+  const client = scriptedClient([[call, done], [call, done], [call, done], [done]]);
   expect(
     await runModelCase(evaluation, { client, model: 'eval-model' }, 'area', () => fixture),
   ).toEqual({

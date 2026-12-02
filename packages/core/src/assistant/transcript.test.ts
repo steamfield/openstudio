@@ -100,6 +100,32 @@ it.each([
   expect(input).toEqual({ entries: [request, { ...running, text: 'partial', changes: [title] }] });
 });
 
+it("keeps a failed ending's detail and retry flag until a later ending replaces them", () => {
+  const input: Transcript = { entries: [request, running] };
+  const failed = endReply(input, 'a', 'failed', 'It couldn’t finish.', {
+    detail: '“limit” must be a positive integer.',
+    retryable: true,
+  });
+  expect(failed).toEqual({
+    entries: [
+      request,
+      {
+        ...running,
+        status: 'failed',
+        error: 'It couldn’t finish.',
+        detail: '“limit” must be a positive integer.',
+        retryable: true,
+      },
+    ],
+  });
+  expect(endReply(failed, 'a', 'done')).toEqual({
+    entries: [request, { ...running, status: 'done' }],
+  });
+  expect(endReply(input, 'a', 'refused', 'Declined.', { retryable: false })).toEqual({
+    entries: [request, { ...running, status: 'refused', error: 'Declined.' }],
+  });
+});
+
 it('appends a provider and model divider without mutating its input', () => {
   const input: Transcript = freezeDeep({ entries: [request] });
   expect(addDivider(input, 'd', 'OpenAI · model')).toEqual({

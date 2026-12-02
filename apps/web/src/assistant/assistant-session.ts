@@ -28,8 +28,10 @@ import {
   appendReplyText,
   emptyTranscript,
   endReply,
+  type ReplyChange,
   startReply,
   type Transcript,
+  type TranscriptEntry,
 } from '@openstudio/core/assistant/transcript';
 import type { TypedOperationCall } from '@openstudio/core/operations/registry';
 import type { StudioProject } from '@openstudio/core/project';
@@ -40,10 +42,15 @@ import {
   applyAssistantCall,
   applyWithNotice,
   runOperations,
-  undoAssistantReply,
 } from '../editor/commands/run-operation';
 import type { EditorState } from '../editor/state/state';
-import { connectCopy, endingCopy, UNEXPECTED_REPLY_COPY } from './assistant-copy';
+import {
+  connectCopy,
+  endingCopy,
+  endingDetail,
+  UNEXPECTED_REPLY_COPY,
+  UNEXPECTED_STOP_COPY,
+} from './assistant-copy';
 import { buildSentPreview, buildTurnMessage } from './assistant-preview';
 import {
   type CandidateBuilder,
@@ -124,6 +131,11 @@ export interface AssistantSession {
   /** Adopts an externally replaced chart record and starts a fresh native conversation. */
   replaceRecord(record: AssistantRecord | null): void;
   undo(replyId: string): boolean;
+  /**
+   * Sends a finished reply's request again with the context it was sent with. With `undo`,
+   * first reverts that reply's changes, and sends nothing when they can no longer be undone.
+   */
+  retry(replyId: string, options?: { undo?: boolean }): void;
   applySuggestion(option: string): void;
   preview(request: string, context?: SendContext): SentPreview;
   /**
@@ -202,6 +214,8 @@ function candidatesEndingCopy(ending: ReplyEnding, provider: ProviderId): string
     (ending.operation === 'start_candidate' || ending.message === CANDIDATE_FIRST_MESSAGE)
   )
     return CANDIDATES_FAILED_COPY;
+  // Candidates have no Details disclosure, so the typed refusal is the sentence.
+  if (ending.kind === 'failed') return ending.message;
   return endingCopy(ending, provider);
 }
 
@@ -209,6 +223,36 @@ function suggestionOperation(field: SuggestInput['field'], option: string): Type
   if (field === 'alt') return { name: 'text.setAltText', input: { text: option } };
   const key = field === 'description' ? 'subtitle' : field === 'note' ? 'footer' : 'title';
   return { name: 'text.set', input: { key, text: option } };
+}
+
+/** The client and the exact text a reply sent, kept so an early ending can be put in history. */
+interface ReplyExchange {
+  client: ModelClient;
+  request: string;
+}
+
+/** Why a reply ended early, as the model reads it in the next request's history. */
+function endingReason(ending: Exclude<ReplyEnding, { kind: 'done' }>): string {
+  switch (ending.kind) {
+    case 'failed':
+      return `${ending.operation} failed three times; its last error was: ${ending.message}`;
+    case 'limit':
+      return `it reached the ${ending.which} limit`;
+    case 'stopped':
+      return 'the author stopped it';
+    case 'refused':
+      return 'the model declined it';
+    case 'providerError':
+      return `the provider returned an error (${ending.error.kind})`;
+  }
+}
+
+/** The assistant message that stands in history for a reply that ended early. */
+function earlyEndingNote(reason: string, changes: readonly ReplyChange[]): string {
+  const kept = changes.length
+    ? `These changes were applied and kept: ${changes.map((change) => change.label).join('; ')}.`
+    : 'No changes were applied.';
+  return `[This reply ended before it finished: ${reason}. ${kept}]`;
 }
 
 function mergeModels(
@@ -317,6 +361,8 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
   let activeClient: ModelClient | null = null;
   let nativeMessages: NativeMessage[] = [];
   let undoTarget: UndoTarget | null = null;
+  // Each reply's send context, so a retry keeps the publish checks the transcript doesn't store.
+  const sentContexts = new Map<string, SendContext | undefined>();
   let activeAbort: AbortController | null = null;
   let connectAbort: AbortController | null = null;
   let connectEpoch = 0;
@@ -672,25 +718,45 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     await announceVaultSessionState();
   }
 
+  /**
+   * A reply that ended early keeps the changes it made, so the next request's history
+   * records the request and what happened to it; otherwise the model would not know.
+   */
+  function recordEarlyEnding(
+    exchange: ReplyExchange,
+    replyConversation: number,
+    reason: string,
+    changes: readonly ReplyChange[],
+  ): void {
+    if (conversation !== replyConversation) return;
+    nativeMessages = [
+      ...nativeMessages,
+      exchange.client.userMessage(exchange.request),
+      exchange.client.assistantMessage(earlyEndingNote(reason, changes)),
+    ];
+  }
+
   async function settleReply(
     reply: AssistantReply,
-    provider: ProviderId,
+    exchange: ReplyExchange,
     beforeReplyProject: StudioProject,
     result: ReplyResult,
     replyConversation: number,
   ): Promise<void> {
-    let ending = result.ending;
-    if (ending.kind === 'failed') {
-      // A reply that changed nothing has no group to undo, so it keeps its own ending.
-      if (reply.recorded && !undoAssistantReply(deps.commands, reply.id))
-        ending = { kind: 'stopped' };
-      undoTarget = null;
-      if (suggestions?.replyId === reply.id) suggestions = undefined;
-    } else {
-      undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
-    }
+    const { ending } = result;
+    const provider = exchange.client.provider;
+    // Every ending keeps the changes that applied, as one step the reply's Undo reverts.
+    undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
     if (conversation === replyConversation) nativeMessages = result.messages;
-    transcript = endReply(transcript, reply.id, ending.kind, endingCopy(ending, provider));
+    if (ending.kind !== 'done')
+      recordEarlyEnding(exchange, replyConversation, endingReason(ending), result.changes);
+    transcript = endReply(
+      transcript,
+      reply.id,
+      ending.kind,
+      endingCopy(ending, provider),
+      endingDetail(ending),
+    );
     if (ending.kind === 'providerError' && ending.error.kind === 'auth') {
       await discardRejectedKey(provider);
     }
@@ -698,25 +764,27 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
 
   function failReplyUnexpectedly(
     reply: AssistantReply,
-    provider: ProviderId,
+    exchange: ReplyExchange,
+    beforeReplyProject: StudioProject,
     model: string,
     cause: unknown,
+    replyConversation: number,
   ): void {
-    const replyId = reply.id;
-    const undone = !reply.recorded || undoAssistantReply(deps.commands, replyId);
-    undoTarget = null;
-    if (suggestions?.replyId === replyId) suggestions = undefined;
+    undoTarget = undoTargetForReply(deps.commands.getState(), reply, beforeReplyProject);
     console.error('Assistant reply failed unexpectedly.', {
-      provider,
+      provider: exchange.client.provider,
       model,
       errorClass: cause instanceof Error ? cause.name : typeof cause,
     });
-    transcript = endReply(
-      transcript,
-      replyId,
-      undone ? 'failed' : 'stopped',
-      undone ? UNEXPECTED_REPLY_COPY : endingCopy({ kind: 'stopped' }, provider),
-    );
+    const changes =
+      transcript.entries.find(
+        (entry): entry is Extract<TranscriptEntry, { role: 'assistant' }> =>
+          entry.role === 'assistant' && entry.id === reply.id,
+      )?.changes ?? [];
+    recordEarlyEnding(exchange, replyConversation, 'it stopped on an unexpected error', changes);
+    transcript = endReply(transcript, reply.id, 'failed', UNEXPECTED_STOP_COPY, {
+      retryable: true,
+    });
   }
 
   function send(request: string, context?: SendContext): void {
@@ -727,10 +795,10 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     if (startState.access === 'viewer') return;
 
     const client = activeClient;
-    const provider = connection.key.provider;
     const model = connection.model;
     const replyId = crypto.randomUUID();
     const reply: AssistantReply = { id: replyId, recorded: false };
+    sentContexts.set(replyId, context);
     const beforeReplyProject = startState.history.present;
     let lastProducedProject = beforeReplyProject;
     const { text: userMessageText } = buildTurnMessage(
@@ -739,6 +807,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       trimmed,
       context,
     );
+    const exchange: ReplyExchange = { client, request: userMessageText };
     const controller = new AbortController();
     const replyConversation = conversation;
     const replyRecordVersion = recordVersion;
@@ -786,12 +855,19 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
       .then(
         (result) => {
           if (!disposed && recordVersion === replyRecordVersion) {
-            return settleReply(reply, provider, beforeReplyProject, result, replyConversation);
+            return settleReply(reply, exchange, beforeReplyProject, result, replyConversation);
           }
         },
         (cause) => {
           if (!disposed && recordVersion === replyRecordVersion) {
-            failReplyUnexpectedly(reply, provider, model, cause);
+            failReplyUnexpectedly(
+              reply,
+              exchange,
+              beforeReplyProject,
+              model,
+              cause,
+              replyConversation,
+            );
           }
         },
       )
@@ -829,6 +905,20 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     undoTarget = null;
     notify();
     return true;
+  }
+
+  function retry(replyId: string, options: { undo?: boolean } = {}): void {
+    if (disposed || running) return;
+    const index = transcript.entries.findIndex((entry) => entry.id === replyId);
+    const request = transcript.entries[index - 1];
+    if (index < 1 || request?.role !== 'you') return;
+    if (options.undo && !undo(replyId)) return;
+    const context = sentContexts.has(replyId)
+      ? sentContexts.get(replyId)
+      : request.context === undefined
+        ? undefined
+        : { selected: request.context };
+    send(request.text, context);
   }
 
   function applySuggestion(option: string): void {
@@ -993,6 +1083,7 @@ export function createAssistantSession(deps: SessionDeps): AssistantSession {
     editorChanged,
     replaceRecord,
     undo,
+    retry,
     applySuggestion,
     preview,
     suggestCharts,

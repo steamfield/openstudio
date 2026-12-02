@@ -9,6 +9,7 @@ export { ColorField, type ColorFieldProps } from './ColorField';
 export { Combobox, type ComboboxOption, type ComboboxProps } from './Combobox';
 export { type ClassValue, classes } from './classes';
 export { Dialog, type DialogProps } from './Dialog';
+export { Disclosure, type DisclosureProps } from './Disclosure';
 export { Dropzone, type DropzoneProps } from './Dropzone';
 export { Field, type FieldContextValue, type FieldProps, useFieldContext } from './Field';
 export { GridList, type GridListProps, type GridListRowAction } from './GridList';

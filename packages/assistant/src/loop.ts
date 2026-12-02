@@ -146,7 +146,8 @@ export const CANDIDATE_FIRST_MESSAGE =
   'No candidate is open. Call start_candidate before any chart operation.';
 const CANDIDATE_LIMIT_MESSAGE = `This request already has ${MAX_CANDIDATES} candidates, the most it can show. Finish without starting another.`;
 
-const MAX_FAILURES_PER_TOOL = 1;
+/** Failed calls a tool may have in a row before the reply ends; a success starts the count again. */
+const MAX_FAILURES_PER_TOOL = 2;
 
 type ToolCallEvent = Extract<TurnEvent, { type: 'toolCall' }>;
 type DoneEvent = Extract<TurnEvent, { type: 'done' }>;
@@ -408,6 +409,7 @@ function runTurnToolCalls(
     state.toolCallsExecuted += 1;
     const execution = executeToolCall(toolCall, options, state);
     if (execution.ok) {
+      state.failuresByTool.delete(toolCall.name);
       results.push({
         id: toolCall.id,
         name: toolCall.name,

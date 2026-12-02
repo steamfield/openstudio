@@ -3,18 +3,35 @@
 import { REPLY_LIMITS, type ReplyEnding } from '@openstudio/assistant/loop';
 import { ProviderError, type ProviderId } from '@openstudio/assistant/model-client';
 import { PROVIDERS } from '@openstudio/assistant/providers';
+import type { EndingDetail } from '@openstudio/core/assistant/transcript';
 import { KeyStorageError } from './keys/vault';
 
-/** Sentence shown in place of a reply after an unexpected adapter or loop failure. */
+/** Sentence shown when candidates fail unexpectedly; candidates never touch the open chart. */
 export const UNEXPECTED_REPLY_COPY =
   'The assistant stopped unexpectedly. Your chart is as it was before this reply.';
+
+/** Sentence shown under a reply that hit an unexpected adapter or loop failure; its changes stay. */
+export const UNEXPECTED_STOP_COPY = 'The assistant stopped on an unexpected error.';
 
 const STOPPED_COPY = 'Stopped. The changes made before that are kept as one step you can undo.';
 const REFUSED_COPY = 'The model declined this request. Rephrase it, or make the change by hand.';
 const CONTEXT_LENGTH_COPY =
   'This request is too large for the model. Turn off rows, or choose a larger model.';
-const FAILED_FALLBACK_COPY =
-  'The assistant could not complete this change. Your chart is as it was before this reply.';
+
+/** Names the tool that kept failing in the author's words; the exact refusal goes to the detail. */
+function failedCopy(tool: string): string {
+  if (tool === 'compute_rows') return 'It couldn’t finish: its data query kept failing.';
+  if (tool === 'suggest_text') return 'It couldn’t finish: its suggestions kept failing.';
+  return 'It couldn’t finish: a chart change kept failing.';
+}
+
+/** Provider failures that may pass on a second try, unlike a refused key or an empty balance. */
+const RETRYABLE_PROVIDER_ERRORS = new Set<ProviderError['kind']>([
+  'rateLimit',
+  'overloaded',
+  'network',
+  'badRequest',
+]);
 
 function quoteSentence(text: string): string {
   const trimmed = text.trim();
@@ -73,12 +90,28 @@ export function endingCopy(ending: ReplyEnding, provider: ProviderId): string | 
     case 'refused':
       return REFUSED_COPY;
     case 'failed':
-      return ending.message.trim() || FAILED_FALLBACK_COPY;
+      return failedCopy(ending.operation);
     case 'limit':
       return limitCopy(ending.which);
     case 'providerError':
       return providerErrorCopy(ending.error, label);
   }
+}
+
+/**
+ * Returns what a reply ending carries besides its sentence: the exact refusal, and
+ * whether sending the same request again may succeed.
+ * @throws Never.
+ */
+export function endingDetail(ending: ReplyEnding): EndingDetail {
+  if (ending.kind === 'failed')
+    return { ...(ending.message.trim() ? { detail: ending.message.trim() } : {}), retryable: true };
+  if (ending.kind === 'providerError')
+    return {
+      ...(ending.error.message.trim() ? { detail: ending.error.message.trim() } : {}),
+      retryable: RETRYABLE_PROVIDER_ERRORS.has(ending.error.kind),
+    };
+  return {};
 }
 
 /**

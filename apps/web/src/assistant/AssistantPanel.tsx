@@ -153,6 +153,14 @@ export default function AssistantPanel({ onClose, isOpen = true }: AssistantPane
           bottom={bottom}
           undoReplyId={view.readOnly ? undefined : view.undoReplyId}
           onUndo={session.undo}
+          onRetry={
+            view.readOnly
+              ? undefined
+              : (replyId, undo) => {
+                  session.retry(replyId, { undo });
+                  void bottom.scrollToBottom({ animation: 'instant' });
+                }
+          }
           onChange={openChange}
           markedChange={editor.state.markedChange ?? undefined}
         />

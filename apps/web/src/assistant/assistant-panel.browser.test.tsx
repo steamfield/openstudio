@@ -2,6 +2,8 @@
 
 import title from '@openstudio/assistant/test/recordings/openai/session-set-title.json';
 import suggestions from '@openstudio/assistant/test/recordings/openai/session-suggest-title.json';
+import twiceFailed from '@openstudio/assistant/test/recordings/openai/session-twice-failed.json';
+import outOfCredit from '@openstudio/assistant/test/recordings/openrouter/error-402.json';
 import { type RecordedExchange, sseResponse } from '@openstudio/assistant/test/sse';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { openStore } from '../store/open-store';
@@ -149,14 +151,14 @@ it('deltas append in order without changing earlier turns, and Stop returns focu
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistant${STOPPED}`,
+      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst. Second.${STOPPED}`,
     );
   await studio.request.fill('Again');
   await studio.getByRole('button', { name: 'Send', exact: true }).click();
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistant${STOPPED}YouAgainAssistantWorking`,
+      `YouSet a titleAssistantUpdated the title.Set the title to “Assistant title”YouExplainAssistantFirst. Second.${STOPPED}YouAgainAssistantWorking`,
     );
   next.end();
 });
@@ -361,4 +363,97 @@ it('renders duplicate text suggestions as separate usable rows without React key
     .element(studio.getByRole('button', { name: 'Revenue by company, document menu', exact: true }))
     .toBeVisible();
   expect(errors.mock.calls).toEqual([]);
+});
+
+const STOP_FRAME =
+  'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n';
+
+/** A reply that sets the title, then fails to add an empty note three times. */
+const FAILING_REPLY = [
+  replay(twiceFailed.exchanges[0]),
+  replay(twiceFailed.exchanges[1]),
+  replay(twiceFailed.exchanges[1]),
+];
+
+function lastUserContent(body: unknown): unknown {
+  return (body as { messages: { role: string; content: unknown }[] }).messages.at(-1)?.content;
+}
+
+async function failedReply(after: (() => Response)[] = []) {
+  const studio = await panel([...FAILING_REPLY, ...after]);
+  await studio.request.fill('Set the title and add an empty note');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  return studio;
+}
+
+it('a failed reply keeps its change and shows the plain sentence, what was kept, the exact refusal and retries', async () => {
+  const studio = await failedReply();
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .toBeVisible();
+  const reply = studio.log.getByRole('article', { name: 'Assistant reply' });
+  await expect
+    .element(reply)
+    .toHaveTextContent(
+      'AssistantSet the title to “Temporary change”It couldn’t finish: a chart change kept failing.The changes above are kept as one step you can undo.DetailsEnter text for the annotation.Try againUndo and try againUndo',
+    );
+  const details = reply.getByRole('button', { name: 'Details', exact: true });
+  await expect.element(details).toHaveAttribute('aria-expanded', 'false');
+  await expect
+    .element(reply.getByText('Enter text for the annotation.', { exact: true }))
+    .not.toBeVisible();
+  await details.click();
+  await expect.element(details).toHaveAttribute('aria-expanded', 'true');
+  await expect
+    .element(reply.getByText('Enter text for the annotation.', { exact: true }))
+    .toBeVisible();
+  await expect.element(studio.request).not.toHaveFocus();
+});
+
+it('Try again sends the same request on top of the kept change', async () => {
+  const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
+  await studio.log.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Your request' }).nth(1))
+    .toHaveTextContent('YouSet the title and add an empty note');
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .toBeVisible();
+  expect(studio.bodies).toHaveLength(4);
+  // The project it describes now has the kept title, so the request differs from the first.
+  expect(lastUserContent(studio.bodies[3])).not.toEqual(lastUserContent(studio.bodies[0]));
+  expect(lastUserContent(studio.bodies[3])).toContain('Temporary change');
+  // The settled retry has no error, so the failed reply's buttons are gone.
+  await expect
+    .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it('Undo and try again reverts the kept change before sending the same request', async () => {
+  const studio = await failedReply([() => sseResponse([delta('Added nothing.'), STOP_FRAME])]);
+  await studio.log.getByRole('button', { name: 'Undo and try again', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(studio.getByRole('button', { name: 'Temporary change, document menu', exact: true }))
+    .not.toBeInTheDocument();
+  expect(studio.bodies).toHaveLength(4);
+  // The same text on the same starting project builds the same request as the first send.
+  expect(lastUserContent(studio.bodies[3])).toEqual(lastUserContent(studio.bodies[0]));
+});
+
+it('an out-of-credit ending offers no retry and says nothing was changed', async () => {
+  const studio = await panel([replay(outOfCredit.exchanges[0])]);
+  await studio.request.fill('Summarize');
+  await studio.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.element(studio.log).toHaveAttribute('aria-busy', 'false');
+  await expect
+    .element(studio.log.getByRole('article', { name: 'Assistant reply' }))
+    .toHaveTextContent(
+      'AssistantCustom endpoint declined the request: out of credit. Add credit or choose another model.Nothing was changed.DetailsYour account or API key has insufficient credits. Add more credits and retry the request.',
+    );
+  await expect
+    .element(studio.log.getByRole('button', { name: 'Try again', exact: true }))
+    .not.toBeInTheDocument();
 });

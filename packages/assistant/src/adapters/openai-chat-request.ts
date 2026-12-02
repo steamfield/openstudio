@@ -34,3 +34,8 @@ export function openAIChatRequestBody(
 export function openAIChatUserMessage(provider: ProviderId, text: string): NativeMessage {
   return { provider, message: { role: 'user', content: text } };
 }
+
+/** Builds an OpenAI-compatible assistant text message. */
+export function openAIChatAssistantMessage(provider: ProviderId, text: string): NativeMessage {
+  return { provider, message: { role: 'assistant', content: text } };
+}

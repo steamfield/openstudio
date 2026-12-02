@@ -24,6 +24,13 @@ import { AGGREGATES, ANALYTICS, ARITHMETIC, TIME_UNITS, TRANSFORM_SHAPES } from 
 const ANALYTIC_KEY = Object.keys({ window: true })[0];
 const COMPARISONS = ['equal', 'lt', 'lte', 'gt', 'gte', 'range', 'oneOf', 'valid'];
 
+/** "a, b or c": the list as a sentence, for messages the model reads. */
+function spoken(items: readonly string[], conjunction: string): string {
+  return items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} ${conjunction} ${items[items.length - 1]}`;
+}
+
 function at<T>(value: unknown, path: string, reader: (input: unknown, field: FieldPath) => T): T {
   return reader({ [path]: value }, path);
 }
@@ -83,10 +90,20 @@ function predicate(value: unknown, path: string): FilterPredicate {
   const input = at(value, path, readObject);
   const logical = ['and', 'or', 'not'].filter((key) => key in input);
   const comparisons = COMPARISONS.filter((key) => key in input);
-  if (logical.length + comparisons.length !== 1)
+  // In the order the model wrote them, so the message quotes its own input back.
+  const tests = Object.keys(input).filter(
+    (key) => logical.includes(key) || comparisons.includes(key),
+  );
+  if (tests.length === 0)
     throw new OperationInputError(
-      `“${path}” must contain exactly one comparison. Use range for bounds or and for multiple tests.`,
+      `“${path}” has no test. Give one of ${spoken(COMPARISONS, 'or')} with "field", or combine filters with and, or, not.`,
     );
+  if (tests.length > 1) {
+    const field = typeof input.field === 'string' ? input.field : 'column';
+    throw new OperationInputError(
+      `“${path}” has ${tests.length} tests (${tests.join(', ')}) and a filter holds one. Use ${JSON.stringify({ field, range: ['low', 'high'] }).replace('["low","high"]', '[low,high]')} for bounds, or {"and":[…]} with one test in each.`,
+    );
+  }
   if ('and' in input)
     return {
       and: list(input.and, `${path}.and`).map((child, i) => predicate(child, `${path}.and[${i}]`)),
@@ -122,12 +139,18 @@ function calculate(value: unknown, path: string): CalculateTransform['calculate'
   const field2 = optional(input.field2, `${path}.field2`, text);
   const constant = optional(input.value, `${path}.value`, number);
   const operands = Number(field2 !== undefined) + Number(constant !== undefined);
-  if (['+', '-', '*', '/'].includes(op) && operands !== 1)
+  if (['+', '-', '*', '/'].includes(op) && operands === 0)
     throw new OperationInputError(
-      `“${path}” binary operations require exactly one of field2 or value.`,
+      `“${path}” uses ${op} and needs one of field2 or value; it has neither. Add field2 for another column or value for a number.`,
+    );
+  if (['+', '-', '*', '/'].includes(op) && operands === 2)
+    throw new OperationInputError(
+      `“${path}” uses ${op} and needs one of field2 or value; it has both. Keep only field2 for another column, or only value for a number.`,
     );
   if (!['+', '-', '*', '/'].includes(op) && operands !== 0)
-    throw new OperationInputError(`“${path}” unary operations take neither field2 nor value.`);
+    throw new OperationInputError(
+      `“${path}” uses ${op}, which reads only field. Remove field2 and value.`,
+    );
   return {
     op,
     field,

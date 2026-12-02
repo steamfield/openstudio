@@ -308,6 +308,17 @@ describe('Anthropic streamed messages', () => {
     ]);
   });
 
+  it('builds an assistant text message shaped like a text-only turn', async () => {
+    const replay = fixture('anthropic/max-tokens.json');
+    vi.stubGlobal('fetch', replay.fetch);
+    const client = createAnthropicClient(PROVIDERS.anthropic, { key: 'test-key' });
+    const done = (await collect(client, signal())).at(-1);
+    if (done?.type !== 'done') throw new Error('Missing done event');
+    expect(
+      client.assistantMessage('Revenue increased steadily across all four quarters, led by'),
+    ).toEqual(done.native);
+  });
+
   it('maps a max_tokens stop', async () => {
     const replay = fixture('anthropic/max-tokens.json');
     vi.stubGlobal('fetch', replay.fetch);

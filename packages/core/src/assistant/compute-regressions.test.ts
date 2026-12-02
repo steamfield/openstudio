@@ -209,22 +209,29 @@ it.each([
   {
     transform: { filter: { field: 'Visits', gt: 1, lt: 4 } },
     message:
-      '“transforms[0].filter” must contain exactly one comparison. Use range for bounds or and for multiple tests.',
+      '“transforms[0].filter” has 2 tests (gt, lt) and a filter holds one. Use {"field":"Visits","range":[low,high]} for bounds, or {"and":[…]} with one test in each.',
+  },
+  {
+    transform: { filter: { field: 'Visits' } },
+    message:
+      '“transforms[0].filter” has no test. Give one of equal, lt, lte, gt, gte, range, oneOf or valid with "field", or combine filters with and, or, not.',
   },
   {
     transform: { calculate: { op: '+', field: 'Visits' }, as: 'derived' },
-    message: '“transforms[0].calculate” binary operations require exactly one of field2 or value.',
+    message:
+      '“transforms[0].calculate” uses + and needs one of field2 or value; it has neither. Add field2 for another column or value for a number.',
   },
   {
     transform: {
       calculate: { op: '/', field: 'Visits', field2: 'Visits', value: 2 },
       as: 'derived',
     },
-    message: '“transforms[0].calculate” binary operations require exactly one of field2 or value.',
+    message:
+      '“transforms[0].calculate” uses / and needs one of field2 or value; it has both. Keep only field2 for another column, or only value for a number.',
   },
   {
     transform: { calculate: { op: 'abs', field: 'Visits', value: 2 }, as: 'derived' },
-    message: '“transforms[0].calculate” unary operations take neither field2 nor value.',
+    message: '“transforms[0].calculate” uses abs, which reads only field. Remove field2 and value.',
   },
   {
     transform: { filter: { field: 'Month', gt: '2020-02-30' } },

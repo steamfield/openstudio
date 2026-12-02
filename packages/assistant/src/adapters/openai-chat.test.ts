@@ -507,6 +507,26 @@ describe('OpenAI-compatible streamed messages', () => {
     ]);
   });
 
+  it('builds an assistant text message shaped like a text-only turn', async () => {
+    const replay = fixture('openai/length.json');
+    vi.stubGlobal('fetch', replay.fetch);
+    const client = createOpenAIChatClient(PROVIDERS.custom, {
+      key: 'test-key',
+      baseUrl: 'https://example.test/v1',
+    });
+    const events: TurnEvent[] = [];
+    for await (const event of client.streamTurn(
+      { ...request(), messages: [client.userMessage('Hello')] },
+      signal(),
+    ))
+      events.push(event);
+    const done = events.at(-1);
+    if (done?.type !== 'done') throw new Error('Missing done event');
+    expect(
+      client.assistantMessage('Revenue increased steadily across all four quarters, led by'),
+    ).toEqual(done.native);
+  });
+
   it('uses the custom endpoint base URL and sends its key in the authorization header', async () => {
     const replay = fixture('openai/length.json');
     vi.stubGlobal('fetch', replay.fetch);

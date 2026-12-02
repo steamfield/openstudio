@@ -473,32 +473,35 @@ describe('assistant candidates', () => {
   it.each([
     ['the length limit', [toolTurn([opening]), lengthRecording.exchanges[0]], LIMIT_COPY],
     [
-      'a twice-refused start_candidate',
+      'a start_candidate refused three times',
       [
         toolTurn([
           ['c1', 'start_candidate', { title: '', caption: 'Compares' }],
           ['c2', 'start_candidate', { title: 'Revenue', caption: '' }],
+          ['c3', 'start_candidate', { title: '', caption: '' }],
         ]),
       ],
       FAILED_COPY,
     ],
     [
-      'operations twice called before any candidate',
+      'operations called three times before any candidate',
       [
         toolTurn([
           ['o1', 'text_set', { key: 'title', text: 'Early' }],
           ['o2', 'text_set', { key: 'title', text: 'Early again' }],
+          ['o3', 'text_set', { key: 'title', text: 'Early once more' }],
         ]),
       ],
       FAILED_COPY,
     ],
     [
-      'an operation refused twice',
+      'an operation refused three times',
       [
         toolTurn([
           opening,
           ['o1', 'data_renameColumn', { column: 'nope', name: 'Other' }],
           ['o2', 'data_renameColumn', { column: 'nope', name: 'Other' }],
+          ['o3', 'data_renameColumn', { column: 'nope', name: 'Other' }],
         ]),
       ],
       '“nope” is not an editable source column.',

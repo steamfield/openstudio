@@ -137,7 +137,7 @@ it('shows Working after a change without text and Stop keeps the change as an un
   await expect
     .element(studio.log)
     .toHaveTextContent(
-      'YouSet a titleAssistantStopped. The changes made before that are kept as one step you can undo.Set the title to “Assistant title”Undo',
+      'YouSet a titleAssistantSet the title to “Assistant title”Stopped. The changes made before that are kept as one step you can undo.Undo',
     );
   await expect.element(studio.request).toHaveFocus();
   await studio.log.getByRole('button', { name: 'Undo', exact: true }).click();

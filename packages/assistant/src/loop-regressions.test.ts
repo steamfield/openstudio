@@ -124,13 +124,14 @@ describe('assistant reply loop regressions', () => {
     });
   });
 
-  it('ends failed immediately when the same tool fails twice in one turn', async () => {
+  it('ends failed immediately when the same tool fails three times in one turn', async () => {
     const invalid = { key: 'headline', text: 'x' };
     const s = setup([
       [
         call('a', 'text_set', invalid),
         call('b', 'text_set', invalid),
-        call('c', 'text_set', { key: 'title', text: 'Should not apply' }),
+        call('c', 'text_set', invalid),
+        call('d', 'text_set', { key: 'title', text: 'Should not apply' }),
         done(1, 'toolCalls'),
       ],
     ]);
@@ -152,7 +153,7 @@ describe('assistant reply loop regressions', () => {
       messages: history,
       changes: [],
     });
-    expect(applied).toEqual(['text.set', 'text.set']);
+    expect(applied).toEqual(['text.set', 'text.set', 'text.set']);
     expect(s.events).toEqual([]);
     expect(s.client.requests).toHaveLength(1);
   });
@@ -230,6 +231,7 @@ describe('assistant reply loop regressions', () => {
     const s = setup([
       [call('a', name, '{'), done(1, 'toolCalls')],
       [call('b', name, '{'), done(2, 'toolCalls')],
+      [call('c', name, '{'), done(3, 'toolCalls')],
     ]);
 
     const result = await runReply(s.options);
@@ -260,7 +262,7 @@ describe('assistant reply loop regressions', () => {
       changes: [],
     });
     expect(s.events).toEqual([]);
-    expect(s.client.requests).toHaveLength(2);
+    expect(s.client.requests).toHaveLength(3);
   });
 
   it('passes a snapshot of conversation messages to each turn request', async () => {
@@ -333,6 +335,7 @@ describe('assistant reply loop regressions', () => {
     const s = setup([
       [call('x', 'no_such_tool', {}), done(1, 'toolCalls')],
       [call('y', 'no_such_tool', {}), done(2, 'toolCalls')],
+      [call('z', 'no_such_tool', {}), done(3, 'toolCalls')],
     ]);
 
     const result = await runReply(s.options);
@@ -362,7 +365,7 @@ describe('assistant reply loop regressions', () => {
       changes: [],
     });
     expect(s.events).toEqual([]);
-    expect(s.client.requests).toHaveLength(2);
+    expect(s.client.requests).toHaveLength(3);
   });
 
   it('omits costUsd from usage events when the client does not report a cost', async () => {

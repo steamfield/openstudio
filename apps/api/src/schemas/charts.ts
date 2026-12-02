@@ -67,6 +67,8 @@ export const AssistantRecordSchema = z
               }),
             ),
             error: z.string().optional(),
+            detail: z.string().optional(),
+            retryable: z.boolean().optional(),
           }),
         ]),
       ),

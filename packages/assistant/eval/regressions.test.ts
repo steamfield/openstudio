@@ -37,6 +37,7 @@ it.each([
   const client = scriptedClient([
     [call, done],
     [call, done],
+    [call, done],
   ]);
   expect(
     await runModelCase(evaluation, { client, model: 'eval-model' }, 'area', () => fixture),
@@ -114,6 +115,7 @@ it('returns patch validation refusals through runReply without changing the proj
     input: { patches: [] },
   };
   const client = scriptedClient([
+    [call, done],
     [call, done],
     [call, done],
   ]);

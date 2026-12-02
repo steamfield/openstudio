@@ -11,7 +11,11 @@ import {
   type TurnRequest,
 } from '../model-client';
 import type { ProviderProfile } from '../providers';
-import { anthropicRequestBody, anthropicUserMessage } from './anthropic-request';
+import {
+  anthropicAssistantMessage,
+  anthropicRequestBody,
+  anthropicUserMessage,
+} from './anthropic-request';
 
 type Block = { content: Record<string, unknown>; arguments?: string };
 type TurnState = {
@@ -314,6 +318,7 @@ export function createAnthropicClient(
     },
     streamTurn: (request, signal) => streamTurn(sdk, request, signal),
     userMessage: anthropicUserMessage,
+    assistantMessage: anthropicAssistantMessage,
     toolResults: (results) => ({
       provider: 'anthropic',
       message: {

@@ -27,3 +27,11 @@ export function anthropicRequestBody(request: TurnRequest): Record<string, unkno
 export function anthropicUserMessage(text: string): NativeMessage {
   return { provider: 'anthropic', message: { role: 'user', content: text } };
 }
+
+/** Builds an Anthropic assistant message holding one text block. */
+export function anthropicAssistantMessage(text: string): NativeMessage {
+  return {
+    provider: 'anthropic',
+    message: { role: 'assistant', content: [{ type: 'text', text }] },
+  };
+}
