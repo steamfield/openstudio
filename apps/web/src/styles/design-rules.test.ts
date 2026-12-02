@@ -77,7 +77,6 @@ const rules: Rule[] = [
     name: 'an uppercase label',
     pattern: /text-transform:\s*uppercase|className=.*\buppercase\b/,
   },
-  { name: 'a spring animation', pattern: /type:\s*['"]spring['"]/ },
   { name: 'a backdrop blur', pattern: /backdrop-filter|\bbackdrop-blur/ },
   {
     name: 'a Tailwind arbitrary color',

@@ -26,7 +26,7 @@ The chrome is set the way a newspaper's graphics desk sets a page: ink rules and
 3. Headlines are serif and everything else is sans. Newsreader sets page titles, dialog titles and the dropzone heading. The inspector, menus and controls are Schibsted Grotesk. Numbers in the data grid, number inputs, format strings and code are IBM Plex Mono.
 4. The chrome font is never the chart font. Charts render in their theme's font (Inter in the default theme), so an author can tell tool text from chart text at a glance.
 5. Controls are dense and square. Every control is `control-h` (28px) tall with `body` text and `radius-xs` corners. On touch screens the same controls are `control-h-touch` (44px). The smallest text anywhere is `caption` (11px).
-6. Motion shows continuity only. 120 to 200ms ease-out on color, border and the section caret. No springs, no blur, no slides and no transforms. Chart animation belongs to the chart. Three opacity moves are allowed, all off under reduced motion: a chat entry added during the session and the preview of an assistant change fade in over `duration-slow`; the assistant's working indicator pulses three dots; a field the assistant just changed holds an `accent-wash` fill for about a second and fades it over `duration-slow`.
+6. OpenStudio's own interface may move. Fades, slides, transforms and springs on panels, menus, chat, inspector sections and other chrome are fine wherever they help someone follow a change, and every one of them is off under `prefers-reduced-motion`. The chart is the exception: OpenStudio never animates the chart or its parts (no overlays, crossfades or CSS on what OpenChart renders). Chart transitions belong to OpenChart and the spec's `animation` settings, and a gap there is engine work (plans 21 and 23).
 
 ## Tokens
 
@@ -220,7 +220,9 @@ Reviewers check a diff against this list. Items marked `design-rules` are checke
 | Use a native `<select>`, `<details>`, color, range or file input | `design-rules`. Dropzone's hidden file input behind its button is allowed |
 | Use an arrow or other unicode character as an icon, or add an arrow to a label | `design-rules` |
 | Write an uppercase or letter-spaced label | `design-rules` for uppercase; review for letter spacing |
-| Animate with a spring, blur a backdrop or animate an entrance | `design-rules` for springs and backdrop blur; review for entrances. The three opacity moves in rule 6 are the only exceptions |
+| Animate the chart from OpenStudio (an overlay, a crossfade, or CSS on what OpenChart renders) | Review. Chart motion belongs to OpenChart |
+| Blur a backdrop | `design-rules` |
+| Animate chrome without turning it off under reduced motion | Review |
 | Set chrome in the chart font | `design-rules`. `font-chart` appears only on the element OpenChart renders into |
 | Give a panel a shadow, a tint, a rounded corner or a floating card | Review. A shadow appears only as the `shadow-overlay` utility, through `overlay-frame` |
 | Use `accent` for decoration, for a second button on a screen, or for a status | Review |

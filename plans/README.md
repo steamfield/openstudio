@@ -66,6 +66,7 @@ Every spec has up to three documents. The product plan (`NN-*.md`) says what to 
 | 20 | [Project format and chart operations](20-project-format-and-operations.md) | in the execution plan | [sprint-operations-library.md](sprint-operations-library.md) | `Data`, `Publish`, `PublishHosted`, `DataRecipe`, `PublishVariants` | Done |
 | 21 | [OpenChart engine work](21-openchart-engine-work.md) | each item's shape is in the consuming RFC's Engine work section | items land in tryopendata/openchart | `Selected`, `RefineHighlight`, `AnnotateVariants`, `ThemeType` | Ongoing |
 | 22 | [Import from Datawrapper](22-import-from-datawrapper.md) | not written | not written | none yet | Product plan only |
+| 23 | [Animated chart changes](23-animated-chart-changes.md) | in the plan (OpenChart work) | lands in tryopendata/openchart | none | Plan only (2026-12-01) |
 
 History, not plans to execute: `sprint-phase2.md`, `sprint-phase3.md` and `sprint-phase1-lane-brief.txt` are sections and briefs from the editor-shell sprint. `architecture-refactor-brief.md` and `error-handling-brief.md` are the briefs for work merged on 2026-11-29; `error-handling-brief.md` still defines the error model RFCs cite.
 

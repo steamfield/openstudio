@@ -164,7 +164,7 @@
 }
 
 /*
- * The three opacity moves DESIGN.md rule 6 allows. Each runs only when the
+ * The assistant's chrome motion (DESIGN.md rule 6). Each runs only when the
  * reader has not asked for reduced motion, so the end state shows at once.
  */
 @keyframes fade-in {
