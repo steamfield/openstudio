@@ -2,6 +2,7 @@
 
 import { clarity, type FieldMetadata } from '@opendata-ai/openchart-core';
 import { type ImportedData, importDelimited } from './document';
+import { IDENTITY_KEY } from './import/table';
 import { newProject, parseProject, type StudioProject } from './project';
 import { isPercentFormat } from './reading/numbers';
 import { withTheme } from './theme/chart-theme';
@@ -61,6 +62,17 @@ export function tableProject(imported: ImportedData, theme?: ThemeInput): Studio
   });
   const project = theme ? withTheme(born, theme) : born;
   return imported.columns ? { ...project, columns: imported.columns } : project;
+}
+
+/**
+ * A table chart titled `title` with no columns yet, for data still to come (such as a find-data
+ * request's). OpenChart refuses a spec with no data rows, so the table holds one row carrying only
+ * its identity. With `theme`, the table starts in that theme instead of Clarity.
+ */
+export function pendingTableProject(title: string, theme?: ThemeInput): StudioProject {
+  const placeholder = { [IDENTITY_KEY]: crypto.randomUUID() };
+  const project = tableProject({ rows: [placeholder], fields: {}, key: IDENTITY_KEY }, theme);
+  return { ...project, spec: { ...project.spec, chrome: { ...project.spec.chrome, title } } };
 }
 
 /**

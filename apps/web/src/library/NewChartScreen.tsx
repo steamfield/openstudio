@@ -15,11 +15,8 @@ import { createChart } from '../charts/library-actions';
 import { libraryFailureDetail } from '../charts/library-failure';
 import { createOpenDataClient, type DatasetSummary } from '../opendata/client';
 import { FindDataSection } from '../opendata/FindDataSection';
-import {
-  FIND_DATA_STATE_KEY,
-  type FindDataRequest,
-  pendingChartProject,
-} from '../opendata/pending-chart';
+import { pendingChartProject } from '../opendata/pending-chart';
+import { FIND_DATA_STATE_KEY, type FindDataRequest } from '../opendata/request';
 import { type SheetChoice, useSheetChoice } from '../shared/SheetPicker';
 import { isTextEntry } from '../shared/text-entry';
 import type { ThemeStore } from '../store/theme-types';

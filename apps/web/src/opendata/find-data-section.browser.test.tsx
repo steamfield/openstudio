@@ -22,6 +22,7 @@ import {
   EXAMPLE_SEARCHES,
   LAST_FREE_SEARCH_COPY,
   NO_MATCH_COPY,
+  OPENDATA_EXPIRED_COPY,
   REQUEST_DATASET_URL,
   SEARCH_SENT_COPY,
   SIGNUP_REQUIRED_BODY,
@@ -206,6 +207,33 @@ test('a stored OpenData key is sent as a bearer token and the free-search captio
   ]);
 });
 
+test('a stored key OpenData rejects is forgotten, said to have expired, and not sent again', async () => {
+  const key = `od_live_${'a1B2c3D4'.repeat(4)}`;
+  await keepOpenDataKey(key, { remember: false });
+  onTestFinished(() => forgetOpenDataKey());
+  let calls = 0;
+  const { requests } = answerSearches(() => {
+    calls += 1;
+    return calls === 1
+      ? Response.json({ detail: 'This API key has expired.' }, { status: 401 })
+      : discoverResponse([CONSUMER_PRICE_INDEX]);
+  });
+  const studio = await renderStudio({ hash: '#/new' });
+  await search(studio, 'inflation');
+  await expect
+    .element(studio.getByRole('status', { name: 'Search status' }))
+    .toHaveTextContent(OPENDATA_EXPIRED_COPY);
+  await expect.element(studio.getByText(SEARCH_SENT_COPY, { exact: true })).toBeVisible();
+  expect(requests.length).toBe(1);
+
+  await search(studio, 'inflation');
+  expect(await cardNames(studio)).toEqual(['BLS Consumer Price Index']);
+  expect(requests.map((request: OpenDataRequest) => request.headers.authorization)).toEqual([
+    `Bearer ${key}`,
+    undefined,
+  ]);
+});
+
 test('a table pasted on the page creates a chart while the search field is present but unfocused', async () => {
   const studio = await renderStudio({ hash: '#/new' });
   await expect.element(studio.getByRole('textbox', SEARCH_BOX)).not.toHaveFocus();
@@ -286,5 +314,27 @@ test('building a chart from a card opens an empty table named for the dataset an
   expect(location.hash).toMatch(/\/data$/);
   await expect
     .poll(() => history.state?.findData)
-    .toEqual({ question: 'rent by state', dataset: 'hud/fair-market-rents' });
+    .toEqual({
+      question: 'rent by state',
+      dataset: 'hud/fair-market-rents',
+      summary: {
+        ref: 'hud/fair-market-rents',
+        provider: 'hud',
+        slug: 'fair-market-rents',
+        name: 'HUD Fair Market Rents',
+        descriptionLayman:
+          'The rent HUD estimates a typical apartment costs in each county and metro area, by bedroom count.',
+        rows: 203_795,
+        agency: 'U.S. Department of Housing and Urban Development',
+        period: '2005 to 2025',
+        lastUpdated: '2025-10-01',
+        limitations: [
+          'Estimates for small counties are based on the nearest metro area.',
+          'Rents are set once a year.',
+        ],
+        columns: [],
+        views: [],
+        pageUrl: 'https://tryopendata.ai/datasets/hud/fair-market-rents',
+      },
+    });
 });

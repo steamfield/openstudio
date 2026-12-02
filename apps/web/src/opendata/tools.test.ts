@@ -7,7 +7,12 @@
 import type { HostTool, HostToolOutcome } from '@openstudio/assistant/loop';
 import { FIND_DATA_TOOLS } from '@openstudio/core/assistant/find-data';
 import { describe, expect, it } from 'vitest';
-import { createOpenDataClient, OpenDataError, type QueryResult } from './client';
+import {
+  createOpenDataClient,
+  type DatasetSummary,
+  OpenDataError,
+  type QueryResult,
+} from './client';
 import { openDataTools, type ProposedData } from './tools';
 
 const BASE = 'https://api.example.test';
@@ -79,6 +84,40 @@ const PROPOSAL = {
   dataset: 'hud/fair-market-rents',
 };
 const PREVIEW = { sql: SQL, params: [2024], description: 'Looks at rent in each state.' };
+
+/** What the importer makes of `queryBody()`'s rows. */
+const IMPORTED_RENTS = {
+  key: '_rowId',
+  rows: [
+    { _rowId: expect.any(String), state: 'Alabama', rent: 812.5 },
+    { _rowId: expect.any(String), state: 'Alaska', rent: 1340 },
+  ],
+  fields: { state: 'text', rent: 'number' },
+  columns: {
+    state: { format: { type: 'text' }, importedAs: 'state' },
+    rent: { format: { type: 'number', number: expect.anything() }, importedAs: 'rent' },
+  },
+};
+
+/** The client's summary of `hud/fair-market-rents` as OpenData's search describes it. */
+const RENT_JSON = {
+  provider: 'hud',
+  slug: 'fair-market-rents',
+  name: 'Fair Market Rents by County',
+  rows: 203795,
+  known_limitations: ['Only covers 2-bedroom units.'],
+};
+const RENT_SUMMARY: DatasetSummary = {
+  ref: 'hud/fair-market-rents',
+  provider: 'hud',
+  slug: 'fair-market-rents',
+  name: 'Fair Market Rents by County',
+  rows: 203795,
+  limitations: ['Only covers 2-bedroom units.'],
+  columns: [],
+  views: [],
+  pageUrl: 'https://tryopendata.ai/datasets/hud/fair-market-rents',
+};
 
 function queryBody(overrides: Record<string, unknown> = {}) {
   return {
@@ -326,6 +365,7 @@ describe('propose_data', () => {
           truncated: false,
           warnings: [],
         } satisfies QueryResult,
+        imported: IMPORTED_RENTS,
       },
     ]);
     expect(outcome).toEqual({
@@ -333,6 +373,34 @@ describe('propose_data', () => {
       content:
         'Shown to the author as a data plan with 2 rows and 2 columns. Reply with one short sentence.',
     });
+  });
+
+  it('names the proposal’s dataset as an earlier find_datasets call described it', async () => {
+    const { tools, proposals } = setup(({ url }) =>
+      url.endsWith('/v1/discover/batch')
+        ? json({ datasets: [RENT_JSON], join_hints: [] })
+        : json(queryBody()),
+    );
+
+    await toolNamed(tools, 'find_datasets').run({ queries: ['rent'] }, live);
+    await toolNamed(tools, 'propose_data').run(PROPOSAL, live);
+
+    expect(proposals.map((proposed) => proposed.dataset)).toEqual([RENT_SUMMARY]);
+  });
+
+  it('names the proposal’s dataset from the summaries the tools started with', async () => {
+    const { fetch } = fakeFetch(() => json(queryBody()));
+    const proposals: ProposedData[] = [];
+    const tools = openDataTools(
+      createOpenDataClient({ baseUrl: BASE, fetch }),
+      KEY,
+      { onProposal: (proposed) => proposals.push(proposed) },
+      { known: [RENT_SUMMARY] },
+    );
+
+    await toolNamed(tools, 'propose_data').run(PROPOSAL, live);
+
+    expect(proposals.map((proposed) => proposed.dataset)).toEqual([RENT_SUMMARY]);
   });
 
   it('refuses a result cut at the row limit and proposes nothing', async () => {

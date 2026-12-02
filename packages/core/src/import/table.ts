@@ -21,7 +21,8 @@ export const RESERVED_HEADINGS: ReadonlySet<string> = new Set([
 ]);
 /** How many times the size limit the rows may grow to once every row repeats every heading. */
 const EXPANSION_ALLOWANCE = 5;
-const IDENTITY_KEY = '_rowId';
+/** The field an import keeps each row's identity under when no heading takes the name. */
+export const IDENTITY_KEY = '_rowId';
 
 /** One data row and its row number in the table, counting the header as row 1. */
 interface NumberedRow {

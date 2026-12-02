@@ -37,3 +37,6 @@ export const REQUEST_DATASET_URL = `${OPENDATA_SITE}/request`;
 /** When OpenData can't be reached or failed. */
 export const UNREACHABLE_COPY =
   'Couldn’t reach OpenData. Paste or drop your own data below, or try again.';
+
+/** When OpenData rejects the stored key, which is then forgotten. */
+export const OPENDATA_EXPIRED_COPY = 'Your OpenData connection expired.';

@@ -168,7 +168,24 @@ test('a card carries the question that found it, not text typed into the field a
   await expect.poll(() => location.hash).toMatch(/\/data$/);
   await expect
     .poll(() => history.state?.findData)
-    .toEqual({ question: 'inflation since 2000', dataset: 'bls/cpi-u' });
+    .toEqual({
+      question: 'inflation since 2000',
+      dataset: 'bls/cpi-u',
+      summary: {
+        ref: 'bls/cpi-u',
+        provider: 'bls',
+        slug: 'cpi-u',
+        name: 'BLS Consumer Price Index',
+        descriptionLayman:
+          'How much more or less things cost each month than they did in 1982 to 1984.',
+        rows: 3_000,
+        agency: 'Bureau of Labor Statistics',
+        limitations: [],
+        columns: [],
+        views: [],
+        pageUrl: 'https://tryopendata.ai/datasets/bls/cpi-u',
+      },
+    });
 });
 
 test('leaving the page during a search cancels the request', async () => {

@@ -16,9 +16,11 @@ import {
   parsePreviewQueryInput,
   parseProposeDataInput,
 } from '@openstudio/core/assistant/find-data';
+import type { ImportedData } from '@openstudio/core/document';
 import { ImportRefusedError, ProjectFormatError } from '@openstudio/core/errors';
 import { OperationInputError } from '@openstudio/core/operations/types';
 import {
+  type DatasetSummary,
   type DiscoverResult,
   type OpenDataClient,
   OpenDataError,
@@ -47,10 +49,14 @@ const NO_ROWS = 'This query returns no rows. Check the filters against the data 
 /** OpenData failures only the author can fix, so the reply ends instead of the model retrying. */
 const ENDING_KINDS: ReadonlySet<OpenDataError['kind']> = new Set(['auth', 'signupRequired']);
 
-/** A proposal the author can accept, with the full result it fetched. */
+/** A proposal the author can accept, with the full result it fetched and that result imported. */
 export interface ProposedData {
   proposal: DataProposal;
   result: QueryResult;
+  /** `result` as the chart's rows, already accepted by the importer. */
+  imported: ImportedData;
+  /** What a search said about `proposal.dataset`, when one described it. */
+  dataset?: DatasetSummary;
 }
 
 /** What the caller hears while the tools run. */
@@ -65,13 +71,17 @@ export interface OpenDataToolHooks {
  * The four find-data host tools against `client`, authenticated with `key`, in the order of the
  * core descriptors. Their `run` turns an `OpenDataError` of kind `auth` or `signupRequired` into
  * an ending outcome (`end: true`, the error as `cause`), other OpenData errors and invalid input
- * into failures the model can act on, and rethrows aborts and anything unexpected.
+ * into failures the model can act on, and rethrows aborts and anything unexpected. The tools
+ * remember every summary `find_datasets` returns by ref, starting from `options.known` (such as
+ * the dataset the author picked on `#/new`).
  */
 export function openDataTools(
   client: OpenDataClient,
   key: string,
   hooks: OpenDataToolHooks,
+  options: { known?: readonly DatasetSummary[] } = {},
 ): HostTool[] {
+  const summaries = new Map((options.known ?? []).map((summary) => [summary.ref, summary]));
   return [
     {
       definition: FIND_DATASETS_TOOL,
@@ -83,6 +93,7 @@ export function openDataTools(
           limitPerQuery: DATASETS_PER_QUERY,
           signal,
         });
+        for (const summary of found.datasets) summaries.set(summary.ref, summary);
         return { ok: true, content: JSON.stringify(searchForModel(found)) };
       }),
     },
@@ -124,9 +135,15 @@ export function openDataTools(
           rowLimit: IMPORT_ROW_LIMIT,
           signal,
         });
-        const refusal = proposalRefusal(result);
-        if (refusal) return { ok: false, message: refusal };
-        hooks.onProposal({ proposal, result });
+        const checked = checkedProposalResult(result);
+        if ('refusal' in checked) return { ok: false, message: checked.refusal };
+        const dataset = summaries.get(proposal.dataset);
+        hooks.onProposal({
+          proposal,
+          result,
+          imported: checked.imported,
+          ...(dataset && { dataset }),
+        });
         return {
           ok: true,
           content: `Shown to the author as a data plan with ${result.rows.length} rows and ${result.columns.length} columns. Reply with one short sentence.`,
@@ -164,19 +181,20 @@ function failureOutcome(error: unknown): HostToolOutcome {
 }
 
 /**
- * Why a proposal's result can't be shown to the author, or null when it can: it was cut at the
- * row limit, it's empty, or the importer refuses it.
+ * A proposal's result as imported rows, or why it can't be shown to the author: it was cut at
+ * the row limit, it's empty, or the importer refuses it.
  * @throws Errors from the importer other than its expected refusals.
  */
-function proposalRefusal(result: QueryResult): string | null {
-  if (result.truncated) return TOO_MANY_ROWS;
-  if (result.rows.length === 0) return NO_ROWS;
+function checkedProposalResult(
+  result: QueryResult,
+): { imported: ImportedData } | { refusal: string } {
+  if (result.truncated) return { refusal: TOO_MANY_ROWS };
+  if (result.rows.length === 0) return { refusal: NO_ROWS };
   try {
-    importedFromResult(result);
-    return null;
+    return { imported: importedFromResult(result) };
   } catch (error) {
     if (error instanceof ImportRefusedError || error instanceof ProjectFormatError)
-      return error.message;
+      return { refusal: error.message };
     throw error;
   }
 }
