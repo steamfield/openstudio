@@ -4,8 +4,8 @@ paths:
   - "apps/api/tests/mcp/**"
 ---
 
-Read [MCP guidance](../../apps/api/docs/mcp.md), `.claude/rules/testing.md` and
-`docs/architecture.md` before changing MCP code. The MCP HTTP envelope belongs
+Read [MCP guidance](../../apps/api/docs/mcp.md), `docs/mcp-architecture.md`,
+`.claude/rules/testing.md` and `docs/architecture.md` before changing MCP code. The MCP HTTP envelope belongs
 to the SDK; its raw parse-once handler is the exception to the resource routes'
 `createRoute` body validation.
 
@@ -20,8 +20,8 @@ to the SDK; its raw parse-once handler is the exception to the resource routes'
 - Use `readLiveChart` and `saveChart`. A trashed chart is not found. Writes use
   operations and expected revisions, and a refused batch writes nothing.
 - Reports stay under 6,000 characters, writes under 8,000 plus at most one
-  image, and errors under 2,000 on fixtures. Default images have a long edge
-  of at most 1,568 px.
+  image, and errors under 2,000 on fixtures. PNG pictures always have a long
+  edge of at most 1,568 px.
 - Tests run with `bun test` and the in-process SDK HTTP client in
   `tests/helpers/mcp-client.ts`, covering both eras through `createApp`.
   `InMemoryTransport` covers only the legacy era. Assert complete results and

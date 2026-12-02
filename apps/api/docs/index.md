@@ -5,3 +5,4 @@ Read these before changing the matching code. They apply to every coding agent; 
 - [api](api.md): routes, validation, errors, logging and the runtime boundary.
 - [testing](testing.md): unit, contract and server tests.
 - [verification](verification.md): checks before calling work done.
+- [mcp](mcp.md): the MCP endpoint's modules, dev loop, logs and tests.

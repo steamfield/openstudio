@@ -6,10 +6,11 @@ Each request gets a new server and tool context. The modern leg serves revision
 responses and no session id. GET, DELETE, PUT and PATCH return 405. POST bodies are
 limited to 4 MiB and parsed once. Malformed JSON returns a JSON-RPC parse error at 400.
 
-All ten tools work. `render_chart` returns PNG or SVG without a browser. Writes
-include a PNG after a report measured with the bundled fonts; `image: false` omits
-the picture. Font substitutions appear once in the report. The commands below enable the endpoint and its guards, client names
-and log files.
+All ten tools work. `render_chart` returns PNG or SVG without a browser, and
+writes add a PNG after a report measured with the bundled fonts (`image: false`
+skips the picture). How the pieces fit, including presence and how the editor
+follows an agent, is in [MCP architecture](../../../docs/mcp-architecture.md);
+what an author sees is in [Working with an agent](../../../docs/agents.md).
 
 ## Modules and adding a tool
 
@@ -84,7 +85,22 @@ bunx mcp-inspector --cli --transport http --server-url http://127.0.0.1:6171/mcp
 bunx mcp-inspector --cli --transport http --server-url http://127.0.0.1:6171/mcp --protocol-era modern --method tools/call --tool-name list_charts --tool-args-json '{}'
 ```
 
-The Inspector CLI defaults to legacy. For client-side connection details, run
+The Inspector CLI defaults to legacy.
+
+To watch the editor follow the agent, run the editor's Vite server next to the
+dev instance and open the editor through the dev instance's port, so presence
+and the events stream go to the same server the agent writes to:
+
+```sh
+bun run dev
+bun run dev:mcp
+```
+
+Open the Editor URL the dev instance prints (port 6171, not Vite's 6007).
+
+Then `bun run mcp call create_chart '{"csv":"year,value\n2024,1\n2025,2"}'`
+opens the new chart in that tab, and a `change_chart` call adds an Undo step
+named for the change and `OpenStudio dev client`, the dev client's title. For client-side connection details, run
 `claude --debug=mcp`; its log is `~/.claude/debug/<session>.txt`.
 
 The server writes JSON lines to `<folder>/.openstudio/logs/server.log`
@@ -110,6 +126,14 @@ bun run typecheck
 bun run test:server
 bun run test:mcp-conformance
 ```
+
+Outside `bun test`, three suites cover the built server: `bun run test:release`
+lists the tools from the packed binary and checks that the release builds
+render with the bundled fonts,
+`bun run test:docker` checks that the image mounts `/mcp` only under `--token`
+and then requires the bearer token, and
+`e2e/mcp.spec.ts` in the Playwright `local-desktop` project drives a real
+editor tab from an MCP client (`bun run build && bunx playwright test e2e/mcp.spec.ts --project local-desktop`).
 
 Conformance (`@modelcontextprotocol/conformance` 0.2.0-alpha.12) is outside the
 gate. The script starts a temporary server on a free port, runs `conformance server --url <url> --requirements 2026-07-28`

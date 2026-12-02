@@ -80,28 +80,7 @@ the names keep two running servers from overwriting each other's session.
 
 ## Agents
 
-With local mode running, connect Claude Code with the command printed by the
-server. At the default port, without `--token`, it is:
-
-```sh
-claude mcp add --transport http openstudio http://127.0.0.1:6170/mcp
-```
-
-With `--token`, the printed command includes `--header "Authorization: Bearer <token>"`.
-Other MCP clients can connect to `http://127.0.0.1:6170/mcp` and, when
-`--token` is enabled, send `Authorization: Bearer <token>`. The token is in
-`.openstudio/token` in the chart folder. Use the port you chose if it differs.
-In Docker, `/mcp` is available only when the container starts with `--token`,
-as in the command above.
-
-Keep the editor open beside the agent. A chart the agent creates opens in the
-editor, and the tab follows its changes. When the agent gives no chart id, it
-works on the chart open in the editor. Every write returns a text report and a
-PNG; `render_chart` can also return SVG on request. Themes and uploaded fonts
-stay in the browser, so the agent does not have the browser's theme library or
-uploaded font assets.
-
-For development and troubleshooting, see [MCP development](../apps/api/docs/mcp.md).
+Local mode serves an MCP endpoint at `/mcp`. Connect Claude Code with the `claude mcp add` line the server prints at start, keep the editor open beside it, and the agent's changes show up in your tab as named Undo steps. [Working with an agent](agents.md) covers the tools, what the agent sees, and what to do when something goes wrong. In Docker, `/mcp` is available only when the container starts with `--token`.
 
 ## Flags
 

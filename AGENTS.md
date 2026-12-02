@@ -5,7 +5,7 @@ Before writing or changing any test, read `.claude/rules/testing.md` and follow 
 Source layout and import direction: `docs/architecture.md`. The editor is in `apps/web`,
 the pure domain in `packages/core`, and cross-package imports use package names.
 Run the root scripts from the worktree root. Vitest covers core, mount, embed, library, web-node and web-browser.
-Local mode's server is in `apps/api` (Hono on Bun, tested with `bun test`); `plans/technical/16-local-mode.md` is its RFC.
+Local mode's server is in `apps/api` (Hono on Bun, tested with `bun test`); `plans/technical/16-local-mode.md` is its RFC. Its MCP endpoint: `docs/mcp-architecture.md` (design), `apps/api/docs/mcp.md` (dev loop), `docs/agents.md` (for authors).
 How to add an operation, recipe or chart type: `docs/authoring.md`. Visual rules: `DESIGN.md`.
 
 ## Commands
