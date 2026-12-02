@@ -274,7 +274,7 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
   await expect.element(panel.getByText('Checking rent by state.', { exact: true })).toBeVisible();
   await studio.getByRole('button', { name: 'Close the assistant', exact: true }).click();
-  await expect.element(panel).not.toBeVisible();
+  await expect.element(panel).not.toBeInTheDocument();
   expect(signal?.aborted).toBe(false);
   await studio.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect.element(panel.getByText('Checking rent by state.', { exact: true })).toBeVisible();
@@ -290,12 +290,13 @@ it('keeps a pending run alive while the panel closes and reopens from the toolba
 it('Use this data keeps the panel open and lands on three candidates', async () => {
   await findDataKeys();
   const candidates = ['Rent comparison', 'Rent ranking', 'Rent table'];
+  const captions = ['Compares states', 'Ranks rents', 'Lists state rents'];
   stubFindDataModel([
     ...proposalAnswers(),
     () =>
       modelTools(
         candidates.flatMap((title, index) => [
-          { name: 'start_candidate', input: { title, caption: `Option ${index + 1}` } },
+          { name: 'start_candidate', input: { title, caption: captions[index] } },
           { name: 'text_set', input: { key: 'title', text: title } },
         ]),
       ),
@@ -315,7 +316,7 @@ it('Use this data keeps the panel open and lands on three candidates', async () 
       .getByRole('button')
       .elements()
       .map((button) => button.textContent),
-  ).toEqual(candidates.map((title, index) => `${title}Option ${index + 1}`));
+  ).toEqual(candidates.map((title, index) => `${title}${captions[index]}`));
 });
 
 it('shows a run error and retries the original find-data request', async () => {
