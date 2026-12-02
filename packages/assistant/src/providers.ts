@@ -13,6 +13,11 @@ export interface ProviderProfile {
   baseUrl: string;
   limitedKeyUrl?: string;
   testedModels: readonly string[];
+  /**
+   * Model ids the picker lists first under "Suggested", in this order. For OpenRouter these
+   * are its own `~vendor/name-latest` aliases, which always point at the newest release.
+   */
+  suggestedModels: readonly string[];
 }
 
 /** Registry of every provider profile, keyed by `ProviderId`. */
@@ -24,6 +29,14 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>> = {
     baseUrl: 'https://openrouter.ai/api/v1',
     limitedKeyUrl: 'https://openrouter.ai/settings/keys',
     testedModels: ['deepseek/deepseek-v4.1-flash-1017', 'moonshotai/kimi-k3.1-pro'],
+    suggestedModels: [
+      '~anthropic/claude-opus-latest',
+      '~anthropic/claude-sonnet-latest',
+      '~openai/gpt-sol-latest',
+      '~google/gemini-neon-latest',
+      '~deepseek/deepseek-pro-latest',
+      '~moonshotai/kimi-latest',
+    ],
   },
   openai: {
     id: 'openai',
@@ -32,6 +45,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>> = {
     baseUrl: 'https://api.openai.com/v1',
     limitedKeyUrl: 'https://platform.openai.com/settings/organization/limits',
     testedModels: ['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-luna'],
+    suggestedModels: [],
   },
   anthropic: {
     id: 'anthropic',
@@ -40,6 +54,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>> = {
     baseUrl: 'https://api.anthropic.com',
     limitedKeyUrl: 'https://platform.claude.com/settings/keys',
     testedModels: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'],
+    suggestedModels: [],
   },
   gemini: {
     id: 'gemini',
@@ -48,6 +63,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>> = {
     baseUrl: 'https://generativelanguage.googleapis.com',
     limitedKeyUrl: 'https://aistudio.google.com/api-keys',
     testedModels: ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-2.5-flash'],
+    suggestedModels: [],
   },
   custom: {
     id: 'custom',
@@ -55,6 +71,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, ProviderProfile>> = {
     adapter: 'openai-chat',
     baseUrl: '',
     testedModels: [],
+    suggestedModels: [],
   },
 };
 

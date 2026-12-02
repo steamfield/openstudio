@@ -4,6 +4,7 @@
  */
 
 import type { ModelInfo } from '@openstudio/assistant/model-client';
+import { PROVIDERS } from '@openstudio/assistant/providers';
 import { useMemo, useState } from 'react';
 import {
   Button as AriaButton,
@@ -27,6 +28,7 @@ import {
   modelMeta,
   modelRow,
   OTHER_SECTION,
+  SUGGESTED_SECTION,
   sectionModels,
   TESTED_SECTION,
 } from './model-groups';
@@ -88,7 +90,10 @@ export function ModelPicker({ models, value, onChange, isDisabled }: ModelPicker
     () => models.filter((model) => (show === 'all' || isFree(model)) && matchesQuery(model, query)),
     [models, show, query],
   );
-  const sections = useMemo(() => sectionModels(visible), [visible]);
+  const sections = useMemo(
+    () => sectionModels(visible, PROVIDERS.openrouter.suggestedModels),
+    [visible],
+  );
   const current = models.find((model) => model.id === value);
   const choose = (key: Key | null) => {
     if (typeof key === 'string') onChange(key);
@@ -153,7 +158,9 @@ export function ModelPicker({ models, value, onChange, isDisabled }: ModelPicker
                         key={row.model.id}
                         row={row}
                         showVendor={
-                          section.title === TESTED_SECTION || section.title === OTHER_SECTION
+                          section.title === SUGGESTED_SECTION ||
+                          section.title === TESTED_SECTION ||
+                          section.title === OTHER_SECTION
                         }
                       />
                     ))}

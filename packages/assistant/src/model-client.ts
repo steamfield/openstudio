@@ -53,6 +53,8 @@ export interface ModelInfo {
   id: string;
   label: string;
   tested: boolean;
+  /** Set only when true: the provider profile lists this model as suggested. */
+  suggested?: boolean;
   /** Tokens the model accepts in one request, when the provider lists it. */
   contextLength?: number;
   /** US dollars per million input and output tokens, when the provider lists them. */

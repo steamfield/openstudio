@@ -620,6 +620,65 @@ it('lists OpenRouter tool-capable models with tested models first', async () => 
   ]);
 });
 
+it('drops OpenRouter models that do not fit an interactive editor and flags suggested aliases', async () => {
+  const tools = ['tools'];
+  const entry = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    name: id,
+    supported_parameters: tools,
+    context_length: 200000,
+    ...extra,
+  });
+  const payload = {
+    data: [
+      entry('vendor/dropped-batch:batch'),
+      entry('vendor/kept-batch-lookalike'),
+      entry('vendor/dropped-expiring', { expiration_date: '2027-01-01' }),
+      entry('vendor/kept-not-expiring', { expiration_date: null }),
+      entry('openrouter/auto'),
+      entry('typesafe/jev-router'),
+      entry('~anthropic/claude-opus-latest'),
+      entry('vendor/router-in-name-only'),
+      entry('vendor/dropped-image', { architecture: { output_modalities: ['text', 'image'] } }),
+      entry('vendor/kept-text', { architecture: { output_modalities: ['text'] } }),
+      entry('vendor/dropped-small', { context_length: 31999 }),
+      entry('vendor/kept-32k', { context_length: 32000 }),
+      entry('vendor/dropped-no-tools', { supported_parameters: ['temperature'] }),
+    ],
+  };
+  vi.stubGlobal('fetch', async () => Response.json(payload));
+  const client = createOpenAIChatClient(PROVIDERS.openrouter, { key: 'test-key' });
+  await expect(client.listModels(signal())).resolves.toEqual([
+    {
+      id: 'vendor/kept-batch-lookalike',
+      label: 'vendor/kept-batch-lookalike',
+      tested: false,
+      contextLength: 200000,
+    },
+    {
+      id: 'vendor/kept-not-expiring',
+      label: 'vendor/kept-not-expiring',
+      tested: false,
+      contextLength: 200000,
+    },
+    {
+      id: '~anthropic/claude-opus-latest',
+      label: '~anthropic/claude-opus-latest',
+      tested: false,
+      suggested: true,
+      contextLength: 200000,
+    },
+    {
+      id: 'vendor/router-in-name-only',
+      label: 'vendor/router-in-name-only',
+      tested: false,
+      contextLength: 200000,
+    },
+    { id: 'vendor/kept-text', label: 'vendor/kept-text', tested: false, contextLength: 200000 },
+    { id: 'vendor/kept-32k', label: 'vendor/kept-32k', tested: false, contextLength: 32000 },
+  ]);
+});
+
 it.each([
   401, 403,
 ])('OpenRouter key check uses its key endpoint and maps HTTP %i to auth', async (status) => {
