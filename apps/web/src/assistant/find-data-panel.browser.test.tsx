@@ -202,7 +202,8 @@ function tokenColor(token: string) {
 
 it('makes Use this data primary and sends a revision', async () => {
   await findDataKeys();
-  stubFindDataModel([...proposalAnswers(), ...proposalAnswers()]);
+  const answers = [...proposalAnswers(), ...proposalAnswers()];
+  const model = stubFindDataModel(answers);
   openDataNetwork();
   const studio = await buildFindDataChart();
   const panel = studio.getByRole('region', { name: 'Assistant', exact: true });
@@ -215,7 +216,12 @@ it('makes Use this data primary and sends a revision', async () => {
     .getByRole('region', { name: 'Data plan' })
     .getByRole('button', { name: 'Send', exact: true })
     .click();
-  await expect.element(panel.getByRole('region', { name: 'Find data steps' })).toHaveFocus();
+  const steps = panel.getByRole('region', { name: 'Find data steps' });
+  await expect.element(steps).toHaveFocus();
+  // The revision's run ending must not pull focus to the composer.
+  await expect.poll(() => model.bodies.length).toBe(answers.length);
+  await expect.element(use).toBeEnabled();
+  await expect.element(steps).toHaveFocus();
 });
 
 it('keeps a pending run alive while the panel closes and reopens from the toolbar', async () => {

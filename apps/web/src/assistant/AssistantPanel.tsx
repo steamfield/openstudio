@@ -77,12 +77,19 @@ export default function AssistantPanel({
   const [showSent, setShowSent] = useState(false);
   // The kind of the run going or last ended, fixed when it starts (a suggestion's own flag
   // clears a render before `running` does). Read while rendering the end of a run.
-  const lastRun = useRef<{ running: boolean; kind: 'reply' | 'suggestion' | null }>({
+  const lastRun = useRef<{
+    running: boolean;
+    kind: 'reply' | 'suggestion' | 'findData' | null;
+  }>({
     running: false,
     kind: null,
   });
   if (view.running && !lastRun.current.running)
-    lastRun.current.kind = view.candidates?.running ? 'suggestion' : 'reply';
+    lastRun.current.kind = view.candidates?.running
+      ? 'suggestion'
+      : view.findData?.running
+        ? 'findData'
+        : 'reply';
   lastRun.current.running = view.running;
   const panelRef = useRef<HTMLElement>(null);
   const focusCandidates = useRef(false);
@@ -351,7 +358,7 @@ export default function AssistantPanel({
           onChange={setDraft}
           disabled={!connected || view.readOnly}
           running={view.running}
-          refocusAfterRun={lastRun.current.kind !== 'suggestion'}
+          refocusAfterRun={lastRun.current.kind === 'reply'}
           sendRows={view.sendRows}
           onSend={send}
           onStop={session.stop}
